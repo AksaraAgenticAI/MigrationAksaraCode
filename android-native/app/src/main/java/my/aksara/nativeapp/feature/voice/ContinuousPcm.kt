@@ -59,6 +59,7 @@ internal class PcmRing(private val capacity:Int){
         }
     }
     fun wake(){synchronized(lock){lock.notifyAll()}}
+    val isClosed:Boolean get()=synchronized(lock){closed}
 }
 
 /** Pure arithmetic for the recogniser hand-over; kept separate so it can be unit-tested. */
@@ -74,6 +75,11 @@ internal object SpeechReplay{
         // Keep sample alignment.
         return maxOf(oldest,minOf(written,base)) and 1L.inv()
     }
+    /** True when every sample is exactly zero, which a live microphone never produces. */
+    fun isDigitalSilence(buffer:ByteArray,length:Int):Boolean{
+        for(i in 0 until length)if(buffer[i].toInt()!=0)return false
+        return length>0
+    }
     fun rms(buffer:ByteArray,length:Int):Float{
         var sum=0.0;var n=0;var i=0
         while(i+1<length){
@@ -88,38 +94,71 @@ internal object SpeechReplay{
 }
 
 /**
- * The one microphone capture of an Android speech session. It stays open until the
- * user ends the session; recognition sessions come and go on top of it.
+ * The one microphone capture shared by every speech engine. It stays open until the user ends
+ * the session. Capture sources are tried in order: if Android silences one (exact zeros), the
+ * next is opened and the ring continues, and only when every source is silenced is the
+ * failure reported, with a message that names the real cause instead of "no speech".
  */
 internal class PcmCapture{
     val ring=PcmRing(SpeechReplay.SAMPLE_RATE*2*12)
     @Volatile private var running=false
-    private var record:AudioRecord?=null
+    @Volatile var source="none";private set
+    @Volatile var silenced=false;private set
     private var thread:Thread?=null
     private val sinks=mutableListOf<Sink>()
 
-    @SuppressLint("MissingPermission") // AksaraSpeechInput checks RECORD_AUDIO first.
-    fun start(onLevel:(Float)->Unit,onFailure:()->Unit):Boolean{
+    @SuppressLint("MissingPermission") // Callers check RECORD_AUDIO first.
+    private fun open(audioSource:Int):AudioRecord?{
         val minimum=AudioRecord.getMinBufferSize(SpeechReplay.SAMPLE_RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
-        if(minimum<=0)return false
+        if(minimum<=0)return null
         val rec=runCatching{
-            AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,SpeechReplay.SAMPLE_RATE,AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,maxOf(minimum*4,SpeechReplay.SAMPLE_RATE/2*2))
-        }.getOrNull()?:return false
-        if(rec.state!=AudioRecord.STATE_INITIALIZED){rec.release();return false}
+            AudioRecord(audioSource,SpeechReplay.SAMPLE_RATE,AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,maxOf(minimum*4,SpeechReplay.SAMPLE_RATE))
+        }.getOrNull()?:return null
+        if(rec.state!=AudioRecord.STATE_INITIALIZED){rec.release();return null}
         if(runCatching{rec.startRecording()}.isFailure||rec.recordingState!=AudioRecord.RECORDSTATE_RECORDING){
-            runCatching{rec.release()};return false
+            runCatching{rec.release()};return null
         }
-        record=rec;running=true
+        return rec
+    }
+
+    fun start(onLevel:(Float)->Unit,onFailure:(String)->Unit):Boolean{
+        val order=listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION to "voice_recognition",MediaRecorder.AudioSource.MIC to "mic")
+        var index=0
+        var rec:AudioRecord?=null
+        while(index<order.size&&rec==null){rec=open(order[index].first);if(rec==null)index++}
+        if(rec==null)return false
+        source=order[index].second;running=true
+        var current:AudioRecord=rec
         thread=Thread({
             val buffer=ByteArray(SpeechReplay.BYTES_PER_MS*40)
+            var zeroMs=0
+            var reportedSilence=false
             try{
                 while(running){
-                    val n=rec.read(buffer,0,buffer.size)
-                    if(n>0){ring.append(buffer,n);onLevel(SpeechReplay.rms(buffer,n))}
-                    else if(n<0){if(running)onFailure();break}
+                    val n=current.read(buffer,0,buffer.size)
+                    if(n<0){if(running)onFailure("Microphone stopped");break}
+                    if(n==0)continue
+                    ring.append(buffer,n);onLevel(SpeechReplay.rms(buffer,n))
+                    if(SpeechReplay.isDigitalSilence(buffer,n))zeroMs+=n/SpeechReplay.BYTES_PER_MS else zeroMs=0
+                    if(zeroMs>=SILENCE_SWITCH_MS){
+                        zeroMs=0
+                        // A silenced capture delivers exact zeros. Try the next source with the same ring.
+                        var next=index+1;var opened:AudioRecord?=null
+                        while(next<order.size&&opened==null){opened=open(order[next].first);if(opened==null)next++}
+                        if(opened!=null){
+                            runCatching{current.stop()};runCatching{current.release()}
+                            current=opened;index=next;source=order[index].second
+                        }else if(!reportedSilence){
+                            reportedSilence=true;silenced=true
+                            onFailure("Microphone input is silenced by Android (privacy toggle or another app is using it)")
+                        }
+                    }
                 }
-            }finally{ring.close()}
+            }finally{
+                runCatching{current.stop()};runCatching{current.release()}
+                ring.close()
+            }
         },"aksara-speech-capture").also{it.isDaemon=true;it.start()}
         return true
     }
@@ -162,14 +201,10 @@ internal class PcmCapture{
     fun stop(){
         running=false
         synchronized(sinks){sinks.toList()}.forEach{it.abort()}
+        // The capture thread owns the AudioRecord; each read returns within one 40 ms frame.
+        runCatching{thread?.join(1_000)}
         ring.close()
-        val rec=record;record=null
-        if(rec!=null){
-            runCatching{rec.stop()}
-            // read() blocks until the thread notices; join before release.
-            runCatching{thread?.join(500)}
-            runCatching{rec.release()}
-        }
         thread=null
     }
+    private companion object{const val SILENCE_SWITCH_MS=1_500}
 }

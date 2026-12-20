@@ -42,17 +42,26 @@ internal object InstallationToken {
         listOf(BackendRoutes.PRODUCTION, BackendRoutes.configuredOrigin, BackendRoutes.nativeGatewayOrigin)
             .mapNotNull { it.trimEnd('/').toHttpUrlOrNull()?.host }.toSet()
 
-    /** Current token, minting at most once per retry window. Never throws. */
+    /**
+     * The cached token only. Minting is a network call and never runs on a request's path: a slow or
+     * unreachable mint endpoint must not hold up chat (it did, through the lock, for up to 16 s).
+     * A missing token simply means this request is served per IP, exactly as before.
+     */
     fun current(): String? {
         token?.let { return it }
+        refreshAsync()
+        return null
+    }
+
+    /** Single-flight background mint, at most once per retry window. */
+    fun refreshAsync() {
         val now = System.currentTimeMillis()
-        if (preferences == null || now - lastAttempt < RETRY_AFTER_MS) return null
+        if (preferences == null || token != null || now - lastAttempt < RETRY_AFTER_MS) return
         synchronized(lock) {
-            token?.let { return it }
-            if (now - lastAttempt < RETRY_AFTER_MS) return null
+            if (token != null || now - lastAttempt < RETRY_AFTER_MS) return
             lastAttempt = now
-            return runCatching { mint() }.getOrNull()
         }
+        Thread { runCatching { mint() } }.apply { isDaemon = true; name = "aksara-installation" }.start()
     }
 
     private fun mint(): String? {

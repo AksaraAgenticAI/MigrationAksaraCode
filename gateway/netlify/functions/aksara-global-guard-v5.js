@@ -46,7 +46,7 @@ async function reserve({ip,purpose="chat",env=process.env,fetchImpl=fetch,now=Da
  const lane=purpose==="chat"?"chat":purpose==="health"?"health":"aux";
  const limit=lane==="chat"?cfg.limit:Math.min(cfg.limit,lane==="health"?3:4);
  const key="aksara:v5:minute:"+bucket+":"+hash+(lane==="chat"?"":":"+lane);
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2000);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),800);
  if(signal?.aborted){clearTimeout(timer);throw fail(499,"Aborted");}
  const onAbort=()=>controller.abort();signal?.addEventListener?.("abort",onAbort,{once:true});
  try{

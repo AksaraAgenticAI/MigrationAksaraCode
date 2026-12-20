@@ -224,7 +224,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         my.aksara.nativeapp.core.network.InstallationToken.install(applicationContext)
-        Thread{my.aksara.nativeapp.core.network.InstallationToken.current()}.apply{isDaemon=true;name="aksara-installation"}.start()
+        my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()
         my.aksara.nativeapp.feature.chat.AmbientAppEntry.install(application)
         my.aksara.nativeapp.feature.chat.CameraVisionDiagnostics.install(this)
         permissionAttempted.addAll(savedInstanceState?.getStringArrayList("aksara_permission_attempted").orEmpty())

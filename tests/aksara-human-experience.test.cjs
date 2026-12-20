@@ -67,8 +67,9 @@ test("one app-owned capture feeds the Android recogniser; endpoints restart reco
  assert.doesNotMatch(ended,/pcm\?\.stop|VoiceCaptureOwner/);
  assert.match(ended,/if\(stopping\)\{completeAndroid\(\);return\}/);
  assert.doesNotMatch(v,/armTimeout|65_000|MANUAL_PAUSE/);
- assert.match(pcm,/AudioRecord\(MediaRecorder.AudioSource.VOICE_RECOGNITION/);
- assert.equal((pcm.match(/startRecording\(\)/g)||[]).length,1);
+ assert.match(pcm,/AudioRecord\(audioSource,SpeechReplay.SAMPLE_RATE/);
+ assert.match(pcm,/VOICE_RECOGNITION to "voice_recognition",MediaRecorder.AudioSource.MIC to "mic"/);
+ assert.equal((pcm.match(/rec\.startRecording\(\)/g)||[]).length,1);
  const s=read("feature/chat/AksaraScreen.kt");
  assert.match(s,/speech.owner!=null&&!speech.preparingDictation\)"running"/);
  const ui=read("feature/chat/VoiceUiFoundation.kt");
@@ -170,7 +171,8 @@ test("Sherpa resets utterances without a second Android recognizer session",()=>
  assert.ok(speech.includes("sherpaCapture?.let{stopping=true;level=0f;it.finish();return}"));
  assert.ok(speech.includes("VoiceCaptureOwner.lease.acquire(capture)"));
  assert.ok(speech.includes("job.invokeOnCompletion"));
- assert.equal((bundled.match(/record\.startRecording\(\)/g)||[]).length,1);
+ assert.doesNotMatch(bundled,/AudioRecord\(/);
+ assert.ok(bundled.includes("PcmCapture()"));
  assert.ok(bundled.includes("appendSpeech(text, completed)"));
  assert.ok(bundled.includes("decoder.resetUtterance()"));
 });

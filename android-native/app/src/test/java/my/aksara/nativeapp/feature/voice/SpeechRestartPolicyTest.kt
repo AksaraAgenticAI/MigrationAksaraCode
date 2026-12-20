@@ -75,6 +75,20 @@ class SpeechRestartPolicyTest {
         assertTrue(SpeechReplay.rms(loud,640)>0.5f)
     }
 
+    @Test fun aServiceThatLeavesOurPcmUnreadIsDetectedButASlowStartIsNot(){
+        val unread=SpeechReplay.BYTES_PER_MS*2_000L
+        assertTrue(SpeechAudioSourceProbe.refused(3_000,unread,false,null))
+        assertFalse(SpeechAudioSourceProbe.refused(1_000,unread,false,null))
+        assertFalse(SpeechAudioSourceProbe.refused(3_000,SpeechReplay.BYTES_PER_MS*200L,true,null))
+        assertTrue(SpeechAudioSourceProbe.refused(400,0,false,SpeechRecognizer.ERROR_CLIENT))
+        assertFalse(SpeechAudioSourceProbe.refused(400,0,true,SpeechRecognizer.ERROR_CLIENT))
+    }
+    @Test fun silencedCaptureIsExactZerosNotQuietRoom(){
+        assertTrue(SpeechReplay.isDigitalSilence(ByteArray(640),640))
+        val quiet=ByteArray(640);quiet[100]=1
+        assertFalse(SpeechReplay.isDigitalSilence(quiet,640))
+        assertFalse(SpeechReplay.isDigitalSilence(ByteArray(0),0))
+    }
     @Test fun idleWorkResumesOnlyAfterCaptureOwnerReleases()=kotlinx.coroutines.runBlocking{
         val lease=VoiceCaptureLease()
         val capture=Any()

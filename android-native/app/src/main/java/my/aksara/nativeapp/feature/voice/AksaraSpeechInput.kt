@@ -12,6 +12,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.os.Build
+import android.util.Log
 import android.os.ParcelFileDescriptor
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -42,6 +43,9 @@ internal class AksaraSpeechInput(private val context:Context){
     private var languageRetried=false
     private var pendingText=""
     private var sessionOpen=false
+    private var heardService=false
+    private var strikes=0
+    private var purposeCallback:((String)->Unit)?=null
     private var probing=false
     private var generation=0L
     private var finishOnUtterance=false
@@ -132,7 +136,8 @@ internal class AksaraSpeechInput(private val context:Context){
             error="Microphone permission required";return false
         }
         // App-owned audio routing for the Android recogniser needs API 33; older devices use the bundled engine.
-        val bundled=!allowSystemRecognition&&(BundledSpeech.engine(context)==SpeechEngine.SHERPA||Build.VERSION.SDK_INT<33)
+        val bundled=!allowSystemRecognition&&(BundledSpeech.engine(context)==SpeechEngine.SHERPA||Build.VERSION.SDK_INT<33||
+            (!AndroidAudioSource.supported(context)&&BundledSpeech.isAvailable(context)))
         if(bundled){
             if(Build.VERSION.SDK_INT<33&&BundledSpeech.engine(context)==SpeechEngine.ANDROID&&!BundledSpeech.isAvailable(context)){
                 error="Android speech needs Android 13 or newer";return false
@@ -160,9 +165,10 @@ internal class AksaraSpeechInput(private val context:Context){
         val capture=PcmCapture()
         val started=capture.start(
             onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
-            onFailure={handler.post{if(generation==token)completeAndroid("Microphone stopped")}})
+            onFailure={message->handler.post{if(generation==token)completeAndroid(message)}})
         if(!started){VoiceCaptureOwner.lease.release(this);error="Microphone is in use";return false}
         pcm=capture
+        strikes=0;purposeCallback=onResult
         attemptLanguage=language;attemptSystem=system;failures=0;languageRetried=false;lastSpeechEnd=null;pendingText=""
         owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
         // The capture already buffers audio, so the UI can be ready before the recogniser connects.
@@ -256,7 +262,7 @@ internal class AksaraSpeechInput(private val context:Context){
         sink?.abort()
         sink=capture.attach(pipe[1],from)
         val session=++recognitionSession
-        sessionOpen=true
+        sessionOpen=true;heardService=false
         pendingText=""
         sessionStartedAt=SystemClock.elapsedRealtime()
         engine.setRecognitionListener(listener(token,session))
@@ -272,8 +278,8 @@ internal class AksaraSpeechInput(private val context:Context){
             pendingText=transcript.preview(raw)
             if(!stopping)partial=sessionSegments.preview(pendingText)
         }
-        override fun onReadyForSpeech(params:Bundle?){}
-        override fun onBeginningOfSpeech(){}
+        override fun onReadyForSpeech(params:Bundle?){if(current())heardService=true}
+        override fun onBeginningOfSpeech(){if(current())heardService=true}
         override fun onRmsChanged(rmsdB:Float){}
         override fun onBufferReceived(buffer:ByteArray?){}
         override fun onEndOfSpeech(){if(current()){
@@ -282,7 +288,7 @@ internal class AksaraSpeechInput(private val context:Context){
         }}
         override fun onPartialResults(results:Bundle?){if(current()){
             val raw=best(results)
-            if(raw.isNotBlank())update(raw)
+            if(raw.isNotBlank()){heardService=true;update(raw)}
         }}
         override fun onSegmentResults(results:Bundle){if(current()&&segmented()){
             val segment=best(results)
@@ -305,8 +311,15 @@ internal class AksaraSpeechInput(private val context:Context){
     private fun onSessionEnded(token:Long,session:Long,text:String,code:Int?){
         if(generation!=token||recognitionSession!=session||owner==null||!sessionOpen)return
         sessionOpen=false
+        val ran=SystemClock.elapsedRealtime()-sessionStartedAt
+        val unread=(pcm?.ring?.written?:0L)-(sink?.position?:0L)
         sink?.abort();sink=null
         val clean=text.trim()
+        if(!stopping&&clean.isBlank()&&SpeechAudioSourceProbe.refused(ran,unread,heardService,code)){
+            strikes++
+            Log.i("AksaraSpeech","recogniser did not take app audio ranMs=$ran unreadBytes=$unread heard=$heardService code=$code source=${pcm?.source} strikes=$strikes")
+            if(strikes>=SpeechAudioSourceProbe.STRIKES){useBuiltInEngine();return}
+        }else if(clean.isNotBlank())strikes=0
         if(clean.isNotBlank()){
             sessionSegments.add(clean)
             failures=0
@@ -315,7 +328,6 @@ internal class AksaraSpeechInput(private val context:Context){
         }
         if(stopping){completeAndroid();return}
         val kind=SpeechRestartPolicy.kind(code)
-        val ran=SystemClock.elapsedRealtime()-sessionStartedAt
         if(kind==SpeechRestartPolicy.Kind.FATAL){
             val language=code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
             val untouched=sessionSegments.text().isBlank()
@@ -340,6 +352,17 @@ internal class AksaraSpeechInput(private val context:Context){
         val delay=SpeechRestartPolicy.delay(kind,failures)
         if(delay==null){completeAndroid(failureMessage(code));return}
         scheduleRestart(token,delay,kind==SpeechRestartPolicy.Kind.RECREATE)
+    }
+
+    /** The recognition service demonstrably does not read app-owned audio; continue on the built-in engine. */
+    private fun useBuiltInEngine(){
+        val purpose=owner?:return
+        val callback=purposeCallback?:return
+        val system=attemptSystem
+        release()
+        AndroidAudioSource.markUnsupported(context)
+        if(system||!BundledSpeech.isAvailable(context)){error="This speech service cannot take app audio. Select Sherpa ONNX in Voice Models.";return}
+        startSherpa(purpose,callback)
     }
 
     private fun failureMessage(code:Int?)=when(code){
@@ -433,4 +456,22 @@ internal object SpeechRestartPolicy {
         return minOf(250L shl (failures-1).coerceAtMost(4),3_000L)
     }
     const val MIN_HEALTHY_MS=400L
+}
+
+/** Evidence that a recognition service is not reading the audio pipe it was given. */
+internal object SpeechAudioSourceProbe {
+    const val STRIKES=2
+    private const val UNREAD_BYTES=SpeechReplay.BYTES_PER_MS*1_500
+    /** The service neither consumed our PCM nor produced a single callback of speech activity. */
+    fun refused(ranMs:Long,unreadBytes:Long,heard:Boolean,code:Int?):Boolean{
+        if(code==SpeechRecognizer.ERROR_CLIENT&&!heard&&ranMs<1_500)return true
+        return ranMs>=2_500&&unreadBytes>=UNREAD_BYTES
+    }
+}
+
+/** Remembers, per OS build, that the device's recogniser ignores EXTRA_AUDIO_SOURCE. */
+internal object AndroidAudioSource {
+    private const val KEY="android_audio_source_refused_build"
+    fun supported(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).getString(KEY,null)!=Build.FINGERPRINT
+    fun markUnsupported(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).edit().putString(KEY,Build.FINGERPRINT).apply()
 }

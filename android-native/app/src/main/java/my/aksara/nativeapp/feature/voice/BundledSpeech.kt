@@ -1,11 +1,7 @@
 package my.aksara.nativeapp.feature.voice
 
-import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
 import kotlinx.coroutines.*
@@ -209,40 +205,44 @@ internal class SherpaMicCapture {
     private val finishRequested = AtomicBoolean()
     fun finish() { finishRequested.set(true) }
 
-    @SuppressLint("MissingPermission") // AksaraSpeechInput checks RECORD_AUDIO before starting.
+    /** Streams from the shared [PcmCapture]; the same capture feeds the Android engine. */
     suspend fun listen(app: Context, autoTurn: Boolean, ready: suspend () -> Unit,
                        preview: suspend (String, Float) -> Unit): String =
         BundledSpeech.decode(app) { decoder ->
             if (finishRequested.get()) return@decode ""
-            val minimum = AudioRecord.getMinBufferSize(16_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            check(minimum > 0) { "Microphone audio format unavailable" }
-            val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16_000, AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 6400))
+            val capture = PcmCapture()
+            val failure = java.util.concurrent.atomic.AtomicReference<String?>(null)
+            check(capture.start(onLevel = {}, onFailure = { failure.set(it) })) { "Microphone unavailable" }
             val text = StringBuilder()
             val segmenter = SpeechUtterances(decoder)
             try {
-                check(record.state == AudioRecord.STATE_INITIALIZED) { "Microphone unavailable" }
-                record.startRecording()
-                check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone did not start" }
                 ready()
-                val pcm = ShortArray(320)
-                val normalized = FloatArray(pcm.size)
+                var cursor = capture.ring.written
+                val bytes = ByteArray(640)
+                val normalized = FloatArray(bytes.size / 2)
                 var samplesSincePreview = 0
                 var lastFrame = SystemClock.elapsedRealtime()
+                fun frame(): Int {
+                    val (next, n) = capture.ring.read(cursor, bytes) { capture.ring.written }
+                    val even = if (n > 0) n and 1.inv() else 0
+                    if (even == 0) return 0
+                    cursor = next - (n - even) // stay sample aligned
+                    for (i in 0 until even / 2) {
+                        normalized[i] = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort() / 32768f
+                    }
+                    return even / 2
+                }
                 while (!finishRequested.get()) {
                     currentCoroutineContext().ensureActive()
-                    val n = record.read(pcm, 0, pcm.size, AudioRecord.READ_NON_BLOCKING)
-                    if (n < 0) throw IOException("Microphone input stopped ($n)")
+                    val n = frame()
                     if (n == 0) {
+                        failure.get()?.let { throw IOException(it) }
                         if (SystemClock.elapsedRealtime() - lastFrame >= 4000L) throw IOException("Microphone stopped producing audio")
                         delay(10); continue
                     }
                     lastFrame = SystemClock.elapsedRealtime()
                     var power = 0f
-                    for (i in 0 until n) {
-                        normalized[i] = pcm[i] / 32768f
-                        power += normalized[i] * normalized[i]
-                    }
+                    for (i in 0 until n) power += normalized[i] * normalized[i]
                     val completed = segmenter.accept(normalized, n)
                     samplesSincePreview += n
                     if (completed != null || samplesSincePreview >= 1600) {
@@ -256,18 +256,16 @@ internal class SherpaMicCapture {
                         samplesSincePreview = 0
                     }
                 }
-                repeat(2) {
-                    val tail = record.read(pcm, 0, pcm.size, AudioRecord.READ_NON_BLOCKING)
-                    if (tail > 0) {
-                        for (i in 0 until tail) normalized[i] = pcm[i] / 32768f
-                        segmenter.accept(normalized, tail)?.let { appendSpeech(text, it) }
-                    }
+                // Drain what was captured before Stop so the last words are kept.
+                while (true) {
+                    val n = frame()
+                    if (n == 0) break
+                    segmenter.accept(normalized, n)?.let { appendSpeech(text, it) }
                 }
                 appendSpeech(text, segmenter.finish())
                 text.toString()
             } finally {
-                runCatching { record.stop() }
-                record.release()
+                capture.stop()
             }
         }
 }
