@@ -7,7 +7,6 @@ import my.aksara.nativeapp.R
  */
 internal object AksaraVectorIcons {
     val paths: Map<String, List<String>> = mapOf(
-        "sara-assistant" to listOf("M19.5 11.5C19.5 16 16.1 19 11.8 19H5L6.8 15.5C5.7 14.4 5 13 5 11.5C5 7.4 8.2 4.5 12.3 4.5C16.4 4.5 19.5 7.4 19.5 11.5Z","M9 12Q12.2 16 15.4 12","M20 1.5V5.5M18 3.5H22"),
         "claude" to listOf("M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M19 5l-4 4m-6 6-4 4M12 8l4 4-4 4-4-4Z"),
         "deepseek" to listOf("M3 13c4-5 9-6 14-2l4-4v8l-4-2c-3 6-11 7-14 0ZM6 12l2 1M9 17l3 3"),
         "mistral" to listOf("M3 20V4h4l5 6 5-6h4v16h-4V10l-5 6-5-6v10Z"),
@@ -155,9 +154,6 @@ internal object AksaraVectorIcons {
         "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z", "M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
         "pause" to listOf("M9 5v14M15 5v14"),
         "pencil" to listOf("M3 17l13-13 4 4L7 21l-4 1zM14 6l4 4"),
-        "sara-support-phone" to listOf("M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a14 14 0 0 1-7-7l2-2-2-5Z"),
-        "sara-tell-life" to listOf("M12 6Q8 3 3 4v15q5-1 9 2q4-3 9-2V4q-5-1-9 2v15","M6 8h3M15 8h3M6 12h3M15 12h3"),
-        "sara-tell-goals" to listOf("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18Z","M16 8l-2 6-6 2 2-6Z"),
         "person-outline" to listOf("M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z", "M4 21v-2a8 8 0 0 1 16 0v2"),
         "photos" to listOf("M6 3h15v15H6zM3 6v15h15M8 15l4-4 3 3 2-2 2 3M11 7h.1"),
         "pin" to listOf("M8 3h8l-1 6 4 4v2H5v-2l4-4zM12 15v7"),

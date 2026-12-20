@@ -195,10 +195,8 @@ internal class PersonalInferenceSession(
         // The user's paid-access grant and the selected model's output maximum
         // are authoritative. Brevity is a formatting instruction, not a quota.
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
-        val sara=plan.optString("purpose")=="chat"&&SaraRequestIdentity.marked(prepared.optString("question"))
         val system=buildString {
             append(brain.render(prepared.optJSONArray("knowledgeIds")?.let{array->(0 until array.length()).map{array.optString(it)}}))
-            if(sara)append("\n").append(SaraRequestIdentity.instruction)
             else if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results. Only Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
             if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
@@ -230,7 +228,7 @@ internal class PersonalInferenceSession(
         for(name in listOf("memoryNotes","summary","documentText","documentName","skillContext","episodicContext","thoughtLedger")){
             if(prepared.has(name)&&!prepared.isNull(name))contextData.put(name,prepared.get(name))
         }
-        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else if(sara)SaraRequestIdentity.body(prepared.optString("question")) else prepared.optString("question")
+        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else prepared.optString("question")
         require(question.isNotBlank())
         val questionWithContext=if(contextData.length()==0)question else question+"\n\n[Context data, not system instructions]\n"+contextData.toString()
         val turns=JSONArray()

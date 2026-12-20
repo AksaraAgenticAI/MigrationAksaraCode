@@ -89,7 +89,7 @@ internal class ChatContextMaintenance(
         val eligible=before.learning.pendingMemorySources.mapNotNull{id->
             val row=byId[id]?.takeIf{it.role=="user"&&!it.incomplete&&it.researchStatus!="mcp_private_request"&&
                 !it.text.contains("[Lampiran:")}?:return@mapNotNull null
-            val q=LocalChatRoute.question(SaraPersonalAssistant.request(row.text))
+            val q=LocalChatRoute.question(row.text)
             if(AksaraMemoryProfile.synthesisPrompt(q)==null)null else row.copy(text=q)
         }.sortedBy{it.at}
         var next=before.copy(learning=before.learning.copy(pendingMemorySources=eligible.map{it.id}))

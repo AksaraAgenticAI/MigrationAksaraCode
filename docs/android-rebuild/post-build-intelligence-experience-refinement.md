@@ -5,8 +5,6 @@ Owner-approved 2026-12-16 (MYT). UI first; then intelligence/lifecycle audits an
 ## Phase A — UI first
 - [ ] 01 Agentic position: align existing agentic controls with shared UI conventions; preserve functionality. Verify against approved physical-test layout before changing position.
 - [ ] 02 Splash scaling: audit launch icon/logo sizing, aspect ratio, density, light/dark and device bounds; reuse current approved assets; no old branding.
-- [ ] 03 Notification lifecycle: preserve Sara icon; distinguish actual runtime activity from idle standby; audit post-install and welcome-back notification behavior, background service lifecycle, permission/channel handling and stale notifications.
-- [ ] 04 Sara bubble synchronization: idle mascot vs active Dynamic Island; Sara moves to left of active island and respects ongoing work, no duplicate mascot or conflicting touch targets; preserve humanistic personality, pink asset and existing motion; test concurrent Ubuntu install/chat and dialogs.
 - [ ] 05 Tutorial language: English UI follows selected locale, translate tutorial content consistently, no mixed English/Malay technical status; preserve code and commands. Review Dear You quality and language without replacing approved humanistic character.
 - [ ] 06 Live Execution UI: compact content-fitting Liquid Glass dialog, red Stop aligned with operation status, no redundant headers/separators/empty space; readable multi-operation state, human-readable labels, actual progress/timer, independent tasks, no misleading cancellation.
 - [ ] 07 Global media preview: replace dark/indigo hardcoded preview background with existing global Liquid Glass focus treatment; sharp content, blurred wallpaper, proper insets; preserve pinch/drag, dismissal, Dynamic Island lifecycle and media aspect ratio. Apply to image/attachment/artifact previews, audit video/audio where appropriate.
@@ -17,7 +15,6 @@ Owner-approved 2026-12-16 (MYT). UI first; then intelligence/lifecycle audits an
 - [ ] Skills naming: Attachments > Skills dialog title Plugins → Skills; keep MCP Plugins and Connectors distinct; retain catalog, provider logos and identifiers.
 - [ ] MCP approval: compact readable tool name, provider, purpose, data disclosure, inspectable actual parameters and explicit Approve/Deny; no raw JSON as default; maintain informed authorization.
 - [ ] Connector UI: compact tool review, selection/revoke and connection status; avoid repeated buttons/blank space; retain OAuth controls and approved catalog/layout, 13 connectors including Google Workspace group where existing; official logos, no redesign.
-- [ ] Memory editor: content-fitting layout, keyboard/scroll accessibility, Sara respects header; readable summary, remove duplicate semantic entries and raw internal keys in presentation, preserve manual user editing and clear controls.
 
 ## Phase B — intelligence and execution
 - [ ] 10 Streaming reliability: investigate timeout, truncated code, stale/incorrect response, retry binding, finish reasons, partial responses and provider differences; preserve original user message and attachment/skill selection; separate first token, idle and total timeout, avoid duplicate writes or remote actions.
@@ -42,9 +39,7 @@ Evidence: physical test 29 MCP partial; test 30 OAuth/permission persistence blo
 
 Owner directed UI-only completion; consolidated verification, CI, Netlify and physical testing are owner-managed. No acceptance checkbox is marked passed without evidence. Phase B intelligence / regex audit and Cortex PR 2 remain separate.
 
-- `67d61b40`: Agentic row follows ChatGPT; approved splash asset inset; Sara idle speech follows shared moving mascot; attachment filename cards; partial-message actions; localized context menu, memory presentation and tutorial copy.
 - `3d493e82`: current-turn local thumbnail cards, shared Glass image preview, compact Inspector, narrowly scoped presentation of echoed internal context markers, math rendering using Markwon 4.6.2 extensions; no raw memory/message deletion. Existing HTML sandbox remains the preview for integrated HTML/CSS/JS.
-- Final UI follow-up: suppress idle mascot overlap with dialogs while retaining active slots; associate thumbnails only with newly admitted turns; stable duplicate-filename keys; preserve adjacent currency expressions.
 
 Limits: old attachment rows without available bytes retain filenames, not fictional open actions; no persistent thumbnail store introduced. Standalone CSS/JS snippets retain code presentation; interactive preview is through HTML. Dear You retains its existing localized editorial catalogue. Canonical memory consolidation, true source provenance, provider capability/routing, streaming and notification lifecycle (including welcome-back and stale states) are Phase B audit items, not claimed resolved by visual changes. New math dependencies and UI source changes have not been compiled or tested by this batch.
 

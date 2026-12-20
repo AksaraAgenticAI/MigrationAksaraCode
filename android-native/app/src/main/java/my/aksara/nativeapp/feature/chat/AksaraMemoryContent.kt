@@ -32,7 +32,6 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
         Spacer(Modifier.height(8.dp))
         AksaraText(uiLabel("Goals","Matlamat"),size=15f,weight=700,family=AksaraTypography.heading)
         state.personalGoals.forEach{goal->AksaraText(goal.title+" · "+goal.progress+"%",size=12f,line=18f)}
-        AksaraText(uiLabel("Manage goals in Sara · Your Day.","Urus matlamat di Sara · Hari Awak."),size=11f,color=AksaraUnifiedGlass.secondary)
     }
     Spacer(Modifier.height(8.dp))
     if(editing){

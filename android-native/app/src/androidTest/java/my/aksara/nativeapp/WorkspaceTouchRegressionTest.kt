@@ -29,11 +29,11 @@ import java.io.File
 
 class WorkspaceTouchRegressionTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Composable private fun GlassTestHost(saraVisible:Boolean=false,content: @Composable () -> Unit) {
+    @Composable private fun GlassTestHost(content: @Composable () -> Unit) {
         val haze=remember{HazeState()}
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(AksaraThemeState.background).hazeSource(haze)){
             androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze) {
-                if(saraVisible)SaraVisibleTestAppearance(content=content) else content()
+                content()
             }
         }
     }
@@ -134,103 +134,6 @@ class WorkspaceTouchRegressionTest {
         node.assertIsDisplayed()
         assertEquals(id,node.fetchSemanticsNode().id)
     }
-    @Test fun saraShortcutRoutesRemainDistinctAndReachTheirOwners(){
-        val calls=mutableListOf<String>()
-        var clock=1_000L
-        compose.setContent {
-            GlassTestHost(saraVisible=true) {
-                WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,clockNow={clock},
-                    onTasks={calls+="tasks"},onSchedule={calls+="schedule"},onActivity={calls+="activity"})
-            }
-        }
-        val anchor=compose.onNodeWithTag("sara-shortcuts-anchor")
-        val expected=listOf("file-text" to "tasks","clock" to "schedule","activity" to "activity")
-        expected.forEach{(icon,route)->
-            compose.runOnIdle{clock+=1_000L}
-            anchor.performTouchInput{click()}
-            compose.waitForIdle()
-            compose.onNodeWithTag("sara-home-your_day",useUnmergedTree=true).performTouchInput{click()}
-            compose.waitForIdle()
-            compose.onNodeWithTag("sara-shortcut-$icon",useUnmergedTree=true).performTouchInput{click()}
-            compose.waitForIdle()
-            assertEquals(route,calls.last())
-        }
-        assertEquals(expected.map{it.second},calls)
-    }
-    @Test fun saraRapidRepeatedActionsAndTwentyHomeCyclesKeepOneMascot(){
-        var clock=1_000L
-        val visibility=mutableListOf<Boolean>()
-        compose.setContent {
-            GlassTestHost(saraVisible=true) {
-                val owner=remember{SaraCharacterOwner()}
-                CompositionLocalProvider(LocalSaraCharacterOwner provides owner){
-                    WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
-                        clockNow={clock},onShortcutsVisibilityChange={visibility.add(it)})
-                    SaraCharacterLayer(owner,Modifier.fillMaxSize())
-                }
-            }
-        }
-        val device=androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
-        val anchor=compose.onNodeWithTag("sara-shortcuts-anchor")
-        val home=compose.onNodeWithTag("sara-home-your_day",useUnmergedTree=true)
-        repeat(20){cycle->
-            compose.runOnIdle{clock+=1_000L}
-            if(cycle==0){
-                val action=anchor.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
-                // Simulate a burst admitted before recomposition; the same handler must open only once.
-                compose.runOnIdle{repeat(100){action.invoke()}}
-            }else anchor.performTouchInput{click()}
-            compose.waitUntil(5_000L){compose.onAllNodesWithTag("sara-home-your_day",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
-            home.assertIsDisplayed()
-            compose.onAllNodesWithContentDescription("Sara",useUnmergedTree=true).assertCountEquals(1)
-            device.pressBack()
-            compose.waitUntil(5_000L){compose.onAllNodesWithTag("sara-shortcuts-anchor").fetchSemanticsNodes().isNotEmpty()}
-            anchor.assertIsDisplayed()
-            compose.onAllNodesWithContentDescription("Sara",useUnmergedTree=true).assertCountEquals(1)
-        }
-        compose.runOnIdle{assertEquals(20,visibility.count{it})}
-    }
-    @Test fun saraManualHoldDragSurvivesIdleBlockAndCodeAndDocksDuringOperation(){
-        var character:SaraCharacterOwner?=null
-        var code by mutableStateOf(false)
-        var active by mutableStateOf(false)
-        compose.setContent {
-            GlassTestHost(saraVisible=true) {
-                val owner=remember{SaraCharacterOwner()}
-                SideEffect{character=owner;owner.idleBlocked=true}
-                CompositionLocalProvider(LocalSaraCharacterOwner provides owner,
-                    my.aksara.nativeapp.core.design.LocalAksaraMotionBudget provides false){
-                    WorkspaceLiveActivity(code,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
-                        extra=if(active)listOf(WorkspaceActivity("Chat","Running native tools")) else emptyList())
-                    SaraCharacterLayer(owner,Modifier.fillMaxSize())
-                }
-            }
-        }
-        compose.waitUntil(5_000L){character?.anchorInteractionEnabled==true}
-        val sara=compose.onNodeWithContentDescription("Sara",useUnmergedTree=true)
-        sara.assertIsDisplayed()
-        val distance=with(compose.density){96.dp.toPx()}
-        sara.performTouchInput{
-            down(center)
-            advanceEventTime(650)
-            moveBy(androidx.compose.ui.geometry.Offset(0f,distance/2))
-            advanceEventTime(80)
-            moveBy(androidx.compose.ui.geometry.Offset(0f,distance/2))
-            advanceEventTime(120)
-            up()
-        }
-        compose.waitUntil(5_000L){character?.anchorDetached==true}
-        compose.runOnIdle{code=true}
-        compose.waitUntil(5_000L){character?.anchorInteractionEnabled==true}
-        sara.assertIsDisplayed()
-        compose.runOnIdle{active=true}
-        compose.waitUntil(5_000L){character?.targetSurface()==SaraCharacterSurface.ISLAND&&character?.anchorInteractionEnabled==false}
-        compose.onNodeWithContentDescription("Sara activity",useUnmergedTree=true).assertIsDisplayed()
-        compose.runOnIdle{active=false}
-        compose.waitUntil(5_000L){character?.targetSurface()==SaraCharacterSurface.ANCHOR&&character?.anchorInteractionEnabled==true}
-        sara.assertIsDisplayed()
-        compose.runOnIdle{assertTrue(character?.anchorDetached==true)}
-    }
     @Test fun liveExecutionShowsFriendlyToolsAndLastDreamingRowWithoutFakeWaiting(){
         var chat by mutableStateOf(ChatState(busy=true,mode="gelap",responsePhase="streaming",
             operationStartedElapsedMs=AksaraMonotonicClock.nowMillis()-25000L,
@@ -270,7 +173,7 @@ class WorkspaceTouchRegressionTest {
                 androidx.compose.foundation.layout.Box(Modifier.width(320.dp)){
                     CompositionLocalProvider(LocalWorkspaceAmbient provides ambient,
                         my.aksara.nativeapp.core.design.LocalAksaraMotionBudget provides false){
-                        WorkspaceLiveActivity(false,forceVisible=true,showCharacter=false,
+                        WorkspaceLiveActivity(false,forceVisible=true,
                             extra=status?.let{listOf(WorkspaceActivity("Fixture",it))}.orEmpty())
                     }
                 }
@@ -296,7 +199,7 @@ class WorkspaceTouchRegressionTest {
             GlassTestHost {
             androidx.compose.foundation.layout.Box(Modifier.width(280.dp)){
                 WorkspaceLiveActivity(false,chat=ChatState(loaded=true,busy=true),onStop={stops++},
-                    extra=listOf(WorkspaceActivity("Chat","Sara Personal Assistant · Running native tools",UnifiedNotificationEngine.Identity.SARA,startedAtElapsedMs=1L)),
+                    extra=listOf(WorkspaceActivity("Chat","Running native tools",UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=1L)),
                     forceVisible=true,clockNow={now})
             }
             }

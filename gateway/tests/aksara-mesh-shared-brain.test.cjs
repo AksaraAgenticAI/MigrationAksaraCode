@@ -39,7 +39,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  assert.match(ALL,/Chat \| Code ialah navigasi semasa/);
 });
 
-test("current merged knowledge distinguishes Sara, connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Sara","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(ALL.includes(value),value);assert.match(ALL,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
+test("current merged knowledge distinguishes connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(ALL.includes(value),value);assert.match(ALL,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
 
 test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(ALL,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(ALL,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","Dreaming E5","Agentic (Cortex Engine)","Context Sharing"])assert.ok(ALL.includes(fact),fact);});
 
@@ -59,7 +59,7 @@ test("the same product identity leads system context without matching the user's
  assert.match(shortIdentity,/No web or tools\./);
  assert.ok(shortIdentity.length<B.PRODUCT_IDENTITY.length,"the same identity should not force the long cloud prompt into Askesis");
  const localRoute=fs.readFileSync(path.join(app,"java/my/aksara/nativeapp/feature/chat/LocalChatRoute.kt"),"utf8");
- assert.match(localRoute,/else NativeIdentity\.localInstruction\)/);
+ assert.match(localRoute,/append\(NativeIdentity\.localInstruction\)/);
  assert.equal(JSON.parse(fs.readFileSync(path.join(app,"assets/aksara-brain.json"),"utf8")).productIdentity,B.PRODUCT_IDENTITY);
  for(const id of M.CHAT_PROVIDERS)for(const question of [
   "siapa buat kau",

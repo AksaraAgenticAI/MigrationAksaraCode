@@ -36,26 +36,6 @@ class UnifiedMemoryRefinementTest {
         val forgotten=AksaraContinuousLearning.stampFactChanges(after,"",30)
         assertTrue(forgotten.learning.factStamps.single().forgotten)
         assertTrue(ContextPolicy.withoutSupersededPairs(oldPair,forgotten.learning.factStamps).isEmpty())
-        assertEquals("My Memory",SaraContentCatalog.memoryLabel("My Story"))
-        assertEquals("Memori Saya",SaraContentCatalog.memoryLabel("Kisah Saya"))
-    }
-    @Test fun discoverySavesShortAnswersAtomicallyAndPreservesQuestionContext(){
-        val topic="my_favourite_things"
-        val answers=listOf(SaraDiscoveryAnswer(topic,"invitation","Apa sesuatu yang awak suka?","tulis puisi"),
-            SaraDiscoveryAnswer(topic,"followup_1","Apa yang awak suka tentangnya?","sastera"),
-            SaraDiscoveryAnswer(topic,"followup_2","Kerap menikmatinya atau baru?","petikan indah"))
-        val notes=AksaraMemoryProfile.learnDiscovery("",answers)!!
-        assertTrue(notes.contains("tulis puisi"))
-        assertTrue(notes.contains("sastera"))
-        assertTrue(notes.contains("petikan indah"))
-        assertEquals(notes,AksaraMemoryProfile.learnDiscovery(notes,answers))
-        assertNull(AksaraMemoryProfile.learnDiscovery(notes,answers+answers.first()))
-        assertNull(AksaraMemoryProfile.learnDiscovery(notes,answers.map{it.copy(detail="password")}))
-        assertNull(AksaraMemoryProfile.learnDiscovery(notes,answers.map{it.copy(detail="tak nak")}))
-        val selected=ContextPolicy.selectMemory(notes,"apa yang aku suka")
-        assertTrue(selected.contains("tulis puisi"))
-        assertTrue(selected.contains("sastera"))
-        assertTrue(selected.contains("petikan indah"))
     }
     @Test fun bilingualAliasesShareOneFactAndDoNotMergeOtherAttributes(){
         val prefix="[Pengetahuan pengguna] "

@@ -346,7 +346,7 @@ class AutonomousMediaService:Service(){
         val startedAtWall=mutable.value?.takeIf{it.id==work.id}?.startedAtElapsedMs?.let{started->
             System.currentTimeMillis()-(AksaraMonotonicClock.nowMillis()-started).coerceAtLeast(0L)
         }
-        return UnifiedNotificationEngine.build(this,if(terminal)RESULTS else CHANNEL,my.aksara.nativeapp.R.drawable.sara_notification_status,
+        return UnifiedNotificationEngine.build(this,if(terminal)RESULTS else CHANNEL,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
             "Aksara Autonomous",text,identity=if(BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
             kind=if(terminal)UnifiedNotificationEngine.Kind.RESULT else UnifiedNotificationEngine.Kind.PROGRESS,
             indeterminate=indeterminate,ongoing=!terminal,autoCancel=terminal,open=open,actions=actions,subText=subText,
@@ -445,7 +445,7 @@ class AutonomousMediaService:Service(){
                     record(this,requestedId,"interrupted")
                     channels()
                     val open=PendingIntent.getActivity(this,requestedId.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",requestedId),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                    runCatching{UnifiedNotificationEngine.notify(this,requestedId.hashCode(),UnifiedNotificationEngine.build(this,RESULTS,my.aksara.nativeapp.R.drawable.sara_notification_status,
+                    runCatching{UnifiedNotificationEngine.notify(this,requestedId.hashCode(),UnifiedNotificationEngine.build(this,RESULTS,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
                         "Aksara Autonomous","Tugasan terganggu. Buka Aksara untuk sambung checkpoint.",identity=if(BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
                         kind=UnifiedNotificationEngine.Kind.RECOVERY,open=open))}
                 }

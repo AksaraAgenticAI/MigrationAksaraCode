@@ -28,37 +28,35 @@ Status: investigation only. No production-code change is proposed. Do not merge 
 The verified persistence change is a concrete regression candidate, not a proven device root cause. The previous speculative parser patch on this draft branch is withdrawn. Android physical reproduction, actual cause and corrective implementation remain pending.
 
 
-## Additional physical evidence — Sara Tell Me (2026-12-15)
-Owner reports Sara Tell Me works while ordinary Main Chat failed. Screenshot displays Active · 3 memory entries under Minat dan Pilihan. This establishes successful visible publication through Tell Me and rules out a universal inability of Memory Summary to display entries. It does not establish restart durability, Main Chat capture for every input, or the exact failure mechanism.
-- Current ChatViewModel.saveSaraDiscovery (lines 377–399) acquires contextMutex inside NonCancellable, computes next, calls contextStore.save(next), assigns savedContext=next only after save and publishes memoryNotes/learning.
+Screenshot displays Active · 3 memory entries under Minat dan Pilihan. This establishes successful visible publication through Tell Me and rules out a universal inability of Memory Summary to display entries. It does not establish restart durability, Main Chat capture for every input, or the exact failure mechanism.
 - Current captureOwnerMemory (lines 1754–1790) assigns savedContext=next before calling persistence.persistVerifiedMemory(next), whose stricter pre/post equality and read-back checks were added in eb6b544. Exceptions can revert in-memory state and skip publication.
 - Both paths use the same contextStore and stamped canonical context. Their transaction ordering, cancellation and verification differ. Tell Me passing is a differential control; it is not proof that verified persistence fails on the device. Ordinary capture may also fail before persistence (eligibility/extraction).
-- Prioritize differential tests: use an unambiguous existing supported ordinary capture sentence and an equivalent Tell Me answer on the same APK; trace eligibility, candidate, transaction/read-back, publication and restart for each. Check whether both produce entries visible from the same Memory Summary. Preserve Tell Me behavior; do not add another store or alter Sara UI. No production change authorized at this audit stage.
+- Prioritize differential tests: use an unambiguous existing supported ordinary capture sentence and an equivalent Tell Me answer on the same APK; trace eligibility, candidate, transaction/read-back, publication and restart for each. Check whether both produce entries visible from the same Memory Summary. No production change authorized at this audit stage.
 
 
 ## Owner-locked scope — Aksara Unified Memory Intelligence (2026-12-15)
 The owner approved the proposed architecture and explicitly requires fully automatic natural-language memory, alongside manual input. Audit first; improve/reuse existing capabilities and add only verified missing capabilities. No duplicate or overlapping engines, stores, indexing, capture pipelines or UI.
 
 ### Mandatory architecture
-- Two input modes, automatic and manual; both Main Chat and Sara can contribute and retrieve the same memory. Tell Me remains a manual entry path; explicit natural-language save/edit/delete and existing management UI also remain available.
+Tell Me remains a manual entry path; explicit natural-language save/edit/delete and existing management UI also remain available.
 - One Android-owned local-first canonical memory and shared transaction, independent of provider, session and persona. Shared extraction/normalization, consolidation, revision, persistence, retrieval and context selection; Memory Summary is a projection of actual committed knowledge, not a separate store.
-- Audit AksaraMemoryProfile, AksaraContinuousLearning, NativeEpisodicMemory, NativeSemanticRetrieval, ContextPolicy, SessionContextStore, saveSaraDiscovery, captureOwnerMemory and existing semantic index/job infrastructure before introducing anything. Map each responsibility and eliminate proven redundant paths; preserve existing good behavior and data migration compatibility.
+Map each responsibility and eliminate proven redundant paths; preserve existing good behavior and data migration compatibility.
 - Support ongoing extraction, deduplication, semantic consolidation, corrections, temporal awareness, relevant recall, context injection, and owner-controlled deletion. Durable deferred processing may reuse existing Android scheduling if needed; no requirement for an installed optional LLM, exact phrase or explicit save command for ordinary automatic capture. Evaluate available semantic inference routes under existing privacy settings; no silent export or provider switch. Bound resource usage without arbitrarily suppressing useful memories.
 
 ### Critical owner requirement: fully automatic, semantic-first
 - Users speak naturally in Malay, English, mixed language, slang, typos, fragmented statements, multiple clauses and across turns. Extract meaning from context without mandatory keywords, sentence templates, exact matches, fixed topic lists, or per-entry confirmation. Regex may assist but must not be the sole admission gate.
 - Automatically identify useful durable facts, interests, preferences, goals, projects, experiences, decisions and corrections; distinguish user statements from assistant inventions, quotations, hypothetical examples and fleeting context. Do not indiscriminately store every utterance as a durable fact. Uncertain information can remain contextual or pending for later consolidation rather than being silently discarded or asserted as fact.
 - Avoid excessive hard-coded exclusions and restrictive thresholds; every necessary guard must have a documented purpose and evidence. Preserve memory-off, explicit deletion, local-only/privacy settings, credential protection, provenance and truthful write acknowledgements. Do not require the user to learn a special memory syntax.
-- Manual input must not depend on automatic-capture heuristics; all accepted changes go through the same canonical transaction. No Sara-specific memory or provider-owned substitute.
+- Manual input must not depend on automatic-capture heuristics; all accepted changes go through the same canonical transaction.
 - Do not claim a save until durable commit succeeds. A failed verification must not silently erase valid prior memory; investigate transaction ordering, concurrency, cancellation, read-back and state publication.
 
 ### Acceptance gates
 1. Reproduce original regression and compare exact last-good/failing APKs; test known-supported ordinary capture alongside natural variants and Tell Me.
-2. Demonstrate equivalent automatic capture from Main Chat and Sara, manual input from both, and cross-persona retrieval of committed facts.
+2.
 3. Test natural paraphrases, code-switching, multi-fact inputs and corrections without special phrasing or confirmation. Include negative controls for fabricated, hypothetical and third-party claims.
 4. Verify consolidation, deduplication, temporal updates, semantic recall, deletion without resurrection, restart/force-stop, New Chat, provider parity and memory-off/local-only controls.
 5. Measure capture accuracy, missed useful facts, false memories, retrieval relevance, token/RAM/latency costs versus baseline; report real results, not just green CI. Reuse existing Forge harness and add missing cases. Physical Android validation remains required.
-6. One draft PR, no unrelated UI or Sara personality changes, no new engine unless a proven capability gap cannot be filled by existing components. Audit → evidence-supported implementation → consolidated verification → report. Scope locked; production changes not yet made on this draft.
+6. Audit → evidence-supported implementation → consolidated verification → report. Scope locked; production changes not yet made on this draft.
 
 
 ## Further research — owner-approved mandatory improvements (2026-12-15)
@@ -92,7 +90,7 @@ All twelve are mandatory acceptance workstreams within the same PR, not twelve i
 | 12 | Forge Memory Benchmark | Reuse existing verification harness; add missing LongMemEval-inspired and personalization cases, bilingual paraphrases, false/missed fact metrics, retrieval relevance, updates, deletion and resource measurements; require actual physical evidence. |
 
 ### Execution governance
-- Single draft PR #201; all earlier owner-locked constraints remain binding. No unrelated UI changes, Sara personality changes, duplicate stores, models, indexes or engines. Do not replace functioning components without evidence of necessity.
+- Single draft PR #201; all earlier owner-locked constraints remain binding. Do not replace functioning components without evidence of necessity.
 - Fully automatic capture is the central requirement: semantic understanding rather than restrictive sentence matching. Necessary privacy, deletion and truthful persistence protections remain, without imposing arbitrary admission rules.
 - Complete the evidence-led regression investigation, inventory and responsibility mapping before changing production code. Consolidate overlapping work into cohesive implementation batches and verify once per meaningful change. Report evidence, failures and remaining physical tests. Do not merge or mark ready prematurely.
 - Planning approved; implementation not started in this update. All benchmark outcomes and the exact regression root cause remain unverified.
@@ -116,8 +114,7 @@ Audit all affected capture, serialization, migration, consolidation, retrieval a
 Planning locked; no production-code implementation authorized by this update.
 
 
-### Owner clarification — Aksara and Sara parity (04:20 UTC, 2026-12-15)
-Dynamic, Automatic, Adaptive and Scalable governance applies equally and end-to-end to Aksara Main Chat and Sara, including Sara Tell Me manual input and ordinary conversational automatic input. Every locked workstream and replacement of arbitrary fixed memory limits applies to both personas through the SAME canonical memory, transaction, consolidation, lifecycle, retrieval and resource-governance implementation. No persona-specific memory caps, duplicated stores or separate policy engines; model-specific context budgets may adapt to actual model capabilities, not arbitrary persona restrictions. Verify bidirectional capture and recall, update/delete visibility, restart durability and large-memory behavior across both personas. Preserve Sara's distinct personality, voice, mascot and existing UI; this is a shared memory architecture change only. Planning remains locked; no production code changes in this update.
+Every locked workstream and replacement of arbitrary fixed memory limits applies to both personas through the SAME canonical memory, transaction, consolidation, lifecycle, retrieval and resource-governance implementation. No persona-specific memory caps, duplicated stores or separate policy engines; model-specific context budgets may adapt to actual model capabilities, not arbitrary persona restrictions. Verify bidirectional capture and recall, update/delete visibility, restart durability and large-memory behavior across both personas. Planning remains locked; no production code changes in this update.
 
 ## Implementation record (owner authorized 04:33 UTC)
 - Shared save-before-publish transaction used by Main Chat, Tell Me, voice and semantic capture; encrypted record verification checks memory projection and revisions, not post-write equality of unrelated session state.

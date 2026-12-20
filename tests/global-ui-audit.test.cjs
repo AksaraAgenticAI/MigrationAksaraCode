@@ -197,7 +197,7 @@ test("App-owned native modals register with the workspace and never enable cross
   assert.match(focus,/focusRequester\(focusRequester\).focusable\(enabled=front\)/);
   assert.match(focus,/AksaraModalFocusLayer\(backdrop,progress/);
   assert.match(screen,/LocalAksaraModalRegistry provides modalRegistry/);
-  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\|\|\(!flatTheme&&saraHomeFocus>\.001f\)\)/);
+  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\)/);
   assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(activity,/if\(showStorage\) AksaraNativeGlassDialog/);
   assert.doesNotMatch(activity,/storageBackdrop/);
@@ -297,7 +297,7 @@ test("Full tracked Android UI passes every existing pattern gate, including unch
 test("Neutral ink accessors retain the previous values and do not restore gold aliases",()=>{
  const design=read(main+"core/design/AksaraDesign.kt");
  assert.match(design,/val foregroundInk get\(\)=AksaraThemeState\.foreground/);
- assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+ assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
  assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
  assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });
@@ -349,7 +349,7 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
   assert.ok(privacy.includes("activity.setVaultEnabled(choice==on)"));
   assert.ok(privacy.includes("activity::lockVault"));
-  assert.ok(design.includes("val wallpaperOpticalTint get() = AksaraThemeState.saraPalette?.let{Color(it.optical)} ?: Color(0x350A1722)"));
+  assert.ok(design.includes("val wallpaperOpticalTint get() = Color(0x350A1722)"));
   assert.ok(design.includes("val wallpaperOpticalBlur = 1.dp"));
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));

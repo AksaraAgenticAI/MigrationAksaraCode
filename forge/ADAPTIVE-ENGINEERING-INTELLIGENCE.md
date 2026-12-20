@@ -7,7 +7,7 @@ Delivery: stacked draft PR targeting forge/unified-intelligence-system-master, f
 
 ## 1. Mission and constraints
 
-Increase verified engineering outcomes per unit of effort through the existing Forge harness. Audit → Reuse → Optimize → Extend → Evaluate. Complete → Consolidate → Verify → Report. Apply AGENTS.md, CONSTITUTION.md, EVIDENCE.md, EVALUATION.md, CLOSURE.md, the engineering orchestrator and the visual-refinement skill. This specification does not supersede locked policy. Development-only; no Android app changes, APK dependencies, provider calls, telemetry, paid agents, new release workflow, weakened gates, automatic merge, or automatic modification of authoritative policies. Sara evolution, Askesis #185 and long-term Memory Intelligence are out of scope.
+Increase verified engineering outcomes per unit of effort through the existing Forge harness. Audit → Reuse → Optimize → Extend → Evaluate. Complete → Consolidate → Verify → Report. Apply AGENTS.md, CONSTITUTION.md, EVIDENCE.md, EVALUATION.md, CLOSURE.md, the engineering orchestrator and the visual-refinement skill. This specification does not supersede locked policy. Development-only; no Android app changes, APK dependencies, provider calls, telemetry, paid agents, new release workflow, weakened gates, automatic merge, or automatic modification of authoritative policies.
 
 ## 2. Audited baseline
 
@@ -77,7 +77,7 @@ Source: founder-supplied Codex progress and closure report for #186, culminating
 | EL-002 | Stale source assertions expected pre-normalized MCP/Ambient routing. | Trace affected semantic contracts and update assertions only with evidence that intended behavior changed. | Old vs normalized route fixture; positive and negative permission/dispatch paths; mutation must fail. |
 | EL-003 | Heavy offline Hermes fixture timed out at 30s under contention; local duration reported 29.4s; ceiling raised to 60s. | Separate timeout budget from behavioral correctness and performance regression. | Record durations, environment and rationale; preserve assertions; flag repeated slowdowns and avoid automatic timeout inflation. |
 | EL-004 | Compose CompositionLocal read inside non-composable click callback; source checks passed but Android compile failed. | Framework-aware validation and compile evidence are distinct from source tests. | Candidate compile fixture capturing action in composition vs invalid callback read; actual Android compile required to claim fix. |
-| EL-005 | Visible Sara persona prefix interfered with task/MCP/memory/research/local intent classification. | Keep presentation/persona context separate from semantic dispatch; preserve authorization and transcript identity. | Normalized/unnormalized request, provider transcript context and owner dispatch; negative authorization checks. |
+| EL-005 | Visible Aksara persona prefix interfered with task/MCP/memory/research/local intent classification. | Keep presentation/persona context separate from semantic dispatch; preserve authorization and transcript identity. | Normalized/unnormalized request, provider transcript context and owner dispatch; negative authorization checks. |
 
 Do not recreate product bugs in production. Use isolated fixtures or actual existing regression tests. If a case cannot be reproduced, mark reported-only and retain its limitations. Add new lessons only when meaningful; no per-error SKILL.md churn.
 

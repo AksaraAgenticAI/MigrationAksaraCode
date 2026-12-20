@@ -76,10 +76,10 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
  assert.doesNotMatch(voice,/AksaraGlobalSelector\(VoicePersonalities/);
- assert.match(voice,/AksaraText\("Sara",Modifier.fillMaxWidth\(\)/);
+ assert.match(voice,/AksaraButton\("Aksara"/);
  assert.match(voice,/AksaraGlobalSelector\(VoiceSpokenLanguages\.map\{spokenLanguageLabels\.getValue\(it\)\},spokenLanguageLabels\.getValue\(restoreVoiceSpokenLanguage\(spokenLanguage\)\),vertical=true\)/);
  const voiceOwner=read(chat+"../voice/VoiceContent.kt");
- assert.match(voiceOwner,/VoicePersonalities=listOf\("Sara"\)/);
+ assert.match(voiceOwner,/VoicePersonalities=listOf\("Aksara"\)/);
  assert.match(voiceOwner,/VoiceSpokenLanguages=listOf\("auto","ms-MY","en"\)/);
  assert.match(voiceOwner,/voiceSpokenLanguageInstruction\(spokenLanguage\)/);
  assert.match(voiceOwner,/putString\("spoken_language",next\)/);
@@ -232,34 +232,9 @@ test('Only Love uses plain, smaller, right-aligned author and work attribution',
  assert.match(read(chat+'AksaraScreen.kt'),/message\.model=="local-philosophy-quote"\)compactPhilosophyAttribution\(visibleMessage\)/);
 });
 
-test('root Sara playful idle glass inherits the shared workspace backdrop',()=>{
- const screen=read(chat+'AksaraScreen.kt'),sara=read(chat+'SaraCharacterOwner.kt');
- assert.match(sara,/if\(phrase!=null\)\s*\{[\s\S]*?AksaraGlassSurface\(/);
- assert.match(screen,/CompositionLocalProvider\(LocalBackdrop provides workspaceBackdrop\)\s*\{\s*SaraCharacterLayer\(saraCharacterOwner,Modifier\.matchParentSize\(\),visible=!cameraVisionOpen&&!islandOpen,\s*hideIdleAnchor=[^\n]+\)\s*\}/);
-});
-
-test('Sara free motion keeps frame target reads local and gesture scope stable on layout resize',()=>{
- const sara=read(chat+'SaraCharacterOwner.kt');
- const root=sara.slice(sara.indexOf('internal fun SaraCharacterLayer'),sara.indexOf('private fun SaraCharacterTranslation'));
- const motion=sara.slice(sara.indexOf('private fun SaraCharacterTranslation'));
- assert.match(root,/SaraCharacterTranslation\(anchored,free,freePositionState,::bound,spec\)/);
- assert.doesNotMatch(root,/animateFloatAsState\(shift\./);
- assert.match(motion,/val position=if\(free\)freePosition\.value else null/);
- assert.match(motion,/val movementSpec=if\(position!=null\)snap<Float>\(\) else spec/);
- assert.match(root,/\.pointerInput\(owner,baseWidth,baseHeight\)/);
- assert.doesNotMatch(root,/\.pointerInput\(rootSize,free\)/);
- assert.match(root,/spring<Float>\(dampingRatio=\.78f,stiffness=380f\)/);
- assert.match(root,/kotlin\.math\.exp\(-4\.8f\*dt\)/);
- assert.match(root,/detectDragGesturesAfterLongPress\(/);
-});
-
-test('Shared Sara overlay releases only a vacated workspace row while active Island keeps measured space',()=>{
- const screen=read(chat+'AksaraScreen.kt'),nav=read(chat+'AksaraWorkspaceNavigation.kt'),sara=read(chat+'SaraCharacterOwner.kt');
- assert.ok(sara.includes('owner.updateAnchorPlacement(free,position,anchored,anchorHalfRow)'));
- assert.ok(nav.includes('onReserveSpaceChange(islandOccupiesSpace||(workspaceCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))'));
- assert.ok(nav.includes('Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else anchorRowHeight)'));
- assert.ok(nav.includes('val anchorRowHeight=if(minimized)48.dp else 84.dp'));
- assert.ok(nav.includes('if(showSaraAnchor&&workspaceCharacter)Modifier.heightIn'));
+test('Island keeps measured space only while active',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),nav=read(chat+'AksaraWorkspaceNavigation.kt');
+ assert.ok(nav.includes('onReserveSpaceChange(islandOccupiesSpace)'));
  assert.ok(screen.includes('if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp'));
  assert.ok(screen.includes('onReserveSpaceChange={reserveIslandSpace=it}'));
 });
@@ -271,7 +246,6 @@ test('approved glass refinement preserves reference sheets and wraps the island 
  assert.doesNotMatch(attachment,/refinedWallpaperOptics/);
  assert.match(nav,/size=14f,weight=550,softWrap=true,color=if\(display.label/);
  assert.doesNotMatch(nav,/surfaceTint=AksaraUnifiedGlass.userBubble/);
- assert.match(screen,/AksaraModalFocusLayer\(workspaceBackdrop,saraHomeFocus/);
  assert.match(byok,/if\(tab!="BYOK"\|\|usageExpanded\)/);
  assert.match(byok,/if\(tab!="BYOK"\|\|advancedExpanded\)/);
  assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=tab=="BYOK"\)/);

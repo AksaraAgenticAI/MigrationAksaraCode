@@ -33,7 +33,7 @@ const chapterQuestions = [
   "Boleh kau buat gambar, video dan media?",
   "Macam mana aku tahu kerja dah selesai?",
   "Apa beza Microphone dan Voice Chat?",
-  "Sara tu siapa sebenarnya?",
+  "Siapa yang menjawab bila aku guna Voice Chat?",
   "Kenapa design kau macam ni?",
   "Kenapa ada puisi dan falsafah dalam aplikasi AI?",
   "Ke mana kau akan pergi selepas ini?"
@@ -242,7 +242,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.doesNotMatch(screen,/ambientEnabled=true,ambientOpening=/);
   assert.doesNotMatch(screen,/AksaraChatBubble\(Message\("welcome/);
   assert.doesNotMatch(screen,/AmbientBubbles\(/);
-  assert.match(screen,/vm\.ambient\.nextIsland\(ambientEpoch,latestAmbientProfile,latestSaraAmbientMode\)/);
+  assert.match(screen,/vm\.ambient\.nextIsland\(ambientEpoch,latestAmbientProfile\)/);
   assert.doesNotMatch(screen,/opening\?\.replyContext\(/);
   const effect=screen.slice(screen.indexOf("val ambientEligible"),screen.indexOf("val motionLifecycle="));
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.nextIsland\(/);
@@ -261,9 +261,9 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/LocalWorkspaceAmbient\.current\?\.takeIf\{operations\.isEmpty\(\)\}/);
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
-  assert.match(vm,/val routeQuestion = SaraPersonalAssistant\.request\(question\)/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*routingMode=requestMode,\s*researchStatus=if\(explicitMcp&&\(McpChatTools\.explicitPrivateRequest\(mcpQuestion\)\|\|nativeMcpComposition!=null\|\|hasPlugin\|\|effective!=null\|\|resumeMcp\)\)"mcp_private_request" else null,\s*saraExperience=saraTurn,\s*selectedSkillIds=if\(hasPlugin\)selectedSkillIds else emptyList\(\),selectedSkillDigest=if\(hasPlugin\)OfficialSkillLibrary\.contextDigest\(pluginContext\) else null\)/);
-  assert.match(vm,/val acceptedAmbient=if\(!goalQuery&&!saraIdentity&&!localOnly&&!publicOnly/);
+  assert.match(vm,/val routeQuestion = question/);
+  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*routingMode=requestMode,\s*researchStatus=if\(explicitMcp&&\(McpChatTools\.explicitPrivateRequest\(mcpQuestion\)\|\|nativeMcpComposition!=null\|\|hasPlugin\|\|effective!=null\|\|resumeMcp\)\)"mcp_private_request" else null,\s*selectedSkillIds=if\(hasPlugin\)selectedSkillIds else emptyList\(\),selectedSkillDigest=if\(hasPlugin\)OfficialSkillLibrary\.contextDigest\(pluginContext\) else null\)/);
+  assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
   assert.match(payload,/val ambientReply=if\(!isolatedContext\)acceptedAmbient else ""/);

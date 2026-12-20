@@ -61,8 +61,8 @@ class AksaraRuntimeService : Service() {
         val state = if (count > 0) backgroundUiLabel(this, "Cortex Engine · $count active "+if(count==1)"session" else "sessions", "Cortex Engine · $count sesi aktif")
             else backgroundUiLabel(this,"Cortex standby","Cortex sedia")
         return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.aksara_runtime_status,
-            "Sara · Runtime",state,
-            identity=UnifiedNotificationEngine.Identity.SARA,kind=UnifiedNotificationEngine.Kind.STATUS,
+            "Aksara · Runtime",state,
+            identity=UnifiedNotificationEngine.Identity.AKSARA,kind=UnifiedNotificationEngine.Kind.STATUS,
             ongoing=true,autoCancel=false,open=open,subText=backgroundUiLabel(this,"Background session","Sesi latar"),
             actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,backgroundUiLabel(this,"Stop runtime","Hentikan runtime"),stop)),immediate=true)
     }

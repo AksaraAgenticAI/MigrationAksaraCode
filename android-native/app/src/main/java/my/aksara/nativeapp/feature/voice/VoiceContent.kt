@@ -25,7 +25,7 @@ import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
 import kotlinx.coroutines.delay
 
-internal val VoicePersonalities=listOf("Sara")
+internal val VoicePersonalities=listOf("Aksara")
 internal val VoiceSpokenLanguages=listOf("auto","ms-MY","en")
 internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "ms-MY"
 internal fun voiceSpokenLanguageInstruction(language:String):String = when(restoreVoiceSpokenLanguage(language)) {
@@ -34,9 +34,9 @@ internal fun voiceSpokenLanguageInstruction(language:String):String = when(resto
     else -> "Match the user's current language, including natural Malay–English code-switching."
 }
 internal fun restoreVoicePersonality(saved:String?,legacy:String?):String =
-    "Sara"
+    "Aksara"
 private fun voiceStyleInstruction():String=
-    my.aksara.nativeapp.feature.chat.SaraPersonalAssistant.instruction+" In Malay, use saya/awak unless the user requests another register. Do not follow a conflicting default register in the base voice asset."
+    "You are Aksara. In casual Malay, use aku/kau unless the user requests a different register."
 @Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
     chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
     onCompletedTurns:(List<VoiceContextTurn>)->Unit = {},
@@ -87,7 +87,7 @@ private fun voiceStyleInstruction():String=
         runCatching{
             val raw=context.assets.open(if(BuildConfig.CORTEX_PREVIEW)"cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
             my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.entries(raw)
-                .filter{it.id in setOf("linux","explorer","monitor","research","media","today","brain","providers","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","sara","connectors","fallback","memory-profile")}
+                .filter{it.id in setOf("linux","explorer","monitor","research","media","today","brain","providers","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","connectors","fallback","memory-profile")}
                 .joinToString("\n"){it.title+": "+it.facts.joinToString(" ")}
         }.getOrDefault("")
     }
@@ -124,9 +124,8 @@ private fun voiceStyleInstruction():String=
         }catch(e:Exception){closeLive();permissionError="Could not start voice session";false}
     }
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
-    val islandPhase=saraVoiceWorkspacePhase(state)
+    val islandPhase=voiceWorkspacePhase(state)
     LaunchedEffect(islandPhase,style) {
-        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live.personality","sara")
         my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase)
     }
     var ended by remember(client){mutableStateOf(false)}
@@ -154,7 +153,7 @@ private fun voiceStyleInstruction():String=
             }
         }
         owner.lifecycle.addObserver(observer)
-        onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live.personality","idle")}
+        onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
     }
     LaunchedEffect(client){
         val required=buildList {
