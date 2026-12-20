@@ -143,13 +143,13 @@ internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english
                         "autonomous.project.plan"->"Workspace · dependency plan"
                         "autonomous.project.bundle"->"Workspace · verify & export"
                         "autonomous.research"->"Workspace · research evidence"
-                        "autonomous.team.plan"->"Hermes · team planning"
-                        "autonomous.team.review"->"Hermes · project review"
-                        "autonomous.team.repair"->"OpenCode · project repair"
+                        "autonomous.team.plan"->"Cortex · team planning"
+                        "autonomous.team.review"->"Cortex · project review"
+                        "autonomous.team.repair"->"Cortex · project repair"
                         "autonomous.plan"->uiLabel("Autonomous · planning","Autonomous · perancangan")
                         "autonomous.content"->uiLabel("Autonomous · content","Autonomous · kandungan")
-                        "autonomous.hermes"->"Hermes Agent · headless"
-                        "autonomous.opencode"->"OpenCode · headless"
+                        "autonomous.hermes"->"Cortex · headless"
+                        "autonomous.opencode"->"Cortex · headless"
                         "autonomous.export"->uiLabel("Artifact · build and verify","Artifact · bina dan sahkan fail")
                         "autonomous.recover"->uiLabel("Autonomous · render recovery","Autonomous · pemulihan render")
                         "autonomous.task"->uiLabel("Autonomous · task result","Autonomous · hasil tugasan")

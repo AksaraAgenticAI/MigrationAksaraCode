@@ -65,3 +65,59 @@ test('Chat: Skill Plugins and generic MCP are retired; official connectors and C
   // Cortex keeps its own Skills/MCP surface.
   assert.ok(fs.existsSync(path.join(root, chat + 'McpAdaptiveContent.kt')), 'Cortex MCP management stays');
 });
+
+const cortex = 'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/';
+
+test('Chat continuity: executed tool results survive a failed continuation; a streamed answer is kept', () => {
+  const t = read(app + 'feature/chat/ChatInferenceTransport.kt');
+  assert.match(t, /if\(spoke\|\|e is CancellationException&&e !is TimeoutCancellationException\)throw e/);
+  assert.ok(!t.includes('if(spoke||!gateway||e is CancellationException'), 'BYOK continuation failure must not discard executed actions');
+  assert.match(t, /continuation\.append\(event\.text\)/);
+  assert.match(t, /r==null->current\.copy\(reply=continuation\.toString\(\)/);
+});
+
+test('Cortex routing: kernel ownership, stale busy recovery and no fall-through to Bash', () => {
+  const route = read(cortex + 'CortexComposerRoute.kt');
+  assert.match(route, /fun shellOwnsTerminal\(/);
+  assert.match(route, /fun effectiveState\(/);
+  assert.match(route, /onPath\(word\)&&complete\(trimmed\)/);
+  assert.ok(!/Regex\("[^"]*(?:fix|tolong|buat|please)/i.test(route), 'no keyword intent classifier');
+  const screen = read(cortex + 'CortexPreviewScreen.kt');
+  assert.match(screen, /it never falls through to Bash/);
+  assert.match(screen, /ComposerHold\.AGENT_NOT_READY/);
+  const hook = read('android-native/app/src/cortex/assets/cortex-foundation/aksara-signature-terminal');
+  assert.match(hook, /printf 'idle\\npid:%s\\n' "\$\$"/);
+  assert.match(hook, /printf "busy\\npid:%s\\n" "\$\$"/);
+});
+
+test('Cortex runtime awareness is collected at task start, not assumed', () => {
+  const facts = read(cortex + 'CortexRuntimeFacts.kt');
+  assert.match(facts, /etc\/os-release/);
+  assert.match(facts, /SUPPORTED_ABIS/);
+  assert.match(facts, /CortexComposerRoute\.onGuestPath\(root,it\)/);
+  assert.ok(!/26\.04/.test(facts), 'the Ubuntu release is read, never hardcoded');
+  const engine = read(cortex + 'CortexNativeAgentEngine.kt');
+  assert.match(engine, /localizedObjective\(prompt,runCatching\{CortexRuntimeFacts\.collect\(context,folder\)\}/);
+});
+
+test('One Cortex identity and lifecycle for engineering work', () => {
+  const nav = read(app + 'feature/chat/AksaraWorkspaceNavigation.kt');
+  assert.match(nav, /"Cortex" to listOf\("opencode","hermes"\)/);
+  const controller = read(cortex + 'CortexNativeAgentController.kt');
+  assert.ok(!/activityLabel=if\(slot==CortexSlot\.OPENCODE\)"OpenCode"/.test(controller));
+  assert.match(controller, /CORTEX_ACTIVITY="Cortex"/);
+  const panel = read(cortex + 'CortexNativeAgentPanel.kt');
+  assert.ok(!panel.includes('"OpenCode Agent"') && !panel.includes('CortexSlot.HERMES->"Hermes Agent"'));
+  assert.match(panel, /if\(health!="Online"&&!busy&&!queueRunning\)/);
+  for (const file of ['feature/chat/LiveExecution.kt', 'feature/chat/AutonomousMediaService.kt']) {
+    assert.ok(!/"(?:OpenCode|Hermes)(?: Agent)? · /.test(read(app + file)), `${file} still labels work with an engine name`);
+  }
+});
+
+test('Markdown tables render as a measured, horizontally scrolling grid', () => {
+  const md = read(app + 'core/design/FluidityMarkdown.kt');
+  assert.match(md, /MarkdownTable\.split\(part\.text\)/);
+  const table = read(app + 'core/design/MarkdownTable.kt');
+  assert.match(table, /horizontalScroll\(rememberScrollState\(\)\)/);
+  assert.match(table, /maxIntrinsicHeight/);
+});

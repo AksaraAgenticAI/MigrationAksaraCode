@@ -21,7 +21,7 @@ class LockedWorkspaceTest {
         val runtime=NativeRuntimeBus.Snapshot(latest=mapOf(
             "cortex.agent.hermes" to NativeRuntimeBus.Signal("cortex.agent.hermes","running",1)))
         val active=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming"),runtime)
-        assertEquals(listOf("Chat","Hermes"),active.map{it.label})
+        assertEquals(listOf("Chat","Cortex"),active.map{it.label})
         assertEquals("Running",active.last().status)
     }
     @Test fun leavingLinuxClearsStaleSlotRequests() {

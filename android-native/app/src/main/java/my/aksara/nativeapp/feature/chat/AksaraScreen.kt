@@ -458,7 +458,7 @@ const val WelcomeText = "Good to see you, curious mind."
     // Main Chat requests foreground frame pacing even while the keyboard is
     // animating. Android owns the final refresh rate, power and thermal policy.
     // Preserve the existing policy for other destinations.
-    val renderBudget=!keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
+    val renderBudget=!keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","Cortex") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),
         permitted=currentPage==chatPage || (motionBudget && renderBudget))
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")

@@ -64,7 +64,7 @@ class WorkspaceActivityPolicyTest {
         assertEquals("Downloading Model · 64%",active.single{it.label=="Model"}.status)
         assertEquals("Speaking",active.single{it.label=="Voice"}.status)
         assertEquals("Recording Video",active.single{it.label=="Camera"}.status)
-        assertEquals("Queued",active.single{it.label=="Hermes"}.status)
+        assertEquals("Queued",active.single{it.label=="Cortex"}.status)
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
             "model.operation" to "idle","model.progress" to "64",
             "voice.live" to "idle","camera.operation" to "idle",
@@ -116,9 +116,15 @@ class WorkspaceActivityPolicyTest {
     @Test fun headlessExecutionIsNotDuplicatedByActiveChatOrSameCortexAgent(){
         val signals=snapshot("execution.headless.hermes" to "running")
         assertEquals(listOf("Chat"),activeWorkspaceOperations(ChatState(busy=true),signals).map{it.label})
-        assertEquals(listOf("Hermes"),activeWorkspaceOperations(ChatState(),signals).map{it.label})
-        assertEquals(listOf("Hermes"),activeWorkspaceOperations(ChatState(),snapshot(
+        assertEquals(listOf("Cortex"),activeWorkspaceOperations(ChatState(),signals).map{it.label})
+        assertEquals(listOf("Cortex"),activeWorkspaceOperations(ChatState(),snapshot(
             "execution.headless.hermes" to "running","cortex.agent.hermes" to "running")).map{it.label})
+    }
+    @Test fun bothEnginesShareOneCortexLifecycleEntry(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot(
+            "cortex.agent.opencode" to "running","cortex.queue.hermes" to "queued","execution.headless.opencode" to "running"))
+        assertEquals(listOf("Cortex"),active.map{it.label})
+        assertEquals("Running",active.single().status)
     }
     @Test fun voiceMenuOrderIsOwnerApproved(){
         assertEquals(listOf("Microphone","Voice Chat","Voice Notes","Listening Mode","Live Translation"),voiceMenuItems.map{it.label})

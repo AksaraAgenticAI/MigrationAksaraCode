@@ -980,7 +980,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         else if(!projectTerminalVisible) CortexCommandBar(
             value=input,
             enabled=if(project!=null)vm.ssh.canReview(selectedSlot,input,vm.automaticEngineering,vm::sshReady) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
-            placeholder=if(project!=null) project.name else if(mainSelected) uiLabel("Command, or describe a task…","Arahan, atau terangkan tugasan…") else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
+            placeholder=if(project!=null) project.name else if(mainSelected) uiLabel("Command, or describe a task…","Arahan, atau terangkan tugasan…") else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Describe Your Task…" else "Agent Command…",
             syntaxHighlight=project==null&&mainSelected,
             adaptive=project!=null||nativeSelected,
             suggestion=if(project==null&&mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",

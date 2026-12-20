@@ -183,7 +183,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if(req.operation in setOf("run","test"))providerReceipts.remove(slot)
         update(slot){it.copy(startedElapsedMs=started,durationMs=null,approval=null,approvalSending=false,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val cancellationOwner=Any()
-        val activityLabel=if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
+        val activityLabel=CORTEX_ACTIVITY
         val job=scope.launch(start=CoroutineStart.LAZY) {
             var executionDispatched=false
             try {
@@ -350,7 +350,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         if((ubuntu&&projectJobs.containsValue(true))||
             (task&&activeSlots().isNotEmpty()&&my.aksara.nativeapp.feature.chat.NativeResourceGovernor.parallelism(app)<2))return false
         val started=android.os.SystemClock.elapsedRealtime()
-        val activityLabel=if(ubuntu)"Ubuntu" else if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
+        val activityLabel=if(ubuntu)"Ubuntu" else CORTEX_ACTIVITY
         val cancellationOwner=Any()
         val old=state(slot)
         update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
@@ -424,7 +424,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val initial=if(input==null)saved?:return false else runCatching{CortexNativeQueue.create(state(slot),input)}.getOrNull()?:return false
         if(!initial.matches(state(slot))||initial.next()<0)return false
         val queueOwner=Any()
-        val activityLabel=if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
+        val activityLabel=CORTEX_ACTIVITY
         val job=scope.launch(start=CoroutineStart.LAZY){
             var q=initial
             var current=-1
@@ -494,3 +494,6 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     fun cancelAll(){queueJobs.values.toList().forEach{it.cancel()};jobs.values.toList().forEach{it.cancel()};states.keys.toList().forEach{dismiss(it)}}
 }
+
+/** One user-facing identity for engineering work; the engine in use stays in diagnostics and Settings. */
+internal const val CORTEX_ACTIVITY="Cortex"

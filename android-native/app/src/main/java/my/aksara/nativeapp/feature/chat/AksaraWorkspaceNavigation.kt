@@ -271,7 +271,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             add(WorkspaceActivity("Voice",status,startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0}))
         }
     }
-    for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
+    // Engineering engines share one Cortex lifecycle entry (one status, timer and Stop), never one card per engine.
+    for((label,ids) in listOf("Ubuntu" to listOf("ubuntu"),"Cortex" to listOf("opencode","hermes"))) {
+        val id=ids.firstOrNull{candidate->listOf("cortex.agent.","cortex.project.","cortex.queue.").any{runtime.latest[it+candidate]?.status in setOf("checking","installing","running","cancelling","queued")}}?:ids.first()
         val signal=runtime.latest["cortex.agent."+id]?.takeIf{it.status in setOf("checking","installing","running","cancelling")}
             ?: runtime.latest["cortex.project."+id]?.takeIf{it.status in setOf("running","cancelling")}
         val status=signal?.status ?: runtime.latest["cortex.queue."+id]?.status
@@ -285,7 +287,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     // Main Chat already owns its headless work; do not add a duplicate agent card.
     if(!chat.busy&&media?.state !in setOf("queued","running")){
-        for((id,label) in listOf("opencode" to "OpenCode","hermes" to "Hermes","python" to "Python")){
+        for((id,label) in listOf("opencode" to "Cortex","hermes" to "Cortex","python" to "Python")){
             if(runtime.latest["execution.headless."+id]?.status=="running"&&none{it.label==label})
                 add(WorkspaceActivity(label,"Running"))
         }
@@ -327,7 +329,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
     val canRetry=allowInteraction&&retry!=null&&retryId!=null&&recovery!=null&&
         ChatBranching.questionForRegeneration(recovery.messages,retryId)!=null
-    val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
+    val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","Cortex")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active

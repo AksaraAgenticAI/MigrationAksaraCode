@@ -59,7 +59,7 @@ private fun AgentMarkdown(value:String) {
 @Composable
 internal fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
     if(value.isEmpty())return
-    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Developer") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"OpenCode Agent";CortexSlot.HERMES->"Hermes Agent"}
+    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Developer") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE,CortexSlot.HERMES->"Cortex"}
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         val cap=maxWidth*(if(fromUser).85f else .94f)
@@ -214,7 +214,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: uiLabel("Adaptive Router","Router Adaptif")
                 else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{uiLabel("Engine Default","Lalai Engine")}}
             Text(providerLabel,color=uiAccent(),fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(health!="Online") Text(uiStatusLabel(health),color=AksaraSemanticColour.status(health),fontSize=11.sp)
+            // While a task runs, the single lifecycle row below owns status, timer and Stop.
+            if(health!="Online"&&!busy&&!queueRunning) Text(uiStatusLabel(health),color=AksaraSemanticColour.status(health),fontSize=11.sp)
             val settingsDescription=if(showSettings)uiLabel("Close settings","Tutup tetapan") else uiLabel("Settings","Tetapan")
             if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=settingsDescription}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
         }
