@@ -154,6 +154,13 @@ internal class PersonalInferenceSession(
         val offered=prepared.optJSONArray("allowedNativeHandoffActions")?:return emptyList()
         return (0 until offered.length()).map{offered.optString(it)}.filter{it in NativeActionSchema.all&&it!="chat"}.distinct()
     }
+    /** Application-issued asset handles for this turn (kinds only, never paths or content). */
+    private fun actionAssets(prepared:JSONObject):List<Pair<String,String>> {
+        val rows=prepared.optJSONArray("actionAssets")?:return emptyList()
+        return (0 until minOf(rows.length(),7)).mapNotNull{rows.optJSONObject(it)}
+            .map{it.optString("ref") to it.optString("kind")}
+            .filter{(r,k)->r.matches(Regex("attachment|a[1-6]"))&&k in setOf("image","video","audio")}
+    }
     internal val actionProtocol:String get()=if(PersonalToolSelection.actionsEligible(credential.profile))"native_function_calling" else "compatibility_frame"
     private suspend fun prepare(payload:JSONObject,stream:Boolean):Prepared {
         val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
@@ -174,7 +181,8 @@ internal class PersonalInferenceSession(
         val plan=prepared.getJSONObject("nativePlan")
         val offered=offeredActions(prepared)
         val nativeActions=if(offered.isNotEmpty()&&inlineMedia.isEmpty()&&PersonalToolSelection.actionsEligible(profile))offered else emptyList()
-        val frame=if(offered.isNotEmpty()&&nativeActions.isEmpty())NativeActionFrame(offered) else null
+        val assets=actionAssets(prepared)
+        val frame=if(offered.isNotEmpty()&&nativeActions.isEmpty())NativeActionFrame(offered,assets=assets) else null
         // The user's paid-access grant and the selected model's output maximum
         // are authoritative. Brevity is a formatting instruction, not a quota.
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
@@ -226,7 +234,7 @@ internal class PersonalInferenceSession(
         turns.put(JSONObject().put("role","user").put("content",questionWithContext))
         // Optional context uses advisory model metadata, not a UTF-8 bytes-as-token veto.
         // The actual wire body limit and the provider context response remain authoritative.
-        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia,nativeActions=nativeActions)}
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia,nativeActions=nativeActions,actionAssets=assets)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
         return Prepared(request,researchRequested,frame,nativeActions)
@@ -424,7 +432,7 @@ internal object PersonalInferenceWire{
             ImageInput(mime,data)
         }
     }
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true,inlineMedia:List<InlineInput> = emptyList(),nativeActions:Collection<String> = emptyList()):Request{
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true,inlineMedia:List<InlineInput> = emptyList(),nativeActions:Collection<String> = emptyList(),actionAssets:List<Pair<String,String>> = emptyList()):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
         require(images.isEmpty()||("image" in provider.input.modalities&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
@@ -516,7 +524,7 @@ internal object PersonalInferenceWire{
             applyReasoning(profile,body,effort)
             if(nativeActions.isNotEmpty()){
                 require(profile.toolCalling&&inlineMedia.isEmpty())
-                PersonalToolSelection.applyActions(body,profile.provider,nativeActions)
+                PersonalToolSelection.applyActions(body,profile.provider,nativeActions,actionAssets)
             }
         }
         if(provider.input.protocol=="openai_chat"&&inlineMedia.any{it.modality=="audio"})body.put("modalities",JSONArray().put("text"))

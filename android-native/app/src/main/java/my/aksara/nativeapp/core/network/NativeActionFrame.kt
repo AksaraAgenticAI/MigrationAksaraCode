@@ -53,7 +53,7 @@ internal object NativeActionSchema {
         val out=JSONObject()
         val allowed:Set<String> = when(action){
             "live.weather","live.prayer"->setOf("when","prayer")
-            "media.generate"->setOf("kind","size","quality","aspect","seconds","resolution","voice")
+            "media.generate"->setOf("kind","size","quality","aspect","seconds","resolution","voice","reference")
             "task.run"->setOf("mode")
             else->emptySet()
         }
@@ -71,6 +71,10 @@ internal object NativeActionSchema {
                 out.put("kind",choice(json,"kind",mediaKinds,true)?:return null)
                 for((key,max) in listOf("size" to 12,"quality" to 8,"aspect" to 9,"resolution" to 8,"voice" to 200))
                     out.put(key,bounded(json,key,max)?:return null)
+                // An application-issued asset handle (never a path); resolved and re-validated natively.
+                val reference=bounded(json,"reference",10)?:return null
+                if(reference.isNotEmpty()&&!reference.matches(Regex("attachment|a[1-6]")))return null
+                out.put("reference",reference)
                 if(json.has("seconds")&&!json.isNull("seconds")){
                     val seconds=(json.opt("seconds") as? Number)?.toDouble()?:return null
                     if(seconds%1.0!=0.0||seconds.toInt() !in 1..600)return null
@@ -109,7 +113,7 @@ internal object NativeActionSchema {
     private fun str(description:String)=JSONObject().put("type","string").put("description",description)
     private fun enum(values:Collection<String>,description:String)=str(description).put("enum",org.json.JSONArray(values.toList()))
     /** JSON schema of one action's arguments; the same grammar [validPrompt] and [args] enforce afterwards. */
-    fun functionSchema(action:String):JSONObject {
+    fun functionSchema(action:String,assets:List<Pair<String,String>> = emptyList()):JSONObject {
         require(action in all&&action!="chat")
         val properties=JSONObject()
         val required=org.json.JSONArray()
@@ -131,6 +135,8 @@ internal object NativeActionSchema {
                 properties.put("kind",enum(mediaKinds,"Media operation"));required.put("kind")
                 for(key in listOf("size","quality","aspect","resolution","voice"))properties.put(key,str("Only when the user stated it"))
                 properties.put("seconds",JSONObject().put("type","integer").put("minimum",1).put("maximum",600))
+                if(assets.isNotEmpty())properties.put("reference",enum(assets.map{it.first},
+                    "Existing asset to edit, animate or transcribe: "+assets.joinToString{(r,k)->"$r=$k"}+" (a1 is the newest generated). Omit for new media."))
             }
             "task.run"->{properties.put("mode",enum(taskModes,"Deliverable kind; auto when unsure"));required.put("mode")}
         }
@@ -153,7 +159,7 @@ internal object NativeActionSchema {
  * proposal carrying this turn's nonce becomes an action. Text inside a Markdown code fence is the user's
  * content (for example a discussion of this syntax) and is left untouched.
  */
-internal class NativeActionFrame(private val actions:Collection<String>,nonce:String=java.util.UUID.randomUUID().toString().replace("-","")) {
+internal class NativeActionFrame(private val actions:Collection<String>,nonce:String=java.util.UUID.randomUUID().toString().replace("-",""),private val assets:List<Pair<String,String>> = emptyList()) {
     init{require(nonce.matches(Regex("[0-9a-f]{32}")))}
     private val nonce=nonce
     private val marker=PREFIX+nonce+"]]"
@@ -167,7 +173,8 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
     fun instruction():String = "Application actions available this turn: "+NativeActionSchema.describe(actions)+
         ". Answer ordinary requests normally. Only when the user's current request genuinely needs one of these actions, reply with nothing except "+marker+
         " immediately followed by one JSON object {\"action\":...,\"prompt\":...} plus only that action's listed fields. Understand any language, informal wording and follow-ups from context. "+
-        "A proposal is validated and may need the owner's approval; never claim it ran. If uncertain, answer or ask."
+        "A proposal is validated and may need the owner's approval; never claim it ran. If uncertain, answer or ask."+
+        (if(assets.isEmpty()||"media.generate" !in actions)"" else " media.generate may add reference: one of "+assets.joinToString{(r,k)->"$r ($k)"}+" (a1 is the newest generated) to edit, animate or transcribe that existing asset.")
 
     /** Returns the text that may be shown now. */
     fun delta(text:String):String {

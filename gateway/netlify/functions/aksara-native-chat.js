@@ -1012,7 +1012,7 @@ async function handler(event){
      unifiedText=!!frame;
      if(frame){routeKey=provider+":text-proposal:"+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
      const combinedSystem=unifiedPrompt.system+"\n"+Intent.applyHandoffScope(frame?frame.instruction:Intent.unifiedInstruction,clientHandoffScope);
-     const unifiedIntent=nativeUnified?{...route,question:r.q,allowedNativeHandoffActions:clientHandoffScope}:null;
+     const unifiedIntent=nativeUnified?{...route,question:r.q,allowedNativeHandoffActions:clientHandoffScope,actionAssets:Intent.safeAssets(p.actionAssets)}:null;
      const onDelta=streaming?text=>{
       if(control.signal.aborted||capabilityControl.signal.aborted)throw new DOMException("Stopped","AbortError");
       const visible=frame?frame.delta(text):text;
@@ -1025,7 +1025,7 @@ async function handler(event){
      unifiedAttempted=true;attemptedThisProvider=true;
      unifiedStarted=Date.now();
      const result=provider==="gemini"?
-      await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration(clientHandoffScope)]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
+      await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration(clientHandoffScope,Intent.safeAssets(p.actionAssets))]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
       await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
      if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,result,unifiedStarted);
      if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=Intent.scopeHandoff(result.nativeAction,clientHandoffScope);

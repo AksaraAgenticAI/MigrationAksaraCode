@@ -1276,7 +1276,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val nativeEligible=!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin
                 // One autonomous entry for explicit `/agent` grammar and for typed task/media proposals.
                 // Approval for paid media and agent execution is enforced inside the runner, never by the proposal.
-                suspend fun runAutonomous(command:String,mediaCommand:String?,runApi:ChatApi=api,typedTask:AutonomousCore.Task?=null):ChatAutonomousTurnRunner.Outcome{
+                suspend fun runAutonomous(command:String,mediaCommand:String?,runApi:ChatApi=api,typedTask:AutonomousCore.Task?=null,attachment:ActiveAttachment?=effective):ChatAutonomousTurnRunner.Outcome{
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
                     val progress:(String,String)->Unit={step,status->
@@ -1287,7 +1287,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("autonomous.plan" to "queued"))}
-                    val result=ChatAutonomousTurnRunner.run(ctx,runApi,assistant.id,command,nativeEligible||mediaCommand!=null,effective,documentText,
+                    val result=ChatAutonomousTurnRunner.run(ctx,runApi,assistant.id,command,nativeEligible||mediaCommand!=null,attachment,documentText,
                         approve={proposal->if(activeRequestId==requestId)awaitMcpApproval(proposal) else false},
                         hasInlineMediaOrUploads=(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0,
                         naturalMediaCommand=mediaCommand,
@@ -1652,6 +1652,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     .getOrNull().orEmpty()
                 val personalMediaOffer=!publicOnly&&!hasPlugin&&!localOnly&&withContext(Dispatchers.IO){
                     runCatching{PersonalProviderVault(getApplication<Application>()).personalMediaAvailable()}.getOrDefault(false)}
+                // Application-issued handles for media already in this conversation (newest first) and this turn's
+                // attachment, so a model can edit or animate a specific asset without ever naming a path.
+                val assetRefs=if(!personalMediaOffer)emptyList() else withContext(Dispatchers.IO){
+                    val ids=state.value.messages.filter{it.role=="assistant"&&it.id!=assistant.id}.map{it.id}.takeLast(40)
+                    GeneratedAssetRefs.issue(ids){id->GeneratedAssetRefs.kindOf(getApplication<Application>(),id)}
+                }
+                val attachmentKind=if(referenceMedia)"image" else if(referenceAudio)"audio" else null
                 val actionOffer=SemanticNativeActions.Offer(personal=personalRoute!=null,personalMedia=personalMediaOffer,
                     publicSearch=webSearchEnabled&&personalSession?.publicResearchAllowed==true,
                     attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio),web=webSearchEnabled)
@@ -1670,14 +1677,37 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 {local(it.message?:"Tugasan tidak sah. Tiada tugasan dijalankan.")})
                         "media.generate"->{
                             if(!personalMediaOffer)return local("Tiada provider media peribadi yang dibenarkan. Tiada permintaan media dihantar.")
-                            val proposal=PersonalMediaProposal.from(d.args,d.prompt,referenceMedia,referenceAudio)
+                            // Resolve an issued asset handle to real bytes; the operation becomes a genuine edit or
+                            // animation of that asset, never a silent text-to-image substitute.
+                            val reference=d.args.optString("reference")
+                            var kind=d.args.optString("kind")
+                            var input:ActiveAttachment?=effective
+                            var refImage=referenceMedia
+                            var refAudio=referenceAudio
+                            if(reference==GeneratedAssetRefs.ATTACHMENT){
+                                if(attachmentKind==null)return local("Tiada imej atau audio dilampirkan pada giliran ini. Tiada permintaan media dihantar.")
+                                if(attachmentKind=="image"&&kind=="image")kind="edit"
+                                if(attachmentKind=="image"&&kind=="video")kind="animate"
+                            }else if(reference.isNotEmpty()){
+                                val issued=assetRefs.firstOrNull{it.handle==reference}
+                                    ?:return local("Rujukan aset tidak sah untuk perbualan ini. Tiada permintaan media dihantar.")
+                                if(issued.kind!="image")return local("Suntingan atau penukaran video sedia ada belum disokong oleh laluan media peribadi. Tiada permintaan media dihantar.")
+                                val media=withContext(Dispatchers.IO){GeneratedAssetRefs.loadImage(app,issued)}
+                                    ?:return local("Aset rujukan tidak lagi tersedia atau melebihi had saiz suntingan. Tiada permintaan media dihantar.")
+                                kind=when(kind){"image","edit"->"edit";"video","animate"->"animate"
+                                    else->return local("Operasi ini tidak menerima imej rujukan. Tiada permintaan media dihantar.")}
+                                input=ActiveAttachment(listOf("generated-"+issued.handle),"","",media,"[]",System.currentTimeMillis())
+                                refImage=true;refAudio=false
+                            }else if(kind in setOf("edit","animate")&&!referenceMedia)
+                                return local("Pilih imej rujukan dahulu: lampirkan imej atau rujuk imej yang dijana sebelum ini. Tiada permintaan media dihantar.")
+                            val proposal=PersonalMediaProposal.from(JSONObject(d.args.toString()).put("kind",kind),d.prompt,refImage,refAudio)
                             val route=withContext(Dispatchers.IO){PersonalProviderVault(app).mediaRoute(proposal)}
                                 ?:return local("Model media peribadi yang dibenarkan tidak menyokong permintaan ini. Tiada permintaan media dihantar.")
                             val command=PersonalMediaRequest.commandFor(route.second.profile,proposal)
                                 ?:return local("Model media peribadi yang dibenarkan tidak menyokong parameter ini. Tiada permintaan media dihantar.")
                             val mediaApi=if(personalSession!=null&&route.second.profile==personalRoute?.second?.profile)api
                                 else this@ChatViewModel.api.withPersonal(PersonalInferenceSession(app,route.first,route.second))
-                            outcome(runAutonomous(command,command,mediaApi))
+                            outcome(runAutonomous(command,command,mediaApi,attachment=input))
                         }
                         "web.search"->{
                             val query=d.prompt
@@ -1715,6 +1745,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn,knowledgeIds=brainKnowledgeIds,actionOffer=actionOffer)
                 payload.put("webSearchEnabled",webSearchEnabled)
+                if(payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).any{a.optString(it)=="media.generate"}}==true)
+                    payload.put("actionAssets",GeneratedAssetRefs.describe(assetRefs,attachmentKind))
                 payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(pendingOwnerSynthesis!=null&&!localOnly&&
                     !isolatedContext&&!publicOnly&&effective==null&&!hasPlugin&&episode==null&&functionExpression==null&&

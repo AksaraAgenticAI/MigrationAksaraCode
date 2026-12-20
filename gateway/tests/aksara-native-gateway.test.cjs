@@ -1258,8 +1258,8 @@ test("a do-not-browse request is understood by the model, not vetoed by wording;
   // Wording never starts research or a page read either.
   assert.equal(r.url,null,phrase);assert.equal(r.search,false,phrase);assert.equal(r.crawl,false,phrase);
   assert.equal(Intent.publicWebAllowed(r,q,raw),true,phrase);
-  assert.equal(Intent.webDenied(q),false,phrase);
  }
+ assert.equal(Intent.webDenied,undefined);
  assert.match(Intent.SYSTEM,/Respect a request not to browse/);
  const off=G.validate(req({question:"cuaca esok",nativePlan:plan,webSearchEnabled:false}));
  assert.equal(off.webSearchEnabled,false);
@@ -2312,4 +2312,29 @@ test("server clock reaches chat system text after the stable prefix",()=>{
  const text=G.systemFor(r);
  assert.match(text,/Masa semasa \(Asia\/Kuala_Lumpur\): /);
  assert.ok(text.lastIndexOf("Masa semasa")>text.indexOf("Ikut permintaan semasa"));
+});
+
+test("media proposals may reference only application-issued asset handles",()=>{
+ const Intent=require("../netlify/functions/aksara-native-intent");
+ const ok=Intent.parse(JSON.stringify({action:"media.generate",prompt:"Tukar latar kepada waktu malam",kind:"edit",reference:"a2"}),"q");
+ assert.equal(ok.reference,"a2");
+ for(const bad of ["../../etc/passwd","/data/x.png","a9","file://x","https://x"])
+  assert.equal(Intent.parse(JSON.stringify({action:"media.generate",prompt:"x",kind:"edit",reference:bad}),"q"),null,bad);
+ assert.equal(Intent.parse(JSON.stringify({action:"web.search",prompt:"x",reference:"a1"}),"q"),null);
+ const d=Intent.unifiedDeclaration(["media.generate"],[{ref:"a1",kind:"image"},{ref:"x",kind:"image"},{ref:"attachment",kind:"audio"}]);
+ assert.deepEqual(d.parameters.properties.reference.enum,["a1","attachment"]);
+ assert.equal(Intent.unifiedDeclaration(["media.generate"]).parameters.properties.reference,undefined);
+ assert.doesNotMatch(Intent.SYSTEM,/edit-in-place is not available/);
+});
+test("device-detected JAKIM zone answers prayer times without coordinates",async()=>{
+ const Facts=require("../netlify/functions/aksara-live-facts");
+ const urls=[];
+ const fetchImpl=async(url)=>{urls.push(String(url));const day=Facts.malaysiaDate("tomorrow",new Date("2026-12-20T04:00:00Z"));
+  return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>({prayerTime:[{date:day,fajr:"05:50:00",dhuhr:"13:10:00",asr:"16:30:00",maghrib:"19:10:00",isha:"20:25:00"}]}),text:async()=>""};};
+ const out=await Facts.answer({kind:"prayer",when:"tomorrow",place:"",zone:"WLY01"},{fetchImpl,now:new Date("2026-12-20T04:00:00Z")});
+ assert.equal(out.status,"verified",JSON.stringify(out));
+ assert.match(out.reply,/WLY01/);
+ assert.ok(urls.every(u=>!/latitude|longitude/.test(u)));
+ assert.equal(await Facts.answer({kind:"prayer",when:"today",place:"",zone:"../x"},{fetchImpl}),null);
+ assert.equal(await Facts.answer({kind:"weather",when:"today",place:"",zone:"WLY01"},{fetchImpl}),null);
 });
