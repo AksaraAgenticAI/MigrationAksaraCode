@@ -104,7 +104,7 @@ private fun voiceStyleInstruction():String=
     // change causes a fresh Gemini setup. Automatic reconnect uses this same policy.
     val currentCompletedTurns by rememberUpdatedState(onCompletedTurns)
     val client=remember(context){
-        LiveVoiceClient(context,BuildConfig.API_ORIGIN,policy) { currentCompletedTurns(it) }.also{live->
+        LiveVoiceClient(context,BuildConfig.API_ORIGIN,policy,my.aksara.nativeapp.core.network.SharedHttp.base) { currentCompletedTurns(it) }.also{live->
             val bridge=my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge(context.applicationContext,my.aksara.nativeapp.core.network.ChatApi(BuildConfig.API_ORIGIN))
             live.setNativeLookup{spoken->
                 val plan=my.aksara.nativeapp.feature.chat.NativeRuntimePlanner.plan(spoken)

@@ -67,12 +67,14 @@ class LiveVoiceClient(
     private val context: Context,
     private val origin: String,
     identity: String,
+    /** The app passes its shared client so the Live socket reuses the app-wide pool and dispatcher. */
+    sharedHttp: OkHttpClient? = null,
     private val onCompletedTurns: (List<VoiceContextTurn>) -> Unit = {}
 ) : AutoCloseable {
     private var instructions = identity
     private var supervisor = SupervisorJob()
     private var scope = CoroutineScope(supervisor + Dispatchers.IO)
-    private val http = OkHttpClient.Builder()
+    private val http = (sharedHttp ?: OkHttpClient()).newBuilder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
         .pingInterval(20, TimeUnit.SECONDS)

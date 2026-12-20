@@ -278,7 +278,7 @@ internal class StreamableMcpClient(
 
 
     private fun buildClient(injected: OkHttpClient?, allowLocalDevelopment: Boolean): OkHttpClient {
-        val builder = (injected ?: OkHttpClient()).newBuilder()
+        val builder = (injected ?: my.aksara.nativeapp.core.network.SharedHttp.base).newBuilder()
             .retryOnConnectionFailure(false)
             .followRedirects(false)
             .followSslRedirects(false)

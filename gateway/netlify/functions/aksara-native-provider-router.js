@@ -9,7 +9,7 @@ const Credentials=require("./lib/adaptive-credentials");
 const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,replyPrefix}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 // Attribution header only; deployments may override it without code changes.
-function openRouterReferer(){return String(Credentials.env().OPENROUTER_REFERER||"").trim()||"https://shaifulridhwan-penulispuisigayabebas.netlify.app";}
+function openRouterReferer(){return String(Credentials.env().OPENROUTER_REFERER||"").trim()||String(Credentials.env().ALLOWED_ORIGIN||"").trim()||"https://aksara-native-gateway.netlify.app";}
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
 const Capabilities=require("./aksara-capabilities");

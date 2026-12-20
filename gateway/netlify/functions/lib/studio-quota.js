@@ -10,8 +10,11 @@ async function reserve(event,cost,kind='image',deps={}){
  const now=deps.now||Date.now(),day=new Date(now).toISOString().slice(0,10),key='day/'+day;
  // A verified installation token keys the quota per installation; shared carrier IPs no longer share one allowance.
  const ip=Auth.identify(event,deps.env||process.env,now).key.slice(0,80);
+ // The per-installation hash is salted with a dedicated secret; no provider credential is reused.
+ const salt=String((deps.env||process.env).STUDIO_HASH_SALT||'');
+ if(salt.length<16)throw failure('Kawalan bajet Studio belum dikonfigurasi (STUDIO_HASH_SALT).');
  const maxLeases=Math.min(16,Math.max(1,Math.floor(Number((deps.env||process.env).STUDIO_MAX_LEASES)||2)));
- const hash=createHash('sha256').update(day+'|'+ip+'|'+(process.env.STUDIO_HASH_SALT||process.env.CLOUDFLARE_API_TOKEN||'')).digest('hex').slice(0,24);
+ const hash=createHash('sha256').update(day+'|'+ip+'|'+salt).digest('hex').slice(0,24);
  const configured=process.env.STUDIO_DAILY_NEURONS;
  const id=randomUUID(),budget=configured===undefined?6000:Math.min(8000,Math.max(0,Number(configured)||0));
  async function update(action){
