@@ -181,9 +181,11 @@ test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilit
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
- for(const fact of ["Gemini Live","AI Horde","OCR Latin","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
+ for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
   assert.ok(all.includes(fact),fact);
  assert.match(all,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
+ // The Chat skill registry was retired; the brain must not advertise it.
+ for(const gone of ["100 core playbook","Skill (dahulu Skill Plugins)","Connector (Skill dan MCP)"])assert.ok(!all.includes(gone),gone);
 });
 
 test("Gemini Live uses one canonical Android Brain and transport-only voice policy",()=>{
@@ -262,7 +264,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
   assert.match(vm,/val routeQuestion = question/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*routingMode=requestMode,\s*researchStatus=if\(explicitMcp&&\(McpChatTools\.explicitPrivateRequest\(mcpQuestion\)\|\|nativeMcpComposition!=null\|\|hasPlugin\|\|effective!=null\|\|resumeMcp\)\)"mcp_private_request" else null,\s*selectedSkillIds=if\(hasPlugin\)selectedSkillIds else emptyList\(\),selectedSkillDigest=if\(hasPlugin\)OfficialSkillLibrary\.contextDigest\(pluginContext\) else null\)/);
+  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*routingMode=requestMode\)/);
   assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
@@ -332,6 +334,6 @@ test("context sharing governs cloud maintenance and device notes do not override
  assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptivePoolConsent\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
  assert.match(maintenance,/!hasPersonalSession&&AdaptivePoolConsent\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
- assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&!hasPlugin/);
+ assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&\s*savedContext\.memoryEnabled/);
  assert.match(vm,/question\.length in 4\.\.1000&&savedContext\.memoryEnabled/);
 });

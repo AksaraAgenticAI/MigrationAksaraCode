@@ -200,72 +200,89 @@ internal class SpeechUtterances(private val decoder: SherpaOnnxNative.Session) {
 }
 
 /** The recorder stays open across decoder endpoints; only Stop/Cancel or a
- * completed Auto Conversation turn closes it. No raw recording leaves memory. */
+ * completed Auto Conversation turn closes it. No raw recording leaves memory.
+ *
+ * The microphone opens before the recognizer model is loaded: audio is buffered in the shared ring while a cold
+ * model (about 49 MB) is prepared, so the session is live immediately, nothing spoken during preparation is lost
+ * and Stop during preparation still transcribes what was captured. */
 internal class SherpaMicCapture {
     private val finishRequested = AtomicBoolean()
     fun finish() { finishRequested.set(true) }
 
     /** Streams from the shared [PcmCapture]; the same capture feeds the Android engine. */
     suspend fun listen(app: Context, autoTurn: Boolean, ready: suspend () -> Unit,
-                       preview: suspend (String, Float) -> Unit): String =
-        BundledSpeech.decode(app) { decoder ->
-            if (finishRequested.get()) return@decode ""
-            val capture = PcmCapture()
-            val failure = java.util.concurrent.atomic.AtomicReference<String?>(null)
-            check(capture.start(onLevel = {}, onFailure = { failure.set(it) })) { "Microphone unavailable" }
-            val text = StringBuilder()
-            val segmenter = SpeechUtterances(decoder)
-            try {
-                ready()
-                var cursor = capture.ring.written
-                val bytes = ByteArray(640)
-                val normalized = FloatArray(bytes.size / 2)
-                var samplesSincePreview = 0
-                var lastFrame = SystemClock.elapsedRealtime()
-                fun frame(): Int {
-                    val (next, n) = capture.ring.read(cursor, bytes) { capture.ring.written }
-                    val even = if (n > 0) n and 1.inv() else 0
-                    if (even == 0) return 0
-                    cursor = next - (n - even) // stay sample aligned
-                    for (i in 0 until even / 2) {
-                        normalized[i] = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort() / 32768f
-                    }
-                    return even / 2
-                }
-                while (!finishRequested.get()) {
-                    currentCoroutineContext().ensureActive()
-                    val n = frame()
-                    if (n == 0) {
-                        failure.get()?.let { throw IOException(it) }
-                        if (SystemClock.elapsedRealtime() - lastFrame >= 4000L) throw IOException("Microphone stopped producing audio")
-                        delay(10); continue
-                    }
-                    lastFrame = SystemClock.elapsedRealtime()
-                    var power = 0f
-                    for (i in 0 until n) power += normalized[i] * normalized[i]
-                    val completed = segmenter.accept(normalized, n)
-                    samplesSincePreview += n
-                    if (completed != null || samplesSincePreview >= 1600) {
-                        val partial = segmenter.partial()
-                        val level = (sqrt(power / n) * 6f).coerceIn(0f, 1f)
-                        if (completed != null) {
-                            appendSpeech(text, completed)
-                            preview(text.toString(), level)
-                            if (autoTurn && text.isNotBlank()) return@decode text.toString()
-                        } else preview(listOf(text.toString(), partial).filter(String::isNotBlank).joinToString(" "), level)
-                        samplesSincePreview = 0
-                    }
-                }
-                // Drain what was captured before Stop so the last words are kept.
-                while (true) {
-                    val n = frame()
-                    if (n == 0) break
-                    segmenter.accept(normalized, n)?.let { appendSpeech(text, it) }
-                }
-                appendSpeech(text, segmenter.finish())
-                text.toString()
-            } finally {
-                capture.stop()
+                       preview: suspend (String, Float) -> Unit, onLevel: (Float) -> Unit = {}): String {
+        if (finishRequested.get()) return ""
+        val capture = PcmCapture(bufferSeconds = PREPARATION_BUFFER_SECONDS)
+        val failure = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        check(capture.start(onLevel = onLevel, onFailure = { failure.set(it) })) { "Microphone unavailable" }
+        try {
+            // Capture is live from here; the model loads while audio accumulates in the ring.
+            ready()
+            return BundledSpeech.decode(app) { decoder -> transcribe(decoder, capture, failure, autoTurn, preview) }
+        } finally {
+            capture.stop()
+        }
+    }
+
+    private suspend fun transcribe(decoder: SherpaOnnxNative.Session, capture: PcmCapture,
+                                   failure: java.util.concurrent.atomic.AtomicReference<String?>,
+                                   autoTurn: Boolean, preview: suspend (String, Float) -> Unit): String {
+        val text = StringBuilder()
+        val segmenter = SpeechUtterances(decoder)
+        // Start at the oldest buffered sample: speech during model preparation is decoded, not dropped.
+        var cursor = capture.ring.oldest()
+        val bytes = ByteArray(640)
+        val normalized = FloatArray(bytes.size / 2)
+        var samplesSincePreview = 0
+        var lastFrame = SystemClock.elapsedRealtime()
+        fun frame(): Int {
+            val (next, n) = capture.ring.read(cursor, bytes) { capture.ring.written }
+            val even = if (n > 0) n and 1.inv() else 0
+            if (even == 0) return 0
+            cursor = next - (n - even) // stay sample aligned
+            for (i in 0 until even / 2) {
+                normalized[i] = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort() / 32768f
+            }
+            return even / 2
+        }
+        while (!finishRequested.get()) {
+            currentCoroutineContext().ensureActive()
+            val n = frame()
+            if (n == 0) {
+                failure.get()?.let { throw IOException(it) }
+                if (SystemClock.elapsedRealtime() - lastFrame >= 4000L) throw IOException("Microphone stopped producing audio")
+                delay(10); continue
+            }
+            lastFrame = SystemClock.elapsedRealtime()
+            var power = 0f
+            for (i in 0 until n) power += normalized[i] * normalized[i]
+            val completed = segmenter.accept(normalized, n)
+            samplesSincePreview += n
+            if (completed != null || samplesSincePreview >= 1600) {
+                val partial = segmenter.partial()
+                val level = (sqrt(power / n) * 6f).coerceIn(0f, 1f)
+                if (completed != null) {
+                    appendSpeech(text, completed)
+                    preview(text.toString(), level)
+                    if (autoTurn && text.isNotBlank()) return text.toString()
+                } else preview(listOf(text.toString(), partial).filter(String::isNotBlank).joinToString(" "), level)
+                samplesSincePreview = 0
             }
         }
+        // Drain what was captured before Stop (including audio buffered during preparation) so no words are lost.
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val n = frame()
+            if (n == 0) break
+            segmenter.accept(normalized, n)?.let { appendSpeech(text, it) }
+        }
+        appendSpeech(text, segmenter.finish())
+        return text.toString()
+    }
+
+    internal companion object {
+        /** Covers a cold model preparation on slower devices without unbounded memory (16 kHz mono PCM ≈ 0.96 MB). */
+        const val PREPARATION_BUFFER_SECONDS = 30
+    }
 }

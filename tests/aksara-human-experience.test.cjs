@@ -104,20 +104,12 @@ test("workspace dictation captures through pauses; automatic translation release
 });
 
 
-test("Connectors shows GitHub and Netlify before Sentry and Notion, then Skill and MCP",()=>{
+test("Connectors shows GitHub and Netlify before Sentry and Notion, then Google Workspace; no Chat Skill or MCP entry",()=>{
  const catalog=read("core/mcp/McpConnectorCatalog.kt");
  assert.match(catalog,/Entry\("connector-github"[^\n]*\n\s*Entry\("connector-netlify"[^\n]*\n\s*Entry\("connector-sentry"[^\n]*\n\s*Entry\("connector-notion"/);
  const dialog=read("feature/chat/AksaraConnectorsDialog.kt");
- assert.match(dialog,/standaloneEntries.chunked\(2\)[\s\S]*AksaraButton\(uiLabel\("Skill","Kemahiran"\),onSkill[\s\S]*AksaraButton\("MCP",onMcp[\s\S]*AksaraButton\("Google Workspace"/);
-});
-
-test("Discover starts directly with its shared search and retains local music",()=>{
- const ui=read("feature/chat/AksaraMediaModules.kt");
- const discover=ui.slice(ui.indexOf('"Discover" -> {'),ui.indexOf('"Radio" -> {'));
- assert.match(discover,/^"Discover" -> \{\s*AksaraGlobalSearchField\(/);
- assert.match(discover,/Featured Playlists[\s\S]*Import Local Audio/);
- assert.doesNotMatch(ui,/openYouTubeMusic|music\.youtube\.com|youtube-music/i);
- assert.doesNotMatch(read("core/design/AksaraVectorIcons.kt"),/"youtube-music"/);
+ assert.match(dialog,/standaloneEntries.chunked\(2\)[\s\S]*AksaraButton\("Google Workspace"/);
+ assert.doesNotMatch(dialog,/onSkill|onMcp|AksaraButton\("MCP"/);
 });
 
 test("Dreaming queues successful assistant IDs locally after archive save and keeps owner facts separate",()=>{
@@ -168,7 +160,7 @@ test("Sherpa resets utterances without a second Android recognizer session",()=>
  assert.ok(speech.includes("VoiceCaptureOwner.lease.acquire(capture)"));
  assert.ok(speech.includes("job.invokeOnCompletion"));
  assert.doesNotMatch(bundled,/AudioRecord\(/);
- assert.ok(bundled.includes("PcmCapture()"));
+ assert.ok(bundled.includes("PcmCapture(bufferSeconds = PREPARATION_BUFFER_SECONDS)"));
  assert.ok(bundled.includes("appendSpeech(text, completed)"));
  assert.ok(bundled.includes("decoder.resetUtterance()"));
 });

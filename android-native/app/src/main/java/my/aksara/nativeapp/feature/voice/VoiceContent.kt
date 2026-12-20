@@ -82,7 +82,10 @@ private fun voiceStyleInstruction():String=
     val lock="Ikut bahasa pengguna pada setiap giliran. Sokong Bahasa Melayu Malaysia dan English; " +
         "jika pengguna code-switch, balas dengan campuran dua bahasa itu secara semula jadi tanpa memaksa satu bahasa. " +
         "Jangan bertukar ke bahasa lain kecuali pengguna memintanya. Jangan tukar loghat tanpa arahan pengguna. " +
-        "Jika tidak pasti sebutan negeri, gunakan Bahasa Melayu santai, jangan reka loghat."
+        "Jika tidak pasti sebutan negeri, gunakan Bahasa Melayu santai, jangan reka loghat. " +
+        "Transkripsi input audio ialah tekaan ASR dan boleh tersalah dengar Bahasa Melayu sebagai bahasa lain. " +
+        "Jika transkrip pendek atau tidak masuk akal kelihatan dalam bahasa selain Melayu/English tanpa permintaan jelas, " +
+        "anggap ia salah dengar: jangan balas dalam bahasa itu; balas dalam Bahasa Melayu dan minta pengguna ulang dengan ringkas."
     val projectFacts=remember(context){
         runCatching{
             val raw=context.assets.open(if(BuildConfig.CORTEX_PREVIEW)"cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}

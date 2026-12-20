@@ -21,8 +21,6 @@ internal object MessageCodec {
                 .put("routingAdmission",it.routingAdmission?:JSONObject.NULL)
                 .put("connectorRepository",if(it.role=="assistant")it.connectorRepository?:JSONObject.NULL else JSONObject.NULL)
                 .put("connectorWriteReceipts",JSONArray(if(it.role=="assistant")it.connectorWriteReceipts.filter(ConnectorWriteJournal::valid).take(32) else emptyList<String>()))
-                .put("selectedSkillIds",JSONArray(if(it.role=="user")it.selectedSkillIds.filter(SkillSelectionJournal::validId).distinct().take(128) else emptyList<String>()))
-                .put("selectedSkillDigest",if(it.role=="user")it.selectedSkillDigest?.let(SkillSelectionJournal::digest)?:JSONObject.NULL else JSONObject.NULL)
                 .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
                 .put("failureClass",it.failureClass?:JSONObject.NULL)
 
@@ -57,7 +55,5 @@ internal object MessageCodec {
                     v.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))},
                 if(it.optString("role")=="assistant")it.optJSONArray("connectorWriteReceipts")?.let{receipts->
                     (0 until minOf(receipts.length(),32)).mapNotNull{i->receipts.optString(i).takeIf(ConnectorWriteJournal::valid)}
-                }.orEmpty() else emptyList(),
-                if(it.optString("role")=="user")SkillSelectionJournal.ids(it.optJSONArray("selectedSkillIds")) else emptyList(),
-                if(it.optString("role")=="user")SkillSelectionJournal.digest(it.optString("selectedSkillDigest")) else null)
+                }.orEmpty() else emptyList())
 }

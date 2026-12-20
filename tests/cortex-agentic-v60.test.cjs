@@ -81,7 +81,7 @@ test('native terminal keeps daily operations in shared conversation UI',()=>{
 
 test('both native agents default to execution and use Malaysian Malay guidance without changing the original UI objective',()=>{
  assert.match(controller,/val mode:String="build"/);
- assert.match(engine,/else if\(install\) "" else localizedObjective\(prompt\)/);
+ assert.match(engine,/else if\(install\) "" else localizedObjective\(prompt,runCatching\{CortexRuntimeFacts\.collect\(context,folder\)\}/);
  assert.match(engine,/Bahasa Melayu Malaysia/);
  assert.match(engine,/if\(test\) "Reply only with AKSARA_OK/);
  assert.match(controller,/session=if\(req.operation=="run"&&event.session.isNotEmpty\(\)\)/);

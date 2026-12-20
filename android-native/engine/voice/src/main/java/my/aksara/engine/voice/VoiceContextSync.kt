@@ -8,10 +8,9 @@ data class VoiceContextTurn(val role: String, val content: String)
 
 object VoiceContextSync {
     /** Only completed transcript data can be handed back to the chat session. */
-    fun completedTurns(input: String, output: String, languageDrift: Boolean): List<VoiceContextTurn> = buildList {
-        // The entire turn is untrusted when either input ASR or output language drifted.
-        // Saving just its malformed user half poisons future Chat and reconnect context.
-        if (!languageDrift && input.isNotBlank() && output.isNotBlank()) {
+    fun completedTurns(input: String, output: String): List<VoiceContextTurn> = buildList {
+        // A half turn (no answer, or an answer to nothing) never enters Chat context.
+        if (input.isNotBlank() && output.isNotBlank()) {
             add(VoiceContextTurn("user", input.trim()))
             add(VoiceContextTurn("assistant", output.trim()))
         }

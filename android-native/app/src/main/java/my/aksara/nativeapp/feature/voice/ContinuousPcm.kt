@@ -99,8 +99,8 @@ internal object SpeechReplay{
  * next is opened and the ring continues, and only when every source is silenced is the
  * failure reported, with a message that names the real cause instead of "no speech".
  */
-internal class PcmCapture{
-    val ring=PcmRing(SpeechReplay.SAMPLE_RATE*2*12)
+internal class PcmCapture(bufferSeconds:Int=12){
+    val ring=PcmRing(SpeechReplay.SAMPLE_RATE*2*bufferSeconds.coerceIn(1,60))
     @Volatile private var running=false
     @Volatile var source="none";private set
     @Volatile var silenced=false;private set

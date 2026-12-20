@@ -12,7 +12,7 @@ test("Aksara HUB opens the shared browser directly as item one",()=>{
  const browser=hub.indexOf('HubDestination("Browser"');
  const literature=hub.indexOf('HubDestination("Literature"');
  assert.ok(website===-1 && browser>=0 && literature>browser);
- assert.match(hub,/HubDestination\("Browser","Shared web browser","globe","browser"\)/);
+ assert.match(hub,/HubDestination\("Browser","globe","browser"\)/);
  assert.match(hub,/"browser"->"browser"/);
  assert.match(hub,/AksaraSettingsRow\(label,artwork,\{onNavigate\(destination\.route\)\},iconColor=AksaraUnifiedGlass\.primary,navigationInk=true\)/);
  const screen=read("main/java/my/aksara/nativeapp/feature/chat","AksaraScreen.kt");

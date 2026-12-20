@@ -12,7 +12,6 @@ INPUTS = [
     "android-native/scripts",
     "android-native/tools/cortex-gh-safeexec",
     "android-native/app/src/cortex/assets/cortex-foundation",
-    "android-native/tools/official-skills-sources.json",
 ]
 
 def recipe(source):

@@ -478,13 +478,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun showTaskQueueStatus(displayQuestion:String):Boolean = send("/agent queue status",displayQuestion=displayQuestion)
 
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, selectedSkillIds:List<String> = emptyList(), replayMode:String?=null): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replayMode:String?=null): Boolean {
         val requestMode=replayMode?.takeIf{it in setOf("cahaya","adaptive","gelap")}?:state.value.mode
         val webSearchEnabled=ChatWebSearchPreference.enabled()
         val question = rawQuestion
         val routeQuestion = question
         if(routeQuestion.isBlank()||archiveMutation||!state.value.loaded)return false
-        val hasPlugin=pluginContext.isNotBlank()
         val uploadCount=uploadedFiles?.length()?:0
         val hasAttachment=documentText.isNotBlank()||attachmentNames.isNotEmpty()||(media?.length()?:0)>0||uploadCount>0
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
@@ -492,12 +491,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),
             LocalModelUiCatalog.selectedForChat(getApplication<Application>()))
         TurnAdmission.rejection(TurnAdmission.Facts(
-            pluginContextBytes=pluginContext.toByteArray(Charsets.UTF_8).size,pluginContextLimit=OfficialSkillLibrary.MAX_CONTEXT_BYTES,
-            selectedSkillIds=selectedSkillIds,skillIdValid=SkillSelectionJournal::validId,hasPlugin=hasPlugin,goalQuery=false,
             hasAttachment=hasAttachment,hasUploads=uploadCount>0,nativeDeterministic=nativeDeterministic,localOnly=localOnly,
-            localQuestionBlank=localOnly&&LocalChatRoute.question(routeQuestion).isBlank(),
-            runtimeCommand=AutonomousCore.isRequest(routeQuestion)||routeQuestion.trim().startsWith("/agent",true)||
-                routeQuestion.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(routeQuestion)))?.let{message->
+            localQuestionBlank=localOnly&&LocalChatRoute.question(routeQuestion).isBlank()))?.let{message->
             mutable.update{it.copy(error=message)};return false
         }
         if(!localOnly&&AutonomousTaskQueue.isControl(routeQuestion)&&AutonomousMediaService.activeId()!=null&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0){
@@ -523,11 +518,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         deferredMemoryJob?.cancel()
         deferredMemoryJob=null
         deferredTurnMaintenance=null
-        if(!localOnly && !hasPlugin && handleLinkCommand(routeQuestion))return true
+        if(!localOnly && handleLinkCommand(routeQuestion))return true
         val publicPrefix=Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).find(routeQuestion.trim())
         val publicOnly=publicPrefix!=null
         val publicQuestion=if(publicPrefix!=null)routeQuestion.trim().substring(publicPrefix.range.last+1).trim()else routeQuestion
-        if(publicOnly && (publicQuestion.isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length() ?: 0)>0 || (uploadedFiles?.length() ?: 0)>0)) {
+        if(publicOnly && (publicQuestion.isBlank() || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length() ?: 0)>0 || (uploadedFiles?.length() ?: 0)>0)) {
             mutable.update { it.copy(error="/umum hanya menerima satu soalan teks tanpa lampiran.") }
             return false
         }
@@ -556,32 +551,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             names=attachmentNames,documentText=documentText,documentName=documentName,
             mediaJson=(media?:JSONArray()).toString(),receiptsJson=(uploadedFiles?:JSONArray()).toString(),
             sinceMs=now,sharingAuthorized=attachmentSharing) else if(usesOld) available else null
-        if(hasPlugin && (effective?.documentText ?: documentText).length + pluginContext.length > 250_000) {
-            mutable.update{it.copy(error="Gabungan dokumen dan plugin melebihi bajet konteks.")};return false
-        }
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val privateModel=if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
-        val inheritedMcpQuestion=if(!localOnly&&!nativeDeterministic&&!publicOnly&&effective==null&&!hasPlugin)
-            if(McpChatTools.resumeIntent(routeQuestion))McpChatTools.resumeRead(previous)
-            else if(McpChatTools.explicitProjectReference(routeQuestion))
-                McpChatTools.archivedProjectFollowup(routeQuestion,state.value.archive,
-                    savedContext.memoryEnabled&&contextReadable&&storageReadable)
-            else McpChatTools.scopedFollowup(routeQuestion,previous) else null
-        val nativeMcpComposition=if(!localOnly&&!nativeDeterministic&&!publicOnly)
-            McpChatTools.nativeComposition(routeQuestion) else null
-        val mcpQuestion=inheritedMcpQuestion?:nativeMcpComposition?.connectorQuestion?:routeQuestion
-        val resumeMcp=!localOnly&&!nativeDeterministic&&!publicOnly&&McpChatTools.resumeIntent(routeQuestion)
-        val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)||resumeMcp
-        val mcpAttachment=effective?.takeIf{
-            McpChatTools.explicitAttachmentEligible(mcpQuestion,explicitMcp,it)}
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
-            routingMode=requestMode,
-            researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin||effective!=null||resumeMcp))"mcp_private_request" else null,
-            selectedSkillIds=if(hasPlugin)selectedSkillIds else emptyList(),selectedSkillDigest=if(hasPlugin)OfficialSkillLibrary.contextDigest(pluginContext) else null)
+            routingMode=requestMode)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
             provider = if(privateModel!=null) "aksara_local" else null, model = privateModel)
-        val acceptedAmbient=if(!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
+        val acceptedAmbient=if(!localOnly&&!publicOnly&&effective==null&&documentText.isBlank()&&
             !routeQuestion.trimStart().startsWith("/")&&!NativeSemanticRetrieval.isPrivate(routeQuestion))ambientContext.take(1200).trim()else ""
         ambient.rememberReply(user.id,acceptedAmbient)
         ambient.state.value?.let{ambient.consume(it.epoch)}
@@ -593,7 +570,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", operationStartedElapsedMs=requestAcceptedAt, executionTools=emptyMap(),
             error = null, nextJourney = null)) }
-        sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&!hasPlugin&&effective==null&&
+        sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&effective==null&&
             !routeQuestion.trimStart().startsWith("/")&&!AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion))
             SentTurnUndo(requestId,user.id,assistant.id,android.os.SystemClock.elapsedRealtime()+6_000L) else null
         val backgroundChat=!AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion)
@@ -642,100 +619,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=result.text,incomplete=false,provider="aksara_local",model=NativeExecutionIntent.MODEL,researchStatus=if(result.success)"native_observation" else "native_unavailable",toolsUsed=if(result.responseTool=="autonomous.artifact"&&!result.success)emptyList() else listOf(result.responseTool))else it},lastProvider="aksara_local",lastModel=NativeExecutionIntent.MODEL,completedRequests=v.completedRequests+(if(result.success)1 else 0),failedRequests=v.failedRequests+(if(result.success)0 else 1),error=null,responsePhase="finalizing")}
                     return@launch
                 }
-                suspend fun runMcp(api:ChatApi,personalSession:PersonalInferenceSession?,personalRoutePresent:Boolean,eligible:Boolean,explicit:Boolean,namedRegistrationRequested:Boolean=false):Boolean {
-                    // A currently activated catalogue model may attempt explicit MCP. Only a
-                    // validated function response can authorize the next approval prompt.
-                    val attemptPlan=explicit&&ChatGptTrialOwner.enabled&&
-                        ChatGptTrialOwner.session?.models?.any{it.slug==ChatGptTrialOwner.chosen}==true
-                    val planMcp=planSelected&&ChatGptPlanRouting.capability(ChatGptTrialOwner.chosen,"function_calling",ChatGptTrialOwner.session?.models?.firstOrNull{it.slug==ChatGptTrialOwner.chosen}?.capabilities.orEmpty(),attemptPlan)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&
-                        !personalRoutePresent
-                    val connectorResult = if(resumeMcp&&inheritedMcpQuestion==null)
-                        ChatEvent.Done("No partial GitHub read can be resumed safely. Name the repository and request a fresh read.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable")
-                    else if(eligible&&McpChatTools.recoveryIntent(mcpQuestion))
-                        McpChatTools.recoveryReport(previous,storageReadable)
-                    else if(!eligible) ChatEvent.Done("Connector requires Native Core and authorized context. Use bounded text or up to three inline JPEG, PNG or WebP images without remote files. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, mcpQuestion,
-                        inheritedRepository=inheritedMcpQuestion!=null,namedRegistrationRequested=namedRegistrationRequested,
-                        checkpointWrite = { receipt -> checkpointConnectorWrite(requestId,assistant.id,receipt) },
-                        skillContext = if(explicit)pluginContext else "",
-                        selectedSkillIds=if(explicit)selectedSkillIds else emptyList(),
-                        attachment=if(explicit)mcpAttachment else null,
-                        approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
-                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector(if(explicit)mcpAttachment else null) else null,
-                        planRequired = planSelected && personalSession == null && !personalRoutePresent,
-                        planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT (Codex) · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
-                        onToolIdentity = { id, server, tool ->
-                            if(activeRequestId==requestId)mutable.update{it.copy(executionToolNames=it.executionToolNames+(id to (server to tool)))}
-                        },
-                        progress = { tool, status ->
-                            if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
-                        })
-                    val mcpResult=if(eligible&&connectorResult!=null&&nativeMcpComposition!=null)
-                        McpChatTools.composeNative(connectorResult,nativeMcpComposition){ request ->
-                            nativeBridge.execute(request){tool,status->
-                                if(activeRequestId==requestId)mutable.update{it.copy(responsePhase="native_tool",executionTools=it.executionTools+(tool to status))}
-                            }
-                        } else connectorResult
-                    if (mcpResult != null) {
-                        ensureActive()
-                        if (activeRequestId != requestId) return true
-                        val success = McpChatTools.completed(mcpResult)
-                        mutable.update { v -> v.copy(messages = v.messages.map {
-                            if (it.id == user.id && mcpResult.researchStatus in setOf("mcp_private_result", "mcp_private_partial"))
-                                it.copy(researchStatus = "mcp_private_request")
-                            else if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
-                                provider = mcpResult.provider, model = mcpResult.model,
-                                researchStatus = mcpResult.researchStatus, toolsUsed = mcpResult.toolsUsed,
-                                evidenceLevel = mcpResult.evidenceLevel, providerUsage=mcpResult.usage,
-                                connectorRepository=McpChatTools.githubReceipt(mcpResult,mcpQuestion)) else it
-                        }, lastProvider = mcpResult.provider, lastModel = mcpResult.model,
-                            lastResearchStatus = mcpResult.researchStatus, lastToolsUsed = mcpResult.toolsUsed,
-                            lastEvidenceLevel = mcpResult.evidenceLevel,
-                            completedRequests = v.completedRequests + if (success) 1 else 0,
-                            failedRequests = v.failedRequests + if (success) 0 else 1, responsePhase = "finalizing") }
-                        return true
-                    }
-                    return false
-                }
                 val offline=getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)?.let{cm->
                     cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true}?:true
                 // Ordinary online chat uses the model's typed proposal on both transports. Keep isolated,
                 // attachment, recovery and scoped repository exchanges on their existing consent paths.
                 val semanticChat=!offline&&!planSelected&&!localOnly&&!nativeDeterministic&&!publicOnly&&
-                    effective==null&&!hasPlugin&&documentText.isBlank()&&!routeQuestion.trimStart().startsWith("/")&&
+                    effective==null&&documentText.isBlank()&&!routeQuestion.trimStart().startsWith("/")&&
                     AdaptivePoolConsent.allowed(getApplication<Application>())&&!NativeSemanticRetrieval.isPrivate(routeQuestion)
-                val semanticConnector=semanticChat&&inheritedMcpQuestion==null&&nativeMcpComposition==null&&
-                    !resumeMcp&&!McpChatTools.recoveryIntent(mcpQuestion)&&!McpChatTools.explicitProjectReference(mcpQuestion)&&
-                    McpChatTools.requestAdmission(mcpQuestion,true)==McpChatTools.RequestAdmission.PROCEED
-                val namedMcp=!semanticConnector&&!explicitMcp&&!localOnly&&!nativeDeterministic&&!publicOnly&&
-                    McpChatTools.registeredIntent(getApplication<Application>(),routeQuestion)==McpChatTools.RegistrationIntent.NAMED
-                val eligibleMcp=(effective==null&&documentText.isBlank()||mcpAttachment!=null)&&
-                    (!hasPlugin||(explicitMcp||namedMcp))
-                if(!semanticConnector&&(explicitMcp||namedMcp)){
-                    if(namedMcp){
-                        mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus="mcp_private_request")else it})}
-                        withContext(NonCancellable){persistArchive()}
-                    }
-                    val eligible=eligibleMcp
-                    val localRecovery=(McpChatTools.recoveryIntent(mcpQuestion)||resumeMcp&&inheritedMcpQuestion==null)
-                    val selectedPersonal=if(eligible&&!localRecovery)withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(mcpQuestion)}else null
-                    val scopedSession=selectedPersonal?.let{(access,credential)->PersonalInferenceSession(getApplication<Application>(),access,credential)}
-                    val scopedApi=scopedSession?.let{this@ChatViewModel.api.withPersonal(it)}?:this@ChatViewModel.api
-                    if(runMcp(scopedApi,scopedSession,selectedPersonal!=null,eligible,true,namedMcp))return@launch
-                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(
-                        text="Connector unavailable. No ordinary chat fallback was attempted.",incomplete=false,provider="aksara_local",
-                        model="mcp-native",researchStatus="mcp_unavailable")else it},
-                        lastProvider="aksara_local",lastModel="mcp-native",lastResearchStatus="mcp_unavailable",
-                        failedRequests=v.failedRequests+1,responsePhase="finalizing")}
-                    return@launch
-                }
+                // Connectors are chosen only by the provider's typed `connector.use` proposal; no wording is matched.
+                val semanticConnector=semanticChat&&
+                    McpChatTools.requestAdmission(routeQuestion)==McpChatTools.RequestAdmission.PROCEED
                 val memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion
                 val semanticMemory=semanticChat&&contextReadable&&savedContext.memoryEnabled&&
                     memoryQuestion.length<=2000&&!NativeSemanticRetrieval.blocksMemory(memoryQuestion)
-                val explicitMemorySave=!semanticMemory&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&AksaraMemoryProfile.isExplicitSave(memoryQuestion)
+                val explicitMemorySave=!semanticMemory&&!publicOnly&&effective==null&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&AksaraMemoryProfile.isExplicitSave(memoryQuestion)
                 val memoryWriteFailed:Boolean
                 val capture=captureOwnerMemory(memoryQuestion,user,localOnly,explicitMemorySave,nativeDeterministic,
                     !(semanticMemory&&AksaraMemoryProfile.isExplicitSave(memoryQuestion))&&
-                        !publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
+                        !publicOnly&&effective==null&&documentText.isBlank()&&attachmentNames.isEmpty()&&
                         (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0,
                     providerProposal=if(!localOnly&&explicitMemorySave&&AdaptivePoolConsent.allowed(getApplication<Application>()))
                         { prompt -> interpretMemoryCommand(memoryQuestion,prompt,planSelected) } else null)
@@ -765,7 +666,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // validated network exists, so saved facts stay answerable offline instead of failing at the provider.
                 val notesStayLocal=localOnly||offline||!AdaptivePoolConsent.allowed(getApplication<Application>())&&
                     withContext(Dispatchers.IO){runCatching{PersonalProviderVault(getApplication<Application>()).route(routeQuestion)==null}.getOrDefault(true)}
-                val profileRecall=if(notesStayLocal&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
+                val profileRecall=if(notesStayLocal&&!publicOnly&&effective==null&&documentText.isBlank())
                     AksaraMemoryProfile.recall(if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
                 if(profileRecall!=null){
                     val model="native-profile-recall-v1"
@@ -774,8 +675,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 // Resolve historical intent once, before creating any provider or llama.cpp session.
-                val archiveRequest = if (!publicOnly && effective == null && documentText.isBlank() &&
-                    !hasPlugin && attachmentNames.isEmpty() && (media?.length() ?: 0) == 0 &&
+                val archiveRequest = if (!publicOnly && effective == null && documentText.isBlank() && attachmentNames.isEmpty() && (media?.length() ?: 0) == 0 &&
                     (uploadedFiles?.length() ?: 0) == 0)
                     NativeEpisodicMemory.request(memoryQuestion) else null
                 val archiveEnabled = savedContext.memoryEnabled && contextReadable && storageReadable
@@ -912,7 +812,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // A direct shared calculator invocation is independent of the selected LLM.
                 // Do not send history, notes, credentials, attachments or the original prose.
                 val calculatorExpression=if(effective==null&&
-                    documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&
+                    documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&
                     (uploadedFiles?.length()?:0)==0&&!NativeSemanticRetrieval.isPrivate(routeQuestion))
                     SharedCalculatorIntent.expression(if(publicOnly)publicQuestion else routeQuestion) else null
                 if(calculatorExpression!=null){
@@ -964,7 +864,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }==true
                 val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){
                     val vault=PersonalProviderVault(getApplication<Application>())
-                    if(!publicOnly&&!localOnly&&!hasPlugin&&
+                    if(!publicOnly&&!localOnly&&
                         (referenceMedia||referenceAudio||effective==null&&documentText.isBlank()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0))
                         vault.routeWithMediaDiscovery(routeQuestion,referenceMedia,referenceAudio)
                     else vault.route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia,referenceAudio)
@@ -972,8 +872,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val planModel=ChatGptTrialOwner.chosen
                 val planCatalogueModel=ChatGptTrialOwner.session?.models?.firstOrNull{it.slug==planModel}
                 val planCapabilities=planCatalogueModel?.capabilities.orEmpty()
-                val functionExpression=if(effective==null&&documentText.isBlank()&&
-                    !hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&
+                val functionExpression=if(effective==null&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&
                     !NativeSemanticRetrieval.isPrivate(routeQuestion))
                     SharedCalculatorIntent.functionExpression(if(publicOnly)publicQuestion else routeQuestion) else null
                 if(functionExpression!=null&&(personalRoute!=null||planSelected&&!publicOnly)){
@@ -1022,22 +921,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val planEpisode=archiveRequest
-                val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&!hasPlugin&&effective==null&&
+                val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&effective==null&&
                     documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.blocksMemory(routeQuestion)&&
                     personalRoute==null){
                     val hits=recall(planEpisode)
                     if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.blocksMemory(it)}.orEmpty()
                 }else ""
                 val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel,planCatalogueModel?.inputModalities) else null
-                val planWeb=webSearchEnabled&&planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null)
+                val planWeb=webSearchEnabled&&planSelected&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null)
                 val compatiblePlanContext=effective==null&&documentText.isBlank()||planAttachment!=null
                 val planNative=if(planSelected&&compatiblePlanContext)
                     ChatGptPlanRouting.publicNative(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null) else null
-                val planSkill=planSelected&&compatiblePlanContext&&ChatGptPlanRouting.capability(planModel,"custom_tools",planCapabilities,planCatalogueModel!=null)&&ChatGptPlanRouting.skillQuestion(routeQuestion)
                 val planAdmitted=planSelected&&!publicOnly&&(planEpisode==null||explicitPlanArchive.isNotBlank())&&
                     ((ChatGptPlanRouting.eligible(question)&&(effective==null&&documentText.isBlank()||planAttachment!=null))||planWeb||planNative!=null||explicitPlanArchive.isNotBlank())&&
                     !AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion)&&
-                    !McpChatTools.explicitRequest(routeQuestion)&&
                     AksaraAdaptiveLearning.command(routeQuestion,savedContext.memoryEnabled,savedContext.memoryNotes)==null&&
                     AksaraContinuousLearning.command(routeQuestion,savedContext)==null&&AksaraReflection.command(routeQuestion,savedContext)==null&&
                     (planNative!=null||NativeRuntimePlanner.plan(routeQuestion,previous)==null)&&
@@ -1050,7 +947,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     var selectedPlanHistory:List<Message>?=null
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
-                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&
+                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&planNative==null&&
                         ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
                         try{
@@ -1073,20 +970,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(_:LinkageError){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                     }
                     val planInline=if(pendingOwnerSynthesis!=null&&!localOnly&&useMemory&&
-                        AdaptivePoolConsent.allowed(getApplication<Application>())&&!hasPlugin&&!planWeb&&!planSkill&&planNative==null&&
+                        AdaptivePoolConsent.allowed(getApplication<Application>())&&!planWeb&&planNative==null&&
                         planAttachment==null&&explicitPlanArchive.isBlank()&&
                         InlineMemoryFrame.eligible(JSONObject().put("question",question)))InlineMemoryFrame()else null
                     val input=ChatGptPlanRouting.input(question,
                         ContextPolicy.withoutSupersededPairs(previous,savedContext.learning.factStamps),
                         notes,useMemory,requestMode,
-                        web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
+                        web=planWeb,attachments=planAttachment,model=planModel,native=planNative!=null,
                         capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,planCapabilities)else "",
-                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce,selectedSkillContext=pluginContext,advertised=planCapabilities,listed=planCatalogueModel!=null)
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce,advertised=planCapabilities,listed=planCatalogueModel!=null)
                     val effort=ChatGptPlanRouting.effort(planModel,requestMode,question,planCapabilities)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
-                    val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
-                        (previous.isEmpty()&&notes.isBlank()&&!hasPlugin||AdaptivePoolConsent.allowed(getApplication<Application>()))
+                    val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&
+                        (previous.isEmpty()&&notes.isBlank()||AdaptivePoolConsent.allowed(getApplication<Application>()))
                     if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
                     else {
                         renderer=pending.startRenderer(this)
@@ -1112,8 +1009,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         // Native bridge may perform its own I/O; no nested inference lock.
                                         ChatGptTrialOwner.respondPublicNative(input,planNative.requests.single(),nativeBridge,progress).second
                                     }else NativeInferenceScheduler.runNetwork {
-                                        val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
-                                        else ChatGptTrialOwner.respondTurnObserved(input,
+                                        val response=ChatGptTrialOwner.respondTurnObserved(input,
                                             tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
                                             effort=effort,onDelta={delta->if(delta.isNotEmpty()){
                                                 emitted.set(true)
@@ -1128,7 +1024,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         val turn=response.second
                                         check(turn.calls.isEmpty()){"Unexpected unfinished tool exchange"}
                                         val webVerified=planWeb&&turn.webCompleted&&turn.sources.isNotEmpty()
-                                        val unavailable=planWeb&&!webVerified||planSkill&&!planWeb&&turn.localTools.isEmpty()
+                                        val unavailable=planWeb&&!webVerified
                                         val audit=mapOf("Access mode" to "ChatGPT (Codex)","Reasoning request" to (effort?:"model default"))+
                                             turn.usage.mapKeys{(key,_)->"Usage "+key}.mapValues{(_,value)->value.toString()}
                                         val framed=planInline?.finish(turn.text)
@@ -1162,7 +1058,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             NativeEcosystemBridge.chatCompleted()
                             if(result.toolsUsed.contains("openai_web_search"))NativeEcosystemBridge.researchCompleted()
                             derivedContext.invalidateFingerprint()
-                            if (useMemory && !planWeb && !planSkill && planNative == null &&
+                            if (useMemory && !planWeb && planNative == null &&
                                 explicitPlanArchive.isBlank() && result.reply.isNotBlank()) {
                                 contextMaintenance.recordUsage(ChatGptPlanRouting.selectedNotes(notes))
                             }
@@ -1183,7 +1079,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Native observations precede provider inference; an unavailable tool cannot be replaced with guessed facts.
                 val explicitAgent=!publicOnly&&routeQuestion.trim().startsWith("/agent native:",ignoreCase=true)
                 val nativeAgent=explicitAgent
-                val nativeEligible=!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin
+                val nativeEligible=!publicOnly&&effective==null && documentText.isBlank()
                 // One autonomous entry for explicit `/agent` grammar and for typed task/media proposals.
                 // Approval for paid media and agent execution is enforced inside the runner, never by the proposal.
                 suspend fun runAutonomous(command:String,mediaCommand:String?,runApi:ChatApi=api,typedTask:AutonomousCore.Task?=null,attachment:ActiveAttachment?=effective):ChatAutonomousTurnRunner.Outcome{
@@ -1351,13 +1247,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     dispatchNativeRequest()
                     return@launch
                 }
-                // Implicit public documentation MCP retains existing local tool precedence.
-                if (nativeEligible && !nativeAgent && !routeQuestion.trimStart().startsWith("/") &&
-                    (personalSession == null || personalSession.publicResearchAllowed) && runMcp(api, personalSession, personalRoute!=null, true, false)) return@launch
                 val episode=archiveRequest
                 val recalled=if(episode!=null)recall(episode) else emptyList()
                 val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Adaptive yang layak)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
-                val localBridge=if(!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin&&episode==null)withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(getApplication<Application>(),routeQuestion)}.getOrElse{"Snapshot setempat tidak tersedia."}}else null
+                val localBridge=if(!publicOnly&&effective==null && documentText.isBlank()&&episode==null)withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(getApplication<Application>(),routeQuestion)}.getOrElse{"Snapshot setempat tidak tersedia."}}else null
                 val direct=localEpisode?:localBridge
                 if(direct!=null){
                     val model=if(localEpisode!=null)"native-episodic-v1" else "native-ecosystem-v1"
@@ -1366,7 +1259,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Local, explicitly requested learning. Do not learn from untrusted documents,
                 // assistant-generated text or a partial response; persist before acknowledging.
-                if(routeQuestion.trim().startsWith("pindah kemahiran:",true)&&effective==null && documentText.isBlank() && !hasPlugin){
+                if(routeQuestion.trim().startsWith("pindah kemahiran:",true)&&effective==null && documentText.isBlank()){
                     val transfer=NativeLearningQuality.transfer(routeQuestion.trim(),savedContext)
                     val reply=when{
                         !savedContext.memoryEnabled->"Memori OFF."
@@ -1388,7 +1281,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{value->value.copy(messages=value.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model="native-skill-transfer")else it},lastProvider="aksara_local",lastModel="native-skill-transfer",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                if(routeQuestion.trim().equals("ulang pengalaman terakhir",true)&&effective==null && documentText.isBlank() && !hasPlugin){
+                if(routeQuestion.trim().equals("ulang pengalaman terakhir",true)&&effective==null && documentText.isBlank()){
                     val replayHistory=NativeEpisodicMemory.cloudHistory(previous)
                     val priorAnswer=replayHistory.lastOrNull{it.role=="assistant"&&!it.incomplete&&it.text.isNotBlank()}
                     val priorQuestion=priorAnswer?.let{answer->replayHistory.takeWhile{it.id!=answer.id}.lastOrNull{it.role=="user"}}
@@ -1406,7 +1299,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{value->value.copy(messages=value.messages.map{if(it.id==assistant.id)it.copy(text=result,incomplete=false,provider="aksara_local",model="native-experience-replay")else it},lastProvider="aksara_local",lastModel="native-experience-replay",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                if(routeQuestion.trim().equals("benchmark thinking",true)&&effective==null && documentText.isBlank() && !hasPlugin){
+                if(routeQuestion.trim().equals("benchmark thinking",true)&&effective==null && documentText.isBlank()){
                     mutable.update{it.copy(responsePhase="native_tool")}
                     val result=if(!NativeResourceGovernor.allowExtraWork(getApplication<Application>()))"Sumber peranti tidak mengizinkan benchmark." else
                         NativeThinkingBenchmark(getApplication<Application>()).run(api,{key,status->
@@ -1415,7 +1308,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{value->value.copy(messages=value.messages.map{if(it.id==assistant.id)it.copy(text=result,incomplete=false,provider="aksara_local",model="native-benchmark-report")else it},lastProvider="aksara_local",lastModel="native-benchmark-report",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                if(routeQuestion.trim().equals("benchmark model",true)&&effective==null && documentText.isBlank() && !hasPlugin){
+                if(routeQuestion.trim().equals("benchmark model",true)&&effective==null && documentText.isBlank()){
                     val result=try{
                         val report=withTimeout(24_000L){api.post(BackendRoutes.CHAT,JSONObject().put("nativeBenchmark",true))}
                         val rows=report.optJSONArray("checks")?:JSONArray()
@@ -1424,7 +1317,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{value->value.copy(messages=value.messages.map{if(it.id==assistant.id)it.copy(text=result,incomplete=false,provider="aksara_local",model="native-benchmark-report")else it},lastProvider="aksara_local",lastModel="native-benchmark-report",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                val reviewCommand=if(effective==null && documentText.isBlank() && !hasPlugin) (AksaraContinuousLearning.command(routeQuestion,savedContext) ?: AksaraReflection.command(routeQuestion,savedContext)) else null
+                val reviewCommand=if(effective==null && documentText.isBlank()) (AksaraContinuousLearning.command(routeQuestion,savedContext) ?: AksaraReflection.command(routeQuestion,savedContext)) else null
                 if(reviewCommand!=null){
                     var reply=reviewCommand.reply
                     if(reviewCommand.updated!=null){
@@ -1437,7 +1330,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{value->value.copy(messages=value.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model="adaptive-reflection-v2")else it},lastProvider="aksara_local",lastModel="adaptive-reflection-v2",completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                val learning = if(effective==null && documentText.isBlank() && !hasPlugin)
+                val learning = if(effective==null && documentText.isBlank())
                     AksaraAdaptiveLearning.command(routeQuestion,savedContext.memoryEnabled,savedContext.memoryNotes) else null
                 if(learning!=null){
                     var reply=learning.reply
@@ -1471,7 +1364,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext.learning.factStamps)
                 val window = if(savedContext.memoryEnabled&&contextReadable)ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough) else null
                 val personalContextLimits=personalRoute?.let{(access,credential)->
-                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length+pluginContext.length,personalSession?.brainChars?:0)
+                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length,personalSession?.brainChars?:0)
                 }
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes
@@ -1519,7 +1412,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val semanticTopics=if(!savedContext.learning.semanticEnabled)emptyList()
                 else if(semanticContextEngine!=null)localSemanticSkillTopics
-                else if(personalSession==null&&!isolatedContext&&question.length in 4..1000&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&AdaptivePoolConsent.allowed(getApplication<Application>())&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
+                else if(personalSession==null&&!isolatedContext&&question.length in 4..1000&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&AdaptivePoolConsent.allowed(getApplication<Application>())&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank()){
                     try{
                         // Optional cloud skill-topic ranking shares the same existing
                         // retrieval budget. Never stack another full wait on E5.
@@ -1557,7 +1450,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Local E5 picks relevant product knowledge; never blocks or gates the request.
                 val brainKnowledgeIds=my.aksara.nativeapp.core.concurrency.runCatchingCancellable{derivedContext.readyEngine()?.selectBrainSections(getApplication<Application>(),question)}
                     .getOrNull().orEmpty()
-                val personalMediaOffer=!publicOnly&&!hasPlugin&&!localOnly&&withContext(Dispatchers.IO){
+                val personalMediaOffer=!publicOnly&&!localOnly&&withContext(Dispatchers.IO){
                     runCatching{PersonalProviderVault(getApplication<Application>()).personalMediaAvailable()}.getOrDefault(false)}
                 // Application-issued handles for media already in this conversation (newest first) and this turn's
                 // attachment, so a model can edit or animate a specific asset without ever naming a path.
@@ -1568,7 +1461,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val attachmentKind=if(referenceMedia)"image" else if(referenceAudio)"audio" else null
                 // Short summaries of selectable MCP registrations (ids and names only); the reasoning model selects one
                 // structurally instead of the message wording being matched against connector names.
-                val connectorCatalogue=if((personalRoute==null&&!semanticConnector)||isolatedContext||localOnly||hasPlugin||
+                val connectorCatalogue=if((personalRoute==null&&!semanticConnector)||isolatedContext||localOnly||
                     !nativeEligible||episode!=null)emptyList()
                     else withContext(Dispatchers.IO){my.aksara.nativeapp.core.concurrency.runCatchingCancellable{
                         McpChatTools.chatCatalogue(getApplication<Application>())}.getOrNull().orEmpty()}
@@ -1661,7 +1554,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 return local("Connector yang dicadangkan tidak didaftarkan untuk giliran ini. Tiada tindakan connector dihantar.")
                             mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus="mcp_private_request")else it})}
                             withContext(NonCancellable){persistArchive()}
-                            McpChatTools.run(app,api,mcpQuestion,
+                            McpChatTools.run(app,api,routeQuestion,
                                 checkpointWrite={receipt->checkpointConnectorWrite(requestId,assistant.id,receipt)},
                                 approve={proposal->if(activeRequestId==requestId)awaitMcpApproval(proposal) else false},
                                 onToolIdentity={id,server,tool->
@@ -1703,7 +1596,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     functionExpression?.let{"guna function calling: kira "+it}?:question,
                     functionExpression?.let{"guna function calling: kira "+it}?:publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory,
                     completed, inferenceMemoryNotes, documentTextForInference, documentText, documentName,
-                    effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
+                    effective, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId,localSemanticFactTopics,knowledgeIds=brainKnowledgeIds,actionOffer=actionOffer)
                 payload.put("webSearchEnabled",webSearchEnabled)
@@ -1714,7 +1607,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     connectorCatalogue.forEach{(id,name)->a.put(JSONObject().put("id",id).put("name",name))}})
                 payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(pendingOwnerSynthesis!=null&&!localOnly&&
-                    !isolatedContext&&!publicOnly&&effective==null&&!hasPlugin&&episode==null&&functionExpression==null&&
+                    !isolatedContext&&!publicOnly&&effective==null&&episode==null&&functionExpression==null&&
                     AdaptivePoolConsent.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))
                     InlineMemoryFrame()else null
                 transportInline?.let{payload.put("inlineMemoryNonce",it.nonce)}
@@ -1727,14 +1620,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 emitChatTiming("preTransportMs="+(admissionStarted?.let{(inferenceStarted-it).coerceAtLeast(0L)}?:-1L))
                 checkpoint = pending.startCheckpoint(this)
                 val transportOutcome = inferenceTransport.collect(api, nativeBridge, payload, question, publicQuestion,
-                    publicOnly, personalSession != null, effective, documentText, hasPlugin, nativeEligible,
+                    publicOnly, personalSession != null, effective, documentText, nativeEligible,
                     semanticResolved, episode != null, assistant.id, pending,
                     isCurrentRequest = { activeRequestId == requestId },
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
                     inlineMemory=transportInline,
                     adaptiveSharingAllowed={AdaptivePoolConsent.allowed(getApplication<Application>())},
                     actionHandler={directive->typedAction(directive)},
-                    finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
+                    finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){
                         { observation ->
                             val handoff=if(!observation.partial&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.chosen==planModel&&observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it in setOf("consented_image_fallback","consented_inline_media")}&&
@@ -1760,9 +1653,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(finished!=null&&!finished.partial&&!isolatedContext&&savedContext.memoryEnabled&&contextReadable&&activeRequestId==requestId){
                     val indexEngine=semanticContextEngine
                     val indexCorpus=indexedSemanticCorpus
-                    val indexEligible=indexEngine!=null&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&episode==null
+                    val indexEligible=indexEngine!=null&&!publicOnly&&effective==null&&documentText.isBlank()&&episode==null
                     val summaryEligible=personalSession==null&&window!=null
-                    val reflectionEligible=episode==null&&effective==null&&documentText.isBlank()&&!hasPlugin
+                    val reflectionEligible=episode==null&&effective==null&&documentText.isBlank()
                     deferredTurnMaintenance={current->
                         if(indexEligible&&current()){
                             try{
@@ -1800,7 +1693,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val retry = ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter)
                 val recovery=ChatFailurePolicy.recovery((e as? ApiFailure)?.status)
                 mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status))}
-                val publicHint = if(!publicOnly && (e.message.orEmpty().contains("protected context",true)||e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && !hasPlugin && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
+                val publicHint = if(!publicOnly && (e.message.orEmpty().contains("protected context",true)||e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
                 val message = (e.message ?: "Sambungan gagal. Cuba lagi.") + " " + recovery + publicHint +
                     if(retry != null && retry > 0) " Cuba semula selepas "+retry+" saat." else ""
                 mutable.update { it.copy(error = message) }
@@ -2112,30 +2005,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
 
-    // Reload the exact, bundled skill data for an explicit retry/edit only. A concurrent
-    // send, session change or deletion invalidates the pending replay before dispatch.
-    private fun replaySelectedSkills(original:Message, onReady:(String)->Boolean):Boolean {
-        val digest=original.selectedSkillDigest
-        if(digest==null){
-            if(original.selectedSkillIds.isEmpty())return onReady("")
-            mutable.update{it.copy(error="Reselect the original Skills before retrying.")};return false
-        }
-        if(original.selectedSkillIds.isEmpty()){
-            mutable.update{it.copy(error="Reselect the original Skills before retrying.")};return false
-        }
-        val snapshot=state.value.messages
-        val epoch=eraseEpoch
-        val generation=++journeyGeneration
-        viewModelScope.launch {
-            val guide=try{OfficialSkillLibrary.replay(getApplication<Application>(),original.selectedSkillIds,digest)}
-                catch(e:CancellationException){throw e}catch(_:Exception){null}
-            if(epoch!=eraseEpoch||generation!=journeyGeneration||archiveMutation||state.value.busy||!storageReadable||state.value.messages!=snapshot)return@launch
-            if(guide==null){mutable.update{it.copy(error="Original Skills could not be verified. Reselect them before retrying.")};return@launch}
-            onReady(guide)
-        }
-        return true
-    }
-
     /** Edit creates a fork, never silently rewrites an already encrypted session. */
     fun forkAndSendFrom(userId: String, revisedQuestion: String): Boolean {
         val snapshot = state.value
@@ -2158,10 +2027,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val prefix = ChatBranching.prefix(snapshot.messages, userId, includeSelected = false) ?: return false
         val originalAmbient=ambient.replyForRetry(userId)
         val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
-        return replaySelectedSkills(original){guide->
-            openBranch(prefix)
-            send(question,pluginContext=guide,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages),selectedSkillIds=original.selectedSkillIds,replayMode=original.routingMode)
-        }
+        openBranch(prefix)
+        return send(question,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages),replayMode=original.routingMode)
     }
 
     /** Regeneration creates an independent answer to the original user question. */
@@ -2196,11 +2063,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val prompt=original.text.substringBeforeLast("\n\n[Lampiran: ").trim()
             val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false
             if(prompt.isBlank())return false
-            return replaySelectedSkills(original){guide->
-                if(activeAttachment!=retained||!AttachmentContinuity.receiptValid(retained,System.currentTimeMillis()))return@replaySelectedSkills false
-                openBranch(prefix)
-                send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,pluginContext=guide,attachmentSharing=retained.sharingAuthorized,selectedSkillIds=original.selectedSkillIds,replayMode=original.routingMode)
-            }
+            openBranch(prefix)
+            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized,replayMode=original.routingMode)
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {

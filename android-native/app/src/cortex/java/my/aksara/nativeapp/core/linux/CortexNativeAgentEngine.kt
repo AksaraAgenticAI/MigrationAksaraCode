@@ -212,10 +212,15 @@ internal object CortexNativeAgentEngine {
     }
 
     private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal. Gunakan aku/kau dalam perbualan santai; ikut bahasa yang pengguna minta. Kekalkan kod, command, identifier dan nama fail. Laksanakan objektif jika mod membenarkan. Jangan ganti maksud objektif (nombor perdana bermaksud prime numbers, bukan digit terakhir). Semak hasil terhadap objektif asal dengan ujian bebas, bukan exit code sahaja. Sahkan fail akhir wujud, boleh dibuka dan memenuhi spesifikasi. Jika tool gagal atau disekat, laporkan hasil separa; jangan ulang tindakan yang sudah berlaku tanpa semakan. Jangan pasang dependency tidak diperlukan. Jika dependency Python diperlukan dan pemasangan diizinkan, gunakan aksara-agents project-python dan .aksara-venv/bin/python dalam workspace, bukan environment terurus Hermes. Untuk animasi ringkas, math dan Pillow atau FFmpeg lazimnya memadai. Gunakan Markdown sah: code fence lengkap dan jadual dengan baris header/pemisah sendiri. Markdown sah tidak mengubah output command.\n\nObjektif pengguna:\n"
-    internal fun localizedObjective(prompt:String):String { require(prompt.isNotBlank()&&prompt.length<=16000);return LANGUAGE_GUIDANCE+prompt }
+    private const val OBJECTIVE_HEADER = "\n\nObjektif pengguna:\n"
+    /** Guidance, the verified runtime facts of this task ([CortexRuntimeFacts]) and the user's objective. */
+    internal fun localizedObjective(prompt:String,runtime:String=""):String {
+        require(prompt.isNotBlank()&&prompt.length<=16000&&runtime.length<=CortexRuntimeFacts.MAX_CHARS)
+        return LANGUAGE_GUIDANCE.removeSuffix(OBJECTIVE_HEADER)+runtime+OBJECTIVE_HEADER+prompt
+    }
 
     fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String,workspacePath:String=""):List<String> {
-        require(id in setOf("opencode","hermes")&&prompt.isNotBlank()&&prompt.length<=16000+LANGUAGE_GUIDANCE.length)
+        require(id in setOf("opencode","hermes")&&prompt.isNotBlank()&&prompt.length<=16000+LANGUAGE_GUIDANCE.length+CortexRuntimeFacts.MAX_CHARS)
         require(model.isEmpty()||Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model))
         require(provider.isEmpty()||Regex("[a-zA-Z0-9_-]{1,60}").matches(provider))
         require(session.isEmpty()||safeSession(session).isNotEmpty())
@@ -239,7 +244,7 @@ internal object CortexNativeAgentEngine {
         fun scrub(value:String)=credential?.redact(value)?:value
         val jobId=UUID.randomUUID().toString().replace("-", "")
         val test=operation=="test"
-        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else if(install) "" else localizedObjective(prompt)
+        val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else if(install) "" else localizedObjective(prompt,runCatching{CortexRuntimeFacts.collect(context,folder)}.getOrDefault(""))
         val args=when(operation) {
             "install"->listOf("bash",script,"native-install",id)
             "test","run"->taskArgs(id,actualPrompt,mode,model,provider,if(test) "" else session,folder.absolutePath)

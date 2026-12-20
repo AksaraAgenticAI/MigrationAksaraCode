@@ -15,8 +15,11 @@ test("Shared Brain keeps current product architecture without overstating provid
  assert.equal(B.REVISION,17);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
- for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","Skill Plugins","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","Aksara Intelligence V9","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(ALL.includes(value),value);
+ for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(ALL.includes(value),value);
  assert.match(ALL,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
+ // Chat Skill Plugins/registry were retired; Skills and generic MCP live in Cortex.
+ for(const gone of ["Aksara Intelligence V9","100 core playbook","Skill (dahulu Skill Plugins)"])assert.ok(!ALL.includes(gone),gone);
+ assert.match(ALL,/Skill dan MCP generik kekal dalam Cortex/);
  assert.match(ALL,/22 MiB/);
  assert.match(ALL,/tiga halaman/);
  assert.match(ALL,/Memory OFF/);

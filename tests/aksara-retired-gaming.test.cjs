@@ -6,7 +6,7 @@ test("retired feature has no active Android module, bundled assets, host or laun
 });
 test("current product facts exclude retired applications and keep media and source verification",()=>{
  const knowledge=JSON.parse(fs.readFileSync(app+"assets/aksara_local_knowledge_v2.json","utf8"));assert.ok(!knowledge.entries.some(e=>e.id==="chess"));assert.doesNotMatch(fs.readFileSync(app+"assets/aksara-brain.json","utf8"),/Play Station|Stockfish/);
- const hub=fs.readFileSync(chat+"AksaraHub.kt","utf8");for(const title of ["Browser","Literature","Image Generation","Music Player","Video Editor"])assert.ok(hub.includes('HubDestination("'+title+'"'));
+ const hub=fs.readFileSync(chat+"AksaraHub.kt","utf8");for(const title of ["Browser","Literature","Generate Image","Generate Video"])assert.ok(hub.includes('HubDestination("'+title+'"'));
 });
 test("release workflows do not build or ship the retired engine",()=>{
  for(const p of ["aksara-cortex-preview.yml","aksara-kali-on-demand.yml","android-source-check.yml","cortex-hermes-preflight.yml"])assert.doesNotMatch(fs.readFileSync(".github/workflows/"+p,"utf8"),/stockfish|engine:chess|game-tests/i);

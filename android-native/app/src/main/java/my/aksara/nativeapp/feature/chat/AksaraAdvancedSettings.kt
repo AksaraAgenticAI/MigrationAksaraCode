@@ -155,7 +155,7 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
         "voice"->module.copy(title=pick("Voice Architecture","Seni Bina Suara"),subtitle=pick("Gemini Live & audio routing","Gemini Live & routing audio"),
             description=pick("Live sessions use backend tokens and available Android audio routes.","Sesi Live menggunakan token backend dan laluan audio Android yang tersedia."),flow=if(malay)listOf("Izin mikrofon","Sesi langsung","Audio dupleks","Pemulihan") else listOf("Microphone consent","Live session","Duplex audio","Recovery"),
             caveat=pick("Bluetooth, volume and reconnection require physical device QA.","Bluetooth, volum dan sambungan semula memerlukan QA peranti fizikal."))
-        "studio"->module.copy(title=pick("Studio","Studio"),subtitle=pick("Cloud image generation","Penjanaan imej awan"),
+        "studio"->module.copy(title=pick("Generate Image","Jana Imej"),subtitle=pick("Cloud image generation","Penjanaan imej awan"),
             description=pick("Studio uses backend endpoints for image generation and prompt enhancement.","Studio menggunakan endpoint backend untuk penjanaan imej dan penambahbaikan prompt."),flow=if(malay)listOf("Prompt","Backend Studio","Provider imej","Pratonton") else listOf("Prompt","Studio backend","Image provider","Preview"),
             caveat=pick("Quotas and providers may change.","Kuota dan provider mungkin berubah."))
         "research"->module.copy(title=pick("Deep Research & Evidence","Kajian Mendalam & Bukti"),subtitle=pick("Research, tools, sources and evidence","Kajian, alat, sumber dan bukti"),

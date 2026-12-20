@@ -82,11 +82,11 @@ class WebBrainBridgeTest {
         assertEquals(2, summary.getJSONArray("history").length())
     }
 
-    @Test fun selectedSkillContextIsNotDocumentContent() {
+    @Test fun chatPayloadCarriesNoSkillContext() {
         val payload = WebBrainBridge.chatPayload("Semak kod", emptyList(), "cahaya", "", false, "", emptyList(),
-            documentText = "actual document", skillContext = "selected guidance")
+            documentText = "actual document")
         assertEquals("actual document", payload.getString("documentText"))
-        assertEquals("selected guidance", payload.getString("skillContext"))
+        assertFalse(payload.has("skillContext"))
     }
 
     @Test fun resolvedSemanticHistoryIsSerializedWithoutSecondSelection() {

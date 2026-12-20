@@ -27,20 +27,53 @@ internal object CortexComposerRoute {
     internal val pathDirs=listOf("usr/local/sbin","usr/local/bin","usr/sbin","usr/bin","sbin","bin")
     private val assignment=Regex("[A-Za-z_][A-Za-z0-9_]*\\+?=.*")
 
-    class ShellState(val idle:Boolean,val names:Set<String>,val cwd:String?=null)
+    /** [pid] is the reporting shell's `$$`, so a report left behind by a shell that is gone can be recognised. */
+    class ShellState(val idle:Boolean,val names:Set<String>,val cwd:String?=null,val pid:Int?=null)
 
     /** The shell's own report, or null when it has not reported (older rootfs, shell not started). */
     fun parseState(text:String):ShellState?{
-        val lines=text.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.toList()
-        return when(lines.firstOrNull()){
-            "idle"->{
-                val cwd=lines.getOrNull(1)?.takeIf{it.startsWith("cwd:/")}?.removePrefix("cwd:")
-                ShellState(true,lines.drop(if(cwd!=null)2 else 1).take(4096).toSet(),cwd)
-            }
-            "busy"->ShellState(false,emptySet())
-            else->null
-        }
+        val lines=text.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.toMutableList()
+        val idle=when(lines.removeFirstOrNull()){"idle"->true;"busy"->false;else->return null}
+        val pid=lines.firstOrNull()?.takeIf{it.startsWith("pid:")}?.removePrefix("pid:")?.toIntOrNull()?.takeIf{it>0}
+        if(lines.firstOrNull()?.startsWith("pid:")==true)lines.removeAt(0)
+        val cwd=lines.firstOrNull()?.takeIf{it.startsWith("cwd:/")}?.removePrefix("cwd:")
+        if(cwd!=null)lines.removeAt(0)
+        return if(idle)ShellState(true,lines.take(4096).toSet(),cwd,pid) else ShellState(false,emptySet(),pid=pid)
     }
+
+    /**
+     * The kernel's view of who owns the terminal: true when the foreground process group of the PTY is the
+     * interactive shell's own group (it waits at its prompt), false when another job (editor, REPL, build, nested
+     * shell) owns it, null when /proc cannot answer. Read from `/proc/<pid>/stat` (pgrp and tpgid fields).
+     */
+    fun shellOwnsTerminal(proc:java.io.File,leaderPid:Int,shellPid:Int?):Boolean?{
+        fun fields(pid:Int):List<String>?=runCatching{
+            val stat=java.io.File(proc,"$pid/stat").readText()
+            stat.substring(stat.lastIndexOf(')')+2).trim().split(' ')
+        }.getOrNull()
+        if(leaderPid<=0)return null
+        val tpgid=fields(leaderPid)?.getOrNull(5)?.toIntOrNull()?.takeIf{it>0}?:return null
+        val group=fields(shellPid?.takeIf{it>0}?:leaderPid)?.getOrNull(2)?.toIntOrNull()?.takeIf{it>0}?:return null
+        return tpgid==group
+    }
+
+    /**
+     * Combines the shell's report with the kernel's: a running job always keeps the input, even when the report
+     * says idle. A `busy` report written by a shell that no longer exists (session restarted, `exec`, crash) is
+     * stale and must not capture later input; the last idle report of the live shell is used instead. A busy report
+     * from the live shell whose own group owns the terminal (a builtin such as `read` waiting) stays busy.
+     */
+    fun effectiveState(report:ShellState?,lastIdle:ShellState?,ownsTerminal:Boolean?,alive:(Int)->Boolean):ShellState?{
+        if(ownsTerminal==false)return ShellState(false,emptySet(),pid=report?.pid)
+        if(report==null||report.idle||ownsTerminal==null)return report
+        val stale=report.pid==null||!alive(report.pid)||lastIdle?.pid?.let{it!=report.pid&&alive(it)}==true
+        if(!stale)return report
+        return lastIdle?.takeIf{it.pid==null||alive(it.pid)}?:ShellState(true,emptySet())
+    }
+
+    /** The interactive shell to ask the kernel about: the reporting shell while it lives, else the session leader. */
+    fun liveShellPid(report:ShellState?,lastIdle:ShellState?,leaderPid:Int,alive:(Int)->Boolean):Int =
+        listOfNotNull(report?.pid,lastIdle?.pid).firstOrNull(alive)?:leaderPid
 
     fun firstWord(line:String):String = line.trimStart().takeWhile{!it.isWhitespace()&&it !in ";|&<>()"}
 
@@ -52,7 +85,27 @@ internal object CortexComposerRoute {
         val word=firstWord(trimmed)
         if(word.isEmpty()||word in shellWords||word in state.names||'/' in word||'$' in word||'`' in word||
             word.startsWith("~")||word.startsWith("-")||assignment.matches(word))return Target.SHELL
-        return if(onPath(word))Target.SHELL else Target.TASK
+        // A program name followed by text Bash cannot read as one complete line (an unterminated quote such as the
+        // apostrophe in prose) would leave the shell waiting for continuation input: it is not a shell command.
+        return if(onPath(word)&&complete(trimmed))Target.SHELL else Target.TASK
+    }
+
+    /** Bash quoting only: false when a single-line input ends inside a single or double quote or after `\`. */
+    fun complete(line:String):Boolean{
+        var single=false;var double=false;var i=0
+        while(i<line.length){
+            val c=line[i]
+            when{
+                single->if(c=='\'')single=false
+                c=='\\'->{if(i==line.lastIndex)return false;i++}
+                double->if(c=='"')double=false
+                c=='\''->single=true
+                c=='"'->double=true
+                c=='#'&&(i==0||line[i-1].isWhitespace())->return true
+            }
+            i++
+        }
+        return !single&&!double
     }
 
     /** A registered local project's directory, from its workspace label `name · local · /path`. */

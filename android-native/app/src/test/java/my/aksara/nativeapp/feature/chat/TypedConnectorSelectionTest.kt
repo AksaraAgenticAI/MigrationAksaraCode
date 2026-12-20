@@ -32,8 +32,9 @@ class TypedConnectorSelectionTest {
 
     @Test fun onlySelectableRegistrationsAreIssuedOrAccepted() {
         val rows=listOf(github,custom,noTools)
-        assertEquals(listOf("connector-github" to "GitHub","my_notes" to "Team Notes"),McpChatTools.typedCatalogue(rows))
-        assertEquals(listOf("my_notes"),McpChatTools.typedTargets("cari nota projek",listOf("my_notes"),rows))
+        assertEquals(listOf("connector-github" to "GitHub"),McpChatTools.typedCatalogue(rows))
+        assertEquals("a custom (generic) MCP server is Cortex-only, never a Chat connector",emptyList<String>(),
+            McpChatTools.typedTargets("cari nota projek",listOf("my_notes"),rows))
         assertEquals("an unregistered id is never executed",emptyList<String>(),McpChatTools.typedTargets("x",listOf("other"),rows))
         assertEquals("a server without approved tools is not selectable",emptyList<String>(),McpChatTools.typedTargets("x",listOf("empty_server"),rows))
         assertEquals("an official id at another endpoint is never trusted",emptyList<String>(),McpChatTools.typedTargets("x",listOf("connector-github"),listOf(forgedGithub)))
@@ -43,8 +44,8 @@ class TypedConnectorSelectionTest {
 
     @Test fun aProposalIsNotAuthorization() {
         // Typed selection still goes through privacy admission: unsafe input is refused before any connector runs.
-        assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,McpChatTools.requestAdmission("token: ghp_"+"a".repeat(36),true))
-        assertEquals(McpChatTools.RequestAdmission.PROCEED,McpChatTools.requestAdmission("senaraikan isu terbuka dalam repo saya",true))
+        assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,McpChatTools.requestAdmission("token: ghp_"+"a".repeat(36)))
+        assertEquals(McpChatTools.RequestAdmission.PROCEED,McpChatTools.requestAdmission("senaraikan isu terbuka dalam repo saya"))
     }
 
     @Test fun connectorActionRequiresARegistrationOnEitherRoute() {

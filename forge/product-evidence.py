@@ -16,7 +16,7 @@ CASES = {
     "resumedArchiveInsertsNewTurnsBeforeNextSession": "session-continuity",
     "resumedArchiveAtEndRetainsUpdatesAndFirstNewVersion": "session-continuity",
     "concurrentRefreshOwnershipRejectsAllStaleIds": "concurrent-refresh",
-    "intelligenceRoutingAndRecallOfflineCases": "offline-intelligence",
+    "recallOfflineCases": "offline-intelligence",
     "retainedHistoryRetrievalAndPrivacyCases": "retained-history-recall",
     "relevantContextSurvivesVerboseRecentExchange": "context-budget",
     "sensitiveInputNeverWidensPublicRoutingOrReflection": "routing-learning-privacy",

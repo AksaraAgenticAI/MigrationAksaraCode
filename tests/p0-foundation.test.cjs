@@ -14,7 +14,6 @@ test('Workstation cache is tied to all relevant source inputs and unique per run
     'android-native/scripts/**',
     'android-native/tools/cortex-gh-safeexec/**',
     'android-native/app/src/cortex/assets/cortex-foundation/**',
-    'android-native/tools/official-skills-sources.json',
     'android-native/ci/workstation_cache_recipe.py',
   ]) {
     assert.ok(workflow.includes(input), `missing cache input: ${input}`);

@@ -35,7 +35,7 @@ function checkReply(data){
  if(process.env.AKSARA_REQUIRE_NATIVE_REVISION)assert.equal(health.nativeRevision,Number(process.env.AKSARA_REQUIRE_NATIVE_REVISION),"Native revision not yet deployed");
  assert.equal(health.nativePatch,"adaptive-mesh-v1-v5","Native contextual routing patch not yet deployed");
  assert.equal(health.identityRevision,expectedIdentity,"Native shared identity revision not yet deployed");
- assert.equal(health.skillContextRevision,1,"Native Skill Plugins context contract not yet deployed");
+ assert.equal(health.skillContextRevision,2,"Chat Skill Plugins retirement contract not yet deployed");
  assert.equal(health.providerHealthRevision,3,"Unknown provider health contract");
  assert.equal(health.nativeParityRevision,3);
  assert.equal(health.postForgeRepairRevision,1,"Post-Forge gateway repair not yet deployed");

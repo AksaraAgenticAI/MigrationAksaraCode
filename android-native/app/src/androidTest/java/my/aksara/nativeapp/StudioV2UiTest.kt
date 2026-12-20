@@ -10,11 +10,11 @@ class StudioV2UiTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
     @Test fun cloudOnlyCanvasAndPages(){
         compose.setContent{AksaraScreen(ChatState(loaded=true),initialOverlay="studio")}
-        compose.onNodeWithText("Studio").assertExists()
+        compose.onNodeWithText("Generate Image").assertExists()
         compose.onNodeWithText("Empty canvas").assertExists()
         compose.onNodeWithText("Local · Tiada runtime").assertDoesNotExist()
         compose.onNodeWithText("Gallery").performClick()
-        compose.onNodeWithText("Studio Gallery").assertExists()
+        compose.onNodeWithText("Image Gallery").assertExists()
         compose.onNodeWithText("History").performClick()
         compose.onNodeWithText("Generation History").assertExists()
         compose.onNodeWithText("Settings").performClick()

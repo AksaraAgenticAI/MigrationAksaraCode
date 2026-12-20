@@ -38,7 +38,7 @@ _cortex_prompt() {
     CORTEX_PROMPT_BRANCH=$branch
     CORTEX_PROMPT_EXIT=$rc
     if [[ -n $_cortex_state && ! -L $_cortex_state ]]; then
-        { printf 'idle\n'; [[ $PWD == *$'\n'* ]] || printf 'cwd:%s\n' "$PWD"; compgen -a; compgen -A function; } > "$_cortex_state" 2>/dev/null
+        { printf 'idle\npid:%s\n' "$$"; [[ $PWD == *$'\n'* ]] || printf 'cwd:%s\n' "$PWD"; compgen -a; compgen -A function; } > "$_cortex_state" 2>/dev/null
     fi
     return "$rc"
 }
@@ -49,7 +49,7 @@ else
     PROMPT_COMMAND="_cortex_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 fi
 PS1='\[\e[7m\] CORTEX \[\e[0m\e[36m\] \w \[\e[0m\]$(if [[ -n $CORTEX_PROMPT_BRANCH ]]; then printf " git:%s" "$CORTEX_PROMPT_BRANCH"; fi)$(if (( CORTEX_PROMPT_EXIT != 0 )); then printf " exit:%s" "$CORTEX_PROMPT_EXIT"; fi)\n\[\e[36m\]❯ \[\e[0m\]'
-PS0='$(if [[ -n $_cortex_state && ! -L $_cortex_state ]]; then printf busy > "$_cortex_state"; fi 2>/dev/null)'"${PS0:-}"
+PS0='$(if [[ -n $_cortex_state && ! -L $_cortex_state ]]; then printf "busy\npid:%s\n" "$$" > "$_cortex_state"; fi 2>/dev/null)'"${PS0:-}"
 # Readline history completion for real shell input (Ctrl-R / Up).
 bind '"\e[A": history-search-backward' 2>/dev/null
 bind '"\e[B": history-search-forward' 2>/dev/null

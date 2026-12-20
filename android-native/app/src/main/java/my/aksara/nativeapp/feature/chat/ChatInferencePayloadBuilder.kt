@@ -26,7 +26,7 @@ internal class ChatInferencePayloadBuilder(
         question: String, publicQuestion: String, publicOnly: Boolean, isolatedContext: Boolean,
         acceptedAmbient: String, inferenceHistory: List<Message>, completed: List<Message>,
         inferenceMemoryNotes: String, documentTextForInference: String, documentText: String,
-        documentName: String, effective: ActiveAttachment?, pluginContext: String, hasPlugin: Boolean,
+        documentName: String, effective: ActiveAttachment?,
         semanticTopics: List<String>, historyAlreadySelected: Boolean,
         personalContextLimits: PersonalContextBudget.Limits?,
         personalRoute: Pair<PersonalProviderVault.Access, PersonalProviderVault.Credential>?,
@@ -58,19 +58,13 @@ internal class ChatInferencePayloadBuilder(
             learningLedger=if(isolatedContext||!savedContext.memoryEnabled)LearningLedger() else savedContext.learning,
             semanticTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticTopics,
             historyAlreadySelected=historyAlreadySelected,
-            skillContext=pluginContext,
             personalContextLimits=personalContextLimits,
             ambientReply=ambientReply,
             semanticFactTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticFactTopics
         )
         val adaptiveContextAllowed=AdaptivePoolConsent.allowed(app)
-        // Public research can coexist with an explicitly selected Skill.
-        // Gateway limits this scoped preflight to public web proposals;
-        // the native local-action eligibility remains unchanged.
-        val scopedSkillResearch=personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&
-            !publicOnly&&hasPlugin&&effective==null&&documentText.isBlank()
         val attachmentMedia=actionOffer.attachmentMediaOnly&&actionOffer.personalMedia&&!publicOnly&&!hasEpisode
-        val semanticRouting=(nativeEligible||scopedSkillResearch||attachmentMedia)&&!hasEpisode
+        val semanticRouting=(nativeEligible||attachmentMedia)&&!hasEpisode
         if(semanticRouting){
             payload.put("nativeIntentRouting",true)
             payload.put("allowedNativeHandoffActions",JSONArray(
@@ -101,7 +95,7 @@ internal class ChatInferencePayloadBuilder(
         payload.put("imageFallbackConsent",attachmentSharing)
         payload.put("documentFallbackConsent",attachmentSharing)
         // No affinity to the previous reply; gateway ranks eligible routes.
-        if(personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&!hasPlugin&&
+        if(personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&
             savedContext.memoryEnabled&&!NativeSemanticRetrieval.blocksMemory(question)&&deviceLink.sharedAndLinked){
             val shared=try{withTimeoutOrNull(3500){deviceLink.notes()}.orEmpty()}catch(e:CancellationException){throw e}catch(_:Exception){""}
             // Owner-selected shared notes follow the same admission and
@@ -124,7 +118,6 @@ internal class ChatInferencePayloadBuilder(
                 audit=mapOf("Access mode" to personalRoute.first.mode,"Requested provider" to personalRoute.second.profile.provider,"Requested model" to personalRoute.second.profile.model))
         }
         mutable.update{it.copy(nativeTrace=trace)}
-        if(!publicOnly&&savedContext.memoryEnabled)trace.coreSkills.forEach{id->NativeRuntimeBus.publish("skill.v9."+id,"selected",count=true)}
     
         // Location is never attached from message wording. A live weather/prayer request is a structured
         // provider proposal; without a named place the gateway asks for one instead of guessing.

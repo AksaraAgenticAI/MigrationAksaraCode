@@ -175,3 +175,56 @@ test('Cortex GitHub uses a guest browser path and a persistent projects folder w
   assert.match(artwork, /"cortex-folder" to "cortex-folder"/);
   assert.match(artwork, /"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
 });
+
+// Regression: FFmpeg rejects GNU --version (exit 8). Doctor must probe each
+// executable with its real version flag and classify genuine failures.
+function fakeBin(dir, name, body) { fs.writeFileSync(path.join(dir,name),'#!/bin/bash\n'+body+'\n',{mode:0o755}); }
+const ffmpegLike = 'if [ "$1" = -version ]; then echo "ffmpeg version 8.0.1"; exit 0; fi; echo "Unrecognized option \'$1\'." >&2; exit 8';
+test('cortex_probe uses -version for FFmpeg family and --version elsewhere', () => {
+  const r=run('for b in ffmpeg ffprobe ffplay /usr/bin/ffmpeg git node; do cortex_version_args "$b"; done');
+  assert.equal(r.stdout.trim().split('\n').join(' '),'-version -version -version -version --version --version');
+});
+test('cortex_probe: healthy, missing, broken, invalid, permission and timed-out executables', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-probe-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  const env={PATH:tmp+':'+process.env.PATH};
+  const probe=(name,limit='5')=>{const r=run('cortex_probe "$1" "$2"; rc=$?; printf "%s|%s" "$rc" "$CORTEX_PROBE_REASON"',[name,limit],env); return r.stdout;};
+  fakeBin(tmp,'ffmpeg',ffmpegLike);
+  assert.equal(probe('ffmpeg'),'0|ok');
+  assert.equal(probe('cortex_absent_tool'),'127|binary missing');
+  fakeBin(tmp,'brokenlib','echo "brokenlib: error while loading shared libraries: libavcodec.so.61: cannot open shared object file" >&2; exit 127');
+  assert.equal(probe('brokenlib'),'127|missing shared library');
+  fakeBin(tmp,'badflag',ffmpegLike.replace('-version','-never'));
+  assert.equal(probe('badflag'),'8|invalid invocation');
+  fakeBin(tmp,'failing','exit 3');
+  assert.equal(probe('failing'),'3|non-zero exit 3');
+  fakeBin(tmp,'hang','sleep 30');
+  assert.equal(probe('hang','1'),'124|timeout');
+  fs.writeFileSync(path.join(tmp,'noexec'),'#!/bin/bash\nexit 0\n',{mode:0o644});
+  // command -v ignores non-executable files: a non-executable file is not a usable binary.
+  assert.match(probe('noexec'),/^(127\|binary missing|126\|permission failure)$/);
+  fs.writeFileSync(path.join(tmp,'badelf'),'\x7fELF\x02garbage',{mode:0o755});
+  assert.match(probe('badelf'),/^\d+\|(loader failure|permission failure|non-zero exit \d+)$/);
+});
+test('dependency report passes when every required probe genuinely passes, fails with a reason otherwise', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-deps-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  for (const b of ['curl','python3','git','node','npm','rg','gcc','readelf']) fakeBin(tmp,b,'[ "$1" = --version ] || exit 2; echo ok');
+  fakeBin(tmp,'ffmpeg',ffmpegLike);
+  fakeBin(tmp,'dpkg-query','printf "ii  1.0"');
+  const env={PATH:tmp+':'+process.env.PATH};
+  let r=run('cortex_dependency_report',[],env);
+  assert.equal(r.status,0,r.stdout);
+  assert.match(r.stdout,/\[PASS\] Media -> ffmpeg -> ffmpeg \(ii  1\.0\)/);
+  assert.doesNotMatch(r.stdout,/MISSING\/DEGRADED/);
+  fakeBin(tmp,'ffmpeg','echo "ffmpeg: error while loading shared libraries: libswscale.so.8" >&2; exit 127');
+  r=run('cortex_dependency_report',[],env);
+  assert.equal(r.status,1);
+  assert.match(r.stdout,/\[MISSING\/DEGRADED\] Media -> ffmpeg -> ffmpeg \(ii  1\.0\): missing shared library/);
+});
+test('every FFmpeg probe in Cortex scripts uses -version', () => {
+  for (const f of fs.readdirSync(assets)) {
+    const p=path.join(assets,f); if (!fs.statSync(p).isFile()) continue;
+    assert.doesNotMatch(fs.readFileSync(p,'utf8'),/ff(mpeg|probe)["']?,?\s*["']?--version/,f);
+  }
+});

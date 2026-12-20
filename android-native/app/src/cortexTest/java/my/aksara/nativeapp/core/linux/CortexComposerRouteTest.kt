@@ -49,4 +49,46 @@ class CortexComposerRouteTest {
         assertEquals("/x",CortexComposerRoute.readState(root)?.cwd)
         root.deleteRecursively()
     }
+
+    @Test fun proseThatBashCouldNotReadAsOneCommandIsATask() {
+        assertEquals(CortexComposerRoute.Target.TASK,route("make sure it's built for arm64"))
+        assertEquals(CortexComposerRoute.Target.SHELL,route("git commit -m 'fix parser'"))
+        assertEquals(CortexComposerRoute.Target.SHELL,route("python3 -c \"print('it')\""))
+        assertEquals(CortexComposerRoute.Target.SHELL,route("ls # it's fine"))
+        assertFalse(CortexComposerRoute.complete("ls \\"))
+    }
+    @Test fun reportCarriesTheShellPid() {
+        val report=CortexComposerRoute.parseState("idle\npid:41\ncwd:/w\nll\n")
+        assertEquals(41,report?.pid);assertEquals("/w",report?.cwd);assertEquals(setOf("ll"),report?.names)
+        assertEquals(41,CortexComposerRoute.parseState("busy\npid:41\n")?.pid)
+        assertEquals(false,CortexComposerRoute.parseState("busy\npid:41\n")?.idle)
+    }
+    @Test fun aStaleBusyReportNoLongerCapturesTheComposer() {
+        val lastIdle=CortexComposerRoute.parseState("idle\npid:50\ncwd:/w\nmyfn\n")
+        val staleBusy=CortexComposerRoute.parseState("busy\npid:7\n")
+        val alive={pid:Int->pid==50}
+        // Reported by a shell that no longer exists while the live shell owns the terminal: use the live report.
+        val state=CortexComposerRoute.effectiveState(staleBusy,lastIdle,true,alive)
+        assertTrue(state!!.idle);assertEquals(setOf("myfn"),state.names)
+        assertEquals(CortexComposerRoute.Target.TASK,route("betulkan ujian yang gagal",state))
+        // A builtin such as `read` in the live shell keeps its input.
+        val reading=CortexComposerRoute.parseState("busy\npid:50\n")
+        assertFalse(CortexComposerRoute.effectiveState(reading,lastIdle,true,alive)!!.idle)
+        // A running job keeps the input even when the report says idle; unknown kernel state keeps the report.
+        assertFalse(CortexComposerRoute.effectiveState(lastIdle,lastIdle,false,alive)!!.idle)
+        assertSame(staleBusy,CortexComposerRoute.effectiveState(staleBusy,lastIdle,null,alive))
+        assertEquals(50,CortexComposerRoute.liveShellPid(staleBusy,lastIdle,9,alive))
+        assertEquals(9,CortexComposerRoute.liveShellPid(null,null,9,alive))
+    }
+    @Test fun kernelForegroundGroupDecidesTerminalOwnership() {
+        val proc=Files.createTempDirectory("proc").toFile()
+        fun stat(pid:Int,pgrp:Int,tpgid:Int)=java.io.File(proc,"$pid").apply{mkdirs()}.let{
+            java.io.File(it,"stat").writeText("$pid (bash (x)) S 1 $pgrp $pgrp 34816 $tpgid 4194304 0 0")}
+        stat(10,10,10)
+        assertEquals(true,CortexComposerRoute.shellOwnsTerminal(proc,10,10))
+        stat(10,10,22)
+        assertEquals(false,CortexComposerRoute.shellOwnsTerminal(proc,10,10))
+        assertNull(CortexComposerRoute.shellOwnsTerminal(proc,99,null))
+        proc.deleteRecursively()
+    }
 }

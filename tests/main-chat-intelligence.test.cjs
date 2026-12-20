@@ -94,7 +94,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 
  const provider=read("feature/chat/ProviderHealthContent.kt");
  assert.match(provider,/id=="ai_horde"/);
- assert.match(provider,/for Image Generation/);
+ assert.match(provider,/for Generate Image/);
  assert.match(provider,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
  assert.match(provider,/AksaraIcon\("hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
  assert.doesNotMatch(provider,/R\.drawable\.humanistic_hermes_agent/);
@@ -154,7 +154,7 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=9\.5f,line=13f,color=ciColor\)/);
 
  const hub=read("feature/chat/AksaraHub.kt");
- for(const label of ["HubDestination(\"Literature\"","HubDestination(\"Image Generation\""]) assert.ok(hub.includes(label));
+ for(const label of ["HubDestination(\"Literature\"","HubDestination(\"Generate Image\""]) assert.ok(hub.includes(label));
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);
 
@@ -208,7 +208,7 @@ test("The Quiet Between Tides is the default and retired wallpapers stay removed
 });
 
 
-test("MCP is accessible via Attachment and Connectors with explicit per-call approval",()=>{
+test("Connectors are reachable via Attachment; Chat has no generic MCP or Skill catalogue",()=>{
  const overlay=read("feature/chat/AksaraOverlay.kt");
  const mcp=read("feature/chat/McpAdaptiveContent.kt");
  const service=read("core/mcp/McpIntegrationService.kt");
@@ -219,11 +219,11 @@ test("MCP is accessible via Attachment and Connectors with explicit per-call app
  const attachments=read("feature/chat/AttachmentsPopover.kt");
  assert.match(screen,/AttachmentsPopover\([^\n]*onConnectors=\{open\("connectors"\)\}/);
  assert.match(attachments,/"Connectors" -> onConnectors\(\)/);
- assert.match(screen,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\},onSkill=\{open\("plugins"\)\},onMcp=\{open\("mcp-plugins"\)\}\)/);
- assert.match(connectors,/AksaraButton\("MCP",onMcp,[^\n]*icon="mcp-plugins"/);
- assert.match(screen,/"plugins","mcp-plugins"->"connectors"/);
+ assert.match(screen,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
+ assert.doesNotMatch(connectors,/AksaraButton\("MCP"/);
+ assert.doesNotMatch(screen,/"plugins","mcp-plugins"/);
  assert.doesNotMatch(attachments,/AttachmentMenuItem\([^\n]*"PluginHub"/);
- assert.match(screen,/McpPluginsDialog\(onClose=/);
+ assert.doesNotMatch(screen,/McpPluginsDialog\(onClose=/);
  assert.match(mcp,/McpIntegrationService\.get\(context\.applicationContext\)/);
  assert.match(mcp,/service\.enablePublic\(entry\.id\)/);
  assert.match(service,/McpPublicCatalog\.find\(id\)/);
@@ -283,7 +283,7 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);
  assert.match(wire,/access.billingFallback&&attempts.get\(\)==1/);
  assert.match(vm,/val vault=PersonalProviderVault\(getApplication<Application>\(\)\)/);
- assert.match(vm,/!publicOnly&&!localOnly&&!hasPlugin/);
+ assert.match(vm,/val personalMediaOffer=!publicOnly&&!localOnly&&withContext/);
  assert.match(vm,/vault\.routeWithMediaDiscovery\(routeQuestion,referenceMedia,referenceAudio\)/);
  assert.match(vm,/else vault\.route\(if\(publicOnly\)publicQuestion else routeQuestion,referenceMedia,referenceAudio\)/);
  const transport=read("feature/chat/ChatInferenceTransport.kt");

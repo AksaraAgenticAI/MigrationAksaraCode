@@ -43,9 +43,6 @@ require(!stableCortex || aksaraPreviewSuffix == null) { "Stable Cortex cannot us
 require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{8}$").matches(aksaraPreviewSuffix)) {
     "Invalid AKSARA preview package suffix"
 }
-val officialSkillsOutput = layout.buildDirectory.dir("generated/officialSkills/assets/official-skills")
-// Official skills are generated at build time from pinned upstream sources.
-// Android never contacts GitHub for skill installation.
 // Local, checked-in owner-approved artwork; no favicon download or runtime network dependency.
 val humanisticArtworkArchive = rootProject.file("artwork/humanistic-android-resources.zip")
 val humanisticArtworkOutput = layout.buildDirectory.dir("generated/humanisticArtwork/res")
@@ -346,7 +343,6 @@ android {
     sourceSets.getByName("main").jniLibs.srcDir(cameraAcceleratorJni)
     sourceSets.getByName("main").assets.srcDir(cameraAcceleratorAssets)
     sourceSets.getByName("main").apply {
-        assets.srcDir("build/generated/officialSkills/assets")
         java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
         java.srcDir(if (enableLocalGenerative) "src/localGenerative/java" else "src/noLocalGenerative/java")
         if (enableCortexPreview) {
@@ -477,11 +473,6 @@ dependencies {
     // The linker enforces 16 KB ELF page alignment; tokenizer.json stays in app-private storage.
     // Shared native media stack: one ExoPlayer engine for music/video and Transformer for local edits.
     val media3Version = "1.11.1"
-    implementation("androidx.media3:media3-exoplayer:$media3Version")
-    implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
-    implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
-    implementation("androidx.media3:media3-session:$media3Version")
-    implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")
     implementation("dev.chrisbanes.haze:haze:1.5.4")
@@ -506,11 +497,3 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-val bundleOfficialSkills = tasks.register<Exec>("bundleOfficialSkills") {
-    val script = rootProject.file("tools/bundle_official_skills.py")
-    val pins = rootProject.file("tools/official-skills-sources.json")
-    inputs.files(script, pins)
-    outputs.dir(officialSkillsOutput)
-    commandLine("python3", script.absolutePath, "--output", officialSkillsOutput.get().asFile.absolutePath)
-}
-tasks.named("preBuild").configure { dependsOn(bundleOfficialSkills) }

@@ -74,7 +74,14 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         parts.forEachIndexed { index, part -> key(index,part.language) {
-            if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput,alignEnd,onMessageLongPress)
+            if(part.language==null) {
+                // Tables render as a measured grid; the surrounding prose keeps the Markwon renderer.
+                val blocks=remember(part.text){MarkdownTable.split(part.text)}
+                blocks.forEach{block->when(block){
+                    is MarkdownTable.Block.Text->FluidityMarkdownText(block.text,size,line,resolvedColor,terminalOutput,alignEnd,onMessageLongPress)
+                    is MarkdownTable.Block.Grid->MarkdownTableGrid(block.table,size,resolvedColor)
+                }}
+            }
             else {
                 val context=LocalContext.current
                 val codeBackground=if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)

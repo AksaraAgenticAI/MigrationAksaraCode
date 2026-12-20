@@ -26,6 +26,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aksara-hf-tokenizer"
+version = "0.1.0"
+dependencies = [
+ "jni",
+ "tokenizers",
+]
+
+[[package]]
 name = "base64"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -226,14 +234,6 @@ dependencies = [
  "libc",
  "r-efi",
  "wasip2",
-]
-
-[[package]]
-name = "aksara-hf-tokenizer"
-version = "0.1.0"
-dependencies = [
- "jni",
- "tokenizers",
 ]
 
 [[package]]

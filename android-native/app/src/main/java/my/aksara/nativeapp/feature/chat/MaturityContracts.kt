@@ -25,7 +25,7 @@ internal object MaturityContracts {
             "Alias Studio hanya sejarah" to (NativeRuntimePlanner.plan("/native studio.history")?.requests?.singleOrNull()?.tool==NativeToolRouter.Tool.STUDIO),
             "Gabungan pemerhatian setempat" to (NativeRuntimePlanner.plan("/native system.monitor; /native explorer.list; /native studio.history")?.requests?.size==3),
             "Tiada campuran private dan cloud automatik" to (NativeRuntimePlanner.plan("/native system.monitor; /native studio.generate bulan")==null),
-            "Hub lima aplikasi mengekalkan destinasi media" to (hubRoutes==listOf("browser","literary-notice","music-player","video-editor","studio")&&AksaraHubDestinations[2].title=="Music Player"&&AksaraHubDestinations[2].icon=="audio"&&AksaraHubDestinations[3].title=="Video Editor"&&AksaraHubDestinations[3].icon=="video"&&AksaraHubDestinations[4].title=="Image Generation"&&AksaraHubDestinations[4].description=="FLUX · Cloudflare Workers AI"&&AksaraHubDestinations[4].icon=="image")
+            "Hub empat aplikasi mengikut susunan dikunci" to (hubRoutes==listOf("browser","literary-notice","studio","studio-video")&&AksaraHubDestinations.map{it.title}==listOf("Browser","Literature","Generate Image","Generate Video"))
         )
     }
 }

@@ -227,10 +227,6 @@ internal class PersonalInferenceSession(
             if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
             append("\nReasoning effort controls depth only, never identity or personality.")
             if(plan.optString("effort")=="high")append("\nUse rigorous reasoning; distinguish assumptions, evidence and alternatives.")
-            val ids=plan.optJSONArray("coreSkills")
-            if(ids!=null)for(i in 0 until ids.length()){
-                NativeSkillRegistryV9.catalogue.firstOrNull{it.id==ids.optString(i)}?.let{append("\n").append(it.title).append(": ").append(it.guide)}
-            }
             when(plan.optString("format")){
                 "json"->append("\nReturn valid JSON only.")
                 "one_sentence"->append("\nExactly one sentence.")

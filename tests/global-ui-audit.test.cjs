@@ -61,7 +61,7 @@ test("Official provider icons use one shared optical size and local assets",()=>
   const icon=read(main+"feature/chat/ProviderBrandIcon.kt");
   assert.match(icon,/ProviderListIconSize = 23\.dp/);
   assert.doesNotMatch(icon,/HttpURLConnection|https?:\/\//);
-  for(const file of ["ProviderHealthContent.kt","PersonalProviderContent.kt","OfficialPluginsDialog.kt","McpAdaptiveContent.kt"]){
+  for(const file of ["ProviderHealthContent.kt","PersonalProviderContent.kt","McpAdaptiveContent.kt"]){
     assert.match(read(main+"feature/chat/"+file),/Modifier\.size\(ProviderListIconSize\)/);
   }
 });
@@ -139,7 +139,6 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
   const hub=read(main+"feature/chat/AksaraHub.kt");
   const camera=read(main+"feature/chat/CameraVisionDialog.kt");
-  const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
   assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP"'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
   assert.match(mcp,/if \(customOpen\) Modifier\.fillMaxHeight\(\)\.verticalScroll\(rememberScrollState\(\)\) else Modifier/);
@@ -167,23 +166,16 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
-  assert.ok(skills.includes('OfficialSkillLibrary.organizations.forEach'));
   assert.ok(camera.includes('if(effects.isEmpty()) effects.add(CameraLiveFilter.ORIGINAL.videoEffect())'));
   assert.ok(camera.includes('ownedEffect?.setEffects(listOf(liveVideoFilter.videoEffect()))'));
   assert.ok(camera.includes('if (liveRequested && recording == null) liveVideoEnabled = false'));
 });
 
-test("Fixed Hub and Plugins directories fit their content; search detail retains a bounded list",()=>{
+test("Fixed Hub directory fits its content",()=>{
   const hub=read(main+"feature/chat/AksaraHub.kt");
-  const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
   assert.match(hub,/preferredHeight=androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
   assert.match(hub,/Box\(Modifier\.fillMaxWidth\(\)\.padding\(AksaraSpacing\.dialogPadding\)\)/);
   assert.match(hub,/AksaraModalPages\(Modifier\.fillMaxWidth\(\),[^\n]*enabled=false/);
-  assert.match(skills,/val directory=org==null&&query\.isBlank\(\)/);
-  assert.match(skills,/preferredHeight=if\(contentFit\) androidx\.compose\.ui\.unit\.Dp\.Unspecified else 520\.dp/);
-  assert.match(skills,/else if\(directory\)\{\s*BoxWithConstraints\(Modifier\.fillMaxWidth\(\)\)/);
-  assert.match(skills,/LazyColumn\(Modifier\.weight\(1f\)/);
-  assert.match(skills,/padding\(AksaraSpacing\.dialogPadding\)/);
 });
 
 test("App-owned native modals register with the workspace and never enable cross-window blur",()=>{
@@ -318,7 +310,7 @@ test("All connector catalogue entries use bundled marks at the shared provider s
   }
   assert.equal(new Set(targets).size,targets.length);
   assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize),navigationInk=true)"));
-  for(const id of ["skills","mcp-plugins"]) assert.ok(dialog.includes(`icon="${id}",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true`));
+  for(const id of ["skills","mcp-plugins"]) assert.ok(!dialog.includes(`icon="${id}"`),id);
   const design=read(main+"core/design/AksaraDesign.kt");
   assert.match(design,/iconSize:Dp\?=null, navigationInk:Boolean=false/);
   assert.ok(design.includes("contentColor,navigationInk=navigationInk)"));

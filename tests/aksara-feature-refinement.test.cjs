@@ -21,16 +21,6 @@ test("Beyond the Code groups the original 30 authored chapters once and does not
  assert.equal(entries.length,30);
  assert.ok(entries.every(e=>e.question&&e.answer));
 });
-test("Music Player has only three workspaces and reserves Island space before its header",()=>{
- const source=read("AksaraMediaModules.kt");
- const music=source.slice(source.indexOf("private fun AksaraMusicPlayer"),source.indexOf("private fun rememberAksaraMediaController"));
- assert.match(music,/listOf\("Now Playing","Discover","Radio"\)/);
- assert.match(music,/AksaraGlobalSearchField\(discoveryQuery/);
- assert.doesNotMatch(music,/Add to queue|Audius|Jamendo|station availability may change/i);
- assert.match(music,/WorkspaceIslandSlot\(false\)[\s\S]*AksaraDialogHeader\("Music Player"/);
- assert.match(music,/radioPlayJob\?\.cancel\(\)/);
- assert.match(music,/localItems=pendingItems/);
-});
 test("Voice diagnostics separates recognition, installed translation and Sherpa readiness",()=>{
  const source=read("VoiceModelsContent.kt");
  const diag=source.slice(source.indexOf("fun VoiceSpeechDiagnostics"));

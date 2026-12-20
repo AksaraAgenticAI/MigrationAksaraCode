@@ -28,7 +28,7 @@ internal class ChatInferenceTransport(
         api: ChatApi, nativeBridge: AksaraNativeSystemBridge, payload: JSONObject,
         question: String, publicQuestion: String, publicOnly: Boolean,
         hasPersonalSession: Boolean, effective: ActiveAttachment?, documentText: String,
-        hasPlugin: Boolean, nativeEligible: Boolean, semanticResolved: Boolean,
+        nativeEligible: Boolean, semanticResolved: Boolean,
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
         inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
@@ -190,7 +190,7 @@ internal class ChatInferenceTransport(
             turnRun.audit+=audit
             // Results go back only when the provider needs data to answer; a generation-only step (an image, a
             // task, a memory edit) is complete as its receipt and costs no extra round trip.
-            val readback=if(gateway&&turnRun.needsProvider(step,true)&&!current.partial&&!publicOnly&&!hasPlugin&&effective==null&&
+            val readback=if(gateway&&turnRun.needsProvider(step,true)&&!current.partial&&!publicOnly&&effective==null&&
                 documentText.isBlank()&&adaptiveSharingAllowed())recipient?.takeIf{it.isNotBlank()}?.let{who->
                     turnRun.adaptiveRows(step,payload,offered)?.put("nativeRecipient",who)} else null
             val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
@@ -203,6 +203,7 @@ internal class ChatInferenceTransport(
                 if(gateway)controlFilter=NativeActionFrame(emptyList())
                 var resumed:ChatEvent.Done?=null
                 var spoke=false
+                val continuation=StringBuilder()
                 val outcome=runCatching{
                     withTimeout(if(gateway)ChatTransportBudget.COLLECTION_TIMEOUT_MS else Long.MAX_VALUE){
                         resume(step.map{it.observation}).collect{event->
@@ -211,6 +212,7 @@ internal class ChatInferenceTransport(
                                 is ChatEvent.Done->resumed=event
                                 is ChatEvent.Delta->{
                                     if(event.text.isNotEmpty()&&!spoke){spoke=true;if(streamed.isNotBlank())consumeEvent(ChatEvent.Delta("\n\n"))}
+                                    continuation.append(event.text)
                                     consumeEvent(event)
                                 }
                                 else->consumeEvent(event)
@@ -220,10 +222,19 @@ internal class ChatInferenceTransport(
                 }
                 outcome.exceptionOrNull()?.let{e->
                     currentCoroutineContext().ensureActive()
-                    // A continuation that already spoke cannot be replaced silently; otherwise receipts stand.
-                    if(spoke||!gateway||e is CancellationException&&e !is TimeoutCancellationException)throw e
+                    // A continuation that already spoke cannot be replaced silently. Otherwise the actions that
+                    // already ran stand as the answer (BYOK included): they must not be lost to a failed readback.
+                    if(spoke||e is CancellationException&&e !is TimeoutCancellationException)throw e
+                    turnRun.audit+=("Continuation" to "Provider did not answer after the actions; results shown as executed")
                 }
-                val done=resumed
+                // The provider's streamed answer is the answer even when its stream ended without a usable Done.
+                val done=resumed.let{r->when{
+                    continuation.isBlank()->r
+                    r==null->current.copy(reply=continuation.toString(),actionTurn=null,nativeAction=null,partial=true,
+                        researchStatus=if(current.researchStatus=="native_action_pending")"" else current.researchStatus)
+                    r.reply.isBlank()&&r.actionTurn==null&&r.nativeAction==null->r.copy(reply=continuation.toString())
+                    else->r
+                }}
                 val proposes=done!=null&&(done.actionTurn!=null||done.nativeAction!=null)
                 if(done!=null&&(proposes||done.reply.isNotBlank()&&(!gateway||done.provider==recipient))){
                     next=when{

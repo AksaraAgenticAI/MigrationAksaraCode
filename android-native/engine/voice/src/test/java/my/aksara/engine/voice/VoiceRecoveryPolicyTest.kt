@@ -17,33 +17,10 @@ class VoiceRecoveryPolicyTest {
         assertEquals(12L, VoiceRecoveryPolicy.retryAfterSeconds(
             "Sun, 08 Nov 2026 15:00:12 GMT", 0L, 1794150000000L))
     }
-    @Test fun languageDetectorIsConservative() {
-        assertTrue(VoiceRecoveryPolicy.suspectSpanish("Gracias, estoy hablando contigo."))
-        assertFalse(VoiceRecoveryPolicy.suspectSpanish("Apa khabar, aku sedang menjawab soalan kau."))
-        assertFalse(VoiceRecoveryPolicy.suspectSpanish("gracias"))
-    }
-    @Test fun detectsMalayVoiceDriftingToPortuguese() {
-        assertTrue(VoiceRecoveryPolicy.suspectUnsupportedTranscript("Asapeca ovas de chinelo"))
-        assertTrue(VoiceRecoveryPolicy.suspectUnsupportedTranscript("Tá. Deu. Tá, eu tô ainda a teste."))
-        assertTrue(VoiceRecoveryPolicy.suspectUnsupportedTranscript("我不读。"))
-        assertFalse(VoiceRecoveryPolicy.suspectUnsupportedTranscript("Tiba-tiba cakap bahasa Cina"))
-        assertFalse(VoiceRecoveryPolicy.suspectUnsupportedTranscript("Aku tengok foto tu tadi"))
-        assertFalse(VoiceRecoveryPolicy.explicitForeignLanguageRequest("Tiba-tiba cakap bahasa Sepanyol"))
-        assertTrue(VoiceRecoveryPolicy.explicitForeignLanguageRequest("Tolong jawab dalam bahasa Sepanyol"))
-    }
-
-    @Test fun suspiciousAsrDoesNotPolluteChatContext() {
-        assertTrue(VoiceRecoveryPolicy.suspectUnsupportedTranscript("Apple con agua"))
-        assertTrue(VoiceRecoveryPolicy.suspectUnsupportedTranscript("うん。しゃっぴさいふ"))
-        assertFalse(VoiceRecoveryPolicy.suspectUnsupportedTranscript("Aku nak guna Apple untuk coding"))
-        assertFalse(VoiceRecoveryPolicy.suspectUnsupportedTranscript("Apa maksud con agua?"))
-        assertTrue(VoiceContextSync.completedTurns("Apple con agua", "Boleh aku bantu", true).isEmpty())
-        assertEquals(2, VoiceContextSync.completedTurns("Hai", "Apa khabar?", false).size)
-    }
-    @Test fun detectsLanguageDriftAcrossTranscriptFragments() {
-        val first = VoiceContextSync.mergeTranscript("", "gracias")
-        assertFalse(VoiceRecoveryPolicy.suspectSpanish(first))
-        val completed = VoiceContextSync.mergeTranscript(first, "estoy hablando contigo")
-        assertTrue(VoiceRecoveryPolicy.suspectSpanish(completed))
+    @Test fun noLocalLanguageClassifierRemains() {
+        // Language choice belongs to the provider instruction; the recovery policy
+        // exposes reconnect timing only, so a transcript can never trigger a reset.
+        val names = VoiceRecoveryPolicy::class.java.declaredMethods.map { it.name }.toSet()
+        assertFalse(names.any { it.contains("suspect", true) || it.contains("Foreign", true) })
     }
 }

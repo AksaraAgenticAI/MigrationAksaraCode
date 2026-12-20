@@ -46,7 +46,7 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
 internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
@@ -90,7 +90,6 @@ object Ndjson {
                     quota = ProviderQuota.parse(item.optJSONObject("providerQuota")),
                     nativeAction = NativeActionDirective.parse(item.optJSONObject("nativeAction")),
                     actionTurn = NativeActionTurn.fromGateway(item.optJSONArray("nativeCalls")),
-                    acceptedCoreSkills = item.optJSONArray("acceptedCoreSkills")?.let{a->(0 until minOf(a.length(),4)).mapNotNull{i->a.optString(i).takeIf{id->NativeSkillRegistryV9.catalogue.any{it.id==id}}}.distinct()},
                     evidenceLinks = NativeEvidenceLinks.parse(item,uniqueUrls.mapTo(HashSet()){it.second}),
                     reviewApplied = if(item.has("reviewApplied") && !item.isNull("reviewApplied"))
                         item.optBoolean("reviewApplied") else null,

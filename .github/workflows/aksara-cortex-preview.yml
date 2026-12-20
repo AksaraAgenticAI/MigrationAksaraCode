@@ -53,9 +53,9 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.2.0
         with:
           path: ${{ runner.temp }}/workstation
-          key: cortex-workstation-arm64-v2-${{ hashFiles('android-native/scripts/**', 'android-native/tools/cortex-gh-safeexec/**', 'android-native/app/src/cortex/assets/cortex-foundation/**', 'android-native/tools/official-skills-sources.json', 'android-native/ci/workstation_cache_recipe.py') }}-${{ steps.workstation-recipe.outputs.recipe }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: cortex-workstation-arm64-v2-${{ hashFiles('android-native/scripts/**', 'android-native/tools/cortex-gh-safeexec/**', 'android-native/app/src/cortex/assets/cortex-foundation/**', 'android-native/ci/workstation_cache_recipe.py') }}-${{ steps.workstation-recipe.outputs.recipe }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            cortex-workstation-arm64-v2-${{ hashFiles('android-native/scripts/**', 'android-native/tools/cortex-gh-safeexec/**', 'android-native/app/src/cortex/assets/cortex-foundation/**', 'android-native/tools/official-skills-sources.json', 'android-native/ci/workstation_cache_recipe.py') }}-${{ steps.workstation-recipe.outputs.recipe }}-
+            cortex-workstation-arm64-v2-${{ hashFiles('android-native/scripts/**', 'android-native/tools/cortex-gh-safeexec/**', 'android-native/app/src/cortex/assets/cortex-foundation/**', 'android-native/ci/workstation_cache_recipe.py') }}-${{ steps.workstation-recipe.outputs.recipe }}-
             ${{ steps.workstation-recipe.outputs.legacy_key }}
       - name: Verify cache or recover matching main artifact before rebuild
         id: workstation-verify
@@ -95,7 +95,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.2.0
         with:
           path: ${{ runner.temp }}/workstation
-          key: cortex-workstation-arm64-v2-${{ hashFiles('android-native/scripts/**', 'android-native/tools/cortex-gh-safeexec/**', 'android-native/app/src/cortex/assets/cortex-foundation/**', 'android-native/tools/official-skills-sources.json', 'android-native/ci/workstation_cache_recipe.py') }}-${{ steps.workstation-recipe.outputs.recipe }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: cortex-workstation-arm64-v2-${{ hashFiles('android-native/scripts/**', 'android-native/tools/cortex-gh-safeexec/**', 'android-native/app/src/cortex/assets/cortex-foundation/**', 'android-native/ci/workstation_cache_recipe.py') }}-${{ steps.workstation-recipe.outputs.recipe }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Bind workstation artifact to current run
         env:
           CACHE_VALID: ${{ steps.workstation-verify.outputs.valid }}
@@ -356,14 +356,7 @@ jobs:
               assert names.intersection({'assets/devpkgs-arm64.tar','assets/devpkgs-arm64.tar.gz'}), 'Missing glibc development overlay'
               assert not any('libaksara_proot' in n for n in names)
               import hashlib,json
-              registry=json.loads(z.read('assets/official-skills/registry.json'))
-              assert registry, 'Official skill registry is empty'
-              for skill in registry:
-                  prefix='assets/official-skills/items/'+skill['id']+'/'
-                  content=z.read('assets/official-skills/'+skill['path'])
-                  assert len(content)==skill['bytes'] and hashlib.sha256(content).hexdigest()==skill['sha256'], skill['id']
-                  assert prefix+'LICENSE-0.txt' in names, skill['id']
-              print('Verified built-in skills:',len(registry))
+              assert not any(n.startswith('assets/official-skills/') for n in names), 'Retired Chat skill bundle must not be shipped'
               m=json.loads(z.read('assets/workstation-manifest.json'))
               assert m['profile']=='full-workstation' and m['architecture']=='arm64'
               assert hashlib.sha256(z.read('assets/python_pptx-1.0.2-py3-none-any.whl')).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
