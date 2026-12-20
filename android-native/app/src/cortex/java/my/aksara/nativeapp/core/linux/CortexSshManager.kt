@@ -136,7 +136,7 @@ internal class CortexSshManager(
             !controller.isBusy(backend)&&!controller.queueRunning(backend)&&controller.state(backend).pending==null
     }
     fun proposedSlot(slot:CortexSlot,prompt:String,automatic:Boolean):CortexSlot =
-        if(automatic)automaticSlot()?:CortexSlot.valueOf(EngineeringRoutePolicy.preferred(prompt).name) else slot
+        if(automatic)automaticSlot()?:CortexSlot.valueOf(EngineeringRoutePolicy.preferred().name) else slot
 
     fun canReview(slot:CortexSlot,prompt:String,automatic:Boolean,ready:(CortexSlot)->Boolean):Boolean{
         val route=proposedSlot(slot,prompt,automatic)

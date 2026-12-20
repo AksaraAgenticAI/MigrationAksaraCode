@@ -25,13 +25,13 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
 });
 
-test('Cortex engine selector keeps all three engines without tab semantics',()=>{
+test('Cortex engine selector presents one Cortex with Tasks and Terminal views without tab semantics',()=>{
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.match(s,/private fun CortexEngineSelector\(/);
  assert.match(s,/DropdownMenu\(\s*expanded=expanded/);
  assert.match(s,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
- assert.match(s,/CortexSlot\.entries\.forEach/);
+ assert.match(s,/ViewRow\("Terminal"/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)|Role\.Tab/);
 });
 test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
@@ -49,7 +49,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/OPENCODE\("OpenCode","opencode"/);
  assert.match(s,/HERMES\("Hermes Agent","hermes-agent"/);
- assert.match(s,/CortexSlot.entries.forEach/);
+ assert.match(s,/CortexSlot.entries/);
  assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
  assert.match(s,/runInterruptible\(Dispatchers.IO\)\{CortexAgentRuntime.healthSnapshot\(app\)\}/);
@@ -200,8 +200,8 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
  assert.match(logo,/CortexSlot\.MAIN -> "ubuntu"/);
  assert.match(logo,/AksaraIcon\(artwork,modifier,AksaraUnifiedGlass\.primary,navigationInk=true\)/);
- assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
- assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
+ assert.match(selector,/else "Terminal"/);
+ assert.doesNotMatch(selector,/OpenCode|Hermes/);
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
  assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
@@ -290,7 +290,7 @@ test('Engine selector replaces the three tabs while preserving Ubuntu terminal i
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
  assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,\s+environmentLabel=/);
- assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
+ assert.match(s,/else "Terminal"/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
 test('Floating engine dropdown uses local Humanistic artwork, neutral active material and Customize text color',()=>{

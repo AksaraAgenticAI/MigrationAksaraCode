@@ -463,7 +463,7 @@ internal object AutonomousHeadlessAgent {
             CortexAgentRuntime.detected(context,if(agent==AutonomousCore.Agent.HERMES) "hermes" else "opencode")
         else binary(root,agent)!=null
     fun preferred(task:AutonomousCore.Task):AutonomousCore.Agent =
-        AutonomousCore.Agent.valueOf(EngineeringRoutePolicy.preferred(task.objective,task.kind==AutonomousCore.Kind.CODE).name)
+        AutonomousCore.Agent.valueOf(EngineeringRoutePolicy.preferred(generalPurposeTask=task.kind!=AutonomousCore.Kind.CODE).name)
 
     suspend fun runMedia(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit):File {
         run(context,task,progress,mediaId=id)

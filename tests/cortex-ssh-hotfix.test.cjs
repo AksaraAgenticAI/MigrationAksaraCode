@@ -68,12 +68,12 @@ test('Cortex Hub uses aligned shared rows and evidence-backed status',()=>{
 });
 test('Adaptive selection stays in the named local or SSH workspace',()=>{
  const selector=screen.slice(screen.indexOf('private fun CortexEngineSelector('),screen.indexOf('private fun CortexAgentSlotPreview('));
- assert.ok(selector.indexOf('CortexSlot.entries.forEach')<selector.indexOf('Text("Aksara Local"'));
+ assert.ok(selector.indexOf('ViewRow(uiLabel("Tasks"')<selector.indexOf('ViewRow("Terminal"'));
  assert.doesNotMatch(selector,/allowAutomatic|Text\(uiLabel\("Automatic"/);
  assert.doesNotMatch(screen,/uiLabel\("Local","Tempatan"\)/);
  assert.match(screen,/onAutomatic=vm::selectAutomaticEngineering/);
- assert.match(selector,/if\(onAutomatic!=null&&runtimeReady\)Row/);
- assert.match(manager,/automaticSlot\(\)\?:CortexSlot.valueOf\(EngineeringRoutePolicy.preferred\(prompt\).name\)/);
+ assert.match(selector,/if\(onAutomatic!=null\)ViewRow\(/);
+ assert.match(manager,/automaticSlot\(\)\?:CortexSlot.valueOf\(EngineeringRoutePolicy.preferred\(\).name\)/);
  assert.match(manager,/automaticSlots\[request.target.revision\]=request.slot/);
  assert.match(manager,/command\(listOf\("local",name,path\)\)/);
  assert.match(screen,/CortexSshConversation\(vm.ssh,selectedSlot,vm.automaticEngineering/);
