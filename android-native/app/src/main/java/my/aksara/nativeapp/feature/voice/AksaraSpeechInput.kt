@@ -13,6 +13,7 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.os.Build
 import android.util.Log
+import my.aksara.nativeapp.core.network.RuntimeTelemetry
 import android.os.ParcelFileDescriptor
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -44,6 +45,7 @@ internal class AksaraSpeechInput(private val context:Context){
     private var pendingText=""
     private var sessionOpen=false
     private var heardService=false
+    private var pendingFallbackReason=""
     private var strikes=0
     private var purposeCallback:((String)->Unit)?=null
     private var probing=false
@@ -79,6 +81,7 @@ internal class AksaraSpeechInput(private val context:Context){
         val capture=SherpaMicCapture()
         if(!VoiceCaptureOwner.lease.acquire(capture)){error="Microphone is in use";return false}
         val token=++generation
+        RuntimeTelemetry.speechSession(requestedEngine(),"sherpa",fallbackReason=pendingFallbackReason.also{pendingFallbackReason=""})
         sherpaCapture=capture
         val autoTurn=finishOnUtterance
         owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
@@ -139,6 +142,8 @@ internal class AksaraSpeechInput(private val context:Context){
         val bundled=!allowSystemRecognition&&(BundledSpeech.engine(context)==SpeechEngine.SHERPA||Build.VERSION.SDK_INT<33||
             (!AndroidAudioSource.supported(context)&&BundledSpeech.isAvailable(context)))
         if(bundled){
+            if(BundledSpeech.engine(context)==SpeechEngine.ANDROID)
+                pendingFallbackReason=if(Build.VERSION.SDK_INT<33)"Android 13 or newer is required for app-owned audio" else "recogniser refused app audio on this OS build"
             if(Build.VERSION.SDK_INT<33&&BundledSpeech.engine(context)==SpeechEngine.ANDROID&&!BundledSpeech.isAvailable(context)){
                 error="Android speech needs Android 13 or newer";return false
             }
@@ -165,9 +170,10 @@ internal class AksaraSpeechInput(private val context:Context){
         val capture=PcmCapture()
         val started=capture.start(
             onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
-            onFailure={message->handler.post{if(generation==token)completeAndroid(message)}})
+            onFailure={message->handler.post{if(generation==token){RuntimeTelemetry.speechError(message);completeAndroid(message)}}})
         if(!started){VoiceCaptureOwner.lease.release(this);error="Microphone is in use";return false}
         pcm=capture
+        RuntimeTelemetry.speechSession(requestedEngine(),if(system)"android-system" else "android-on-device",capture.source)
         strikes=0;purposeCallback=onResult
         attemptLanguage=language;attemptSystem=system;failures=0;languageRetried=false;lastSpeechEnd=null;pendingText=""
         owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
@@ -189,6 +195,7 @@ internal class AksaraSpeechInput(private val context:Context){
     private fun newRecognizer(system:Boolean):SpeechRecognizer=
         if(system)SpeechRecognizer.createSpeechRecognizer(context) else SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
 
+    private fun requestedEngine()=if(BundledSpeech.engine(context)==SpeechEngine.SHERPA)"sherpa" else "android"
     private fun autoTurn()=isWorkspaceSpeech(owner)&&finishOnUtterance
     private fun segmented()=Build.VERSION.SDK_INT>=33&&!autoTurn()&&owner!="hold"
 
@@ -361,7 +368,8 @@ internal class AksaraSpeechInput(private val context:Context){
         val system=attemptSystem
         release()
         AndroidAudioSource.markUnsupported(context)
-        if(system||!BundledSpeech.isAvailable(context)){error="This speech service cannot take app audio. Select Sherpa ONNX in Voice Models.";return}
+        pendingFallbackReason="recogniser did not read app audio (strikes=$strikes); continued on built-in engine"
+        if(system||!BundledSpeech.isAvailable(context)){RuntimeTelemetry.speechError("recogniser did not read app audio; built-in engine unavailable");error="This speech service cannot take app audio. Select Sherpa ONNX in Voice Models.";return}
         startSherpa(purpose,callback)
     }
 

@@ -149,6 +149,8 @@ internal class PcmCapture{
                         if(opened!=null){
                             runCatching{current.stop()};runCatching{current.release()}
                             current=opened;index=next;source=order[index].second
+                            my.aksara.nativeapp.core.network.RuntimeTelemetry.speechCapture(source)
+                            my.aksara.nativeapp.core.network.RuntimeTelemetry.speechNote("capture was silenced by Android; switched to "+source)
                         }else if(!reportedSilence){
                             reportedSilence=true;silenced=true
                             onFailure("Microphone input is silenced by Android (privacy toggle or another app is using it)")

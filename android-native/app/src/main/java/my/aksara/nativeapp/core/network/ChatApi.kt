@@ -124,6 +124,7 @@ internal object ChatTransportBudget {
  * The Android logger may be unavailable in a host JVM or fail independently of transport. */
 internal fun emitChatTiming(message:String, sink:(String)->Unit={ value ->
     android.util.Log.d("AksaraChatTiming",value)
+    RuntimeTelemetry.chatTiming(value)
 }) {
     try { sink(message) } catch (_:RuntimeException) {
         // Preserve the request, including status, redirect policy and cancellation.
