@@ -47,11 +47,12 @@ class TypedConnectorSelectionTest {
         assertEquals(McpChatTools.RequestAdmission.PROCEED,McpChatTools.requestAdmission("senaraikan isu terbuka dalam repo saya",true))
     }
 
-    @Test fun connectorActionIsOfferedOnlyWithRegistrationsOnAPersonalRoute() {
+    @Test fun connectorActionRequiresARegistrationOnEitherRoute() {
         val q="tolong semak nota pasukan"
         assertTrue("connector.use" in SemanticNativeActions.allowedHandoffActions(q,SemanticNativeActions.Offer(personal=true,connectors=true)))
         assertFalse("connector.use" in SemanticNativeActions.allowedHandoffActions(q,SemanticNativeActions.Offer(personal=true)))
-        assertFalse("connector.use" in SemanticNativeActions.allowedHandoffActions(q,SemanticNativeActions.Offer(personal=false,connectors=true)))
+        assertTrue("connector.use" in SemanticNativeActions.allowedHandoffActions(q,SemanticNativeActions.Offer(personal=false,connectors=true)))
+        assertFalse("connector.use" in SemanticNativeActions.allowedHandoffActions(q,SemanticNativeActions.Offer(personal=false)))
     }
 
     @Test fun providerSeesShortSummariesNotACatalogue() {

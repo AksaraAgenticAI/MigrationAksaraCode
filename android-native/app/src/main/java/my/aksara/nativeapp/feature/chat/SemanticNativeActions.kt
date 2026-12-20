@@ -28,8 +28,8 @@ internal object SemanticNativeActions {
             if(offer.tasks)add("task.run")
             // Media runs on the owner's personal media provider whichever route reasoned; approval still applies.
             if(offer.personalMedia)add("media.generate")
-            // Registered MCP connectors run through the owner's pinned personal route and its approval cards.
-            if(offer.personal&&offer.connectors)add("connector.use")
+            // Both transports select from the authorized catalogue. MCP still pins and approves execution.
+            if(offer.connectors)add("connector.use")
             // Owner memory edits are applied natively from a grounded proposal; nothing leaves the device for this.
             if(offer.memory)add("memory.manage")
             // Adaptive searches inside the gateway; a personal route needs the saved public-research grant.

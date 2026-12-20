@@ -788,19 +788,22 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     return false
                 }
-                // Explicit MCP is a standalone execution route, not a request for web research.
-                // Resolve before owner-memory learning or generic model/local-intent preflight.
-                val registeredMcp=if(!explicitMcp&&!localOnly&&!nativeDeterministic&&!publicOnly)
-                    McpChatTools.registeredIntent(getApplication<Application>(),routeQuestion) else McpChatTools.RegistrationIntent.NONE
-                val namedMcp=registeredMcp==McpChatTools.RegistrationIntent.NAMED
-                // On a personal route the reasoning model selects a connector structurally (connector.use), so the
-                // wording-based suggestion stays only as the Adaptive compatibility path.
-                val suggestedMcp=registeredMcp==McpChatTools.RegistrationIntent.SUGGESTED&&withContext(Dispatchers.IO){
-                    runCatching{PersonalProviderVault(getApplication<Application>()).route(mcpQuestion)==null}.getOrDefault(true)}
+                val offline=getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)?.let{cm->
+                    cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true}?:true
+                // Ordinary online chat uses the model's typed proposal on both transports. Keep isolated,
+                // attachment, recovery and scoped repository exchanges on their existing consent paths.
+                val semanticChat=!offline&&!saraTurn&&!planSelected&&!localOnly&&!nativeDeterministic&&!publicOnly&&
+                    effective==null&&!hasPlugin&&documentText.isBlank()&&!routeQuestion.trimStart().startsWith("/")&&
+                    AdaptivePoolConsent.allowed(getApplication<Application>())&&!NativeSemanticRetrieval.isPrivate(routeQuestion)
+                val semanticConnector=semanticChat&&inheritedMcpQuestion==null&&nativeMcpComposition==null&&
+                    !resumeMcp&&!McpChatTools.recoveryIntent(mcpQuestion)&&!McpChatTools.explicitProjectReference(mcpQuestion)&&
+                    McpChatTools.requestAdmission(mcpQuestion,true)==McpChatTools.RequestAdmission.PROCEED
+                val namedMcp=!semanticConnector&&!explicitMcp&&!localOnly&&!nativeDeterministic&&!publicOnly&&
+                    McpChatTools.registeredIntent(getApplication<Application>(),routeQuestion)==McpChatTools.RegistrationIntent.NAMED
                 val eligibleMcp=(effective==null&&documentText.isBlank()||mcpAttachment!=null)&&
                     (!hasPlugin||!saraTurn&&(explicitMcp||namedMcp))
-                if(explicitMcp||namedMcp||suggestedMcp&&eligibleMcp){
-                    if(registeredMcp!=McpChatTools.RegistrationIntent.NONE){
+                if(!semanticConnector&&(explicitMcp||namedMcp)){
+                    if(namedMcp){
                         mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus="mcp_private_request")else it})}
                         withContext(NonCancellable){persistArchive()}
                     }
@@ -810,22 +813,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val scopedSession=selectedPersonal?.let{(access,credential)->PersonalInferenceSession(getApplication<Application>(),access,credential)}
                     val scopedApi=scopedSession?.let{this@ChatViewModel.api.withPersonal(it)}?:this@ChatViewModel.api
                     if(runMcp(scopedApi,scopedSession,selectedPersonal!=null,eligible,true,namedMcp))return@launch
-                    // An inferred candidate may return to ordinary chat.
-                    if(explicitMcp||namedMcp){
-                        mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(
-                            text="Connector unavailable. No ordinary chat fallback was attempted.",incomplete=false,provider="aksara_local",
-                            model="mcp-native",researchStatus="mcp_unavailable")else it},
-                            lastProvider="aksara_local",lastModel="mcp-native",lastResearchStatus="mcp_unavailable",
-                            failedRequests=v.failedRequests+1,responsePhase="finalizing")}
-                        return@launch
-                    }
-                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus=null)else it})}
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(
+                        text="Connector unavailable. No ordinary chat fallback was attempted.",incomplete=false,provider="aksara_local",
+                        model="mcp-native",researchStatus="mcp_unavailable")else it},
+                        lastProvider="aksara_local",lastModel="mcp-native",lastResearchStatus="mcp_unavailable",
+                        failedRequests=v.failedRequests+1,responsePhase="finalizing")}
+                    return@launch
                 }
                 val memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion
-                val explicitMemorySave=!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&AksaraMemoryProfile.isExplicitSave(memoryQuestion)
+                val semanticMemory=semanticChat&&contextReadable&&savedContext.memoryEnabled&&
+                    memoryQuestion.length<=2000&&!NativeSemanticRetrieval.blocksMemory(memoryQuestion)
+                val explicitMemorySave=!semanticMemory&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&AksaraMemoryProfile.isExplicitSave(memoryQuestion)
                 val memoryWriteFailed:Boolean
                 val capture=captureOwnerMemory(memoryQuestion,user,localOnly,explicitMemorySave,nativeDeterministic,
-                    !publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
+                    !(semanticMemory&&AksaraMemoryProfile.isExplicitSave(memoryQuestion))&&
+                        !publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
                         (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0,
                     providerProposal=if(!localOnly&&explicitMemorySave&&AdaptivePoolConsent.allowed(getApplication<Application>()))
                         { prompt -> interpretMemoryCommand(memoryQuestion,prompt,planSelected) } else null)
@@ -853,8 +855,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // renderer remains only where notes may not leave the device (local-only route, or Adaptive context off
                 // with no personal route), so recall never silently disappears behind a privacy setting, and where no
                 // validated network exists, so saved facts stay answerable offline instead of failing at the provider.
-                val offline=getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)?.let{cm->
-                    cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true}?:true
                 val notesStayLocal=localOnly||offline||!AdaptivePoolConsent.allowed(getApplication<Application>())&&
                     withContext(Dispatchers.IO){runCatching{PersonalProviderVault(getApplication<Application>()).route(routeQuestion)==null}.getOrDefault(true)}
                 val profileRecall=if(notesStayLocal&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
@@ -1664,15 +1664,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val attachmentKind=if(referenceMedia)"image" else if(referenceAudio)"audio" else null
                 // Short summaries of selectable MCP registrations (ids and names only); the reasoning model selects one
                 // structurally instead of the message wording being matched against connector names.
-                val connectorCatalogue=if(personalRoute==null||publicOnly||localOnly||hasPlugin||saraTurn||!nativeEligible)emptyList()
+                val connectorCatalogue=if((personalRoute==null&&!semanticConnector)||isolatedContext||localOnly||hasPlugin||
+                    saraTurn||!nativeEligible||episode!=null)emptyList()
                     else withContext(Dispatchers.IO){my.aksara.nativeapp.core.concurrency.runCatchingCancellable{
-                        McpChatTools.typedCatalogue(my.aksara.nativeapp.core.mcp.McpIntegrationService.get(getApplication<Application>()).registrations())}.getOrNull().orEmpty()}
+                        McpChatTools.chatCatalogue(getApplication<Application>())}.getOrNull().orEmpty()}
                 val actionOffer=SemanticNativeActions.Offer(personal=personalRoute!=null,personalMedia=personalMediaOffer,
                     publicSearch=webSearchEnabled&&personalSession?.publicResearchAllowed==true,
                     attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio),web=webSearchEnabled,connectors=connectorCatalogue.isNotEmpty(),
                     // A command-phrase request was already applied natively before inference; never apply it twice.
                     memory=contextReadable&&savedContext.memoryEnabled&&!publicOnly&&!localOnly&&!saraTurn&&
-                        !memoryWriteFailed&&!AksaraMemoryProfile.isManagementRequest(memoryQuestion))
+                        !memoryWriteFailed&&(semanticMemory||personalRoute!=null&&!AksaraMemoryProfile.isManagementRequest(memoryQuestion)))
                 // Typed proposals that are not one native tool request. Each keeps its own consent path:
                 // paid media and agent tasks ask the owner; search needs the saved public-research grant.
                 suspend fun typedAction(d:NativeActionDirective):ChatEvent.Done?{
@@ -1721,13 +1722,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             outcome(runAutonomous(command,command,mediaApi,attachment=input))
                         }
                         "memory.manage"->{
+                            if(personalRoute==null&&!AdaptivePoolConsent.allowed(app))return local("Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
                             if(!contextReadable||!savedContext.memoryEnabled)return local("Memori dimatikan. Tiada perubahan disimpan.")
                             val old=savedContext
                             val learned=AksaraMemoryProfile.applyTypedProposal(old.memoryNotes,memoryQuestion,d.args)
                                 ?:return local("Perubahan memori tidak dapat dipadankan dengan tepat kepada kata-kata anda. Tiada perubahan disimpan.")
                             if(learned==old.memoryNotes)return local("Memori sudah sepadan. Tiada perubahan disimpan.")
-                            val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,
+                            val updated=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,
                                 if(d.args.optString("op")=="replace")"correction" else AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
+                            // Never enqueue the same user turn for a second, deferred memory mutation.
+                            val next=updated.copy(learning=updated.learning.copy(
+                                pendingMemorySources=updated.learning.pendingMemorySources-user.id))
                             try{
                                 withContext(NonCancellable){commitOwnerMemory(old,next)}
                                 derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)
@@ -1744,6 +1749,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 toolsUsed=listOf("memory."+d.args.optString("op")))
                         }
                         "connector.use"->{
+                            if(personalRoute==null&&!AdaptivePoolConsent.allowed(app))return local("Perkongsian konteks dimatikan. Tiada tindakan connector dihantar.")
                             // The proposal selects a connector; it never authorizes. The owner's original words stay the
                             // request for privacy admission, and every connector action keeps its approval card.
                             val connector=d.args.optString("connector")
@@ -1799,7 +1805,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 payload.put("webSearchEnabled",webSearchEnabled)
                 if(payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).any{a.optString(it)=="media.generate"}}==true)
                     payload.put("actionAssets",GeneratedAssetRefs.describe(assetRefs,attachmentKind))
-                if(connectorCatalogue.isNotEmpty())payload.put("actionConnectors",org.json.JSONArray().also{a->
+                if(connectorCatalogue.isNotEmpty()&&payload.optJSONArray("allowedNativeHandoffActions")?.let{a->
+                    (0 until a.length()).any{a.optString(it)=="connector.use"}}==true)payload.put("actionConnectors",org.json.JSONArray().also{a->
                     connectorCatalogue.forEach{(id,name)->a.put(JSONObject().put("id",id).put("name",name))}})
                 payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(pendingOwnerSynthesis!=null&&!localOnly&&
@@ -1821,6 +1828,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     isCurrentRequest = { activeRequestId == requestId },
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
                     inlineMemory=transportInline,
+                    adaptiveSharingAllowed={AdaptivePoolConsent.allowed(getApplication<Application>())},
                     actionHandler={directive->typedAction(directive)},
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){

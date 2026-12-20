@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.core.storage.*
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Request-scoped event collection and typed tool handoff.
@@ -32,6 +33,7 @@ internal class ChatInferenceTransport(
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
         inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
         finalizeDelegated: (suspend (ChatEvent.Done)->ChatEvent.Done)? = null,
+        adaptiveSharingAllowed: () -> Boolean = { false },
         actionHandler: (suspend (NativeActionDirective)->ChatEvent.Done?)? = null
     ): Outcome {
         var sawFirstDelta = false
@@ -89,7 +91,25 @@ internal class ChatInferenceTransport(
                 val handled=if(admits(directive)&&!sawFirstDelta&&finishedEvent==null)execute(directive) else null
                 currentCoroutineContext().ensureActive()
                 if(!isCurrentRequest())return
-                if(handled!=null)handled
+                if(handled!=null && !hasPersonalSession && !publicOnly && !hasPlugin && effective==null &&
+                    documentText.isBlank() && !incoming.partial && !sawFirstDelta && finishedEvent==null) {
+                    AdaptiveReadback.continueTurn(payload,offered,directive,handled,
+                        authorized={isCurrentRequest() && adaptiveSharingAllowed()},
+                        execute={d->if(admits(d))execute(d) else null},
+                        infer={request->
+                            mutable.update{it.copy(responsePhase="provider_connecting")}
+                            var response:ChatEvent.Done?=null
+                            withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
+                                api.chat(request).collect{part->
+                                    if(isCurrentRequest())when(part){
+                                        is ChatEvent.Done->response=part
+                                        else->consumeEvent(part)
+                                    }
+                                }
+                            }
+                            response
+                        },visible={sawFirstDelta})
+                }else if(handled!=null)handled
                 else if(incoming is ChatEvent.Done&&incoming.provider!="aksara_local"&&
                     incoming.reply.isNotBlank()&&incoming.researchStatus!="native_action_pending"&&incoming.toolsUsed.isEmpty()){
                     incoming.copy(nativeAction=null)
@@ -208,5 +228,64 @@ internal class ChatInferenceTransport(
         // Provider transport is fully collected before invoking another model; no nested scheduler lock.
         deferredDone?.let{done->if(isCurrentRequest())consumeEvent(requireNotNull(finalizeDelegated)(done))}
         return Outcome(finishedEvent,inlineProposal)
+    }
+}
+
+
+/** A gateway handoff has already released the inference scheduler. Each read is executed once,
+ * then the same Adaptive recipient can reason over its results or request another distinct read.
+ * This path never resumes private connector exchanges, memory edits or side effects. */
+internal object AdaptiveReadback {
+    private val reads=setOf("today.crypto","today.github","system.monitor","provider.health")
+    private const val MAX_READS=3
+
+    suspend fun continueTurn(payload:JSONObject,offered:Set<String>,first:NativeActionDirective,initial:ChatEvent.Done,
+        authorized:()->Boolean,execute:suspend (NativeActionDirective)->ChatEvent.Done?,
+        infer:suspend (JSONObject)->ChatEvent.Done?,visible:()->Boolean):ChatEvent.Done {
+        if(first.action !in reads || first.action !in offered || first.provider.isBlank() ||
+            !payload.optBoolean("equalProviderPool") || !payload.optBoolean("contextFallback") ||
+            !payload.optBoolean("nativeIntentRouting") || payload.optBoolean("nativeIntentResolved"))return initial
+        val remaining=offered.intersect(reads).toMutableSet()
+        val rows=JSONArray()
+        val receipts=mutableListOf<ChatEvent.Done>()
+        fun carry(result:ChatEvent.Done)=result.copy(
+            toolsUsed=(receipts.flatMap{it.toolsUsed}+result.toolsUsed).distinct(),
+            sources=(receipts.flatMap{it.sources}+result.sources).distinct(),
+            evidenceLinks=(receipts.flatMap{it.evidenceLinks}+result.evidenceLinks).distinct(),
+            nativeAudit=receipts.flatMap{it.nativeAudit.entries}.associate{it.key to it.value}+result.nativeAudit)
+        fun fallback()=carry(receipts.last().copy(reply=receipts.joinToString("\n\n"){it.reply}))
+        var directive=first
+        var receipt=initial
+        while(true){
+            receipts+=receipt
+            currentCoroutineContext().ensureActive()
+            if(!authorized() || !remaining.remove(directive.action) || receipt.partial ||
+                receipt.provider!="aksara_local" || receipt.researchStatus!="native_observation" ||
+                directive.action !in receipt.toolsUsed || receipt.reply.isBlank() || receipt.reply.length>8000 ||
+                NativeSensitiveInput.protectedMaterial(receipt.reply))return fallback()
+            rows.put(JSONObject().put("action",directive.action).put("content",receipt.reply))
+            if(rows.length()>=MAX_READS)remaining.clear()
+            val request=JSONObject(payload.toString()).apply{
+                for(key in listOf("actionConnectors","actionAssets","inlineMemoryNonce","coarseLocation","priorResearchStatus"))remove(key)
+                put("nativeRecipient",first.provider)
+                put("nativeResults",JSONArray(rows.toString()))
+                put("allowedNativeHandoffActions",JSONArray(remaining.toList()))
+            }
+            val response=try{infer(request)}catch(e:Exception){
+                currentCoroutineContext().ensureActive()
+                if(visible() || e is CancellationException && e !is TimeoutCancellationException)throw e
+                return fallback()
+            }?:return fallback()
+            currentCoroutineContext().ensureActive()
+            val next=response.nativeAction
+            if(next==null){
+                if(response.actionTurn!=null || response.reply.isBlank() || response.provider!=first.provider)return fallback()
+                return carry(response)
+            }
+            if(visible() || response.partial || next.provider!=first.provider || next.action !in remaining ||
+                !authorized())return fallback()
+            directive=next
+            receipt=execute(next)?:return fallback()
+        }
     }
 }

@@ -3,6 +3,9 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.core.network.NativeActionDirective
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import my.aksara.nativeapp.core.network.ChatEvent
+import org.json.JSONObject
 
 class SemanticNativeActionsTest {
     @Test fun modelCanRouteWithoutExactKeyword() {
@@ -55,5 +58,66 @@ class SemanticNativeActionsTest {
             assertTrue(question,SemanticNativeActions.allowedHandoffActions(question).toSet().containsAll(typed))
         assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions("/agent native: semak RAM"))
         assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions(""))
+    }
+    private fun adaptivePayload()=JSONObject().put("equalProviderPool",true).put("contextFallback",true)
+        .put("nativeIntentRouting",true).put("question","semak dan ringkaskan").put("inlineMemoryNonce","hidden")
+        .put("actionConnectors","local").put("coarseLocation","local")
+    private fun read(action:String)=NativeActionDirective(action,"","groq","model")
+    private fun receipt(action:String)=ChatEvent.Done("data for "+action,"aksara_local",emptyList(),
+        researchStatus="native_observation",toolsUsed=listOf(action))
+
+    @Test fun adaptiveReadbackPinsRecipientNarrowsScopeAndPreservesEvidence()=runBlocking {
+        val reads=listOf("system.monitor","today.crypto","today.github")
+        val payload=adaptivePayload()
+        val executed=mutableListOf<String>()
+        var requests=0
+        val result=AdaptiveReadback.continueTurn(payload,reads.toSet()+"memory.manage",read(reads[0]),receipt(reads[0]),
+            {true},{ d->executed+=d.action;receipt(d.action) },{request->
+                requests++
+                assertEquals("groq",request.getString("nativeRecipient"))
+                assertFalse(request.has("coarseLocation")||request.has("actionConnectors")||request.has("inlineMemoryNonce"))
+                assertEquals(requests,request.getJSONArray("nativeResults").length())
+                val remaining=request.getJSONArray("allowedNativeHandoffActions")
+                assertEquals(reads.drop(requests).toSet(),(0 until remaining.length()).map{remaining.getString(it)}.toSet())
+                if(requests<3)ChatEvent.Done("","aksara_local",emptyList(),nativeAction=read(reads[requests]))
+                else ChatEvent.Done("summary","groq",emptyList())
+            },{false})
+        assertTrue(payload.has("inlineMemoryNonce")&&!payload.has("nativeResults"))
+        assertEquals(3,requests)
+        assertEquals(reads.drop(1),executed)
+        assertEquals("summary",result.reply)
+        assertEquals(reads,result.toolsUsed)
+    }
+
+    @Test fun adaptivePrivateFailedDuplicateAndCancelledTurnsNeverReplay()=runBlocking {
+        val action="system.monitor"
+        val allowed=setOf(action,"today.github","memory.manage")
+        for(name in listOf("memory.manage","connector.use","media.generate","task.run","explorer.list","live.prayer")){
+            val result=AdaptiveReadback.continueTurn(adaptivePayload(),allowed+name,read(name),receipt(name),
+                {true},{error("unexpected execution")},{error("private result shared")},{false})
+            assertEquals(receipt(name),result)
+        }
+        val original=receipt(action)
+        for(next in listOf(read(action),read("memory.manage"),read("today.github").copy(provider="another"))){
+            val answer=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
+                {error("invalid action executed")},{ChatEvent.Done("","aksara_local",emptyList(),nativeAction=next)},{false})
+            assertEquals(original.reply,answer.reply)
+        }
+        for(failure in listOf(original.copy(partial=true),original.copy(researchStatus="native_unavailable"),original.copy(reply=""))){
+            val answer=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),failure,{true},
+                {error("unexpected execution")},{error("invalid receipt shared")},{false})
+            assertEquals(failure.reply,answer.reply)
+        }
+        val revoked=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{false},
+            {error("unexpected execution")},{error("consent was revoked")},{false})
+        assertEquals(original.reply,revoked.reply)
+        val offline=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
+            {error("unexpected execution")},{throw java.io.IOException("offline")},{false})
+        assertEquals(original.reply,offline.reply)
+        try{
+            AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
+                {error("unexpected execution")},{throw kotlinx.coroutines.CancellationException("stop")},{false})
+            fail("cancellation must propagate")
+        }catch(_:kotlinx.coroutines.CancellationException){}
     }
 }

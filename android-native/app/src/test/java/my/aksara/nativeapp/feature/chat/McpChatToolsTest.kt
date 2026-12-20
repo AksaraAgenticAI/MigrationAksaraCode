@@ -99,13 +99,14 @@ class McpChatToolsTest {
         assertTrue(gate.connectorPayloadDetected("OTP 123456"))
     }
 
-    @Test fun approvedCapabilitiesSuggestNaturalRequestsAndKeepUnknownActionsJournalled(){
+    @Test fun naturalRequestsNeedModelSelectionAndUnknownActionsStayJournalled(){
         val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
         val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
             setOf("list_pull_requests","create_repository","new_operation"),1L,authenticated=true)
-        assertEquals(listOf(row.id),McpChatTools.suggestedTargets("PR terkini dah selesai?",listOf(row)))
-        assertEquals(listOf(row.id),McpChatTools.suggestedTargets("Macam mana status projek aku dekat GitHub?",listOf(row)))
-        assertTrue(McpChatTools.suggestedTargets("Apa itu GitHub?",listOf(row)).isEmpty())
+        for(question in listOf("PR terkini dah selesai?","Macam mana status projek aku dekat GitHub?","Apa itu GitHub?")){
+            assertTrue(McpChatTools.registeredTargets(question,listOf(row)).isEmpty())
+            assertEquals(listOf(row.id),McpChatTools.typedTargets(question,listOf(row.id),listOf(row)))
+        }
         val q="Guna GitHub untuk cipta repository"
         assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository",false))
         assertTrue(McpChatTools.discoveredGithubActionAllowed(q,null,"create_repository",JSONObject().put("name","fixture"),false))
@@ -255,7 +256,13 @@ class McpChatToolsTest {
     }
     @Test fun onlyEnabledPublicServersAreSelected() {
         assertEquals(listOf("public-context7"), McpChatTools.targets("Guna Context7 untuk Kotlin Compose", enabled))
-        assertEquals(listOf("public-context7"), McpChatTools.targets("Cari dokumentasi Jetpack Compose", enabled))
+        val query="Cari dokumentasi Jetpack Compose"
+        assertTrue("Do not guess a service from a phrase",McpChatTools.targets(query,enabled).isEmpty())
+        val rows=McpPublicCatalog.entries.filter{it.id in enabled}.map{
+            my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(it.id,it.name,it.endpoint,it.allowedTools,1L)
+        }
+        assertEquals(listOf("public-context7"),McpChatTools.typedTargets(query,listOf("public-context7"),rows))
+        assertTrue(McpChatTools.typedTargets(query,listOf("unregistered"),rows).isEmpty())
         assertEquals(listOf("public-context7", "public-deepwiki"),
             McpChatTools.targets("Guna Context7 dan DeepWiki untuk Kotlin", enabled))
         assertTrue(McpChatTools.targets("Guna OpenAI Docs untuk SDK", enabled).isEmpty())

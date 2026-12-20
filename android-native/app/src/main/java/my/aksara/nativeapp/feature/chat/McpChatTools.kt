@@ -244,7 +244,6 @@ internal object McpChatTools {
     }
     internal fun admittedRequestSyntax(question:String):Boolean=explicitSyntax(question)||read.containsMatchIn(question)
     private val veto = Regex("""\b(?:jangan|tanpa|tak nak|do not|don't|without|never)\b""", RegexOption.IGNORE_CASE)
-    private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
     private val read = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:cari|semak|rujuk|search|find|check|compare|bandingkan)\b""", RegexOption.IGNORE_CASE)
 
     // Bound local observation storage, not the number of successful tool actions.
@@ -505,8 +504,7 @@ internal object McpChatTools {
             // Generic explicit MCP requests may consider every enabled server, including Custom MCP.
             return contactSafeTargets(question,registrations,eligibleRegistrations.map { it.id })
         }
-        val public=targets(question, eligibleRegistrations.map { it.id }.toSet())
-        return public.ifEmpty{suggestedTargets(question,eligibleRegistrations)}
+        return targets(question, eligibleRegistrations.map { it.id }.toSet())
     }
 
     /** Registrations a reasoning model may select structurally: official connectors only at their pinned endpoint
@@ -532,27 +530,15 @@ internal object McpChatTools {
         return if(ids.isEmpty())ids else contactSafeTargets(question,rows,ids)
     }
 
-    /** Non-authorizing local capability hints from approved live registry.
-     * Natural language need not match a command template. The model must still
-     * select an actual tool, and normal disclosure/action approvals still apply. */
-    internal fun suggestedTargets(question:String,rows:List<McpIntegrationService.ServerSummary>):List<String>{
-        if(!safeRequest(question)||question.trimStart().startsWith("/")||
-            Regex("""^\s*(?:apa itu|what is|how to|cara|tutorial|terangkan|explain)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question))return emptyList()
-        val eligible=selectable(rows)
-        val named=eligible.filter{Regex("""\b"""+Regex.escape(it.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)}
-        if(named.isNotEmpty())return named.map{it.id}
-        val expanded=question.replace(Regex("""\bPR\b""",RegexOption.IGNORE_CASE),"pull request")
-        val generic=setOf("get","list","search","read","create","update","delete","find","status","request","data")
-        val query=ContextPolicy.conceptTokens(expanded)-generic
-        if(query.isEmpty())return emptyList()
-        val scores=eligible.map{row->
-            row.id to (row.allowedTools.maxOfOrNull{tool->
-                (ContextPolicy.conceptTokens(tool.replace('_',' ').replace('-',' '))-generic).count{it in query}
-            }?:0)
-        }
-        val best=scores.maxOfOrNull{it.second}?:0
-        // A tie is ambiguous, not authority to inspect every connected account.
-        return scores.filter{it.second==best&&best>0}.singleOrNull()?.let{listOf(it.first)}.orEmpty()
+    /** Send only selectable, authorized display metadata. Endpoints, tool lists and secrets stay local. */
+    internal suspend fun chatCatalogue(context:Context):List<Pair<String,String>> {
+        val rows=McpIntegrationService.get(context).registrations()
+        val local=ConnectorSharingPolicy.read(context).mode==ConnectorSharingPolicy.Mode.LOCAL
+        return typedCatalogue(rows.filter{row->
+            (!local||!requiresPrivateDisclosure(rows,listOf(row.id)))&&
+                row.name.none{it.isISOControl()}&&!row.name.contains("://")&&!row.name.contains('@')&&
+                !NativeSensitiveInput.protectedMaterial(row.name)&&!NativeSensitiveInput.protectedMaterial(row.id)
+        })
     }
 
     fun targets(question: String, enabledIds: Set<String>): List<String> {
@@ -563,17 +549,6 @@ internal object McpChatTools {
             val named = enabled.filter { Regex("""\b""" + Regex.escape(it.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) }
             if (named.isNotEmpty()) return named.map { it.id }
             if (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) return enabled.map { it.id }
-        }
-        if (read.containsMatchIn(question) && docs.containsMatchIn(question)) {
-            val preferred = when {
-                question.contains("cloudflare", true) -> "public-cloudflare-docs"
-                question.contains("openai", true) -> "public-openai-docs"
-                question.contains("aws", true) -> "public-aws-knowledge"
-                question.contains("microsoft", true) || question.contains("azure", true) -> "public-mslearn"
-                question.contains("hugging face", true) -> "public-huggingface"
-                else -> "public-context7"
-            }
-            return listOf(preferred).filter { it in enabledIds }
         }
         return emptyList()
     }
@@ -632,14 +607,13 @@ internal object McpChatTools {
     internal fun namedRegistration(question:String,rows:List<McpIntegrationService.ServerSummary>):Boolean =
         explicitSyntax(question)&&rows.any { row -> Regex("""\b"""+Regex.escape(row.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) }
 
-    internal enum class RegistrationIntent { NONE, NAMED, SUGGESTED }
+    internal enum class RegistrationIntent { NONE, NAMED }
 
     suspend fun registeredIntent(context:Context,question:String):RegistrationIntent = withContext(Dispatchers.IO) {
         try {
             val rows=McpIntegrationService.get(context).registrations()
             when {
                 namedRegistration(question,rows) -> RegistrationIntent.NAMED
-                suggestedTargets(question,rows).isNotEmpty() -> RegistrationIntent.SUGGESTED
                 else -> RegistrationIntent.NONE
             }
         }

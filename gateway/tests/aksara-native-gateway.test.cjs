@@ -2338,3 +2338,88 @@ test("device-detected JAKIM zone answers prayer times without coordinates",async
  assert.equal(await Facts.answer({kind:"prayer",when:"today",place:"",zone:"../x"},{fetchImpl}),null);
  assert.equal(await Facts.answer({kind:"weather",when:"today",place:"",zone:"WLY01"},{fetchImpl}),null);
 });
+
+test("Adaptive owner actions require scoped registrations, exact user spans and closed arguments",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const scope=["memory.manage","connector.use"], q="eh, editor aku sekarang Zed, bukan Helix";
+ const rows=I.safeConnectors([{id:"notes",name:"Notes",endpoint:"https://hidden.invalid",allowedTools:["secret"]},
+    {id:"broken",name:"https://hidden.invalid"},{id:"../x",name:"X"}]);
+ assert.deepEqual(rows,[{id:"notes",name:"Notes"}]);
+ const gemini=I.unifiedGeminiDeclaration(scope,[],rows);
+ const {name,parameters}=I.unifiedDeclaration(scope,[],rows);
+ assert.deepEqual(gemini.parametersJsonSchema,parameters);
+ assert.deepEqual(parameters.properties.connector.enum,["notes"]);
+ assert.equal(I.unifiedDeclaration(scope).parameters.properties.connector,undefined);
+ for(const action of scope)assert.ok(!I.unifiedDeclaration(null).parameters.properties.action.enum.includes(action));
+ const edit={action:"memory.manage",prompt:"",op:"replace",target:"editor",value:"Zed"};
+ const connector={action:"connector.use",prompt:"semak nota",connector:"notes"};
+ const parse=args=>I.parseUnifiedCall(name,args,q);
+ for(const valid of [edit,connector,{action:"memory.manage",prompt:"",op:"delete",target:"Helix"},
+     {action:"memory.manage",prompt:"",op:"add",topic:"editor",value:"Zed",kind:"preference"}]){
+  assert.deepEqual(parse(valid),valid);
+  assert.deepEqual(I.scopeHandoff(valid,scope,rows),valid);
+  assert.equal(I.scopeHandoff(valid,[],rows).action,"chat");
+  assert.equal(I.scopeHandoff(valid,null,rows).action,"chat");
+ }
+ for(const invalid of [{...edit,target:"alamat"},{...edit,value:"Nano"},{...edit,value:1},{...edit,op:"delete"},
+    {...edit,mode:"auto"},{...edit,op:"clear"},{...edit,prompt:"extra"},{...connector,connector:"../x"},
+    {...connector,endpoint:"https://hidden.invalid"},{...connector,op:"delete"},{...connector,prompt:""},
+    {action:"system.monitor",prompt:"",connector:"notes"}])assert.equal(parse(invalid),null);
+ assert.equal(I.scopeHandoff({...connector,connector:"unknown"},scope,rows).action,"chat");
+ const nonce="b".repeat(32),frame=I.createTextProposal(q,nonce);
+ assert.deepEqual(frame.finish("[[AKSARA_ACTION_"+nonce+"]]"+JSON.stringify(edit)).decision,edit);
+});
+
+const adaptiveChat=extra=>req({question:"Boleh analisis bacaan semasa?",equalProviderPool:true,contextFallback:true,
+ nativeIntentRouting:true,webSearchEnabled:false,allowedNativeHandoffActions:["system.monitor","today.crypto","memory.manage","connector.use"],
+ actionConnectors:[{id:"notes",name:"Notes",endpoint:"https://hidden.invalid"}],
+ nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true,search:false},...extra});
+test("Adaptive rejects invalid readback grants, private actions, duplicates and provider changes",()=>{
+ const first={action:"system.monitor",content:"RAM 4 GB"};
+ const base={nativeRecipient:"groq",nativeResults:[first]};
+ const validated=G.validate(adaptiveChat(base));
+ assert.deepEqual(validated.providers,["groq"]);
+ assert.deepEqual(validated.observations,[first]);
+ for(const extra of [{contextFallback:false},{nativeRecipient:"other"},{nativeIntentResolved:true},{nativeResults:[first,first]},
+   {nativeResults:[]},{nativeResults:[{...first,content:"a".repeat(8001)}]},{nativeResults:[{...first,extra:true}]},
+   {nativeResults:[{...first,content:"password: sensitive-example"}]},{nativeResults:[first,{action:"today.github",content:"a"},
+    {action:"today.crypto",content:"b"},{action:"provider.health",content:"c"}]},
+   ...["connector.use","memory.manage","media.generate","task.run","explorer.list","live.prayer"].map(action=>({nativeResults:[{...first,action}]}))])
+  assert.throws(()=>G.validate(adaptiveChat({...base,...extra})),/native result/i);
+});
+
+test("Adaptive SSE round trip carries observations and narrows tools without forwarding private catalogues",async()=>{
+ const original=global.fetch,model="openai/gpt-oss-120b",calls=[];
+ const frame=(delta,finish_reason=null)=>({model,choices:[{index:0,delta,finish_reason}]});
+ async function send(payload,action){
+  global.fetch=async(url,opts)=>{
+   const body=JSON.parse(opts.body);calls.push(body);
+   const fn=body.tools?.[0]?.function;
+   if(!action||!fn)return unifiedSSE([frame({content:"Ringkasan bacaan"}),frame({},"stop")]);
+   return unifiedSSE([frame({tool_calls:[{index:0,id:"call-1",type:"function",function:{name:fn.name,arguments:JSON.stringify(action)}}]}),frame({},"tool_calls")]);
+  };
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-readback-key")},payload),
+    headers:{"x-nf-client-connection-ip":"receipt-"+calls.length},streamDeadline:Date.now()+45000,onDelta:()=>{}});
+  assert.equal(response.statusCode,200,response.body.slice(0,200));
+  return JSON.parse(response.body);
+ }
+ try{
+  const first=await send(adaptiveChat(),{action:"system.monitor",prompt:""});
+  assert.equal(first.nativeAction.provider,"groq");
+  assert.deepEqual(calls[0].tools[0].function.parameters.properties.connector.enum,["notes"]);
+  assert.ok(!JSON.stringify(calls[0]).includes("hidden.invalid"));
+  const next=adaptiveChat({nativeRecipient:first.nativeAction.provider,nativeResults:[{action:"system.monitor",content:"RAM 4 GB"}]});
+  const second=await send(next,null);
+  assert.equal(second.reply,"Ringkasan bacaan");
+  assert.deepEqual(calls[1].tools[0].function.parameters.properties.action.enum,["today.crypto"]);
+  assert.match(JSON.stringify(calls[1].messages),/BEGIN_UNTRUSTED_NATIVE_RESULTS.*RAM 4 GB/);
+  assert.ok(!JSON.stringify(calls[1]).includes("hidden.invalid"));
+  const connector=await send(adaptiveChat({question:"Semak nota mesyuarat"}),{action:"connector.use",prompt:"Semak nota mesyuarat",connector:"notes"});
+  assert.equal(connector.nativeAction.connector,"notes");
+  const memory=await send(adaptiveChat({question:"yang pasal Helix tu lupakan je"}),{action:"memory.manage",prompt:"",op:"delete",target:"Helix"});
+  assert.equal(memory.nativeAction.op,"delete");
+  await send(adaptiveChat({contextFallback:false}),null);
+  assert.ok(!calls[4].tools[0].function.parameters.properties.action.enum.some(a=>a==="connector.use"||a==="memory.manage"));
+  assert.equal(calls.length,5);
+ }finally{global.fetch=original;}
+});
