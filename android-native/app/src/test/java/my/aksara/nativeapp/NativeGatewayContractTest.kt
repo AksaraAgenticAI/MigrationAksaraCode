@@ -437,7 +437,7 @@ class NativeGatewayContractTest {
         assertFalse(plan.getBoolean("contextFallback"))
         assertFalse(prepared.getBoolean("equalProviderPool"))
         assertEquals(payload.getString("memoryNotes"),prepared.getString("memoryNotes"))
-        assertEquals(0,plan.getJSONArray("coreSkills").length())
+        assertFalse("Chat skill registry is retired",plan.has("coreSkills"))
         val scoped=NativeRequestPolicy.prepare(JSONObject(payload.toString())
             .put("question","https://example.org/"),personalTextTransport=true).getJSONObject("nativePlan")
         assertFalse(scoped.getBoolean("url"))
@@ -478,7 +478,7 @@ class NativeGatewayContractTest {
         assertEquals("general",plan.optString("task"))
         assertEquals("default",plan.optString("format"))
         assertEquals("low",plan.optString("effort"))
-        assertEquals(0,plan.getJSONArray("coreSkills").length())
+        assertFalse("Chat skill registry is retired",plan.has("coreSkills"))
         assertEquals(false,plan.optBoolean("hypothesis"))
     }
 }

@@ -4,14 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceContextSyncTest {
-    @Test fun onlyCompletedNonDriftedTurnsAreExported() {
+    @Test fun onlyCompletedTurnsAreExported() {
         assertEquals(listOf(VoiceContextTurn("user", "Hai"), VoiceContextTurn("assistant", "Hai juga")),
-            VoiceContextSync.completedTurns(" Hai ", "Hai juga", false))
-        // Do not retain a malformed user turn after output-language drift.
-        assertTrue(VoiceContextSync.completedTurns("Sambung", "hola", true).isEmpty())
-        assertTrue(VoiceContextSync.completedTurns("", "", false).isEmpty())
-        assertTrue(VoiceContextSync.completedTurns("User only", "", false).isEmpty())
-        assertTrue(VoiceContextSync.completedTurns("", "Assistant only", false).isEmpty())
+            VoiceContextSync.completedTurns(" Hai ", "Hai juga"))
+        // A complete Malay turn is synced verbatim; no local language filter drops it.
+        assertEquals(2, VoiceContextSync.completedTurns("Wei aku ngantuk tak boleh tido.", "Cuba rehat dulu.").size)
+        assertTrue(VoiceContextSync.completedTurns("", "").isEmpty())
+        assertTrue(VoiceContextSync.completedTurns("User only", "").isEmpty())
+        assertTrue(VoiceContextSync.completedTurns("", "Assistant only").isEmpty())
     }
     @Test fun overlappingFragmentsDoNotRepeatWords() {
         assertEquals("Aku nak tahu pasal fizik kuantum",

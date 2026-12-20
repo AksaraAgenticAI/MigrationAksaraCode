@@ -33,7 +33,9 @@ test('Chat preserves intent through shared execution, memory and connector owner
   assert.match(chat, /val routeQuestion = question/);
   assert.match(chat, /AutonomousCore\.isRequest\(routeQuestion\)/);
   assert.match(chat, /AutonomousTaskQueue\.isControl\(routeQuestion\)/);
-  assert.match(chat, /McpChatTools\.explicitRequest\(routeQuestion\)/);
+  // Connectors are selected only by the provider's typed proposal; no wording-based MCP routing.
+  assert.doesNotMatch(chat, /McpChatTools\.explicitRequest|McpChatTools\.registeredIntent|McpChatTools\.nativeComposition/);
+  assert.match(chat, /"connector\.use"->/);
   assert.match(chat, /memoryQuestion=if\(localOnly\)LocalChatRoute\.question\(routeQuestion\) else routeQuestion/);
   // Natural requests reach the selected model; typed proposals execute through one validated handler.
   assert.doesNotMatch(chat, /autonomousObservation|LiveExecutionIntent|naturalCommand\(/);
@@ -42,7 +44,7 @@ test('Chat preserves intent through shared execution, memory and connector owner
   assert.match(screen, /fun submit\(text:String\):Boolean = currentSend\(text\)/);
   assert.doesNotMatch(screen, /SaraAssistantToggle|saraMode|Ask Sara anything/);
   assert.match(screen, /uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\)/);
-  assert.match(screen, /vm\.send\(q,[\s\S]*pluginContext=guide/);
+  assert.doesNotMatch(screen, /pluginContext=guide/);
 });
 
 test('combined QA skips only emulator execution and uploads one verified isolated APK', () => {
@@ -85,8 +87,9 @@ test('Sherpa microphone keeps capturing across decoder endpoints and drains Stop
   const input=fs.readFileSync(voice+'AksaraSpeechInput.kt','utf8');
   assert.ok(capture.includes('while (!finishRequested.get())'));
   assert.ok(capture.includes('decoder.resetUtterance()'));
-  assert.ok(capture.includes('if (autoTurn && text.isNotBlank()) return@decode'));
+  assert.ok(capture.includes('if (autoTurn && text.isNotBlank()) return text.toString()'));
   assert.ok(capture.includes('decoder.finish()'));
+  assert.ok(capture.includes('appendSpeech(text, segmenter.finish())'));
   assert.ok(input.includes('sherpaJob?.cancel()'));
   assert.ok(input.includes('if(generation==token&&!stopping)'));
   assert.ok(!capture.slice(capture.indexOf('internal class SherpaMicCapture')).includes('VoiceNoteRecorder'));

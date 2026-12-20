@@ -138,23 +138,6 @@ class ChatGptPlanRoutingTest {
         assertNull(ChatGptNativeDelegation.index(call,2,setOf(0)))
         assertNull(ChatGptNativeDelegation.index(call.copy(input="{\"index\":0,\"command\":\"bad\"}"),2,emptySet()))
     }
-    @Test fun selectedSkillTravelsAsUserReferenceWithoutToolGrant(){
-        val context="fixture-selected-skill"
-        val payload=ChatGptPlanRouting.input("Write a poem",emptyList(),"",false,"adaptive",selectedSkillContext=context)
-        assertFalse(payload.getJSONObject(0).getString("content").contains(context))
-        assertTrue(payload.getJSONObject(payload.length()-1).getString("content").contains(context))
-        assertTrue(runCatching{ChatGptPlanRouting.input("Write a poem",emptyList(),"",false,"adaptive",skill=true,selectedSkillContext=context)}.isFailure)
-        assertTrue(runCatching{ChatGptPlanRouting.input("Write a poem",emptyList(),"",false,"adaptive",selectedSkillContext="x".repeat(65537))}.isFailure)
-    }
-    @Test fun selectedSkillCanAccompanyIndependentCatalogueTool(){
-        val model="gpt-6.2-sol"
-        val q="Senaraikan skill Aksara yang tersedia"
-        val context="fixture-selected-guide"
-        val input=ChatGptPlanRouting.input(q,emptyList(),"",false,"adaptive",model=model,skill=true,selectedSkillContext=context)
-        assertTrue(input.getJSONObject(input.length()-1).getString("content").contains(context))
-        assertTrue(runCatching{ChatGptPlanRouting.input(q,emptyList(),"",false,"adaptive",model=model,skill=true,selectedSkillContext=context,advertised=mapOf("custom_tools" to false))}.isFailure)
-        assertTrue(runCatching{ChatGptPlanRouting.input("cari web berita terkini",emptyList(),"",false,"adaptive",model=model,web=true,selectedSkillContext=context)}.isFailure)
-    }
     @Test fun perCapabilityMetadataOverridesLegacyAndAllowsNewCatalogueModels(){
         val future="new-account-model"
         val caps=mapOf("reasoning" to true,"function_calling" to false,"web_search" to true)

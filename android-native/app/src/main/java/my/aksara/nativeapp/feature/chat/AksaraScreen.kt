@@ -84,7 +84,7 @@ internal fun settledImeBottom(current:Int,target:Int):Int? =
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
 internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
-    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connectors","connection","thinking","quote-library","gutenberg"
+    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","connectors","connection","thinking","quote-library","gutenberg"
 )
 
 const val WelcomeText = "Good to see you, curious mind."
@@ -137,9 +137,6 @@ const val WelcomeText = "Good to see you, curious mind."
     var uploadJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val uploader = remember(context) { LargeUploadClient() }
-    var activePlugins by remember { mutableStateOf<List<ActiveOfficialSkill>>(emptyList()) }
-    var pluginLoading by remember { mutableStateOf(false) }
-    var pluginJob by remember { mutableStateOf<Job?>(null) }
     var dashboardRefreshing by remember { mutableStateOf(false) }
     val cancellations=NativeRuntimeBus.cancellations
     val autonomousId=mediaActivity?.takeIf{it.state in setOf("queued","running")}?.id
@@ -148,43 +145,17 @@ const val WelcomeText = "Good to see you, curious mind."
         if(autonomousId!=null)cancellations.register("Autonomous",owner){AutonomousMediaService.stop(context.applicationContext,autonomousId)}
         onDispose{cancellations.unregister("Autonomous",owner)}
     }
-    DisposableEffect(cancellations,pluginJob){
-        val job=pluginJob
-        if(job!=null)cancellations.register("Skill Plugins",job){job.cancel()}
-        onDispose{if(job!=null)cancellations.unregister("Skill Plugins",job)}
-    }
     DisposableEffect(cancellations,uploadJob){
         val job=uploadJob
         if(job!=null)cancellations.register("Attachments",job){job.cancel()}
         onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
     }
     val activityEnglish=uiLabel("en","ms")=="en"
-    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,state.executionTools,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
+    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,state.executionTools,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
-        if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
     }}
-    var pluginGeneration by remember { mutableIntStateOf(0) }
-    fun clearPlugins() { pluginGeneration++;pluginJob?.cancel();pluginJob=null;activePlugins=emptyList(); pluginLoading=false }
-    fun choosePlugin(skill:OfficialSkill) {
-        if(pluginLoading || state.busy || activePlugins.any{it.skill.id==skill.id}) return
-        val generation=pluginGeneration
-        pluginLoading=true
-        pluginJob=scope.launch(start=kotlinx.coroutines.CoroutineStart.LAZY) {
-            try {
-                val loaded=OfficialSkillLibrary.activate(context,skill)
-                if(generation==pluginGeneration) {
-                    val next=activePlugins+loaded
-                    OfficialSkillLibrary.context(next) // Validate aggregate budget before changing selection.
-                    activePlugins=next
-                }
-            } catch(e:CancellationException){throw e}
-            catch(e:Exception){if(generation==pluginGeneration)attachmentError=e.message?:"Plugin tidak dapat dimuatkan."}
-            finally {if(generation==pluginGeneration){pluginLoading=false;pluginJob=null}}
-        }
-        pluginJob?.start()
-    }
     var exportSelectedSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     val exportPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(SessionTransferCodec.MIME)) { uri ->
@@ -538,9 +509,8 @@ const val WelcomeText = "Good to see you, curious mind."
         val name = textDocs.joinToString(", ") { it.name }.take(100)
         val media = JSONArray().apply { attachments.mapNotNull { it.media }.forEach { put(it) } }
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
-        val guide=OfficialSkillLibrary.context(activePlugins)
         val beforeSendId=vm.state.value.messages.lastOrNull{it.role=="user"}?.id
-        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty(),selectedSkillIds=OfficialSkillLibrary.selectedIds(activePlugins))
+        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },attachmentSharing=attachments.isNotEmpty())
         if (accepted) {
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
@@ -568,8 +538,8 @@ const val WelcomeText = "Good to see you, curious mind."
         sentUndo=sentUndo,onUndoSentTurn=vm::undoSentTurn,
          undoDraft=undoDraft,onUndoDraftConsumed={undoDraft=null},
         onImportSessions = { importPicker.launch(arrayOf("application/json","text/plain")) },
-        onEditAndSend = { id,q -> vm.forkAndSendFrom(id,q).also{if(it)clearPlugins()} },
-        onBranch = { id -> vm.forkFrom(id).also{if(it)clearPlugins()} }, onRegenerate = vm::regenerateFrom,
+        onEditAndSend = { id,q -> vm.forkAndSendFrom(id,q) },
+        onBranch = { id -> vm.forkFrom(id) }, onRegenerate = vm::regenerateFrom,
         onSaveDraft = vm::saveOfflineDraft, onRemoveDraft = vm::removeOfflineDraft,
         onEraseLocal = vm::eraseLocalData,
         onWorkspaceCheckpoint=vm::checkpointWorkspace,
@@ -587,12 +557,12 @@ const val WelcomeText = "Good to see you, curious mind."
                 scope.launch { uploader.delete(receipt) }
             }
         },
-        onRestore = {vm.ambient.hide(ambientEpoch);clearPlugins();vm.restore()}, onRestoreSession = {id->vm.ambient.hide(ambientEpoch);clearPlugins();vm.restoreSession(id)}, onClear = {if(vm.clearScreen())clearPlugins()},
+        onRestore = {vm.ambient.hide(ambientEpoch);vm.restore()}, onRestoreSession = {id->vm.ambient.hide(ambientEpoch);vm.restoreSession(id)}, onClear = {vm.clearScreen()},
         onNewSession={
-            if(attachments.isNotEmpty() || attachmentLoading || pendingRemoteSelection.isNotEmpty() || pluginLoading)false
+            if(attachments.isNotEmpty() || attachmentLoading || pendingRemoteSelection.isNotEmpty())false
             else if(vm.clearScreen()){
                 todayOpen=false;islandOpen=false
-                vm.ambient.hide(ambientEpoch);clearPlugins();true
+                vm.ambient.hide(ambientEpoch);true
             }else false
         },
         attachmentName = attachments.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }?.take(150),
@@ -601,8 +571,6 @@ const val WelcomeText = "Good to see you, curious mind."
         attachmentSharingDisclosure=true,
         onRemoveAttachmentAt={index->attachments.getOrNull(index)?.let{removed->attachments=attachments.filterIndexed{i,_->i!=index};removed.receipt?.let{receipt->scope.launch{uploader.delete(receipt)}}}},
         attachmentLoading = attachmentLoading,
-        selectedPlugins=activePlugins.map{it.skill},pluginLoading=pluginLoading,
-        onSelectPlugin=::choosePlugin,onRemovePlugin={id->activePlugins=activePlugins.filterNot{it.skill.id==id}},
         uploadStatus = uploadStatus,
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = ::launchAttachmentPicker,
@@ -774,8 +742,7 @@ const val WelcomeText = "Good to see you, curious mind."
     onAttachWorkspace:(Uri)->Unit={},
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},onTaskStatus:()->Boolean={false},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
-    selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
-    onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
+    onNewSession:()->Boolean={onClear();true},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
      attachmentPreviews:List<Attachment> = emptyList(),sentAttachmentPreviews:Pair<String,List<Attachment>>?=null,onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")}) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
@@ -862,7 +829,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val currentSend by rememberUpdatedState(onSend)
     fun submit(text:String):Boolean = currentSend(text)
     val activeScreen by rememberUpdatedState(screenActive)
-    val holdMaySend by rememberUpdatedState(screenActive&&state.loaded&&!state.busy&&!attachmentLoading&&!pluginLoading&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())
+    val holdMaySend by rememberUpdatedState(screenActive&&state.loaded&&!state.busy&&!attachmentLoading&&attachmentName.isNullOrBlank())
     fun appendSpeech(text:String){
         draft=listOf(draft.trimEnd(),text).filter{it.isNotBlank()}.joinToString(" ").take(20000)
     }
@@ -1109,8 +1076,7 @@ const val WelcomeText = "Good to see you, curious mind."
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
             "library"->if(libraryFromShortcut){libraryFromShortcut=false;null}else "portal"
-            "literature","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
-            "plugins","mcp-plugins"->"connectors"
+            "literature","novel","literary-notice","media","linux-observe","studio-observe","studio","studio-video"->"portal"
             "smart-clipboard","web-search-info"->"attachments"
             "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
@@ -1121,11 +1087,11 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
-    val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen||composerThinkingPending)
+    val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||voiceHolding||composerThinkingOpen||composerThinkingPending)
     LaunchedEffect(imeOpen,screenActive){
         if(!screenActive){composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false;composerFocused=false}
         else if(previousComposerIme&&!imeOpen){
-            if(draft.isEmpty()&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())focus.clearFocus()
+            if(draft.isEmpty()&&attachmentName.isNullOrBlank())focus.clearFocus()
         }
         previousComposerIme=imeOpen&&screenActive
     }
@@ -1280,22 +1246,6 @@ const val WelcomeText = "Good to see you, curious mind."
                     }
                 }
                 if(attachmentSharingDisclosure&&attachmentPreviews.isNotEmpty()) AksaraText(uiLabel("Sending shares selected attachments and this question with eligible cloud models. Chat history and memory require separate Adaptive approval.","Lampiran dan soalan ini dikongsi dengan model cloud yang layak apabila dihantar. Sejarah chat dan memori memerlukan kelulusan Adaptive berasingan."),Modifier.fillMaxWidth().padding(horizontal=10.dp),size=11f,color=AksaraUnifiedGlass.secondary)
-                if(selectedPlugins.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=3.dp),
-                    horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    selectedPlugins.forEach { skill ->
-                        AksaraGlassSurface(Modifier.height(30.dp),radius=999.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
-                            Row(Modifier.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                AksaraIcon("plugin",Modifier.size(15.dp),AksaraUnifiedGlass.highlightInk)
-                                AksaraText(skill.name,size=11f,color=AksaraUnifiedGlass.primary)
-                                val removeSkillDescription=uiLabel("Remove ","Buang ")+skill.name
-                                Box(Modifier.size(23.dp).clickable{onRemovePlugin(skill.id)}
-                                    .semantics{contentDescription=removeSkillDescription},contentAlignment=Alignment.Center){
-                                    AksaraIcon("close",Modifier.size(14.dp),AksaraUnifiedGlass.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
                 val hasAttachments = !attachmentName.isNullOrBlank()
                 if(editingId!=null) Row(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=4.dp),
                     verticalAlignment=Alignment.CenterVertically) {
@@ -1303,8 +1253,8 @@ const val WelcomeText = "Good to see you, curious mind."
                         Modifier.weight(1f),size=10.5f,color=AksaraColors.foregroundInk)
                     AksaraButton(uiLabel("Cancel","Batal"),{editingId=null;draft=""},height=29.dp,size=10f)
                 }
-                val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
-                    (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
+                val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading &&
+                    (draft.isNotBlank() || hasAttachments) && (editingId==null || !hasAttachments)
                 val attachmentsDescription=uiLabel("Attachments","Lampiran")
                 val composerDescription=uiLabel("Write a message to Aksara","Tulis mesej untuk Aksara")
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
@@ -1426,11 +1376,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         "notes","translation"->open("voice-foundation-"+kind)
                     }
                 })
-                else if(overlay=="plugins") OfficialPluginsDialog(onClose={dismissOverlay()},selected=selectedPlugins.map{it.id}.toSet(),onSelect={skill->
-                    if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
-                })
-                else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
-                else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()},onSkill={open("plugins")},onMcp={open("mcp-plugins")})
+                else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()})
                 else if(overlay=="literature") LiteratureDirectory(onClose={dismissOverlay()},onSelect={destination->literatureChild=true;overlay=destination})
                 else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="beyond-the-code") BeyondTheCodeLibrary(onClose={dismissOverlay()})
@@ -1474,7 +1420,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             startingNewSession=true
                             jumpScope.launch {
                                 try {
-                                    if(attachmentLoading || attachmentName!=null || pluginLoading) {
+                                    if(attachmentLoading || attachmentName!=null) {
                                         NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ATTACHMENTS_PENDING)
                                     } else if(draft.isNotBlank()&&!onSaveDraft(draft)) {
                                         NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.DRAFT_SAVE_FAILED)

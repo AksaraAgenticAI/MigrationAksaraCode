@@ -12,7 +12,7 @@ test("Minor adjustment menu positions are exact", () => {
   assert.deepEqual([...rootMenu.matchAll(/AttachmentMenuItem\("([^"]+)"/g)].map(m=>m[1]),['Camera Vision','Photos','Documents','Connector','Web Search','Smart Clipboard']);
 
   const hub = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
-  assert.ok(hub.indexOf('HubDestination("Literature"') < hub.indexOf('HubDestination("Image Generation"'));
+  assert.ok(hub.indexOf('HubDestination("Literature"') < hub.indexOf('HubDestination("Generate Image"'));
 
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
   const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah")');
@@ -125,7 +125,6 @@ test("Modal Focus covers workspace, Dashboard, Voice and native approval windows
   const report=read(base+"feature/chat/AksaraReportIssue.kt");
   const studio=read(base+"feature/studio/StudioWorkspace.kt");
   const provider=read(base+"feature/chat/ProviderBrandIcon.kt");
-  const skill=read(base+"feature/chat/OfficialPluginsDialog.kt");
   const mcp=read(base+"feature/chat/McpAdaptiveContent.kt");
   assert.match(screen,/AksaraModalFocusLayer\(todayBackdrop,dashboardFocus/);
   assert.match(screen,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
@@ -147,6 +146,5 @@ test("Modal Focus covers workspace, Dashboard, Voice and native approval windows
   assert.match(studio,/AksaraNativeGlassDialog\(onDismissRequest/);
   assert.doesNotMatch(overlay,/Triple\("Video","Video"|Triple\("Audio","Audio"/);
   assert.match(provider,/ProviderListIconSize = 23\.dp/);
-  assert.match(skill,/OfficialOrganizationMark\(name,Modifier.size\(ProviderListIconSize\)/);
   assert.match(mcp,/McpProviderMark\(entry, Modifier.size\(ProviderListIconSize\)/);
 });

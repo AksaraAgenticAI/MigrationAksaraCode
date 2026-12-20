@@ -43,9 +43,9 @@ class PortalLayoutTest {
         compose.onNodeWithText("Project Gutenberg").assertExists()
     }
 
-    @Test fun hubOnlyShowsFiveCurrentDestinations(){
+    @Test fun hubOnlyShowsFourCurrentDestinations(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        listOf("Browser","Literature","Image Generation","Music Player","Video Editor").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("Browser","Literature","Generate Image","Generate Video").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){
@@ -61,11 +61,11 @@ class PortalLayoutTest {
         compose.onAllNodesWithContentDescription("Aksara").assertCountEquals(0)
     }
 
-    @Test fun fiveHubDestinationsRemainReachableOnShortScreen(){
+    @Test fun fourHubDestinationsRemainReachableOnShortScreen(){
         compose.setContent { Box(Modifier.fillMaxWidth().height(360.dp)) {
             AksaraScreen(ChatState(loaded=true),initialOverlay="portal")
         }}
-        for(label in listOf("Browser","Literature","Image Generation","Music Player","Video Editor")) {
+        for(label in listOf("Browser","Literature","Generate Image","Generate Video")) {
             compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
     }

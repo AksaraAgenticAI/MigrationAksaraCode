@@ -36,9 +36,7 @@ MODULES = {
     "personal_context": "core/network/PersonalContextBudget.kt",
     "camera_vision": "feature/chat/CameraVisionDialog.kt",
     "browser": "feature/browser/AksaraBrowserActivity.kt",
-    "media_suite": "feature/chat/AksaraMediaModules.kt",
     "autonomous_core": "feature/chat/AutonomousCore.kt",
-    "skill_plugins": "feature/chat/OfficialPluginsDialog.kt",
     "unified_context": "feature/chat/UnifiedContextEngine.kt",
 }
 def generate():

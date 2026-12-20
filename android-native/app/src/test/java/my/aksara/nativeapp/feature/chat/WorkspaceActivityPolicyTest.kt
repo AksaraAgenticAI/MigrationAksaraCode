@@ -21,7 +21,7 @@ class WorkspaceActivityPolicyTest {
             "cortex.agent.ubuntu" to "installing","model.operation" to "downloading",
             "research.workspace" to "running","media.process" to "running","studio.generate" to "running"
         ))
-        assertEquals(setOf("Chat","Ubuntu","Model","Research","Media","Studio"),activity.map{it.label}.toSet())
+        assertEquals(setOf("Chat","Ubuntu","Model","Research","Media","Generate Image"),activity.map{it.label}.toSet())
         assertEquals("Installing",activity.single{it.label=="Ubuntu"}.status)
         assertEquals("Downloading Model",activity.single{it.label=="Model"}.status)
     }
@@ -95,7 +95,7 @@ class WorkspaceActivityPolicyTest {
 
     @Test fun studioAudioAndPromptAreIndependent(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","studio.enhance" to "running","studio.speech" to "playing"))
-        assertEquals(setOf("Studio","Studio Prompt","Studio Audio"),active.map{it.label}.toSet())
+        assertEquals(setOf("Generate Image","Studio Prompt","Studio Audio"),active.map{it.label}.toSet())
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "idle","studio.enhance" to "idle","studio.speech" to "idle")).isEmpty())
     }
 
@@ -151,5 +151,16 @@ class WorkspaceActivityPolicyTest {
         val active=activeWorkspaceOperations(queued,snapshot("connector.configuration" to "authorizing"),english=true)
         assertEquals(listOf(WorkspaceActivity("Chat","Awaiting Data Approval"),WorkspaceActivity("Connector","Authorizing Connector")),active)
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("connector.configuration" to "idle")).isEmpty())
+    }
+
+    @Test fun generateVideoIslandShowsOnlyRealProgress(){
+        val indeterminate=activeWorkspaceOperations(ChatState(),snapshot("video.generate" to "running","video.generate.progress" to "idle","video.generate.phase" to "running")).single()
+        assertEquals("Generate Video",indeterminate.label)
+        assertEquals("Generating Video",indeterminate.status)
+        assertNull(indeterminate.progress)
+        val download=activeWorkspaceOperations(ChatState(),snapshot("video.generate" to "running","video.generate.progress" to "42","video.generate.phase" to "downloading")).single()
+        assertEquals("Downloading Video",download.status)
+        assertEquals(UnifiedNotificationEngine.Progress(42,100),download.progress)
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("video.generate" to "idle")).isEmpty())
     }
 }

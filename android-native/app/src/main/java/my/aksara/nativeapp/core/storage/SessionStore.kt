@@ -33,19 +33,8 @@ data class Message(
     val intentPreflightMs:Long?=null,
     val gatewayRoutingMs:Long?=null,
     val connectorRepository:String?=null,
-    val connectorWriteReceipts:List<String> = emptyList(),
-    // Public bundled skill identity only, never guide text or a tool permission.
-    val selectedSkillIds:List<String> = emptyList(),
-    val selectedSkillDigest:String?=null
+    val connectorWriteReceipts:List<String> = emptyList()
 )
-
-internal object SkillSelectionJournal {
-    fun validId(value:String)=value.matches(Regex("[a-f0-9]{24}"))
-    fun validDigest(value:String)=value.matches(Regex("[a-f0-9]{64}"))
-    fun ids(rows:JSONArray?):List<String> = if(rows==null||rows.length()>128)emptyList() else
-        (0 until rows.length()).map{rows.optString(it)}.takeIf{it.all(::validId)&&it.distinct().size==it.size}.orEmpty()
-    fun digest(value:String):String?=value.takeIf(::validDigest)
-}
 
 /** Local-only metadata; no connector arguments, remote content or credentials. */
 internal object ConnectorWriteJournal {

@@ -26,12 +26,6 @@ class AttachmentsPluginsMasterTest {
         assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes("Audio"))
     }
 
-    @Test fun allCatalogueOrganizationsHaveBundledBrandArtwork() {
-        assertEquals(9,OfficialSkillLibrary.organizations.size)
-        assertTrue(OfficialSkillLibrary.organizations.all { hasOfficialOrganizationMark(it) })
-        assertFalse(hasOfficialOrganizationMark("Unknown"))
-    }
-
     @Test fun popupAnchorsAboveButtonAndStaysOnScreen() {
         assertEquals(IntOffset(8,342),attachmentPopupPosition(IntRect(8,600,50,642),IntSize(400,700),IntSize(220,250),8))
         assertEquals(IntOffset(180,342),attachmentPopupPosition(IntRect(380,600,400,642),IntSize(400,700),IntSize(220,250),8))
@@ -45,25 +39,5 @@ class AttachmentsPluginsMasterTest {
         assertEquals("audio/webm",AttachmentReader.normalizedMime("weba",""))
         assertEquals("application/pdf",AttachmentReader.normalizedMime("pdf","application/x-pdf"))
         assertEquals("application/zip",AttachmentReader.normalizedMime("mp4","application/zip"))
-    }
-
-    private fun active(id:String,hash:String,body:String)=ActiveOfficialSkill(
-        OfficialSkill(id,"Anthropic","Example","items/$id/SKILL.md","anthropics/skills","c","skills/example/SKILL.md","Apache-2.0",body.length,hash),body)
-
-    @Test fun unselectedPluginsNeverEnterContextAndDuplicatesAreNotReinjected() {
-        assertEquals("",OfficialSkillLibrary.context(emptyList()))
-        val marker="UNIQUE_GUIDANCE_82"
-        val first=active("1","same",marker)
-        val second=active("2","same",marker)
-        val ctx=OfficialSkillLibrary.context(listOf(first,first,second))
-        assertEquals(1,Regex(marker).findAll(ctx).count())
-        assertTrue(ctx.contains("Arahan teras Aksara"))
-        assertTrue(ctx.contains("Jangan jalankan kod"))
-    }
-
-    @Test fun oversizedSelectedContextIsRejectedNotSilentlyTruncated() {
-        assertThrows(IllegalArgumentException::class.java){
-            OfficialSkillLibrary.context(listOf(active("1","x","a".repeat(OfficialSkillLibrary.MAX_CONTEXT_BYTES))))
-        }
     }
 }

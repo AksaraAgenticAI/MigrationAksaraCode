@@ -142,19 +142,7 @@ class ForgeProductConformanceTest {
         }
     }
 
-    @Test fun intelligenceRoutingAndRecallOfflineCases() {
-        val enabled = setOf("public-context7", "public-deepwiki", "public-exa")
-        val routing = listOf(
-            Triple("Guna Context7 untuk Kotlin Compose", enabled, listOf("public-context7")),
-            Triple("Guna DeepWiki untuk Kotlin", enabled, listOf("public-deepwiki")),
-            Triple("Guna Context7 tetapi jangan cari", enabled, emptyList<String>()),
-            Triple("Guna Context7 untuk token rahsia", enabled, emptyList<String>()),
-            Triple("Terangkan fungsi MCP", enabled, emptyList<String>()),
-            Triple("Guna Context7 untuk Compose", emptySet<String>(), emptyList<String>())
-        )
-        routing.forEachIndexed { index, (question, ids, expected) ->
-            assertEquals("routing case $index", expected, McpChatTools.targets(question, ids))
-        }
+    @Test fun recallOfflineCases() {
         val turns = listOf(
             Message("u1", "user", "Topik pertama", 1L),
             Message("a1", "assistant", "Jawapan", 2L),

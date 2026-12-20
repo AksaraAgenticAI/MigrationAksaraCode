@@ -94,7 +94,9 @@ internal class AksaraSpeechInput(private val context:Context){
                     }},
                     preview={draft,amplitude->withContext(Dispatchers.Main.immediate){
                         if(generation==token&&!stopping){partial=draft;level=amplitude}
-                    }})
+                    }},
+                    // Live input level while the model is still preparing; the session is already capturing.
+                    onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}})
                 if(generation==token){
                     VoiceCaptureOwner.lease.release(capture)
                     sherpaJob=null;release()
@@ -477,9 +479,23 @@ internal object SpeechAudioSourceProbe {
     }
 }
 
-/** Remembers, per OS build, that the device's recogniser ignores EXTRA_AUDIO_SOURCE. */
+/**
+ * Remembers, per OS build, that the device's recogniser ignored EXTRA_AUDIO_SOURCE.
+ *
+ * The verdict expires: a refusal observed under a transient device condition (for example ringer/Silent Mode, a
+ * busy recognition service or a pending model) must not force the bundled engine for the lifetime of the OS build.
+ * After [RECHECK_MS] the Android recogniser is tried again; repeated refusal simply records a new verdict.
+ */
 internal object AndroidAudioSource {
     private const val KEY="android_audio_source_refused_build"
-    fun supported(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).getString(KEY,null)!=Build.FINGERPRINT
-    fun markUnsupported(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).edit().putString(KEY,Build.FINGERPRINT).apply()
+    private const val AT="android_audio_source_refused_at"
+    const val RECHECK_MS=24L*60*60*1000
+    internal fun supported(refusedBuild:String?,refusedAt:Long,fingerprint:String,now:Long):Boolean =
+        refusedBuild!=fingerprint || refusedAt<=0L || now-refusedAt !in 0 until RECHECK_MS
+    fun supported(context:Context):Boolean{
+        val prefs=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE)
+        return supported(prefs.getString(KEY,null),prefs.getLong(AT,0L),Build.FINGERPRINT,System.currentTimeMillis())
+    }
+    fun markUnsupported(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).edit()
+        .putString(KEY,Build.FINGERPRINT).putLong(AT,System.currentTimeMillis()).apply()
 }

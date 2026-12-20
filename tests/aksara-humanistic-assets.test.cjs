@@ -240,16 +240,6 @@ test("authored resources remain intact and white is the default swatch after mig
 });
 
 
-test("timeline zoom has distinct local artwork instead of text symbols",()=>{
-  const media=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
-  assert.ok(media.includes('icon="zoom-in"'));
-  assert.ok(media.includes('icon="zoom-out"'));
-  assert.ok(!media.includes('MediaAction("−"'));
-  assert.ok(!media.includes('MediaAction("+"'));
-  assert.notEqual(manifest.assets["zoom-in"].sha256,manifest.assets["zoom-out"].sha256);
-});
-
-
 test("post-install Cortex profiles and camera actions use existing artwork owners",()=>{
   const p="android-native/app/src/main/java/my/aksara/nativeapp/";
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexProfiles.kt");
@@ -280,7 +270,7 @@ test("physical QA distinct account, import and message inspection actions",()=>{
 });
 
 
-test("Connector owns separate Skill and MCP catalog routes and Attachment retains distinct connector and search icons",()=>{
+test("Chat Connector has no Skill or MCP catalog routes and Attachment retains distinct connector and search icons",()=>{
  const p="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
  const sheet=read(p+"AttachmentsPopover.kt");
  const connectors=read(p+"AksaraConnectorsDialog.kt");
@@ -289,10 +279,9 @@ test("Connector owns separate Skill and MCP catalog routes and Attachment retain
  assert.ok(!sheet.includes('AttachmentMenuItem("Record Video"'));
  assert.ok(sheet.includes('AttachmentMenuItem("Web Search","WebSearch","search-module")'));
  assert.ok(sheet.includes('AttachmentMenuItem("Connector","Connectors","attachment-connector")'));
- assert.ok(connectors.includes('icon="skills"'));
- assert.ok(connectors.includes('icon="mcp-plugins"'));
- assert.ok(screen.includes('onSkill={open("plugins")},onMcp={open("mcp-plugins")}'));
- assert.ok(screen.includes('"plugins","mcp-plugins"->"connectors"'));
+ assert.ok(!connectors.includes('icon="skills"'));
+ assert.ok(!connectors.includes('icon="mcp-plugins"'));
+ assert.ok(!/OfficialPluginsDialog|McpPluginsDialog|"mcp-plugins"/.test(screen));
  assert.ok(read(p+"CameraVisionDialog.kt").includes("CameraUltimateMode.VIDEO"));
  assert.ok(screen.includes('onWebSearch={open("web-search-info")}'));
  assert.ok(sheet.includes('WebSearchInfoDialog'));
@@ -354,7 +343,6 @@ test("owner-scoped list icons use distinct tintable vectors without losing conne
   assert.match(brand,/artwork != null && navigationInk/);
   assert.match(brand,/directAsset = true, navigationInk = true/);
   assert.match(read(p+"feature/chat/PersonalProviderContent.kt"),/navigationInk=tab=="BYOK"/);
-  assert.match(read(p+"feature/chat/OfficialOrganizationMark.kt"),/AksaraIcon\(it,modifier,directAsset=true,navigationInk=true\)/);
   assert.match(read(p+"feature/chat/McpAdaptiveContent.kt"),/AksaraIcon\(artwork, modifier, directAsset = true, navigationInk = true\)/);
   assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AksaraIcon\("askesis",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
   for(const id of ["calendar","docs","sheets","slides","chat","tasks","notion"]){

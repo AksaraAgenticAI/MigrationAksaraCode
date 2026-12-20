@@ -39,13 +39,11 @@ test("Cortex installer preserves ordered bilingual copy, consent and compact lay
  assert.ok(appearance.includes('"awaiting consent"->"Menunggu persetujuan"'));
  for(const s of ["CortexOrbit(","Initialization Status","Native Execution · Developer Environment","Developer package dan agent","Linux berkongsi sandbox"])assert.ok(!c.includes(s),s);
 });
-test("Main Chat has manual skill selection and composer placeholder",()=>{
+test("Main Chat has no Skill selection and keeps the composer placeholder",()=>{
  const c=read("main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
  assert.ok(c.includes("Ask Aksara Anything"));
  assert.ok(c.includes("AttachmentsPopover(onDismiss="));
- assert.ok(c.includes("OfficialSkillLibrary.context(activePlugins)"));
- assert.ok(c.includes("pluginContext=guide"));
- assert.ok(c.includes("fun clearPlugins()"));
+ for(const retired of ["OfficialSkillLibrary","pluginContext","clearPlugins","activePlugins"])assert.ok(!c.includes(retired),retired);
 });
 
 test("Search and Thinking are stripped of redundant decoration without changing modes",()=>{
@@ -59,14 +57,10 @@ test("Search and Thinking are stripped of redundant decoration without changing 
  assert.match(thinking,/aksaraMotionColor\(AksaraSemanticColour\.status\(thinkingModeLabel\(id\)\)\)/);
  assert.ok(!thinking.includes("Slider("));
 });
-test("Plugin search uses shared Search UI law and settings share compact modal spacing",()=>{
- const plugin=read("main/java/my/aksara/nativeapp/feature/chat/OfficialPluginsDialog.kt");
- assert.ok(plugin.includes('AksaraGlobalSearchField('));
+test("Shared Search UI law and settings share compact modal spacing",()=>{
  const globalSearch=read("main/java/my/aksara/nativeapp/core/design/AksaraGlobalSearchField.kt");
  assert.match(globalSearch,/AksaraIcon\("search", Modifier.size\(18\.dp\)/);
  assert.match(globalSearch,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
- assert.ok(plugin.includes('contentDescription=uiLabel("Search skills","Cari kemahiran")'));
- assert.ok(!plugin.includes('AksaraText("Search skills"'));
  const design=read("main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
  assert.ok(design.includes("modalContentGap = 6.dp"));
  assert.ok(design.includes("settingsClusterVertical = 4.dp"));
@@ -107,18 +101,6 @@ test("Cortex has no header selector and no tab semantics",()=>{
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
  assert.ok(s.includes("drawStopIndicator={}"));
 });
-test("All nine source marks are built in and catalogue rows contain no decorative chevrons",()=>{
- const dir="main/java/my/aksara/nativeapp/feature/chat/";
- const library=read(dir+"OfficialSkillLibrary.kt");
- const marks=read(dir+"OfficialOrganizationMark.kt");
- const dialog=read(dir+"OfficialPluginsDialog.kt");
- const brands=["Anthropic","OpenAI","Nous Research","Google","Microsoft","Hugging Face","Vercel","Cloudflare","Netlify"];
- for(const name of brands){
-   assert.ok(library.includes('"'+name+'"'),name);
-   assert.ok(marks.includes('"'+name+'" to "'),name);
- }
- assert.ok(dialog.includes("OfficialOrganizationMark(name,Modifier.size(ProviderListIconSize))"));
- assert.ok(dialog.includes("OfficialOrganizationMark(skill.organization,Modifier.size(21.dp))"));
- for(const glyph of ['">"','"›"','"»"','"‹"','"1/1"']) assert.ok(!dialog.includes(glyph),glyph);
+test("Brand notices remain bundled after the Chat skill catalogue retirement",()=>{
  for(const file of ["README.txt","LOBEHUB-LICENSE.txt","SIMPLE-ICONS-LICENSE.txt","SIMPLE-ICONS-DISCLAIMER.txt"])assert.ok(read("main/assets/brand-notices/"+file).length>100,file);
 });

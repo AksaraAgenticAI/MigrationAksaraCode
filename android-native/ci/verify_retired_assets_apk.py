@@ -1,4 +1,4 @@
-"""Fail closed on retired Voice renderer and obsolete companion assets."""
+"""Fail closed on retired Voice renderer, obsolete companion assets and retired media applications."""
 import hashlib
 import json
 import pathlib
@@ -19,6 +19,15 @@ def inspect(apk):
             raise ValueError("Retired voice renderer packaged: " + ", ".join(retired))
         if not dex:
             raise ValueError("APK has no DEX entries; invalid verification target")
+        # Music Player and Video Editor were retired; their classes and artwork must not ship.
+        media = [b"Lmy/aksara/nativeapp/feature/chat/videoeditor/",
+                 b"Lmy/aksara/nativeapp/feature/chat/AksaraMediaSessionService;",
+                 b"Lmy/aksara/nativeapp/feature/chat/AksaraOpenMusic;",
+                 b"Lmy/aksara/nativeapp/feature/chat/AksaraStreamingCatalog;"]
+        retired_media = [name for name in dex if any(token in archive.read(name) for token in media)]
+        retired_media += [name for name in names if pathlib.PurePosixPath(name).name.startswith("humanistic_music_player")]
+        if retired_media:
+            raise ValueError("Retired media application packaged: " + ", ".join(retired_media))
         if any(name.startswith("assets/sara/") or pathlib.PurePosixPath(name).name.startswith("sara_") for name in names):
             raise ValueError("Retired companion resources in APK")
     with apk.open("rb") as stream:

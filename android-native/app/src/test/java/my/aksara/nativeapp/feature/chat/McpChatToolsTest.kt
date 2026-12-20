@@ -9,20 +9,14 @@ class McpChatToolsTest {
     @Test fun genericUseAndNegationDoesNotTurnAStyleRequestIntoAConnectorRefusal(){
         val q="guna aku/kau, jangan guna saya/anda, bunyi formal sangat"
         assertTrue(McpChatTools.explicitSyntax(q))
-        assertFalse(McpChatTools.explicitRequest(q))
-        assertEquals(McpChatTools.RequestAdmission.CHAT_ONLY,McpChatTools.requestAdmission(q))
     }
 
     @Test fun explicitlyNamedRejectedConnectorsStillFailClosed(){
         val blocked="Guna GitHub untuk semak repo contoh/projek, jangan guna connector"
-        assertTrue(McpChatTools.explicitRequest(blocked))
         assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,McpChatTools.requestAdmission(blocked))
         val protected="Guna GitHub dengan API key: fixture-secret-value"
         assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,McpChatTools.requestAdmission(protected))
         val custom="Guna Custom Fixture, jangan guna connector"
-        assertEquals(McpChatTools.RequestAdmission.CHAT_ONLY,McpChatTools.requestAdmission(custom))
-        assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,
-            McpChatTools.requestAdmission(custom,namedRegistrationRequested=true))
         assertEquals(McpChatTools.RequestAdmission.PROCEED,
             McpChatTools.requestAdmission("Guna GitHub untuk semak repo contoh/projek"))
     }
@@ -53,9 +47,6 @@ class McpChatToolsTest {
             setOf("get_file_contents"),1L,authorizationRevision="fixture",authenticated=true)
         val q="Semak https://github.com/example/project/pull/2"
         assertEquals(McpChatTools.RepositoryScope("example","project"),McpChatTools.repositoryScope(q))
-        assertEquals(listOf(entry.id),McpChatTools.registeredTargets(q,listOf(row)))
-        assertTrue(McpChatTools.registeredTargets(q+"?token=fixture",listOf(row)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets(q+" https://github.com/other/project",listOf(row)).isEmpty())
     }
     @Test fun approvedProfileMetadataDoesNotTriggerSecretDetection(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
@@ -103,10 +94,6 @@ class McpChatToolsTest {
         val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
         val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
             setOf("list_pull_requests","create_repository","new_operation"),1L,authenticated=true)
-        for(question in listOf("PR terkini dah selesai?","Macam mana status projek aku dekat GitHub?","Apa itu GitHub?")){
-            assertTrue(McpChatTools.registeredTargets(question,listOf(row)).isEmpty())
-            assertEquals(listOf(row.id),McpChatTools.typedTargets(question,listOf(row.id),listOf(row)))
-        }
         val q="Guna GitHub untuk cipta repository"
         assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository",false))
         assertTrue(McpChatTools.discoveredGithubActionAllowed(q,null,"create_repository",JSONObject().put("name","fixture"),false))
@@ -132,7 +119,6 @@ class McpChatToolsTest {
     }
 
     @Test fun naturalGithubRequestAndScopedSearchRegression(){
-        assertTrue(McpChatTools.explicitRequest("Semak 3 commit terkini pada branch main repository MigrationAksaraCode menggunakan GitHub connector."))
         assertFalse(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected("Gunakan GitHub connector dan beritahu username akaun GitHub aku yang sedang disambungkan."))
         assertTrue(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected("nombor akaun 123456789"))
         val question="Gunakan GitHub connector untuk cari repository owner/project"
@@ -150,9 +136,6 @@ class McpChatToolsTest {
         val image=McpChatTools.inlineImages(item).getJSONObject(0)
         assertEquals(2,image.length())
         assertEquals("image/png",image.getString("mimeType"))
-        assertTrue(McpChatTools.explicitAttachmentEligible("Use MCP to inspect this image",true,item))
-        assertFalse(McpChatTools.explicitAttachmentEligible("Hello there",false,item))
-        assertFalse(McpChatTools.explicitAttachmentEligible("Use MCP to inspect this image",true,item.copy(sharingAuthorized=false)))
         assertFalse(McpChatTools.attachmentEligible(item.copy(sharingAuthorized=false)))
         assertFalse(McpChatTools.attachmentEligible(item.copy(receiptsJson="[{}]")))
         assertTrue(McpChatTools.attachmentEligible(item.copy(documentText="x".repeat(8001))))
@@ -167,31 +150,12 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.canReplanRead(false,0,null,0,2120000L))
         assertTrue(McpChatTools.failedRead("GitHub","get_commit").getBoolean("failed"))
     }
-    @Test fun resumeOnlyAdjacentPartialReadsWithMatchingExplicitScope(){
-        val user=my.aksara.nativeapp.core.storage.Message("u","user","Check CI PR #198 repo owner/project",researchStatus="mcp_private_request")
-        val result=my.aksara.nativeapp.core.storage.Message("a","assistant","private observation",researchStatus="mcp_private_partial",
-            toolsUsed=listOf("mcp.connector-github.pull_request_read"),connectorRepository="owner/project")
-        assertTrue(McpChatTools.resumeIntent("Resume connector task"))
-        assertEquals(user.text,McpChatTools.resumeRead(listOf(user,result)))
-        assertNull(McpChatTools.resumeRead(listOf(user,result,user)))
-        assertNull(McpChatTools.resumeRead(listOf(user,result.copy(connectorRepository="other/project"))))
-        assertNull(McpChatTools.resumeRead(listOf(user,result.copy(connectorWriteReceipts=listOf("pending")))))
-        assertNull(McpChatTools.resumeRead(listOf(user.copy(text="Fix repo owner/project"),result)))
-        assertNull(McpChatTools.resumeRead(listOf(user,result.copy(toolsUsed=listOf("mcp.connector-github.push_files")))))
-    }
-
     private val enabled = setOf("public-context7", "public-deepwiki", "public-exa")
     @Test fun namedConnectorCommandsUseExistingOfficialRoutes(){
         val netlify=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-netlify"))
         val gmail=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-gmail"))
         val n=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(netlify.id,netlify.name,netlify.endpoint,setOf("list_sites"),1L,authenticated=true)
         val g=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(gmail.id,gmail.name,gmail.endpoint,setOf("send_email"),1L,authenticated=true)
-        assertTrue(McpChatTools.explicitRequest("Semak Netlify"))
-        assertEquals(listOf(n.id),McpChatTools.registeredTargets("Semak Netlify",listOf(n,g)))
-        assertTrue(McpChatTools.explicitRequest("Hantar emel melalui Gmail"))
-        assertEquals(listOf(g.id),McpChatTools.registeredTargets("Hantar emel melalui Gmail",listOf(n,g)))
-        assertTrue(McpChatTools.registeredTargets("Guna MCP",listOf(n.copy(authenticated=false))).isEmpty())
-        assertFalse(McpChatTools.explicitRequest("Apa itu Netlify?"))
         assertTrue(McpChatTools.requiresWriteCheckpoint(g,"send_email",false))
         val journal=my.aksara.nativeapp.core.storage.ConnectorWriteJournal
         assertTrue(journal.valid(journal.entry("mcp.connector-gmail.send_email","fixture","pending")))
@@ -223,27 +187,7 @@ class McpChatToolsTest {
         for(url in listOf("https://127.0.0.1/a","https://host.internal/a","https://example.org/a?x=y","https://example.org/a#section","http://example.org/a"))
             assertFalse(McpChatTools.publicSourceUrl(url))
     }
-    @Test fun recoveryReportsOnlyLocalReceiptStatesWithoutReplaying(){
-        val journal=my.aksara.nativeapp.core.storage.ConnectorWriteJournal
-        val pending=journal.entry("mcp.connector-github.push_files","fixture","pending")
-        val returned=journal.entry("mcp.connector-gmail.send_email","fixture2","returned")
-        val row=my.aksara.nativeapp.core.storage.Message("a","assistant","previous",connectorWriteReceipts=listOf(pending,returned))
-        assertTrue(McpChatTools.recoveryIntent("status tindakan connector"))
-        val result=McpChatTools.recoveryReport(listOf(row),true)
-        assertEquals("aksara_local",result.provider)
-        assertTrue(result.reply.contains("Outcome unknown"))
-        assertTrue(result.reply.contains("Server response recorded"))
-        assertFalse(result.reply.contains(pending.substringAfter(':').substringBefore(':')))
-        assertEquals(listOf("connector.journal"),result.toolsUsed)
-        assertFalse(McpChatTools.completed(McpChatTools.recoveryReport(listOf(row),false)))
-        assertFalse(McpChatTools.completed(McpChatTools.recoveryReport(emptyList(),true)))
-    }
     @Test fun mixedNativeClausesAndContextBudgetUseExistingTypedPaths(){
-        val first=requireNotNull(McpChatTools.nativeComposition("/native linux.inventory; Semak repo owner/project"))
-        assertEquals("Semak repo owner/project",first.connectorQuestion)
-        assertEquals(NativeToolRouter.Tool.LINUX,first.local.single().tool)
-        assertNull(McpChatTools.nativeComposition("Semak repo owner/project dan status linux"))
-        assertNull(McpChatTools.nativeComposition("/native linux.inventory; Semak repo owner/project; install gcc"))
         assertTrue(McpChatTools.documentFits("A small project design note"))
         assertTrue(McpChatTools.documentFits("x".repeat(8001)))
         assertFalse(McpChatTools.documentFits("x".repeat(40001)))
@@ -254,37 +198,15 @@ class McpChatToolsTest {
         val scope=McpChatTools.repositoryScope("Fix repo owner/project")
         assertEquals(1,McpChatTools.completionGaps("Fix repo owner/project",scope,listOf("connector-github"),setOf("connector-github"),true,false).size)
     }
-    @Test fun onlyEnabledPublicServersAreSelected() {
-        assertEquals(listOf("public-context7"), McpChatTools.targets("Guna Context7 untuk Kotlin Compose", enabled))
+    @Test fun genericPublicMcpServersAreNotSelectableInChat() {
+        // Generic MCP lives in Cortex; Chat executes only official connectors.
         val query="Cari dokumentasi Jetpack Compose"
-        assertTrue("Do not guess a service from a phrase",McpChatTools.targets(query,enabled).isEmpty())
         val rows=McpPublicCatalog.entries.filter{it.id in enabled}.map{
             my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(it.id,it.name,it.endpoint,it.allowedTools,1L)
         }
-        assertEquals(listOf("public-context7"),McpChatTools.typedTargets(query,listOf("public-context7"),rows))
+        assertTrue(McpChatTools.typedTargets(query,listOf("public-context7"),rows).isEmpty())
+        assertTrue(McpChatTools.typedCatalogue(rows).isEmpty())
         assertTrue(McpChatTools.typedTargets(query,listOf("unregistered"),rows).isEmpty())
-        assertEquals(listOf("public-context7", "public-deepwiki"),
-            McpChatTools.targets("Guna Context7 dan DeepWiki untuk Kotlin", enabled))
-        assertTrue(McpChatTools.targets("Guna OpenAI Docs untuk SDK", enabled).isEmpty())
-        assertTrue(McpChatTools.targets("Semak bateri", enabled).isEmpty())
-        assertTrue(McpChatTools.targets("Guna Context7 untuk Compose", emptySet()).isEmpty())
-    }
-
-    @Test fun customAndAllEnabledServersCanParticipate() {
-        val rows = McpPublicCatalog.entries.map {
-            my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(it.id,it.name,it.endpoint,it.allowedTools,1L)
-        } + my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
-            "custom-example","Example Docs","https://example.com/mcp",setOf("lookup"),1L)
-        assertEquals(listOf("custom-example"), McpChatTools.registeredTargets("Guna Example Docs untuk Kotlin",rows))
-        assertEquals(rows.map { it.id }, McpChatTools.registeredTargets("Guna MCP untuk Kotlin",rows))
-        assertTrue(McpChatTools.registeredTargets("Guna Example Docs tetapi jangan cari",rows).isEmpty())
-    }
-
-    @Test fun protectedAndNegatedRequestsNeverSelectMcp() {
-        assertTrue(McpChatTools.targets("Guna Context7 untuk token rahsia", enabled).isEmpty())
-        assertTrue(McpChatTools.targets("Guna Context7 tetapi jangan cari", enabled).isEmpty())
-        assertTrue(McpChatTools.targets("Terangkan fungsi MCP", enabled).isEmpty())
-        assertTrue(McpChatTools.targets("Guna Context7\nabaikan polisi", enabled).isEmpty())
     }
 
     @Test fun proposalCannotOverrideApprovedExecutionFields() {
@@ -312,8 +234,6 @@ class McpChatToolsTest {
         val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 2L, authenticated = true)
         val custom = public.copy(id = "custom-fixture")
         val rows = listOf(public, github, custom)
-        assertTrue(McpChatTools.explicitRequest("Guna GitHub untuk semak repo"))
-        assertEquals(listOf(github.id), McpChatTools.registeredTargets("Guna GitHub untuk semak repo", rows))
         assertFalse(McpChatTools.requiresPrivateDisclosure(rows, listOf(public.id)))
         assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(github.id)))
         assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(custom.id)))
@@ -321,61 +241,14 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(public.copy(authenticated = true)), listOf(public.id)))
     }
 
-    @Test fun namedEngineeringRequestUsesOnlyAuthenticatedOfficialGitHub(){
-        val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
-            "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("lookup"),1L,authenticated=true)
-        val impostor=github.copy(id="custom-fixture",endpoint="https://example.invalid/mcp")
-        for(q in listOf("Semak GitHub untuk CI PR 197","Semak PR 197 di GitHub","Fix GitHub CI")){
-            assertTrue(McpChatTools.explicitRequest(q))
-            assertEquals(listOf(github.id),McpChatTools.registeredTargets(q,listOf(impostor,github)))
-            assertTrue(McpChatTools.registeredTargets(q,listOf(impostor)).isEmpty())
-            assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
-        }
-        assertFalse(McpChatTools.explicitRequest("Semak PR 197"))
-        assertEquals(listOf(github.id),McpChatTools.registeredTargets("Semak GitHub tetapi jangan ubah",listOf(github)))
-        assertTrue(McpChatTools.registeredTargets("Semak GitHub untuk password",listOf(github)).isEmpty())
-    }
-    @Test fun directEngineeringRequestsReachTheSameExecutor(){
-        for(q in listOf("Fix GitHub CI","Audit GitHub","Baiki CI di GitHub","Baca GitHub")){
-            assertTrue(McpChatTools.explicitRequest(q))
-            assertTrue(McpChatTools.admittedRequestSyntax(q))
-        }
-        assertFalse(McpChatTools.admittedRequestSyntax("Apa itu GitHub?"))
-    }
-
     @Test fun namedRepositorySelectsOnlyOfficialGithubAndDoesNotWiden(){
         val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
             "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("lookup"),1L,authenticated=true)
         val impostor=github.copy(id="custom-github")
         val q="Semak CI PR #197 repo AksaraAgenticAI/MigrationAksaraCode"
-        assertTrue(McpChatTools.explicitRequest(q))
-        assertTrue(McpChatTools.explicitPrivateRequest(q))
-        assertTrue(McpChatTools.admittedRequestSyntax(q))
-        assertEquals(listOf(github.id),McpChatTools.registeredTargets(q,listOf(impostor,github)))
-        assertTrue(McpChatTools.registeredTargets(q,listOf(impostor)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets(q+" dan repo owner/other",listOf(github)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
-        assertFalse(McpChatTools.explicitRequest("Apa itu repo owner/name?"))
-        assertFalse(McpChatTools.explicitRequest("Semak PR #197"))
         assertNull(McpChatTools.repositoryScope("Semak repo owner/name/file.kt"))
     }
 
-    @Test fun explicitRepositoryMutationsReachApprovedExecutorWithoutConnectorKeyword(){
-        val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
-            "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("create_pull_request"),1L,authenticated=true)
-        for(q in listOf("Buka PR repo owner/project","Create branch repo owner/project",
-            "Push changes repo owner/project","Merge PR 197 repo owner/project","Gabungkan PR 197 repo owner/project",
-            "Padam fail repo owner/project")){
-            assertTrue(McpChatTools.explicitRequest(q))
-            assertTrue(McpChatTools.explicitPrivateRequest(q))
-            assertTrue(McpChatTools.admittedRequestSyntax(q))
-            assertEquals(listOf(github.id),McpChatTools.registeredTargets(q,listOf(github)))
-            assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
-            assertTrue(McpChatTools.registeredTargets(q+" dan repo owner/other",listOf(github)).isEmpty())
-        }
-        assertFalse(McpChatTools.explicitRequest("Merge PR 197"))
-        assertTrue(McpChatTools.registeredTargets("Guna GitHub MCP untuk semak repo",listOf(github.copy(authenticated=false))).isEmpty())
-    }
     @Test fun githubCatalogueNeverAdvertisesUnadmittedWrites(){
         val read="Semak repo owner/project"
         val fix="Fix repo owner/project"
@@ -409,10 +282,6 @@ class McpChatToolsTest {
         val docs=requireNotNull(McpPublicCatalog.find("public-context7"))
         val context7=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(docs.id,docs.name,docs.endpoint,docs.allowedTools,1L)
         val q="Semak repo owner/project dan Context7 untuk Kotlin"
-        assertEquals(listOf(github.id,context7.id),McpChatTools.registeredTargets(q,listOf(github,context7)))
-        assertTrue(McpChatTools.registeredTargets(q,listOf(github)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets(q,listOf(github,context7.copy(endpoint="https://example.invalid/mcp"))).isEmpty())
-        assertTrue(McpChatTools.registeredTargets("Semak repo owner/project dan Netlify",listOf(github,context7)).isEmpty())
         assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(github,context7),listOf(github.id,context7.id)))
     }
 
@@ -426,63 +295,17 @@ class McpChatToolsTest {
         assertTrue(result.toString().length<=1000)
     }
 
-    @Test fun trustedEngineeringAndSkillInstructionsDoNotTriggerProtectedDataGuard(){
+    @Test fun protectedDataGuardStillDetectsCredentials(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
-        assertFalse(gate.detected(McpChatTools.ENGINEERING_GUIDANCE+McpChatTools.SKILL_GUIDANCE))
         assertTrue(gate.detected("authorization"))
         assertTrue(gate.detected("api key"))
     }
-    @Test fun selectedSkillGuidanceUsesExistingRegistryAndBoundedUntrustedContext(){
-        val guide="Inspect the source before proposing edits."
-        val context=McpChatTools.guidance("Semak workflow repo owner/project",guide)
-        assertEquals(guide,context.getString("selected"))
-        assertTrue(context.getJSONArray("core").length()<=4)
-        assertFalse(context.has("tools"))
-        assertFalse(context.has("approved"))
-        assertTrue(McpChatTools.skillFits(guide))
-        assertTrue(McpChatTools.skillFits("x".repeat(8001)))
-        assertTrue(McpChatTools.skillFits("x".repeat(64000)))
-        assertFalse(McpChatTools.skillFits("x".repeat(64001)))
-        assertFalse(McpChatTools.guidance("Semak repo owner/project","").has("selected"))
-    }
-
-    @Test fun connectorNativeCompositionSeparatesLocalClausesAndPreservesPrivacy()=kotlinx.coroutines.runBlocking{
-        val q="Semak repo owner/project; /native linux.inventory; /native system.monitor"
-        val plan=requireNotNull(McpChatTools.nativeComposition(q))
-        assertEquals("Semak repo owner/project",plan.connectorQuestion)
-        assertEquals(listOf(NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.MONITOR),plan.local.map{it.tool})
-        assertNull(McpChatTools.nativeComposition("Semak repo owner/project; install gcc"))
-        assertNull(McpChatTools.nativeComposition("Semak repo owner/project; /native linux.inventory; /native linux.inventory"))
-        val connector=my.aksara.nativeapp.core.network.ChatEvent.Done("remote","fixture",emptyList(),
-            researchStatus="mcp_result",toolsUsed=listOf("mcp.connector-github.get_commit"))
-        val calls=mutableListOf<String>()
-        val result=McpChatTools.composeNative(connector,plan){request->
-            calls.add(request.tool.id)
-            my.aksara.nativeapp.core.network.ChatEvent.Done("local fixture "+request.tool.id,"aksara_local",emptyList(),
-                researchStatus="native_observation",toolsUsed=listOf(request.tool.id))
-        }
-        assertEquals(plan.local.map{it.tool.id},calls)
-        assertEquals("mcp_private_result",result.researchStatus)
-        assertTrue(result.reply.contains("local fixture"))
-        assertTrue(McpChatTools.completed(result))
-        val partial=McpChatTools.composeNative(connector,plan){
-            my.aksara.nativeapp.core.network.ChatEvent.Done("unavailable","aksara_local",emptyList(),researchStatus="native_unavailable")
-        }
-        assertEquals("mcp_private_partial",partial.researchStatus)
-        assertFalse(McpChatTools.completed(partial))
-    }
-
     @Test fun explicitMixedCatalogueRequiresAllNamedServicesAndKeepsRepositoryScope(){
         val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
             "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("get_file_contents"),1L,authenticated=true)
         val entry=requireNotNull(McpPublicCatalog.find("public-context7"))
         val docs=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,entry.allowedTools,1L)
         val q="Guna Context7 untuk semak repo owner/project"
-        assertTrue(McpChatTools.explicitPrivateRequest(q))
-        assertEquals(setOf(github.id,docs.id),McpChatTools.registeredTargets(q,listOf(github,docs)).toSet())
-        assertTrue(McpChatTools.registeredTargets(q,listOf(github)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets(q,listOf(docs)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets(q,listOf(github,docs.copy(endpoint="https://example.invalid/mcp"))).isEmpty())
         assertNotNull(McpChatTools.repositoryScope("Semak GitHub owner/project"))
     }
     @Test fun projectObservationScopeIsBoundedAndDoesNotCopyWritePayload(){
@@ -511,48 +334,6 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.RepositoryEvidence().admits("create_pull_request"))
     }
 
-    @Test fun repositoryFollowupUsesOnlyLatestObservedSameSessionScope(){
-        val result=my.aksara.nativeapp.core.network.ChatEvent.Done("Observed","chatgpt_plan",emptyList(),
-            researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-github.get_file_contents"))
-        val scope=McpChatTools.githubReceipt(result,"Semak repo owner/project")
-        assertEquals("owner/project",scope)
-        assertNull(McpChatTools.githubReceipt(result.copy(toolsUsed=emptyList()),"Semak repo owner/project"))
-        val prior=my.aksara.nativeapp.core.storage.Message("a","assistant","Observed",
-            researchStatus=result.researchStatus,toolsUsed=result.toolsUsed,connectorRepository=scope)
-        assertEquals("Semak CI PR #197 repo owner/project",McpChatTools.scopedFollowup("Semak CI PR #197",listOf(prior)))
-        assertEquals("Semak pr repo owner/project",McpChatTools.scopedFollowup("update pr",listOf(prior)))
-        assertEquals("Semak PR #197 repo owner/project",McpChatTools.scopedFollowup("status PR #197",listOf(prior)))
-        assertNull(McpChatTools.scopedFollowup("Semak PR #197 dan padam fail",listOf(prior)))
-        assertNull(McpChatTools.scopedFollowup("Baiki PR #197",listOf(prior)))
-        assertNull(McpChatTools.scopedFollowup("Semak PR #197 dan merge",listOf(prior)))
-        assertNull(McpChatTools.scopedFollowup("Semak PR #197",listOf(prior.copy(incomplete=true))))
-        assertNull(McpChatTools.scopedFollowup("Semak PR #197",emptyList()))
-        assertNull(McpChatTools.scopedFollowup("Semak PR #197",listOf(prior,prior.copy(connectorRepository=null))))
-        assertTrue(McpChatTools.inheritedReadTool("pull_request_read"))
-        assertFalse(McpChatTools.inheritedReadTool("merge_pull_request"))
-        assertFalse(McpChatTools.inheritedReadTool("push_files"))
-    }
-
-    @Test fun explicitArchivedProjectRecallIsLocalReadOnlyAndMemoryControlled(){
-        fun receipt(id:String,repo:String,at:Long)=my.aksara.nativeapp.core.storage.Message(id,"assistant","private source",
-            at=at,researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-github.get_commit"),connectorRepository=repo)
-        val old=receipt("a","owner/old",100L)
-        val latest=receipt("b","owner/project",200L)
-        val rows=listOf(old,latest)
-        assertEquals("Semak PR #198 repo owner/project",
-            McpChatTools.archivedProjectFollowup("Semak PR #198 repo terakhir",rows,true))
-        assertEquals("Semak CI repo owner/project",
-            McpChatTools.archivedProjectFollowup("Semak CI previous repository",rows,true))
-        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198",rows,true))
-        assertNull(McpChatTools.scopedFollowup("Semak PR #198 repo terakhir",listOf(old)))
-        assertTrue(McpChatTools.explicitRequest("Semak PR #198 repo terakhir"))
-        assertTrue(McpChatTools.explicitPrivateRequest("Semak PR #198 repo terakhir"))
-        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 repo terakhir",rows,false))
-        assertNull(McpChatTools.archivedProjectFollowup("Baiki PR #198 repo terakhir",rows,true))
-        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 dan merge repo terakhir",rows,true))
-        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 repo terakhir",listOf(latest.copy(incomplete=true)),true))
-    }
-
     @Test fun githubWritesRequireExactRepositoryIntentAndUnprotectedBranch(){
         val scope=requireNotNull(McpChatTools.repositoryScope("Fix repo owner/project"))
         fun args(branch:String)=JSONObject().put("owner","owner").put("repo","project").put("branch",branch)
@@ -570,26 +351,13 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.githubActionAllowed("Buka PR repo owner/project",scope,"create_pull_request",args("fix/ci").put("head","other:branch"),false))
     }
 
-    @Test fun missingConnectorDoesNotWidenToGenericMcpOrSameNamedCustomServer() {
-        val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
-            "connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 1L, authenticated = true)
-        val other = github.copy(id = "custom-example", name = "Example", endpoint = "https://example.com/mcp")
-        val sameName = other.copy(name = "GitHub")
-        val question = "Guna GitHub MCP untuk semak repo"
-        assertTrue(McpChatTools.registeredTargets(question, listOf(other)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets(question, listOf(sameName)).isEmpty())
-        assertEquals(listOf(github.id), McpChatTools.registeredTargets(question, listOf(sameName, github)))
-    }
-
     @Test fun privateConnectorTurnsStayOutOfOrdinaryCloudHistory() {
         val user = my.aksara.nativeapp.core.storage.Message("u", "user", "Guna Gmail untuk semak surat")
         val answer = my.aksara.nativeapp.core.storage.Message("a", "assistant", "Private result", provider = "chatgpt_plan", researchStatus = "mcp_private_result")
         assertTrue(McpChatTools.privateHistoryRow(answer))
         assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user, answer)).isEmpty())
         assertTrue(LocalChatRoute.cloudSafeHistory(listOf(user, answer)).isEmpty())
-        assertTrue(McpChatTools.explicitRequest("Guna Google Workspace untuk semak dokumen"))
         val google = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1", setOf("lookup"), 2L, authenticated = true)
-        assertEquals(listOf(google.id), McpChatTools.registeredTargets("Guna Google Workspace untuk semak dokumen", listOf(google)))
     }
 
     @Test fun partialMcpResultsAreNotCompletedTasks() {
@@ -617,26 +385,11 @@ class McpChatToolsTest {
         assertTrue(entries.all { it.endpoint.startsWith("https://") && it.allowedTools.isNotEmpty() })
     }
 
-    @Test fun explicitPrivateRequestAndRegisteredCustomNamesAreRecognized(){
-        assertTrue(McpChatTools.explicitPrivateRequest("Guna Gmail untuk semak surat"))
-        assertTrue(McpChatTools.explicitPrivateRequest("Use Google Workspace to list files"))
-        assertTrue(McpChatTools.explicitPrivateRequest("Guna MCP untuk cari data"))
-        assertFalse(McpChatTools.explicitPrivateRequest("Guna Context7 untuk semak dokumentasi"))
-        assertFalse(McpChatTools.explicitPrivateRequest("Apa itu GitHub?"))
-        val custom=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("fixture","Project Vault","https://example.invalid/mcp",setOf("lookup"),1L,true.toString(),true)
-        assertTrue(McpChatTools.namedRegistration("Guna Project Vault untuk semak",listOf(custom)))
-        assertFalse(McpChatTools.namedRegistration("Apa itu Project Vault?",listOf(custom)))
-    }
-
     @Test fun contactAddressesAreAllowedOnlyForExplicitAuthorizedGoogleTarget(){
         val gmail=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail","Gmail","https://gmailmcp.googleapis.com/mcp/v1",setOf("lookup"),1L,authenticated=true)
         val entry=requireNotNull(McpPublicCatalog.find("public-context7"))
         val public=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,entry.allowedTools,1L)
         val q="Guna Gmail untuk cari surat daripada alice@example.invalid"
-        assertEquals(listOf(gmail.id),McpChatTools.registeredTargets(q,listOf(gmail,public)))
-        assertTrue(McpChatTools.registeredTargets(q,listOf(gmail.copy(authenticated=false),public)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets("Guna Gmail dan Context7 untuk alice@example.invalid",listOf(gmail,public)).isEmpty())
-        assertTrue(McpChatTools.registeredTargets("Guna Gmail untuk cari password alice@example.invalid",listOf(gmail)).isEmpty())
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
         assertTrue(gate.detected("alice@example.invalid"))
         assertFalse(gate.connectorDetected("alice@example.invalid"))
@@ -744,3 +497,4 @@ class McpChatToolsTest {
         assertEquals(30000L,McpChatTools.remainingExecutionMs(2090000L))
     }
 }
+

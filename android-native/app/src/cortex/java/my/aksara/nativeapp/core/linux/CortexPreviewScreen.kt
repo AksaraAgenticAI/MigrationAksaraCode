@@ -403,19 +403,34 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
      * the shell's working directory is inside it, otherwise Ubuntu Home). Returns false when the line is shell input.
      */
     internal fun routeComposer(line:String):Boolean{
-        if(selectedSlot!=CortexSlot.MAIN||ssh.selected!=null||status!="Ready"||session?.isRunning!=true)return false
+        composerNotice=null
+        val terminal=session?.takeIf{selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&it.isRunning}?:return false
         val root=org.cortex.terminal.runtime.Environment.getCortexRoot(getApplication()).canonicalFile
-        val state=CortexComposerRoute.readState(root)
+        val report=CortexComposerRoute.readState(root)
+        if(report?.idle==true)lastIdleShell=report
+        val alive={pid:Int->java.io.File("/proc/$pid").exists()}
+        val proc=java.io.File("/proc")
+        val owns=CortexComposerRoute.shellOwnsTerminal(proc,terminal.pid,CortexComposerRoute.liveShellPid(report,lastIdleShell,terminal.pid,alive))
+        val state=CortexComposerRoute.effectiveState(report,lastIdleShell,owns,alive)
         if(CortexComposerRoute.route(line,state,true){CortexComposerRoute.onGuestPath(root,it)}!=CortexComposerRoute.Target.TASK)return false
+        // From here the line is not something the shell can start: it never falls through to Bash.
         val local=state?.cwd?.let{cwd->ssh.profiles.firstOrNull{!it.remote&&CortexComposerRoute.within(cwd,CortexComposerRoute.localPath(it.label))}}
-        if(local!=null&&!ssh.taskLocked){
+        if(status=="Ready"&&local!=null&&!ssh.taskLocked){
             ssh.select(local)
             automaticEngineering=true
             ssh.review(selectedSlot,line,true,::sshReady)
             return true
         }
-        return submitTask(line)
+        if(status=="Ready"&&submitTask(line))return true
+        composerNotice=if(lastTaskSlot?.let{nativeAgents.isBusy(it)||nativeAgents.queueRunning(it)}==true||nativeAgents.activeSlots().isNotEmpty())
+            ComposerHold.TASK_RUNNING else ComposerHold.AGENT_NOT_READY
+        return false
     }
+    /** Why the last composer line was kept instead of running; cleared on the next routed line. */
+    internal enum class ComposerHold { TASK_RUNNING, AGENT_NOT_READY }
+    internal var composerNotice by mutableStateOf<ComposerHold?>(null)
+    
+    private var lastIdleShell:CortexComposerRoute.ShellState?=null
     private fun automaticRoute(prompt:String):CortexSlot?{
         val origin=selectedSlot.takeIf{it!=CortexSlot.MAIN}?:lastTaskSlot?:CortexSlot.OPENCODE
         if(status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(origin)||rawActive(origin)||nativeAgents.activeSlots().isNotEmpty()||
@@ -955,6 +970,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
             }
         }
+        if(!sshAuthentication&&!projectTerminalVisible)vm.composerNotice?.let{hold->
+            Text(when(hold){
+                CortexPreviewViewModel.ComposerHold.TASK_RUNNING->uiLabel("A task is still running. Your instruction was kept, not sent to the shell; send it when the task finishes.","Tugasan masih berjalan. Arahan anda disimpan, tidak dihantar ke shell; hantar selepas tugasan selesai.")
+                CortexPreviewViewModel.ComposerHold.AGENT_NOT_READY->uiLabel("The engineering agent is not ready. Your instruction was kept, not sent to the shell.","Agen kejuruteraan belum sedia. Arahan anda disimpan, tidak dihantar ke shell.")
+            },color=uiAccent(),fontSize=11.sp)
+        }
         if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Cortex HUB.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Cortex HUB."),color=uiAccent(),fontSize=11.sp)
         else if(!projectTerminalVisible) CortexCommandBar(
             value=input,
@@ -963,9 +984,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             syntaxHighlight=project==null&&mainSelected,
             adaptive=project!=null||nativeSelected,
             suggestion=if(project==null&&mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",
-            onValueChange={setInput(it)},
+            onValueChange={vm.composerNotice=null;setInput(it)},
             onPaste={clipboardItems=vm.clipboard().map { item -> item.filter { it == '\n' || it == '\t' || !Character.isISOControl(it) } }.filter(String::isNotBlank);dialog="Smart Clipboard"},
-            onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput("")}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.dismissTaskView();vm.submit(value)}},
+            onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput("")}else if(project==null&&mainSelected&&vm.composerNotice!=null){}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.dismissTaskView();vm.submit(value)}},
             onInterrupt={if(project!=null)vm.ssh.cancel() else vm.interrupt()},
             canInterrupt=if(project!=null)vm.ssh.running else if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true||vm.lastTaskSlot?.let{vm.nativeAgents.isBusy(it)}==true
         )

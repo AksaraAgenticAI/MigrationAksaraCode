@@ -20,3 +20,18 @@ class AssetGuardTest(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         inspect(apk)
+
+    def test_retired_media_applications(self):
+        with tempfile.TemporaryDirectory() as root:
+            apk = Path(root) / "app.apk"
+            for payload, name in [(b"Lmy/aksara/nativeapp/feature/chat/videoeditor/VideoEditorStore;", "classes.dex"),
+                                  (b"Lmy/aksara/nativeapp/feature/chat/AksaraMediaSessionService;", "classes3.dex"),
+                                  (b"webp", "res/drawable-nodpi/humanistic_music_player.webp")]:
+                with zipfile.ZipFile(apk, "w") as out:
+                    out.writestr("classes.dex", b"fixture") if name != "classes.dex" else None
+                    out.writestr(name, payload)
+                with self.assertRaises(ValueError):
+                    inspect(apk)
+            with zipfile.ZipFile(apk, "w") as out:
+                out.writestr("classes.dex", b"Lmy/aksara/nativeapp/feature/studio/VideoStudio;")
+            self.assertEqual([], inspect(apk)["retired_renderer_entries"])

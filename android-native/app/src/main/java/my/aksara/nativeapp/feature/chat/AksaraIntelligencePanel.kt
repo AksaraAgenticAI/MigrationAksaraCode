@@ -11,12 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.core.network.NativeSkillRegistryV9
 
 internal object IntelligenceCatalogue{
     data class Entry(val title:String,val subtitle:String,val icon:String)
     val entries=listOf(
-        Entry("Skill Intelligence","150 playbook · aktiviti sebenar","grid"),
         Entry("Cognitive Engine","Strategi dan profil respons","brain"),
         Entry("Memory Architecture","Ingatan, retrieval dan pemilihan konteks","book"),
         Entry("Continuous Learning","Draf, revisi dan kemahiran","research"),
@@ -52,9 +50,6 @@ internal object IntelligenceCatalogue{
     AksaraDialogHeader(page,onBack={page=""},closeModal=false)
     AksaraText(IntelligenceCatalogue.entries.first{it.title==page}.subtitle,size=11f,color=AksaraColors.foregroundInk)
     when(page){
-        "Skill Intelligence"->{
-            AksaraSkillContent(state)
-        }
         "Cognitive Engine"->{
             val trace=state.nativeTrace
             if(trace==null)IntelligenceNote("Belum ada permintaan Native dalam sesi ini.")
@@ -177,21 +172,3 @@ internal object IntelligenceCatalogue{
     }
 }
 
-@Composable internal fun AksaraSkillContent(state:ChatState){
-            val registry=NativeSkillRegistryV9.catalogue
-            val bus by NativeRuntimeBus.state.collectAsState()
-            val selected=state.nativeTrace?.coreSkills.orEmpty()
-            IntelligenceFact("Skill berdaftar",registry.size.toString()+" · 100 asli + 40 NVIDIA + 10 Hermes")
-            IntelligenceFact("Domain",registry.map{it.domain}.distinct().size.toString())
-            IntelligenceFact("Dipilih Android · permintaan terakhir",registry.filter{it.id in selected}.joinToString{it.title}.ifBlank{"Belum ada pemilihan cloud"})
-            IntelligenceFact("Diterima Gateway · permintaan terakhir",state.nativeTrace?.acceptedCoreSkills?.let{ids->registry.filter{it.id in ids}.joinToString{it.title}.ifBlank{"Tiada"}}?:"Belum dilaporkan")
-            IntelligenceFact("Outcome request",state.nativeTrace?.outcome?:"Belum dilaporkan")
-            val metrics=if(state.memoryEnabled)bus.metrics.filterKeys{it.startsWith("skill.v9.")}else emptyMap()
-            IntelligenceFact("Skill pernah dipilih",metrics.size.toString()+" / "+registry.size)
-            registry.groupBy{it.domain}.forEach{(domain,skills)->
-                val observed=skills.count{metrics.containsKey("skill.v9."+it.id)}
-                IntelligenceFact(domain,observed.toString()+" / "+skills.size+" pernah dipilih · "+skills.joinToString{it.title})
-            }
-            if(state.memoryEnabled)AksaraLearningLaboratory(state)
-            else IntelligenceNote("Memori OFF: pembelajaran dihormati.")
-}

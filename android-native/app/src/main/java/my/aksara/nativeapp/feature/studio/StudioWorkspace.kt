@@ -69,14 +69,14 @@ private data class StudioPreview(
 private fun newStudioSeed(): Long = SecureRandom().nextInt(Int.MAX_VALUE).toLong()
 
 @Composable
-private fun StudioSectionHeader(title: String, note: String = "") {
+internal fun StudioSectionHeader(title: String, note: String = "") {
     AksaraText(title, size=14f, weight=650, family=AksaraTypography.heading)
     if(note.isNotBlank()) AksaraText(note, size=11f, color=AksaraColors.muted)
     Spacer(Modifier.height(8.dp))
 }
 
 @Composable
-private fun StudioInput(value: String, onValueChange: (String) -> Unit, hint: String, height: androidx.compose.ui.unit.Dp) {
+internal fun StudioInput(value: String, onValueChange: (String) -> Unit, hint: String, height: androidx.compose.ui.unit.Dp) {
     AksaraGlassSurface(Modifier.fillMaxWidth().height(height), radius=17.dp, blur=7.dp,
         border=Color.Transparent,role=LiquidGlassRole.Row) {
         BasicTextField(value, onValueChange,
@@ -119,7 +119,7 @@ internal fun StudioViewer(bitmap: Bitmap, title:String?=null, onClose: () -> Uni
 }
 
 @Composable
-private fun StudioConfirm(title: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+internal fun StudioConfirm(title: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
     AksaraNativeGlassDialog(onDismissRequest=onCancel) {
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -210,7 +210,7 @@ fun StudioContent() {
     var message by remember{mutableStateOf("")}
     var job by remember{mutableStateOf<Job?>(null)}
     var busy by remember{mutableStateOf(false)}
-    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Studio",busy){job?.cancel()}
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Generate Image",busy){job?.cancel()}
     var enhanced by remember{mutableStateOf<String?>(null)}
     var enhanceJob by remember{mutableStateOf<Job?>(null)}
     var enhancing by remember{mutableStateOf(false)}
@@ -359,7 +359,7 @@ fun StudioContent() {
         }
         StudioPage.GALLERY.name,StudioPage.HISTORY.name->{
             val gallery=page==StudioPage.GALLERY.name
-            AksaraText(if(gallery)uiLabel("Studio Gallery","Galeri Studio") else uiLabel("Generation History","Sejarah penjanaan"),size=14f,weight=650,family=AksaraTypography.heading)
+            AksaraText(if(gallery)uiLabel("Image Gallery","Galeri Imej") else uiLabel("Generation History","Sejarah penjanaan"),size=14f,weight=650,family=AksaraTypography.heading)
             Spacer(Modifier.height(8.dp))
             AksaraGlobalSearchField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth(),contentDescription=if(gallery)uiLabel("Search Studio Gallery","Carian Galeri Studio") else uiLabel("Search Studio History","Carian Sejarah Studio"),maxLength=100)
             Spacer(Modifier.height(8.dp))

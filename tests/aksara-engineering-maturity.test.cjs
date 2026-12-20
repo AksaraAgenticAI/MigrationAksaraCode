@@ -34,14 +34,13 @@ test("V40 uses shared Inter for UI headers and preserves literary typography and
   const font=fs.readFileSync(path.join(root,"android-native/app/src/main/res/font/inter_variable.ttf"));
   assert.ok(font.length>100000);
   assert.match(read(main+"core/design/AksaraFluidity.kt"),/R\.font\.inter_variable/);
-  assert.match(read(main+"feature/chat/OfficialPluginsDialog.kt"),/AksaraDialogHeader\(/);
+  assert.match(read(main+"feature/chat/AksaraConnectorsDialog.kt"),/AksaraDialogHeader\(/);
   assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(read(main+"core/design/FluidityMarkdown.kt"),/if\(terminalOutput\)my\.aksara\.nativeapp\.R\.font\.jetbrains_mono_regular/);
 });
 test("Nous catalog retains provenance and uses distinct local Humanistic artwork",()=>{
   const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/nous_research_mark.png"));
   assert.equal(require("node:crypto").createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),"f915fdcfd2a290f7096871643f3638dbd8a8912c");
-  assert.match(read(main+"feature/chat/OfficialOrganizationMark.kt"),/"Nous Research" to "org-nous-research"/);
   assert.match(read(main+"core/design/HumanisticArtwork.kt"),/"org-nous-research" to R\.drawable\.humanistic_org_nous_research/);
 });
 test("Resource-aware inference admission and release preserve cancellation",()=>{
@@ -205,7 +204,7 @@ test("New Chat stays in Search while Session management is reached through Memor
   assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
   assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
   assert.match(p,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
-  assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
+  assert.match(c,/if\(attachmentLoading \|\| attachmentName!=null\) \{/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
   assert.match(c,/attachments.isNotEmpty\(\) \|\| attachmentLoading \|\| pendingRemoteSelection.isNotEmpty\(\)/);
@@ -231,7 +230,7 @@ test("one shared header and one parent route replace overlapping navigation chro
   assert.match(c,/fun dismissOverlay\(\)/);
   assert.match(c,/onBack=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraOverlay\(overlay!!, state, onClose=\{dismissOverlay\(\)\}/);
-  assert.match(c,/OfficialPluginsDialog\(onClose=\{dismissOverlay\(\)\}/);
+  assert.match(c,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
   assert.doesNotMatch(s,/val tabs=listOf/);
   assert.match(s,/advancedPage->advancedTitle\?:/);
   assert.match(a,/onTitle\(selected\?\.title\?:group\.takeIf/);

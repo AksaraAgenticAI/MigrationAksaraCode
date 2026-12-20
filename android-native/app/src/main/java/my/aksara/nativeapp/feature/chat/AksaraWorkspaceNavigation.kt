@@ -195,7 +195,14 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Navigation",guidance.ifBlank{if(english)"Guiding route" else "Mengikuti laluan"},progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)}))
     }
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()},startedAtElapsedMs=media.startedAtElapsedMs))
-    if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating Image"))
+    if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Generate Image","Generating Image"))
+    if(runtime.latest["video.generate"]?.status=="running"){
+        // Real provider or download progress only; indeterminate otherwise.
+        val percent=runtime.latest["video.generate.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
+        val phase=runtime.latest["video.generate.phase"]?.status
+        add(WorkspaceActivity("Generate Video",when(phase){"queued","submitting"->"Submitting Video";"downloading"->"Downloading Video";"validating"->"Validating Video";else->"Generating Video"},
+            progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},startedAtElapsedMs=runtime.latest["video.generate"]?.startedAtElapsedMs?.takeIf{it>0}))
+    }
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt"))
     when(runtime.latest["studio.speech"]?.status){
         "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio"))
@@ -209,8 +216,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             startedAtElapsedMs=runtime.latest["research.workspace"]?.startedAtElapsedMs?.takeIf{it>0}))
     }
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
-    // Long-lived playback is service-owned and remains visible across workspace navigation.
-    MediaPlaybackActivity.activity(runtime.latest[MediaPlaybackActivity.MODULE]?.status)?.let{add(it)}
     if(runtime.latest["mcp.configuration"]?.status=="running")add(WorkspaceActivity("MCP","Configuring MCP"))
     when(runtime.latest["connector.configuration"]?.status){
         "authorizing"->add(WorkspaceActivity("Connector",if(english)"Authorizing Connector" else "Membenarkan Connector"))

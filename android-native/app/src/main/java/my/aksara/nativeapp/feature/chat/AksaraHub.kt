@@ -19,16 +19,18 @@ private val tools=listOf(
     HubTool("Media Engine","FFmpeg","video","media"),
     HubTool(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Aksara Linux Cortex" else "Aksara Kali Linux",if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Native ELF Loader · Ubuntu ARM64" else "Rootless · on-demand","terminal","linux-observe"),
 )
-/** Hub is a launcher only; technical tools live in Settings. */
-internal data class HubDestination(val title:String,val description:String,val icon:String,val route:String)
+/** Hub is a launcher only; technical tools live in Settings. Order is owner-locked:
+ * Browser, Literature, Generate Image, Generate Video. Music Player and Video Editor are retired. */
+internal data class HubDestination(val title:String,val icon:String,val route:String)
 internal val AksaraHubDestinations=listOf(
-
-    HubDestination("Browser","Shared web browser","globe","browser"),
-    HubDestination("Literature","Prose, classics and philosophical literature","novel","literary-notice"),
-    HubDestination("Music Player","","audio","music-player"),
-    HubDestination("Video Editor","","video","video-editor"),
-    HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio")
+    HubDestination("Browser","globe","browser"),
+    HubDestination("Literature","novel","literary-notice"),
+    HubDestination("Generate Image","image","studio"),
+    HubDestination("Generate Video","generate-video","studio-video")
 )
+
+/** Routes of retired HUB applications; reaching one (stale deep link, old state) closes the overlay. */
+internal val RetiredMediaRoutes=setOf("music-player","video-editor")
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
 @Composable internal fun AksaraHub(onClose:()->Unit,onNavigate:(String)->Unit){
@@ -43,8 +45,6 @@ internal val AksaraHubDestinations=listOf(
                         val artwork=when(destination.route){
                             "browser"->"browser"
                             "literary-notice"->"sastera"
-                            "music-player"->"music-player"
-                            "video-editor"->"video-editor"
                             "studio"->"image-generation"
                             else->destination.icon
                         }

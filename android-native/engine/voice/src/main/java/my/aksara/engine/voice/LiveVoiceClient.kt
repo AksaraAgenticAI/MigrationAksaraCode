@@ -90,9 +90,6 @@ class LiveVoiceClient(
     private var lastServerEventAt = 0L
     private var thinkingSince = 0L
     private var completedTurn = false
-    private var languageDrift = false
-    private var incomingSuspect = false
-    private var foreignLanguageRequested = false
     private var resumptionHandle = ""
     // Reconnect context is ephemeral; completed transcript turns can be handed to the app.
     private val recentVoiceTurns = ArrayDeque<VoiceContextTurn>()
@@ -156,7 +153,6 @@ class LiveVoiceClient(
         recentVoiceTurns.clear()
         incomingTranscript = ""
         outgoingTranscript = ""
-        incomingSuspect = false
         mutable.value = mutable.value.copy(phase = "connecting", message = "Menyambung Gemini Live…", startedAt = null, ready = false,
             lastHeard = "", lastSpoken = "", transcriptWarning = "",
             microphoneDevice = "Belum disahkan", outputDevice = "Belum disahkan", routeWarning = "",
@@ -408,43 +404,15 @@ class LiveVoiceClient(
             val transcript = content.optJSONObject("inputTranscription")?.optString("text").orEmpty()
             if (transcript.isNotBlank() && !correctionPending) {
                 incomingTranscript = VoiceContextSync.mergeTranscript(incomingTranscript, transcript)
-                // Explicit requests in Malay may quote other languages. A single ASR guess
-                // mentioning "Spanish" must NOT unlock an entire foreign-language session.
-                if (VoiceRecoveryPolicy.explicitForeignLanguageRequest(incomingTranscript))
-                    foreignLanguageRequested = true
-                // Transcription is a hypothesis, not proof of what the microphone heard.
-                // Reject high-confidence script/language drift before synchronizing Chat.
-                if (!foreignLanguageRequested && VoiceRecoveryPolicy.suspectUnsupportedTranscript(incomingTranscript)) {
-                    incomingSuspect = true
-                    languageDrift = true
-                    invalidatePlayback()
-                    outputTrack?.pause(); outputTrack?.flush(); outputTrack?.play()
-                    mutable.value = mutable.value.copy(
-                        lastHeard = incomingTranscript.takeLast(160),
-                        transcriptWarning = "Transkripsi asing dikesan. Memulihkan Bahasa Melayu.",
-                        message = "Aku mungkin tersalah dengar. Ulang selepas sambungan dipulihkan.")
-                    // Do not let the model build an answer around corrupted ASR.
-                    resumptionHandle = ""
-                    recover(id, "Transkripsi tersasar. Sambung semula dalam Bahasa Melayu.", true)
-                    return
-                } else {
-                    mutable.value = mutable.value.copy(lastHeard = incomingTranscript.takeLast(160), transcriptWarning = "")
-                }
+                // Live transcription is the provider's hypothesis. It is shown and synced as-is;
+                // language choice and mis-hearing recovery belong to the provider instruction,
+                // never to a local keyword/regex language classifier that resets the session.
+                mutable.value = mutable.value.copy(lastHeard = incomingTranscript.takeLast(160), transcriptWarning = "")
             }
             val spoken = content.optJSONObject("outputTranscription")?.optString("text").orEmpty()
             if (spoken.isNotBlank()) {
                 outgoingTranscript = VoiceContextSync.mergeTranscript(outgoingTranscript, spoken)
                 mutable.value = mutable.value.copy(lastSpoken = outgoingTranscript.takeLast(160))
-            }
-            if (!foreignLanguageRequested && spoken.isNotBlank() &&
-                (suspectSpanish(outgoingTranscript) || VoiceRecoveryPolicy.suspectUnsupportedTranscript(outgoingTranscript))) {
-                languageDrift = true
-                mutable.value = mutable.value.copy(transcriptWarning = "Bahasa jawapan tersasar. Memulihkan Bahasa Melayu.")
-                invalidatePlayback()
-                runCatching { outputTrack?.pause();outputTrack?.flush();outputTrack?.play() }
-                resumptionHandle = ""
-                recover(id, "Bahasa jawapan tersasar. Menyambung semula dalam Bahasa Melayu.", true)
-                return
             }
             val turn = content.optJSONObject("modelTurn")
             if (turn != null) {
@@ -475,7 +443,7 @@ class LiveVoiceClient(
                 completedTurn = true
                 thinkingSince = 0L
                 synchronized(this@LiveVoiceClient) {
-                    val completed = VoiceContextSync.completedTurns(incomingTranscript, outgoingTranscript, languageDrift || incomingSuspect)
+                    val completed = VoiceContextSync.completedTurns(incomingTranscript, outgoingTranscript)
                     completed.forEach { recentVoiceTurns.addLast(it) }
                     while (recentVoiceTurns.size > 16) recentVoiceTurns.removeFirst()
                     incomingTranscript = ""
@@ -483,24 +451,11 @@ class LiveVoiceClient(
                     correctionPending = false
                     if (completed.isNotEmpty()) runCatching { onCompletedTurns(completed) }
                 }
-                if (languageDrift || incomingSuspect) {
-                    languageDrift = false
-                    incomingSuspect = false
-                    foreignLanguageRequested = false
-                    resumptionHandle = "" // Do not restore drifted language context.
-                    recover(id, "Bahasa respons tersasar; memulihkan Bahasa Melayu.", true)
-                } else {
-                    foreignLanguageRequested = false
-                    finishPlaybackIfReady(id)
-                }
+                finishPlaybackIfReady(id)
             }
         } catch (e: Exception) {
             if (active(id)) recover(id, "Paket Gemini Live tidak dapat diproses: " + (e.message ?: ""), true)
         }
-    }
-
-    private fun suspectSpanish(text: String): Boolean {
-        return VoiceRecoveryPolicy.suspectSpanish(text)
     }
 
     private fun invalidatePlayback() {
@@ -766,9 +721,6 @@ class LiveVoiceClient(
         runCatching { restoreRouting() }
         completedTurn = false
         thinkingSince = 0L
-        languageDrift = false
-        incomingSuspect = false
-        foreignLanguageRequested = false
         // Only completed turns belong in reconnect context. Never merge an
         // interrupted fragment with speech from the replacement socket.
         incomingTranscript = ""
@@ -930,8 +882,6 @@ class LiveVoiceClient(
         correctionPending=true
         incomingTranscript=corrected
         outgoingTranscript=""
-        incomingSuspect=false
-        languageDrift=false
         invalidatePlayback()
         runCatching { outputTrack?.pause();outputTrack?.flush();outputTrack?.play() }
         mutable.value=mutable.value.copy(
@@ -993,8 +943,6 @@ class LiveVoiceClient(
         supervisor.cancel()
         attempts = 0
         resumptionHandle = ""
-        languageDrift = false
-        foreignLanguageRequested = false
         recentVoiceTurns.clear()
         incomingTranscript = ""
         outgoingTranscript = ""

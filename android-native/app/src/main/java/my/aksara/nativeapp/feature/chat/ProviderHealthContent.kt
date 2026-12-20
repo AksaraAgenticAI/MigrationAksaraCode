@@ -178,7 +178,7 @@ internal fun capabilityLabel(id:String):String=when(id){
 }
 @Composable private fun providerHealthLabel(id:String,value:String):String {
     val status=uiStatusLabel(healthLabel(value))
-    return if(id=="ai_horde") status+uiLabel(" for Image Generation"," untuk penjanaan imej") else status
+    return if(id=="ai_horde") status+uiLabel(" for Generate Image"," untuk Jana Imej") else status
 }
 private fun healthLabel(value:String):String=when(value.lowercase()){
     "online","connected"->"Online"

@@ -103,10 +103,10 @@ test("V5 plan fields cannot start research or carry a public query",()=>{
 test("attachments and private context never become a public research request",()=>{
  const plan={purpose:"chat",task:"research",effort:"medium",providers:["gemini","groq"],equalProviderPool:true,contextFallback:true};
  const input={question:"sejarah Kotlin",equalProviderPool:true,contextFallback:true,nativePlan:plan,
-  history:[{role:"user",content:"private history"}],memoryNotes:"private memory",skillContext:"private guide",
+  history:[{role:"user",content:"private history"}],memoryNotes:"private memory",
   documentText:"private attachment",documentFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}],imageFallbackConsent:true};
  const r=G.validate(req(input));assert.equal(r.search,false);assert.equal(r.publicQuery,null);
- assert.equal(r.doc,"private attachment");assert.equal(r.skillContext,"private guide");
+ assert.equal(r.doc,"private attachment");
  assert.equal(G.publicResearchRequest({...r,search:true,webQuery:"sejarah Kotlin"}).privateContext,r.privateContext);
 });
 test("V5 observed routing and excerpt audit are not truth scores",()=>{
@@ -469,14 +469,12 @@ test("native long quota cooldown cannot disappear at the metrics TTL",()=>{
 });
 
 
-test("V9 validates 100 fixed playbooks without granting tools or private fallback",()=>{
- const S=require("../netlify/functions/aksara-native-skills-v9");
- assert.equal(S.rows.length,100);assert.equal(new Set(S.rows.map(x=>x.id)).size,100);
- assert.deepEqual(S.select(["s023","s023","untrusted","s042","s001","s002","s003"],"chat"),["s023","s042","s001","s002"]);
- assert.deepEqual(S.select(["s023"],"summary"),[]);
- const r=G.validate(req({question:"debug",memoryNotes:"owner note",nativePlan:{purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],coreSkills:["s023","EVIL-SYSTEM"],search:false}}));
- assert.deepEqual(r.coreSkills,["s023"]);assert.deepEqual(r.providers,["gemini"]);assert.equal(r.search,false);assert.match(G.systemFor(r),/reproduksi/);assert.doesNotMatch(G.systemFor(r),/EVIL-SYSTEM/);
+test("Chat Skill Plugins are retired: no playbook is selected and skillContext is refused",()=>{
+ const r=G.validate(req({question:"debug",memoryNotes:"owner note",nativePlan:{purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],coreSkills:["s023"],search:false}}));
+ assert.equal(r.coreSkills,undefined);assert.doesNotMatch(G.systemFor(r),/Panduan Skill Plugins/);
+ assert.throws(()=>G.validate(req({question:"debug",skillContext:"guide",nativePlan:{purpose:"chat",task:"technical",effort:"low",providers:["gemini"],search:false}})),/Skill Plugins telah dihentikan/);
 });
+
 
 test("Gemini pre-stream 503 retries once without switching credentials or bypassing Retry-After",async()=>{
  const old=process.env.GEMINI_API_KEY;
@@ -545,13 +543,13 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
   assert.deepEqual(r.providers,ids,question);
  }
 });
-test("modern grants compose across archive, skills, document and media without authorizing unrelated history",()=>{
+test("modern grants compose across archive, document and media without authorizing unrelated history",()=>{
  const ids=["gemini","groq","nararouter"];
  const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};
- const input={question:"rujuk sesi lama: Kotlin",nativePlan,equalProviderPool:true,contextFallback:false,episodicContext:"prior Kotlin design",skillContext:"selected guide",documentText:"selected document",documentFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}],imageFallbackConsent:true};
+ const input={question:"rujuk sesi lama: Kotlin",nativePlan,equalProviderPool:true,contextFallback:false,episodicContext:"prior Kotlin design",documentText:"selected document",documentFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}],imageFallbackConsent:true};
  const r=G.validate(req(input));
  assert.deepEqual(r.providers,ids);assert.equal(r.nativeMediaGrant,true);
- assert.equal(r.episode,input.episodicContext);assert.equal(r.doc,input.documentText);assert.equal(r.skillContext,input.skillContext);
+ assert.equal(r.episode,input.episodicContext);assert.equal(r.doc,input.documentText);
  assert.throws(()=>G.validate(req({...input,documentFallbackConsent:false})),/not authorized/i);
  assert.throws(()=>G.validate(req({...input,imageFallbackConsent:false})),/not authorized/i);
  assert.throws(()=>G.validate(req({...input,memoryNotes:"unapproved memory"})),/not authorized/i);
@@ -568,7 +566,6 @@ test("owner cross-review authorizes ordinary text only and honors sharing off",(
  const input={question:"Audit reka bentuk Kotlin",memoryNotes:"owner note",equalProviderPool:true,contextFallback:true,nativePlan};
  assert.equal(G.validate(req(input)).verify,true);
  assert.equal(G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[]})).verify,false);
- assert.equal(G.validate(req({...input,skillContext:"selected guide"})).verify,false);
  assert.equal(G.validate(req({...input,documentText:"selected document",documentFallbackConsent:true})).verify,false);
 });
 test("owner model inference distinguishes protected material from public-topic signals",()=>{
@@ -578,8 +575,8 @@ test("owner model inference distinguishes protected material from public-topic s
  const ordinary=G.validate(req(input));assert.deepEqual(ordinary.providers,ids);assert.equal(ordinary.search,false);
  assert.deepEqual(G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[]})).providers,ids);
  assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
- const mixed=G.validate(req({...input,skillContext:"selected guide",documentText:"notes about bank operations",documentFallbackConsent:true}));
- assert.deepEqual(mixed.providers,ids);assert.equal(mixed.skillContext,"selected guide");
+ const mixed=G.validate(req({...input,documentText:"notes about bank operations",documentFallbackConsent:true}));
+ assert.deepEqual(mixed.providers,ids);
  const cooperative={question:"Extract fact: Aku minat kesihatan mental",nativeSynthesis:true,memoryProposalPool:true,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:ids,format:"json",memoryProposalPool:true}};
  assert.deepEqual(G.validate(req(cooperative)).providers,ids);
  assert.throws(()=>G.validate(req({...cooperative,memoryNotes:"unrelated ledger"})),/cooperative memory proposal/i);
@@ -589,17 +586,12 @@ test("owner model inference distinguishes protected material from public-topic s
  assert.deepEqual(synthesis.providers,["groq"]);
  assert.throws(()=>G.validate(req({question:"Extract fact: Aku minat kesihatan mental",nativeSynthesis:true,memoryProposalProvider:"groq",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:ids,format:"json"}})),/isolated memory proposal/i);
 });
-test("scoped Adaptive skills, archives and owner maintenance do not inherit legacy vendor preference",()=>{
+test("scoped Adaptive archives and owner maintenance do not inherit legacy vendor preference",()=>{
  const ids=["gemini","groq","nararouter"];
  const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};
  const input={question:"Terangkan Kotlin",memoryNotes:"owner note",equalProviderPool:true,contextFallback:true,nativePlan};
- const skill=G.validate(req({...input,skillContext:"selected guide"}));
- assert.deepEqual(skill.providers,ids);assert.equal(skill.skillContext,"selected guide");assert.equal(skill.search,false);
  const archive=G.validate(req({...input,question:"rujuk sesi lama: Kotlin",episodicContext:"previous Kotlin design"}));
  assert.deepEqual(archive.providers,ids);assert.equal(archive.episode,"previous Kotlin design");assert.equal(archive.search,false);
- assert.throws(()=>G.validate(req({...input,contextFallback:false,skillContext:"selected guide"})),/not authorized/i);
- const onlySkill=G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[],skillContext:"selected guide"}));
- assert.deepEqual(onlySkill.providers,ids);assert.equal(onlySkill.notes,"");
  const media=G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}],imageFallbackConsent:true}));
  assert.deepEqual(media.providers,nativePlan.providers);assert.equal(media.nativeMediaGrant,true);
  assert.throws(()=>G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}]})),/not authorized/i);
@@ -1014,15 +1006,7 @@ test("keyless and keyed free provider health use their own verification reasons 
  assert.equal(limited.status,"offline");assert.equal(limited.reason,"probe_rate_limit");assert.equal(limited.http,429);assert.equal(limited.retryAfterSeconds,60);
 });
 
-test("manual Skill Plugins cannot grant tools or sharing by themselves; explicit legacy sharing uses the negotiated pool",()=>{
- const plan={purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],contextFallback:true,safeContextFallback:true,coreSkills:["s001","s022","s073"],skills:["document","debug"],search:true};
- const r=G.validate(req({question:"code review",skillContext:"SELECTED-ONLY",nativePlan:plan,contextFallback:true}));
- assert.equal(r.doc,"");assert.equal(r.skillContext,"SELECTED-ONLY");assert.equal(r.privateContext,true);assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.coreSkills,["s001"]);assert.equal(r.search,false);
- const noGrant=G.validate(req({question:"code review",skillContext:"SELECTED-ONLY",nativePlan:plan,contextFallback:false}));assert.deepEqual(noGrant.providers,["gemini"]);assert.equal(noGrant.contextFallback,false);assert.equal(noGrant.search,false);
- const ctx=G.contextFor(r,{});assert.equal(ctx.docProfile.characters,0);assert.match(ctx.question,/BEGIN_UNTRUSTED_SELECTED_SKILLS/);assert.doesNotMatch(G.systemFor(r),/SELECTED-ONLY/);
- const document=G.validate(req({documentText:"document data",skillContext:"guide",nativePlan:plan}));assert.equal(document.doc,"document data");assert.deepEqual(document.coreSkills,["s001","s073"]);
- assert.throws(()=>G.validate(req({skillContext:"x".repeat(64001)})));
-});
+
 
 test("native provider registry and gateway use one observed routing state",()=>{
  const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
@@ -1090,7 +1074,6 @@ test("optional diagnostic failure preserves a completed response and independent
  const allowed=G.validate(req({...base,documentFallbackConsent:true}));
  assert.equal(allowed.documentFallback,true);assert.deepEqual(allowed.providers,["gemini","groq"]);
  assert.equal(G.validate(req({documentText:"private key",documentFallbackConsent:true})).documentFallback,false);
- assert.equal(G.validate(req({...base,documentFallbackConsent:true,skillContext:"selected guide"})).documentFallback,false);
  });
  test("image sharing consent admits allowed vision routes without mandatory prefix",()=>{
  const media=[{mimeType:"image/png",data:"AAAA"}];
@@ -1231,11 +1214,12 @@ test("native adapter preserves complete admitted document and data boundaries",(
 test("native envelope covers the bounded composition rather than an invented model window",()=>{
  const {providerQuestion,NATIVE_QUESTION_MAX}=require("../netlify/functions/lib/aksara-transport");
  const question="x".repeat(32000);
- const r=G.validate(req({question,history:[],memoryNotes:"n".repeat(8000),summary:"s".repeat(4000),documentText:"d".repeat(40000),skillContext:"k".repeat(64000),thoughtLedger:[{idea:"i".repeat(170)}]}));
+ const r=G.validate(req({question,history:[],memoryNotes:"n".repeat(8000),summary:"s".repeat(4000),documentText:"d".repeat(40000),thoughtLedger:[{idea:"i".repeat(170)}]}));
  const composed=G.contextFor(r,{}).question;
  assert.ok(composed.length<=NATIVE_QUESTION_MAX);
  assert.equal(providerQuestion(composed),composed);
- assert.match(composed,/\[END_UNTRUSTED_SELECTED_SKILLS\]/);
+ assert.doesNotMatch(composed,/SELECTED_SKILLS/);
+ assert.match(composed,/\[END_UNTRUSTED_DOCUMENT\]/);
 });
 
 
@@ -1256,7 +1240,6 @@ test("a do-not-browse request is understood by the model, not vetoed by wording;
  assert.equal(off.webSearchEnabled,false);
  const raw=req({question:"https://example.org/",nativePlan:plan});
  const r=G.validate(raw);
- assert.equal(Intent.publicWebAllowed({...r,skillContext:"PRIVATE"},r.q,raw),false);
 });
 
 test("Nara exact-model evidence remains independent of provider-level last reply and expires",()=>{
@@ -2146,43 +2129,10 @@ test("research execution skips chat-only routes and rejects text without receipt
 });
 
 
-test("selected Skill does not veto modern isolated public research or authorize unrelated actions",()=>{
- const I=require("../netlify/functions/aksara-native-intent");
- const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true};
- const input={question:"Cuba semak semula topik itu",nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,skillContext:"PRIVATE_GUIDE",memoryNotes:"PRIVATE_MEMORY",history:[{role:"user",content:"Kotlin releases"}],nativePlan:plan};
- const raw=req(input),r=G.validate(raw);
- assert.equal(r.semanticWeb,true);assert.equal(r.search,false);
- assert.equal(I.intentScope(r),"public-web");assert.equal(I.publicWebAllowed(r,r.q,raw),true);
- const proposed={action:"web.search",prompt:"Kotlin releases"};
- assert.deepEqual(I.scopedDecision(I.intentScope(r),proposed),proposed);
- assert.deepEqual(I.scopedDecision(I.intentScope(r),{action:"studio.generate",prompt:"A cat"}),{action:"chat",prompt:""});
- assert.equal(I.publicWebAllowed({...r,semanticWeb:false},r.q,raw),false);
- assert.equal(I.publicWebAllowed({...r,contextFallback:false},r.q,raw),false);
- assert.equal(I.publicWebAllowed({...r,doc:"private document"},r.q,raw),false);
- const isolated=G.publicResearchRequest({...r,search:true,webQuery:proposed.prompt});
- assert.deepEqual(isolated,{q:"Kotlin releases",webQuery:"Kotlin releases",search:true,url:null,crawl:false,privateContext:true});
- assert.equal(JSON.stringify(isolated).includes("PRIVATE_"),false);
-});
 
 
-test("selected Skill public intent classifier receives only authorized user turns, never guide or memory",async()=>{
- const Router=require("../netlify/functions/aksara-native-provider-router");
- const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
- const old={configured:Router.configured,complete:Router.complete,order:Runtime.order};
- const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true};
- const raw=req({question:"Cuba semak lagi",nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,skillContext:"PRIVATE_GUIDE",memoryNotes:"PRIVATE_MEMORY",history:[{role:"user",content:"Kotlin releases"},{role:"assistant",content:"PRIVATE_ASSISTANT"}],nativePlan:plan});
- try{
-  Router.configured=()=>[{id:"groq"}];Runtime.order=ids=>ids;
-  let calls=0;
-  Router.complete=async args=>{calls++;assert.deepEqual(args.history,[]);assert.deepEqual(args.only,["groq"]);assert.equal(args.question.includes("PRIVATE_"),false);assert.deepEqual(JSON.parse(args.question).priorUserMessages,["Kotlin releases"]);return {reply:JSON.stringify({action:"web.search",prompt:"Kotlin releases"}),provider:"groq",model:"fixture"};};
-  await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
-   const r=G.validate(raw);const decision=await G.resolveIntent(r,null,new AbortController().signal,Date.now()+9000);
-   assert.equal(decision.action,"web.search");assert.equal(decision.prompt,"Kotlin releases");assert.equal(calls,1);
-   assert.equal(await G.resolveIntent({...r,contextFallback:false},null,undefined,Date.now()+9000),null);assert.equal(calls,1);
-   return {statusCode:200,body:"{}"};
-  });
- }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;}
-});
+
+
 
 
 test("Adaptive routing continuity retains numeric evidence only within the same opted-in credential partition",async()=>{

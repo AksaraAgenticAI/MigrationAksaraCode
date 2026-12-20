@@ -1,6 +1,6 @@
 {
-  "archiveSha256": "e8344fd2f61ab339e55d18b163887d9390a34813c1c968fe3ea63eea904c20b4",
-  "source": "Aksara Humanistic Assets v2; 253 authored WebP derivatives; 92 colored ink artworks preserving original opacity and silhouettes; 44 unchanged detail-preserving ink masks",
+  "archiveSha256": "544d5626fece474872c14db763a360a6bb6c6fb8d4515bd955718f08e2cd70e8",
+  "source": "Aksara Humanistic Assets v2; 252 authored WebP derivatives; 92 colored ink artworks preserving original opacity and silhouettes; 44 unchanged detail-preserving ink masks",
   "assets": {
     "add": {
       "resource": "humanistic_add",
@@ -301,11 +301,6 @@
       "resource": "humanistic_memory",
       "category": "illustrated",
       "sha256": "f86dce3927f2d756c14460d5054eb8a1673c995028c82c5a66ac00a78efc54e7"
-    },
-    "music-player": {
-      "resource": "humanistic_music_player",
-      "category": "illustrated",
-      "sha256": "fcafbaaeaf76a2afa98f6fb4cfb2e53df246e3485fa5e31c905092afb269b79d"
     },
     "photos": {
       "resource": "humanistic_photos",

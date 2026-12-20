@@ -391,20 +391,15 @@ async function choose({question,order,deadline,signal,infer,now=Date.now}){
 }
 // No wording veto: an explicit "do not browse" is understood by the model (see SYSTEM) and the owner's
 // Web Search switch is the authoritative boundary at each execution point.
-// Selected Skill content is an inference scope, not a public search payload.
-// Modern requests may resolve a standalone public action from the user turn
-// without giving the intent classifier or search tool the selected guide.
 function intentScope(r){
  if(r.purpose!=="chat"||r.episode||r.doc||r.media.length||r.files.length)return "none";
- if(!r.skillContext)return "ordinary";
- return r.semanticWeb===true&&r.contextFallback===true?"public-web":"none";
+ return "ordinary";
 }
 function publicWebAllowed(r,q,raw){
  return intentScope(r)!=="none"&&!raw.nativeSynthesis&&(!r.privateContext||r.contextFallback===true)&&typeof q==="string";
 }
 function scopedDecision(scope,decision){
  if(!decision||scope==="ordinary")return decision;
- if(scope==="public-web"&&["web.search","web.read","web.crawl","live.weather","live.prayer","chat"].includes(decision.action))return decision;
  return {action:"chat",prompt:""};
 }
 module.exports={MAX_CALLS,parseUnifiedCalls,proposal,LIVE_GROUNDING,stripControl,safeConnectors,safeAssets,SYSTEM,ACTIONS,NATIVE_HANDOFF_ACTIONS,DEVICE_LOCATION_ACTIONS,TASK_MODES,MEDIA_KINDS,scopeHandoff,applyHandoffScope,eligible,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,createTextProposal,choose};

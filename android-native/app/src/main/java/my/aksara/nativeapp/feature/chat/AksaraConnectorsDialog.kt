@@ -32,7 +32,7 @@ import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 
 /** Hub and Attachments share this surface and the existing encrypted MCP registry. */
 @Composable
-internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:()->Unit) {
+internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     val context = LocalContext.current
     val service = remember(context) { McpIntegrationService.get(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -161,10 +161,6 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
-                    }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraButton(uiLabel("Skill","Kemahiran"),onSkill,Modifier.weight(1f),icon="skills",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
-                        AksaraButton("MCP",onMcp,Modifier.weight(1f),icon="mcp-plugins",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
                     }
                     AksaraButton("Google Workspace", { workspaceOpen = true; tools = emptyList(); chosen = emptySet() },
                             Modifier.fillMaxWidth(), icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy, navigationInk = true)

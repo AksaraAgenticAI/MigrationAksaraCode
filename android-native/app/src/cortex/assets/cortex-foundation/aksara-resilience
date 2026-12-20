@@ -1,13 +1,42 @@
 #!/bin/bash
 # Cortex resilience helpers. No provider calls, package mutation or secret logs.
+# Executable-specific version invocation. FFmpeg-family tools reject the GNU
+# --version flag (exit 8, "Unrecognized option"), so a generic probe falsely
+# reported an installed, working FFmpeg as degraded.
+cortex_version_args() {
+  case "${1##*/}" in
+    ffmpeg|ffprobe|ffplay) printf '%s\n' -version ;;
+    *) printf '%s\n' --version ;;
+  esac
+}
+# Bounded probe that classifies the actual failure instead of hiding it.
+# Sets CORTEX_PROBE_REASON and returns the probe status:
+#   0 ok, 127 missing, 126 permission, 124 timeout, otherwise nonzero execution.
 cortex_probe() {
-  local binary="$1" limit="${2:-15}" path
-  path=$(command -v "$binary") || return 127
+  local binary="$1" limit="${2:-15}" path flag output rc
+  CORTEX_PROBE_REASON=ok
+  path=$(command -v -- "$binary" 2>/dev/null) || { CORTEX_PROBE_REASON='binary missing'; return 127; }
+  flag=$(cortex_version_args "$binary")
   if [ "$binary" = hermes ]; then
-    HERMES_DISABLE_LAZY_INSTALLS=1 timeout --kill-after=3s "$limit" "$path" --version >/dev/null 2>&1
+    output=$(HERMES_DISABLE_LAZY_INSTALLS=1 timeout --kill-after=3s "$limit" "$path" "$flag" 2>&1 >/dev/null)
   else
-    timeout --kill-after=3s "$limit" "$path" --version >/dev/null 2>&1
+    output=$(timeout --kill-after=3s "$limit" "$path" "$flag" 2>&1 >/dev/null)
   fi
+  rc=$?
+  [ "$rc" -eq 0 ] && return 0
+  case "$output" in
+    *'error while loading shared libraries'*) CORTEX_PROBE_REASON='missing shared library' ;;
+    *'Exec format error'*|*'cannot execute binary file'*|*'bad ELF interpreter'*|*'required file not found'*) CORTEX_PROBE_REASON='loader failure' ;;
+    *'Permission denied'*|*'Operation not permitted'*) CORTEX_PROBE_REASON='permission failure' ;;
+    *'Unrecognized option'*|*'unrecognized option'*|*'invalid option'*|*'unknown option'*) CORTEX_PROBE_REASON='invalid invocation' ;;
+    *) case "$rc" in
+         124|137) CORTEX_PROBE_REASON='timeout' ;;
+         126) CORTEX_PROBE_REASON='permission failure' ;;
+         127) CORTEX_PROBE_REASON='loader failure' ;;
+         *) CORTEX_PROBE_REASON="non-zero exit $rc" ;;
+       esac ;;
+  esac
+  return "$rc"
 }
 cortex_space_guard() {
   local dir="$1" minimum_kib="$2" free
@@ -75,13 +104,13 @@ cortex_download_verified() {
 
 # A bounded dependency inventory: required execution probes and actual dpkg versions.
 cortex_dependency_report() {
-  local row capability command package installed rc=0
+  local capability command package installed rc=0
   while IFS='|' read -r capability command package; do
     installed=$(dpkg-query -W -f='${db:Status-Abbrev} ${Version}' "$package" 2>/dev/null || :)
     if cortex_probe "$command" 10; then
       printf '[PASS] %s -> %s -> %s (%s)\n' "$capability" "$command" "$package" "${installed:-external}"
     else
-      printf '[MISSING/DEGRADED] %s -> %s -> %s (%s)\n' "$capability" "$command" "$package" "${installed:-not registered}"
+      printf '[MISSING/DEGRADED] %s -> %s -> %s (%s): %s\n' "$capability" "$command" "$package" "${installed:-not registered}" "$CORTEX_PROBE_REASON"
       rc=1
     fi
   done <<'DEPENDENCIES'
