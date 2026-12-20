@@ -152,12 +152,11 @@ const checks=[
     ]
   ],
   [
-    "Cortex engine selector and runtime navigation",
+    "Cortex Hub view rows and runtime navigation",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
-      "onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,",
-      "ViewRow(uiLabel(\"Tasks\",\"Tugasan\"),\"terminal\",automatic||selectedSlot!=CortexSlot.MAIN,runtimeReady,onAutomatic)",
-      "aksaraBouncyClick(onClick={expanded=false;onClick()})",
+      "if(vm.status==\"Ready\")AksaraSettingsRow(uiLabel(\"Tasks\",\"Tugasan\"),\"terminal\",{vm.selectAutomaticEngineering();dialog=\"\"}",
+      "AksaraSettingsRow(\"Terminal\",\"terminal\",{vm.selectSlot(CortexSlot.MAIN);dialog=\"\"}",
       "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
   ],

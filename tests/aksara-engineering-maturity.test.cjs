@@ -97,15 +97,12 @@ test("Header lens is scoped and Code content shares the assistant message bubble
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
-test("Cortex engine selector shares floating glass press feedback and a neutral active tint",()=>{
+test("Cortex header carries no engine selector; Tasks, Terminal and environment live in the Hub; press feedback stays shared",()=>{
   const s=read(cortex), m=read(main+"core/design/AksaraMotion.kt");
-  const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
-  assert.match(selector,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
-  assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
-  assert.match(selector,/role=LiquidGlassRole\.Floating,[\s\S]*?border=Color\.Transparent/);
-  assert.doesNotMatch(selector,/refractionScale=\.35f/);
-  assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
-  assert.doesNotMatch(selector,/Role\.Tab|drawLine\(|border=outline|gold/);
+  assert.doesNotMatch(s,/CortexEngineSelector|CortexEngineLogo|CortexCompactMetrics/);
+  assert.match(s,/AksaraSettingsRow\(uiLabel\("Tasks","Tugasan"\),"terminal"/);
+  assert.match(s,/AksaraSettingsRow\("Terminal","terminal"/);
+  assert.match(s,/AksaraSettingsRow\(uiLabel\("Execution Environment","Persekitaran Pelaksanaan"\),"server"/);
   assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
   assert.match(m,/pressLayer\.clickable\([\s\S]*?interactionSource=interaction/);
   assert.match(m,/hapticFeedback&&selected!=true/);
@@ -280,7 +277,6 @@ test("appearance separates icon color from accent and preserves semantic status"
 
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
-  assert.match(c,/if\(automatic\|\|selectedSlot!=CortexSlot\.MAIN\) uiLabel\("Tasks","Tugasan"\) else "Terminal",\s*color=uiTextColor\(pale\)/);
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
   assert.ok(c.includes('AksaraSettingsRow("Storage","storage"'));
   const artwork=read(main+"core/design/HumanisticArtwork.kt");
@@ -416,9 +412,8 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(voice,/onClose=endSession/);
  assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
  assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking","paused"\),endSession\)/);
- assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
- assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)/);
- assert.match(screen,/App CPU excludes Linux child processes/);
+ assert.match(screen,/CortexMonitor\([^\n]*rememberCortexMetrics\(vm\.readySince\)\)/);
+ assert.doesNotMatch(screen,/CortexCompactMetrics|val runtimeMetrics=/);
 });
 
 test("Phase IV shares provider overview, contextual Listen and simplified display-only Cortex facts",()=>{

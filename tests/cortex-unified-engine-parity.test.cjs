@@ -17,12 +17,13 @@ test("every capability cited as existing is still implemented by a file in the t
   }
 });
 
-test("the primary Cortex selector exposes Tasks and Terminal, not engine brands",()=>{
+test("the Cortex Hub exposes Tasks and Terminal, not engine brands, and the header has no selector",()=>{
   const screen=fs.readFileSync(path.join(root,kotlin+"CortexPreviewScreen.kt"),"utf8");
-  const selector=screen.slice(screen.indexOf("private fun CortexEngineSelector("),screen.indexOf("private fun CortexAgentSlotPreview("));
-  assert.match(selector,/ViewRow\(uiLabel\("Tasks","Tugasan"\)/);
-  assert.match(selector,/ViewRow\("Terminal"/);
-  assert.doesNotMatch(selector,/OpenCode|Hermes|CortexSlot\.entries/);
+  assert.doesNotMatch(screen,/CortexEngineSelector/);
+  const hub=screen.slice(screen.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),screen.indexOf('"SSH" -> if(vm.status!="Ready")'));
+  assert.match(hub,/AksaraSettingsRow\(uiLabel\("Tasks","Tugasan"\)/);
+  assert.match(hub,/AksaraSettingsRow\("Terminal"/);
+  assert.doesNotMatch(hub,/OpenCode|Hermes|CortexSlot\.entries/);
 });
 
 test("engineering routing is structural: no regex or keyword gate",()=>{

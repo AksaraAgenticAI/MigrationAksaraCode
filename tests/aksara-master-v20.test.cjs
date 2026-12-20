@@ -5,11 +5,12 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-test("Cortex header is static and Runtime entry remains",()=>{
+test("Cortex header is static; System Monitor entry remains in Settings",()=>{
  const c=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  assert.ok(!c.includes('Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=27.dp'));
  assert.ok(c.includes('AksaraWorkspaceSwitch(true,Modifier.weight(1f))'));
- assert.ok(c.includes('dialog="Runtime"')||c.includes('dialog = "Runtime"'));
+ assert.ok(c.includes('dialog="Settings:Runtime"'));
+ assert.ok(!c.includes('CortexCompactMetrics'));
 });
 test("Cortex installer preserves ordered bilingual copy, consent and compact layout",()=>{
  const screen=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
@@ -89,26 +90,18 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
  assert.ok(!s.includes("jangan hantar data sensitif"));
  assert.ok(s.includes("if(message.isNotBlank())"));
 });
-test("Cortex engine selector uses floating glass and no tab semantics",()=>{
+test("Cortex has no header selector and no tab semantics",()=>{
  const s=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
- const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
- assert.ok(selector.includes("aksaraBouncyClick(onClick={expanded=true})"));
- assert.ok(selector.includes("DropdownMenu("));
- assert.ok(selector.includes("LiquidGlassRole.Floating"));
- assert.ok(selector.includes("AksaraUnifiedGlass.primary.copy(alpha=.15f)"));
- assert.ok(!selector.includes("Role.Tab"));
+ assert.ok(!s.includes("CortexEngineSelector"));
+ assert.ok(!s.includes("Role.Tab"));
  assert.ok(!s.includes("SessionChip"));
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
  assert.ok(motion.includes("pressLayer.clickable("));
  const registry=read("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
  assert.ok(registry.includes('"ubuntu" to R.drawable.humanistic_ubuntu'));
- assert.ok(s.includes('CortexSlot.MAIN -> "ubuntu"'));
- assert.ok(s.includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,navigationInk=true)'));
- assert.ok(selector.includes('ViewRow("Terminal"'));
+ assert.ok(s.includes('AksaraSettingsRow("Terminal","terminal"'));
  assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
- assert.ok(s.includes('CortexSlot.OPENCODE -> "opencode"'));
  assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));
- assert.ok(s.includes('CortexSlot.HERMES -> "hermes-agent"'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));

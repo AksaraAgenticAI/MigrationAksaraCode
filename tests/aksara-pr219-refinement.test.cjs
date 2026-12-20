@@ -33,8 +33,7 @@ test("privacy keeps controls and expandable disclosures",()=>{
 });
 test("Cortex gates unavailable local agents and uses existing consent owner",()=>{
  assert.ok(cortex.includes('slot!=CortexSlot.MAIN&&status!="Ready"'));
- assert.ok(cortex.includes('ViewRow(uiLabel("Tasks","Tugasan"),"terminal",automatic||selectedSlot!=CortexSlot.MAIN,runtimeReady,onAutomatic)'));
- assert.ok(cortex.includes('Modifier.semantics{disabled()}'));
+ assert.ok(cortex.includes('if(vm.status=="Ready")AksaraSettingsRow(uiLabel("Tasks","Tugasan"),"terminal"'));
  assert.ok(cortex.includes('onAgree={vm.submit("agree")}'));
  assert.ok(cortex.includes('status=="Setup" && (text.trim().equals("setuju", true)||text.trim().equals("agree", true))'));
  assert.ok(cortex.includes('"Setup"->uiLabel("Install Ubuntu"'));

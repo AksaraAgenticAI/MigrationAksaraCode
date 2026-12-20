@@ -25,18 +25,16 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
 });
 
-test('Cortex engine selector presents one Cortex with Tasks and Terminal views without tab semantics',()=>{
+test('Cortex presents Tasks and Terminal views from the Hub, with no header selector or tab semantics',()=>{
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
- assert.match(s,/private fun CortexEngineSelector\(/);
- assert.match(s,/DropdownMenu\(\s*expanded=expanded/);
- assert.match(s,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
- assert.match(s,/ViewRow\("Terminal"/);
+ assert.doesNotMatch(s,/CortexEngineSelector|CortexEngineLogo/);
+ assert.match(s,/AksaraSettingsRow\("Terminal","terminal"/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)|Role\.Tab/);
 });
-test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
- assert.match(s,/CortexCompactMetrics\(runtimeMetrics\)/);
- assert.match(s,/App CPU excludes Linux child processes/);
+test('Cortex header carries no resource indicators; System Monitor keeps the full telemetry',()=>{
+ assert.doesNotMatch(s,/CortexCompactMetrics|val runtimeMetrics=/);
+ assert.doesNotMatch(s,/"APP \$cpu"|"RAM \$ram"|"DISK \$disk"/);
  assert.match(s,/System Monitor/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
@@ -158,7 +156,7 @@ test('Tutorial Library replaces the command catalogue with searchable step-by-st
  assert.match(s,/private fun CortexTutorialLibrary\(/);
  assert.match(s,/private val cortexTutorials=listOf/);
  assert.match(s,/CortexTutorial\("Git & GitHub","Connect GitHub","Beginner → Advanced"/);
- const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private fun CortexCompactMetrics('));
+ const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
  assert.match(library,/CortexSearchField\(query/);
  assert.match(library,/LazyColumn/);
  assert.match(library,/items\(tutorial\.steps\)/);
@@ -195,15 +193,8 @@ test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizin
  assert.match(command,/if\(adaptive\)[\s\S]*heightIn\(min=48\.dp,max=164\.dp\)/);
  assert.match(command,/return[\s\S]*height\(48\.dp\)/);
 });
-test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
- const logo=s.slice(s.indexOf('private fun CortexEngineLogo('),s.indexOf('private fun CortexEngineSelector('));
- const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
- assert.match(logo,/CortexSlot\.MAIN -> "ubuntu"/);
- assert.match(logo,/AksaraIcon\(artwork,modifier,AksaraUnifiedGlass\.primary,navigationInk=true\)/);
- assert.match(selector,/else "Terminal"/);
- assert.doesNotMatch(selector,/OpenCode|Hermes/);
- assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
- assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
+test('Cortex header drops the selector; remaining chrome keeps its geometry',()=>{
+       assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
  assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
  assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
@@ -227,7 +218,7 @@ test('First journey prompts stand alone without glass or shadow',()=>{
  assert.ok(prompts.includes('"Beyond the Code"->open("beyond-the-code")'));
  assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
 });
-test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{
+test('Cortex top bar matches Main Chat geometry and the session header stays minimal',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  const mainTop=main.split('testTagCompat("topbar")')[1].split('WorkspaceIslandSlot(false,state,onStop)')[0];
  const cortexTop=s.split('WorkspaceHeaderIcon("menu","Dashboard"')[1].split('WorkspaceIslandSlot(true)')[0];
@@ -240,9 +231,9 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
  assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
  assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
- const sessionHeader=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp)'),s.indexOf('            if(project!=null&&!projectTerminalVisible){'));
- assert.ok(sessionHeader.indexOf('Spacer(Modifier.weight(1f))') >= 0 && sessionHeader.indexOf('Spacer(Modifier.weight(1f))') < sessionHeader.indexOf('CortexCompactMetrics(runtimeMetrics)'));
- assert.match(sessionHeader,/CortexCompactMetrics\(runtimeMetrics\)/);
+ assert.doesNotMatch(s,/CortexCompactMetrics/);
+ assert.doesNotMatch(s,/Row\(Modifier\.fillMaxWidth\(\)\.padding\(horizontal=3\.dp,vertical=3\.dp\),verticalAlignment=Alignment\.CenterVertically,horizontalArrangement=Arrangement\.spacedBy\(6\.dp\)\) \{\s*Cortex/);
+ assert.match(s,/if\(\(project==null && !mainSelected && vm\.raw\(selectedSlot\)\) \|\| hasProjectTerminal\)/);
 });
 test('New Cortex UI uses Humanistic icon identities and customizable text tokens without gold accents',()=>{
  assert.match(s,/AksaraSettingsRow\("GitHub","github"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
@@ -262,7 +253,7 @@ test('New Cortex UI uses Humanistic icon identities and customizable text tokens
 });
 
 test('Tutorial Library uses searchable scrollable cards and copyable code steps',()=>{
- const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private fun CortexCompactMetrics('));
+ const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
  const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
  assert.match(search,/AksaraGlobalSearchField\(/);
  assert.match(library,/CortexSearchField\(query/);
@@ -286,24 +277,18 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 });
 
 
-test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
+test('Hub rows replace the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,\s+environmentLabel=/);
- assert.match(s,/else "Terminal"/);
+ assert.match(s,/vm\.selectAutomaticEngineering\(\);dialog=""/);
+ assert.match(s,/AksaraSettingsRow\("Terminal","terminal"/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
-test('Floating engine dropdown uses local Humanistic artwork, neutral active material and Customize text color',()=>{
- const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
- assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
- assert.match(selector,/role=LiquidGlassRole\.Floating/);
- assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
- assert.match(selector,/uiTextColor\(pale\)/);
+test('Hub rows use local Humanistic artwork, neutral material and Customize text colour',()=>{
  const registry=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt","utf8");
  assert.match(registry,/"ubuntu" to R\.drawable\.humanistic_ubuntu/);
  assert.match(registry,/"opencode" to R\.drawable\.humanistic_opencode/);
  assert.match(registry,/"hermes-agent" to R\.drawable\.humanistic_hermes_agent/);
  assert.match(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
- assert.doesNotMatch(selector,/Text\([^\n]*(status|purpose|description)|uiAccent\(\)|gold|check|chevron|arrow|✓/i);
- assert.doesNotMatch(selector,/SessionChip|Role\.Tab/);
+ assert.doesNotMatch(s,/SessionChip|Role\.Tab/);
 });
