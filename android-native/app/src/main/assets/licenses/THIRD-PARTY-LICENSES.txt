@@ -2,7 +2,7 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 256
+Resolved components: 250
 Distinct embedded license texts: 8
 Upstream terms references without embedded text: 19
 
@@ -145,7 +145,6 @@ USED BY:
 - material-ripple-android 1.8.3 | pkg:maven/androidx.compose.material/material-ripple-android@1.8.3?type=aar
 - material3 1.3.2 | pkg:maven/androidx.compose.material3/material3@1.3.2?type=pom
 - material3-android 1.3.2 | pkg:maven/androidx.compose.material3/material3-android@1.3.2?type=aar
-- media 1.7.0 | pkg:maven/androidx.media/media@1.7.0?type=aar
 - media3-common 1.11.1 | pkg:maven/androidx.media3/media3-common@1.11.1?type=aar
 - media3-container 1.11.1 | pkg:maven/androidx.media3/media3-container@1.11.1?type=aar
 - media3-database 1.11.1 | pkg:maven/androidx.media3/media3-database@1.11.1?type=aar
@@ -154,20 +153,15 @@ USED BY:
 - media3-effect 1.0.0-alpha04 | pkg:maven/androidx.camera.media3/media3-effect@1.0.0-alpha04?type=aar
 - media3-effect 1.11.1 | pkg:maven/androidx.media3/media3-effect@1.11.1?type=aar
 - media3-exoplayer 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer@1.11.1?type=aar
-- media3-exoplayer-dash 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer-dash@1.11.1?type=aar
-- media3-exoplayer-hls 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer-hls@1.11.1?type=aar
 - media3-extractor 1.11.1 | pkg:maven/androidx.media3/media3-extractor@1.11.1?type=aar
 - media3-muxer 1.11.1 | pkg:maven/androidx.media3/media3-muxer@1.11.1?type=aar
-- media3-session 1.11.1 | pkg:maven/androidx.media3/media3-session@1.11.1?type=aar
 - media3-transformer 1.11.1 | pkg:maven/androidx.media3/media3-transformer@1.11.1?type=aar
-- media3-ui 1.11.1 | pkg:maven/androidx.media3/media3-ui@1.11.1?type=aar
 - metrics-performance 1.0.0 | pkg:maven/androidx.metrics/metrics-performance@1.0.0?type=aar
 - okhttp 4.12.0 | pkg:maven/com.squareup.okhttp3/okhttp@4.12.0?type=jar
 - okio 3.6.0 | pkg:maven/com.squareup.okio/okio@3.6.0?type=pom
 - okio-jvm 3.6.0 | pkg:maven/com.squareup.okio/okio-jvm@3.6.0?type=jar
 - opencv 4.12.0 | pkg:maven/org.opencv/opencv@4.12.0?type=aar
 - profileinstaller 1.4.1 | pkg:maven/androidx.profileinstaller/profileinstaller@1.4.1?type=aar
-- recyclerview 1.3.0 | pkg:maven/androidx.recyclerview/recyclerview@1.3.0?type=aar
 - resourceinspection-annotation 1.0.1 | pkg:maven/androidx.resourceinspection/resourceinspection-annotation@1.0.1?type=jar
 - room-common 2.6.1 | pkg:maven/androidx.room/room-common@2.6.1?type=jar
 - room-ktx 2.6.1 | pkg:maven/androidx.room/room-ktx@2.6.1?type=aar
