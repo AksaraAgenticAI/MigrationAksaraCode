@@ -159,16 +159,9 @@ const val WelcomeText = "Good to see you, curious mind."
         onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
     }
     val activityEnglish=uiLabel("en","ms")=="en"
-    val saraActivityMode=AksaraThemeState.experience==AksaraExperience.SARA
-    val liveActivity=remember(activityEnglish,saraActivityMode,state.busy,state.responsePhase,state.executionTools,state.saraTurn,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null,saraExperience=saraActivityMode) + buildList {
+    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,state.executionTools,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
-        if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments",
-            identity=if(saraActivityMode)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,
-            saraStatusId=if(saraActivityMode)when(uploadStatus){
-                "Processing PDF locally"->"sara.di.document.read"
-                "Extracting document text"->"sara.di.document.extract"
-                else->null
-            }else null))
+        if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
         if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
     }}
@@ -254,7 +247,6 @@ const val WelcomeText = "Good to see you, curious mind."
                 val fresh=mutableListOf<Attachment>()
                 var committed=false
                 var parsingDocument=false
-                val admittedSara=saraActivityMode
                 try {
                     require(uris.size<=4 && attachments.size+uris.size<=4) {
                         "Maksimum 4 lampiran bagi satu mesej."
@@ -298,7 +290,6 @@ const val WelcomeText = "Good to see you, curious mind."
                     attachmentError="Muat naik dibatalkan."
                 }catch(e:Exception){
                     attachmentError=e.message?:"Lampiran gagal dimuat naik."
-                    if(admittedSara&&parsingDocument)vm.publishSaraDocumentFailure()
                 }finally{
                     if(!committed) {
                         // Only discard receipts acquired in this failed batch; never prior selections.
@@ -394,10 +385,6 @@ const val WelcomeText = "Good to see you, curious mind."
         currentPage=destination
     }
     var chatLaunch by remember { mutableStateOf<NativeLaunch?>(null) }
-    fun openSaraChatLaunch(request:NativeLaunch) {
-        chatLaunch=request
-        navigation.chat()
-    }
     var tutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var undoDraft by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(nativeRequest?.id) {
@@ -424,7 +411,6 @@ const val WelcomeText = "Good to see you, curious mind."
         save={if(it.value=="connectors")"connectors" else ""},
         restore={mutableStateOf(it.takeIf{route->route=="connectors"})}
     )){mutableStateOf<String?>(null)}
-    val saraCharacterOwner=remember { SaraCharacterOwner() }
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
     val ambientLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -445,9 +431,6 @@ const val WelcomeText = "Good to see you, curious mind."
     val ambientIsland=ambientPresentation?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L}?.text
     var islandHeight by remember{mutableIntStateOf(0)}
     var reserveIslandSpace by remember{mutableStateOf(true)}
-    var saraShortcutsVisible by remember{mutableStateOf(false)}
-    var saraOpenRequested by remember{mutableStateOf(false)}
-    val saraHomeFocus by aksaraModalFocusProgress(saraShortcutsVisible)
     val measuredIslandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
     val ambientUsers=remember(state.messages){AmbientProfile.activeUsers(state.messages)}
     val ambientLanguage=uiLabel("en","ms")
@@ -471,7 +454,6 @@ const val WelcomeText = "Good to see you, curious mind."
         kotlinx.coroutines.delay(event.remaining(android.os.SystemClock.elapsedRealtime()))
         vm.ambient.expireIsland(event)
     }
-    val latestSaraAmbientMode by rememberUpdatedState(saraActivityMode)
     LaunchedEffect(ambientEpoch,state.loaded,ambientLifecycle) {
         if(ambientEpoch<=0L||!state.loaded)return@LaunchedEffect
         ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -483,8 +465,8 @@ const val WelcomeText = "Good to see you, curious mind."
                     continue
                 }
                 if(!ambientEligible){snapshotFlow { ambientEligible }.first { it };continue}
-                val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile,latestSaraAmbientMode)
-                if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch,allowSaraReminders=latestSaraAmbientMode)
+                val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile)
+                if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch)
                 else {
                     launch { vm.ambient.refreshDashboardIfDue() }
                     kotlinx.coroutines.delay(vm.ambient.nextCheckDelay())
@@ -501,7 +483,7 @@ const val WelcomeText = "Good to see you, curious mind."
         }
     }
     fun navigateDashboard(page:Int) = navigation.navigate(page)
-    val saraTaskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
+    val taskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
     // Main Chat requests foreground frame pacing even while the keyboard is
     // animating. Android owns the final refresh rate, power and thermal policy.
     // Preserve the existing policy for other destinations.
@@ -510,19 +492,15 @@ const val WelcomeText = "Good to see you, curious mind."
         permitted=currentPage==chatPage || (motionBudget && renderBudget))
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     val workspaceChatState=if(attachmentError==null)state else remember(state,attachmentError){state.copy(error=attachmentError)}
-    val experienceTarget=if(AksaraThemeState.experience==AksaraExperience.SARA)1f else 0f
-    val experienceProgress by androidx.compose.animation.core.animateFloatAsState(experienceTarget,
-        animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.tween(320) else androidx.compose.animation.core.snap(),label="sara-experience-crossfade")
-    val experienceCrossfade=motionBudget&&aksaraAnimationsEnabled()&&kotlin.math.abs(experienceProgress-experienceTarget)>.001f
     val islandSlotHeight by androidx.compose.animation.core.animateDpAsState(
         if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp,
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),
-        label="adaptive-sara-anchor-space")
-    CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry,LocalSaraOpenRequest provides {saraOpenRequested=true}) {
+        label="island-space")
+    CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection,LocalSaraExperienceCrossfade provides experienceCrossfade){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
-    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalSaraCharacterOwner provides saraCharacterOwner) {
+    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Flat themes use the original scene sources; wallpaper mode remains wallpaper-only.
@@ -546,7 +524,7 @@ const val WelcomeText = "Good to see you, curious mind."
       CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides destinationReady) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
-      Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible||(!flatTheme&&saraHomeFocus>.001f)).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
+      Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
       Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=1f) else Modifier).aksaraModalForeground(islandFocusVisible&&!flatTheme)) {
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
@@ -613,7 +591,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onNewSession={
             if(attachments.isNotEmpty() || attachmentLoading || pendingRemoteSelection.isNotEmpty() || pluginLoading)false
             else if(vm.clearScreen()){
-                todayOpen=false;islandOpen=false;saraShortcutsVisible=false
+                todayOpen=false;islandOpen=false
                 vm.ambient.hide(ambientEpoch);clearPlugins();true
             }else false
         },
@@ -635,7 +613,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onOverlayVisibilityChange = { overlayVisible=it }, sharedOverlay=workspaceChatOverlay,
         onOpenLinux={navigation.linux()},
         onOpenToday={navigateDashboard(todayPage)},
-        onTaskStatus={vm.showTaskQueueStatus(saraTaskStatusLabel)},
+        onTaskStatus={vm.showTaskQueueStatus(taskStatusLabel)},
         screenActive=currentPage==chatPage && !todayOpen,
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
@@ -684,36 +662,19 @@ const val WelcomeText = "Good to see you, curious mind."
       }
     }
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
-    if(!flatTheme) AksaraModalFocusLayer(workspaceBackdrop,saraHomeFocus,Modifier.fillMaxSize())
     // One stable presentation above the registered modal stack; native Camera owns its separate window.
     if(!cameraVisionOpen&&!islandOpen) {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
-        val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible
+        val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
             val headerTop=aksaraDeviceMargins().top+63.dp
-            Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive&&!saraShortcutsVisible)4.dp else headerTop)
+            Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .onSizeChanged{islandHeight=it.height}) {
-                WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,showSaraAnchor=true,
-                    onTalk={openSaraChatLaunch(NativeLaunch(target="chat",focusComposer=true))},
-                    onTasks={openSaraChatLaunch(my.aksara.nativeapp.feature.chat.saraTasksLaunch())},
-                    onSchedule={
-                        val intent=my.aksara.nativeapp.feature.chat.saraScheduleIntent()
-                        if(intent.resolveActivity(context.packageManager)!=null)context.startActivity(intent)
-                        else NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.CALENDAR_UNAVAILABLE)
-                    },
-                    onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,
-                    onTopicTalk={draft->openSaraChatLaunch(NativeLaunch(target="chat",text=draft,focusComposer=true))},
-                    onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))},
-                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery,allowPlayfulIdle=page==chatPage&&!modalActive,
-                    onReserveSpaceChange={reserveIslandSpace=it},saraOpenRequested=saraOpenRequested,onSaraOpenConsumed={saraOpenRequested=false})
+                WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,
+                    allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it})
             }
         }
     } else SideEffect{islandHeight=0}
-    // The root Sara layer stays mounted across anchor/island transitions; its idle bubble needs the shared workspace backdrop.
-    CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
-        SaraCharacterLayer(saraCharacterOwner,Modifier.matchParentSize(),visible=!cameraVisionOpen&&!islandOpen,
-            hideIdleAnchor=overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible)
-    }
     }
 
     }
@@ -824,7 +785,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val rootScene=LocalWorkspaceSceneBackdrop.current
     val localScene=remember { HazeState() }
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
-    val saraTaskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
+    val taskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     val localOverlay=remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var overlay by (sharedOverlay ?: localOverlay)
@@ -1125,7 +1086,7 @@ const val WelcomeText = "Good to see you, curious mind."
             "settings"->open("settings")
             "memory-summary"->open("settings:memory-summary")
             "task-status"->{if(!onTaskStatus()){
-                draft=saraTaskStatusLabel;editingId=null
+                draft=taskStatusLabel;editingId=null
                 androidx.compose.runtime.withFrameNanos { }
                 composerFocusRequester.requestFocus();keyboard?.show()
             }}
@@ -1160,9 +1121,6 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
-    val saraIdleOwner=LocalSaraCharacterOwner.current
-    SideEffect{saraIdleOwner?.idleBlocked=!screenActive||imeOpen||draft.isNotEmpty()||list.isScrollInProgress||overlay!=null||attachmentLoading||pluginLoading||voiceHolding}
-    DisposableEffect(saraIdleOwner){onDispose{saraIdleOwner?.idleBlocked=false}}
     val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen||composerThinkingPending)
     LaunchedEffect(imeOpen,screenActive){
         if(!screenActive){composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false;composerFocused=false}
@@ -1382,7 +1340,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(Modifier.fillMaxWidth(),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
                                     Box(Modifier.fillMaxWidth().alpha(if(voiceHolding)0f else 1f),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
                                         if(draft.isEmpty()) AksaraComposerPlaceholder(
-                                            if(AksaraThemeState.experience==AksaraExperience.SARA)uiLabel("Talk to me...","Ceritakan pada saya...") else uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
+                                            uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
                                         inner()
                                     }
                                     if(voiceHolding) AksaraText(if(voiceCancelling)uiLabel("Cancel","Batal") else speech.partial.ifBlank{speech.error?.let{uiStatusLabel(it)}?:uiLabel("Slide to cancel","Leret untuk batal")},size=11f,color=AksaraUnifiedGlass.secondary)
@@ -1587,7 +1545,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
                     .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier),
-                radius=22.dp,shape=chatBubbleShape(AksaraThemeState.experience),role=LiquidGlassRole.Bubble,
+                radius=22.dp,role=LiquidGlassRole.Bubble,
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
                 bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
             ) {
@@ -1638,28 +1596,6 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             }
         }
     }
-}
-internal fun chatBubbleShape(experience:AksaraExperience):androidx.compose.ui.graphics.Shape =
-    if(experience==AksaraExperience.SARA)CloudChatBubbleShape else RoundedCornerShape(22.dp)
-
-/** Scalloped bubble outline within the existing content bounds. */
-private val CloudChatBubbleShape=androidx.compose.foundation.shape.GenericShape { size, _ ->
-    val w=size.width;val h=size.height
-    val r=minOf(w*.18f,h*.32f,44f)
-    val wave=minOf(r*.22f,7f)
-    val span=(w-2*r).coerceAtLeast(0f)
-    val count=(span/52f).toInt().coerceIn(1,24)
-    val step=span/count
-    moveTo(r,wave)
-    repeat(count){i->quadraticBezierTo(r+(i+.5f)*step,-wave,r+(i+1)*step,wave)}
-    quadraticBezierTo(w,0f,w,r)
-    lineTo(w,h-r)
-    quadraticBezierTo(w,h,w-r,h-wave)
-    repeat(count){i->quadraticBezierTo(w-r-(i+.5f)*step,h+wave,w-r-(i+1)*step,h-wave)}
-    quadraticBezierTo(0f,h,0f,h-r)
-    lineTo(0f,r)
-    quadraticBezierTo(0f,0f,r,wave)
-    close()
 }
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
 @Composable private fun AksaraBrandAvatar() {

@@ -22,7 +22,7 @@ internal object NativeRequestPolicy {
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0
         val cameraVisionSearchRequested = original.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true)
-        val q=(SaraRequestIdentity.body(if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original))
+        val q=((if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original))
         // Upgrade an explicitly shared, selected legacy archive/guide to the existing
         // negotiated pool, never broaden a caller that explicitly disabled equalPool.
         val legacyEpisode=out.optString("episodicContext")

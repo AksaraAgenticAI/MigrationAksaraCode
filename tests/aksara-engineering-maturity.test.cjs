@@ -263,7 +263,7 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(r,/AksaraIcon\("adaptive-intelligence-pulse",Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
-  assert.match(a,/!LocalAksaraMotionLocked.current/);
+  assert.match(a,/if\(LocalAksaraMotionLocked.current\)default/);
   assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
   assert.ok(q.includes('Triple("Customize","palette"'));
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
@@ -308,8 +308,8 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides destinationReady/);
-  assert.match(design,/val primary get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
-  assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+  assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
+  assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
 
 test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{
@@ -370,7 +370,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
  assert.match(layout,/AksaraTypography.style\(refinedSize,AksaraVisualPolicy.precisionLine\(fontSize,18f,refinedSize\)/);
- assert.match(chat,/AksaraComposerPlaceholder\(\s*if\(AksaraThemeState\.experience==AksaraExperience\.SARA\)uiLabel\("Talk to me\.\.\.","Ceritakan pada saya\.\.\."\) else uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
+ assert.match(chat,/AksaraComposerPlaceholder\(\s*uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
  assert.doesNotMatch(chat,/SaraAssistantToggle|saraMode|Ask Sara anything/);
  const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));

@@ -85,7 +85,7 @@ internal val beyondTheCodeChapterTitles = listOf(
     "Creative & Media Capabilities",
     "How Work Is Verified",
     "Microphone vs. Voice Chat",
-    "Who Is Sara?",
+    "How Voice Works",
     "The Design Philosophy",
     "Poetry & Philosophy",
     "The Future of Aksara"

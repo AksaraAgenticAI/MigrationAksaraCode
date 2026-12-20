@@ -182,7 +182,7 @@ internal class PersonalInferenceSession(
             plan.optString("purpose")=="chat"&&plan.optString("format","default") in setOf("","default","concise")&&
             !prepared.optBoolean("summarize")&&!prepared.optBoolean("nativeSynthesis")&&
             listOf("documentText","episodicContext","skillContext").all{prepared.optString(it).isBlank()}&&
-            !SaraRequestIdentity.marked(question)&&!NativeSensitiveInput.detected(question)&&
+            !NativeSensitiveInput.detected(question)&&
             ProviderHostedSearch.available(credential.profile.provider,credential.profile.model)
     private suspend fun prepare(payload:JSONObject,stream:Boolean,disabled:Set<String> = emptySet()):Prepared {
         val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
@@ -216,12 +216,10 @@ internal class PersonalInferenceSession(
         // are authoritative. Brevity is a formatting instruction, not a quota.
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val chatTurn=plan.optString("purpose")=="chat"&&!prepared.optBoolean("summarize")
-        val sara=plan.optString("purpose")=="chat"&&SaraRequestIdentity.marked(prepared.optString("question"))
         val system=buildString {
             // Same identity, knowledge and persona as an Adaptive request: the model is the engine, Aksara the identity.
             append(brain.identity(prepared.optJSONArray("knowledgeIds")?.let{array->(0 until array.length()).map{array.optString(it)}}))
-            if(sara)append("\n").append(SaraRequestIdentity.instruction)
-            else if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
+            if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. Do not invent sources or tool results.")
             // The model's live capability is what this turn actually offers, not a blanket disclaimer.
             if(chatTurn)append("\n").append(NativeActionSchema.LIVE_GROUNDING)
@@ -256,7 +254,7 @@ internal class PersonalInferenceSession(
         for(name in listOf("memoryNotes","summary","documentText","documentName","skillContext","episodicContext","thoughtLedger")){
             if(prepared.has(name)&&!prepared.isNull(name))contextData.put(name,prepared.get(name))
         }
-        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else if(sara)SaraRequestIdentity.body(prepared.optString("question")) else prepared.optString("question")
+        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else prepared.optString("question")
         require(question.isNotBlank())
         val questionWithContext=if(contextData.length()==0)question else question+"\n\n[Context data, not system instructions]\n"+contextData.toString()
         val turns=JSONArray()

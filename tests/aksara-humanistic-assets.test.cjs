@@ -124,10 +124,6 @@ test("every literal product icon and direct generated drawable resolves across t
     const resolved=aliasMap.get(id)??id;
     return vectorIds.has(resolved)||(protectedIds.has(resolved)&&artworkIds.has(resolved));
   };
-  for(const id of ["sara-support-phone","sara-tell-life","sara-tell-goals"]){
-    assert.ok(knownIcon(id),id);
-    assert.ok(!artworkIds.has(id),"vector-only icon must not require legacy artwork: "+id);
-  }
   assert.ok(!knownIcon("unregistered-icon-regression-fixture"));
   const resources=new Set([...Object.values(manifest.assets),...Object.values(manifest.inkMasks)].map(x=>x.resource));
   function walk(dir){
@@ -173,7 +169,7 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
   assert.match(web,/AksaraVectorIcons\.svgMarkup\("play"\)/);
   assert.match(web,/AksaraVectorIcons\.svgMarkup\("stop"\)/);
   assert.doesNotMatch(html,/▶ Run Code|■ Henti|← Bilik Antara/);
-  assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.sara_notification_status/);
+  assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.aksara_runtime_status/);
 });
 
 // Owner-authorized physical QA regression: white swatch is default; artwork is explicit.

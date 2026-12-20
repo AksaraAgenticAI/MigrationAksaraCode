@@ -11,15 +11,11 @@ test('the consolidated Master branch opts into the full Forge and offline instru
   for (const report of ['audit', 'graph', 'history', 'observatory', 'model-check']) {
     assert.match(workflow, new RegExp(`node forge/forge\\.cjs ${report}`));
   }
-  assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest/);
-  assert.match(emulator, /WorkspaceTouchRegressionTest SaraScheduleIntentTest/);
+  assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest/);
+  assert.match(emulator, /WorkspaceTouchRegressionTest/);
   assert.match(emulator, /settings put global animator_duration_scale 1/);
   assert.match(emulator, /screenrecord --time-limit 180 --bit-rate 4000000/);
-  assert.match(emulator, /sara-motion-5\.png/);
-  assert.match(emulator, /sara-completion-light\.png/);
-  assert.match(emulator, /sara-return-dark\.png/);
-  assert.match(emulator, /sara-light\.png/);
-  assert.match(emulator, /sara-dark\.png/);
+  assert.match(emulator,/workspace-ui-motion\.mp4/);
 });
 
 test('the Master evidence ledger contains each of the 35 locked domains exactly once', () => {
@@ -32,9 +28,9 @@ test('the Master evidence ledger contains each of the 35 locked domains exactly 
   assert.equal(rows.filter(([, , classification]) => classifications.has(classification)).length, 35);
 });
 
-test('Sara normalizes intent through shared execution, memory and connector owners', () => {
+test('Chat preserves intent through shared execution, memory and connector owners', () => {
   const chat = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt', 'utf8');
-  assert.match(chat, /val routeQuestion = SaraPersonalAssistant\.request\(question\)/);
+  assert.match(chat, /val routeQuestion = question/);
   assert.match(chat, /AutonomousCore\.isRequest\(routeQuestion\)/);
   assert.match(chat, /AutonomousTaskQueue\.isControl\(routeQuestion\)/);
   assert.match(chat, /McpChatTools\.explicitRequest\(routeQuestion\)/);
@@ -60,7 +56,7 @@ test('combined QA skips only emulator execution and uploads one verified isolate
   const visual = workflow.indexOf('name: Run isolated Forge visual and device verification');
   const visualUpload = workflow.indexOf('name: Upload Forge visual evidence and failure diagnostics');
   assert.ok(setupVisual >= 0 && setupVisual < visual && visual < visualUpload);
-  const scopedGuard = "if: env.AKSARA_COMBINED_QA != 'true' && (steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara')";
+  const scopedGuard = "if: env.AKSARA_COMBINED_QA != 'true' && steps.forge-ir.outputs.enabled == 'true'";
   assert.ok(workflow.slice(setupVisual, visual).includes(scopedGuard));
   assert.ok(workflow.slice(visual, visualUpload).includes(scopedGuard));
   assert.match(workflow, /Android emulator execution excluded for this draft/);

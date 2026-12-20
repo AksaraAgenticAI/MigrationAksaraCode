@@ -127,12 +127,8 @@ const checks=[
     [
       "state.micLevel.coerceIn(0f,1f)",
       "(state.playbackLevel * state.volume).coerceIn(0f,1f)",
-      "state.phase==\"listening\" && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio",
-      "state.phase==\"speaking\" && state.speaker && state.volume>0f && state.playbackWriting",
-      "state.phase==\"paused\" -> SaraMotionState.INTERRUPTED",
       "val audioMotion=aksaraMotionAllowed()&&!preview",
       "if(audioMotion)tween(95) else snap()",
-      "motionEnabled=audioMotion,audioLevel=measuredLevel",
       "aksaraModalEntrance()"
     ]
   ],
@@ -180,8 +176,6 @@ for(const [name,file,needles] of checks) test(name,()=>{
 test("Voice motion uses actual capture, playback and interruption owners",()=>{
   const source=fs.readFileSync(path.join(__dirname,"..","android-native/engine/voice/src/main/java/my/aksara/engine/voice/LiveVoiceClient.kt"),"utf8");
   for(const needle of ["input.read(frame, 0, frameBytes, AudioRecord.READ_BLOCKING)","VoiceAudioPolicy.rms(frame,n)","socket?.send(packet)==true","val capturing=sent && VoiceAudioPolicy.captureAllowed","playback.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)","VoiceAudioPolicy.rms(bytes,count)","capturingAudio=enabled&&it.capturingAudio","playbackWriting=enabled&&it.playbackWriting","micLevel=0f,capturingAudio=false","playbackWriting=false,playbackLevel=0f"]) assert.ok(source.includes(needle),needle);
-  const mascot=fs.readFileSync(path.join(__dirname,"..","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SaraMascot.kt"),"utf8");
-  assert.match(mascot,/audioLevel\.coerceIn\(0f, 1f\)/);
 });
 
 test("Thinking selection does not resurrect retired icon or slider",()=>{

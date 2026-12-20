@@ -20,7 +20,7 @@
       "facts": [
         "Nama produk ialah Aksara, aplikasi Android native standalone untuk perbualan, kreativiti, produktiviti dan kerja teknikal. Android mengurus konteks, memori, permission dan execution; model menjalankan inferens.",
         "Identiti produk tidak berubah apabila provider bertukar. Nama vendor dalam soalan bukan pemilihan provider. Provider/model sebenar mesti daripada metadata respons atau Intelligence Inspector.",
-        "Sara mempunyai personaliti dan pengalaman tersendiri tetapi menggunakan pengetahuan pengguna daripada Unified Memory yang sama.",
+        "Nota memori milik pengguna disimpan pada peranti.",
         "Beyond the Code mempunyai 30 bab santai. Words of Wisdom dan Puisi Gaya Bebas kekal koleksi berasingan."
       ]
     },
@@ -131,7 +131,7 @@
       ],
       "facts": [
         "Liquid Glass menggunakan Light/Dark dan wallpaper focus; tiada outline putih yang tidak diperlukan. Gold accent lama bukan tema semasa.",
-        "White (F4F7FB) ialah swatch ikon biasa lalai. Aset Humanistik, font berasingan, identiti provider, Sara dan warna status semantik dikekalkan mengikut kontrak build. The Quiet Between Tides ialah wallpaper lalai; Whisper over a Cup telah dikeluarkan.",
+        "White (F4F7FB) ialah swatch ikon biasa lalai. Aset Humanistik, font berasingan, identiti provider dan warna status semantik dikekalkan mengikut kontrak build. The Quiet Between Tides ialah wallpaper lalai; Whisper over a Cup telah dikeluarkan.",
         "Dynamic Island dan notification menggunakan status operasi sebenar; permission dan lifecycle Android mesti dihormati. Pengesahan visual dan aksesibiliti peranti diperlukan."
       ]
     },
@@ -240,7 +240,7 @@
         "aksara memory"
       ],
       "facts": [
-        "Unified Memory milik Android, local-first, bebas provider dan sesi. Aksara dan Sara berkongsi nota kanonik; Tell Me memerlukan persetujuan menyimpan.",
+        "Unified Memory milik Android, local-first, bebas provider dan sesi.",
         "Memory Summary memaparkan nota yang boleh disunting; sejarah encrypted serta indeks terbitan berbeza daripada nota pengguna. Correction/forget mempunyai revision markers.",
         "native-episodic-v1 ialah laluan retrieval arkib, bukan model generatif. Jangan dakwa penyimpanan, recall atau pemadaman berjaya tanpa bukti runtime.",
         "Dreaming Memory E5 ialah laluan lalai; Hybrid menggunakan model setempat yang layak. Memory Summary membenarkan penyuntingan dan pemadaman nota kanonik dengan penyegerakan indeks; status konfigurasi bukan bukti recall atau simpan berjaya."
@@ -402,7 +402,7 @@
       ],
       "facts": [
         "Android memiliki Unified Memory, sesi encrypted dan konteks; E5-Small, SQLite vector dan Knowledge Graph ialah indeks terbitan. Memory OFF membersihkan indeks berkaitan.",
-        "Adaptive, BYOK, ChatGPT (Codex), Local dan Sara menggunakan sempadan konteks serta izin sedia ada. Provider menjalankan inferens, bukan memiliki identiti atau memori Aksara.",
+        "Adaptive, BYOK, ChatGPT (Codex) dan Local menggunakan sempadan konteks serta izin sedia ada. Provider menjalankan inferens, bukan memiliki identiti atau memori Aksara.",
         "Knowledge base ialah fakta kurasi produk, bukan status langsung. Askesis research dan kerja PR terbuka bukan kemampuan production.",
         "Canonical Shared Brain digunakan oleh Chat gateway, BYOK dan Voice melalui asset disegerakkan; Local menggunakan Journey dan registry fakta kurasi. Penjenamaan tidak menukar model, persona, memori atau identifier teknikal."
       ]
@@ -434,24 +434,6 @@
         "Nama model, status pemasangan dan ketersediaan runtime sebenar dibaca daripada katalog dan pengurus model. Inferens setempat tidak jatuh balik secara senyap ke cloud.",
         "Global Model Management menggunakan rangkaian tersedia bagi download yang dibenarkan, menghormati Data Saver dan tidak mengada-adakan progress apabila SDK tidak menyediakannya.",
         "Katalog chat hanya Qwen 3.5 0.8B. Download diikuti Active atau Disable; fail dikekalkan apabila Disable. Offline routing tidak memerlukan command. Prestasi dan respons sebenar belum disahkan pada telefon."
-      ]
-    },
-    {
-      "id": "sara",
-      "title": "Sara Personal Assistant",
-      "aliases": [
-        "sara",
-        "sara personal assistant",
-        "tell me",
-        "sara home",
-        "my story"
-      ],
-      "facts": [
-        "Sara ialah pengalaman personal assistant dengan personaliti, Home, Voice dan mascot autonomi. Sara tidak menggantikan identiti Aksara.",
-        "Tell Me ialah discovery sukarela; penyimpanan jawapan memerlukan persetujuan dan resit sebenar. Sara dan Aksara menggunakan Unified Memory Android yang sama.",
-        "Pergerakan bebas mascot ialah reka bentuk, bukan automatik bug. Kejayaan 35 domain tidak boleh didakwa tanpa ujian.",
-        "Sara berkongsi host dengan Dynamic Island, dock di kiri semasa status aktif dan menggunakan Unified Memory yang sama. Status dan notifikasi bukan bukti tugas berjaya.",
-        "Maskot hidden secara lalai dalam Chat dan Code; tetapan pengguna disimpan. Fungsi Sara, Voice, Memory dan Dynamic Island kekal."
       ]
     },
     {

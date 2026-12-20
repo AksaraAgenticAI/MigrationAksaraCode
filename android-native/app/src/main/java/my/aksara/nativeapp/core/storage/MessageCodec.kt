@@ -24,7 +24,7 @@ internal object MessageCodec {
                 .put("selectedSkillIds",JSONArray(if(it.role=="user")it.selectedSkillIds.filter(SkillSelectionJournal::validId).distinct().take(128) else emptyList<String>()))
                 .put("selectedSkillDigest",if(it.role=="user")it.selectedSkillDigest?.let(SkillSelectionJournal::digest)?:JSONObject.NULL else JSONObject.NULL)
                 .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
-                .put("failureClass",it.failureClass?:JSONObject.NULL).put("saraExperience",if(it.role=="user")it.saraExperience?:JSONObject.NULL else JSONObject.NULL)
+                .put("failureClass",it.failureClass?:JSONObject.NULL)
 
     fun decode(it: JSONObject): Message =
         Message(it.getString("id"), it.getString("role"),
@@ -49,7 +49,6 @@ internal object MessageCodec {
                 it.optLong("durationMs",-1).takeIf{v->v>=0},
                 it.opt("fallbackUsed") as? Boolean,
                 it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable","partial") },
-                if(it.optString("role")=="user")it.opt("saraExperience") as? Boolean else null,
                 ProviderUsage.parse(it.optJSONObject("providerUsage")),
                 it.optString("routingAdmission").takeIf{v->v in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")},
                 it.optLong("intentPreflightMs",-1).takeIf{v->v in 0L..200_000L},

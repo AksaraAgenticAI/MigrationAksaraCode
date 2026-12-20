@@ -584,24 +584,6 @@ internal object AksaraMemoryProfile {
         return candidates.distinctBy{it.topic}
     }
 
-    /** Save exactly the consented answers with their topic/question, without inferring an unstated fact. */
-    fun learnDiscovery(notes:String,answers:List<SaraDiscoveryAnswer>):String? {
-        if(!SaraDiscoveryPolicy.canSave(answers))return null
-        var next=notes
-        for(answer in answers){
-            val value=answer.detail.trim()
-            val candidate=if(answer.stage=="invitation"&&answer.topic in setOf("my_interests","my_favourite_things"))
-                preferenceCandidate("aku suka "+value) else null
-            val marker=if(answer.topic in setOf("my_interests","my_favourite_things","my_preferences"))preference else fact
-            val key="Tell Me: "+answer.topic+" "+answer.stage+" "+value.take(18)+" "+value.hashCode().toUInt().toString(16).map{c->("abcdefghijklmnop"["0123456789abcdef".indexOf(c)])}.joinToString("")
-            val entry=candidate?:Candidate(key,answer.prompt+" | Jawapan pengguna: "+value,marker)
-            val updated=mergeCandidate(next,entry)
-            val expected=entry.marker+entry.topic+" => "+entry.value
-            if(expected !in updated.lines())return null
-            next=updated
-        }
-        return next
-    }
     internal fun factTopics(text:String):List<String> {
         val q=text.trim().trimEnd('.','!')
         val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()

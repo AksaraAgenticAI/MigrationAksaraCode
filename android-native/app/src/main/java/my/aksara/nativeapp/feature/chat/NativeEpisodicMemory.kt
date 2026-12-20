@@ -55,7 +55,7 @@ internal object NativeEpisodicMemory {
         var identityTurn=false
         return rows.filterIndexed{index,m->
             if(m.role=="user"){
-                val q=SaraPersonalAssistant.request(m.text).trim().lowercase(java.util.Locale.ROOT)
+                val q=m.text.trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
                 localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||McpChatTools.privateHistoryRow(m)||request(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||AksaraMemoryProfile.isSavedFactRecall(q)||AksaraMemoryProfile.isExplicitSave(q)||AdaptiveDiagnosticIntent.matches(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
                 !localTurn

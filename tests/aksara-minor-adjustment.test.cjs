@@ -37,7 +37,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(appearance, /theme:String="default"/);
   assert.match(appearance, /prefs\.getString\("theme","default"\)/);
   assert.match(appearance, /setOf\("default","light","dark"\)/);
-  assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1,saraMascotVisibility=state\.saraMascotVisibility\)\)\}/);
+  assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);
   assert.match(customize, /AksaraSettingsRow\("Liquid Glass"/);
   assert.doesNotMatch(customize, /AksaraSettingsRow\("Default Liquid Glass"/);
@@ -86,7 +86,7 @@ test("Search and New Chat foregrounds follow the selected theme", () => {
 test("Theme switching restores original Liquid Glass materials and refreshes theme-bound surfaces", () => {
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
-  assert.match(design, /remember\(icon,AksaraThemeState\.theme,AksaraThemeState\.experience\)/);
+  assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint/);
   assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\),ocean=true\)/);
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);

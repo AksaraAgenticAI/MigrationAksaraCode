@@ -32,7 +32,7 @@ internal class ChatInferencePayloadBuilder(
         personalRoute: Pair<PersonalProviderVault.Access, PersonalProviderVault.Credential>?,
         nativeEligible: Boolean, semanticResolved: Boolean, hasEpisode: Boolean,
         cloudEpisode: Boolean, recalled: List<NativeEpisodicMemory.Hit>, requestId: String,
-        semanticFactTopics: List<String> = emptyList(), sara:Boolean = SaraPersonalAssistant.isSara(question),
+        semanticFactTopics: List<String> = emptyList(),
         knowledgeIds: List<String> = emptyList(),
         actionOffer: SemanticNativeActions.Offer = SemanticNativeActions.Offer(personal=personalRoute!=null)
     ): JSONObject {
@@ -43,9 +43,8 @@ internal class ChatInferencePayloadBuilder(
                 val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(app) }
                 question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
             } else question
-        val saraPromptQuestion = SaraPersonalAssistant.forInference(promptQuestion,sara)
         val payload = WebBrainBridge.chatPayload(
-            question = saraPromptQuestion, completed = ContextPolicy.withoutSupersededPairs(
+            question = promptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
                 row.copy(text=LinuxMigrationContext.historyForInference(
                     if(row.role=="assistant")NativeActionFrame.stripControl(row.text) else row.text))

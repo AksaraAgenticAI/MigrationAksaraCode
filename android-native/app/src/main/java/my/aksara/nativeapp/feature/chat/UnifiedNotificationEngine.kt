@@ -9,7 +9,7 @@ import android.os.Build
 
 /** Shared presentation policy for Android-owned foreground and task notifications. */
 internal object UnifiedNotificationEngine {
-    enum class Identity { AKSARA, CORTEX, SARA }
+    enum class Identity { AKSARA, CORTEX }
     enum class Kind { STATUS, PROGRESS, RESULT, NAVIGATION, RECOVERY }
 
     data class Progress(val current: Int, val total: Int) {
@@ -44,7 +44,7 @@ internal object UnifiedNotificationEngine {
             Kind.STATUS -> Notification.CATEGORY_SERVICE
         }
         val builder = Notification.Builder(context, channelId)
-            .setSmallIcon(my.aksara.nativeapp.R.drawable.sara_notification_status)
+            .setSmallIcon(my.aksara.nativeapp.R.drawable.aksara_runtime_status)
             .setContentTitle(title)
             .setContentText(message.take(220))
             .setStyle(Notification.BigTextStyle().bigText(message.take(700)))
@@ -63,8 +63,7 @@ internal object UnifiedNotificationEngine {
         actions.forEach { action ->
             builder.addAction(Notification.Action.Builder(action.icon, action.label, action.intent).build())
         }
-        // Android owns notification tint and contrast. Keep the shared monochrome
-        // Sara silhouette; never project in-app mascot colors into system UI.
+        // Android owns notification tint and contrast.
         builder.setColor(Notification.COLOR_DEFAULT)
         if (immediate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

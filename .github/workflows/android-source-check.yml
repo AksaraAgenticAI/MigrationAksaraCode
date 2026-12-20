@@ -138,7 +138,7 @@ jobs:
       - run: python3 android-native/ci/performance-contracts.py
       - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py
       - run: python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
-      - run: python3 -m unittest discover -s android-native/ci -p test_verify_sara_retirement_apk.py
+      - run: python3 -m unittest discover -s android-native/ci -p test_verify_retired_assets_apk.py
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node scripts/sync-aksara-brain.cjs --check
@@ -228,7 +228,6 @@ jobs:
         working-directory: android-native
         env:
           FORGE_IR_ENABLED: ${{ steps.forge-ir.outputs.enabled }}
-          SARA_VISUAL: ${{ github.head_ref == 'sara' }}
         run: |
           set -euo pipefail
           args=()
@@ -240,12 +239,12 @@ jobs:
             args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
             args+=(-Pkotlin.incremental=false)
           fi
-          if [[ ( "$SARA_VISUAL" == "true" || "$AKSARA_COMBINED_QA" == "true" ) && "$FORGE_IR_ENABLED" != "true" ]]; then
+          if [[ "$AKSARA_COMBINED_QA" == "true" && "$FORGE_IR_ENABLED" != "true" ]]; then
             extra_tasks+=(:app:assembleDebugAndroidTest)
           fi
           ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
       - name: Verify retired Voice renderer is absent from assembled APK
-        run: python3 android-native/ci/verify_sara_retirement_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk
+        run: python3 android-native/ci/verify_retired_assets_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk
       - name: Validate actual Android compiler IR evidence
         if: steps.forge-ir.outputs.enabled == 'true'
         run: |
@@ -331,7 +330,7 @@ jobs:
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
       - name: Prepare disposable Forge API 35 x86_64 emulator
-        if: env.AKSARA_COMBINED_QA != 'true' && (steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara')
+        if: env.AKSARA_COMBINED_QA != 'true' && steps.forge-ir.outputs.enabled == 'true'
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -354,7 +353,7 @@ jobs:
           echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
       - name: Run isolated Forge visual and device verification
         id: forge-visual
-        if: env.AKSARA_COMBINED_QA != 'true' && (steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara')
+        if: env.AKSARA_COMBINED_QA != 'true' && steps.forge-ir.outputs.enabled == 'true'
         timeout-minutes: 18
         run: |
           set -euo pipefail

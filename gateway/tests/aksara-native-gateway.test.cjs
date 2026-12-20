@@ -33,15 +33,10 @@ test("native prompt cannot be overridden by payload or memory",()=>{
  assert.doesNotMatch(G.systemFor(r),/EVIL/);
  assert.match(G.contextFor(r,{}).question,/BEGIN_UNTRUSTED_NATIVE_MEMORY/);
 });
-test("Sara is an explicit personal-assistant persona on the existing shared route",()=>{
- const sara=G.validate(req({question:"Sara: help me plan tomorrow",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],search:false}}));
- assert.equal(sara.q,"help me plan tomorrow");
- assert.equal(sara.assistantPersona,"sara");
- assert.deepEqual(sara.providers,["gemini","groq"]);
- assert.match(G.systemFor(sara),/Persona untuk giliran ini: Sara/);
- const ordinary=G.validate(req({question:"help me plan tomorrow",assistantPersona:"sara"}));
- assert.equal(ordinary.assistantPersona,"aksara");
- assert.doesNotMatch(G.systemFor(ordinary),/Persona untuk giliran ini: Sara/);
+test("a name prefix remains ordinary user content",()=>{
+ const turn=G.validate(req({question:"Robin: help me plan tomorrow"}));
+ assert.equal(turn.q,"Robin: help me plan tomorrow");
+ assert.equal(turn.assistantPersona,undefined);
 });
 test("gateway health does not use Web handler",async()=>{
  const payload=req({providerStatus:true,nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}});
@@ -1109,10 +1104,6 @@ test("optional diagnostic failure preserves a completed response and independent
  const nativePlan={purpose:"chat",task:"technical",effort:"medium",providers:["gemini","openrouter"],visionSearch:true,format:"json"};
  const media=[{mimeType:"image/png",data:"AAAA"}];
  const input={question:"CAMERA_VISION_SEARCH: Identify the public object",media,nativePlan,cameraVisionSearch:true};
- const sara=G.validate(req({...input,question:"CAMERA_VISION_SEARCH: Sara: Identify the public object"}));
- assert.equal(sara.assistantPersona,"sara");
- assert.equal(sara.q,"Identify the public object");
- assert.equal(sara.imageFallback,false);
  assert.equal(G.validate(req(input)).imageFallback,false);
  if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false")assert.equal(G.validate(req({...input,imageFallbackConsent:true})).imageFallback,true);
  assert.equal(G.validate(req({question:"Describe this image",media,nativePlan:{...nativePlan,visionSearch:false},imageFallbackConsent:true})).imageFallback,false);

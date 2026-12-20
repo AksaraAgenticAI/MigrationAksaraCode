@@ -32,41 +32,26 @@ test("system speech fallback is opt-in, revocable and permission-aware",()=>{
  assert.match(v,/speech.declineSystemRecognition\(purpose\)/);
  assert.match(v,/speech.retryWithSystemRecognition\(purpose\)/);
 });
-test("Sara reuses the current Live Voice session with Malay-English code-switching",()=>{
+test("Aksara reuses the current Live Voice session with Malay-English code-switching",()=>{
  const voice=read("feature/voice/VoiceContent.kt");
- assert.match(voice,/SaraPersonalAssistant\.instruction/);
+ assert.match(voice,/You are Aksara/);
  assert.match(voice,/Sokong Bahasa Melayu Malaysia dan English/);
  assert.match(voice,/pengguna code-switch/);
  assert.match(voice,/val policy=identity\+"\\n"\+voiceStyleInstruction\(\)/);
- assert.match(voice,/VoicePersonalities=listOf\("Sara"\)/);
- assert.doesNotMatch(voice,/if\(style=="Sara"\)/);
+ assert.match(voice,/VoicePersonalities=listOf\("Aksara"\)/);
  assert.match(voice,/val lock="Ikut bahasa pengguna pada setiap giliran/);
  assert.match(voice,/LaunchedEffect\(client,policy\)\{client\.updateIdentity\(policy\)\}/);
  assert.match(voice,/context\.checkSelfPermission\(Manifest\.permission\.RECORD_AUDIO\)/);
 });
 
-test("native Sara replaces the renderer without removing the voice owner",()=>{
+test("native Aksara replaces the renderer without removing the voice owner",()=>{
  const voice=read("feature/voice/VoiceScreen.kt"),screen=read("feature/chat/AksaraScreen.kt"),island=read("feature/chat/AksaraWorkspaceNavigation.kt");
- assert.match(voice,/SaraCharacterSlot\(SaraCharacterSurface\.VOICE,mascotState,engaged=false/);
+ assert.match(voice,/R\.drawable\.aksara_icon_transparent/);
  assert.match(voice,/state\.capturingAudio/);
  assert.match(voice,/state\.playbackWriting/);
- assert.match(voice,/state\.playbackLevel/);
+ assert.match(voice,/state\.volume/);
  assert.doesNotMatch(voice,/VoiceAvatarView|engine\.avatar|AndroidView\(/);
  assert.match(screen,/sharedOverlay=workspaceChatOverlay/);
- assert.match(screen,/showCharacter=!voicePresentation/);
- assert.match(island,/if\(workspaceCharacter&&!showSaraAnchor\)SaraMascot/);
- assert.match(island,/if\(workspaceCharacter&&showSaraAnchor\)Spacer\(Modifier\.size\(32\.dp,28\.dp\)/);
- // Anchor must remain registered even while Home is opening, so one measured owner can hand off without flicker.
- assert.match(island,/if\(sharedCharacter&&workspaceCharacter&&showSaraAnchor\)\{\s*(?:\/\/[^\n]*\n\s*)?Box\(Modifier\.matchParentSize\(\),contentAlignment=Alignment\.Center\)\{\s*SaraCharacterSlot\(SaraCharacterSurface\.ANCHOR,/);
- assert.doesNotMatch(island,/if\(sharedCharacter&&workspaceCharacter&&showSaraAnchor&&\(!saraShortcutsOpen\|\|active\)\)/);
- assert.match(island,/preloadedContents=homeContents/);
- assert.match(island,/translationX=x;translationY=y;scaleX=scale;scaleY=scale/);
- const owner=read("feature/chat/SaraCharacterOwner.kt");
- assert.match(owner,/onDispose\{owner\.unregister\(token\)\}/);
- assert.match(owner,/SaraMascot\(presentation\?\.state/);
- assert.match(owner,/translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale/);
- assert.match(island,/SaraCharacterSlot\(SaraCharacterSurface\.ISLAND/);
- assert.doesNotMatch(island,/SaraVoicePhaseWave/);
  const android=path.join(root,"../../../../../../");
  for(const p of ["settings.gradle.kts","app/build.gradle.kts"]){
    assert.doesNotMatch(fs.readFileSync(path.join(__dirname,"../android-native",p),"utf8"),/engine:avatar|filament|gltfio/);

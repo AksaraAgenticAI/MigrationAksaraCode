@@ -21,12 +21,7 @@ test("scoped UI fixes preserve connector registrations and global typography",()
  assert.match(read(main+"feature/chat/PersonalProviderContent.kt"),/color=aiModelStatusInk\(thinkingModeLabel\(state.mode\)\)/);
 });
 
-test("physical verification hotfix preserves manual Sara and data/voice boundaries",()=>{
- const owner=read(main+"feature/chat/SaraCharacterOwner.kt");
- const free=owner.split("val free=")[1].split("\n")[0];
- assert.match(free,/anchorInteractionEnabled/);
- assert.doesNotMatch(free,/\bmotion\b|idleBlocked|anchorTap/);
- assert.match(owner,/detectDragGesturesAfterLongPress/);
+test("physical verification hotfix preserves data/voice boundaries",()=>{
  const crypto=read(main+"feature/today/TodayDetailWindows.kt");
  assert.ok(crypto.indexOf('Cached prices')<crypto.indexOf('private fun CryptoDetail('));
  assert.equal((crypto.match(/Cached prices/g)||[]).length,1);

@@ -63,12 +63,12 @@ internal object PersonalGoals {
     /** Read-only local event projection: no scheduling, inferred achievements or provider calls. */
     fun dayIds(goals:List<PersonalGoal>,today:LocalDate,zone:ZoneId):List<String> = buildList {
         if(goals.any{it.progress<100&&it.reviewDate.isNotEmpty()&&LocalDate.parse(it.reviewDate)<=today})
-            add("sara.day.goals.review")
+            add("goals.review")
         if(goals.any{it.progress==100&&it.evidence.isNotBlank()&&it.completedAt?.let{at->
                 Instant.ofEpochMilli(at).atZone(zone).toLocalDate()==today}==true})
-            add("sara.day.achievements.completed")
+            add("goals.achievements.completed")
         if(goals.any{it.progress in 1..99&&it.evidence.isNotBlank()&&it.milestoneAt?.let{at->
                 Instant.ofEpochMilli(at).atZone(zone).toLocalDate()==today}==true})
-            add("sara.day.achievements.milestone")
+            add("goals.achievements.milestone")
     }
 }

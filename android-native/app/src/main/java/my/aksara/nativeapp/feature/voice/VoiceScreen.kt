@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.draw.clipToBounds
@@ -22,39 +23,18 @@ import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.engine.voice.VoiceState
-import my.aksara.nativeapp.feature.chat.SaraCharacterSlot
-import my.aksara.nativeapp.feature.chat.SaraCharacterSurface
-import my.aksara.nativeapp.feature.chat.SaraMotionState
-import my.aksara.nativeapp.feature.chat.SaraContentCatalog
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Presentation of measured Live Voice operations, never a second audio owner. */
-internal fun saraVoiceMotion(state:VoiceState,preview:Boolean=false,actionableError:Boolean=false):SaraMotionState = when {
-    preview -> SaraMotionState.IDLE
-    actionableError || state.phase=="error" -> SaraMotionState.ERROR
-    state.phase=="paused" -> SaraMotionState.INTERRUPTED
-    state.phase in setOf("connecting","reconnecting") -> SaraMotionState.WORKING
-    !state.ready -> SaraMotionState.IDLE
-    state.phase=="speaking" && state.speaker && state.volume>0f && state.playbackWriting -> SaraMotionState.SPEAKING
-    state.phase=="thinking" -> SaraMotionState.THINKING
-    state.phase=="listening" && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio -> SaraMotionState.LISTENING
-    else -> SaraMotionState.IDLE
-}
-internal fun saraVoiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
-    "listening" -> if(saraVoiceMotion(state)==SaraMotionState.LISTENING) "listening" else "active"
-    "speaking" -> if(saraVoiceMotion(state)==SaraMotionState.SPEAKING) "speaking" else "active"
+internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
+    "listening" -> if(state.ready && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio) "listening" else "active"
+    "speaking" -> if(state.ready && state.speaker && state.volume>0f && state.playbackWriting) "speaking" else "active"
     else -> state.phase
-}
-internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = when(motion) {
-    SaraMotionState.LISTENING -> state.micLevel.coerceIn(0f,1f)
-    SaraMotionState.SPEAKING -> (state.playbackLevel * state.volume).coerceIn(0f,1f)
-    else -> 0f
 }
 
 @Composable fun VoiceScreen(state:VoiceState,onClose:()->Unit,onMic:()->Unit={},onSpeaker:()->Unit={},
-    onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Sara",
+    onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Aksara",
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
@@ -69,11 +49,6 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     // UI only: a single exclusive Voice picker, without changing audio/session behavior.
     var voiceDialog by remember{mutableStateOf<String?>(if(initialRoutePicker)"route" else null)}
     val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
-    val saraOwner=my.aksara.nativeapp.feature.chat.LocalSaraCharacterOwner.current
-    DisposableEffect(saraOwner,voiceDialog!=null){
-        saraOwner?.voicePickerVisible=voiceDialog!=null
-        onDispose{saraOwner?.voicePickerVisible=false}
-    }
     val modePicker=voiceDialog=="mode"
     val stylePicker=voiceDialog=="style"
     val spokenLanguageLabels=VoiceSpokenLanguages.associateWith { code -> when(code) {
@@ -86,20 +61,13 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     val captionsVisible = captionsEnabled
     val pickerBack=fluidityBackProgress(enabled=voiceDialog!=null,animated=aksaraMotionAllowed()){voiceDialog=null}
     var captionDraft by remember { mutableStateOf("") }
-    val mascotState=saraVoiceMotion(state,preview,actionableError!=null)
-    val context=LocalContext.current.applicationContext
-    val voiceCatalogue by produceState<org.json.JSONObject?>(null,context,style){
-        value=withContext(Dispatchers.IO){SaraContentCatalog.read(context,"09_voice")}
-    }
-    val voiceCopyId=if(preview||actionableError!=null)null else when {
-        state.phase=="paused"->"sara.voice.silence.pause"
-        state.phase=="reconnecting"->"sara.voice.recovery.active"
-        state.ready&&state.phase=="listening"&&state.mic&&!state.pushToTalk&&!state.capturingAudio->"sara.voice.listening.ready"
-        else->null
-    }
-    val voiceCopy=voiceCopyId?.let{SaraContentCatalog.entry(voiceCatalogue,it,uiLabel("en","ms")=="en")}?.takeIf{it.isNotBlank()}
     val audioMotion=aksaraMotionAllowed()&&!preview
-    val measuredLevel by animateFloatAsState(if(audioMotion)saraVoiceLevel(state,mascotState) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
+    val level=when(voiceWorkspacePhase(state)){
+        "listening"->state.micLevel.coerceIn(0f,1f)
+        "speaking"->(state.playbackLevel * state.volume).coerceIn(0f,1f)
+        else->0f
+    }
+    val measuredLevel by animateFloatAsState(if(audioMotion)level else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides false){
@@ -110,15 +78,11 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
             // The shared Dynamic Island owns the live session status; reserve its space.
             Spacer(Modifier.height(48.dp))
             Column(Modifier.fillMaxWidth().weight(1f)){
-                // Keep motion in its own bounded viewport, clear of captions and call controls.
-                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds(),contentAlignment=Alignment.Center){
-                    val mascotWidth=minOf(maxWidth*.52f,maxHeight*.55f*(100f/84f),240.dp)
-                    if(mascotWidth>0.dp&&(saraOwner!=null||voiceDialog==null))SaraCharacterSlot(SaraCharacterSurface.VOICE,mascotState,engaged=false,width=mascotWidth,height=mascotWidth*.84f,
-                        motionEnabled=audioMotion,audioLevel=measuredLevel,description="Sara")
+                Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_icon_transparent),"Aksara",Modifier.size(112.dp).graphicsLayer{ scaleX=1f+measuredLevel*.1f;scaleY=scaleX })
                 }
                 Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=11f,color=AksaraSemanticColour.error)
-                    else if(voiceCopy!=null)AksaraText(voiceCopy,size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                     if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
                         Spacer(Modifier.height(8.dp))
                         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=AksaraGlassTokens.controlRadius,blur=12.dp) {
@@ -135,7 +99,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                                 }
                                 if(state.lastSpoken.isNotBlank()) {
                                     Spacer(Modifier.height(3.dp))
-                                    AksaraText("Sara"+" · " + state.lastSpoken.takeLast(125),size=10f,line=14f,color=AksaraColors.muted)
+                                    AksaraText("Aksara"+" · " + state.lastSpoken.takeLast(125),size=10f,line=14f,color=AksaraColors.muted)
                                 }
                                 if(state.transcriptWarning.isNotBlank()) {
                                     Spacer(Modifier.height(3.dp))
@@ -150,7 +114,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
             AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Sara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
+                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Aksara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                         Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                     }
                     Spacer(Modifier.height(8.dp));AksaraText(uiLabel("Volume","Volum"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp))
@@ -225,7 +189,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                 }
             }
             if(state.pushToTalk) {
-                AksaraText(if(mascotState==SaraMotionState.LISTENING)uiLabel("Listening to you…","Mendengar suara awak…") else
+                AksaraText(if(voiceWorkspacePhase(state)=="listening")uiLabel("Listening to you…","Mendengar suara awak…") else
                     uiLabel("PTT active · hold the microphone to speak","PTT aktif · tahan ikon mikrofon untuk bercakap"),
                     Modifier.fillMaxWidth().padding(top=6.dp),size=10.5f,
                     color=AksaraColors.muted)
@@ -286,9 +250,6 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                     } else if(modePicker){
                         my.aksara.nativeapp.feature.chat.ThinkingModeSelector(mode,onMode=onMode)
                     } else {
-                        Spacer(Modifier.height(16.dp))
-                        AksaraText("Sara",Modifier.fillMaxWidth(),size=13f,textAlign=TextAlign.Center)
-                        Spacer(Modifier.height(12.dp))
                         AksaraText(uiLabel("Spoken language","Bahasa pertuturan"),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoiceSpokenLanguages.map{spokenLanguageLabels.getValue(it)},spokenLanguageLabels.getValue(restoreVoiceSpokenLanguage(spokenLanguage)),vertical=true){choice->
                             VoiceSpokenLanguages.firstOrNull{spokenLanguageLabels[it]==choice}?.let(onSpokenLanguage)

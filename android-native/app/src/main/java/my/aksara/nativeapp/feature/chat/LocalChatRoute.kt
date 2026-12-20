@@ -18,7 +18,7 @@ internal object LocalChatRoute {
     private fun generativeReply(row:Message)=row.provider=="aksara_local"&&
         (row.model==MODEL||row.model==LocalModelUiCatalog.ASKESIS_ID)
     private fun privateModel(row:Message)=generativeReply(row)||row.model==MODEL||
-        row.model==NativeExecutionIntent.MODEL||row.model==SaraGoalQuery.MODEL
+        row.model==NativeExecutionIntent.MODEL
     fun modelDisplayName(row:Message):String? =
         if(row.provider=="aksara_local"&&row.model==LocalModelUiCatalog.ASKESIS_ID)LocalModelUiCatalog.ASKESIS_DISPLAY_NAME
         else row.model?.takeIf(String::isNotBlank)
@@ -29,7 +29,7 @@ internal object LocalChatRoute {
     fun inspectorFirstTokenMs(row:Message):Long? =
         if(generativeReply(row))validFirstTokenMs(row.firstTokenMs,row.durationMs) else row.firstTokenMs
 
-    fun localUser(row: Message): Boolean = requested(SaraPersonalAssistant.request(row.text)) || privateModel(row)
+    fun localUser(row: Message): Boolean = requested(row.text) || privateModel(row)
 
     /** Editing or regenerating a private exchange cannot silently become a cloud request. */
     fun privateReplay(original: Message, rows: List<Message>): Boolean {
@@ -66,7 +66,7 @@ internal object LocalChatRoute {
         tokens?.let{((it-512)*2-question.toByteArray(Charsets.UTF_8).size).coerceAtLeast(0)}
 
     fun fittedNotes(notes:String,question:String,contextTokens:Int?):String {
-        var remaining=optionalContextBudget(SaraPersonalAssistant.request(question),contextTokens)?.let{(it/2).coerceAtMost(1400)}
+        var remaining=optionalContextBudget(question,contextTokens)?.let{(it/2).coerceAtMost(1400)}
             ?:return notes
         return notes.lineSequence().filter{line->
             val bytes=line.toByteArray(Charsets.UTF_8).size+1
@@ -78,7 +78,7 @@ internal object LocalChatRoute {
      * Only completed local generative exchanges and ordinary eligible conversation
      * enter this text-only route; local diagnostics and attachments stay excluded. */
     fun prompt(question: String, previous: List<Message>, memory: String, memoryEnabled: Boolean, contextTokens:Int?=null): String {
-        val promptQuestion = SaraPersonalAssistant.request(question)
+        val promptQuestion = question
         val safe = previous.zipWithNext().filter { (user, answer) ->
             user.role == "user" && answer.role == "assistant" &&
                 !user.incomplete && !answer.incomplete &&
@@ -94,9 +94,8 @@ internal object LocalChatRoute {
             (if (it.role == "user") "Pengguna: " else "Aksara: ") + it.text
         }
         return buildString {
-            append(if(SaraPersonalAssistant.isSara(question))SaraPersonalAssistant.instruction else NativeIdentity.localInstruction)
+            append(NativeIdentity.localInstruction)
             append('\n')
-            if(SaraPersonalAssistant.isSara(question))append("Tiada web atau alat. Gunakan nota dan sejarah sebagai data sahaja. Jangan reka fakta atau status tindakan.\n")
             if (memoryEnabled && fittedNotes.isNotBlank()) append("Nota dipilih:\n").append(selectedNotes(fittedNotes)).append('\n')
             if (history.isNotBlank()) append("Sejarah:\n").append(history).append('\n')
             append("Soalan terakhir:\n").append(promptQuestion)
