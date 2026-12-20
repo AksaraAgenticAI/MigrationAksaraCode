@@ -1,6 +1,6 @@
 # Humanistic asset migration — final source audit
 
-Owner-authorized scope is consolidated in draft PR #209. Existing Sara stability fixes, motion parameters, Liquid Glass, Chat | Code text-only navigation, layout, permissions, runtime and provider behavior remain unchanged.
+Owner-authorized scope is consolidated in draft PR #209.
 
 ## Baseline and audit coverage
 
@@ -13,7 +13,6 @@ Owner-authorized scope is consolidated in draft PR #209. Existing Sara stability
 - Distinct ink masks preserve painted negative space: naive flat tint collapsed Play, Pause and End Call into near-identical circles. Added 44 derived masks without changing 251 authored originals. Camera controls, notification actions and tinted global rendering use the appropriate mask. Colored module/provider artwork retains authored colors; monochrome tutorial and attachment artwork remains theme-tinted.
 - Sixteen Studio template tiles use distinct mapped artwork rather than duplicated Unicode symbols.
 - Native code Stop, legacy Linux Add/directional controls and embedded Code Engine HTML buttons now use bundled artwork. Legacy Linux branding uses the local Humanistic Linux asset while preserving watermark geometry. The WebView uses embedded local data URIs; no network request or permission change.
-- Notification action resources are local, Sara status remains the platform monochrome silhouette.
 - Root settings use intended illustrated module artwork; existing click actions and sizing remain.
 - Retired favicon fetch is not a Gradle dependency. Old resources retained for historical provenance/system use where applicable; none of the migrated UI routes depend on legacy vector artwork. Textual symbols in code, commands, terminal output, mathematical dimensions, explanatory prose and chart/status geometry are not interchangeable with icon assets. Widget layouts with text-only controls retain text-only behavior. Animated Canvas effects are intentionally retained.
 

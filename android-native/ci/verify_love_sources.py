@@ -1,81 +1,67 @@
-"""Optional editorial check. Fetch each public edition once, outside the app."""
-from collections import Counter
+"""Verify the offline romantic collection against two pinned primary-text transcriptions."""
+import argparse
 from hashlib import sha256
-from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
 from urllib.request import urlopen
 
-
-class Lines(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.key = None
-        self.lines = {}
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "a":
-            self.key = dict(attrs).get("name")
-
-    def handle_data(self, data):
-        if self.key:
-            self.lines[self.key] = self.lines.get(self.key, "") + data
-
-    def handle_endtag(self, tag):
-        if tag == "a":
-            self.key = None
+EDITIONS = {
+    2620: ("GITenberg/The-Home-Book-of-Verse---Volume-2_2620/fe7b3026eecbe0b2a36a3bf8a1b503bdd56144bd/2620.txt",
+           "61cffbf10bc005869571a724c329af81ab503b95c09b762c6434ca953b473f29"),
+    6686: ("GITenberg/The-Gardener_6686/85dadc36866a898eb3f403ce8ab9ee067252c930/6686.txt",
+           "ec2c6d35bab747bf465b0c573be3aa8b5769f09433994c21975758f1002fa832"),
+}
 
 
-def normalized(text):
-    return "".join(c for c in text.casefold() if c.isalnum())
-
-
-def read(url):
-    with urlopen(url, timeout=40) as page:
-        return page.read()
+def edition(book, folder):
+    path, digest = EDITIONS[book]
+    if folder:
+        data = (folder / f"{book}.txt").read_bytes()
+    else:
+        with urlopen("https://raw.githubusercontent.com/" + path, timeout=45) as response:
+            data = response.read()
+    data = data.replace(b"\r", b"")
+    if sha256(data).hexdigest() != digest:
+        raise ValueError(f"Unexpected text for edition {book}")
+    return data.decode("utf-8").split("\n")
 
 
 def main():
-    asset = Path(__file__).parents[1] / "app/src/main/assets/philosophy-journey.json"
-    rows = [q for q in json.loads(asset.read_text(encoding="utf-8"))
-            if q["category"] == "Philosophy of Love"]
-    for field in ("original", "translation"):
-        if len(rows) != 300 or len({normalized(q[field]) for q in rows}) != 300:
-            raise ValueError(field)
-    counts = Counter(q["url"].partition("#")[0] for q in rows)
-    for url, count in sorted(counts.items()):
-        group = [q for q in rows if q["url"].partition("#")[0] == url]
-        if url.startswith("https://www.gutenberg.org/ebooks/"):
-            book = int(url.rsplit("/", 1)[1])
-            catalog = read(url).decode("utf-8")
-            if "public domain" not in catalog.lower():
-                raise ValueError(f"Review rights for {url}")
-            data = read(f"https://www.gutenberg.org/cache/epub/{book}/pg{book}.txt")
-            raw = data.decode("utf-8-sig").replace("\r", "")
-            sources = {q["author"]: normalized(raw) for q in group}
-            if book == 15448:
-                idea, fidessa = raw.rsplit("\nFIDESSA\n", 1)
-                sources = {"Michael Drayton": normalized(idea),
-                           "Bartholomew Griffin": normalized(fidessa.split("\nCHLORIS\n")[0])}
-            if book == 18842:
-                sources = {"Samuel Daniel": normalized(raw.rsplit("\nDIANA\n", 2)[0])}
-            for q in group:
-                if normalized(q["original"]) not in sources[q["author"]]:
-                    raise ValueError((url, q["work"], q["section"]))
-        elif url.startswith("https://shakespeare.mit.edu/"):
-            data = read(url)
-            parser = Lines()
-            parser.feed(data.decode("latin-1"))
-            for q in group:
-                first = q["url"].split("#")[1]
-                scene, line = first.rsplit(".", 1)
-                end = q["section"].partition("–")[2] or line
-                span = " ".join(parser.lines[f"{scene}.{i}"] for i in range(int(line), int(end)+1))
-                if normalized(q["original"]) not in normalized(span):
-                    raise ValueError((url, q["section"]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sources", type=Path, help="Directory with 2620.txt and 6686.txt")
+    folder = parser.parse_args().sources
+    texts = {book: edition(book, folder) for book in EDITIONS}
+    asset = Path(__file__).resolve().parents[1] / "app/src/main/assets/philosophy-journey.json"
+    rows = json.loads(asset.read_text(encoding="utf-8"))
+    seen = set()
+    for row in rows:
+        if row["category"] != "Philosophy of Love":
+            continue
+        match = re.fullmatch(r"(Vol\. 2|Poem (\d+)) · L(\d+)(?:–(\d+))?", row["section"])
+        if not match:
+            raise ValueError(row["section"])
+        book = 6686 if match[2] else 2620
+        lines = texts[book]
+        start, end = int(match[3]) - 1, int(match[4] or match[3])
+        if not 0 <= start < end <= len(lines):
+            raise ValueError(row["section"])
+        original = "\n".join(line.strip() for line in lines[start:end])
+        if book == 6686:
+            number = next(line.strip() for line in reversed(lines[:start]) if line.strip().isdigit())
+            if number != match[2] or row["work"] != "The Gardener":
+                raise ValueError(row["section"])
+            author = "Rabindranath Tagore"
         else:
-            raise ValueError(url)
-        print(count, url, sha256(data).hexdigest(), flush=True)
+            author = next(line.split(" [")[0] for line in lines[end:]
+                          if " [" in line or line in ("Unknown", "Anonymous"))
+        if (row["url"] != f"https://www.gutenberg.org/ebooks/{book}" or
+                original != row["original"] or author != row["author"] or original in seen):
+            raise ValueError((row["section"], row["work"], author))
+        seen.add(original)
+    if len(seen) != 300:
+        raise ValueError(f"Expected 300 distinct passages, found {len(seen)}")
+    print("Verified 300 distinct excerpts, source locations and author credits.")
 
 
 if __name__ == "__main__":

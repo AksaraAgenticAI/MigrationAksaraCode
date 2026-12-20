@@ -8,7 +8,7 @@ import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
 internal object BillingFallbackPolicy{
     fun payload(original:JSONObject):JSONObject?{
         val q=original.optString("question")
-        val intent=SaraRequestIdentity.body(q).trimStart()
+        val intent=(q).trimStart()
         if(intent.isBlank()||q.length>32000||intent.startsWith("/")||intent.startsWith("CAMERA_VISION_SEARCH:",true)||NativeSemanticRetrieval.isPrivate(q))return null
         if(listOf("documentText","skillContext","episodicContext","nativeIntentImageContext").any{original.optString(it).isNotBlank()})return null
         if(listOf("media","fileUploads").any{(original.optJSONArray(it)?.length()?:0)>0}||original.has("coarseLocation"))return null

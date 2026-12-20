@@ -62,20 +62,19 @@ a shell getprop persist.sys.locale > "$out/locale.txt"
 a shell getprop ro.build.fingerprint > "$out/fingerprint.txt"
 FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-5554 "$app" "$test" "$capture"
 # The neutral layout capture disables global animations for deterministic geometry.
-# Restore them for Sara's separately recorded motion and lifecycle regression evidence.
+# Restore them for the workspace’s separately recorded motion and lifecycle regression evidence.
 wait_transport
 a shell settings put global window_animation_scale 1
 a shell settings put global transition_animation_scale 1
 a shell settings put global animator_duration_scale 1
-mkdir -p "$out/sara"
-recording=/sdcard/Movies/sara-ui-motion.mp4
+recording=/sdcard/Movies/workspace-ui-motion.mp4
 a shell mkdir -p /sdcard/Movies
 a shell "screenrecord --time-limit 180 --bit-rate 4000000 $recording >/dev/null 2>&1 & echo \$!" > "$out/screenrecord.pid"
 recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
 [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
 sleep 2
 suite_failed=0
-for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest WorkspaceTouchRegressionTest SaraScheduleIntentTest; do
+for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest; do
   wait_transport
   if timeout 240 adb -s emulator-5554 shell am instrument -w -r \
     -e class "my.aksara.nativeapp.$suite" my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
@@ -90,12 +89,8 @@ done
 a shell kill -INT "$recording_pid" >/dev/null 2>&1 || true
 sleep 2
 wait_transport
-a pull "$recording" "$out/sara-ui-motion.mp4"
-test -s "$out/sara-ui-motion.mp4"
-for name in sara-light.png sara-dark.png sara-home-light.png sara-home-dark.png sara-island-light.png sara-island-dark.png sara-completion-light.png sara-completion-dark.png sara-return-light.png sara-return-dark.png sara-motion-0.png sara-motion-1.png sara-motion-2.png sara-motion-3.png sara-motion-4.png sara-motion-5.png; do
-  remote="/sdcard/Android/data/my.aksara.nativeapp/files/sara-visual-evidence/$name"
-  if adb -s emulator-5554 shell test -f "$remote"; then a pull "$remote" "$out/sara/$name"; fi
-done
+a pull "$recording" "$out/workspace-ui-motion.mp4"
+test -s "$out/workspace-ui-motion.mp4"
 mkdir -p "$out/askesis"
 for theme in light dark; do
   remote="/sdcard/Android/data/my.aksara.nativeapp/files/askesis-ui-evidence/askesis-$theme.png"
@@ -112,7 +107,7 @@ manifest = root / "capture/visual-manifest.json"
 report = json.loads(manifest.read_text())
 assert len(report["captures"]) == 44
 suites = []
-for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "SaraMascotVisualTest", "WorkspaceTouchRegressionTest", "SaraScheduleIntentTest"):
+for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "WorkspaceTouchRegressionTest"):
     log = root / (name + ".txt")
     raw = log.read_bytes()
     match = re.search(rb"^OK \(([1-9][0-9]*) tests?\)", raw, re.M)
@@ -123,31 +118,12 @@ result = {"schema": 1, "commit": report["commit"], "status": "capture-and-device
           "captures": len(report["captures"]), "manifestSha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
           "networkIsolation": "Linux network namespace with loopback only",
           "abi": (root/"abi.txt").read_text().strip(), "suites": suites,
-          "saraMascotThemeCaptures": {}, "saraHomeThemeCaptures": {},
-          "saraIslandThemeCaptures": {}, "saraCompletionCaptures": {}, "saraAnchorReturnCaptures": {},
-          "saraMotionFrames": {}, "saraMotionRecordingSha256": "",
           "goldenComparison": "not-run-no-approved-matching-baseline",
           "limitations": ["Debug x86_64 emulator, not physical ARM64 Cortex or real sensors.",
                           "Capture evidence is a candidate baseline, not approved visual equivalence."]}
-def hashes(names):
-    return {name: hashlib.sha256((root/"sara"/name).read_bytes()).hexdigest()
-            for name in names if (root/"sara"/name).is_file()}
 result["askesisThemeCaptures"] = {
     theme: hashlib.sha256((root/"askesis"/("askesis-"+theme+".png")).read_bytes()).hexdigest()
     for theme in ("light", "dark")
 }
-result["saraMascotThemeCaptures"] = hashes(("sara-light.png", "sara-dark.png"))
-result["saraHomeThemeCaptures"] = hashes(("sara-home-light.png", "sara-home-dark.png"))
-result["saraIslandThemeCaptures"] = hashes(("sara-island-light.png", "sara-island-dark.png"))
-result["saraCompletionCaptures"] = hashes(("sara-completion-light.png", "sara-completion-dark.png"))
-result["saraAnchorReturnCaptures"] = hashes(("sara-return-light.png", "sara-return-dark.png"))
-result["saraMotionFrames"] = hashes(tuple("sara-motion-"+str(index)+".png" for index in range(6)))
-result["saraMotionRecordingSha256"] = hashlib.sha256((root/"sara-ui-motion.mp4").read_bytes()).hexdigest()
-assert len(result["saraMascotThemeCaptures"]) == 2, "Missing Sara mascot Light/Dark Android screenshots"
-assert len(result["saraHomeThemeCaptures"]) == 2, "Missing Sara home Light/Dark Android screenshots"
-assert len(result["saraIslandThemeCaptures"]) == 2, "Missing Dynamic Island Light/Dark Android screenshots"
-assert len(result["saraCompletionCaptures"]) == 2, "Missing Sara completion Light/Dark Android screenshots"
-assert len(result["saraAnchorReturnCaptures"]) == 2, "Missing Sara anchor return Light/Dark Android screenshots"
-assert len(result["saraMotionFrames"]) == 6, "Missing Sara native motion sequence frames"
 (root/"device-summary.json").write_text(json.dumps(result, indent=2)+"\n")
 PY

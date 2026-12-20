@@ -195,10 +195,8 @@ internal object AutonomousCore {
         return when(json.getString("kind").uppercase()){
             "WORKSPACE"->Task(Kind.ZIP,Agent.PROJECT,objective)
             "EXECUTION"->Task(Kind.ZIP,Agent.PROJECT_AGENT,objective)
-            "IMAGE"->{
-                require(Regex("""\b(?:imej|gambar|image|ilustrasi|illustration|picture|photo|foto)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)){"Penjanaan imej memerlukan permintaan pengguna."}
-                Task(Kind.IMAGE,Agent.LOCAL,objective)
-            }
+            // The model understood the request in any language ("poster", "logo", "wallpaper"); a word list does not veto it.
+            "IMAGE"->Task(Kind.IMAGE,Agent.LOCAL,objective)
             else->parsePlan(clean,objective)
         }
     }

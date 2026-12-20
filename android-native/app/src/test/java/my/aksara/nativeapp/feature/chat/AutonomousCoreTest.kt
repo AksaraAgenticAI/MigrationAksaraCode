@@ -101,7 +101,8 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.semanticPlan("""{"kind":"WORKSPACE"}""","research").agent)
         assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.semanticPlan("""{"kind":"EXECUTION"}""","compute").agent)
         assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"EXECUTION","command":"rm"}""","x")}.isFailure)
-        assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"IMAGE"}""","buat laporan")}.isFailure)
+        // A visual deliverable named without a listed keyword is still the model's image decision.
+        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.semanticPlan("""{"kind":"IMAGE"}""","reka poster kempen derma darah").kind)
         assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat PDF tentang analisis data").agent)
     }
     @Test fun developerExecutionRequiresExplicitRun(){

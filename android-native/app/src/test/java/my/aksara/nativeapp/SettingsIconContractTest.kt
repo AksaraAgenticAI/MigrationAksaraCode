@@ -15,17 +15,14 @@ import org.junit.Test
 /** Regression for missing Chat & Lampiran artwork and duplicate category symbols. */
 class SettingsIconContractTest {
     @Test fun ordinaryVectorsNeverRestoreArtworkAndIdentityMarksPreserveOriginalColor() {
-        assertFalse(useOriginalHumanisticArtwork(false, true, true, false, false))
-        assertFalse(useOriginalHumanisticArtwork(false, true, true, false, true))
-        assertFalse(useOriginalHumanisticArtwork(false, true, false, false, false))
-        assertFalse(useOriginalHumanisticArtwork(false, false, true, false, false))
-        assertFalse(useOriginalHumanisticArtwork(false, true, true, true, false))
+        assertFalse(useOriginalHumanisticArtwork(false, true, true, false))
+        assertFalse(useOriginalHumanisticArtwork(false, true, true, true))
+        assertFalse(useOriginalHumanisticArtwork(false, true, false, false))
+        assertFalse(useOriginalHumanisticArtwork(false, false, true, false))
         for (custom in listOf(false, true)) {
             for (neutral in listOf(false, true)) {
                 for (customize in listOf(false, true)) {
-                    for (sara in listOf(false, true)) {
-                        assertTrue(useOriginalHumanisticArtwork(true, customize, neutral, sara, custom))
-                    }
+                        assertTrue(useOriginalHumanisticArtwork(true, customize, neutral, custom))
                 }
             }
         }
@@ -91,7 +88,7 @@ class SettingsIconContractTest {
         assertEquals("EA8895" to true,restoreIconAppearance("EA8895",true,false))
         assertEquals("F4F7FB" to false,restoreIconAppearance("F4F7FB",false,true))
         assertEquals("79B9EF" to true,restoreIconAppearance("79B9EF",true,true))
-        assertFalse(useOriginalHumanisticArtwork(false,true,true,false,AksaraAppearance().customIconInk))
+        assertFalse(useOriginalHumanisticArtwork(false,true,true,AksaraAppearance().customIconInk))
     }
     @Test fun ordinaryIllustrationsFollowSwatchesButIdentityMarksDoNot() {
         for(id in listOf("customize","chat-module","privacy","adaptive_ai","dashboard","menu","search","grid","settings","attachment-plus","mic","person-outline","aksara-book-mark","novel","on-device-llm","thinking-mode")) {

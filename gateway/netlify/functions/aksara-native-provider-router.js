@@ -82,7 +82,7 @@ async function runWorkersAI(ai,model,body,signal){
   // Cloudflare GLM model schema: enable_thinking, not reasoning_effort,
   // is the authoritative switch. Avoid hidden reasoning on lightweight turns.
   chat_template_kwargs:{enable_thinking:effort==="high",clear_thinking:true},
-  store:false,...(body.tools?{tools:body.tools,tool_choice:body.tool_choice,parallel_tool_calls:false}:{}),...(body.response_format?{response_format:body.response_format}:{})},{signal});}
+  store:false,...(body.tools?{tools:body.tools,tool_choice:body.tool_choice,parallel_tool_calls:body.tools.some(t=>t?.function?.name==="aksara_propose_native_action")}:{}),...(body.response_format?{response_format:body.response_format}:{})},{signal});}
  catch(err){
   // Only a bounded classification, never provider raw errors, prompts or API keys.
   const message=String(err?.message||"").toLowerCase();
@@ -262,7 +262,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
    let functionExecuted=false,firstFunctionUsage=null,finalQuotaHeaders=null;
-   const builtTools=unifiedIntent?[{type:"function",function:Intent.unifiedDeclaration(unifiedIntent.allowedNativeHandoffActions,unifiedIntent.actionAssets,unifiedIntent.actionConnectors,unifiedIntent.readOnly)}]:pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
+   const builtTools=unifiedIntent?[{type:"function",function:Intent.unifiedDeclaration(unifiedIntent.allowedNativeHandoffActions,unifiedIntent.actionAssets,unifiedIntent.actionConnectors,unifiedIntent.readOnly,unifiedIntent.web!==false)}]:pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
    if(builtTools.length){
      // Older fallback prompt claimed web tools were absent. Correct it for this request.
      providerMessages=providerMessages.map((m,i)=>m.role==="system"
@@ -401,8 +401,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(unified){
      if(!modelReported&&!boundUnifiedModel)throw Object.assign(new Error("Unified stream model unverified"),{status:502,reason:"unified_contract"});
      if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
-     const decision=unified.finish("openai",localOutputLimit?"length":finish);
-     if(decision)return {nativeAction:{...decision,provider:provider.id,model},provider:provider.id,model};
+     const calls=unified.finish("openai",localOutputLimit?"length":finish);
+     if(calls)return {...Intent.proposal(calls,provider.id,model),provider:provider.id,model,reply:full};
     }
     if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);
@@ -422,14 +422,18 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if((!modelReported&&!boundUnifiedModel)||!acceptsUnifiedModel(data.model||body.model)||message?.refusal||message?.function_call)
      throw Object.assign(new Error("Unified intent model/response unverified"),{status:502,reason:"unified_contract"});
     if(calls?.length||choice.finish_reason==="tool_calls"){
-     const call=Array.isArray(calls)&&calls.length===1?calls[0]:null;
-     let args;try{args=JSON.parse(call?.function?.arguments);}catch(_){}
-     const decision=choice.finish_reason==="tool_calls"&&call?.type==="function"&&
-       typeof call.id==="string"&&call.id.length>0&&call.id.length<=200&&
-       (message.content==null||typeof message.content==="string"&&!message.content.trim())?
-       Intent.parseUnifiedCall(call.function?.name,args,unifiedIntent.question):null;
-     if(!decision)throw Object.assign(new Error("Invalid unified action proposal"),{status:502,reason:"unified_contract"});
-     return {nativeAction:{...decision,provider:provider.id,model:data.model||body.model},provider:provider.id,model:data.model||body.model};
+     // Every call is a proposal in provider order; a short visible preface may accompany them.
+     const preface=typeof message.content==="string"?Intent.stripControl(message.content).trim():"";
+     const rows=Array.isArray(calls)?calls.map(call=>{
+      if(call?.type!=="function"||typeof call.id!=="string"||!call.id||call.id.length>200)return null;
+      let args;try{args=JSON.parse(call.function?.arguments);}catch(_){args=null;}
+      return {id:call.id,name:call.function?.name,args};
+     }):[];
+     const parsed=["tool_calls","stop"].includes(choice.finish_reason)&&rows.length&&rows.every(Boolean)&&
+       (message.content==null||typeof message.content==="string")?Intent.parseUnifiedCalls(rows,unifiedIntent.question):null;
+     if(!parsed)throw Object.assign(new Error("Invalid unified action proposal"),{status:502,reason:"unified_contract"});
+     const chosen=data.model||body.model;
+     return {...Intent.proposal(parsed,provider.id,chosen),provider:provider.id,model:chosen,reply:preface};
     }
    }
    if(pinnedMcp){

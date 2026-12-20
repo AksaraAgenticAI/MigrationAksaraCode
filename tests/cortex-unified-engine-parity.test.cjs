@@ -24,8 +24,8 @@ test("Terminal is the unified workspace: no selector, no Hub entries, tasks and 
   assert.doesNotMatch(hub,/Tasks|Terminal|Execution Environment|OpenCode|Hermes|CortexSlot\.entries/);
   assert.match(screen,/val taskSlot=if\(project==null&&mainSelected\)vm\.lastTaskSlot else null/);
   assert.match(screen,/if\(taskSlot!=null\)CortexNativeAgentPanel\(taskSlot,vm/);
-  assert.match(screen,/onTask=if\(project==null&&mainSelected\)/);
-  assert.match(screen,/private fun CortexEnvironmentButton\(/);
+  assert.doesNotMatch(screen,/onTask=|private fun CortexEnvironmentButton\(|"Execution Environment"/);
+  assert.match(screen,/CortexComposerRoute\.route\(line,state,true\)/);
   assert.doesNotMatch(screen,/internal fun selectSlotFromHeader|DropdownMenu/);
 });
 

@@ -34,4 +34,14 @@ class AksaraBrainTest {
         assertTrue(out.length<=brain.maxChars)
         assertFalse(out.contains("REKONSILIASI"))
     }
+
+    @Test fun personalRouteCarriesTheGatewayPersona() {
+        val gateway=org.json.JSONObject(listOf("src/main/assets/aksara-brain.json","app/src/main/assets/aksara-brain.json","android-native/app/src/main/assets/aksara-brain.json")
+            .map{File(it)}.first{it.exists()}.readText()).getJSONArray("persona")
+        assertTrue(brain.persona.isNotBlank())
+        val identity=brain.identity(null)
+        assertTrue(identity.startsWith(brain.core))
+        for(i in 0 until gateway.length())assertTrue(identity.contains(gateway.getString(i)))
+        assertTrue(brain.identity(brain.sections.map{it.id}).length<=brain.maxChars)
+    }
 }

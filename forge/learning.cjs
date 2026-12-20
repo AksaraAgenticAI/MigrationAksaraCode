@@ -5,7 +5,7 @@ const ledger=[
   ["EL-002","stale-route","c14db4ae","pre-normalization assertion","Assert normalized connector request","Reject raw or unguarded dispatch","Trace shared route before changing assertions"],
   ["EL-003","timeout","c14db4ae","unknown","Separate 60s process ceiling from correctness","Preserve assertions and flag repeated slowdown","Review comparable durations before changing limits"],
   ["EL-004","callback-read","cd510179","callback reads composition local","Capture action during composition","Reject callback read and require Android compile","Separate source from compile"],
-  ["EL-005","persona-prefix","6fa30797","unknown","Normalize semantic request only","Preserve provider context, transcript and permission","Test owner dispatch and denial"]
+  ["EL-005","request-preservation","6fa30797","unknown","Normalize semantic request only","Preserve provider context, transcript and permission","Test owner dispatch and denial"]
 ].map(([id,failure,evidence,cause,correction,regression,proposal])=>({id,failure,evidence,cause,correction,regression,proposal}));
 function consolidate(records){
   const unique=new Map();
@@ -37,11 +37,10 @@ function fixtures(read){
   const guarded=s=>s.includes("!localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)")&&
     s.includes("val mcpQuestion=inheritedMcpQuestion?:nativeMcpComposition?.connectorQuestion?:routeQuestion")&&
     /if\(!eligible\).*else McpChatTools.run.*mcpQuestion/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(routeQuestion))ambientContext");
-  const captured=s=>/onActivity=\{islandOpen=true\}/.test(s)&&
-    !/onActivity=\{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);
-  const persona=read(chat+"SaraPersonalAssistant.kt");
-  const dispatch=s=>persona.includes('if (isSara(text)) marker.replaceFirst(text.trimStart(), "").trim() else text')&&
-    s.includes("NativeExecutionIntent.matches(routeQuestion)")&&s.includes("SaraPersonalAssistant.request(question)")&&s.includes('"user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note')&&
+  const captured=s=>/LocalWorkspaceIslandOpen provides \{islandOpen=true\}/.test(s)&&
+    !/LocalWorkspaceIslandOpen provides \{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);
+  const dispatch=s=>
+    s.includes("NativeExecutionIntent.matches(routeQuestion)")&&s.includes("val routeQuestion = question")&&s.includes('"user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note')&&
     ["AutonomousCore.isRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(routeQuestion)"))&&s.includes("McpChatTools.explicitRequest(mcpQuestion)")&&
     s.includes("memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion")&&
     s.includes("publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory")&&guarded(s);
@@ -53,8 +52,8 @@ function fixtures(read){
       !guarded(vm.replaceAll("!localOnly && !nativeDeterministic","true"))&&!guarded(vm.replaceAll("if(!eligible)","if(false)")),
     "EL-003":/test-cortex-bootstrap.py.*timeout:60000/.test(read("tests/cortex-workstation.test.cjs"))&&
       timing([slow,slow],29400).review&&timing([slow],29400).passed&&!timing([{...slow,assertions:false}],29400).passed,
-    "EL-004":captured(screen)&&!captured(screen.replaceAll("onActivity={islandOpen=true}","onActivity={LocalWorkspaceIslandOpen.current?.invoke()}")),
-    "EL-005":dispatch(vm)&&!dispatch(vm.replaceAll("SaraPersonalAssistant.request(question)","question"))&&
+    "EL-004":captured(screen)&&!captured(screen.replaceAll("LocalWorkspaceIslandOpen provides {islandOpen=true}","LocalWorkspaceIslandOpen provides {LocalWorkspaceIslandOpen.current?.invoke()}")),
+    "EL-005":dispatch(vm)&&!dispatch(vm.replaceAll("val routeQuestion = question","question"))&&
       !dispatch(vm.replaceAll("(displayQuestion?.takeIf{it.isNotBlank()}?:question)+note","routeQuestion+note"))&&!dispatch(vm.replaceAll("!publicOnly","true"))
   };
 }

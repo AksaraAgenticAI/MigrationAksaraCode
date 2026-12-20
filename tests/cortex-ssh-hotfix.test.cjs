@@ -71,11 +71,13 @@ test('Adaptive selection stays in the named local or SSH workspace',()=>{
  assert.doesNotMatch(hub,/Tasks|Terminal|Execution Environment|selectAutomaticEngineering/);
  assert.doesNotMatch(screen,/allowAutomatic|Text\(uiLabel\("Automatic"/);
  assert.doesNotMatch(screen,/uiLabel\("Local","Tempatan"\)/);
- assert.match(screen,/onEnvironment=if\(vm\.ssh\.taskLocked\)null else/);
+ // The environment follows the Terminal: no composer or Hub selector; local projects match the shell directory.
+ assert.doesNotMatch(screen,/onEnvironment|CortexEnvironmentButton|"Execution Environment"/);
+ assert.match(screen,/ssh\.profiles\.firstOrNull\{!it\.remote&&CortexComposerRoute\.within\(cwd,CortexComposerRoute\.localPath\(it\.label\)\)\}/);
  assert.match(screen,/canSubmitTask\(prompt:String\):Boolean=selectedSlot==CortexSlot\.MAIN&&ssh\.selected==null/);
  assert.match(manager,/automaticSlot\(\)\?:CortexSlot.valueOf\(EngineeringRoutePolicy.preferred\(\).name\)/);
  assert.match(manager,/automaticSlots\[request.target.revision\]=request.slot/);
- assert.match(manager,/command\(listOf\("local",name,path\)\)/);
+ assert.doesNotMatch(manager,/fun CortexSshEnvironmentPanel|fun registerLocal/);
  assert.match(screen,/CortexSshConversation\(vm.ssh,selectedSlot,vm.automaticEngineering/);
  assert.match(manager,/AgentButton\("Switch to Local",enabled\)\{vm\.chooseSsh\(null\)\}/);
  assert.match(manager,/AgentButton\("Use SSH in Code",enabled\)\{vm\.chooseSsh\(target\)\}/);
@@ -84,8 +86,8 @@ test('Adaptive selection stays in the named local or SSH workspace',()=>{
 
 test('SSH registration uses bounded IME-aware scroll with independent fixed actions',()=>{
  const modal=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt','utf8');
- const ssh=manager.slice(manager.indexOf('fun CortexSshManagerPanel('),manager.indexOf('fun CortexSshEnvironmentPanel('));
- assert.match(screen,/imeAware=title in setOf\("SSH","Execution Environment"\)/);
+ const ssh=manager.slice(manager.indexOf('fun CortexSshManagerPanel('),manager.indexOf('fun CortexSshConversation('));
+ assert.match(screen,/imeAware=title=="SSH"/);
  assert.match(screen,/"SSH" -> Modifier\.weight\(1f,fill=false\)\.fillMaxWidth\(\)/);
  assert.match(modal,/if\(imeAware\)Modifier\.imePadding\(\) else Modifier/);
  assert.match(ssh,/Column\(Modifier\.weight\(1f,fill=false\)\.fillMaxWidth\(\)\.verticalScroll\(rememberScrollState\(\)\)/);

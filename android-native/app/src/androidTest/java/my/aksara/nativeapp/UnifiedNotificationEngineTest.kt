@@ -12,22 +12,22 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UnifiedNotificationEngineTest {
-    @Test fun saraAndCortexShareNativeProgressPresentationAndKeepDistinctIdentity() {
+    @Test fun appAndCortexShareNativeProgressPresentationAndKeepDistinctIdentity() {
         val context=ApplicationProvider.getApplicationContext<Context>()
         val channel="aksara_test_unified_notification"
         UnifiedNotificationEngine.ensureChannel(context,channel,"Test status",NotificationManager.IMPORTANCE_LOW)
 
-        val sara=UnifiedNotificationEngine.build(context,channel,R.drawable.aksara_icon_transparent,
-            "Sara Personal Assistant","Planning the next step",identity=UnifiedNotificationEngine.Identity.SARA,
+        val app=UnifiedNotificationEngine.build(context,channel,R.drawable.aksara_icon_transparent,
+            "Aksara","Planning the next step",identity=UnifiedNotificationEngine.Identity.AKSARA,
             kind=UnifiedNotificationEngine.Kind.PROGRESS,progress=UnifiedNotificationEngine.Progress(64,100),ongoing=true)
-        assertEquals("Sara Personal Assistant",sara.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertEquals(64,sara.extras.getInt(Notification.EXTRA_PROGRESS))
-        assertEquals(100,sara.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
-        assertEquals(Notification.COLOR_DEFAULT,sara.color)
-        assertEquals(R.drawable.sara_notification_status,sara.smallIcon.resId)
+        assertEquals("Aksara",app.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(64,app.extras.getInt(Notification.EXTRA_PROGRESS))
+        assertEquals(100,app.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
+        assertEquals(Notification.COLOR_DEFAULT,app.color)
+        assertEquals(R.drawable.aksara_runtime_status,app.smallIcon.resId)
 
         val timed=UnifiedNotificationEngine.build(context,channel,R.drawable.aksara_icon_transparent,
-            "Sara","Thinking",identity=UnifiedNotificationEngine.Identity.SARA,ongoing=true,
+            "Aksara","Thinking",identity=UnifiedNotificationEngine.Identity.AKSARA,ongoing=true,
             startedAtWallTimeMillis=System.currentTimeMillis()-8_000L)
         assertTrue(timed.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
         assertTrue(timed.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
@@ -36,7 +36,7 @@ class UnifiedNotificationEngineTest {
             "Cortex Runtime","Session active",identity=UnifiedNotificationEngine.Identity.CORTEX,
             kind=UnifiedNotificationEngine.Kind.PROGRESS,indeterminate=true,ongoing=true)
         assertTrue(cortex.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE))
-        assertEquals(R.drawable.sara_notification_status,cortex.smallIcon.resId)
+        assertEquals(R.drawable.aksara_runtime_status,cortex.smallIcon.resId)
         assertEquals(Notification.COLOR_DEFAULT,cortex.color)
         assertNotNull(context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel))
     }

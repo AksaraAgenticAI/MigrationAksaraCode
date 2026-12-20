@@ -5,68 +5,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceActivityPolicyTest {
-    @Test fun compactActivityRemovesOnlyRedundantSaraIdentityProse(){
-        assertEquals("Running native tools",workspaceActivityStatus("Sara Personal Assistant · Running native tools"))
-        assertEquals("Speaking",workspaceActivityStatus("Sara: Speaking"))
-        assertEquals("Researching Sources",workspaceActivityStatus("Researching Sources"))
-        val sara=WorkspaceActivity("Chat","Running native tools",UnifiedNotificationEngine.Identity.SARA)
-        assertEquals("Sara",workspaceActivityTitle(sara))
-    }
-    @Test fun saraIslandMotionOnlyReflectsActualRuntimeStatus(){
-        assertEquals(SaraMotionState.CURIOUS,saraIslandMotionState("Discovering Tools"))
-        assertEquals(SaraMotionState.LISTENING,saraIslandMotionState("Listening"))
-        assertEquals(SaraMotionState.THINKING,saraIslandMotionState("Preparing context"))
-        assertEquals(SaraMotionState.WORKING,saraIslandMotionState("Researching Sources"))
-        assertEquals(SaraMotionState.SPEAKING,saraIslandMotionState("Speaking"))
-        assertEquals(SaraMotionState.IDLE,saraIslandMotionState("unknown"))
-    }
-
     private fun snapshot(vararg entries:Pair<String,String>)=NativeRuntimeBus.Snapshot(
         latest=entries.associate{(id,status)->id to NativeRuntimeBus.Signal(id,status,0)}
     )
 
-    @Test fun toolCatalogueUsesActualOwnerStateAndApproval(){
-        val request=ChatState(busy=true,responsePhase="native_tool",saraTurn=true)
-        fun status(tools:Map<String,String>,approval:Boolean=false)=activeWorkspaceOperations(request.copy(executionTools=tools),snapshot(),approvalPending=approval).single().saraStatusId
-        assertNull(status(emptyMap()))
-        assertEquals("sara.di.tool_execution.queued",status(mapOf("mcp.lookup" to "queued")))
-        assertEquals("sara.di.tool_execution.running",status(mapOf("mcp.lookup" to "running")))
-        assertNull(status(mapOf("mcp.disclosure" to "queued")))
-        assertEquals("sara.di.permission.approval",status(emptyMap(),true))
-        assertEquals(SaraMotionState.INTERRUPTED,saraIslandMotionState("Voice paused"))
-        assertEquals(SaraMotionState.INTERRUPTED,saraIslandMotionState("Suara dijeda"))
-    }
-
-    @Test fun semanticAutonomousStagesRequireActualCurrentOwnerReceipts(){
-        fun status(vararg tools:Pair<String,String>)=SaraContentCatalog.chatStatusId("native_tool",false,mapOf(*tools))
-        assertEquals("sara.di.offline.needed",status("autonomous.queue.network" to "running"))
-        assertNull(status("autonomous.queue.network" to "returned"))
-        for((key,id) in mapOf(
-            "autonomous.project.compare" to "thinking.compare","autonomous.project.validate" to "thinking.check",
-            "autonomous.project.revise" to "planning.revise","mcp.scope" to "intent.scope",
-            "research.dates" to "web_search.check","autonomous.native.audio" to "audio.export"
-        )){
-            assertEquals("sara.di."+id,status(key to "running"))
-            for(terminal in listOf("idle","returned","unavailable","cancelled"))assertNull(status(key to terminal))
-        }
-        assertEquals("sara.di.autonomous.step",status("autonomous.project.step.a" to "running"))
-        assertEquals("sara.di.autonomous.queued",status("autonomous.project.step.a" to "queued"))
-        assertEquals("sara.di.planning.outline",status("autonomous.project.plan" to "running"))
-        assertEquals("sara.di.research.review",status("autonomous.research" to "running"))
-        assertEquals("sara.di.tool_execution.queued",status("autonomous.plan" to "queued"))
-        assertNull(status("autonomous.project.step.a" to "returned"))
-        assertNull(SaraContentCatalog.chatStatusId("streaming",false,mapOf("autonomous.research" to "running")))
-        assertEquals("sara.di.permission.approval",SaraContentCatalog.chatStatusId("native_tool",true,mapOf("autonomous.research" to "running")))
-    }
-    @Test fun recoveryCopyDoesNotClaimCancellationOrSuccessfulRecovery(){
-        assertEquals("sara.di.errors.timeout",SaraContentCatalog.recoveryStatusId("timeout"))
-        assertEquals("sara.di.errors.generic",SaraContentCatalog.recoveryStatusId("backend"))
-        assertEquals("sara.di.errors.unavailable",SaraContentCatalog.recoveryStatusId("provider_unavailable"))
-        assertNull(SaraContentCatalog.recoveryStatusId("cancelled"))
-        assertNull(SaraContentCatalog.recoveryStatusId(null))
-        assertEquals("sara.di.recovery.active",SaraContentCatalog.voiceStatusId("reconnecting"))
-        assertNull(SaraContentCatalog.voiceStatusId("connecting"))
-    }
     @Test fun idleAndCompletedSignalsDoNotCreateIsland(){
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
             "cortex.agent.ubuntu" to "idle","model.operation" to "idle",
@@ -84,39 +26,14 @@ class WorkspaceActivityPolicyTest {
         assertEquals("Downloading Model",activity.single{it.label=="Model"}.status)
     }
 
-    @Test fun saraWorkspaceActivityCarriesOwnerElapsedStart(){
+    @Test fun chatWorkspaceActivityCarriesOwnerElapsedStart(){
         val started = 1234L
         val operation=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming",
-            operationStartedElapsedMs=started,saraTurn=true,messages=listOf(my.aksara.nativeapp.core.storage.Message("u","user","hello"))),snapshot())
+            operationStartedElapsedMs=started,messages=listOf(my.aksara.nativeapp.core.storage.Message("u","user","hello"))),snapshot())
             .single()
-        assertEquals(UnifiedNotificationEngine.Identity.SARA,operation.identity)
         assertEquals(started,operation.startedAtElapsedMs)
     }
 
-    @Test fun saraAndCortexKeepTheirActivityIdentityOnTheSharedLifecycle(){
-        val sara=ChatState(busy=true,responsePhase="streaming",saraTurn=true,messages=listOf(Message("u","user","plan tomorrow")))
-        val activity=activeWorkspaceOperations(sara,snapshot("voice.live" to "listening"))
-        assertEquals(UnifiedNotificationEngine.Identity.SARA,activity.first().identity)
-        assertEquals("Chat",activity.first().label)
-        val cortex=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming"),snapshot())
-        val expectedCortexIdentity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)
-            UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA
-        assertEquals(expectedCortexIdentity,cortex.first().identity)
-        assertNotEquals(UnifiedNotificationEngine.Identity.SARA,cortex.first().identity)
-    }
-
-    @Test fun gentleStatusRequiresAdmittedSaraIdentityAndMatchingOwnerState(){
-        val request=ChatState(busy=true,responsePhase="recall",saraTurn=true)
-        assertEquals("sara.di.memory_retrieval.search",activeWorkspaceOperations(request,snapshot()).single().saraStatusId)
-        assertNull(activeWorkspaceOperations(request.copy(saraTurn=false),snapshot()).single().saraStatusId)
-        assertNull(activeWorkspaceOperations(request.copy(responsePhase="streaming"),snapshot()).single().saraStatusId)
-        val voice=activeWorkspaceOperations(ChatState(),snapshot("voice.live" to "listening","voice.live.personality" to "sara")).single()
-        assertEquals("sara.di.voice.listen",voice.saraStatusId)
-        assertEquals("Listening",voice.status)
-        assertNull(activeWorkspaceOperations(ChatState(),snapshot("voice.live" to "active","voice.live.personality" to "sara")).single().saraStatusId)
-        assertNull(activeWorkspaceOperations(ChatState(),snapshot("voice.live" to "listening","voice.live.personality" to "default")).single().saraStatusId)
-        assertEquals("Saya mahu bercerita tentang: Minat.",saraTopicDraft("Minat",false))
-    }
     @Test fun navigationAndDownloadExposeOnlyMeasuredProgress(){
         val active=activeWorkspaceOperations(ChatState(),snapshot(
             "today.navigation" to "active","today.navigation.guidance" to "Turn left",

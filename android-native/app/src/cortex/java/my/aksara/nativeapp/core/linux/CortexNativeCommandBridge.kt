@@ -147,7 +147,7 @@ internal object CortexNativeCommandBridge {
                 NotificationChannel(CHANNEL, "Aksara Ubuntu", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { setShowBadge(false) })
             val notification = Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.sara_notification_status)
+                .setSmallIcon(R.drawable.aksara_runtime_status)
                 .setContentTitle("Aksara Ubuntu")
                 .setContentText(value.take(180))
                 .setAutoCancel(true)

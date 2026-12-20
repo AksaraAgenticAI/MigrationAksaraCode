@@ -38,6 +38,11 @@ internal class ChatInferenceTransport(
     ): Outcome {
         var sawFirstDelta = false
         var finishedEvent:ChatEvent.Done?=null
+        // Visible text released so far: a provider may announce an action before proposing it.
+        val streamed=StringBuilder()
+        // Defence in depth for the Adaptive stream: control metadata from any route is never rendered.
+        // A personal session already frames its own stream with this turn's nonce.
+        var controlFilter=if(hasPersonalSession)null else NativeActionFrame(emptyList())
         var inlineProposal:String?=null
         val webSearchEnabled=payload.optBoolean("webSearchEnabled",true)
         // Explicit standalone public query plus the saved public-research grant.
@@ -85,48 +90,21 @@ internal class ChatInferenceTransport(
                 if(!sawFirstDelta&&finishedEvent==null)mutable.update{it.copy(responsePhase=incoming.phase)}
                 return
             }
-            // The gateway returns a typed handoff before streaming text; execute once in this turn.
-            val directive=(incoming as? ChatEvent.Done)?.nativeAction
-            val event:ChatEvent=if(directive!=null){
-                val handled=if(admits(directive)&&!sawFirstDelta&&finishedEvent==null)execute(directive) else null
-                currentCoroutineContext().ensureActive()
-                if(!isCurrentRequest())return
-                if(handled!=null && !hasPersonalSession && !publicOnly && !hasPlugin && effective==null &&
-                    documentText.isBlank() && !incoming.partial && !sawFirstDelta && finishedEvent==null) {
-                    AdaptiveReadback.continueTurn(payload,offered,directive,handled,
-                        authorized={isCurrentRequest() && adaptiveSharingAllowed()},
-                        execute={d->if(admits(d))execute(d) else null},
-                        infer={request->
-                            mutable.update{it.copy(responsePhase="provider_connecting")}
-                            var response:ChatEvent.Done?=null
-                            withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
-                                api.chat(request).collect{part->
-                                    if(isCurrentRequest())when(part){
-                                        is ChatEvent.Done->response=part
-                                        else->consumeEvent(part)
-                                    }
-                                }
-                            }
-                            response
-                        },visible={sawFirstDelta})
-                }else if(handled!=null)handled
-                else if(incoming is ChatEvent.Done&&incoming.provider!="aksara_local"&&
-                    incoming.reply.isNotBlank()&&incoming.researchStatus!="native_action_pending"&&incoming.toolsUsed.isEmpty()){
-                    incoming.copy(nativeAction=null)
-                }else if(sawFirstDelta&&finishedEvent==null){
-                    pending.flush()
-                    throw ApiFailure(502,"Jawapan terputus sebelum habis. Tiada pengulangan automatik inferens; gunakan Retry jika perlu.")
-                }else ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
-            }else when(incoming){
-                is ChatEvent.Delta->ChatEvent.Delta(inlineMemory?.delta(incoming.text)?:incoming.text)
+            // Typed handoffs never reach here: they are collected and executed by the action loop below.
+            val event:ChatEvent=when(incoming){
+                is ChatEvent.Delta->{
+                    val text=inlineMemory?.delta(incoming.text)?:incoming.text
+                    ChatEvent.Delta(controlFilter?.delta(text)?:text)
+                }
                 is ChatEvent.Done->{
                     val framed=inlineMemory?.finish(incoming.reply)
-                    if(framed==null)incoming else {
+                    val done=if(framed==null)incoming else {
                         if(!incoming.partial&&incoming.provider!="aksara_local"&&incoming.sources.isEmpty()&&incoming.toolsUsed.isEmpty()&&
                             incoming.researchStatus in setOf("","not_requested")&&framed.reply.isNotBlank())
                             inlineProposal=framed.proposal
                         incoming.copy(reply=framed.reply)
                     }
+                    if(controlFilter==null)done else done.copy(reply=NativeActionFrame.stripControl(done.reply))
                 }
                 else->incoming
             }
@@ -135,6 +113,7 @@ internal class ChatInferenceTransport(
                     sawFirstDelta = true
                     mutable.update { it.copy(responsePhase = "streaming",lastFirstTokenMs=elapsedMs()) }
                 }
+                streamed.append(event.text)
                 pending.append(event.text)
                 return
             }
@@ -158,6 +137,8 @@ internal class ChatInferenceTransport(
             else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming
             else consumeEvent(incoming)
         }
+        val turnRun=ActionTurnRun()
+        var recipient:String?=null
         // An ordinary direct provider stream is bounded by socket inactivity
         // and Stop, not by a second total collection timer. Buffered direct
         // sends keep their transport deadline; specialized research keeps its guard.
@@ -165,65 +146,97 @@ internal class ChatInferenceTransport(
         else withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
             events.collect { deferOrConsume(it) }
         }
-        // Provider-native calls (and validated compatibility proposals) run after the provider stream is
-        // collected; a continuation returns structured results to the same provider conversation.
+        // Provider-native calls, validated compatibility proposals and gateway handoffs run after the provider
+        // stream is collected. Every call keeps its id; identical calls execute once per request; results return
+        // to the same provider conversation (BYOK) or the same Adaptive recipient (gateway readback).
         var next=handoffEvent
         var steps=0
         while(next!=null&&isCurrentRequest()){
             val current:ChatEvent.Done=next
             next=null
-            val turn=current.actionTurn
+            val gateway=!hasPersonalSession
+            val turn=current.actionTurn?:current.nativeAction?.let{d->
+                NativeActionTurn(listOf(NativeActionTurn.Call("call-0",NativeActionSchema.functionName(d.action),d)),null)}
             if(turn==null){consumeEvent(current);break}
-            if(++steps>4){consumeEvent(current.copy(actionTurn=null,reply=current.reply.ifBlank{"Had langkah tindakan dicapai. Tiada tindakan lanjut dijalankan."}));break}
-            val preface=current.reply
-            if(preface.isNotBlank()&&!sawFirstDelta)consumeEvent(ChatEvent.Delta(preface))
-            val observations=mutableListOf<NativeActionTurn.Observation>()
-            val results=mutableListOf<ChatEvent.Done>()
-            val seen=HashMap<String,NativeActionTurn.Observation>()
-            var continuable=true
-            for(call in turn.calls.take(my.aksara.nativeapp.core.network.ProviderToolCalls.MAX_CALLS)){
+            // Loop guard only: real bounds are the owner's BYOK call allowance and the Adaptive result envelope.
+            if(++steps>ActionTurnRun.MAX_ROUNDS){
+                consumeEvent(turnRun.finish(current.copy(actionTurn=null,nativeAction=null,
+                    reply=(if(gateway)streamed.toString() else current.reply).trim().ifBlank{"Had langkah tindakan dicapai. Tiada tindakan lanjut dijalankan."})))
+                break
+            }
+            // A gateway proposal from another provider than the one composing this turn is never executed.
+            if(gateway&&recipient!=null&&turn.calls.any{it.directive!=null&&it.directive.provider!=recipient}){
+                consumeEvent(turnRun.fallback(streamed.toString().trim(),current));break
+            }
+            if(gateway&&recipient==null)recipient=turn.calls.firstNotNullOfOrNull{it.directive}?.provider
+            // Visible text so far is kept: a provider may announce an action before proposing it.
+            val preface=if(gateway)streamed.toString().trim() else current.reply
+            if(!gateway&&preface.isNotBlank()&&!sawFirstDelta)consumeEvent(ChatEvent.Delta(preface))
+            val step=mutableListOf<ActionTurnRun.Executed>()
+            for(call in turn.calls.take(ProviderToolCalls.MAX_CALLS)){
                 val d=call.directive
-                val key=d?.let{it.action+"\u0000"+it.prompt+"\u0000"+it.args}
-                // The same validated action twice in one turn executes once.
-                val repeat=seen[key]
-                if(repeat!=null){observations+=NativeActionTurn.Observation(call.id,call.name,repeat.content,repeat.error);continue}
-                val result=if(d!=null&&admits(d))execute(d) else null
+                val prior=turnRun.prior(d)
+                val result=when{
+                    prior!=null->prior.result
+                    d!=null&&admits(d)&&finishedEvent==null->execute(d)
+                    else->null
+                }
                 currentCoroutineContext().ensureActive()
                 if(!isCurrentRequest())return Outcome(finishedEvent,inlineProposal)
-                val observation=if(result==null)NativeActionTurn.Observation(call.id,call.name,
-                    "Not executed: this action is not available, not valid or not authorized for this turn.",true)
-                else{
-                    results+=result
-                    if(d!!.action in setOf("media.generate","task.run","connector.use","memory.manage"))continuable=false
-                    NativeActionTurn.Observation(call.id,call.name,result.reply.take(8000),result.researchStatus=="native_unavailable")
-                }
-                observations+=observation
-                if(key!=null)seen[key]=observation
+                step+=turnRun.record(call,result,repeated=prior!=null)
             }
             val audit=mapOf("Semantic route" to turn.calls.mapNotNull{it.directive?.action}.distinct().joinToString().ifBlank{"rejected"},
                 "Intent model" to (turn.calls.firstNotNullOfOrNull{it.directive}?.let{it.provider+" · "+it.model}?:current.provider))
-            fun join(a:String,b:String)=listOf(a.trim(),b.trim()).filter{it.isNotEmpty()}.joinToString("\n\n")
-            fun carried(done:ChatEvent.Done)=done.copy(
-                toolsUsed=(results.flatMap{it.toolsUsed}+done.toolsUsed).distinct(),
-                sources=(results.flatMap{it.sources}+done.sources).distinct(),
-                evidenceLinks=(results.flatMap{it.evidenceLinks}+done.evidenceLinks).distinct(),
-                nativeAudit=done.nativeAudit+audit)
-            val resume=turn.resume
-            if(resume!=null&&continuable&&observations.isNotEmpty()){
-                mutable.update{it.copy(responsePhase="provider_connecting")}
-                if(sawFirstDelta)consumeEvent(ChatEvent.Delta("\n\n"))
-                var resumed:ChatEvent.Done?=null
-                resume(observations).collect{event->if(event is ChatEvent.Done)resumed=event else consumeEvent(event)}
-                val done=resumed?:break
-                next=carried(done.copy(reply=join(preface,done.reply)))
-                continue
+            turnRun.audit+=audit
+            // Results go back only when the provider needs data to answer; a generation-only step (an image, a
+            // task, a memory edit) is complete as its receipt and costs no extra round trip.
+            val readback=if(gateway&&turnRun.needsProvider(step,true)&&!current.partial&&!publicOnly&&!hasPlugin&&effective==null&&
+                documentText.isBlank()&&adaptiveSharingAllowed())recipient?.takeIf{it.isNotBlank()}?.let{who->
+                    turnRun.adaptiveRows(step,payload,offered)?.put("nativeRecipient",who)} else null
+            val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
+                !gateway->if(turnRun.needsProvider(step,false))turn.resume else null
+                readback!=null->{_->api.chat(readback)}
+                else->null
             }
-            next=when{
-                results.size==1&&preface.isBlank()->results.single().let{it.copy(nativeAudit=it.nativeAudit+audit)}
-                results.isEmpty()->ChatEvent.Done(preface.ifBlank{"Tindakan yang dicadangkan tidak tersedia atau tidak dibenarkan untuk giliran ini. Tiada tindakan dijalankan."},
-                    current.provider,emptyList(),model=current.model,researchStatus="native_unavailable",nativeAudit=current.nativeAudit+audit)
-                else->carried(results.last().copy(reply=join(preface,results.joinToString("\n\n"){it.reply})))
-            }.copy(actionTurn=null)
+            if(resume!=null&&isCurrentRequest()){
+                mutable.update{it.copy(responsePhase="provider_connecting")}
+                if(gateway)controlFilter=NativeActionFrame(emptyList())
+                var resumed:ChatEvent.Done?=null
+                var spoke=false
+                val outcome=runCatching{
+                    withTimeout(if(gateway)ChatTransportBudget.COLLECTION_TIMEOUT_MS else Long.MAX_VALUE){
+                        resume(step.map{it.observation}).collect{event->
+                            if(!isCurrentRequest())return@collect
+                            when(event){
+                                is ChatEvent.Done->resumed=event
+                                is ChatEvent.Delta->{
+                                    if(event.text.isNotEmpty()&&!spoke){spoke=true;if(streamed.isNotBlank())consumeEvent(ChatEvent.Delta("\n\n"))}
+                                    consumeEvent(event)
+                                }
+                                else->consumeEvent(event)
+                            }
+                        }
+                    }
+                }
+                outcome.exceptionOrNull()?.let{e->
+                    currentCoroutineContext().ensureActive()
+                    // A continuation that already spoke cannot be replaced silently; otherwise receipts stand.
+                    if(spoke||!gateway||e is CancellationException&&e !is TimeoutCancellationException)throw e
+                }
+                val done=resumed
+                val proposes=done!=null&&(done.actionTurn!=null||done.nativeAction!=null)
+                if(done!=null&&(proposes||done.reply.isNotBlank()&&(!gateway||done.provider==recipient))){
+                    next=when{
+                        // Further calls: a gateway handoff carries no text of its own; visible text is in the stream.
+                        proposes&&gateway->done
+                        proposes->done.copy(reply=ActionTurnRun.join(preface,done.reply))
+                        else->turnRun.carry(done.copy(reply=ActionTurnRun.join(preface,done.reply)))
+                    }
+                    continue
+                }
+                // No usable continuation: the executed results stand as the answer.
+            }
+            next=turnRun.conclude(preface,current,gateway).copy(actionTurn=null,nativeAction=null)
         }
         // Provider transport is fully collected before invoking another model; no nested scheduler lock.
         deferredDone?.let{done->if(isCurrentRequest())consumeEvent(requireNotNull(finalizeDelegated)(done))}
@@ -232,60 +245,123 @@ internal class ChatInferenceTransport(
 }
 
 
-/** A gateway handoff has already released the inference scheduler. Each read is executed once,
- * then the same Adaptive recipient can reason over its results or request another distinct read.
- * This path never resumes private connector exchanges, memory edits or side effects. */
-internal object AdaptiveReadback {
-    private val reads=setOf("today.crypto","today.github","system.monitor","provider.health")
-    private const val MAX_READS=3
+/**
+ * One request's action execution record across steps. Identical validated calls run once; every call (repeats
+ * included) gets a result paired with its own id; metadata of executed results (generated Studio image, sources,
+ * evidence links, tools, audit) survives the provider's continuation instead of being replaced by its text.
+ */
+internal class ActionTurnRun {
+    class Executed(val call:NativeActionTurn.Call,val result:ChatEvent.Done?,val observation:NativeActionTurn.Observation,val repeated:Boolean)
+    private val seen=HashMap<String,Executed>()
+    val results=mutableListOf<ChatEvent.Done>()
+    var audit:Map<String,String> = emptyMap()
+    private val rows=JSONArray()
 
-    suspend fun continueTurn(payload:JSONObject,offered:Set<String>,first:NativeActionDirective,initial:ChatEvent.Done,
-        authorized:()->Boolean,execute:suspend (NativeActionDirective)->ChatEvent.Done?,
-        infer:suspend (JSONObject)->ChatEvent.Done?,visible:()->Boolean):ChatEvent.Done {
-        if(first.action !in reads || first.action !in offered || first.provider.isBlank() ||
-            !payload.optBoolean("equalProviderPool") || !payload.optBoolean("contextFallback") ||
-            !payload.optBoolean("nativeIntentRouting") || payload.optBoolean("nativeIntentResolved"))return initial
-        val remaining=offered.intersect(reads).toMutableSet()
-        val rows=JSONArray()
-        val receipts=mutableListOf<ChatEvent.Done>()
-        fun carry(result:ChatEvent.Done)=result.copy(
-            toolsUsed=(receipts.flatMap{it.toolsUsed}+result.toolsUsed).distinct(),
-            sources=(receipts.flatMap{it.sources}+result.sources).distinct(),
-            evidenceLinks=(receipts.flatMap{it.evidenceLinks}+result.evidenceLinks).distinct(),
-            nativeAudit=receipts.flatMap{it.nativeAudit.entries}.associate{it.key to it.value}+result.nativeAudit)
-        fun fallback()=carry(receipts.last().copy(reply=receipts.joinToString("\n\n"){it.reply}))
-        var directive=first
-        var receipt=initial
-        while(true){
-            receipts+=receipt
-            currentCoroutineContext().ensureActive()
-            if(!authorized() || !remaining.remove(directive.action) || receipt.partial ||
-                receipt.provider!="aksara_local" || receipt.researchStatus!="native_observation" ||
-                directive.action !in receipt.toolsUsed || receipt.reply.isBlank() || receipt.reply.length>8000 ||
-                NativeSensitiveInput.protectedMaterial(receipt.reply))return fallback()
-            rows.put(JSONObject().put("action",directive.action).put("content",receipt.reply))
-            if(rows.length()>=MAX_READS)remaining.clear()
-            val request=JSONObject(payload.toString()).apply{
-                for(key in listOf("actionConnectors","actionAssets","inlineMemoryNonce","coarseLocation","priorResearchStatus"))remove(key)
-                put("nativeRecipient",first.provider)
-                put("nativeResults",JSONArray(rows.toString()))
-                put("allowedNativeHandoffActions",JSONArray(remaining.toList()))
-            }
-            val response=try{infer(request)}catch(e:Exception){
-                currentCoroutineContext().ensureActive()
-                if(visible() || e is CancellationException && e !is TimeoutCancellationException)throw e
-                return fallback()
-            }?:return fallback()
-            currentCoroutineContext().ensureActive()
-            val next=response.nativeAction
-            if(next==null){
-                if(response.actionTurn!=null || response.reply.isBlank() || response.provider!=first.provider)return fallback()
-                return carry(response)
-            }
-            if(visible() || response.partial || next.provider!=first.provider || next.action !in remaining ||
-                !authorized())return fallback()
-            directive=next
-            receipt=execute(next)?:return fallback()
+    private fun key(d:NativeActionDirective)=d.action+"\u0000"+d.prompt+"\u0000"+d.args
+    fun prior(d:NativeActionDirective?)=d?.let{seen[key(it)]}
+    fun record(call:NativeActionTurn.Call,result:ChatEvent.Done?,repeated:Boolean):Executed{
+        val observation=if(result==null)NativeActionTurn.Observation(call.id,call.name,
+            "Not executed: this action is not available, not valid or not authorized for this turn.",true)
+            else NativeActionTurn.Observation(call.id,call.name,result.reply.take(8000),result.researchStatus=="native_unavailable")
+        val executed=Executed(call,result,observation,repeated)
+        if(result!=null&&!repeated){results+=result;seen[key(call.directive!!)]=executed}
+        return executed
+    }
+    /**
+     * A step needs the provider again when it produced data to reason over. A personal provider also hears about
+     * calls it made that did not run (its own protocol expects an answer per call); the shared pool is only
+     * re-invoked for executed reads.
+     */
+    fun needsProvider(step:List<Executed>,gateway:Boolean)=if(gateway)
+        step.any{it.result!=null&&it.call.directive?.action in AdaptiveReadback.reads}
+        else step.any{it.call.directive?.action !in GENERATIVE}
+
+    /**
+     * Gateway readback request: read results travel as data; private or side-effect results travel only as a
+     * fixed completed/not-completed status. Null ends the readback (a result that cannot be shared safely, or
+     * the gateway's result envelope is full), so the executed receipts stand as the answer.
+     */
+    fun adaptiveRows(step:List<Executed>,payload:JSONObject,offered:Set<String>):JSONObject?{
+        if(!payload.optBoolean("equalProviderPool")||!payload.optBoolean("contextFallback")||
+            !payload.optBoolean("nativeIntentRouting")||payload.optBoolean("nativeIntentResolved"))return null
+        val added=step.map{AdaptiveReadback.row(it)?:return null}
+        if(rows.length()+added.size>AdaptiveReadback.MAX_RESULTS)return null
+        added.forEach{rows.put(it)}
+        return JSONObject(payload.toString()).apply{
+            for(key in listOf("actionConnectors","actionAssets","inlineMemoryNonce","coarseLocation","priorResearchStatus"))remove(key)
+            put("nativeResults",JSONArray(rows.toString()))
+            put("allowedNativeHandoffActions",JSONArray(offered.intersect(AdaptiveReadback.reads).toList()))
         }
+    }
+    /** The provider's composed answer keeps everything the executed actions produced. */
+    fun carry(done:ChatEvent.Done):ChatEvent.Done{
+        val observed=results.filter{it.researchStatus=="native_observation"}
+        return done.copy(
+            toolsUsed=(results.flatMap{it.toolsUsed}+done.toolsUsed).distinct(),
+            sources=(results.flatMap{it.sources}+done.sources).distinct(),
+            evidenceLinks=(results.flatMap{it.evidenceLinks}+done.evidenceLinks).distinct(),
+            studioImageId=done.studioImageId?:results.lastOrNull{it.studioImageId!=null}?.studioImageId,
+            researchStatus=if(done.researchStatus in setOf("","not_requested","native_action_pending")&&observed.isNotEmpty())"native_observation" else done.researchStatus,
+            evidenceLevel=if(done.evidenceLevel=="no_external_evidence")results.firstOrNull{it.evidenceLevel!="no_external_evidence"}?.evidenceLevel?:done.evidenceLevel else done.evidenceLevel,
+            nativeAudit=results.flatMap{it.nativeAudit.entries}.associate{it.key to it.value}+done.nativeAudit+audit)
+    }
+    /** No continuation: the executed receipts (with their metadata) are the answer, after any visible preface. */
+    fun conclude(preface:String,current:ChatEvent.Done,gateway:Boolean):ChatEvent.Done = when{
+        results.size==1&&preface.isBlank()->results.single().let{it.copy(nativeAudit=it.nativeAudit+audit)}
+        results.isNotEmpty()->carry(results.last().copy(reply=join(preface,results.joinToString("\n\n"){it.reply}),
+            provider=results.last().provider,researchStatus=results.last().researchStatus))
+        else->fallback(preface,current,gateway)
+    }
+    fun fallback(preface:String,current:ChatEvent.Done,gateway:Boolean=true):ChatEvent.Done = when{
+        results.isNotEmpty()->conclude(preface,current,gateway)
+        // A provider answer that merely carried an unusable proposal is still an answer.
+        current.provider!="aksara_local"&&current.reply.isNotBlank()&&current.researchStatus!="native_action_pending"&&current.toolsUsed.isEmpty()->
+            current.copy(nativeAction=null,actionTurn=null)
+        preface.isNotEmpty()->ChatEvent.Done(preface+"\n\n_Tindakan yang dicadangkan tidak tersedia atau tidak dibenarkan untuk giliran ini. Tiada tindakan dijalankan._",
+            current.nativeAction?.provider?.ifBlank{null}?:current.provider,emptyList(),model=current.nativeAction?.model?.ifBlank{null}?:current.model,
+            researchStatus="native_unavailable",nativeAudit=current.nativeAudit+audit)
+        gateway->ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.","aksara_local",emptyList(),
+            model="native-system-bridge-v6",researchStatus="native_unavailable",nativeAudit=audit)
+        else->ChatEvent.Done("Tindakan yang dicadangkan tidak tersedia atau tidak dibenarkan untuk giliran ini. Tiada tindakan dijalankan.",
+            current.provider,emptyList(),model=current.model,researchStatus="native_unavailable",nativeAudit=current.nativeAudit+audit)
+    }
+    fun finish(done:ChatEvent.Done)=if(results.isEmpty())done else carry(done)
+    companion object {
+        /** Guard against a provider that keeps proposing; budgets (allowance, envelope, deadline) bound real work. */
+        const val MAX_ROUNDS=8
+        /** Actions whose receipt is the complete outcome (an asset, a task, a saved memory). */
+        val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage")
+        fun join(a:String,b:String)=listOf(a.trim(),b.trim()).filter{it.isNotEmpty()}.joinToString("\n\n")
+    }
+}
+
+/** What an Adaptive (shared-pool) provider may receive back from Android, per executed call. */
+internal object AdaptiveReadback {
+    internal val reads=setOf("today.crypto","today.github","system.monitor","provider.health","system.registry",
+        "linux.inventory","linux.probe","live.weather","live.prayer")
+    /** Mirrors the gateway NATIVE_RESULTS envelope (150000 characters at 8000 per result). */
+    const val MAX_RESULTS=16
+    /** Generation prompts the provider itself wrote; returned so a stateless readback knows what completed. */
+    private val promptEcho=setOf("studio.generate","media.generate")
+
+    fun row(e:ActionTurnRun.Executed):JSONObject?{
+        val d=e.call.directive
+        val row=JSONObject().put("id",e.call.id)
+        val result=e.result?:return row.put("error",true)
+        d!!
+        row.put("action",d.action)
+        if(d.action !in reads){
+            if(d.action in promptEcho&&d.prompt.isNotBlank())row.put("prompt",d.prompt.take(850))
+            row.put("withheld",true)
+            if(result.researchStatus=="native_unavailable"||result.partial)row.put("error",true)
+            return row
+        }
+        if(d.prompt.isNotBlank())row.put("prompt",d.prompt)
+        // An honest "source unavailable" receipt is still data the provider explains in context.
+        val failed=result.researchStatus=="native_unavailable"
+        if(result.partial||result.provider!="aksara_local"||result.reply.isBlank()||result.reply.length>8000||
+            (!failed&&result.toolsUsed.isEmpty())||NativeSensitiveInput.protectedMaterial(result.reply))return null
+        if(failed)row.put("error",true)
+        return row.put("content",result.reply)
     }
 }

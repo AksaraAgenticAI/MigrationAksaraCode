@@ -70,8 +70,22 @@ internal object PersonalToolSelection {
         }
     }
 
-    /** Eligible for provider-native typed actions in the ordinary chat request (no separate selection call). */
-    fun actionsEligible(profile:PersonalProviderVault.Profile)=profile.provider in transports&&profile.toolCalling
+    /**
+     * Eligible for provider-native typed actions in the ordinary chat request (no separate selection call).
+     * Beyond the observed/documented [PersonalProviderVault.Profile.toolCalling] flag, chat models of providers whose
+     * whole chat family takes function tools are tried natively too: a model that rejects the tools is negotiated
+     * down to the compatibility frame for that turn and remembered (see ProviderCompatibility), instead of every
+     * undocumented model being limited to the frame protocol up front.
+     */
+    fun actionsEligible(profile:PersonalProviderVault.Profile)=profile.provider in transports&&
+        (profile.toolCalling||chatFamilyTakesTools(profile.provider,profile.model))
+    private val nonChat=Regex("(?i)(embed|tts|audio|realtime|transcribe|whisper|dall-e|image|moderation|search|instruct|aqa|imagen|veo|lyria|gemma)")
+    internal fun chatFamilyTakesTools(provider:String,model:String):Boolean = !nonChat.containsMatchIn(model)&&when(provider){
+        "anthropic"->model.startsWith("claude-")
+        "gemini"->model.startsWith("gemini-")
+        "openai"->model.startsWith("gpt-")||model.startsWith("chatgpt-")||Regex("^o[1-9]").containsMatchIn(model)
+        else->false
+    }
 
     /** One real function per offered action with its own schema; the model decides whether to call any. */
     internal fun applyActions(body:JSONObject,provider:String,actions:Collection<String>,assets:List<Pair<String,String>> = emptyList(),connectors:List<Pair<String,String>> = emptyList()){

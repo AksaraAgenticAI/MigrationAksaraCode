@@ -230,15 +230,6 @@ internal class CortexSshManager(
         reload()
         notice="Profile removed"
     }}
-    fun registerLocal(name:String,path:String,onRegistered:()->Unit){
-        operation("Local project registration") {
-            if(!name.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_-]{0,63}")))throw OperationFailure("Enter a valid project name.")
-            if(!path.startsWith("/")||".." in path.split('/')||path.any{it.isISOControl()})throw OperationFailure("Enter an absolute Ubuntu project directory.")
-            checkResult("Local project registration",command(listOf("local",name,path)))
-            onRegistered()
-            reload()
-        }
-    }
     fun register(name:String,host:String,port:String,user:String,path:String,publicKey:String,identity:String,onRegistered:()->Unit){
         operation("Profile registration") {
             if(!name.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_-]{0,63}")))throw OperationFailure("Enter a valid connection name.")
@@ -471,34 +462,6 @@ internal class CortexSshManager(
         AksaraGlassAlertDialog(onDismissRequest={remove=null},title={Text("Remove SSH profile?")},text={Text(target.label)},
             confirmButton={TextButton(onClick={remove=null;manager.remove(target)}){Text("Remove")}},
             dismissButton={TextButton(onClick={remove=null}){Text("Cancel")}})
-    }
-}
-
-@Composable internal fun CortexSshEnvironmentPanel(vm:CortexPreviewViewModel,close:()->Unit){
-    val manager=vm.ssh
-    var addLocal by remember{mutableStateOf(false)}
-    var removeLocal by remember{mutableStateOf<CortexProject?>(null)}
-    var name by remember{mutableStateOf("")}
-    var path by remember{mutableStateOf("")}
-    LaunchedEffect(Unit){if(vm.status=="Ready")manager.refresh()}
-    val enabled=!manager.taskLocked&&!manager.checking&&vm.status=="Ready"
-    AgentButton("Ubuntu Home",!manager.taskLocked){vm.chooseSsh(null);close()}
-    manager.profiles.forEach{target->
-        AgentButton(target.label,enabled){vm.chooseSsh(target);close()}
-        if(!target.remote)AgentButton("Remove "+target.name,enabled){removeLocal=target}
-    }
-    if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=12.sp)
-    AgentButton("Add Local Project",enabled){addLocal=!addLocal}
-    if(addLocal){
-        AgentField("Project Name",name,64,placeholder="my-project"){name=it}
-        AgentField("Ubuntu Project Directory",path,1024,placeholder="/home/cortex/project"){path=it}
-        AgentButton("Register Project",enabled){manager.registerLocal(name,path){addLocal=false}}
-    }
-    removeLocal?.let{target->
-        AksaraGlassAlertDialog(onDismissRequest={removeLocal=null},title={Text("Remove project registration?")},
-            text={Text("Project files remain in "+target.label)},
-            confirmButton={TextButton(onClick={removeLocal=null;manager.remove(target)}){Text("Remove")}},
-            dismissButton={TextButton(onClick={removeLocal=null}){Text("Cancel")}})
     }
 }
 

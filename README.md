@@ -23,7 +23,6 @@ The Liquid Glass interface brings Chat and Code together. The Dashboard provides
 | Voice | Dictate messages, record voice notes, use Voice Chat and Live Translation, or listen in Reading Mode. |
 | Aksara Hub | Open Browser, Literature, Music Player, Video Editor or Image Generation. |
 | Skills and connectors | Apply a skill to a task or connect to a service through the Model Context Protocol (MCP). The 13 built-in connectors include GitHub, Netlify, Sentry, Notion and Google Workspace services. |
-| Sara | Talk to a personal assistant that shares Aksara’s Unified Memory. |
 
 ## How Aksara handles a request
 

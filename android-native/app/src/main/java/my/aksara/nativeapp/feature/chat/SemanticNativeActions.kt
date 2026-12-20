@@ -48,7 +48,7 @@ internal object SemanticNativeActions {
         if(!NativeActionSchema.validPrompt(action.action,action.prompt))return null
         val prompt=action.prompt
         val request=when(action.action){
-            "studio.generate"->NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,prompt)
+            "studio.generate"->NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,prompt,aspect=action.args.optString("aspect"))
             "deep_research"->NativeToolRouter.Request(NativeToolRouter.Tool.RESEARCH,prompt)
             "studio.history"->NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO)
             "system.monitor"->NativeToolRouter.Request(NativeToolRouter.Tool.MONITOR,refresh=true)

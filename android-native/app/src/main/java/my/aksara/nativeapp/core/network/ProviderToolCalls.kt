@@ -183,4 +183,25 @@ class NativeActionTurn internal constructor(
     /** [directive] is null when the call was not a valid offered action; it still receives an error result. */
     class Call(val id:String,val name:String,val directive:NativeActionDirective?)
     class Observation(val id:String,val name:String,val content:String,val error:Boolean)
+    companion object {
+        private val callId=Regex("[A-Za-z0-9_.:-]{1,200}")
+        /**
+         * Every call an Adaptive provider made in one turn, as the gateway relays them (provider order, ids kept).
+         * A row the gateway marked rejected, or one that fails the same schema the device enforces, stays a call
+         * with no directive so it receives an honest "not executed" result. The gateway's results continuation is
+         * attached by the chat transport, which owns consent and execution.
+         */
+        internal fun fromGateway(rows:org.json.JSONArray?):NativeActionTurn?{
+            if(rows==null||rows.length()==0||rows.length()>ProviderToolCalls.MAX_CALLS)return null
+            val seen=HashSet<String>()
+            val calls=(0 until rows.length()).map{i->
+                val row=rows.optJSONObject(i)?:JSONObject()
+                val id=row.optString("id").takeIf{it.matches(callId)&&seen.add(it)}?:("call-"+i).also{seen.add(it)}
+                val directive=if(row.optBoolean("rejected"))null
+                    else NativeActionDirective.parse(JSONObject(row.toString()).apply{remove("id")})
+                Call(id,directive?.let{NativeActionSchema.functionName(it.action)}?:row.optString("name").take(140),directive)
+            }
+            return if(calls.any{it.directive!=null})NativeActionTurn(calls,null) else null
+        }
+    }
 }

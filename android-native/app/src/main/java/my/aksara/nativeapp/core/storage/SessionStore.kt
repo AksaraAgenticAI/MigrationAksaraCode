@@ -28,7 +28,6 @@ data class Message(
     val reviewApplied: Boolean? = null, val studioImageId:String?=null,
     val routingMode:String?=null,val thinkingTarget:String?=null,val firstTokenMs:Long?=null,
     val durationMs:Long?=null,val fallbackUsed:Boolean?=null,val failureClass:String?=null,
-    val saraExperience:Boolean?=null,
     val providerUsage:ProviderUsage?=null,
     val routingAdmission:String?=null,
     val intentPreflightMs:Long?=null,

@@ -4,7 +4,7 @@
 - Native chat negotiates additive NDJSON stage frames. Actual gateway intent preflight, research and provider attempt boundaries are reported; Android changes to generating only on visible text delta. Older gateway/clients retain existing fallback labels. No timing simulation, timeout/routing changes or new calls.
 - AI Models uses secondary ink and shared STATUS weight (500 requested; existing optical policy raises secondary to 600 where colors are distinct). Preserve semantic error/interruption/rate-limit warnings. No global typography or Dashboard changes.
 - Cortex Open OpenCode/Hermes actions and remaining observed provider glyph paths reuse shared vectors and tint.
-- Four Google Workspace offerings hidden from the directory. Existing grants and registry retained to avoid silent revocation or breaking SaraTaskProjection (uses connector-tasks); Workspace disconnect remains available. This is offering/UI removal, not deletion of connector infrastructure or remote data.
+- Four Google Workspace offerings hidden from the directory. This is offering/UI removal, not deletion of connector infrastructure or remote data.
 
 ## Audit only
 | Scope | Confirmed source finding | Candidate improvement / missing evidence |

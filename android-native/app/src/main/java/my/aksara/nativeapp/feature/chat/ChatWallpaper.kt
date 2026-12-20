@@ -30,7 +30,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     Box(modifier){
         ChatWallpaperContent(Modifier.fillMaxSize(),ocean)
         if(AksaraThemeState.isDefault) {
-            val optical=saraExperienceAnimatedColor(AksaraThemeState.saraPalette?.let{Color(it.optical)}?:Color.Transparent)
+            val optical=Color.Transparent
             Box(Modifier.matchParentSize().background(optical))
         }
     }
@@ -43,7 +43,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     if(requestedWallpaper!="custom")SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
-        val background=saraExperienceAnimatedColor(AksaraThemeState.saraPalette?.let{Color(it.background)} ?: if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black)
+        val background=if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black
         Box(modifier.background(background))
         return
     }

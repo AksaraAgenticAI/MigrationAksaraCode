@@ -238,7 +238,7 @@ class TodayNavigationService:Service(),LocationListener {
         val stopIntent=Intent(this,TodayNavigationService::class.java).setAction(STOP)
         val stopPending=PendingIntent.getService(this,1,stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.build(this,CHANNEL,my.aksara.nativeapp.R.drawable.sara_notification_status,
+        return my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.build(this,CHANNEL,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
             "Aksara · Navigation",message,identity=my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Identity.AKSARA,
             kind=my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Kind.NAVIGATION,progress=progress,
             ongoing=true,open=openPending,actions=listOf(my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Hentikan",stopPending)),immediate=true)

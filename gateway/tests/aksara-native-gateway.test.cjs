@@ -33,15 +33,10 @@ test("native prompt cannot be overridden by payload or memory",()=>{
  assert.doesNotMatch(G.systemFor(r),/EVIL/);
  assert.match(G.contextFor(r,{}).question,/BEGIN_UNTRUSTED_NATIVE_MEMORY/);
 });
-test("Sara is an explicit personal-assistant persona on the existing shared route",()=>{
- const sara=G.validate(req({question:"Sara: help me plan tomorrow",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],search:false}}));
- assert.equal(sara.q,"help me plan tomorrow");
- assert.equal(sara.assistantPersona,"sara");
- assert.deepEqual(sara.providers,["gemini","groq"]);
- assert.match(G.systemFor(sara),/Persona untuk giliran ini: Sara/);
- const ordinary=G.validate(req({question:"help me plan tomorrow",assistantPersona:"sara"}));
- assert.equal(ordinary.assistantPersona,"aksara");
- assert.doesNotMatch(G.systemFor(ordinary),/Persona untuk giliran ini: Sara/);
+test("a name prefix remains ordinary user content",()=>{
+ const turn=G.validate(req({question:"Robin: help me plan tomorrow"}));
+ assert.equal(turn.q,"Robin: help me plan tomorrow");
+ assert.equal(turn.assistantPersona,undefined);
 });
 test("gateway health does not use Web handler",async()=>{
  const payload=req({providerStatus:true,nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}});
@@ -1109,10 +1104,6 @@ test("optional diagnostic failure preserves a completed response and independent
  const nativePlan={purpose:"chat",task:"technical",effort:"medium",providers:["gemini","openrouter"],visionSearch:true,format:"json"};
  const media=[{mimeType:"image/png",data:"AAAA"}];
  const input={question:"CAMERA_VISION_SEARCH: Identify the public object",media,nativePlan,cameraVisionSearch:true};
- const sara=G.validate(req({...input,question:"CAMERA_VISION_SEARCH: Sara: Identify the public object"}));
- assert.equal(sara.assistantPersona,"sara");
- assert.equal(sara.q,"Identify the public object");
- assert.equal(sara.imageFallback,false);
  assert.equal(G.validate(req(input)).imageFallback,false);
  if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false")assert.equal(G.validate(req({...input,imageFallbackConsent:true})).imageFallback,true);
  assert.equal(G.validate(req({question:"Describe this image",media,nativePlan:{...nativePlan,visionSearch:false},imageFallbackConsent:true})).imageFallback,false);
@@ -1838,9 +1829,13 @@ test("Gemini unified adapter uses AUTO and returns only one validated answer or 
    const action=await run([call]);
    assert.equal(action.nativeAction.action,"studio.generate");
    assert.equal(action.nativeAction.provider,"gemini");
-   assert.equal(action.reply,undefined);
-   await assert.rejects(run([{text:"mixed text"},call]),e=>e.status===502);
-   assert.equal(count,3);
+   assert.equal(action.reply,"");
+   // A visible preface before the call is the model announcing its action, not a broken contract.
+   const prefaced=await run([{text:"Baik, aku lukis sekarang."},call]);
+   assert.equal(prefaced.nativeAction.action,"studio.generate");
+   assert.equal(prefaced.reply,"Baik, aku lukis sekarang.");
+   await assert.rejects(run([{text:"text"},{functionCall:{name:"other_tool",args:{}}}]),e=>e.status===502);
+   assert.equal(count,4);
    return {statusCode:200,body:"{}"};
   });
  }finally{if(old===undefined)delete process.env.GEMINI_MODEL_FAST;else process.env.GEMINI_MODEL_FAST=old;}
@@ -1864,10 +1859,12 @@ test("fixed-model OpenAI-compatible unified adapter validates completed function
    const run=()=>R.complete({system:"fixture",history:[],question,only:["groq"],deadline:Date.now()+10000,timeoutMs:8000,unifiedIntent:{model,question}});
    const answer=await run();assert.equal(answer.reply,"fixture answer");
    choice={finish_reason:"tool_calls",message:{content:null,tool_calls:[{type:"function",id:"fixture-call",function:{name:I.unifiedDeclaration().name,arguments:JSON.stringify({action:"studio.generate",prompt:"A cat"})}}]}};
-   const action=await run();assert.equal(action.nativeAction.action,"studio.generate");assert.equal(action.reply,undefined);
-   choice.message.content="mixed text";
+   const action=await run();assert.equal(action.nativeAction.action,"studio.generate");assert.equal(action.reply,"");
+   choice.message.content="Baik, aku lukis.";
+   const prefaced=await run();assert.equal(prefaced.nativeAction.action,"studio.generate");assert.equal(prefaced.reply,"Baik, aku lukis.");
+   choice.message.tool_calls[0].function.name="other_tool";
    const rejected=await run();assert.equal(rejected.error,"unified_intent_unavailable");
-   assert.equal(count,3);
+   assert.equal(count,4);
    return {statusCode:200,body:"{}"};
   });
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
@@ -1882,20 +1879,32 @@ test("unified stream decoder distinguishes fragments, visible text, reasoning an
  assert.equal(a.openAI(call('{"action":"studio.generate",',{id:"call-1",type:"function"})),"");
  assert.equal(a.openAI({reasoning_content:"hidden"}),"");
  assert.equal(a.openAI(call('"prompt":"A cat"}')),"");
- assert.deepEqual(a.finish("openai","tool_calls"),{action:"studio.generate",prompt:"A cat"});
+ assert.deepEqual(a.finish("openai","tool_calls"),[{id:"call-1",name,decision:{action:"studio.generate",prompt:"A cat"}}]);
  const b=I.createUnifiedStream("terangkan astronomi");
  assert.equal(b.gemini([{thought:true,text:"hidden"},{text:"Bintang"}]),"Bintang");
  assert.equal(b.gemini([{text:" bersinar"}])," bersinar");
  assert.equal(b.finish("gemini","STOP"),null);
- const late=I.createUnifiedStream("lukis kucing");late.openAI({content:"Visible text"});
- assert.throws(()=>late.openAI(call('{}',{id:"x",type:"function"})),/Invalid unified stream/);
+ // A visible preface may precede the call; text after the call is withheld.
+ const late=I.createUnifiedStream("lukis kucing");assert.equal(late.openAI({content:"Baik, aku lukis."}),"Baik, aku lukis.");
+ assert.equal(late.openAI(call('{"action":"studio.generate","prompt":"A cat"}',{id:"x",type:"function"})),"");
+ assert.equal(late.openAI({content:"after call"}),"");
+ assert.deepEqual(late.finish("openai","tool_calls")[0].decision,{action:"studio.generate",prompt:"A cat"});
  const invalid=I.createUnifiedStream("lukis kucing");
  invalid.openAI(call('{"action":',{id:"x",type:"function"}));
  assert.throws(()=>invalid.finish("openai","tool_calls"),/Invalid unified stream/);
  const partial=I.createUnifiedStream("lukis kucing");
  assert.throws(()=>partial.gemini([{functionCall:{name,args:{},willContinue:true}}]),/Invalid unified stream/);
+ // A call index gap (no first call) is a broken stream.
  const parallel=I.createUnifiedStream("lukis kucing");
- assert.throws(()=>parallel.openAI({tool_calls:[{index:1,id:"x",type:"function"}]}),/Invalid unified stream/);
+ assert.equal(parallel.openAI({tool_calls:[{index:1,id:"x",type:"function",function:{name,arguments:"{}"}}]}),"");
+ assert.throws(()=>parallel.finish("openai","tool_calls"),/Invalid unified stream/);
+ assert.throws(()=>I.createUnifiedStream("q").openAI({tool_calls:[{index:I.MAX_CALLS,id:"x"}]}),/Invalid unified stream/);
+ // Parallel calls are all kept with their ids; an invalid one is returned as rejected, never dropped.
+ const first=I.createUnifiedStream("lukis kucing");
+ first.openAI(call('{"action":"studio.generate","prompt":"A cat"}',{id:"a",type:"function"}));
+ assert.equal(first.openAI({tool_calls:[{index:1,id:"b",type:"function",function:{name,arguments:"{}"}}]}),"");
+ const both=first.finish("openai","tool_calls");
+ assert.deepEqual(both.map(c=>[c.id,c.decision?.action??null]),[["a","studio.generate"],["b",null]]);
  const truncated=I.createUnifiedStream("terangkan astronomi");truncated.openAI({content:"Partial"});
  assert.throws(()=>truncated.finish("openai",""),/Invalid unified stream/);
 });
@@ -1920,7 +1929,8 @@ test("Gemini AUTO SSE streams visible text and dispatches only completed functio
    deltas.length=0;
    const proposal=await run([frame([action]),frame([],"STOP")]);
    assert.equal(proposal.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
-   await assert.rejects(run([frame([{text:"Visible"}]),frame([action],"STOP")]),e=>e.status===502);
+   const prefaced=await run([frame([{text:"Visible"}]),frame([action],"STOP")]);
+   assert.equal(prefaced.nativeAction.action,"studio.generate");assert.equal(prefaced.reply,"Visible");
    assert.deepEqual(deltas,["Visible"]);assert.equal(calls,3);
    return {statusCode:200,body:"{}"};
   });
@@ -1973,6 +1983,10 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
     assert.equal(deltas.join(""),"First second");assert.ok(!stages.includes("semantic_intent"));
    }else if(scenario==="action"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
+   }else if(scenario==="late"){
+    // A streamed preface followed by the call is a complete proposal; the device executes it after the preface.
+    assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.nativeAction.action,"studio.generate");
+    assert.equal(deltas.join(""),"Visible");
    }else if(scenario==="misroute"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,2);assert.equal(result.reply,"Fallback answer");
     assert.equal(result.nativeAction,undefined);assert.equal(deltas.join(""),"Fallback answer");assert.ok(!stages.includes("semantic_intent"));
@@ -2199,17 +2213,37 @@ test("Ranking values first visible latency and does not reward reasoning token c
 });
 
 
-test("Text-only unified intent framing preserves ordinary streaming and validates a complete hidden proposal",()=>{
+test("Text-only unified intent framing preserves ordinary streaming and never releases control metadata",()=>{
  const I=require("../netlify/functions/aksara-native-intent"),nonce="a".repeat(32),marker="[[AKSARA_ACTION_"+nonce+"]]";
  let f=I.createTextProposal("Explain rain",nonce);
  assert.equal(f.delta("["),"");assert.equal(f.delta("ordinary text"),"[ordinary text");
- assert.deepEqual(f.finish("[ordinary text"),{decision:null,tail:""});
+ assert.deepEqual(f.finish("[ordinary text"),{decision:null,tail:"",visible:"[ordinary text",control:false});
  f=I.createTextProposal("lukis kucing",nonce);
  const raw=marker+'{"action":"studio.generate","prompt":"A cat"}';
  for(const part of [raw.slice(0,9),raw.slice(9,40),raw.slice(40)])assert.equal(f.delta(part),"");
  assert.equal(f.finish(raw).decision.action,"studio.generate");
- assert.throws(()=>I.createTextProposal("lukis kucing",nonce).finish(raw,true));
- f=I.createTextProposal("lukis kucing",nonce);assert.equal(f.delta("visible"),"visible");assert.throws(()=>f.finish(raw));
+ // An interrupted proposal is never executed and never shown.
+ assert.equal(I.createTextProposal("lukis kucing",nonce).finish(raw,true).decision,null);
+ // A preface before the marker stays visible; the marker and JSON are never released, in any chunking.
+ const mixed="Baik, aku lukis sekarang. "+raw;
+ for(const size of [1,3,7,16,64]){
+  f=I.createTextProposal("lukis kucing",nonce);let shown="";
+  for(let i=0;i<mixed.length;i+=size)shown+=f.delta(mixed.slice(i,i+size));
+  const done=f.finish(mixed);shown+=done.tail;
+  assert.equal(shown.trim(),"Baik, aku lukis sekarang.");
+  assert.ok(!shown.includes("AKSARA_ACTION"));assert.ok(!shown.includes("studio.generate"));
+  assert.equal(done.decision.action,"studio.generate");assert.equal(done.visible,"Baik, aku lukis sekarang.");
+ }
+ // A stale or invented nonce is metadata too: hidden, never executed.
+ const stale="Okay. [[AKSARA_ACTION_"+"c".repeat(32)+"]]"+'{"action":"studio.generate","prompt":"A cat"}';
+ f=I.createTextProposal("lukis kucing",nonce);
+ assert.equal(f.delta(stale),"Okay. ");
+ assert.deepEqual(f.finish(stale),{decision:null,tail:"",visible:"Okay.",control:true});
+ // Inside a code fence the syntax is user content.
+ const fenced="```\n"+raw+"\n```";
+ f=I.createTextProposal("explain the syntax",nonce);
+ assert.equal(f.delta(fenced)+f.finish(fenced).tail,fenced);
+ assert.equal(I.stripControl("Hi "+raw),"Hi");
 });
 test("APIsFreeLLM ordinary Adaptive text uses one semantic-capable answer call without fake native tools",async()=>{
  const original=global.fetch,old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";let calls=0;
@@ -2379,13 +2413,33 @@ test("Adaptive rejects invalid readback grants, private actions, duplicates and 
  const base={nativeRecipient:"groq",nativeResults:[first]};
  const validated=G.validate(adaptiveChat(base));
  assert.deepEqual(validated.providers,["groq"]);
- assert.deepEqual(validated.observations,[first]);
- for(const extra of [{contextFallback:false},{nativeRecipient:"other"},{nativeIntentResolved:true},{nativeResults:[first,first]},
+ assert.deepEqual(validated.observations,[{id:"result-0",...first}]);
+ for(const extra of [{contextFallback:false},{nativeRecipient:"other"},{nativeIntentResolved:true},
+   {nativeResults:[{id:"c1",...first},{id:"c1",...first}]},{nativeResults:Array.from({length:17},(_,i)=>({id:"c"+i,...first}))},
+   {nativeResults:[{...first,id:"bad id"}]},{nativeResults:[{...first,action:"chat"}]},{nativeResults:[{...first,withheld:false}]},
    {nativeResults:[]},{nativeResults:[{...first,content:"a".repeat(8001)}]},{nativeResults:[{...first,extra:true}]},
-   {nativeResults:[{...first,content:"password: sensitive-example"}]},{nativeResults:[first,{action:"today.github",content:"a"},
-    {action:"today.crypto",content:"b"},{action:"provider.health",content:"c"}]},
-   ...["connector.use","memory.manage","media.generate","task.run","explorer.list","live.prayer"].map(action=>({nativeResults:[{...first,action}]}))])
+   {nativeResults:[{...first,content:"password: sensitive-example"}]},
+   // Private and side-effect results never carry content, not even when marked withheld.
+   ...["connector.use","memory.manage","media.generate","task.run","explorer.list","studio.history","studio.generate"].flatMap(action=>[
+    {nativeResults:[{...first,action}]},{nativeResults:[{...first,action,withheld:true}]}])])
   assert.throws(()=>G.validate(adaptiveChat({...base,...extra})),/native result/i);
+ // Public live facts and read-only device inventory can be composed by the same provider.
+ for(const action of ["live.prayer","live.weather","system.registry","linux.inventory"])
+  assert.equal(G.validate(adaptiveChat({...base,nativeResults:[{action,content:"Waktu solat Subuh 5:50"}]})).observations[0].action,action);
+ // The same read twice with different arguments is a comparison, not a duplicate; ids keep the pairing.
+ const compare=G.validate(adaptiveChat({...base,nativeResults:[{id:"c1",action:"live.prayer",prompt:"Kuala Lumpur",content:"Subuh 5:50"},
+  {id:"c2",action:"live.prayer",prompt:"Pulau Pinang",content:"Subuh 6:01"},{id:"c3",action:"live.prayer",prompt:"Johor Bahru",content:"Subuh 5:44"},
+  {id:"c4",action:"live.weather",prompt:"Ipoh",content:"Hujan"}]}));
+ assert.deepEqual(compare.observations.map(o=>o.id+":"+o.prompt),["c1:Kuala Lumpur","c2:Pulau Pinang","c3:Johor Bahru","c4:Ipoh"]);
+ // A generated image is acknowledged to the provider without its content.
+ const image=G.validate(adaptiveChat({...base,nativeResults:[{id:"s1",action:"studio.generate",prompt:"A cat",withheld:true},{id:"s2",action:"media.generate",withheld:true,error:true}]}));
+ assert.match(image.observations[0].content,/shown to the owner directly/);assert.match(image.observations[1].content,/Not completed/);
+ assert.equal(image.observations[1].error,true);
+ // A call the device did not run is answered by id only.
+ const rejected=G.validate(adaptiveChat({...base,nativeResults:[{id:"x1",error:true}]}));
+ assert.deepEqual(rejected.observations,[{id:"x1",error:true,content:"Not executed: this call was not available, not valid or not authorized for this turn."}]);
+ for(const row of [{id:"x1"},{id:"x1",error:true,content:"leak"},{error:true}])
+  assert.throws(()=>G.validate(adaptiveChat({...base,nativeResults:[row]})),/native result/i);
 });
 
 test("Adaptive SSE round trip carries observations and narrows tools without forwarding private catalogues",async()=>{
@@ -2411,7 +2465,8 @@ test("Adaptive SSE round trip carries observations and narrows tools without for
   const next=adaptiveChat({nativeRecipient:first.nativeAction.provider,nativeResults:[{action:"system.monitor",content:"RAM 4 GB"}]});
   const second=await send(next,null);
   assert.equal(second.reply,"Ringkasan bacaan");
-  assert.deepEqual(calls[1].tools[0].function.parameters.properties.action.enum,["today.crypto"]);
+  // Reads stay available after one ran: repeating with other arguments (a comparison) is the provider's call.
+  assert.deepEqual(calls[1].tools[0].function.parameters.properties.action.enum,["system.monitor","today.crypto"]);
   assert.match(JSON.stringify(calls[1].messages),/BEGIN_UNTRUSTED_NATIVE_RESULTS.*RAM 4 GB/);
   assert.ok(!JSON.stringify(calls[1]).includes("hidden.invalid"));
   const connector=await send(adaptiveChat({question:"Semak nota mesyuarat"}),{action:"connector.use",prompt:"Semak nota mesyuarat",connector:"notes"});
@@ -2422,4 +2477,131 @@ test("Adaptive SSE round trip carries observations and narrows tools without for
   assert.ok(!calls[4].tools[0].function.parameters.properties.action.enum.some(a=>a==="connector.use"||a==="memory.manage"));
   assert.equal(calls.length,5);
  }finally{global.fetch=original;}
+});
+test("Owner Web Search OFF removes gateway web actions from every offered schema and instruction",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ for(const decl of [I.unifiedDeclaration(null,[],[],false,false).parameters,I.unifiedGeminiDeclaration(null,[],[],false,false).parametersJsonSchema]){
+  for(const a of ["web.search","web.read","web.crawl"])assert.ok(!decl.properties.action.enum.includes(a),a);
+  assert.ok(decl.properties.action.enum.includes("live.prayer"));
+ }
+ assert.ok(I.unifiedDeclaration().parameters.properties.action.enum.includes("web.search"));
+ const scoped=I.applyHandoffScope(I.unifiedInstruction,null,[],false,false);
+ assert.match(scoped,/Allowed action values: chat, /);
+ assert.doesNotMatch(scoped.split("Allowed action values: ")[1].split("\n")[0],/web\.search/);
+ // Live grounding is part of both protocols.
+ assert.match(I.unifiedInstruction,/never from memory/);
+ assert.match(I.createTextProposal("q","a".repeat(32)).instruction,/never from memory/);
+});
+test("Text-only Adaptive provider: a preface plus framed proposal streams only the preface and hands off the action",async()=>{
+ const original=global.fetch,old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";let calls=0;
+ global.fetch=async(url,opts)=>{
+  calls++;
+  const body=JSON.parse(opts.body);
+  const nonce=body.messages[0].content.match(/\[\[AKSARA_ACTION_([a-f0-9]{32})\]\]/)[1];
+  const content="Baik, aku lukis kucing itu. [[AKSARA_ACTION_"+nonce+"]]"+JSON.stringify({action:"studio.generate",prompt:"A cat"});
+  return Response.json({model:"free-ai",choices:[{index:0,message:{content},finish_reason:"stop"}]});
+ };
+ try{
+  const deltas=[];
+  const payload=req({question:"lukis kucing",equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,webSearchEnabled:false,allowedNativeHandoffActions:["studio.generate"],
+   nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["apisfreellm"],equalProviderPool:true,contextFallback:true,search:false}});
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-text-proposal-key")},payload),headers:{"x-nf-client-connection-ip":"text-preface-fixture"},streamDeadline:Date.now()+45000,onDelta:t=>deltas.push(t)});
+  const result=JSON.parse(response.body);
+  assert.equal(response.statusCode,200,response.body.slice(0,200));assert.equal(calls,1);
+  assert.equal(result.nativeAction.action,"studio.generate");
+  const shown=deltas.join("")+(result.reply||"");
+  assert.ok(!shown.includes("AKSARA_ACTION"),shown);assert.ok(!deltas.join("").includes("studio.generate"));
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+
+test("Parallel provider calls reach the device as one handoff with every call id, rejected calls included",async()=>{
+ const original=global.fetch,model="openai/gpt-oss-120b";
+ const frame=(delta,finish_reason=null)=>({model,choices:[{index:0,delta,finish_reason}]});
+ try{
+  global.fetch=async(url,opts)=>{
+   const fn=JSON.parse(opts.body).tools?.[0]?.function;
+   return unifiedSSE([frame({content:"Baik, aku semak dua-dua."}),
+    frame({tool_calls:[{index:0,id:"call-a",type:"function",function:{name:fn.name,arguments:'{"action":"system.monitor","prompt":""}'}}]}),
+    frame({tool_calls:[{index:1,id:"call-b",type:"function",function:{name:fn.name,arguments:'{"action":"today.crypto","prompt":"BTC"}'}}]}),
+    frame({tool_calls:[{index:2,id:"call-c",type:"function",function:{name:fn.name,arguments:'{"action":"today.crypto","prompt":"ETH"}'}}]}),
+    // An unoffered action is kept as rejected so the device answers it honestly.
+    frame({tool_calls:[{index:3,id:"call-d",type:"function",function:{name:fn.name,arguments:'{"action":"linux.probe","prompt":"gcc"}'}}]}),
+    frame({},"tool_calls")]);
+  };
+  const deltas=[];
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-parallel-key")},adaptiveChat()),
+   headers:{"x-nf-client-connection-ip":"parallel-1"},streamDeadline:Date.now()+45000,onDelta:t=>deltas.push(t)});
+  assert.equal(response.statusCode,200,response.body.slice(0,200));
+  const body=JSON.parse(response.body);
+  assert.equal(deltas.join(""),"Baik, aku semak dua-dua.");
+  assert.equal(body.nativeAction.action,"system.monitor");
+  assert.deepEqual(body.nativeCalls.map(c=>[c.id,c.rejected?"rejected":c.action+":"+c.prompt]),
+   [["call-a","system.monitor:"],["call-b","today.crypto:BTC"],["call-c","today.crypto:ETH"],["call-d","rejected"]]);
+  assert.ok(body.nativeCalls.filter(c=>!c.rejected).every(c=>c.provider==="groq"&&c.model===model));
+ }finally{global.fetch=original;}
+});
+
+test("Gemini buffered and OpenAI buffered decoders keep every parallel call in order",()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),name=I.unifiedDeclaration().name;
+ const parsed=I.parseUnifiedCalls([{id:"g1",name,args:{action:"live.prayer",prompt:"Kuala Lumpur",when:"today"}},
+  {id:"",name,args:{action:"live.prayer",prompt:"Kota Bharu",when:"today"}},{id:"g1",name,args:{action:"live.weather",prompt:"Ipoh",when:"today"}}],"bandingkan");
+ // Missing or repeated ids get positional ids so every result pairs with exactly one call.
+ assert.deepEqual(parsed.map(c=>c.id+":"+c.decision.prompt),["g1:Kuala Lumpur","call-1:Kota Bharu","call-2:Ipoh"]);
+ assert.equal(I.parseUnifiedCalls([{id:"x",name,args:{action:"nope"}}],"q"),null);
+ assert.equal(I.parseUnifiedCalls(Array.from({length:I.MAX_CALLS+1},()=>({id:"x",name,args:{action:"system.monitor",prompt:""}})),"q"),null);
+ const out=I.proposal(parsed,"gemini","m");
+ assert.equal(out.nativeAction.prompt,"Kuala Lumpur");assert.equal(out.nativeAction.id,undefined);
+ assert.equal(out.nativeCalls.length,3);
+ const g=I.createUnifiedStream("bandingkan");
+ g.gemini([{text:"Sekejap."},{functionCall:{name,args:{action:"live.prayer",prompt:"Kuala Lumpur",when:"today"}}},{functionCall:{id:"fc2",name,args:{action:"live.prayer",prompt:"Kota Bharu",when:"today"}}}]);
+ assert.deepEqual(g.finish("gemini","STOP").map(c=>c.id),["call-0","fc2"]);
+});
+
+test("Text-only proposal frame: trailing markers, cancellation text and malformed tails never execute",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const nonce="c".repeat(32),other="d".repeat(32),m="[[AKSARA_ACTION_"+nonce+"]]";
+ const ok='{"action":"system.monitor","prompt":""}';
+ const finish=reply=>I.createTextProposal("semak telefon",nonce).finish(reply);
+ for(const reply of [m+ok+" "+m+'{"action":"today.crypto","prompt":""}',m+ok+"\nActually, cancel that.",m+ok+"}",m+ok+" trailing",
+   m+ok+"[[AKSARA_ACTION_"+other+"]]"+ok,m+ok+m,m+'{"action":"system.monitor","prompt":""',m+"not json",m+"[1,2]"]){
+  const out=finish("Baik. "+reply);
+  assert.equal(out.decision,null,reply);assert.equal(out.visible,"Baik.");assert.equal(out.control,true);
+ }
+ // Equivalent forms accepted by Android NativeActionFrame stay accepted.
+ for(const reply of [m+ok,m+" ```json\n"+ok+"\n```",m+ok+"\n"+m+'{"prompt":"","action":"system.monitor"}'])
+  assert.deepEqual(finish(reply).decision,{action:"system.monitor",prompt:""},reply);
+});
+
+test("Adaptive readback round trip: several results in, several further reads out",async()=>{
+ const original=global.fetch,model="openai/gpt-oss-120b",bodies=[];
+ const frame=(delta,finish_reason=null)=>({model,choices:[{index:0,delta,finish_reason}]});
+ try{
+  global.fetch=async(url,opts)=>{
+   const body=JSON.parse(opts.body);bodies.push(body);
+   const fn=body.tools[0].function;
+   return unifiedSSE([frame({tool_calls:[{index:0,id:"r1",type:"function",function:{name:fn.name,arguments:'{"action":"today.crypto","prompt":"SOL"}'}},
+    {index:1,id:"r2",type:"function",function:{name:fn.name,arguments:'{"action":"system.monitor","prompt":""}'}}]}),frame({},"tool_calls")]);
+  };
+  const payload=adaptiveChat({nativeRecipient:"groq",nativeResults:[{id:"c1",action:"today.crypto",prompt:"BTC",content:"BTC 1"},
+   {id:"c2",action:"today.crypto",prompt:"ETH",content:"ETH 2"},{id:"c3",action:"studio.generate",prompt:"A cat",withheld:true}]});
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-readback-multi")},payload),
+   headers:{"x-nf-client-connection-ip":"readback-multi"},streamDeadline:Date.now()+45000,onDelta:()=>{}});
+  assert.equal(response.statusCode,200,response.body.slice(0,200));
+  const out=JSON.parse(response.body);
+  assert.deepEqual(out.nativeCalls.map(c=>c.id+":"+c.action),["r1:today.crypto","r2:system.monitor"]);
+  const sent=JSON.stringify(bodies[0].messages);
+  assert.match(sent,/c1.*BTC 1.*c2.*ETH 2/);
+  assert.match(sent,/shown to the owner directly/);
+ }finally{global.fetch=original;}
+});
+
+test("studio.generate carries a stated aspect from the closed Studio set only",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const p=o=>I.parse(JSON.stringify(o),"lukis wallpaper 16:9");
+ assert.deepEqual(p({action:"studio.generate",prompt:"A lake",aspect:"16:9"}),{action:"studio.generate",prompt:"A lake",aspect:"16:9"});
+ assert.deepEqual(p({action:"studio.generate",prompt:"A lake",aspect:""}),{action:"studio.generate",prompt:"A lake"});
+ for(const bad of [{aspect:"21:9"},{aspect:"16:9",kind:"image"},{aspect:"16:9",quality:"high"}])
+  assert.equal(p({action:"studio.generate",prompt:"A lake",...bad}),null);
+ assert.equal(p({action:"deep_research",prompt:"lake",aspect:"16:9"}),null);
+ assert.match(I.unifiedDeclaration().parameters.properties.aspect.description,/studio\.generate/);
 });
