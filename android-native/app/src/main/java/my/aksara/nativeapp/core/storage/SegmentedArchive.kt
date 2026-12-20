@@ -1,0 +1,204 @@
+package my.aksara.nativeapp.core.storage
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Authenticated encryption for one stored blob. The associated data binds a blob to its role
+ * and file name, so an encrypted file cannot be swapped for another one. */
+internal interface ArchiveCipher {
+    fun seal(plain: ByteArray, aad: ByteArray): ByteArray
+    fun open(blob: ByteArray, aad: ByteArray): ByteArray
+}
+
+internal class AesGcmArchiveCipher(private val key: () -> SecretKey) : ArchiveCipher {
+    override fun seal(plain: ByteArray, aad: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()); updateAAD(aad) }
+        return byteArrayOf(FORMAT) + cipher.iv + cipher.doFinal(plain)
+    }
+    override fun open(blob: ByteArray, aad: ByteArray): ByteArray {
+        require(blob.size > 29 && blob[0] == FORMAT) { "Format sesi tidak dikenali." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, blob, 1, 12))
+        cipher.updateAAD(aad)
+        return cipher.doFinal(blob, 13, blob.size - 13)
+    }
+    private companion object { const val FORMAT: Byte = 2 }
+}
+
+data class SessionInfo(val startId: String, val messageCount: Int, val firstAt: Long, val lastAt: Long)
+
+/**
+ * The conversation archive as one encrypted file per session plus an encrypted manifest.
+ *
+ * - A save serialises, encrypts and writes only sessions whose messages changed; everything else
+ *   is reused untouched. A turn therefore costs O(active session), not O(history).
+ * - Segment files are content addressed (`seg-<session>-<digest>.enc`), so a changed session is
+ *   written as a NEW file. The manifest rename is the single commit point: a crash before it
+ *   leaves the previous manifest and every file it names intact, a crash after it leaves only
+ *   unreferenced files, which the next commit or load removes.
+ * - Every blob is AES-GCM sealed with its role/file name as associated data, and the manifest
+ *   records each segment's plaintext digest.
+ * - A damaged segment drops only that session. A damaged manifest is rebuilt from the segments.
+ * - Deleting a session removes its file, so deleted text does not remain on disk.
+ */
+internal class SegmentedArchive(private val directory: File, private val cipher: ArchiveCipher) {
+    data class Loaded(val messages: List<Message>, val starts: List<String>, val damagedSessions: Int = 0, val rebuilt: Boolean = false)
+    private data class Entry(val start: String, val file: String, val digest: String, val count: Int, val firstAt: Long, val lastAt: Long)
+    private class Part(val start: String, val messages: MutableList<Message> = ArrayList())
+
+    private val manifest = File(directory, MANIFEST)
+    /** What the disk holds now: the segment's messages and its entry, to skip unchanged sessions. */
+    private var committed: Map<String, Pair<List<Message>, Entry>> = emptyMap()
+    private var committedManifest: List<Entry>? = null
+
+    fun exists(): Boolean = manifest.isFile
+
+    /** Session boundaries as currently committed; used when a caller saves without naming them. */
+    @Synchronized fun currentStarts(): List<String> =
+        (committedManifest ?: (if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null).orEmpty())
+            .map { it.start }.filter { it.isNotEmpty() }
+
+    @Synchronized fun load(): Loaded {
+        if (!directory.isDirectory) return Loaded(emptyList(), emptyList())
+        val entries = if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null
+        if (entries == null) return if (manifest.isFile || segmentFiles().isNotEmpty()) rebuild() else Loaded(emptyList(), emptyList())
+        val parts = ArrayList<Pair<Entry, List<Message>>>()
+        var damaged = 0
+        for (entry in entries) {
+            val messages = runCatching { readSegment(entry) }.getOrNull()
+            if (messages == null) damaged++ else parts += entry to messages
+        }
+        remember(parts, entries.takeIf { damaged == 0 })
+        removeUnreferenced(entries.mapTo(HashSet()) { it.file })
+        return Loaded(parts.flatMap { it.second }, parts.map { it.first.start }.filter { it.isNotEmpty() }, damaged)
+    }
+
+    /** Index only: nothing but the manifest is read or decrypted. */
+    @Synchronized fun index(): List<SessionInfo> =
+        (if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null).orEmpty()
+            .filter { it.start.isNotEmpty() }.map { SessionInfo(it.start, it.count, it.firstAt, it.lastAt) }
+
+    /** Reads and decrypts a single session. Returns null when it is absent or damaged. */
+    @Synchronized fun loadSession(startId: String): List<Message>? {
+        val entry = (if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null)?.firstOrNull { it.start == startId }
+        return entry?.let { runCatching { readSegment(it) }.getOrNull() }
+    }
+
+    @Synchronized fun commit(messages: List<Message>, starts: List<String>) {
+        directory.mkdirs()
+        val boundaries = starts.toHashSet()
+        val parts = ArrayList<Part>()
+        val used = HashSet<String>()
+        for (message in messages) {
+            if (message.id in boundaries && used.add(message.id)) parts += Part(message.id)
+            else if (parts.isEmpty()) parts += Part("")
+            parts.last().messages += message
+        }
+        val entries = ArrayList<Entry>(parts.size)
+        val next = HashMap<String, Pair<List<Message>, Entry>>()
+        for (part in parts) {
+            val prior = committed[part.start]
+            val entry = if (prior != null && prior.first == part.messages && File(directory, prior.second.file).isFile) prior.second
+            else writeSegment(part)
+            entries += entry
+            next[part.start] = part.messages to entry
+        }
+        if (entries != committedManifest || !manifest.isFile) atomicWrite(manifest, cipher.seal(encodeManifest(entries).toByteArray(Charsets.UTF_8), MANIFEST.toByteArray()))
+        committed = next
+        committedManifest = entries
+        removeUnreferenced(entries.mapTo(HashSet()) { it.file })
+    }
+
+    @Synchronized fun clear() {
+        directory.listFiles()?.forEach { it.delete() }
+        committed = emptyMap(); committedManifest = null
+    }
+
+    private fun remember(parts: List<Pair<Entry, List<Message>>>, entries: List<Entry>?) {
+        committed = parts.associate { (entry, messages) -> entry.start to (messages to entry) }
+        committedManifest = entries
+    }
+
+    private fun writeSegment(part: Part): Entry {
+        val rows = JSONArray().also { array -> part.messages.forEach { array.put(MessageCodec.encode(it)) } }
+        val plain = JSONObject().put("start", part.start).put("messages", rows).toString().toByteArray(Charsets.UTF_8)
+        val digest = sha256(plain)
+        val name = "seg-" + sha256(part.start.toByteArray(Charsets.UTF_8)).take(32) + "-" + digest.take(16) + ".enc"
+        val target = File(directory, name)
+        if (!target.isFile) atomicWrite(target, cipher.seal(plain, name.toByteArray()))
+        return Entry(part.start, name, digest, part.messages.size, part.messages.first().at, part.messages.last().at)
+    }
+
+    private fun readSegment(entry: Entry): List<Message> {
+        val plain = cipher.open(File(directory, entry.file).readBytes(), entry.file.toByteArray())
+        require(sha256(plain) == entry.digest) { "Segmen sesi rosak." }
+        return decodeSegment(plain).also { require(it.second == entry.start) }.first
+    }
+
+    private fun decodeSegment(plain: ByteArray): Pair<List<Message>, String> {
+        val json = JSONObject(String(plain, Charsets.UTF_8))
+        val rows = json.getJSONArray("messages")
+        return (0 until rows.length()).map { MessageCodec.decode(rows.getJSONObject(it)) } to json.getString("start")
+    }
+
+    private fun readManifest(): List<Entry> {
+        val json = JSONObject(String(cipher.open(manifest.readBytes(), MANIFEST.toByteArray()), Charsets.UTF_8))
+        require(json.getInt("v") == 2)
+        val rows = json.getJSONArray("segments")
+        return (0 until rows.length()).map { rows.getJSONObject(it) }.map {
+            Entry(it.getString("s"), it.getString("f").also { f -> require(SEGMENT_NAME.matches(f)) }, it.getString("h"),
+                it.getInt("n"), it.getLong("a"), it.getLong("z"))
+        }
+    }
+
+    private fun encodeManifest(entries: List<Entry>): String = JSONObject().put("v", 2).put("segments", JSONArray().also { rows ->
+        entries.forEach { rows.put(JSONObject().put("s", it.start).put("f", it.file).put("h", it.digest).put("n", it.count).put("a", it.firstAt).put("z", it.lastAt)) }
+    }).toString()
+
+    /** The manifest is unreadable: rebuild the order from the sessions themselves. For a session
+     * present in several generations the most recently active, then largest, one wins. */
+    private fun rebuild(): Loaded {
+        val best = HashMap<String, Pair<Entry, List<Message>>>()
+        var damaged = 0
+        for (file in segmentFiles()) {
+            val decoded = runCatching {
+                val plain = cipher.open(file.readBytes(), file.name.toByteArray())
+                decodeSegment(plain).let { (messages, start) -> Entry(start, file.name, sha256(plain), messages.size, messages.first().at, messages.last().at) to messages }
+            }.getOrNull()
+            if (decoded == null) { damaged++; continue }
+            val current = best[decoded.first.start]
+            if (current == null || compareValuesBy(decoded.first, current.first, { it.lastAt }, { it.count }) > 0) best[decoded.first.start] = decoded
+        }
+        val ordered = best.values.sortedWith(compareBy({ it.first.firstAt }, { it.first.start }))
+        remember(ordered, null)
+        return Loaded(ordered.flatMap { it.second }, ordered.map { it.first.start }.filter { it.isNotEmpty() }, damaged, rebuilt = true)
+    }
+
+    private fun segmentFiles(): List<File> = directory.listFiles { f -> SEGMENT_NAME.matches(f.name) }.orEmpty().toList()
+
+    private fun removeUnreferenced(keep: Set<String>) {
+        directory.listFiles()?.forEach { if (it.name != MANIFEST && it.name !in keep) it.delete() }
+    }
+
+    private fun atomicWrite(target: File, bytes: ByteArray) {
+        val temporary = File(target.parentFile, target.name + ".tmp")
+        FileOutputStream(temporary).use { it.write(bytes); it.fd.sync() }
+        Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private companion object {
+        const val MANIFEST = "manifest-v2.enc"
+        val SEGMENT_NAME = Regex("seg-[a-f0-9]{32}-[a-f0-9]{16}\\.enc")
+    }
+}

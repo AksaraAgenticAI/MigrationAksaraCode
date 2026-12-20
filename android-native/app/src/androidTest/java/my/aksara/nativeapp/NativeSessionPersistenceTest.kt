@@ -32,6 +32,10 @@ import java.util.UUID
 
 class NativeSessionPersistenceTest {
     private val context=InstrumentationRegistry.getInstrumentation().targetContext
+    /** Every encrypted byte of the conversation archive (manifest and session segments). */
+    private fun archiveBytes():ByteArray=File(context.noBackupFilesDir,"sessions-v2").listFiles().orEmpty()
+        .sortedBy{it.name}.fold(ByteArray(0)){acc,f->acc+f.readBytes()}
+
     @Test fun admittedExperienceSurvivesEncryptedReopen()=runBlocking {
         val store=SessionStore(context)
         val original=store.loadSnapshot()
@@ -66,7 +70,7 @@ class NativeSessionPersistenceTest {
             assertTrue(ContextPolicy.selectHistory(state.messages,"Sambung").any { it.text==token })
             val reopened=SessionStore(context).load()
             assertEquals(listOf(token,"Jawapan $token"),reopened.filter { it.text.contains(token) }.map { it.text })
-            val bytes=File(context.noBackupFilesDir,"conversation.enc").readBytes()
+            val bytes=archiveBytes()
             assertFalse(String(bytes,Charsets.ISO_8859_1).contains(token))
         } finally { store.save(original) }
     }
@@ -161,7 +165,7 @@ class NativeSessionPersistenceTest {
             assertEquals(token,loaded.single{it.id=="pending-chat"}.text)
             assertTrue(loaded.single{it.id=="pending-reply"}.incomplete)
             assertEquals("groq",loaded.single{it.id=="pending-reply"}.provider)
-            val bytes=File(context.noBackupFilesDir,"conversation.enc").readBytes()
+            val bytes=archiveBytes()
             assertFalse("Encrypted storage must not contain plaintext",String(bytes,Charsets.ISO_8859_1).contains(token))
         }finally{store.save(original)}
     }
@@ -174,10 +178,9 @@ class NativeSessionPersistenceTest {
         try {
             val unfinished=Message(id,"assistant","",incomplete=true)
             store.save(original.messages+unfinished,original.sessionStarts)
-            val canonical=File(context.noBackupFilesDir,"conversation.enc")
-            val before=canonical.readBytes()
+            val before=archiveBytes()
             store.saveStreamingCheckpoint(unfinished.copy(text=token))
-            assertArrayEquals(before,canonical.readBytes())
+            assertArrayEquals(before,archiveBytes())
             val checkpoint=File(context.noBackupFilesDir,"session-stream-checkpoint-v1.enc")
             assertFalse(String(checkpoint.readBytes(),Charsets.ISO_8859_1).contains(token))
             assertEquals(token,SessionStore(context).load().single{it.id==id}.text)
