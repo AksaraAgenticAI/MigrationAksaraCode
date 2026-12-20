@@ -54,6 +54,8 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
         if(installed)return
         installed=true
         app.registerActivityLifecycleCallbacks(this)
+        // Off the main thread: SharedPreferences first load is disk I/O.
+        Thread({my.aksara.nativeapp.core.storage.RetiredCompanionCleanup.run(app)},"aksara-upgrade-cleanup").start()
     }
     override fun onActivityStarted(activity:Activity) {
         if(entry.started(activity is my.aksara.nativeapp.MainActivity))mutable.value++
