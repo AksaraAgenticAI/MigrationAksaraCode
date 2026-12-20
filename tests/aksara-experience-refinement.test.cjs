@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog ships 300 offline Malay love quotations with primary texts and stable legacy IDs',()=>{
+test('philosophy catalog ships 300 offline Malay love quotations with verified sources and stable category positions',()=>{
  const raw=read('assets/philosophy-journey.json');
  const rows=JSON.parse(raw);
  const love=rows.filter(q=>q.category==='Philosophy of Love');
@@ -12,12 +12,9 @@ test('philosophy catalog ships 300 offline Malay love quotations with primary te
  assert.equal(love.length,300);
  assert.deepEqual(rows.flatMap((q,i)=>q.category==='Philosophy of Love'?[i]:[]),[...Array.from({length:211},(_,i)=>i+100),...Array.from({length:89},(_,i)=>511+i)]);
  const hash=value=>require('node:crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
- // Preserve the original sources in place, including for adjusted verse boundaries.
- assert.equal(hash(love.slice(0,211).map(({author,work,url,category})=>({author,work,url,category}))),'255d4ff3dc9282442d6caa6faca81044ac989044717017b234961034be0ed9fe');
- assert.equal(hash(love),'4903bacf27e754bd75d05a269ececc120d594f303c850fe695c2bc5d8a924dfa');
- const loveBlocks=[...raw.matchAll(/^  \{\n[\s\S]*?^  \}/gm)].map(m=>m[0]).filter(v=>v.includes('"category": "Philosophy of Love"'));
- assert.equal(loveBlocks.length,300);
- assert.equal(require('node:crypto').createHash('sha256').update(loveBlocks.join('\n')).digest('hex'),'327ecd0aaaf89e02801671b6228cf4cc2ef99d9cda366f5cc31196ed4814b940');
+ // The romantic edition replaces the complete Love corpus in place.
+ assert.equal(hash(love),'fe5f66ab50b268d6bf10d982627363bd43ef70496ac88c3777fc5aa2b2069ef1');
+ assert.equal(hash(other),'d4b32a9b2e703eb13a47180ade05ff18d289b021db5bb7d1a2a9d5bd6d3ba6d1');
  assert.equal(rows.length,780);
  assert.equal(other.length,480);
  assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':85,'Classical Philosophy':75,'Existentialism':85,'Absurdism':70,'Eastern Philosophy':85,'Modern Philosophy':80});
@@ -36,29 +33,25 @@ test('philosophy catalog ships 300 offline Malay love quotations with primary te
  const key=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
  assert.equal(new Set(rows.map(q=>key(q.translation))).size,rows.length);
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
- const authors={
-  '158':['Jane Austen'],'1342':['Jane Austen'],'1260':['Charlotte Brontë'],'105':['Jane Austen'],'768':['Emily Brontë'],'1041':['William Shakespeare'],'1279':['Robert Burns'],
-  '2002':['Elizabeth Barrett Browning'],'3692':['Dante Gabriel Rossetti'],
-  '15448':['Michael Drayton','Bartholomew Griffin'],'16950':['Christina Rossetti'],'18842':['Samuel Daniel']
- };
  assert.equal(new Set(love.map(q=>key(q.original))).size,300);
- assert.equal(love.filter(q=>q.url.startsWith("https://shakespeare.mit.edu/")).length,72);
+ assert.equal(love.filter(q=>q.url==='https://www.gutenberg.org/ebooks/6686').length,37);
  for(const q of love){
   assert.deepEqual(Object.keys(q),['author','work','section','url','translation','category','original','rights']);
   assert.ok(q.original.trim()&&q.original!==q.translation);
   assert.equal(q.rights,'Public domain (US)');
-  const m=q.url.match(/^https:\/\/www\.gutenberg\.org\/ebooks\/(\d+)$/);
-  if(m)assert.ok(authors[m[1]]?.includes(q.author));
-  else {
-   assert.equal(q.author,'William Shakespeare');
-   assert.match(q.url,/^https:\/\/shakespeare\.mit\.edu\/(romeo_juliet|much_ado|twelfth_night|midsummer|asyoulikeit|merchant)\/full\.html#/);
-   assert.equal(q.url.split('#')[1],q.section.slice(4).split('–')[0]);
+  if(q.url==='https://www.gutenberg.org/ebooks/6686'){
+   assert.equal(q.author,'Rabindranath Tagore');
+   assert.equal(q.work,'The Gardener');
+   assert.match(q.section,/^Poem \d+ · L\d+(?:–\d+)?$/);
+  }else{
+   assert.equal(q.url,'https://www.gutenberg.org/ebooks/2620');
+   assert.match(q.section,/^Vol\. 2 · L\d+(?:–\d+)?$/);
   }
   assert.ok(q.section.trim().length>0&&q.translation.length<=520);
  }
- assert.ok(new Set(love.map(q=>q.author)).size>=10);
- assert.ok(love.some(q=>q.author==='Jane Austen'&&q.translation==='Kau menusuk jiwaku. Separuh diriku dalam seksa, separuh lagi penuh harapan.'));
- assert.ok(love.some(q=>q.author==='Michael Drayton'&&q.work.endsWith('Sonnet LXI')&&q.translation.startsWith("Kalau dah tak ada jalan lain, mari kita bercium dan berpisah.")));
+ assert.equal(new Set(love.map(q=>q.author)).size,154);
+ assert.ok(love.some(q=>q.author==='Rabindranath Tagore'&&q.translation==='Aku kenal sangat rentak langkah kau. Rentak tu berdegup dalam hati aku.'));
+ assert.ok(love.some(q=>q.author==='Robert Louis Stevenson'&&q.translation.startsWith('Aku akan dirikan istana untuk kita')));
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
  const vm=read(chat+'ChatViewModel.kt');
