@@ -22,12 +22,14 @@ class SemanticNativeActionsTest {
     }
     @Test fun researchPreservesOriginalTopicBeforePrivacyChecks() {
         val topic="GitHub API / Kotlin: CaseSensitivePath?"
-        assertEquals(topic,NativeToolRouter.explicit("Deep Research tentang "+topic)?.argument)
-        assertEquals(topic,NativeToolRouter.explicit("Buat kajian mendalam mengenai "+topic)?.argument)
+        assertEquals(topic,NativeToolRouter.explicit("/native deep_research "+topic)?.argument)
+        assertEquals(topic,SemanticNativeActions.plan(NativeActionDirective("deep_research",topic,"groq","m"),"kaji ini")?.requests?.single()?.argument)
+        assertNull(NativeToolRouter.explicit("Deep Research tentang "+topic))
     }
-    @Test fun explicitImageCommandIsGrammarNotIntentDetection() {
-        assertEquals(NativeToolRouter.Tool.STUDIO_GENERATE,NativeToolRouter.explicit("jana imej: kucing di bulan")?.tool)
-        assertEquals("kucing di bulan",NativeToolRouter.explicit("jana imej: kucing di bulan")?.argument)
+    @Test fun noLanguageTriggerForImagesOnlyTheTypedShortcut() {
+        assertEquals(NativeToolRouter.Tool.STUDIO_GENERATE,NativeToolRouter.explicit("/native studio.generate kucing di bulan")?.tool)
+        assertEquals("kucing di bulan",NativeToolRouter.explicit("/native studio.generate kucing di bulan")?.argument)
+        assertNull(NativeToolRouter.explicit("jana imej: kucing di bulan"))
         assertNull(NativeToolRouter.explicit("lukis kucing di bulan"))
         assertNull(NativeToolRouter.explicit("aku nak gambar kucing"))
     }
@@ -36,7 +38,8 @@ class SemanticNativeActionsTest {
         assertEquals(NativeToolRouter.Tool.MONITOR,SemanticNativeActions.authorizedHandoff(monitor,"Boleh kau semak RAM yang tersedia")?.requests?.single()?.tool)
         assertNull(SemanticNativeActions.authorizedHandoff(monitor.copy(action="unknown.action"),"semak RAM"))
         val research=monitor.copy(action="deep_research",prompt="Model-generated query")
-        assertEquals("Kotlin API",SemanticNativeActions.authorizedHandoff(research,"Deep Research tentang Kotlin API")?.requests?.single()?.argument)
+        // The validated proposal is the single source of truth; no local grammar overrides it.
+        assertEquals("Model-generated query",SemanticNativeActions.authorizedHandoff(research,"Deep Research tentang Kotlin API")?.requests?.single()?.argument)
     }
     @Test fun typedReadOnlyAndResearchPlans() {
         for((action,tool) in mapOf("system.monitor" to NativeToolRouter.Tool.MONITOR,"linux.inventory" to NativeToolRouter.Tool.LINUX,"explorer.list" to NativeToolRouter.Tool.EXPLORER,"studio.history" to NativeToolRouter.Tool.STUDIO,"provider.health" to NativeToolRouter.Tool.PROVIDER_HEALTH)){

@@ -100,7 +100,8 @@ class ChatApiTest {
         }
     }
     @Test fun dnsFailureReportsBackendUnreachableNotGeminiOffline()=runBlocking{
-        val deadDns=OkHttpClient.Builder().dns(object:okhttp3.Dns{
+        // Hermetic: a system HTTP proxy (CI runners, sandboxes) would resolve the host itself and bypass this DNS.
+        val deadDns=OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY).dns(object:okhttp3.Dns{
             override fun lookup(hostname:String):List<java.net.InetAddress> =
                 throw java.net.UnknownHostException("No A/AAAA")
         }).build()

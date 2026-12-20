@@ -8,9 +8,7 @@ import org.json.JSONObject
  * No tool, URL, shell command or schema supplied by a model is executed.
  */
 internal object PersonalToolSelection {
-    private const val NAME="aksara_select_action"
     internal const val MCP_NAME="aksara_mcp_decision"
-    private val actions=listOf("chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
     // Same existing function wire shapes for typed actions, calculator and MCP.
     // Eligibility still requires the selected model's tool capability.
     private val transports=setOf("openrouter","anthropic","gemini","openai","deepseek","groq","mistral")
@@ -31,20 +29,6 @@ internal object PersonalToolSelection {
         "anthropic"->model in documentedClaude
         "gemini"->model in documentedGemini&&"generateContent" in methods
         else->false
-    }
-    fun eligible(profile:PersonalProviderVault.Profile,access:PersonalProviderVault.Access,question:String):Boolean =
-        profile.provider in transports&&profile.toolCalling&&access.maxCalls>=2&&
-            access.outputBudget>=256&&(profile.outputTokens?:access.outputBudget)>=256&&
-            question.isNotBlank()&&question.length<=32_000&&!question.trimStart().startsWith("/")
-    fun apply(body:JSONObject,provider:String="openrouter"){
-        require(provider in transports)
-        val fields=JSONObject()
-            .put("action",JSONObject().put("type","string").put("enum",JSONArray(actions)))
-            .put("prompt",JSONObject().put("type","string").put("maxLength",850))
-        val schema=JSONObject().put("type","object").put("properties",fields)
-            .put("required",JSONArray(listOf("action","prompt"))).put("additionalProperties",false)
-        val description="Choose only the explicitly requested existing capability: studio.generate (image creation), studio.history, system.monitor, linux.inventory, explorer.list, provider.health, deep_research. Use a prompt only for image creation or research. Otherwise select chat with an empty prompt. Never execute anything."
-        applyFunction(body,provider,NAME,description,schema,false)
     }
     fun calculatorEligible(profile:PersonalProviderVault.Profile,access:PersonalProviderVault.Access)=
         profile.provider in transports&&profile.toolCalling&&access.maxCalls>=1&&
@@ -145,13 +129,4 @@ internal object PersonalToolSelection {
     }
     fun calculatorMatched(data:JSONObject,provider:String,expected:String)=
         CalculatorFunctionContract.matches(arguments(data,provider,CalculatorFunctionContract.NAME),expected)
-    fun parse(data:JSONObject,provider:String="openrouter"):NativeActionDirective?{
-        val args=arguments(data,provider,NAME)?:return null
-        if(args.keys().asSequence().toSet()!=setOf("action","prompt"))return null
-        val action=args.opt("action") as? String ?:return null
-        if(action !in actions)return null
-        val prompt=args.opt("prompt") as? String ?:return null
-        val model=data.optString(if(provider=="gemini")"modelVersion" else "model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
-        return NativeActionDirective.parse(JSONObject().put("action",action).put("prompt",prompt).put("provider","byok_"+provider).put("model",model))
-    }
 }

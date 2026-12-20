@@ -38,8 +38,7 @@ class SaraPersonalAssistantTest {
         assertTrue(plan.contains(SaraPersonalAssistant.instruction))
 
         val explicitNativeRequest = SaraPersonalAssistant.request("Sara: /agent deep research about renewable grid storage")
-        assertEquals(NativeToolRouter.Tool.RESEARCH,
-            NativeRuntimePlanner.autonomousObservation(explicitNativeRequest)?.requests?.singleOrNull()?.tool)
+        assertTrue(AutonomousCore.isRequest(explicitNativeRequest))
     }
 
     @Test fun saraCommandContentIsRecognizedByExistingTaskAndConnectorOwners() {

@@ -141,7 +141,6 @@ function validate(p){
    throw fail(403,"Project model is not admitted.");
   providers=[taskRoute.provider];
  }
- const deny=Intent.webDenied(q);
  const semanticWeb=equalPool&&p.nativeIntentRouting===true&&!p.nativeIntentResolved&&!p.nativeSynthesis;
  const priorResearchStatus=contextFallback&&semanticWeb&&typeof p.priorResearchStatus==="string"&&new Set(["not-configured-or-ineligible","not-eligible","research_unavailable","research_no_verified_evidence","no_configured_search_capability","provider_research_required","public_query_not_admitted","native_unavailable","grounded-search","provider-search","search-snippets","page-read","web_search","research_partial","upstream-timeout"]).has(p.priorResearchStatus)?p.priorResearchStatus:"";
  const webSearchEnabled=p.webSearchEnabled!==false;
@@ -150,7 +149,7 @@ function validate(p){
  // structured intent call; the proposal is validated after inference (see the decision handling below).
  // The only client-side grant is the explicit `/umum` command (publicEvidence): one isolated public query,
  // carrying no history, memory, attachment or guide. It is a protocol flag, never inferred from wording.
- const publicQuery=p.publicEvidence===true&&webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!deny&&!PRIVATE.test(q)&&
+ const publicQuery=p.publicEvidence===true&&webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&
     !history.length&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&q.length>=4&&q.length<=180?q:null;
  const url=null,crawl=false,search=!!publicQuery;
  const webQuery=publicQuery||q.slice(0,180);
@@ -203,7 +202,12 @@ function systemParts(r){
  r.purpose==="chat"&&r.reasoning==="repair"?"Utamakan pembetulan terbaru. Semak andaian lama dan jelaskan hanya perkara yang perlu dibetulkan.":r.purpose==="chat"&&r.reasoning==="continuity"?"Sambung objektif dan keputusan terkini daripada sejarah; jangan mulakan semula atau meminta maklumat yang telah diberi.":r.purpose==="chat"&&r.reasoning==="analysis"?"Susun jawapan mengikut objektif, bukti, kemungkinan dan tindakan yang boleh diuji.":"" ,
  r.purpose==="chat"&&["concise","one_sentence","two_sentences","three_sentences"].includes(r.format)?"Patuhi batas panjang dan format eksplisit pengguna (contohnya tepat tiga ayat). Jangan tambah tajuk atau penutup yang tidak diminta.":"",
  r.purpose==="chat"&&r.effort!=="low"?"Semak percanggahan dalaman, pembetulan terbaru pengguna, batas pengetahuan dan kemungkinan bias. Bezakan fakta, anggaran dan andaian. Jangan cipta keyakinan berangka. Jika bukti tidak cukup, nyatakan jurang.":"",
- r.hypothesis?"Pertimbangkan beberapa hipotesis yang munasabah dan bukti yang boleh membezakan; jangan menganggap hipotesis benar.":""];
+ r.hypothesis?"Pertimbangkan beberapa hipotesis yang munasabah dan bukti yang boleh membezakan; jangan menganggap hipotesis benar.":"",
+ // Deterministic server clock (minute precision), last so the stable prefix above stays cacheable.
+ r.purpose==="chat"?"Masa semasa (Asia/Kuala_Lumpur): "+clockLine()+". Gunakan untuk soalan tarikh, hari atau masa; jangan teka masa lain.":""];
+}
+function clockLine(now=new Date()){
+ return new Intl.DateTimeFormat("ms-MY",{timeZone:"Asia/Kuala_Lumpur",weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(now);
 }
 function systemFor(r){return Analysis.prompt(systemParts(r)).text;}
 // Exact text byte accounting at the route boundary, not a tokenizer or billable-token estimate.
@@ -922,6 +926,21 @@ async function handler(event){
   }catch(e){return response(e.status||502,{error:e.status?e.message:"Camera Vision Search tidak berjaya. Imej tidak dihantar kepada enjin carian."});}
   finally{control.close();}
  }
+ // Deterministic public-data lookup for a typed live proposal the device already validated. No inference,
+ // no history or memory; only the place name or the consented coarse coordinates leave the device.
+ if(p.liveFact!==undefined){
+  try{
+   const f=p.liveFact;
+   if(!f||typeof f!=="object"||Array.isArray(f)||r.purpose!=="chat"||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.skillContext||r.media.length||r.files.length)
+    return response(400,{error:"Invalid live fact request."});
+   if(!flags.researchEnabled||p.webSearchEnabled===false)return response(200,{reply:"Carian fakta langsung dimatikan. Tiada jawapan diteka.",provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
+   const fact=await Facts.answer({kind:f.kind,when:f.when,prayer:f.prayer||null,place:typeof f.place==="string"?f.place:""},{coarseLocation:p.coarseLocation,signal:control.signal});
+   if(!fact?.reply)return response(200,{reply:"Fakta langsung tidak tersedia untuk permintaan ini. Tiada jawapan diteka.",provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
+   const output={...fact,provider:"aksara_local",model:"native-live-facts",reviewApplied:false};
+   return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
+  }catch(e){return response(e.status||502,{error:"Fakta langsung tidak tersedia."});}
+  finally{control.close();}
+ }
  if(p.nativeIntentOnly===true){
   try{
    if(r.purpose!=="chat"||p.nativeSynthesis===true||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.skillContext||r.media.length||r.files.length)return response(400,{error:"Intent preflight hanya menerima arahan semasa."});
@@ -932,7 +951,7 @@ async function handler(event){
  }
  // Missing metadata retains the legacy wire; a supplied empty scope offers no on-device handoffs.
  const clientHandoffScope=Object.hasOwn(p,"allowedNativeHandoffActions")?
-  [...nativeHandoff].filter(action=>Array.isArray(p.allowedNativeHandoffActions)&&p.allowedNativeHandoffActions.includes(action)):null;
+  [...nativeHandoff,...Intent.DEVICE_LOCATION_ACTIONS].filter(action=>Array.isArray(p.allowedNativeHandoffActions)&&p.allowedNativeHandoffActions.includes(action)):null;
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // Native clients explicitly opt in to typed handoffs; legacy clients still get normal replies.
  const greetingFastPath=false;
@@ -1058,6 +1077,10 @@ async function handler(event){
    if(!PRIVATE.test(r.q)){control.close();return response(200,handoff(decision));}
   }
   if(decision&&!(r.semanticWeb?PublicQuery.hasPrivateMaterial(r.q):PRIVATE.test(r.q))&&flags.researchEnabled&&Intent.publicWebAllowed(r,r.q,p)){
+   // No place and no consented coordinates: the device answers from its own authorized location.
+   if(Intent.DEVICE_LOCATION_ACTIONS.has(decision.action)&&!decision.prompt&&!Facts.safeCoords(p.coarseLocation)&&clientHandoffScope?.includes(decision.action)){
+     control.close();return response(200,handoff(decision));
+   }
    if(r.webSearchEnabled&&(decision.action==="live.weather"||decision.action==="live.prayer")){
      const fact=await Facts.answer({kind:decision.action==="live.weather"?"weather":"prayer",when:decision.when,prayer:decision.prayer||null,place:decision.prompt},{coarseLocation:p.coarseLocation,signal:control.signal});
      if(fact?.reply){control.close();const output={...fact,provider:"aksara_local",model:"native-live-facts",reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}

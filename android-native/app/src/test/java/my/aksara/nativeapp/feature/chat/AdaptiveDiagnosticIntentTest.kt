@@ -9,10 +9,15 @@ class AdaptiveDiagnosticIntentTest {
             "uji adaptve ai aksra","tolong uji adaptive ai aksara!","uji   adaptive ai aksara",
             "uji adpative ai aksara").forEach{ command->
             assertTrue(command,AdaptiveDiagnosticIntent.matches(command))
-            val request=NativeToolRouter.explicit(command)
-            assertEquals(command,NativeToolRouter.Tool.PROVIDER_HEALTH,request?.tool)
-            assertTrue(command,request?.refresh==true)
+            // Wording no longer starts diagnostics locally; the model proposes provider.health "full".
+            assertNull(command,NativeToolRouter.explicit(command))
         }
+    }
+    @Test fun typedFullDiagnosticIsTheUnifiedReport(){
+        val request=NativeToolRouter.explicit("/native provider.health full")
+        assertEquals(NativeToolRouter.Tool.PROVIDER_HEALTH,request?.tool)
+        assertEquals("full",request?.argument)
+        assertTrue(request?.refresh==true)
     }
     @Test fun ordinaryChatNeverStartsUnifiedDiagnostics(){
         listOf("aksara adaptive ai tu apa","macam mana nak uji adaptive ai aksara?",

@@ -1,0 +1,54 @@
+'use strict';
+// Source contracts for the provider-reasons / native-executes boundary (PR #258).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const read = p => fs.readFileSync(p, 'utf8');
+const chat = 'android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
+const net = 'android-native/app/src/main/java/my/aksara/nativeapp/core/network/';
+
+test('no local phrase planner decides native tools, media or agents before inference', () => {
+  const planner = read(chat + 'NativeRuntimeOrchestrator.kt');
+  const plan = planner.slice(planner.indexOf('fun plan('), planner.indexOf('fun retrySafe('));
+  assert.doesNotMatch(plan, /Regex\(/);
+  const router = read(chat + 'AksaraNativeSystemBridge.kt');
+  const explicit = router.slice(router.indexOf('fun explicit('), router.indexOf('fun resolve('));
+  assert.equal((explicit.match(/Regex\(/g) || []).length, 1, 'only the language-neutral /native grammar');
+  assert.match(explicit, /\^\/native/);
+  assert.doesNotMatch(read(chat + 'LiveExecution.kt'), /object LiveExecutionIntent/);
+  const media = read(net + 'PersonalMediaWire.kt');
+  assert.doesNotMatch(media, /recognizeMedia|fun naturalCommand|fun mayRequestMedia/);
+  assert.match(media, /fun commandFor\(profile:PersonalProviderVault\.Profile,proposal:PersonalMediaProposal\)/);
+  assert.doesNotMatch(read(net + 'PersonalProviderVault.kt'), /naturalCommand|mayRequestMedia/);
+});
+
+test('personal routes carry typed proposals inside the reply, with no extra classification call', () => {
+  const session = read(net + 'PersonalInferenceSession.kt');
+  assert.doesNotMatch(session, /selectNativeAction/);
+  assert.match(session, /frame\?\.let\{append\("\\n"\)\.append\(it\.instruction\(\)\)\}/);
+  const frame = read(net + 'NativeActionFrame.kt');
+  assert.match(frame, /UUID\.randomUUID\(\)/);
+  assert.match(frame, /Result\.Invalid/);
+  const transport = read(chat + 'ChatInferenceTransport.kt');
+  assert.match(transport, /actionHandler: \(suspend \(NativeActionDirective\)->ChatEvent\.Done\?\)\? = null/);
+});
+
+test('gateway has no wording veto and validates typed task, media and device actions', () => {
+  const intent = read('gateway/netlify/functions/aksara-native-intent.js');
+  assert.match(intent, /function webDenied\(\)\{return false;\}/);
+  assert.match(intent, /"task\.run","media\.generate"/);
+  assert.match(intent, /DEVICE_LOCATION_ACTIONS/);
+  const gw = read('gateway/netlify/functions/aksara-native-chat.js');
+  assert.doesNotMatch(gw, /Intent\.webDenied\(q\)/);
+  assert.match(gw, /p\.liveFact!==undefined/);
+  assert.match(gw, /Masa semasa \(Asia\/Kuala_Lumpur\)/);
+});
+
+test('paid media and agent tasks keep their approval owner; location leaves only on an explicit live request', () => {
+  const vm = read(chat + 'ChatViewModel.kt');
+  const handler = vm.slice(vm.indexOf('suspend fun typedAction('), vm.indexOf('val payload = inferencePayload.build('));
+  assert.match(handler, /runAutonomous\(command,command,mediaApi\)/);
+  assert.match(handler, /hasTodayLocationPermission\(app\)/);
+  assert.match(handler, /publicResearchAllowed/);
+  assert.doesNotMatch(vm.slice(0, vm.indexOf('suspend fun typedAction(')), /coarseLocation/);
+});

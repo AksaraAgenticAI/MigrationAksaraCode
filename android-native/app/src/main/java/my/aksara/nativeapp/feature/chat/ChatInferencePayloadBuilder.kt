@@ -33,7 +33,8 @@ internal class ChatInferencePayloadBuilder(
         nativeEligible: Boolean, semanticResolved: Boolean, hasEpisode: Boolean,
         cloudEpisode: Boolean, recalled: List<NativeEpisodicMemory.Hit>, requestId: String,
         semanticFactTopics: List<String> = emptyList(), sara:Boolean = SaraPersonalAssistant.isSara(question),
-        knowledgeIds: List<String> = emptyList()
+        knowledgeIds: List<String> = emptyList(),
+        actionOffer: SemanticNativeActions.Offer = SemanticNativeActions.Offer(personal=personalRoute!=null)
     ): JSONObject {
         // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
         // Do not add it to persisted history, recall, summary or derived indexes.
@@ -68,11 +69,12 @@ internal class ChatInferencePayloadBuilder(
         // the native local-action eligibility remains unchanged.
         val scopedSkillResearch=personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&
             !publicOnly&&hasPlugin&&effective==null&&documentText.isBlank()
-        val semanticRouting=(nativeEligible||scopedSkillResearch)&&!hasEpisode
+        val attachmentMedia=actionOffer.attachmentMediaOnly&&actionOffer.personalMedia&&!publicOnly&&!hasEpisode
+        val semanticRouting=(nativeEligible||scopedSkillResearch||attachmentMedia)&&!hasEpisode
         if(semanticRouting){
             payload.put("nativeIntentRouting",true)
             payload.put("allowedNativeHandoffActions",JSONArray(
-                if(nativeEligible&&!semanticResolved)SemanticNativeActions.allowedHandoffActions(question) else emptyList<String>()))
+                if((nativeEligible||attachmentMedia)&&!semanticResolved)SemanticNativeActions.allowedHandoffActions(question,actionOffer) else emptyList<String>()))
             if(semanticResolved)payload.put("nativeIntentResolved",true)
         }
         if(!isolatedContext&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))

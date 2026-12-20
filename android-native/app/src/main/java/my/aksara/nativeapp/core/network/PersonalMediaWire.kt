@@ -65,67 +65,28 @@ internal data class PersonalMediaRequest(
                 (!task.routerImage||supportsRouterImageParameters(profile,task.size,task.quality,task.renderQuality))&&
                 (!task.video||task.referenceVideo||"text_to_video" in profile.mediaMethods)
         }
-        private enum class MediaIntent { IMAGE, EDIT, VIDEO, ANIMATE, SPEECH, MUSIC, TRANSCRIBE }
-        private data class RecognizedMedia(val kind:MediaIntent,val prompt:String,val voice:String="")
-        /** Discovery is an account-local catalogue read, not authorization to
-         * send a prompt or to generate. Recognize the operation independently
-         * of model parameters; the actual contract is checked at selection. */
-        private fun recognizeMedia(question:String,referenceImage:Boolean,referenceAudio:Boolean):RecognizedMedia? {
-            val q=question.trim()
-            if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
-            val normalized=q.replace(Regex("\\s+")," ")
-            if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan|ubah|edit|sunting|animate|animasikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
-            if(referenceAudio){
-                if(referenceImage)return null
-                val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:transkripsikan|transkripsi|transcribe|tukar\s+(?:audio|rakaman|suara)\s+(?:ini\s+)?(?:kepada|ke)\s+teks)(?:\s+(?:audio|rakaman|suara|file|fail|recording|this|ini|attached|the))*[.!?]?$""",RegexOption.IGNORE_CASE)
-                return if(request.matches(normalized))RecognizedMedia(MediaIntent.TRANSCRIBE,q)else null
-            }
-            val editing=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:ubah|sunting|edit|modify|retouch)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
-            val animation=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:animasikan|animate)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
-            val fromImage=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)\s+(?:daripada|from|using|menggunakan)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
-            if(referenceImage)return when{
-                editing->RecognizedMedia(MediaIntent.EDIT,q)
-                animation||fromImage->RecognizedMedia(MediaIntent.ANIMATE,q)
-                else->null
-            }
-            if(editing||animation||fromImage)return null
-            val music=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|cipta|generate|create|compose)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:muzik|music|lagu|song|instrumental|soundtrack)(?:\s*:\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)
-            if(music!=null)return if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code)\b""",RegexOption.IGNORE_CASE).containsMatchIn(music.groupValues[1]))null else RecognizedMedia(MediaIntent.MUSIC,music.groupValues[1])
-            val speech=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|synthesize)\s+(?:audio|suara|narasi|speech|narration|voiceover)(?:\s+(?:voice|suara)\s+([A-Za-z0-9._:/@+\-]{1,200}))?\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)
-            if(speech!=null)return RecognizedMedia(MediaIntent.SPEECH,speech.groupValues[2],speech.groupValues[1])
-            val video=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))
-            if(video!=null)return if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(video.groupValues[1]))null else RecognizedMedia(MediaIntent.VIDEO,q)
-            // Command grammar for a user-selected personal image model (same family as the music/speech/video forms above).
-            val image=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:imej|image|gambar)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized)
-            if(image!=null)return if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(image.groupValues[1]))null else RecognizedMedia(MediaIntent.IMAGE,q)
-            return null
-        }
-        fun mayRequestMedia(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Boolean =
-            recognizeMedia(question,referenceImage,referenceAudio)!=null
         /** Choose from actual same-provider catalogue evidence. Never change
          * the saved chat model or assume another provider is authorized. */
-        fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,question:String,
-            referenceImage:Boolean=false,referenceAudio:Boolean=false,preferredModel:String?=null):PersonalProviderVault.Profile? {
+        fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,proposal:PersonalMediaProposal,preferredModel:String?=null):PersonalProviderVault.Profile? {
             if(PersonalProviderCatalog.providers.none{it.id==provider})return null
-            val explicit=explicitRequest(question)
-            if(explicitCommand(question)&&(explicit==null||explicit.recoveryId!=null||explicit.provider!=provider))return null
-            return models.asSequence().map{m->
-                PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
-                    m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
-            }.filter{if(explicit!=null)supportsRequest(it,explicit) else it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
-                .maxWithOrNull(compareBy<PersonalProviderVault.Profile>{qualityEvidence(it,question)}
-                    .thenBy{musicPreference(it,question)}
+            return profiles(provider,models).filter{it.mediaAdapter!=null&&commandFor(it,proposal)!=null}
+                .maxWithOrNull(compareBy<PersonalProviderVault.Profile>{qualityEvidence(it,proposal)}
+                    .thenBy{musicPreference(it,proposal)}
                     .thenBy{it.model==preferredModel})
         }
+        /** Explicit `/agent run premium…` command naming a model the saved profile does not hold. */
+        fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,explicit:PersonalMediaRequest,preferredModel:String?=null):PersonalProviderVault.Profile? {
+            if(PersonalProviderCatalog.providers.none{it.id==provider}||explicit.recoveryId!=null||explicit.provider!=provider)return null
+            return profiles(provider,models).filter{supportsRequest(it,explicit)}.maxWithOrNull(compareBy{it.model==preferredModel})
+        }
+        private fun profiles(provider:String,models:List<PersonalProviderCatalog.Model>)=models.asSequence().map{m->
+            PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
+                m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
+        }
         // Documented Lyria clip/full-length capability, not invented quality scores.
-        private fun musicFit(profile:PersonalProviderVault.Profile,question:String):Int{
+        private fun musicFit(profile:PersonalProviderVault.Profile,proposal:PersonalMediaProposal):Int{
             if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music"))return 0
-            val clip=profile.model.contains("clip")
-            val q=question.lowercase(java.util.Locale.ROOT)
-            val full=Regex("""\b(?:full[- ]length|full song|lagu penuh|muzik penuh|complete song)\b""").containsMatchIn(q)||
-                Regex("""\b(\d+)\s*(?:saat|seconds?|secs?)\b""").findAll(q).any{(it.groupValues[1].toIntOrNull()?:0)>30}||
-                Regex("""\b[1-9]\d*\s*(?:minit|minutes?|mins?)\b""").containsMatchIn(q)
-            return if(full&&clip)1 else 0
+            return if(profile.model.contains("clip")&&(proposal.seconds?:0)>30)1 else 0
         }
         // Resolution is an observable technical capability, not a subjective quality benchmark.
         private val routerResolutions=setOf("default","360p","480p","720p","768p","1080p","1K","2K","4K")
@@ -150,16 +111,14 @@ internal data class PersonalMediaRequest(
         private fun bestVideoResolution(profile:PersonalProviderVault.Profile):String =
             profile.mediaMethods.filter{it.startsWith("video_resolution:")}.map{it.substringAfter(':')}
                 .filter{it in routerResolutions}.maxByOrNull(::resolutionRank)?:"default"
-        private fun qualityEvidence(profile:PersonalProviderVault.Profile,question:String):Int{
-            val high=Regex("""\b(?:high quality|best quality|kualiti tinggi|kualiti terbaik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
-            if(!high)return 0
-            if(profile.mediaAdapter!="openrouter_video")return 0
+        private fun highQuality(proposal:PersonalMediaProposal)=proposal.quality in setOf("high","xhigh","max")
+        private fun qualityEvidence(profile:PersonalProviderVault.Profile,proposal:PersonalMediaProposal):Int{
+            if(!highQuality(proposal)||profile.mediaAdapter!="openrouter_video")return 0
             return resolutionRank(bestVideoResolution(profile))
         }
-        private fun musicPreference(profile:PersonalProviderVault.Profile,question:String):Int{
+        private fun musicPreference(profile:PersonalProviderVault.Profile,proposal:PersonalMediaProposal):Int{
             if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music"))return 0
-            val short=Regex("""\b(?:klip|clip|short|pendek)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)||
-                Regex("""\b(\d+)\s*(?:saat|seconds?|secs?)\b""",RegexOption.IGNORE_CASE).findAll(question).any{(it.groupValues[1].toIntOrNull()?:0) in 1..30}
+            val short=(proposal.seconds?:0) in 1..30
             return if(profile.model.contains("clip")==short)1 else 0
         }
 
@@ -192,22 +151,27 @@ internal data class PersonalMediaRequest(
                 supports("video_aspect:",aspect,aspect=="default")
         }
 
-        /** Only the selected compatible media model, with an explicit creation request.
-         * The caller presents exact parameters and obtains approval before dispatch. */
-        fun naturalCommand(profile:PersonalProviderVault.Profile,question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):String? {
-            val q=question.trim()
-            val intent=recognizeMedia(q,referenceImage,referenceAudio)?:return null
-            if(intent.kind==MediaIntent.TRANSCRIBE){
-                if(profile.mediaAdapter !in PersonalProviderCatalog.transcriptionAdapters)return null
-                return "/agent run premiumtranscribe: "+profile.provider+"/"+profile.model+" default text: "+q
+        private val wxh=Regex("""\d{1,4}x\d{1,4}""")
+        private val ratio=Regex("""[0-9]{1,2}(?:\.[0-9]{1,2})?:[0-9]{1,2}(?:\.[0-9]{1,2})?""")
+        /** Map one typed proposal onto the selected media model's documented command grammar.
+         * Null when the model cannot honour it; the caller presents exact parameters for approval before dispatch. */
+        fun commandFor(profile:PersonalProviderVault.Profile,proposal:PersonalMediaProposal):String? {
+            val prompt=proposal.prompt.trim()
+            if(prompt.length !in 1..4000||prompt.contains('\u0000'))return null
+            val aspectAsked=proposal.aspect.takeIf{ratio.matches(it)}
+            if(proposal.kind=="transcribe"){
+                if(!proposal.referenceAudio||proposal.referenceImage||profile.mediaAdapter !in PersonalProviderCatalog.transcriptionAdapters)return null
+                return "/agent run premiumtranscribe: "+profile.provider+"/"+profile.model+" default text: "+prompt
             }
-            if(intent.kind==MediaIntent.MUSIC){
-                if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music")||musicFit(profile,q)!=0)return null
-                return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+intent.prompt
+            if(proposal.referenceAudio)return null
+            if(proposal.kind=="music"){
+                if(proposal.referenceImage||profile.mediaAdapter !in setOf("gemini_music","openrouter_music")||musicFit(profile,proposal)!=0)return null
+                return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+prompt
             }
-            if(intent.kind==MediaIntent.SPEECH){
-                if(profile.mediaAdapter !in setOf("openrouter_speech","gemini_speech","openai_audio","groq_speech","mistral_speech"))return null
-                val voice=intent.voice.ifBlank{when(profile.mediaAdapter){
+            if(proposal.kind=="speech"){
+                if(proposal.referenceImage||profile.mediaAdapter !in setOf("openrouter_speech","gemini_speech","openai_audio","groq_speech","mistral_speech"))return null
+                val requested=proposal.voice.takeIf{Regex("[A-Za-z0-9._:/@+\\-]{1,200}").matches(it)}.orEmpty()
+                val voice=requested.ifBlank{when(profile.mediaAdapter){
                     "gemini_speech"->"Kore"
                     "openai_audio"->"alloy"
                     "mistral_speech"->"gb_jane_neutral"
@@ -215,76 +179,58 @@ internal data class PersonalMediaRequest(
                     else->profile.mediaMethods.filter{it.startsWith("speech_voice:")}.sorted().firstOrNull()?.substringAfter(':').orEmpty()
                 }}
                 if(voice.isBlank()||profile.mediaAdapter=="openrouter_speech"&&("speech_mp3" !in profile.mediaMethods||("speech_voice:"+voice) !in profile.mediaMethods))return null
-                if(profile.mediaAdapter=="groq_speech"&&(voice !in PersonalProviderCatalog.groqVoices(profile.model)||intent.prompt.codePointCount(0,intent.prompt.length)>200))return null
+                if(profile.mediaAdapter=="groq_speech"&&(voice !in PersonalProviderCatalog.groqVoices(profile.model)||prompt.codePointCount(0,prompt.length)>200))return null
                 val format=if(profile.provider=="openrouter")"mp3" else "wav"
-                return "/agent run premiumspeech: "+profile.provider+"/"+profile.model+" "+voice+" "+format+": "+intent.prompt
+                return "/agent run premiumspeech: "+profile.provider+"/"+profile.model+" "+voice+" "+format+": "+prompt
             }
-            if(intent.kind in setOf(MediaIntent.IMAGE,MediaIntent.EDIT)){
+            if(proposal.kind=="image"||proposal.kind=="edit"){
                 if(profile.mediaAdapter !in setOf("openai_image","gemini_image","openrouter_image"))return null
-                val editing=intent.kind==MediaIntent.EDIT
-                if(editing&&!profile.mediaReference)return null
-                val size=Regex("""\b\d{1,4}[xX]\d{1,4}\b""").find(q)?.value?.lowercase(java.util.Locale.ROOT)?:when{
-                    Regex("""\b(?:landscape|3:2)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1536x1024"
-                    Regex("""\b(?:portrait|2:3)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1024x1536"
+                val editing=proposal.kind=="edit"
+                if(editing!=proposal.referenceImage||editing&&!profile.mediaReference)return null
+                val size=proposal.size.lowercase(java.util.Locale.ROOT).takeIf{wxh.matches(it)}?:when(aspectAsked){
+                    "3:2"->"1536x1024"
+                    "2:3"->"1024x1536"
                     else->"auto"
                 }
-                val quality=when{
-                    Regex("""\b(?:xhigh|max)\s+(?:quality|kualiti)\b|\b(?:quality|kualiti)\s*[:=]?\s*(?:xhigh|max)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->
-                        Regex("""\b(?:xhigh|max)\b""",RegexOption.IGNORE_CASE).find(q)!!.value.lowercase(java.util.Locale.ROOT)
-                    Regex("""\b(?:high quality|kualiti tinggi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"high"
-                    Regex("""\b(?:medium quality|kualiti sederhana)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"medium"
-                    Regex("""\b(?:low quality|kualiti rendah)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"low"
-                    else->"auto"
-                }
+                val quality=proposal.quality.takeIf{it in setOf("low","medium","high","xhigh","max")}?:"auto"
                 val mode=if(editing)"premiumedit" else "premiumimage"
                 val model=if(profile.provider=="openai")profile.model else profile.provider+"/"+profile.model
                 // Do not apply OpenAI size/quality enumerations to other APIs.
-                // Their defaults and user prompt remain authoritative.
                 val parameters=when(profile.provider){
                     "openai"->{if(!supportsOpenAiImageParameters(profile.model,size,quality))return null;"$size $quality"}
                     "gemini"->{
-                        val imageSize=Regex("""\b(?:512px|1k|2k|4k|8k)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.let{
-                            if(it.equals("512px",true))"512px" else it.uppercase(java.util.Locale.ROOT)
-                        }?: "default"
-                        val aspect=Regex("""\b(?:1:1|2:3|3:2|3:4|4:3|4:5|5:4|9:16|16:9|21:9|1:4|4:1|1:8|8:1)\b""").find(q)?.value
-                            ?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
+                        val imageSize=proposal.resolution.takeIf{it.isNotBlank()}?.let{if(it.equals("512px",true)||it=="512")"512px" else it.uppercase(java.util.Locale.ROOT)}?:"default"
+                        val aspect=aspectAsked?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
                         if(imageSize !in geminiImageSizes(profile.model)||aspect !in geminiImageAspects(profile.model))return null
                         "$imageSize $aspect"
                     }
                     else->{
-                        val resolution=Regex("""\b(?:512(?:px)?|[0-9]{1,2}(?:\.[0-9]{1,2})?K)\b""",RegexOption.IGNORE_CASE).find(q)?.value
-                            ?.uppercase(java.util.Locale.ROOT)?.removeSuffix("PX")?:"default"
-                        val aspect=Regex("""(?<![\d.])[0-9]{1,2}(?:\.[0-9]{1,2})?:[0-9]{1,2}(?:\.[0-9]{1,2})?(?![\d.])""").find(q)?.value
-                            ?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
+                        val resolution=proposal.resolution.takeIf{it.isNotBlank()}?.uppercase(java.util.Locale.ROOT)?.removeSuffix("PX")?:"default"
+                        val aspect=aspectAsked?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
                         val render=quality.takeUnless{it=="auto"}?:"default"
                         if(!supportsRouterImageParameters(profile,resolution,aspect,render))return null
                         "$resolution $aspect $render"
                     }
                 }
-                return "/agent run $mode: $model $parameters: $q"
+                return "/agent run $mode: $model $parameters: $prompt"
             }
-            if(intent.kind !in setOf(MediaIntent.VIDEO,MediaIntent.ANIMATE)||profile.mediaAdapter !in setOf("gemini_video","openrouter_video"))return null
+            if(proposal.kind !in setOf("video","animate")||profile.mediaAdapter !in setOf("gemini_video","openrouter_video"))return null
             val router=profile.mediaAdapter=="openrouter_video"
-            val referenceRequested=intent.kind==MediaIntent.ANIMATE
+            val referenceRequested=proposal.kind=="animate"
+            if(referenceRequested!=proposal.referenceImage)return null
             if(referenceRequested&&!profile.mediaReference||router&&!referenceRequested&&"text_to_video" !in profile.mediaMethods)return null
-            val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:if(router)0 else 10
+            val seconds=proposal.seconds?:if(router)0 else 10
             if(!router&&seconds !in 3..15)return null
-            val requestedResolution=Regex("""\b(?:360p|480p|720p|768p|1080p|1k|2k|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value
+            val requestedResolution=proposal.resolution.takeIf{it.isNotBlank()}
             val resolution=requestedResolution?.let{v->if(router)routerResolutions.firstOrNull{it.equals(v,true)} else v.lowercase(java.util.Locale.ROOT)}?:if(router){
-                if(qualityEvidence(profile,q)>0)bestVideoResolution(profile) else "default"
-            }else if(Regex("""\b(?:high quality|best quality|kualiti tinggi|kualiti terbaik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))"1080p" else "720p"
-            val explicitAspect=Regex("""\b(?:16:9|9:16|1:1|4:3|3:4|3:2|2:3|21:9|9:21)\b""").find(q)?.value
-            val aspect=explicitAspect?:when{
-                router&&Regex("""\b(?:square|segi empat sama|persegi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1:1"
-                Regex("""\b(?:9:16|portrait|vertical|menegak)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"9:16"
-                Regex("""\b(?:16:9|landscape|horizontal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"16:9"
-                else->if(router)"default" else "16:9"
-            }
+                if(qualityEvidence(profile,proposal)>0)bestVideoResolution(profile) else "default"
+            }else if(highQuality(proposal))"1080p" else "720p"
+            val aspect=aspectAsked?:if(router)"default" else "16:9"
             if(router&&!supportsVideoParameters(profile,seconds,resolution,aspect))return null
             if(!router&&(resolution !in geminiVideoResolutions||aspect !in setOf("16:9","9:16")))return null
             val mode=if(referenceRequested)"premiumanimate" else "premiumvideo"
             val model=if(router)"openrouter/"+profile.model else profile.model
-            return "/agent run $mode: $model $seconds $resolution $aspect: $q"
+            return "/agent run $mode: $model $seconds $resolution $aspect: $prompt"
         }
 
         fun parse(mode:String,objective:String):PersonalMediaRequest {
@@ -962,5 +908,16 @@ internal object PersonalMediaWire {
                 if(continuation.isActive)continuation.resumeWith(result)
             }
         })
+    }
+}
+
+/** Typed media proposal from the selected model; the user's wording is never parsed here. */
+internal data class PersonalMediaProposal(val kind:String,val prompt:String,val size:String="",val quality:String="",val aspect:String="",
+    val seconds:Int?=null,val resolution:String="",val voice:String="",val referenceImage:Boolean=false,val referenceAudio:Boolean=false){
+    companion object {
+        fun from(args:org.json.JSONObject,prompt:String,referenceImage:Boolean,referenceAudio:Boolean)=PersonalMediaProposal(
+            args.optString("kind"),prompt.trim(),args.optString("size"),args.optString("quality").lowercase(java.util.Locale.ROOT),
+            args.optString("aspect"),if(args.has("seconds"))args.optInt("seconds") else null,args.optString("resolution"),
+            args.optString("voice"),referenceImage,referenceAudio)
     }
 }

@@ -18,13 +18,8 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent buat PDF tentang inventori").agent)
         assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent video: wanita bergaun ayu 10 saat").agent)
         assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent video: animasi neuron 10 saat").agent)
-        assertNull(NativeRuntimePlanner.autonomousObservation("/agent buat PDF tentang RAM"))
-        assertNull(NativeRuntimePlanner.autonomousObservation("/agent status"))
-        assertNull(NativeRuntimePlanner.autonomousObservation("/agent run project: bina aplikasi"))
-        assertEquals(NativeToolRouter.Tool.MONITOR,NativeRuntimePlanner.autonomousObservation("/agent status peranti")?.requests?.singleOrNull()?.tool)
-        assertEquals(NativeToolRouter.Tool.WEATHER,NativeRuntimePlanner.autonomousObservation("/agent semak cuaca hari ini")?.requests?.singleOrNull()?.tool)
-        assertEquals(NativeToolRouter.Tool.RESEARCH,NativeRuntimePlanner.autonomousObservation("/agent deep research tentang relativiti")?.requests?.singleOrNull()?.tool)
-        assertEquals(NativeToolRouter.Tool.EXPLORER,NativeRuntimePlanner.autonomousObservation("/agent senarai fail python")?.requests?.singleOrNull()?.tool)
+        // `/agent` objectives are no longer re-classified by phrase into read-only observations.
+        assertFalse(NativeRuntimePlanner::class.java.declaredMethods.any{it.name=="autonomousObservation"})
     }
     @Test fun characterVideoUsesExistingMediaExecutionRoute(){
         assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video wanita bergaun ayu 10 saat").agent)

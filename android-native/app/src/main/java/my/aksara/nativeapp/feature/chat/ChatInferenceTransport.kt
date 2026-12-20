@@ -31,7 +31,8 @@ internal class ChatInferenceTransport(
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
         inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
-        finalizeDelegated: (suspend (ChatEvent.Done)->ChatEvent.Done)? = null
+        finalizeDelegated: (suspend (ChatEvent.Done)->ChatEvent.Done)? = null,
+        actionHandler: (suspend (NativeActionDirective)->ChatEvent.Done?)? = null
     ): Outcome {
         var sawFirstDelta = false
         var finishedEvent:ChatEvent.Done?=null
@@ -57,9 +58,18 @@ internal class ChatInferenceTransport(
             // The gateway returns a typed handoff before streaming text; execute once in this turn.
             val directive=(incoming as? ChatEvent.Done)?.nativeAction
             val event:ChatEvent=if(directive!=null){
-                val plan=if(nativeEligible&&!semanticResolved&&!sawFirstDelta&&finishedEvent==null&&!hasEpisode)
-                    SemanticNativeActions.authorizedHandoff(directive,question) else null
-                if(plan==null&&incoming is ChatEvent.Done&&incoming.provider!="aksara_local"&&
+                val admitted=(nativeEligible||directive.action=="media.generate")&&!semanticResolved&&!sawFirstDelta&&finishedEvent==null&&!hasEpisode
+                val plan=if(admitted)SemanticNativeActions.authorizedHandoff(directive,question) else null
+                // Non-tool typed actions (media, tasks, search, connectors, named-place live facts) keep their own
+                // consent and approval paths; the proposal itself never authorizes anything.
+                val handled=if(plan==null&&admitted&&actionHandler!=null){
+                    mutable.update{it.copy(responsePhase="native_tool")}
+                    actionHandler(directive)
+                }else null
+                currentCoroutineContext().ensureActive()
+                if(!isCurrentRequest())return
+                if(handled!=null)handled.copy(nativeAudit=handled.nativeAudit+mapOf("Semantic route" to directive.action,"Intent model" to (directive.provider+" · "+directive.model)))
+                else if(plan==null&&incoming is ChatEvent.Done&&incoming.provider!="aksara_local"&&
                     incoming.reply.isNotBlank()&&incoming.researchStatus!="native_action_pending"&&incoming.toolsUsed.isEmpty()){
                     incoming.copy(nativeAction=null)
                 }else if(plan==null&&sawFirstDelta&&finishedEvent==null){

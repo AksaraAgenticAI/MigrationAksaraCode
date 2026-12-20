@@ -87,62 +87,19 @@ internal object AksaraMonotonicClock {
 
 internal object NativeRuntimePlanner {
     data class Plan(val requests:List<NativeToolRouter.Request>,val readiness:Boolean=false,val sequential:Boolean=false)
-    private fun norm(q:String)=q.trim().lowercase(Locale.ROOT).trimEnd('?','!','.')
-    private val blocked=Regex("\\b(padam|hapus|ubah|overwrite|install|pasang|jalankan skrip|sudo|root|hack|serang|puisi|caption|cerita|terjemah)\\b")
-    private val follow=Regex("^(?:semak(?:kan)?|check|cek|refresh|segar semula|ulang semakan|cuba lagi)(?: (?:lagi|semula|sekali lagi|balik|yang tadi|tu|itu))?$")
-    // Check explicit refusal before image, package, compound or heuristic matching.
-    // Do not treat "mampu tak nak compile" or "jangan terlalu ringkas" as denial.
-    private val deniedExecution=Regex("""\b(?:jangan|tak nak|tak mahu|tidak mahu|do not|don't|never|tanpa|without)\s+(?:(?:kau|anda|tolong|please|buat|perlu)\s+)*(?:semak|semakkan|periksa|check|inspect|lihat|tunjukkan|senarai(?:kan)?|list|uji|test|jalankan|execute|jana|hasilkan|generate|lukis(?:kan)?|draw|akses|access|cari|search)\b""",RegexOption.IGNORE_CASE)
-    fun plan(question:String,previous:List<Message> = emptyList()):Plan?{
-        if(deniedExecution.containsMatchIn(question.trim()))return null
-        val q=norm(question)
-        // Explicit compound observations stay local and do not send one tool's output to another.
-        if(q.length<=500 && !q.contains('\n') && !blocked.containsMatchIn(q)){
-            val clauses=question.split(';').map{it.trim()}
-            if(clauses.size in 2..4 && clauses.none{it.isBlank()}){
-                val requests=clauses.mapNotNull{NativeToolRouter.explicit(LiveExecutionIntent.nativeQuestion(it))}
-                val local=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.EXPLORER,NativeToolRouter.Tool.STUDIO,NativeToolRouter.Tool.REGISTRY)
-                if(requests.size==clauses.size&&requests.all{it.tool in local}&&requests.map{it.tool}.distinct().size==requests.size)
-                    return Plan(requests,sequential=true)
-                return null
-            }
+    /** Deterministic command grammar only (`/native …`, optionally several joined by `;`). Natural requests are
+     * typed proposals from the selected model (SemanticNativeActions), never local phrase heuristics. */
+    fun plan(question:String,@Suppress("UNUSED_PARAMETER") previous:List<Message> = emptyList()):Plan?{
+        val text=question.trim()
+        if(text.length>2000||text.contains('\n'))return null
+        val clauses=text.split(';').map{it.trim()}
+        if(clauses.size in 2..4&&clauses.none{it.isBlank()}){
+            val requests=clauses.mapNotNull{NativeToolRouter.explicit(it)}
+            val local=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.EXPLORER,NativeToolRouter.Tool.STUDIO,NativeToolRouter.Tool.REGISTRY)
+            return if(requests.size==clauses.size&&requests.all{it.tool in local}&&requests.map{it.tool}.distinct().size==requests.size)
+                Plan(requests,sequential=true) else null
         }
-        NativeToolRouter.explicit(question)?.let{return Plan(listOf(it))}
-        if(q.length>500||q.contains('\n'))return null
-        if(follow.matches(q)){
-            val prior=previous.asReversed().filter{it.role=="user"}.take(5).firstOrNull{!follow.matches(norm(it.text))}?:return null
-            val p=plan(LiveExecutionIntent.nativeQuestion(prior.text))?:return null
-            if(p.requests.any{it.tool in setOf(NativeToolRouter.Tool.RESEARCH,NativeToolRouter.Tool.STUDIO_GENERATE,NativeToolRouter.Tool.LINUX_PROBE)})return null
-            return p.copy(requests=p.requests.map{it.copy(refresh=true)})
-        }
-        // Joint package questions need one inventory observation, not guessed model answers.
-        val packageNames=Regex("\\b(gcc|python3?|clang|ffmpeg|tmux|rustc|nodejs|git)\\b").findAll(q).map{it.value}.distinct().toList()
-        if(packageNames.size in 2..4 && Regex("\\b(dipasang|terpasang|versi|ada|semak)\\b").containsMatchIn(q)&&!blocked.containsMatchIn(q))
-            return Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.LINUX,packageNames.joinToString(","),true)))
-        if(blocked.containsMatchIn(q))return null
-        if(Regex("\\b(compile|kompilasi|kompil|compiler)\\b").containsMatchIn(q)&&Regex("\\b(mampu|boleh|cukup|laju|sesuai|kuat|ready)\\b").containsMatchIn(q))
-            return Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.MONITOR),NativeToolRouter.Request(NativeToolRouter.Tool.LINUX)),true)
-        val pieces=q.split(Regex("\\s+(?:dan|serta|and)\\s+|\\s*;\\s*"))
-        if(pieces.size in 2..4){
-            val requests=pieces.mapNotNull{piece->NativeToolRouter.explicit(LiveExecutionIntent.nativeQuestion(piece))?:semantic(piece)}
-            if(requests.size==pieces.size&&requests.none{it.tool in setOf(NativeToolRouter.Tool.RESEARCH,NativeToolRouter.Tool.STUDIO_GENERATE,NativeToolRouter.Tool.LINUX_PROBE,NativeToolRouter.Tool.PROVIDER_HEALTH)})
-                return Plan(requests.distinct())
-        }
-        return semantic(q)?.let{Plan(listOf(it))}
-    }
-    /** Explicit /agent can reuse the existing evidence-backed read-only native plan.
-     * Artifact creation, external execution and status/control commands stay in AutonomousCore. */
-    fun autonomousObservation(question:String):Plan? {
-        if(!AutonomousCore.isRequest(question)||AutonomousCore.isStatus(question))return null
-        val objective=question.trim().substringAfter(' ').trim()
-        if(objective.isBlank()||objective.length>500||objective.contains(':')&&Regex("""^[a-z]+\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
-        val research=Regex("""^(?:(?:buat|jalankan|mulakan)\s+)?(?:kajian mendalam|deep research)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)
-        if(!research&&!Regex("""^(?:semak(?:kan)?|cek|check|status|lihat|berapa|apa|tunjuk(?:kan)?|senarai(?:kan)?|refresh|cuaca|ramalan|waktu solat|harga|diagnostik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
-        if(Regex("""\b(?:hasilkan|simpan|export|eksport|jana|buat(?:kan)?|cipta(?:kan)?|bina|tulis(?:kan)?)\s+(?:fail|pdf|docx|xlsx|pptx|csv|json|laporan|video|imej|gambar)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))return null
-        val candidate=plan(LiveExecutionIntent.nativeQuestion(objective))?:return null
-        val allowed=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY,NativeToolRouter.Tool.EXPLORER,NativeToolRouter.Tool.STUDIO,NativeToolRouter.Tool.CRYPTO,NativeToolRouter.Tool.PROVIDER_HEALTH,NativeToolRouter.Tool.WEATHER,NativeToolRouter.Tool.FORECAST,NativeToolRouter.Tool.PRAYER,NativeToolRouter.Tool.COMMIT)
-        if(research)return candidate.takeIf{it.requests.singleOrNull()?.tool==NativeToolRouter.Tool.RESEARCH}
-        return candidate.takeIf{it.requests.isNotEmpty()&&it.requests.size<=4&&it.requests.all{r->r.tool in allowed}}
+        return NativeToolRouter.explicit(text)?.let{Plan(listOf(it))}
     }
     fun retrySafe(tool:NativeToolRouter.Tool):Boolean=tool in setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY)
     // Explicit local agent request: only typed read-only observations, never arbitrary commands.
@@ -150,24 +107,10 @@ internal object NativeRuntimePlanner {
         if(!question.trim().startsWith("/agent native:",ignoreCase=true))return null
         val objective=question.trim().substringAfter(':').trim()
         if(objective.isBlank()||objective.length>500)return null
-        val p=plan(objective)?:return null
+        // Objective is typed action ids (`system.monitor; linux.inventory gcc`), not phrases.
+        val p=plan(objective.split(';').joinToString(";"){c->c.trim().let{if(it.startsWith("/"))it else "/native "+it}})?:return null
         val allowed=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY)
         return p.takeIf{it.requests.isNotEmpty()&&it.requests.size<=4&&it.requests.all{r->r.tool in allowed}}
-    }
-    private fun semantic(q:String):NativeToolRouter.Request?{
-        val ask=Regex("\\b(mac(am mana|amana)|bagaimana|keadaan|status|semak|berapa|tinggal|sekarang|terkini|hari ni|hari ini|check|ada)\\b").containsMatchIn(q)
-        if(!ask||Regex("\\b(kenapa|mengapa|sejarah|ramalan harga|beli|jual|pelaburan|tutorial|skrip)\\b").containsMatchIn(q))return null
-        if(Regex("\\b(market|pasaran kripto|crypto|kripto|bitcoin|btc|eth|solana)\\b").containsMatchIn(q)){
-            val symbols=buildList{if(Regex("\\b(bitcoin|btc)\\b").containsMatchIn(q))add("BTC");if(Regex("\\b(eth|ethereum)\\b").containsMatchIn(q))add("ETH");if(Regex("\\b(sol|solana)\\b").containsMatchIn(q))add("SOL")}
-            return NativeToolRouter.Request(NativeToolRouter.Tool.CRYPTO,symbols.ifEmpty{listOf("BTC","ETH","SOL")}.joinToString(","),true)
-        }
-        if(Regex("\\b(ram|bateri|storage|storan|thermal|memori peranti)\\b").containsMatchIn(q)&&Regex("\\b(aku|telefon|peranti|sekarang|tinggal)\\b").containsMatchIn(q))
-            return NativeToolRouter.Request(NativeToolRouter.Tool.MONITOR)
-        if(Regex("\\b(gcc|python3?|clang|ffmpeg|tmux|rustc)\\b").containsMatchIn(q)&&Regex("\\b(linux|kali|alpine|aksara|aku|sekarang)\\b").containsMatchIn(q)){
-            val pkg=Regex("\\b(gcc|python3?|clang|ffmpeg|tmux|rustc)\\b").find(q)!!.value
-            return NativeToolRouter.Request(NativeToolRouter.Tool.LINUX,pkg)
-        }
-        return null
     }
     /** Adapt only scheduling; past success cannot create permissions or change factual results. */
     fun adapt(plan:Plan,s:SavedConversationContext):Plan{

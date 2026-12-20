@@ -238,11 +238,11 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.completed(McpChatTools.recoveryReport(emptyList(),true)))
     }
     @Test fun mixedNativeClausesAndContextBudgetUseExistingTypedPaths(){
-        val first=requireNotNull(McpChatTools.nativeComposition("status linux; Semak repo owner/project"))
+        val first=requireNotNull(McpChatTools.nativeComposition("/native linux.inventory; Semak repo owner/project"))
         assertEquals("Semak repo owner/project",first.connectorQuestion)
         assertEquals(NativeToolRouter.Tool.LINUX,first.local.single().tool)
-        assertNotNull(McpChatTools.nativeComposition("Semak repo owner/project dan status linux"))
-        assertNull(McpChatTools.nativeComposition("status linux; Semak repo owner/project; install gcc"))
+        assertNull(McpChatTools.nativeComposition("Semak repo owner/project dan status linux"))
+        assertNull(McpChatTools.nativeComposition("/native linux.inventory; Semak repo owner/project; install gcc"))
         assertTrue(McpChatTools.documentFits("A small project design note"))
         assertTrue(McpChatTools.documentFits("x".repeat(8001)))
         assertFalse(McpChatTools.documentFits("x".repeat(40001)))
@@ -440,12 +440,12 @@ class McpChatToolsTest {
     }
 
     @Test fun connectorNativeCompositionSeparatesLocalClausesAndPreservesPrivacy()=kotlinx.coroutines.runBlocking{
-        val q="Semak repo owner/project; status linux; status peranti"
+        val q="Semak repo owner/project; /native linux.inventory; /native system.monitor"
         val plan=requireNotNull(McpChatTools.nativeComposition(q))
         assertEquals("Semak repo owner/project",plan.connectorQuestion)
         assertEquals(listOf(NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.MONITOR),plan.local.map{it.tool})
         assertNull(McpChatTools.nativeComposition("Semak repo owner/project; install gcc"))
-        assertNull(McpChatTools.nativeComposition("Semak repo owner/project; status linux; status linux"))
+        assertNull(McpChatTools.nativeComposition("Semak repo owner/project; /native linux.inventory; /native linux.inventory"))
         val connector=my.aksara.nativeapp.core.network.ChatEvent.Done("remote","fixture",emptyList(),
             researchStatus="mcp_result",toolsUsed=listOf("mcp.connector-github.get_commit"))
         val calls=mutableListOf<String>()

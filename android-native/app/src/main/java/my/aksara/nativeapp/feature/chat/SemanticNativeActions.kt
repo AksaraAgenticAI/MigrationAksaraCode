@@ -1,54 +1,68 @@
 package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.network.NativeActionDirective
-import my.aksara.nativeapp.core.network.ChatApi
-import my.aksara.nativeapp.core.network.BackendRoutes
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
+import my.aksara.nativeapp.core.network.NativeActionSchema
 
-/** Model selects intent; the app retains authority over typed execution and permissions. */
+/**
+ * The selected model understands the request and proposes one typed action; the application validates the
+ * proposal, checks owner switches and consent, and executes it. No wording of the message is inspected here.
+ */
 internal object SemanticNativeActions {
-    /** Typed actions the application can execute. The provider proposes one; the app validates and runs it. */
-    private val typed=listOf("studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
+    /** Actions that map to one existing native tool request. */
+    val toolActions=listOf("studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe",
+        "explorer.list","provider.health","deep_research","today.crypto","today.github","live.weather","live.prayer")
 
-    // Advertise only capability IDs, never arguments or context. The executor still validates the
-    // actual directive. Slash commands are never offered a proposal.
-    fun allowedHandoffActions(question:String):List<String> =
-        if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/"))emptyList()
-        else (listOfNotNull(NativeToolRouter.explicit(question)?.tool?.id)+typed).distinct()
-
-    /** A gateway handoff is a typed proposal, validated structurally; it is never free-form execution. */
-    fun authorizedHandoff(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan? {
-        val explicit=NativeToolRouter.explicit(question)
-        if(explicit!=null&&explicit.tool.id==action.action){
-            if(plan(action,question)==null)return null
-            return NativeRuntimePlanner.Plan(listOf(explicit))
+    /** What this turn's route can actually execute. Capability IDs only; never arguments or context. */
+    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false)
+    fun allowedHandoffActions(question:String,offer:Offer=Offer()):List<String> {
+        if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/"))return emptyList()
+        // With an attached image or audio only paid media operations on that file are offered.
+        if(offer.attachmentMediaOnly)return if(offer.personalMedia)listOf("media.generate") else emptyList()
+        return buildList{
+            addAll(toolActions)
+            if(offer.tasks)add("task.run")
+            // Media runs on the owner's personal media provider whichever route reasoned; approval still applies.
+            if(offer.personalMedia)add("media.generate")
+            // Adaptive searches inside the gateway; a personal route needs the saved public-research grant.
+            if(offer.personal&&offer.publicSearch)add("web.search")
         }
-        return plan(action,question)
     }
+
+    fun authorizedHandoff(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan? = plan(action,question)
+
+    /** Structural mapping of a validated proposal onto one native tool request. Null for non-tool actions. */
     fun plan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan?{
         if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/"))return null
-        val tool=when(action.action){
-            "studio.generate"->NativeToolRouter.Tool.STUDIO_GENERATE
-            "studio.history"->NativeToolRouter.Tool.STUDIO
-            "system.monitor"->NativeToolRouter.Tool.MONITOR
-            "linux.inventory"->NativeToolRouter.Tool.LINUX
-            "explorer.list"->NativeToolRouter.Tool.EXPLORER
-            "provider.health"->NativeToolRouter.Tool.PROVIDER_HEALTH
-            "deep_research"->NativeToolRouter.Tool.RESEARCH
-            else->return null
-        }
-        val argument=if(tool in setOf(NativeToolRouter.Tool.STUDIO_GENERATE,NativeToolRouter.Tool.RESEARCH))action.prompt else ""
-        if(tool in setOf(NativeToolRouter.Tool.STUDIO_GENERATE,NativeToolRouter.Tool.RESEARCH)&&(argument.isBlank()||argument.length>850||argument.any{it.isISOControl()}))return null
-        return NativeRuntimePlanner.Plan(listOf(NativeToolRouter.Request(tool,argument)))
+        return request(action)?.let{NativeRuntimePlanner.Plan(listOf(it))}
     }
-    suspend fun resolve(api:ChatApi,question:String,priorImagePrompt:String="",allowContextFallback:Boolean=false):NativeActionDirective?=try{
-        withTimeoutOrNull(13_000L){
-            val payload=JSONObject().put("question",question).put("nativeIntentOnly",true).put("equalProviderPool",true).put("contextFallback",allowContextFallback)
-            if(priorImagePrompt.isNotBlank())payload.put("nativeIntentImageContext",priorImagePrompt.take(850))
-            val result=api.post(BackendRoutes.CHAT,payload)
-            if(result.optString("intentStatus")=="resolved")NativeActionDirective.parse(result.optJSONObject("nativeAction"))else null
+    fun request(action:NativeActionDirective):NativeToolRouter.Request?{
+        if(!NativeActionSchema.validPrompt(action.action,action.prompt))return null
+        val prompt=action.prompt
+        val request=when(action.action){
+            "studio.generate"->NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,prompt)
+            "deep_research"->NativeToolRouter.Request(NativeToolRouter.Tool.RESEARCH,prompt)
+            "studio.history"->NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO)
+            "system.monitor"->NativeToolRouter.Request(NativeToolRouter.Tool.MONITOR,refresh=true)
+            "system.registry"->NativeToolRouter.Request(NativeToolRouter.Tool.REGISTRY)
+            "explorer.list"->NativeToolRouter.Request(NativeToolRouter.Tool.EXPLORER)
+            "linux.inventory"->NativeToolRouter.Request(NativeToolRouter.Tool.LINUX,if(prompt=="all")"all:1" else prompt,true)
+            "linux.probe"->NativeToolRouter.Request(NativeToolRouter.Tool.LINUX_PROBE,prompt)
+            "provider.health"->NativeToolRouter.Request(NativeToolRouter.Tool.PROVIDER_HEALTH,prompt,true)
+            "today.crypto"->NativeToolRouter.Request(NativeToolRouter.Tool.CRYPTO,
+                prompt.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct().ifEmpty{NativeActionSchema.cryptoSymbols}.joinToString(","),true)
+            "today.github"->NativeToolRouter.Request(NativeToolRouter.Tool.COMMIT,
+                if(prompt=="gateway")my.aksara.nativeapp.feature.today.TodayDevelopmentSource.GATEWAY_BRANCH else my.aksara.nativeapp.feature.today.TodayDevelopmentSource.ANDROID_BRANCH,true)
+            // Device-location live facts: only when no place was named. The tool itself checks the location
+            // permission and reports honestly when it is not granted; coordinates never leave for inference.
+            "live.weather"->if(prompt.isNotEmpty())null else when(action.args.optString("when")){
+                "tomorrow"->NativeToolRouter.Request(NativeToolRouter.Tool.FORECAST,"esok",true)
+                "today"->NativeToolRouter.Request(NativeToolRouter.Tool.FORECAST,"hari",true)
+                else->NativeToolRouter.Request(NativeToolRouter.Tool.WEATHER,"",true)
+            }
+            "live.prayer"->if(prompt.isNotEmpty()||action.args.optString("when")!="today")null
+                else NativeToolRouter.Request(NativeToolRouter.Tool.PRAYER,action.args.optString("prayer"),true)
+            else->null
         }
-    }catch(e:CancellationException){throw e}catch(_:Exception){null}
+        return request
+    }
 }

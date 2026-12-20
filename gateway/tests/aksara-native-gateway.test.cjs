@@ -1248,19 +1248,23 @@ test("native envelope covers the bounded composition rather than an invented mod
 });
 
 
-test("explicit web veto still blocks every public web decision",()=>{
+test("a do-not-browse request is understood by the model, not vetoed by wording; the owner switch stays authoritative",()=>{
  const Intent=require("../netlify/functions/aksara-native-intent");
  const plan={purpose:"chat",task:"research",effort:"low",providers:["gemini","groq"],search:true};
- for(const veto of ["jangan cari","tanpa carian","jangan guna web","tanpa internet","no search","without web","do not browse","don't browse"]){
-  const q="Ringkaskan https://example.org/ "+veto;
+ for(const phrase of ["jangan cari","tanpa carian","do not browse","Ringkaskan https://example.org/"]){
+  const q="Ringkaskan topik ini "+phrase;
   const raw=req({question:q,nativePlan:plan});
   const r=G.validate(raw);
-  assert.equal(r.url,null,veto);assert.equal(r.search,false,veto);assert.equal(r.crawl,false,veto);
-  assert.equal(Intent.publicWebAllowed(r,q,raw),false,veto);
+  // Wording never starts research or a page read either.
+  assert.equal(r.url,null,phrase);assert.equal(r.search,false,phrase);assert.equal(r.crawl,false,phrase);
+  assert.equal(Intent.publicWebAllowed(r,q,raw),true,phrase);
+  assert.equal(Intent.webDenied(q),false,phrase);
  }
+ assert.match(Intent.SYSTEM,/Respect a request not to browse/);
+ const off=G.validate(req({question:"cuaca esok",nativePlan:plan,webSearchEnabled:false}));
+ assert.equal(off.webSearchEnabled,false);
  const raw=req({question:"https://example.org/",nativePlan:plan});
  const r=G.validate(raw);
- assert.equal(Intent.publicWebAllowed(r,r.q,raw),true);
  assert.equal(Intent.publicWebAllowed({...r,skillContext:"PRIVATE"},r.q,raw),false);
 });
 
@@ -2141,7 +2145,6 @@ test("selected Skill does not veto modern isolated public research or authorize 
  assert.equal(I.publicWebAllowed({...r,semanticWeb:false},r.q,raw),false);
  assert.equal(I.publicWebAllowed({...r,contextFallback:false},r.q,raw),false);
  assert.equal(I.publicWebAllowed({...r,doc:"private document"},r.q,raw),false);
- assert.equal(I.publicWebAllowed(r,"tanpa web",raw),false);
  const isolated=G.publicResearchRequest({...r,search:true,webQuery:proposed.prompt});
  assert.deepEqual(isolated,{q:"Kotlin releases",webQuery:"Kotlin releases",search:true,url:null,crawl:false,privateContext:true});
  assert.equal(JSON.stringify(isolated).includes("PRIVATE_"),false);
@@ -2255,4 +2258,58 @@ test("authorized modern document prompt uses provider semantics without expandin
  assert.throws(()=>G.validate({...payload,documentFallbackConsent:false}),/Adaptive context is not authorized/);
  const legacy=G.validate({...payload,nativePlan:{...payload.nativePlan,contextAnswerMode:"legacy"}});
  assert.equal(legacy.format,"json");
+});
+
+test("typed task, media and device proposals are validated as closed schemas",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const q="buat sesuatu";
+ assert.deepEqual(I.parse(JSON.stringify({action:"task.run",mode:"pdf",prompt:"Laporan jualan Q3"}),q),{action:"task.run",prompt:"Laporan jualan Q3",mode:"pdf"});
+ assert.equal(I.parse(JSON.stringify({action:"task.run",mode:"hermes",prompt:"x"}),q),null);
+ assert.equal(I.parse(JSON.stringify({action:"task.run",prompt:"x"}),q),null);
+ assert.deepEqual(I.parse(JSON.stringify({action:"media.generate",kind:"video",prompt:"Taman waktu malam",seconds:8,aspect:"9:16"}),q),
+  {action:"media.generate",prompt:"Taman waktu malam",kind:"video",aspect:"9:16",seconds:8});
+ assert.equal(I.parse(JSON.stringify({action:"media.generate",kind:"video",prompt:"x",seconds:8.5}),q),null);
+ assert.equal(I.parse(JSON.stringify({action:"media.generate",kind:"hologram",prompt:"x"}),q),null);
+ assert.equal(I.parse(JSON.stringify({action:"media.generate",kind:"image",prompt:"x",mode:"pdf"}),q),null);
+ assert.deepEqual(I.parse(JSON.stringify({action:"today.crypto",prompt:"BTC,ETH"}),q),{action:"today.crypto",prompt:"BTC,ETH"});
+ assert.equal(I.parse(JSON.stringify({action:"today.crypto",prompt:"DOGE"}),q),null);
+ assert.equal(I.parse(JSON.stringify({action:"linux.probe",prompt:"bash"}),q),null);
+ assert.equal(I.parse(JSON.stringify({action:"system.monitor",prompt:"",mode:"pdf"}),q),null);
+ // Function-calling arguments accept the same typed fields.
+ assert.deepEqual(I.parseUnifiedCall("aksara_propose_native_action",{action:"live.weather",when:"tomorrow",prompt:""},q),{action:"live.weather",prompt:"",when:"tomorrow"});
+ assert.equal(I.parseUnifiedCall("aksara_propose_native_action",{action:"live.weather",when:"tomorrow",prompt:"",shell:"ls"},q),null);
+});
+
+test("legacy clients are never offered typed actions they cannot execute",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const legacy=I.unifiedDeclaration(null).parameters.properties.action.enum;
+ for(const action of ["task.run","media.generate","today.crypto","linux.probe"])assert.equal(legacy.includes(action),false,action);
+ assert.equal(legacy.includes("studio.generate"),true);
+ assert.deepEqual(I.scopeHandoff({action:"task.run",prompt:"x",mode:"pdf"},null),{action:"chat",prompt:""});
+ const modern=I.unifiedDeclaration(["task.run","media.generate"]).parameters.properties.action.enum;
+ assert.equal(modern.includes("task.run"),true);
+ assert.equal(modern.includes("system.monitor"),false);
+ assert.deepEqual(I.scopeHandoff({action:"media.generate",prompt:"x",kind:"image"},["media.generate"]),{action:"media.generate",prompt:"x",kind:"image"});
+});
+
+test("live fact lookup is deterministic, isolated and honours the Web Search switch",async()=>{
+ const call=payload=>G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{"x-nf-client-connection-ip":"live-fact-fixture"}});
+ const fact={kind:"weather",when:"today",prayer:"",place:"Ipoh"};
+ assert.equal((await call(req({question:"live.weather",liveFact:fact,history:[{role:"user",content:"private"}]}))).statusCode,400);
+ assert.equal((await call(req({question:"live.weather",liveFact:fact,memoryNotes:"private"}))).statusCode,400);
+ assert.equal((await call(req({question:"live.weather",liveFact:[fact]}))).statusCode,400);
+ const off=JSON.parse((await call(req({question:"live.weather",liveFact:fact,webSearchEnabled:false}))).body);
+ assert.equal(off.researchStatus,"research_unavailable");
+ assert.equal(off.model,"native-live-facts");
+ // An invalid typed fact is answered honestly without any lookup or inference.
+ const bad=JSON.parse((await call(req({question:"live.weather",liveFact:{kind:"stocks",when:"today",place:"Ipoh"}}))).body);
+ assert.equal(bad.researchStatus,"research_unavailable");
+ assert.match(bad.reply,/Tiada jawapan diteka/);
+});
+
+test("server clock reaches chat system text after the stable prefix",()=>{
+ const r=G.validate(req({question:"hari ni hari apa"}));
+ const text=G.systemFor(r);
+ assert.match(text,/Masa semasa \(Asia\/Kuala_Lumpur\): /);
+ assert.ok(text.lastIndexOf("Masa semasa")>text.indexOf("Ikut permintaan semasa"));
 });

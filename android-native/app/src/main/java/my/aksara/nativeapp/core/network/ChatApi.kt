@@ -26,17 +26,16 @@ import my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Validated server decision; never a shell command, URL or permission grant. */
-data class NativeActionDirective(val action:String,val prompt:String,val provider:String,val model:String){
+/** Validated typed proposal; never a shell command, URL or permission grant. A proposal is not authorization. */
+data class NativeActionDirective(val action:String,val prompt:String,val provider:String,val model:String,val args:JSONObject=JSONObject()){
     companion object {
-        private val actions=setOf("chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research","web.read","web.crawl","web.search")
         fun parse(json:JSONObject?):NativeActionDirective?{
             if(json==null)return null
             val action=json.optString("action")
             val prompt=(json.opt("prompt") as? String)?.trim()?:return null
-            if(action !in actions || prompt.length>850 || prompt.any{it.isISOControl()})return null
-            if((action in setOf("studio.generate","deep_research"))!=prompt.isNotBlank())return null
-            return NativeActionDirective(action,prompt,json.optString("provider").take(64),json.optString("model").take(100))
+            val args=NativeActionSchema.args(action,json)?:return null
+            if(!NativeActionSchema.validPrompt(action,prompt))return null
+            return NativeActionDirective(action,prompt,json.optString("provider").take(64),json.optString("model").take(100),args)
         }
     }
 }
