@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.today
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -532,12 +533,12 @@ internal class TodayRepository(context:Context) {
             val commits=JSONArray(request(base+"/commits?sha="+encoded+"&per_page=1"))
             require(commits.length()>0) { "Tiada commit" }
             // CI may be temporarily unavailable; preserve the real commit and mark CI unknown.
-            val runs=runCatching {
+            val runs=runCatchingCancellable {
                 JSONObject(request(base+"/actions/runs?branch="+encoded+"&head_sha="+commits.getJSONObject(0).getString("sha")+"&per_page=30"))
                     .optJSONArray("workflow_runs") ?: JSONArray()
             }.getOrDefault(JSONArray())
             // Public events are optional: rate limits must not hide a confirmed commit.
-            val events=runCatching {
+            val events=runCatchingCancellable {
                 JSONArray(request(base+"/events?per_page=30"))
             }.getOrDefault(JSONArray())
             val payload=JSONObject().put("branch",branch).put("commits",commits).put("workflow_runs",runs).put("events",events)

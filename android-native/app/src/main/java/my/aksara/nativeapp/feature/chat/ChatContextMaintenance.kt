@@ -22,28 +22,6 @@ internal class ChatContextMaintenance(
         get() = readContext()
         set(value) = writeContext(value)
 
-    suspend fun summarizeLegacy(api: ChatApi, completed: List<Message>, window: IntRange) {
-        if(!savedContext.memoryEnabled||!AdaptivePoolConsent.allowed(app))return
-        val original=savedContext
-        val segment = completed.slice(window)
-        if (segment.size >= 4) {
-            try {
-                val body = WebBrainBridge.summaryPayload(segment, savedContext.summary)
-                val response = withTimeout(28_000) { api.post(BackendRoutes.CHAT, body) }
-                val next = response.optString("summary").trim().take(4000)
-                if (next.isNotBlank()&&savedContext==original&&savedContext.memoryEnabled) {
-                    val beforeSummary=savedContext
-                    savedContext = savedContext.copy(summary = next, summarizedThrough = window.last + 1)
-                    try { persistContext() } catch(e:Exception) { savedContext=beforeSummary;throw e }
-                    mutable.update { it.copy(summaryStatus = "saved") }
-                } else mutable.update { it.copy(summaryStatus = "unavailable") }
-            } catch (_: TimeoutCancellationException) {
-                mutable.update { it.copy(summaryStatus = "unavailable") }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { mutable.update { it.copy(summaryStatus = "unavailable") } }
-        }
-    }
-
     suspend fun summarizeNative(api: ChatApi, completed: List<Message>, window: IntRange, isCurrentRequest: () -> Boolean) {
         if(!savedContext.memoryEnabled||!AdaptivePoolConsent.allowed(app)||!isCurrentRequest())return
         val original=savedContext
@@ -309,11 +287,10 @@ internal class ChatContextMaintenance(
         val prepared = withContext(Dispatchers.Default) {
             val audit = AksaraReflection.audit(question, finished)
             var candidate = AksaraReflection.record(contextAtStart, audit)
-            if (BuildConfig.NATIVE_CORE_ENABLED) {
-                val experience = (mutable.value.archive.takeLast(100) + previous).distinctBy { it.id }
-                    .filter { it.id != user.id && it.id != assistant.id }
-                candidate = NativeEvolution.cultivate(candidate, question, experience, finished)
-            }
+            val experience = (mutable.value.archive.takeLast(100) + previous).distinctBy { it.id }
+                .filter { it.id != user.id && it.id != assistant.id }
+            candidate = NativeEvolution.cultivate(candidate, question, experience, finished)
+        
             audit to candidate
         }
         if (savedContext != contextAtStart) return
@@ -347,10 +324,9 @@ internal class ChatContextMaintenance(
         val prepared=withContext(Dispatchers.Default) {
             val audit=AksaraReflection.audit(question,finished)
             var candidate=AksaraReflection.record(contextAtStart,audit)
-            if(BuildConfig.NATIVE_CORE_ENABLED){
-                val experience=(archiveAtStart.takeLast(100)+previous).distinctBy{it.id}.filter{it.id!=user.id&&it.id!=assistant.id}
-                candidate=NativeEvolution.cultivate(candidate,question,experience,finished)
-            }
+            val experience=(archiveAtStart.takeLast(100)+previous).distinctBy{it.id}.filter{it.id!=user.id&&it.id!=assistant.id}
+            candidate=NativeEvolution.cultivate(candidate,question,experience,finished)
+        
             audit to candidate
         }
         // The existing request owner still controls persistence. A suspended
@@ -364,7 +340,7 @@ internal class ChatContextMaintenance(
             if(mutable.value.busy)mutable.update{it.copy(responsePhase="reflecting")}
             try {
                 val proposal=withTimeoutOrNull(8_000L){
-                    val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply).put("maintenancePool",BuildConfig.NATIVE_CORE_ENABLED))
+                    val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply).put("maintenancePool",true))
                     AksaraReflection.parseProposal(result.optString("reply"))
                 }
                 if(proposal!=null){

@@ -7,7 +7,7 @@ import my.aksara.nativeapp.core.storage.Message
 internal object ChatInferenceReducer {
     fun apply(
         value: ChatState, assistantId: String, event: ChatEvent,
-        nativeCoreEnabled: Boolean, elapsedMs: () -> Long, wallMs: () -> Long
+        elapsedMs: () -> Long, wallMs: () -> Long
     ): ChatState {
         // Streaming deltas do not update completion evidence or timestamps.
         // Copy the list only when a matching message actually changes; keep
@@ -32,7 +32,7 @@ internal object ChatInferenceReducer {
                         if (m.id != assistantId) m else when (event) {
                             is ChatEvent.Stage -> m
                             is ChatEvent.Delta -> m.copy(text = m.text + event.text)
-                            is ChatEvent.Done -> m.copy(text = (if(nativeCoreEnabled)event.reply else AksaraIntelligenceV8.repairLegacyGuard(event.reply,event.sources)) +
+                            is ChatEvent.Done -> m.copy(text = event.reply +
                                 my.aksara.nativeapp.core.network.EvidenceIntegrity.formatSources(
                                     event.sources,event.evidenceLevel),
                                 incomplete = event.partial, failureClass=if(event.partial)"partial" else null, provider = ProviderIdentity.normalize(event.provider),

@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import my.aksara.nativeapp.BuildConfig
 
 import android.content.Intent
@@ -302,7 +303,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(!committed) {
                         // Only discard receipts acquired in this failed batch; never prior selections.
                         kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable){
-                            kotlinx.coroutines.withTimeoutOrNull(5000){fresh.mapNotNull{it.receipt}.forEach{receipt->runCatching{uploader.delete(receipt)}}}
+                            kotlinx.coroutines.withTimeoutOrNull(5000){fresh.mapNotNull{it.receipt}.forEach{receipt->runCatchingCancellable{uploader.delete(receipt)}}}
                         }
                     }
                     if(cameraHandoff) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+kotlinx.coroutines.Dispatchers.IO) {
@@ -561,7 +562,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
         val beforeSendId=vm.state.value.messages.lastOrNull{it.role=="user"}?.id
-        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED,selectedSkillIds=OfficialSkillLibrary.selectedIds(activePlugins))
+        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty(),selectedSkillIds=OfficialSkillLibrary.selectedIds(activePlugins))
         if (accepted) {
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
@@ -619,7 +620,7 @@ const val WelcomeText = "Good to see you, curious mind."
         attachmentName = attachments.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }?.take(150),
         attachmentPreviews=attachments,
         sentAttachmentPreviews=sentAttachmentPreview,
-        attachmentSharingDisclosure=BuildConfig.NATIVE_CORE_ENABLED,
+        attachmentSharingDisclosure=true,
         onRemoveAttachmentAt={index->attachments.getOrNull(index)?.let{removed->attachments=attachments.filterIndexed{i,_->i!=index};removed.receipt?.let{receipt->scope.launch{uploader.delete(receipt)}}}},
         attachmentLoading = attachmentLoading,
         selectedPlugins=activePlugins.map{it.skill},pluginLoading=pluginLoading,

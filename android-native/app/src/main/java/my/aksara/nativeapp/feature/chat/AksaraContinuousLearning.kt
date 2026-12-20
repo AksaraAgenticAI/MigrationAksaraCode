@@ -190,7 +190,6 @@ internal object AksaraContinuousLearning {
         if(name in setOf("semantik on","semantik off")){
             if(!state.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
             val enabled=name=="semantik on"
-            if(enabled&&!my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)return AksaraReflection.Command("Native Gateway belum aktif. Semantik awan tidak tersedia.")
             return AksaraReflection.Command(if(enabled)"Semantik aktif: soalan bukan sensitif dan topik kemahiran yang diluluskan boleh dihantar ke Gemini Embedding, tanpa nota penuh atau sejarah." else "Semantik awan dimatikan.",state.copy(learning=state.learning.copy(semanticEnabled=enabled)))
         }
         val modes=listOf("maklum balas baik:","maklum balas buruk:","undur kemahiran:","ingat fakta:","lupakan fakta:","nyahaktif kemahiran:","aktifkan kemahiran:")

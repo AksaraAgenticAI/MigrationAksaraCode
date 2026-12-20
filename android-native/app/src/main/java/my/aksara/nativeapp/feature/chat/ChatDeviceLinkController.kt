@@ -75,7 +75,7 @@ internal class ChatDeviceLinkController(
             try{
                 check(DeviceLinkForeground.active.value)
                 when(command){
-                    "/link"->{check(BuildConfig.NATIVE_CORE_ENABLED);remoteJob?.cancel();deviceLink.pause();deviceLink.pair(arg);linkNotice("Android dipasangkan. Sesi maksimum 8 jam; /shared on dan /remote on untuk mengaktifkan fungsi.")}
+                    "/link"->{remoteJob?.cancel();deviceLink.pause();deviceLink.pair(arg);linkNotice("Android dipasangkan. Sesi maksimum 8 jam; /shared on dan /remote on untuk mengaktifkan fungsi.")}
                     "/unlink"->{remoteEpoch++;remoteJob?.cancel();deviceLink.unlink();linkNotice("Android dinyahpaut dan nota bersama dipadam.")}
                     "/shared"->when(arg){
                         "on"->{check(memoryEnabled()&&contextReadable());deviceLink.enableShared();linkNotice("Nota bersama ON. Gunakan /remember nama teks. Nota peribadi asal tidak disalin.")}

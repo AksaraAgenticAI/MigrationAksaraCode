@@ -80,7 +80,6 @@ class ChatApiTest {
         assertEquals(BackendRoutes.PRODUCTION,my.aksara.nativeapp.BuildConfig.API_ORIGIN)
         assertEquals(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin)
         assertEquals(BackendRoutes.PRODUCTION,BackendRoutes.nativeGatewayOrigin)
-        assertTrue(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)
         assertFalse(BackendRoutes.configuredOrigin.contains("workers.dev"))
         assertEquals("/.netlify/functions/aksara-native-chat",BackendRoutes.resolve(BackendRoutes.CHAT,true))
         assertEquals("/.netlify/functions/aksara-native-stream",BackendRoutes.resolve(BackendRoutes.STREAM,true))

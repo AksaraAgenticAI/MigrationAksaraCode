@@ -28,8 +28,6 @@ internal object ChatAutonomousTurnRunner {
         val result=try{
             if(AutonomousCore.isLegacy(question)){
                 "Gunakan /agent di awal arahan. Tiada tugasan dijalankan." to false
-            }else if(!BuildConfig.NATIVE_CORE_ENABLED){
-                "Agent memerlukan Native Core aktif. Tiada tugasan dijalankan." to false
             }else if(question.trim().startsWith("/agent artifact:",true)&&nativeEligible){
                 val target=question.substringAfter(":").trim()
                 responseTool="autonomous.artifact"

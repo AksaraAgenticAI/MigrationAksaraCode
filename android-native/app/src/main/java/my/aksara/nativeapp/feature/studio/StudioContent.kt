@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.studio
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -59,7 +60,7 @@ internal object StudioGateway {
                 completed=response.isSuccessful
             }finally{
                 if(!completed)kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){
-                    runCatching{client.newCall(action("cancel")).awaitBoundedText(64000)}
+                    runCatchingCancellable{client.newCall(action("cancel")).awaitBoundedText(64000)}
                 }
             }
         }

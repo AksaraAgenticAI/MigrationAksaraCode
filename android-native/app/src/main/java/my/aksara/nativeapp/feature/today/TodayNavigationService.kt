@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.today
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.Manifest
 import android.app.*
 import android.content.Context
@@ -183,7 +184,7 @@ class TodayNavigationService:Service(),LocationListener {
                 lastReroute=now
                 val goal=saved.points.last()
                 navScope.launch {
-                    val revised=runCatching { routeRepository.route(location,goal,saved.costing) }
+                    val revised=runCatchingCancellable { routeRepository.route(location,goal,saved.costing) }
                     withContext(Dispatchers.Main) {
                         revised.onSuccess { updated ->
                             route=updated

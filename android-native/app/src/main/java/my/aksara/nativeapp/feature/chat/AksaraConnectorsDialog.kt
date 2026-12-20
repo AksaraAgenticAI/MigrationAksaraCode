@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import androidx.compose.foundation.layout.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -72,10 +73,10 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
     fun back() {
         if (busy) { operation?.cancel(); return }
         githubFlow?.let{flow->scope.launch(start=CoroutineStart.UNDISPATCHED){
-            withContext(NonCancellable){runCatching{McpOAuth.cancelGitHubDevice(context,flow)}}
+            withContext(NonCancellable){runCatchingCancellable{McpOAuth.cancelGitHubDevice(context,flow)}}
         }}
         googleFlow?.let{ticket->scope.launch(start=CoroutineStart.UNDISPATCHED){
-            withContext(NonCancellable){runCatching{GoogleConnectorAuthorization.cancelResolution(context,ticket)}}
+            withContext(NonCancellable){runCatchingCancellable{GoogleConnectorAuthorization.cancelResolution(context,ticket)}}
         }}
         githubFlow = null; googleFlow = null
         when {
@@ -207,7 +208,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
                                     operation?.cancel()
                                     githubFlow=null
                                     scope.launch(start=CoroutineStart.UNDISPATCHED){
-                                        withContext(NonCancellable){runCatching{McpOAuth.cancelGitHubDevice(context,flow)}}
+                                        withContext(NonCancellable){runCatchingCancellable{McpOAuth.cancelGitHubDevice(context,flow)}}
                                     }
                                 }, Modifier.fillMaxWidth())
                             }

@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -152,7 +153,7 @@ internal object ChatGptTrialOwner {
             // Only an issued client ID identifies a registration; never merge on email.
             val selectAccount=prior!=null||session==null||session?.clientId==next.clientId
             try{save(ChatGptPlanTransition.authorized(snapshot,next,selectAccount))}
-            catch(e:Exception){withContext(NonCancellable){runCatching{ChatGptPlanTrial.disconnect(next)}};throw e}
+            catch(e:Exception){withContext(NonCancellable){runCatchingCancellable{ChatGptPlanTrial.disconnect(next)}};throw e}
             if(next.permitted){
                 NativeRuntimeBus.publish("chatgpt.plan","models")
                 val ready=ChatGptPlanTrial.refreshModels(next)

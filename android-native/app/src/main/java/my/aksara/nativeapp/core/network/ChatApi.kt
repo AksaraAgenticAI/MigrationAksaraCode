@@ -212,7 +212,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
     }
 }
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
-    private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
+    private val nativeCore:Boolean = origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
     private var personalSession:PersonalInferenceSession?=null
     private var adaptiveVault:PersonalProviderVault?=null

@@ -20,14 +20,6 @@ class AksaraIntelligenceV8Test {
         assertTrue(requireNotNull(AksaraIntelligenceV8.clockAnswer("Apa tarikh hari ini?",now)).contains("25 November 2026"))
         assertTrue(requireNotNull(AksaraIntelligenceV8.clockAnswer("Pukul berapa sekarang?",now)).contains("00:05"))
         assertNull(AksaraIntelligenceV8.clockAnswer("Pukul berapa di Tokyo?",now))
-        val old="tiada hasil Browser Search yang dapat disahkan. berita 2 November 2026. Ini kegagalan carian semasa"
-        assertFalse(AksaraIntelligenceV8.repairLegacyGuard(old,emptyList()).contains("2 November 2026"))
-        assertEquals(old,AksaraIntelligenceV8.repairLegacyGuard(old,listOf("article" to "https://example.org")))
-    }
-    @Test fun nativePublicNewsOnlyOnExplicitGenericQuery(){
-        assertTrue(AksaraPublicNews.eligible("Apakah berita teknologi terkini? Sertakan sumber sebenar."))
-        assertFalse(AksaraPublicNews.eligible("Berita teknologi terkini mengenai telefon aku"))
-        assertFalse(AksaraPublicNews.eligible("Jangan cari web, berita teknologi terkini"))
     }
     @Test fun selfKnowledgeBatchIsBoundedAndDoesNotSplitOneQuestion(){
         assertEquals(listOf("Apa itu Aksara Forge?","Siapa kau?"),AksaraIntelligenceV8.batchQuestions("1. Apa itu Aksara Forge?\n2. Siapa kau?"))

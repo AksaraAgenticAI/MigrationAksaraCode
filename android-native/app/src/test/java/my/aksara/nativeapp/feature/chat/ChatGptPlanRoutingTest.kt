@@ -79,7 +79,7 @@ class ChatGptPlanRoutingTest {
         assertNull(ChatGptPlanRouting.effort("unknown-model","gelap","Explain rain"))
         assertEquals("low",ChatGptPlanRouting.effort(known,"cahaya","Explain rain"))
         assertEquals("high",ChatGptPlanRouting.effort(known,"gelap","Explain rain"))
-        assertTrue(ChatGptPlanRouting.capabilityFacts("unknown-model",false).contains("text only"))
+        assertTrue(ChatGptPlanRouting.capabilityFacts("unknown-model").contains("text only"))
     }
     @Test fun publicSearchDoesNotExportSessionOrNotes(){
         val model="gpt-6.2-sol"

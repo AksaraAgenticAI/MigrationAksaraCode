@@ -31,7 +31,7 @@ internal object DeepResearchEngine {
             checkNotNull(done){"Backend tidak memberikan laporan lengkap."}
         }
         check(result.nativeAction==null){"Gateway memulangkan arahan modul, bukan dapatan kajian."}
-        return if(BuildConfig.NATIVE_CORE_ENABLED)result else result.copy(reply=AksaraIntelligenceV8.repairLegacyGuard(result.reply,result.sources))
+        return result
     }
     /** One public evidence pass, then one selected personal synthesis. No personal
      * response is ever sent back to the gateway. No new router or tool executor. */
@@ -228,7 +228,7 @@ internal fun AksaraDeepResearch() {
                 }
                 status=if(findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())"Laporan tersedia · semak bukti" else "Laporan separa · boleh cuba semula"
                 NativeRuntimeBus.publish("research.workspace",if(findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())"ok" else if(findings.isEmpty())"unavailable" else "partial",android.os.SystemClock.elapsedRealtime()-started,true)
-                if(BuildConfig.NATIVE_CORE_ENABLED&&findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())NativeEcosystemBridge.researchCompleted()
+                if(findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())NativeEcosystemBridge.researchCompleted()
             }catch(e:CancellationException){status="Dihentikan · hasil yang diterima dikekalkan";NativeRuntimeBus.publish("research.workspace","cancelled");throw e}
             catch(_:Exception){status="Kajian gagal · hasil tersedia dikekalkan";NativeRuntimeBus.publish("research.workspace","unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
             finally{
