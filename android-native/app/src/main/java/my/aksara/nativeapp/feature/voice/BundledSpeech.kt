@@ -26,7 +26,7 @@ internal object BundledSpeech {
         "joiner.int8.onnx" to 3584346L, "tokens.txt" to 75767L, "silero_vad.onnx" to 643854L)
     private val installation = Mutex()
     fun engine(context: Context): SpeechEngine =
-        if (context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).getString("asr_engine_v2", null) == "android")
+        if (context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).getString("asr_engine_v2", null) != "sherpa")
             SpeechEngine.ANDROID else SpeechEngine.SHERPA
 
     fun select(context: Context, engine: SpeechEngine) {
