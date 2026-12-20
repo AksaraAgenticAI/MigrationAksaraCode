@@ -214,14 +214,14 @@ class UnifiedContextEngineTest {
         assertEquals(listOf("three", "four"), filtered.map { it.id })
     }
 
-    @Test fun archiveRerankingPreservesActiveIndex() = runBlocking {
+    @Test fun archiveSearchReadsTheIndexWithoutChangingIt() = runBlocking {
         val index = FakeIndex()
         val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
         engine.rebuildIndex(eligibleAndExcludedRows(), true)
         val before = index.sourceHashes.toSet()
-        val hits = listOf(NativeEpisodicMemory.Hit(2, "alpha", "other", 4),
-            NativeEpisodicMemory.Hit(1, "alpha target", "related", 4))
-        assertEquals(hits.last(), engine.rankArchive("needle", hits).first())
+        val found = engine.searchArchive("needle", 4)
+        assertTrue(found.isNotEmpty())
+        assertTrue(found.all { it.sourceIdHash in before })
         assertEquals(before, index.sourceHashes)
         engine.close()
     }

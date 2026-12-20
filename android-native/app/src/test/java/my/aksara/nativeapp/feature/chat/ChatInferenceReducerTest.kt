@@ -15,7 +15,7 @@ class ChatInferenceReducerTest {
     @Test fun completedResponseUpdatesOnlyTargetAndPreservesAttribution() {
         val event = ChatEvent.Done("answer","gemini",emptyList(),model="fixture",researchStatus="native_observation",
             toolsUsed=listOf("test.tool"),nativeAudit=mapOf("Access mode" to "BYOK","Fallback used" to "false"))
-        val result = ChatInferenceReducer.apply(initial,"a",event,true,{42L},{100L})
+        val result = ChatInferenceReducer.apply(initial,"a",event,{42L},{100L})
         assertEquals(initial.messages.first(),result.messages.first())
         val answer=result.messages.last()
         assertEquals("answer",answer.text)
@@ -33,7 +33,7 @@ class ChatInferenceReducerTest {
 
     @Test fun unavailableResponseCountsAsFailureNotSuccess() {
         val event=ChatEvent.Done("unavailable","aksara_local",emptyList(),researchStatus="native_unavailable")
-        val result=ChatInferenceReducer.apply(initial,"a",event,true,{42L},{100L})
+        val result=ChatInferenceReducer.apply(initial,"a",event,{42L},{100L})
         assertEquals(2,result.completedRequests)
         assertEquals(2,result.failedRequests)
         assertEquals(initial.providers,result.providers)
@@ -45,7 +45,7 @@ class ChatInferenceReducerTest {
         val tools=ProviderCapabilityDetail("functionCalling",true,true,"native",false)
         val snapshot=ProviderHealthSnapshot(100L,listOf(ProviderHealthDetail("gemini","Gemini","ready","fixture",null,null,"metadata",emptyList())),emptyList(),0,"ready",potential=listOf(ProviderCapabilityGroup("gemini",listOf(chat,tools))))
         val event=ChatEvent.Done("answer","gemini",emptyList(),model="fixture")
-        val result=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event,true,{42L},{200L})
+        val result=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event,{42L},{200L})
         val actual=result.providerHealth!!
         assertTrue(actual.potential.single().features.first().verified)
         assertFalse(actual.potential.single().features.last().verified)
@@ -53,7 +53,7 @@ class ChatInferenceReducerTest {
         assertTrue(snapshot.withRetainedChatEvidence(actual,300L).potential.single().features.first().verified)
         assertFalse(snapshot.withRetainedChatEvidence(actual,900_201L).potential.single().features.first().verified)
         assertFalse(snapshot.withObservedChat("gemini","another",200L,300L).potential.single().features.first().verified)
-        val failure=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event.copy(researchStatus="native_unavailable"),true,{42L},{200L})
+        val failure=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event.copy(researchStatus="native_unavailable"),{42L},{200L})
         assertFalse(failure.providerHealth!!.potential.single().features.first().verified)
         assertEquals("ready",failure.providers.first().second)
     }
@@ -78,33 +78,33 @@ class ChatInferenceReducerTest {
         val trace=NativeRequestTrace("technical","high","coding","default","analysis",0,0,false,false,1)
         val usage=my.aksara.nativeapp.core.network.ProviderUsage(12,4,19,reasoning=3)
         val event=ChatEvent.Done("answer","gemini",emptyList(),model="fixture",usage=usage)
-        val first=ChatInferenceReducer.apply(initial.copy(nativeTrace=trace),"a",event,true,{42L},{100L})
+        val first=ChatInferenceReducer.apply(initial.copy(nativeTrace=trace),"a",event,{42L},{100L})
         val rows=first.nativeTrace!!.rows().toMap()
         assertEquals("12",rows["Input tokens"])
         assertEquals("3",rows["Reasoning tokens"])
         assertEquals("19",rows["Total tokens"])
         assertEquals("Not reported",rows["Reported cost (USD)"])
         assertEquals("12",first.nativeTrace!!.rows(false).toMap()["Token input"])
-        val second=ChatInferenceReducer.apply(first,"a",event.copy(usage=null),true,{42L},{100L})
+        val second=ChatInferenceReducer.apply(first,"a",event.copy(usage=null),{42L},{100L})
         assertEquals("Not reported",second.nativeTrace!!.rows().toMap()["Input tokens"])
     }
 
     @Test fun emptyAndUnmatchedDeltasPreserveStateIdentity() {
-        assertSame(initial, ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(""),true,{error("unused")},{error("unused")}))
-        assertSame(initial, ChatInferenceReducer.apply(initial,"missing",ChatEvent.Delta("token"),true,{error("unused")},{error("unused")}))
+        assertSame(initial, ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(""),{error("unused")},{error("unused")}))
+        assertSame(initial, ChatInferenceReducer.apply(initial,"missing",ChatEvent.Delta("token"),{error("unused")},{error("unused")}))
     }
 
     @Test fun deltaPreservesUntouchedMessagesAndHandlesEveryMatchingId() {
         val duplicate = initial.messages.last().copy(text="other")
         val input = initial.copy(messages=initial.messages+duplicate)
-        val result = ChatInferenceReducer.apply(input,"a",ChatEvent.Delta("!"),true,{error("unused")},{error("unused")})
+        val result = ChatInferenceReducer.apply(input,"a",ChatEvent.Delta("!"),{error("unused")},{error("unused")})
         assertSame(input.messages.first(),result.messages.first())
         assertEquals(listOf("question","partial!","other!"),result.messages.map { it.text })
         assertEquals(input.copy(messages=result.messages),result)
     }
 
     @Test fun deltaDoesNotChangeProviderEvidenceOrCompletionCount() {
-        val result=ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(" token"),true,{42L},{100L})
+        val result=ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(" token"),{42L},{100L})
         assertEquals("partial token",result.messages.last().text)
         assertEquals(initial.completedRequests,result.completedRequests)
         assertEquals(initial.providers,result.providers)
@@ -114,13 +114,13 @@ class ChatInferenceReducerTest {
         val usage=my.aksara.nativeapp.core.network.ProviderUsage(12,4,19,reasoning=3)
         val done=ChatEvent.Done("answer","gemini",emptyList(),model="fixture",usage=usage,
             nativeAudit=mapOf("Routing admission" to "protected_context","Intent preflight ms" to "80","Gateway routing ms" to "1200","Fallback used" to "false"))
-        val first=ChatInferenceReducer.apply(initial,"a",done,true,{42L},{100L})
+        val first=ChatInferenceReducer.apply(initial,"a",done,{42L},{100L})
         val answer=first.messages.last()
         assertEquals(usage,answer.providerUsage)
         assertEquals("protected_context",answer.routingAdmission)
         assertEquals(80L,answer.intentPreflightMs)
         assertEquals(1200L,answer.gatewayRoutingMs)
-        val next=ChatInferenceReducer.apply(first,"a",ChatEvent.Done("another","groq",emptyList(),model="fixture"),true,{42L},{100L}).messages.last()
+        val next=ChatInferenceReducer.apply(first,"a",ChatEvent.Done("another","groq",emptyList(),model="fixture"),{42L},{100L}).messages.last()
         assertNull(next.providerUsage)
         assertNull(next.routingAdmission)
         assertNull(next.intentPreflightMs)
@@ -128,7 +128,7 @@ class ChatInferenceReducerTest {
     }
     @Test fun partialDonePreservesTextAndCannotBecomeACompletedTurn(){
         val event=ChatEvent.Done("partial answer","gemini",emptyList(),model="fixture",partial=true)
-        val result=ChatInferenceReducer.apply(initial,"a",event,true,{42L},{100L})
+        val result=ChatInferenceReducer.apply(initial,"a",event,{42L},{100L})
         assertEquals("partial answer",result.messages.last().text)
         assertTrue(result.messages.last().incomplete)
         assertEquals("partial",result.messages.last().failureClass)

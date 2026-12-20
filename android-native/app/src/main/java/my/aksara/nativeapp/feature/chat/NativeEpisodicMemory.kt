@@ -158,34 +158,71 @@ internal object NativeEpisodicMemory {
         }
         return best
     }
-    /** Only the filtered shortlist is eligible for local E5. Never embed private excerpts. */
-    suspend fun ranked(
-        archive: List<Message>, starts: List<String>, exclude: Set<String>, request: Request,
-        checkCancelled: () -> Unit, rank: suspend (String, List<Hit>) -> List<Hit>?
-    ): List<Hit> = ranked(archive, starts, exclude, request, checkCancelled, emptyList(), rank)
+    /** One nearest-neighbour result from the encrypted derived index: the SHA-256 of the user
+     * message id (the index never stores ids or text) and its cosine similarity to the topic. */
+    data class SemanticMatch(val sourceIdHash:String,val similarity:Float)
+    internal const val MIN_SEMANTIC_SIMILARITY=0.62f
+    internal const val SEMANTIC_CANDIDATES=16
 
+    /** Complete user/assistant turns that may be recalled at all. The canonical archive is the
+     * only source: a deleted, superseded, incomplete, private or excluded turn is not a pair here,
+     * so no derived index entry can bring it back. */
+    private fun eligiblePairs(archive:List<Message>,starts:List<String>,exclude:Set<String>,cloud:Boolean,
+                              checkCancelled:()->Unit,factStamps:List<FactStamp>):List<Pair<Message,Message>>{
+        val currentIds=if(factStamps.isEmpty())null else
+            ContextPolicy.withoutSupersededPairs(archive,factStamps).map{it.id}.toSet()
+        val pairs=ArrayList<Pair<Message,Message>>()
+        for(session in groupSessions(archive,starts)){
+            checkCancelled()
+            if(session.messages.any{it.id in exclude})continue
+            for((row,next) in session.messages.asSequence().zipWithNext()){
+                if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
+                    row.text.isBlank()||next.text.isBlank())continue
+                if(currentIds!=null&&(row.id !in currentIds||next.id !in currentIds))continue
+                if(cloudHistory(listOf(row,next)).size!=2)continue
+                if(cloud&&(NativeSemanticRetrieval.blocksMemory(row.text)||NativeSemanticRetrieval.blocksMemory(next.text)))continue
+                pairs+=row to next
+            }
+        }
+        return pairs
+    }
+
+    /**
+     * E5-first recall. Candidates come from the semantic index (nearest neighbours of the topic),
+     * mapped back onto live archive turns; lexical overlap fills any remaining places and is the
+     * whole answer when the index is unavailable, cold, empty or still being built. Nothing here
+     * writes, embeds archive text, or sends anything off-device.
+     */
     suspend fun ranked(
         archive: List<Message>, starts: List<String>, exclude: Set<String>, request: Request,
-        checkCancelled: () -> Unit, factStamps: List<FactStamp>,
-        rank: suspend (String, List<Hit>) -> List<Hit>?
+        checkCancelled: () -> Unit, factStamps: List<FactStamp> = emptyList(),
+        semantic: suspend (topic: String, limit: Int) -> List<SemanticMatch>?
     ): List<Hit> {
         val sensitive = NativeSemanticRetrieval.blocksMemory(request.topic)
         if (request.cloud && sensitive) return emptyList()
-        val hits = retrieve(archive, starts, exclude, request.topic, request.cloud, 8,
-            checkCancelled, factStamps)
-        val fallback = hits.take(3)
-        if (hits.size < 2 || sensitive || hits.any {
-                NativeSemanticRetrieval.blocksMemory(it.user) || NativeSemanticRetrieval.blocksMemory(it.answer)
-            }) return fallback
-        return try {
-            rank(request.topic, hits)?.take(3) ?: fallback
+        fun lexical() = retrieve(archive, starts, exclude, request.topic, request.cloud, 3, checkCancelled, factStamps)
+        if (sensitive) return lexical()
+        val matches = try {
+            semantic(request.topic, SEMANTIC_CANDIDATES)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
-            fallback
+            null
         } catch (_: LinkageError) {
-            fallback
-        }
+            null
+        }?.filter { it.similarity.isFinite() && it.similarity <= 1f && it.similarity >= MIN_SEMANTIC_SIMILARITY }
+        if (matches.isNullOrEmpty()) return lexical()
+        val bySource = HashMap<String, Pair<Message, Message>>()
+        for (pair in eligiblePairs(archive, starts, exclude, request.cloud, checkCancelled, factStamps))
+            bySource[my.aksara.nativeapp.core.storage.VectorMath.sourceHash(pair.first.id)] = pair
+        val semanticHits = matches.sortedByDescending { it.similarity }.mapNotNull { match ->
+            bySource[match.sourceIdHash]?.let { (user, answer) ->
+                Hit(user.at, user.text.take(500), answer.text.take(900), (match.similarity * 100f).toInt())
+            }
+        }.distinctBy { it.user }
+        if (semanticHits.size >= 3) return semanticHits.take(3)
+        // Lexical fills only what the (possibly partial) semantic index did not supply.
+        return (semanticHits + lexical().filter { l -> semanticHits.none { it.user == l.user } }).take(3)
     }
 
     private fun stamp(at:Long):String=runCatching{

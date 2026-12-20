@@ -109,17 +109,13 @@ internal class UnifiedContextEngine(
             true
         }
 
-    /** Reuse the installed runtime without replacing the active vector/graph index. */
-    suspend fun rankArchive(topic: String, hits: List<NativeEpisodicMemory.Hit>) =
+    /** Nearest archive turns for an explicit recall topic. Reads only the existing encrypted index
+     * with one query embedding; no archive text is embedded or written on this path. */
+    suspend fun searchArchive(topic: String, limit: Int): List<NativeEpisodicMemory.SemanticMatch> =
         withContext(Dispatchers.Default) {
             val query = VectorMath.normalized(embeddingRuntime.embed(topic, EmbeddingPurpose.QUERY))
-            hits.map { hit ->
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                val passage = embeddingRuntime.embed(hit.user + "\n" + hit.answer, EmbeddingPurpose.PASSAGE)
-                val similarity = VectorMath.cosineNormalized(query, VectorMath.normalized(passage))
-                require(similarity.isFinite())
-                hit to similarity
-            }.sortedByDescending { (hit, similarity) -> hit.score + similarity * 4f }.map { it.first }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            vectorIndex.search(query, modelVersion, limit).map { NativeEpisodicMemory.SemanticMatch(it.sourceIdHash, it.similarity) }
         }
 
     internal data class DreamingProgress(val indexed:Int,val remaining:Int)
