@@ -18,7 +18,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/COMPLEX_UNIT_SP, 10f/);
  assert.match(s,/private fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Execution Environment"\),refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -29,7 +29,7 @@ test('Cortex presents one Terminal workspace with no header selector or tab sema
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.doesNotMatch(s,/CortexEngineSelector|CortexEngineLogo/);
- assert.match(s,/contentDescription="Run as task"/);
+ assert.doesNotMatch(s,/contentDescription="Run as task"/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)|Role\.Tab/);
 });
 test('Cortex header carries no resource indicators; System Monitor keeps the full telemetry',()=>{
@@ -244,7 +244,7 @@ test('New Cortex UI uses Humanistic icon identities and customizable text tokens
  assert.match(history,/ClipData\.newPlainText\(label,text\)/);
  assert.match(history,/putString\("clipboard_history",JSONArray\(items\)\.toString\(\)\)/);
  assert.match(history,/if\(persist&&eligible\(text\)\)/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Execution Environment"\),refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.foregroundInk/);
  assert.doesNotMatch(shared,/AksaraColors\.gold|AksaraUnifiedGlass\.accent/);
@@ -280,7 +280,7 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('One Terminal workspace replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/contentDescription="Execution Environment: "\+label/);
+ assert.doesNotMatch(s,/contentDescription="Execution Environment: "\+label/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
 test('Hub rows use local Humanistic artwork, neutral material and Customize text colour',()=>{

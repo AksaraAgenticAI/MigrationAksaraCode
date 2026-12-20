@@ -173,3 +173,25 @@ Linux x86_64, 20 alternating samples per version after two warmups. The prior SS
 - The closure run executed all 14 `aksara-workspace verify NAME TOOL --revision REVISION` workloads on Linux x86_64. The prior host limitations were resolved with isolated test-only Go 1.25.0, Rust 1.90.0, CMake 3.31.10 and the installed OpenJDK 21.0.13 compiler module. The shipped Ubuntu ARM64 toolchain remains subject to device execution.
 - Verify fresh and upgraded installation on the exact candidate. In **Cortex HUB → SSH**, register the existing Termux host with the independently confirmed fingerprint, then verify the connection and capture the stage if it fails. Exercise account password and encrypted-key input through the terminal.
 - With an authorized independent server, exercise the disposable workspace and parity workloads, including wrong-key refusal, reconnect, SFTP, both tunnel directions, LSP and debugger. Exercise app switching, navigation, network interruption, process death and explicit recovery while observing Dynamic Island and native notifications. Capture comparable idle, active and background process and storage readings. Repeat the visual checks after the shared lifecycle PR becomes available.
+
+## One Terminal, one input (PR #259)
+
+The bottom composer no longer carries Tasks or Execution Environment shortcuts, and no selector replaces
+them. The main input reaches the shell unless the shell itself could not start it:
+
+- The interactive Bash (`aksara-signature-terminal`) writes `$CORTEX_ROOT/tmp/aksara-shell-state`: `busy`
+  from `PS0` while a command runs, and `idle`, `cwd:<dir>` plus its own aliases and functions from the
+  prompt hook.
+- A single line whose first word is not shell syntax, a Bash keyword/builtin, a reported alias/function,
+  a path, an assignment or an executable on the guest PATH, typed while the shell is idle, is an
+  engineering task (`CortexComposerRoute`). Everything typed while a program runs (REPL, editor, prompt)
+  goes to that program. No wording, language or keyword list is used.
+- The task runs in the environment the Terminal is in: a registered local project when the shell's
+  working directory is inside it (registration: `aksara-workspace local NAME PATH`, removal:
+  `aksara-workspace remove NAME`), otherwise Ubuntu Home on the native agents. Its timeline appears
+  inside the Terminal workspace. Remote SSH projects keep the existing SSH entry of Cortex HUB.
+- Every Cortex HUB entry needs the installed workstation; until setup completes the Hub shows only the
+  runtime setup entry.
+
+Known limitation: a natural-language line that starts with the name of an installed program
+(`make the button blue`) is shell input, exactly as Bash would treat it.

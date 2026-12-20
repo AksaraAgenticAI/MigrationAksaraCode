@@ -101,8 +101,9 @@ test("Cortex header carries no engine selector; tasks and environment live insid
   const s=read(cortex), m=read(main+"core/design/AksaraMotion.kt");
   assert.doesNotMatch(s,/CortexEngineSelector|CortexEngineLogo|CortexCompactMetrics/);
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Tasks"|AksaraSettingsRow\("Terminal"/);
-  assert.match(s,/CortexEnvironmentButton\(environmentLabel,onEnvironment\)/);
-  assert.match(s,/contentDescription="Run as task"/);
+  // One input: no Tasks or Execution Environment shortcut in the composer.
+  assert.doesNotMatch(s,/CortexEnvironmentButton|contentDescription="Run as task"|onTask=/);
+  assert.match(s,/vm\.routeComposer\(value\)/);
   assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
   assert.match(m,/pressLayer\.clickable\([\s\S]*?interactionSource=interaction/);
   assert.match(m,/hapticFeedback&&selected!=true/);

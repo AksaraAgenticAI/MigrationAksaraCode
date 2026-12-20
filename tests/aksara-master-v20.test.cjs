@@ -99,7 +99,7 @@ test("Cortex has no header selector and no tab semantics",()=>{
  assert.ok(motion.includes("pressLayer.clickable("));
  const registry=read("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
  assert.ok(registry.includes('"ubuntu" to R.drawable.humanistic_ubuntu'));
- assert.ok(s.includes('contentDescription="Run as task"'));
+ assert.ok(!s.includes('contentDescription="Run as task"')&&s.includes("vm.routeComposer(value)"));
  assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
  assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));

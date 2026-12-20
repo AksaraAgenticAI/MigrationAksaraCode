@@ -152,7 +152,7 @@ const checks=[
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
       "if(taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm",
-      "CortexEnvironmentButton(environmentLabel,onEnvironment)",
+      "else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput(\"\")}",
       "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
   ],
