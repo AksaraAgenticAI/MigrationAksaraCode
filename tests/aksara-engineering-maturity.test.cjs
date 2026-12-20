@@ -97,12 +97,12 @@ test("Header lens is scoped and Code content shares the assistant message bubble
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
-test("Cortex header carries no engine selector; Tasks, Terminal and environment live in the Hub; press feedback stays shared",()=>{
+test("Cortex header carries no engine selector; tasks and environment live inside the Terminal; press feedback stays shared",()=>{
   const s=read(cortex), m=read(main+"core/design/AksaraMotion.kt");
   assert.doesNotMatch(s,/CortexEngineSelector|CortexEngineLogo|CortexCompactMetrics/);
-  assert.match(s,/AksaraSettingsRow\(uiLabel\("Tasks","Tugasan"\),"terminal"/);
-  assert.match(s,/AksaraSettingsRow\("Terminal","terminal"/);
-  assert.match(s,/AksaraSettingsRow\(uiLabel\("Execution Environment","Persekitaran Pelaksanaan"\),"server"/);
+  assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Tasks"|AksaraSettingsRow\("Terminal"/);
+  assert.match(s,/CortexEnvironmentButton\(environmentLabel,onEnvironment\)/);
+  assert.match(s,/contentDescription="Run as task"/);
   assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
   assert.match(m,/pressLayer\.clickable\([\s\S]*?interactionSource=interaction/);
   assert.match(m,/hapticFeedback&&selected!=true/);

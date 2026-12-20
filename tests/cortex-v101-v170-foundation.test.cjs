@@ -37,8 +37,8 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 test('Cortex header is clean: no selector, no resource indicators, no tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
   assert.doesNotMatch(screen,/CortexEngineSelector|CortexCompactMetrics/);
-  assert.match(screen,/vm\.selectAutomaticEngineering\(\);dialog=""/);
-  assert.match(screen,/vm\.selectSlot\(CortexSlot\.MAIN\);dialog=""/);
+  assert.match(screen,/fun submitTask\(prompt:String\):Boolean\{/);
+  assert.match(screen,/val target=automaticRoute\(prompt\)\?:return false\n\s+if\(!requestNative\(target,"run",prompt\)\)return false/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
   assert.match(screen,/AksaraSettingsRow\("GitHub","github"/);

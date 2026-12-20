@@ -152,11 +152,11 @@ const checks=[
     ]
   ],
   [
-    "Cortex Hub view rows and runtime navigation",
+    "Cortex unified Terminal and runtime navigation",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
-      "if(vm.status==\"Ready\")AksaraSettingsRow(uiLabel(\"Tasks\",\"Tugasan\"),\"terminal\",{vm.selectAutomaticEngineering();dialog=\"\"}",
-      "AksaraSettingsRow(\"Terminal\",\"terminal\",{vm.selectSlot(CortexSlot.MAIN);dialog=\"\"}",
+      "if(taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm",
+      "CortexEnvironmentButton(environmentLabel,onEnvironment)",
       "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
   ],

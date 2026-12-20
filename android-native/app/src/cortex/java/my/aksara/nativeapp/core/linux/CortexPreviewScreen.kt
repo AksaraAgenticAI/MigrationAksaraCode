@@ -384,9 +384,22 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         selectSlot(candidate)
         automaticEngineering=true
     }
+    /** The engineering agent whose task is shown inside the Terminal workspace. Tasks run on the same
+     * native agent state as before; the Terminal never changes slot to host them. */
+    internal var lastTaskSlot by mutableStateOf<CortexSlot?>(null)
+        private set
+    internal fun dismissTaskView(){ if(lastTaskSlot?.let{nativeAgents.isBusy(it)||nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null}!=true)lastTaskSlot=null }
+    internal fun canSubmitTask(prompt:String):Boolean=selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&prompt.isNotBlank()&&automaticRoute(prompt)!=null
+    internal fun submitTask(prompt:String):Boolean{
+        if(!canSubmitTask(prompt))return false
+        val target=automaticRoute(prompt)?:return false
+        if(!requestNative(target,"run",prompt))return false
+        lastTaskSlot=target
+        return true
+    }
     private fun automaticRoute(prompt:String):CortexSlot?{
-        val origin=selectedSlot
-        if(status!="Ready"||busy||agentLaunchJob?.isActive==true||origin==CortexSlot.MAIN||raw(origin)||rawActive(origin)||nativeAgents.activeSlots().isNotEmpty()||
+        val origin=selectedSlot.takeIf{it!=CortexSlot.MAIN}?:lastTaskSlot?:CortexSlot.OPENCODE
+        if(status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(origin)||rawActive(origin)||nativeAgents.activeSlots().isNotEmpty()||
             listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).any{nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null})return null
         val current=nativeAgents.state(origin)
         fun engine(slot:CortexSlot)=EngineeringRoutePolicy.Engine.valueOf(slot.name)
@@ -618,7 +631,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             view.clearFocus()
         }
     }
-    fun interrupt() { if(selectedSlot!=CortexSlot.MAIN&&!raw(selectedSlot))nativeAgents.cancel(selectedSlot) else session?.takeIf { it.isRunning }?.write("\u0003") }
+    fun interrupt() {
+        val task=lastTaskSlot?.takeIf{selectedSlot==CortexSlot.MAIN&&nativeAgents.isBusy(it)}
+        if(task!=null)nativeAgents.cancel(task)
+        else if(selectedSlot!=CortexSlot.MAIN&&!raw(selectedSlot))nativeAgents.cancel(selectedSlot) else session?.takeIf { it.isRunning }?.write("\u0003")
+    }
     fun clipboard(): List<String> = CortexClipboardHistory.read(getApplication<Application>())
     fun importDocument(uri: Uri) {
         viewModelScope.launch { detail = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
@@ -877,6 +894,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Text(label,color=uiAccent(),fontSize=11.sp,maxLines=2)
                 }
                 val terminalTheme=AksaraThemeState.theme
+                val taskSlot=if(project==null&&mainSelected)vm.lastTaskSlot else null
+                if(taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+vm.nativeAgents.state(taskSlot).workspace;dialog="Storage"},onMessageMenu={selectedMessage=it;dialog="Message Actions"})
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
@@ -919,15 +938,19 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         else if(!projectTerminalVisible) CortexCommandBar(
             value=input,
             enabled=if(project!=null)vm.ssh.canReview(selectedSlot,input,vm.automaticEngineering,vm::sshReady) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
-            placeholder=if(project!=null) project.name else if(mainSelected) "Type a Command…" else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
+            placeholder=if(project!=null) project.name else if(mainSelected) uiLabel("Command, or describe a task…","Arahan, atau terangkan tugasan…") else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
             syntaxHighlight=project==null&&mainSelected,
             adaptive=project!=null||nativeSelected,
             suggestion=if(project==null&&mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",
             onValueChange={setInput(it)},
             onPaste={clipboardItems=vm.clipboard().map { item -> item.filter { it == '\n' || it == '\t' || !Character.isISOControl(it) } }.filter(String::isNotBlank);dialog="Smart Clipboard"},
-            onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.submit(value)}},
+            onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.dismissTaskView();vm.submit(value)}},
             onInterrupt={if(project!=null)vm.ssh.cancel() else vm.interrupt()},
-            canInterrupt=if(project!=null)vm.ssh.running else if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true
+            canInterrupt=if(project!=null)vm.ssh.running else if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true||vm.lastTaskSlot?.let{vm.nativeAgents.isBusy(it)}==true,
+            onTask=if(project==null&&mainSelected)({if(vm.submitTask(input))setInput("")}) else null,
+            taskEnabled=project==null&&mainSelected&&input.isNotBlank()&&vm.canSubmitTask(input),
+            onEnvironment=if(vm.ssh.taskLocked)null else { {dialog="Execution Environment"} },
+            environmentLabel=project?.name?:uiLabel("Ubuntu Home","Ubuntu Home")
         )
     }
     }
@@ -985,11 +1008,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             when(dialog.removePrefix("Settings:")) {
                 "Cortex HUB" -> AksaraSettingsCluster {
                     val githubStatus=CortexHubGitHubStatus(vm.status)
-                    if(!vm.ssh.taskLocked) {
-                        if(vm.status=="Ready")AksaraSettingsRow(uiLabel("Tasks","Tugasan"),"terminal",{vm.selectAutomaticEngineering();dialog=""},value=if(vm.automaticEngineering||selectedSlot!=CortexSlot.MAIN)uiLabel("Active","Aktif") else null,iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-                        AksaraSettingsRow("Terminal","terminal",{vm.selectSlot(CortexSlot.MAIN);dialog=""},value=if(!vm.automaticEngineering&&selectedSlot==CortexSlot.MAIN)uiLabel("Active","Aktif") else null,iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-                        AksaraSettingsRow(uiLabel("Execution Environment","Persekitaran Pelaksanaan"),"server",{dialog="Execution Environment"},value=project?.name?:"Ubuntu Home",iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-                    }
                     CortexSshHubRow(vm.ssh){dialogOrigin="Cortex HUB";dialog="SSH"}
                     AksaraSettingsRow("GitHub","github",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
 
@@ -1255,11 +1273,23 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
 /** One glass command dock; Enter remains valid with an empty command (interactive shells).
  * Long-press Enter sends the existing PTY interrupt without a permanent header button. */
 @OptIn(ExperimentalFoundationApi::class)
+/** The prompt's execution target. Opens the existing Execution Environment panel; it is part of the Terminal, not a navigation layer. */
+@Composable
+private fun CortexEnvironmentButton(label:String,onClick:()->Unit){
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
+        .semantics{contentDescription="Execution Environment: "+label}.aksaraBouncyClick(onClick=onClick),
+        contentAlignment=Alignment.Center){
+        AksaraIcon("server",Modifier.size(21.dp),uiIconAccent())
+    }
+}
+
 @Composable
 private fun CortexCommandBar(
     value:String,enabled:Boolean,placeholder:String,onValueChange:(String)->Unit,
     onPaste:()->Unit,onEnter:()->Unit,onInterrupt:()->Unit,canInterrupt:Boolean,
-    syntaxHighlight:Boolean=false,suggestion:String="",adaptive:Boolean=false
+    syntaxHighlight:Boolean=false,suggestion:String="",adaptive:Boolean=false,
+    onTask:(()->Unit)?=null,taskEnabled:Boolean=false,
+    onEnvironment:(()->Unit)?=null,environmentLabel:String=""
 ) {
     var focused by remember { mutableStateOf(false) }
     val edge by animateColorAsState(if(focused && enabled) uiAccent().copy(alpha=.88f) else Color.Transparent,
@@ -1270,10 +1300,13 @@ private fun CortexCommandBar(
             role=LiquidGlassRole.Floating,border=edge) {
             AdaptiveComposerLayout(draft=value,style=style,animate=aksaraAnimationsEnabled(),
                 attachment={
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
-                        .semantics{contentDescription="Paste command"}.aksaraBouncyClick(enabled=enabled,onClick=onPaste),
-                        contentAlignment=Alignment.Center) {
-                        AksaraIcon("cortex-paste",Modifier.size(21.dp),if(enabled)uiIconAccent() else muted.copy(alpha=.45f))
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        if(onEnvironment!=null)CortexEnvironmentButton(environmentLabel,onEnvironment)
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
+                            .semantics{contentDescription="Paste command"}.aksaraBouncyClick(enabled=enabled,onClick=onPaste),
+                            contentAlignment=Alignment.Center) {
+                            AksaraIcon("cortex-paste",Modifier.size(21.dp),if(enabled)uiIconAccent() else muted.copy(alpha=.45f))
+                        }
                     }
                 },
                 editor={
@@ -1300,6 +1333,7 @@ private fun CortexCommandBar(
     AksaraGlassSurface(Modifier.fillMaxWidth().height(48.dp),radius=24.dp,blur=1.dp,
         role=LiquidGlassRole.Floating,border=edge) {
         Row(Modifier.fillMaxSize().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(onEnvironment!=null)CortexEnvironmentButton(environmentLabel,onEnvironment)
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                 .semantics { contentDescription="Paste command" }.clickable(enabled=enabled,onClick=onPaste),
                 contentAlignment=Alignment.Center) {
@@ -1329,6 +1363,11 @@ private fun CortexCommandBar(
                         }
                     }
                 })
+            if(onTask!=null)Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
+                .semantics { contentDescription="Run as task" }.aksaraBouncyClick(enabled=taskEnabled,onClick=onTask),
+                contentAlignment=Alignment.Center) {
+                AksaraIcon("code",Modifier.size(21.dp),if(taskEnabled)uiIconAccent() else muted.copy(alpha=.45f))
+            }
             Box(Modifier.size(40.dp)
                 .semantics { contentDescription=if(canInterrupt) "Enter; long press to interrupt session" else "Enter" }
                 .aksaraMotionCombinedClick(enabled=enabled || canInterrupt,onClickLabel="Enter",
@@ -1387,7 +1426,7 @@ private fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=false
         "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
         "SSH","Execution Environment" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
-        "Cortex HUB" -> androidx.compose.ui.unit.Dp.Unspecified
+        "Cortex HUB" -> 310.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Privacy" -> 530.dp
         "Storage" -> 515.dp

@@ -25,11 +25,11 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
 });
 
-test('Cortex presents Tasks and Terminal views from the Hub, with no header selector or tab semantics',()=>{
+test('Cortex presents one Terminal workspace with no header selector or tab semantics',()=>{
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.doesNotMatch(s,/CortexEngineSelector|CortexEngineLogo/);
- assert.match(s,/AksaraSettingsRow\("Terminal","terminal"/);
+ assert.match(s,/contentDescription="Run as task"/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)|Role\.Tab/);
 });
 test('Cortex header carries no resource indicators; System Monitor keeps the full telemetry',()=>{
@@ -277,11 +277,10 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 });
 
 
-test('Hub rows replace the three tabs while preserving Ubuntu terminal identity',()=>{
+test('One Terminal workspace replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/vm\.selectAutomaticEngineering\(\);dialog=""/);
- assert.match(s,/AksaraSettingsRow\("Terminal","terminal"/);
+ assert.match(s,/contentDescription="Execution Environment: "\+label/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
 test('Hub rows use local Humanistic artwork, neutral material and Customize text colour',()=>{
