@@ -8,7 +8,7 @@ class ChatGptPlanRoutingTest {
     private fun row(id:String,role:String,text:String)=Message(id,role,text)
     @Test fun privateResearchAndCommandsKeepExistingRoute(){
         assertTrue(ChatGptPlanRouting.eligible("Write a short poem about rain"))
-        for(q in listOf("/local hi","/agent native: check","my password","https://example.com","cari web berita terkini","CAMERA_VISION_SEARCH: identify")){
+        for(q in listOf("/local hi","/agent native: check","my password","https://example.com","CAMERA_VISION_SEARCH: identify")){
             assertFalse(q,ChatGptPlanRouting.eligible(q))
         }
     }

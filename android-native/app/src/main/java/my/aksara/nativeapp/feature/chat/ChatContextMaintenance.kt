@@ -286,10 +286,7 @@ internal class ChatContextMaintenance(
         val finished = ChatEvent.Done(reply, "aksara_local", emptyList(), model = assistant.model ?: "aksara_local")
         val prepared = withContext(Dispatchers.Default) {
             val audit = AksaraReflection.audit(question, finished)
-            var candidate = AksaraReflection.record(contextAtStart, audit)
-            val experience = (mutable.value.archive.takeLast(100) + previous).distinctBy { it.id }
-                .filter { it.id != user.id && it.id != assistant.id }
-            candidate = NativeEvolution.cultivate(candidate, question, experience, finished)
+            val candidate = AksaraReflection.record(contextAtStart, audit)
         
             audit to candidate
         }
@@ -323,9 +320,7 @@ internal class ChatContextMaintenance(
         val archiveAtStart=mutable.value.archive
         val prepared=withContext(Dispatchers.Default) {
             val audit=AksaraReflection.audit(question,finished)
-            var candidate=AksaraReflection.record(contextAtStart,audit)
-            val experience=(archiveAtStart.takeLast(100)+previous).distinctBy{it.id}.filter{it.id!=user.id&&it.id!=assistant.id}
-            candidate=NativeEvolution.cultivate(candidate,question,experience,finished)
+            val candidate=AksaraReflection.record(contextAtStart,audit)
         
             audit to candidate
         }

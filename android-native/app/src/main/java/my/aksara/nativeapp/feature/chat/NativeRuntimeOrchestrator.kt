@@ -87,14 +87,14 @@ internal object AksaraMonotonicClock {
 
 internal object NativeRuntimePlanner {
     data class Plan(val requests:List<NativeToolRouter.Request>,val readiness:Boolean=false,val sequential:Boolean=false)
-    private fun norm(q:String)=my.aksara.nativeapp.core.network.NativeCognitivePlan.normalizeIntent(q).lowercase(Locale.ROOT).trimEnd('?','!','.')
+    private fun norm(q:String)=q.trim().lowercase(Locale.ROOT).trimEnd('?','!','.')
     private val blocked=Regex("\\b(padam|hapus|ubah|overwrite|install|pasang|jalankan skrip|sudo|root|hack|serang|puisi|caption|cerita|terjemah)\\b")
     private val follow=Regex("^(?:semak(?:kan)?|check|cek|refresh|segar semula|ulang semakan|cuba lagi)(?: (?:lagi|semula|sekali lagi|balik|yang tadi|tu|itu))?$")
     // Check explicit refusal before image, package, compound or heuristic matching.
     // Do not treat "mampu tak nak compile" or "jangan terlalu ringkas" as denial.
     private val deniedExecution=Regex("""\b(?:jangan|tak nak|tak mahu|tidak mahu|do not|don't|never|tanpa|without)\s+(?:(?:kau|anda|tolong|please|buat|perlu)\s+)*(?:semak|semakkan|periksa|check|inspect|lihat|tunjukkan|senarai(?:kan)?|list|uji|test|jalankan|execute|jana|hasilkan|generate|lukis(?:kan)?|draw|akses|access|cari|search)\b""",RegexOption.IGNORE_CASE)
     fun plan(question:String,previous:List<Message> = emptyList()):Plan?{
-        if(deniedExecution.containsMatchIn(my.aksara.nativeapp.core.network.NativeCognitivePlan.normalizeIntent(question)))return null
+        if(deniedExecution.containsMatchIn(question.trim()))return null
         StudioIntent.prompt(question)?.let{return Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,it)))}
         if(StudioIntent.explicitRepeat(question)){
             val last=previous.lastOrNull()

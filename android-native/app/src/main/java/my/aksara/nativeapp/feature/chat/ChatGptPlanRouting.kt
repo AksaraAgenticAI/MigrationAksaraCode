@@ -31,8 +31,10 @@ internal object ChatGptPlanRouting {
         if(!capability(model,"web_search",advertised,listed)||question.length !in 4..1200||question.trimStart().startsWith("/")||
             NativeSemanticRetrieval.isPrivate(question)||McpChatTools.explicitRequest(question)||
             NativeEpisodicMemory.request(question)!=null)return false
+        // Capability-aware: a model that advertises web search is offered the tool on ordinary public text
+        // and decides for itself whether to use it. No phrase list gates the capability.
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-        return !plan.optBoolean("private")&&plan.optBoolean("search")&&!plan.optBoolean("url")
+        return !plan.optBoolean("private")&&!plan.optBoolean("url")
     }
     fun publicNative(question:String,model:String,advertised:Map<String,Boolean> = emptyMap(),listed:Boolean=false):NativeRuntimePlanner.Plan? {
         if(!capability(model,"function_calling",advertised,listed)||question.length !in 4..500||question.trimStart().startsWith("/")||NativeSemanticRetrieval.isPrivate(question))return null

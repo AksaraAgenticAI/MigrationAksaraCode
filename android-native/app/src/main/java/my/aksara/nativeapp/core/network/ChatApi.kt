@@ -162,7 +162,8 @@ internal fun publicEvidenceEligible(question:String):Boolean{
 
 // Validate the complete original topic before any angle prompt can truncate it.
 internal fun publicResearchTopicEligible(topic:String):Boolean =
-    topic.isNotBlank()&&topic.length<=1800&&publicEvidenceEligible("Cari web tentang "+topic)
+    topic.isNotBlank()&&topic.length<=1800&&
+        !NativeRequestPolicy.prepare(JSONObject().put("question",topic)).getJSONObject("nativePlan").optBoolean("private")
 
 internal fun publicEvidencePayload(question:String):JSONObject {
     require(publicEvidenceEligible(question)){"Public evidence requires a non-private standalone query."}
