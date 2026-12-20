@@ -10,7 +10,9 @@ import org.json.JSONObject
 internal object NativeActionSchema {
     val all=setOf("chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list",
         "provider.health","deep_research","today.crypto","today.github","web.read","web.crawl","web.search","live.weather","live.prayer",
-        "media.generate","task.run")
+        "media.generate","task.run","connector.use")
+    /** Registration id grammar of the MCP registry; the id must also be one issued to this turn. */
+    val connectorId=Regex("[A-Za-z0-9_-]{1,64}")
     val mediaKinds=listOf("image","edit","video","animate","speech","music","transcribe")
     /** `/agent` modes a model may propose: ones the grammar runs without an explicit `run` confirmation. */
     val taskModes=listOf("auto","pdf","docx","report","code","text","video","image","csv","json","html","xlsx","pptx","project")
@@ -26,6 +28,7 @@ internal object NativeActionSchema {
             "studio.generate","deep_research"->text(prompt,850,true)
             "media.generate"->text(prompt,2000,true)
             "task.run"->text(prompt,4000,true)
+            "connector.use"->text(prompt,2000,true)
             "web.search"->text(prompt,800,false)&&!prompt.contains("://")
             "live.weather","live.prayer"->text(prompt,55,false)&&!prompt.contains("://")&&'\n' !in prompt
             "today.crypto"->prompt.isEmpty()||prompt.split(',').map{it.trim()}.let{it.isNotEmpty()&&it.all{s->s in cryptoSymbols}}
@@ -55,6 +58,7 @@ internal object NativeActionSchema {
             "live.weather","live.prayer"->setOf("when","prayer")
             "media.generate"->setOf("kind","size","quality","aspect","seconds","resolution","voice","reference")
             "task.run"->setOf("mode")
+            "connector.use"->setOf("connector")
             else->emptySet()
         }
         if(!allowed.containsAll(extra))return null
@@ -82,6 +86,11 @@ internal object NativeActionSchema {
                 }
             }
             "task.run"->out.put("mode",choice(json,"mode",taskModes,true)?:return null)
+            "connector.use"->{
+                val id=json.opt("connector") as? String?:return null
+                if(!id.matches(connectorId))return null
+                out.put("connector",id)
+            }
         }
         return out
     }
@@ -93,6 +102,7 @@ internal object NativeActionSchema {
         "live.prayer"->"live.prayer (JAKIM prayer times; prompt: place or empty for the authorized device location; when: today|tomorrow; prayer: subuh|zohor|asar|maghrib|isyak or empty)"
         "media.generate"->"media.generate (with the owner's personal media provider; kind: "+mediaKinds.joinToString("|")+"; prompt: complete faithful generation prompt that carries forward the details of any earlier generated asset the user refers to, changing only what they asked; edit, animate and transcribe use the attached file; optional size (WxH), quality (low|medium|high|xhigh|max), aspect (W:H), seconds, resolution, voice only when the user stated them)"
         "task.run"->"task.run (autonomous multi-step task or file artifact; mode: "+taskModes.joinToString("|")+"; prompt: the user's complete objective)"
+        "connector.use"->"connector.use (use one of the owner's registered MCP connectors; connector: its id; prompt: the operation the user wants on that service; reads and writes still need the owner's approval)"
         "today.crypto"->"today.crypto (live crypto price; prompt: comma list of "+cryptoSymbols.joinToString(",")+" or empty for all)"
         "today.github"->"today.github (latest Aksara development commits; prompt: empty, or gateway)"
         "linux.inventory"->"linux.inventory (installed Linux tools; prompt: empty, all, one package ("+linuxPackages.joinToString(",")+"), or agents:opencode|agents:hermes|agents:all)"
@@ -108,12 +118,12 @@ internal object NativeActionSchema {
     /** Provider function name for an action (dots are not valid in function names on every provider). */
     fun functionName(action:String)="aksara_"+action.replace('.','_')
     fun actionForFunction(name:String,offered:Collection<String>)=offered.firstOrNull{functionName(it)==name}
-    private val promptRequired=setOf("studio.generate","deep_research","media.generate","task.run")
+    private val promptRequired=setOf("studio.generate","deep_research","media.generate","task.run","connector.use")
     private val promptless=setOf("system.monitor","system.registry","studio.history","explorer.list")
     private fun str(description:String)=JSONObject().put("type","string").put("description",description)
     private fun enum(values:Collection<String>,description:String)=str(description).put("enum",org.json.JSONArray(values.toList()))
     /** JSON schema of one action's arguments; the same grammar [validPrompt] and [args] enforce afterwards. */
-    fun functionSchema(action:String,assets:List<Pair<String,String>> = emptyList()):JSONObject {
+    fun functionSchema(action:String,assets:List<Pair<String,String>> = emptyList(),connectors:List<Pair<String,String>> = emptyList()):JSONObject {
         require(action in all&&action!="chat")
         val properties=JSONObject()
         val required=org.json.JSONArray()
@@ -139,6 +149,8 @@ internal object NativeActionSchema {
                     "Existing asset to edit, animate or transcribe: "+assets.joinToString{(r,k)->"$r=$k"}+" (a1 is the newest generated). Omit for new media."))
             }
             "task.run"->{properties.put("mode",enum(taskModes,"Deliverable kind; auto when unsure"));required.put("mode")}
+            "connector.use"->{properties.put("connector",enum(connectors.map{it.first},
+                "Registered connector: "+connectors.joinToString{(id,name)->"$id=$name"}));required.put("connector")}
         }
         return JSONObject().put("type","object").put("properties",properties).put("required",required).put("additionalProperties",false)
     }
@@ -159,7 +171,7 @@ internal object NativeActionSchema {
  * proposal carrying this turn's nonce becomes an action. Text inside a Markdown code fence is the user's
  * content (for example a discussion of this syntax) and is left untouched.
  */
-internal class NativeActionFrame(private val actions:Collection<String>,nonce:String=java.util.UUID.randomUUID().toString().replace("-",""),private val assets:List<Pair<String,String>> = emptyList()) {
+internal class NativeActionFrame(private val actions:Collection<String>,nonce:String=java.util.UUID.randomUUID().toString().replace("-",""),private val assets:List<Pair<String,String>> = emptyList(),private val connectors:List<Pair<String,String>> = emptyList()) {
     init{require(nonce.matches(Regex("[0-9a-f]{32}")))}
     private val nonce=nonce
     private val marker=PREFIX+nonce+"]]"
@@ -174,7 +186,8 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
         ". Answer ordinary requests normally. Only when the user's current request genuinely needs one of these actions, reply with nothing except "+marker+
         " immediately followed by one JSON object {\"action\":...,\"prompt\":...} plus only that action's listed fields. Understand any language, informal wording and follow-ups from context. "+
         "A proposal is validated and may need the owner's approval; never claim it ran. If uncertain, answer or ask."+
-        (if(assets.isEmpty()||"media.generate" !in actions)"" else " media.generate may add reference: one of "+assets.joinToString{(r,k)->"$r ($k)"}+" (a1 is the newest generated) to edit, animate or transcribe that existing asset.")
+        (if(assets.isEmpty()||"media.generate" !in actions)"" else " media.generate may add reference: one of "+assets.joinToString{(r,k)->"$r ($k)"}+" (a1 is the newest generated) to edit, animate or transcribe that existing asset.")+
+        (if(connectors.isEmpty()||"connector.use" !in actions)"" else " connector.use requires connector: one of "+connectors.joinToString{(id,name)->"$id ($name)"}+".")
 
     /** Returns the text that may be shown now. */
     fun delta(text:String):String {

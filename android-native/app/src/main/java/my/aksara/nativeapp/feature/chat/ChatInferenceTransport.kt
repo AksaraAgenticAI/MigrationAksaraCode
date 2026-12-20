@@ -174,7 +174,7 @@ internal class ChatInferenceTransport(
                     "Not executed: this action is not available, not valid or not authorized for this turn.",true)
                 else{
                     results+=result
-                    if(d!!.action in setOf("media.generate","task.run"))continuable=false
+                    if(d!!.action in setOf("media.generate","task.run","connector.use"))continuable=false
                     NativeActionTurn.Observation(call.id,call.name,result.reply.take(8000),result.researchStatus=="native_unavailable")
                 }
                 observations+=observation

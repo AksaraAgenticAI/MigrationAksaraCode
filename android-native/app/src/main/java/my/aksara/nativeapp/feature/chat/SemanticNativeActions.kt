@@ -13,7 +13,7 @@ internal object SemanticNativeActions {
         "explorer.list","provider.health","deep_research","today.crypto","today.github","live.weather","live.prayer")
 
     /** What this turn's route can actually execute. Capability IDs only; never arguments or context. */
-    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false,val web:Boolean=true)
+    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false,val web:Boolean=true,val connectors:Boolean=false)
     /** Actions that fetch from the public web; the owner's Web Search switch is authoritative for all of them. */
     val webActions=setOf("deep_research","web.search","web.read","web.crawl")
     /** Execution-boundary check, independent of what was offered or proposed. */
@@ -28,6 +28,8 @@ internal object SemanticNativeActions {
             if(offer.tasks)add("task.run")
             // Media runs on the owner's personal media provider whichever route reasoned; approval still applies.
             if(offer.personalMedia)add("media.generate")
+            // Registered MCP connectors run through the owner's pinned personal route and its approval cards.
+            if(offer.personal&&offer.connectors)add("connector.use")
             // Adaptive searches inside the gateway; a personal route needs the saved public-research grant.
             if(offer.web&&offer.personal&&offer.publicSearch)add("web.search")
         }

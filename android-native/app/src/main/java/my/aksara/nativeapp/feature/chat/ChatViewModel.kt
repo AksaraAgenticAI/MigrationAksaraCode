@@ -793,7 +793,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val registeredMcp=if(!explicitMcp&&!localOnly&&!nativeDeterministic&&!publicOnly)
                     McpChatTools.registeredIntent(getApplication<Application>(),routeQuestion) else McpChatTools.RegistrationIntent.NONE
                 val namedMcp=registeredMcp==McpChatTools.RegistrationIntent.NAMED
-                val suggestedMcp=registeredMcp==McpChatTools.RegistrationIntent.SUGGESTED
+                // On a personal route the reasoning model selects a connector structurally (connector.use), so the
+                // wording-based suggestion stays only as the Adaptive compatibility path.
+                val suggestedMcp=registeredMcp==McpChatTools.RegistrationIntent.SUGGESTED&&withContext(Dispatchers.IO){
+                    runCatching{PersonalProviderVault(getApplication<Application>()).route(mcpQuestion)==null}.getOrDefault(true)}
                 val eligibleMcp=(effective==null&&documentText.isBlank()||mcpAttachment!=null)&&
                     (!hasPlugin||!saraTurn&&(explicitMcp||namedMcp))
                 if(explicitMcp||namedMcp||suggestedMcp&&eligibleMcp){
@@ -1659,9 +1662,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     GeneratedAssetRefs.issue(ids){id->GeneratedAssetRefs.kindOf(getApplication<Application>(),id)}
                 }
                 val attachmentKind=if(referenceMedia)"image" else if(referenceAudio)"audio" else null
+                // Short summaries of selectable MCP registrations (ids and names only); the reasoning model selects one
+                // structurally instead of the message wording being matched against connector names.
+                val connectorCatalogue=if(personalRoute==null||publicOnly||localOnly||hasPlugin||saraTurn||!nativeEligible)emptyList()
+                    else withContext(Dispatchers.IO){my.aksara.nativeapp.core.concurrency.runCatchingCancellable{
+                        McpChatTools.typedCatalogue(my.aksara.nativeapp.core.mcp.McpIntegrationService.get(getApplication<Application>()).registrations())}.getOrNull().orEmpty()}
                 val actionOffer=SemanticNativeActions.Offer(personal=personalRoute!=null,personalMedia=personalMediaOffer,
                     publicSearch=webSearchEnabled&&personalSession?.publicResearchAllowed==true,
-                    attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio),web=webSearchEnabled)
+                    attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio),web=webSearchEnabled,connectors=connectorCatalogue.isNotEmpty())
                 // Typed proposals that are not one native tool request. Each keeps its own consent path:
                 // paid media and agent tasks ask the owner; search needs the saved public-research grant.
                 suspend fun typedAction(d:NativeActionDirective):ChatEvent.Done?{
@@ -1709,6 +1717,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 else this@ChatViewModel.api.withPersonal(PersonalInferenceSession(app,route.first,route.second))
                             outcome(runAutonomous(command,command,mediaApi,attachment=input))
                         }
+                        "connector.use"->{
+                            // The proposal selects a connector; it never authorizes. The owner's original words stay the
+                            // request for privacy admission, and every connector action keeps its approval card.
+                            val connector=d.args.optString("connector")
+                            if(connectorCatalogue.none{it.first==connector})
+                                return local("Connector yang dicadangkan tidak didaftarkan untuk giliran ini. Tiada tindakan connector dihantar.")
+                            mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus="mcp_private_request")else it})}
+                            withContext(NonCancellable){persistArchive()}
+                            McpChatTools.run(app,api,mcpQuestion,
+                                checkpointWrite={receipt->checkpointConnectorWrite(requestId,assistant.id,receipt)},
+                                approve={proposal->if(activeRequestId==requestId)awaitMcpApproval(proposal) else false},
+                                onToolIdentity={id,server,tool->
+                                    if(activeRequestId==requestId)mutable.update{it.copy(executionToolNames=it.executionToolNames+(id to (server to tool)))}},
+                                progress={tool,status->
+                                    if(activeRequestId==requestId)mutable.update{it.copy(responsePhase="native_tool",executionTools=it.executionTools+(tool to status))}},
+                                targetIds=listOf(connector))
+                                ?:local("Connector tidak menghasilkan keputusan. Tiada tindakan connector dihantar.")
+                        }
                         "web.search"->{
                             val query=d.prompt
                             if(!webSearchEnabled)local("Web Search dimatikan dalam tetapan. Tiada carian dibuat.")
@@ -1747,6 +1773,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 payload.put("webSearchEnabled",webSearchEnabled)
                 if(payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).any{a.optString(it)=="media.generate"}}==true)
                     payload.put("actionAssets",GeneratedAssetRefs.describe(assetRefs,attachmentKind))
+                if(connectorCatalogue.isNotEmpty())payload.put("actionConnectors",org.json.JSONArray().also{a->
+                    connectorCatalogue.forEach{(id,name)->a.put(JSONObject().put("id",id).put("name",name))}})
                 payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(pendingOwnerSynthesis!=null&&!localOnly&&
                     !isolatedContext&&!publicOnly&&effective==null&&!hasPlugin&&episode==null&&functionExpression==null&&

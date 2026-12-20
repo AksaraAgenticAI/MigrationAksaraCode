@@ -74,11 +74,11 @@ internal object PersonalToolSelection {
     fun actionsEligible(profile:PersonalProviderVault.Profile)=profile.provider in transports&&profile.toolCalling
 
     /** One real function per offered action with its own schema; the model decides whether to call any. */
-    internal fun applyActions(body:JSONObject,provider:String,actions:Collection<String>,assets:List<Pair<String,String>> = emptyList()){
+    internal fun applyActions(body:JSONObject,provider:String,actions:Collection<String>,assets:List<Pair<String,String>> = emptyList(),connectors:List<Pair<String,String>> = emptyList()){
         require(provider in transports&&actions.isNotEmpty())
         val fns=actions.map{a->JSONObject().put("name",NativeActionSchema.functionName(a))
             .put("description",NativeActionSchema.describe(listOf(a))+". Proposes the action; Aksara validates, may ask the owner, and returns the result.")
-            .let{fn->fn to NativeActionSchema.functionSchema(a,if(a=="media.generate")assets else emptyList())}}
+            .let{fn->fn to NativeActionSchema.functionSchema(a,if(a=="media.generate")assets else emptyList(),connectors)}}
         when(provider){
             "anthropic"->body.put("tools",JSONArray().also{a->fns.forEach{(fn,schema)->a.put(fn.put("input_schema",schema))}})
                 .put("tool_choice",JSONObject().put("type","auto"))
