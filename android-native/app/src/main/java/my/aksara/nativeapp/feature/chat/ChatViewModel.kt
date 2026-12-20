@@ -848,8 +848,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Saved notes normally reach the selected model, which understands recall in any wording. The local
                 // renderer remains only where notes may not leave the device (local-only route, or Adaptive context off
-                // with no personal route), so recall never silently disappears behind a privacy setting.
-                val notesStayLocal=localOnly||!AdaptivePoolConsent.allowed(getApplication<Application>())&&
+                // with no personal route), so recall never silently disappears behind a privacy setting, and where no
+                // validated network exists, so saved facts stay answerable offline instead of failing at the provider.
+                val offline=getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)?.let{cm->
+                    cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true}?:true
+                val notesStayLocal=localOnly||offline||!AdaptivePoolConsent.allowed(getApplication<Application>())&&
                     withContext(Dispatchers.IO){runCatching{PersonalProviderVault(getApplication<Application>()).route(routeQuestion)==null}.getOrDefault(true)}
                 val profileRecall=if(notesStayLocal&&!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
                     AksaraMemoryProfile.recall(if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
