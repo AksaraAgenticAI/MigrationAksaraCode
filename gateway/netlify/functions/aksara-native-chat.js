@@ -1044,6 +1044,10 @@ async function handler(event){
     capabilityControl.close();
     if(attemptedThisProvider){
      unifiedIntentMs+=Date.now()-unifiedStarted;
+     // A validated typed-action handoff is a successful provider response. Without this, providers that mostly
+     // answer with actions would never earn ranking evidence (text answers are observed on the main path).
+     if(intentDecision&&!unifiedAnswer&&!control.signal.aborted&&r.purpose==="chat")
+      Runtime.observe(provider,true,Date.now()-unifiedStarted,200,Date.now(),0,{effort:r.effort,task:r.task,model:intentDecision.model});
      if(!unifiedAnswer&&!intentDecision&&!control.signal.aborted){
       if(unifiedUnavailable.size>=128)unifiedUnavailable.delete(unifiedUnavailable.keys().next().value);
       unifiedUnavailable.set(routeKey,Date.now()+60000);
