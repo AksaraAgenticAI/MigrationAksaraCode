@@ -55,3 +55,18 @@ pair and the latest eligible pair that is not already in the active messages, ta
 matched, no extra provider request is made, and they respect the retrieval budget and turn limit.
 Anchors are excluded from the recalled-id set. Turns removed by the owner, and turns whose id is the
 source of a forgotten fact stamp, are never anchored, so deletion integrity is preserved.
+
+## Intent architecture (PR #258)
+
+Aksara decides intent semantically, not by wording. Retained non-semantic inputs are limited to protocol
+and safety facts:
+
+- explicit commands (`/agent`, `/umum`, `ingat sesi lama:`, `rujuk sesi lama:`, `jana imej:`) and exact device aliases;
+- privacy and consent filters, the `webDenied` veto and SSRF-checked URL extraction;
+- schema validation of every provider proposal (typed action, bounded arguments, owner switches).
+
+Natural-language actions (search, page read, crawl, weather, prayer times, Studio, device status, deep research)
+reach the app only as a provider's structured proposal. Location is never attached from message wording.
+Retained, not yet redesigned: MCP connector routing (`McpChatTools`), personal-provider media grammar
+(`PersonalMediaWire`), saved-fact recall (`AksaraMemoryProfile`) and `/agent` task classification
+(`AutonomousWorkspace`), each reached only after an explicit command or consent boundary.

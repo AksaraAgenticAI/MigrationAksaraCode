@@ -113,8 +113,7 @@ internal object AksaraIntelligenceV8 {
     suspend fun selfKnowledge(app:android.app.Application,question:String,raw:String,state:ChatState):String? {
         suspend fun single(q:String):String? =
             inventory(app,q,raw,state)
-                ?: (NativeIdentity.answer(q)
-                    ?: my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(q))
+                ?: NativeIdentity.answer(q)
                 ?: answer(q,raw)
         if(!question.contains('\n'))return single(question)
         val questions=batchQuestions(question)?:return null

@@ -156,8 +156,8 @@ private val sharedChatClient = my.aksara.nativeapp.core.network.SharedHttp.build
 
 internal fun publicEvidenceEligible(question:String):Boolean{
     if(question.isBlank()||question.length>4000)return false
-    val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-    return !plan.optBoolean("private")&&(plan.optBoolean("search")||plan.optBoolean("url"))
+    // The explicit /umum command is the owner's request; this only enforces the privacy boundary.
+    return !NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan").optBoolean("private")
 }
 
 // Validate the complete original topic before any angle prompt can truncate it.
@@ -168,7 +168,7 @@ internal fun publicResearchTopicEligible(topic:String):Boolean =
 internal fun publicEvidencePayload(question:String):JSONObject {
     require(publicEvidenceEligible(question)){"Public evidence requires a non-private standalone query."}
     return JSONObject().put("question",question).put("thoughtMode","gelap")
-        .put("contextFallback",false).put("mediaFallback",false)
+        .put("contextFallback",false).put("mediaFallback",false).put("publicEvidence",true)
 }
 
 internal data class TaskInferenceRoute(val provider:String,val model:String){

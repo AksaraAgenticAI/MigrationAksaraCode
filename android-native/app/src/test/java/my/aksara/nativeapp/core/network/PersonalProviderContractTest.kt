@@ -543,19 +543,19 @@ class PersonalProviderContractTest {
 
     @Test fun publicResearchConsentAndPrivacyGate(){
         assertFalse(PersonalProviderVault.Access("BYOK","openai").publicResearch)
-        assertTrue(publicEvidenceEligible("cari sumber awam: sejarah fizik"))
-        assertFalse(publicEvidenceEligible("cari sumber awam: kata laluan private"))
-        assertFalse(publicEvidenceEligible("cari sumber awam: alice@example.com"))
-        assertFalse(publicEvidenceEligible("Tulis puisi tentang hujan"))
+        // /umum is the owner's explicit request; eligibility is only the privacy boundary.
+        assertTrue(publicEvidenceEligible("sejarah fizik"))
+        assertFalse(publicEvidenceEligible("kata laluan private"))
+        assertFalse(publicEvidenceEligible("alice@example.com"))
         assertTrue(publicResearchTopicEligible("GitHub API and Kotlin"))
         assertFalse(publicResearchTopicEligible("a".repeat(1800)+" kata laluan private"))
         assertFalse(publicResearchTopicEligible("kata laluan private"))
         assertFalse(publicResearchTopicEligible(""))
-        val isolated=publicEvidencePayload("cari sumber awam: sejarah fizik")
-        assertEquals(setOf("question","thoughtMode","contextFallback","mediaFallback"),isolated.keys().asSequence().toSet())
+        val isolated=publicEvidencePayload("sejarah fizik")
+        assertEquals(setOf("question","thoughtMode","contextFallback","mediaFallback","publicEvidence"),isolated.keys().asSequence().toSet())
         assertFalse(isolated.getBoolean("contextFallback"))
         assertFalse(isolated.getBoolean("mediaFallback"))
-        assertThrows(IllegalArgumentException::class.java){publicEvidencePayload("cari sumber awam: alice@example.com")}
+        assertThrows(IllegalArgumentException::class.java){publicEvidencePayload("alice@example.com")}
 
     }
     @Test fun premiumMediaExplicitParametersAndFixedOrigins(){

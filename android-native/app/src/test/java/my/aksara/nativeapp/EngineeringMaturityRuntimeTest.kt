@@ -15,11 +15,11 @@ class EngineeringMaturityRuntimeTest {
         assertNull(ChatFailurePolicy.retrySeconds("not a date"))
         assertTrue(ChatFailurePolicy.recovery(429).contains("had kadar"))
     }
-    @Test fun planningReadsNoWordingOnlyProtocolFacts() {
-        assertTrue(NativeCognitivePlan.requestsUrlRead("https://example.org/page"))
-        assertFalse(NativeCognitivePlan.requestsUrlRead("tolong baca https://example.org/page"))
-        assertEquals("sejarah",NativeCognitivePlan.explicitPublicQuery("cari sumber awam: sejarah"))
-        assertNull(NativeCognitivePlan.explicitPublicQuery("cari sumber awam: https://example.org"))
+    @Test fun planningReadsNoWording() {
+        // Search, URL reads and tools are never decided from phrases: the plan carries owner mode and size only.
+        val plan=NativeCognitivePlan.plan("cari sumber awam: sejarah https://example.org/page","low")
+        assertEquals("direct",plan.reasoning)
+        assertEquals(1600,plan.budget)
     }
     @Test fun constrainedInferenceDoesNotLeakPermitOnCancellation()=runBlocking {
         NativeInferenceScheduler.configure{1}

@@ -53,7 +53,8 @@ internal object NativeToolRouter {
         if(q in setOf("senarai semua pakej linux","senarai semua pakej alpine","senarai semua pakej kali"))return Request(Tool.LINUX,"all:1")
         Regex("^(?:senarai )?pakej (?:linux|kali|alpine) (?:halaman|page) ([1-9][0-9]?)$").matchEntire(q)?.let{return Request(Tool.LINUX,"all:"+it.groupValues[1])}
         if(q in setOf("status studio","sejarah studio","senarai imej studio","imej terakhir studio"))return Request(Tool.STUDIO)
-        StudioIntent.prompt(text)?.let{return Request(Tool.STUDIO_GENERATE,it)}
+        // Explicit command grammar only; natural-language image requests arrive as a structured provider proposal.
+        Regex("^jana imej:\\s*(.{1,500})$",RegexOption.IGNORE_CASE).matchEntire(text.trim())?.let{return Request(Tool.STUDIO_GENERATE,it.groupValues[1].trim())}
         if(q.startsWith("uji binari ")){
             val name=q.removePrefix("uji binari ")
             if(NativeLinuxProbe.supported(name))return Request(Tool.LINUX_PROBE,name)
@@ -348,7 +349,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
     }
     private suspend fun generateStudio(r:NativeToolRouter.Request):ChatEvent.Done{
         if(!NativeResourceGovernor.allowExtraWork(context))return unavailable(r,"sumber peranti tidak mengizinkan penjanaan Studio")
-        val prompt=my.aksara.nativeapp.feature.studio.StudioRules.prompt(StudioIntent.visualPrompt(r.argument))
+        val prompt=my.aksara.nativeapp.feature.studio.StudioRules.prompt(r.argument)
         val result=my.aksara.nativeapp.feature.studio.StudioGateway.generate(prompt,"schnell","none","balanced","1:1")
         try{
             val row=my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).save(result.bitmap,"CLOUD",result.model,prompt,result.elapsed,null,"1:1","balanced","none")

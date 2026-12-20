@@ -14,30 +14,9 @@ function curate(sources){
  }
  return safe;
 }
-// Only carry a public URL from recent user messages when the user asks to visit it.
-function isWikipediaRequest(question){return /\b(?:wikipedia|ensiklopedia)\b/i.test(String(question||""));}
-function followUpUrl(question,history){
- const q=String(question||"").trim();
- if(q.length<3||q.length>180||PublicUrl.extractUrl(q)||
-   /\b(?:jangan|tak\s+(?:nak|perlu)|tidak\s+(?:mahu|perlu)|don't|never)\b/i.test(q))return null;
- const wantsWeb=/(?:\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\b.{0,55}\b(?:web|website|laman|link|pautan|url)\b|\b(?:web|website|laman|link|pautan|url)\b.{0,35}\b(?:tadi|itu|tu|tersebut)\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\s+(?:yang\s+)?(?:tadi|tu|itu)\b)/i.test(q);
- if(!wantsWeb||!Array.isArray(history))return null;
- for(const turn of history.slice(-18).reverse()){
-  if(turn?.role!=="user"||typeof turn.content!=="string")continue;
-  const url=PublicUrl.extractUrl(turn.content);
-  if(url)return url;
- }
- return null;
-}
 async function research(question,intent,{enabled=true,attachment=false,account=false,privateContext=false,signal}={}){
  if(!enabled)return {sources:[],status:"disabled"};
  if(intent?.sensitive||attachment||account||privateContext)return {sources:[],status:"not-eligible"};
- // Explicit encyclopedia requests must not be diverted to generic snippet search.
- if(!intent?.hasLink&&isWikipediaRequest(question)){
-  const refs=await publicReferences(question,intent,attachment,account);
-  const sources=curate(refs);
-  return {sources,status:sources.length?"encyclopedia":"unverified"};
- }
  if(intent?.hasLink||intent?.search)return {sources:[],status:"provider_research_required"};
  const refs=await publicReferences(question,intent,attachment,account);
  const sources=curate(refs);
@@ -49,4 +28,4 @@ function guidance(out){
  if(out?.status==="encyclopedia")return "Rujukan ensiklopedia bukan laporan berita langsung. Petik URL hanya jika sumber menyokong dakwaan.";
  return "Tiada sumber luaran yang disahkan. Jangan mereka URL atau fakta semasa; nyatakan batas semakan live.";
 }
-module.exports={curate,followUpUrl,isWikipediaRequest,research,guidance};
+module.exports={curate,research,guidance};

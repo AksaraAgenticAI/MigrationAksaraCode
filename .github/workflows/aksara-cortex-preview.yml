@@ -19,7 +19,7 @@ jobs:
   workstation:
     # Avoid spending a full ARM64 workstation build on manual dispatches
     # from branches that are not eligible for the Cortex integration job.
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/audit/master-root-integration' || startsWith(github.ref, 'refs/heads/fix/cortex-')
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/audit/master-root-integration' || startsWith(github.ref, 'refs/heads/fix/cortex-') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/gracious-hopper-e9qhqz')
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read

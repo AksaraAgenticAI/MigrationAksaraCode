@@ -1319,33 +1319,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val localCandidate=autonomousObservation ?: if(nativeEligible)
                     (if(nativeAgent)NativeRuntimePlanner.agentPlan(automaticAgent?.let{"/agent native: "+it}?:routeQuestion) else NativeRuntimePlanner.plan(LiveExecutionIntent.nativeQuestion(routeQuestion),previous)) else null
-                val localImage=localCandidate?.requests?.singleOrNull()?.takeIf{it.tool==NativeToolRouter.Tool.STUDIO_GENERATE}
-                val lastStudio=previous.lastOrNull()?.takeIf{it.role=="assistant"&&!it.incomplete&&it.studioImageId!=null&&it.toolsUsed.contains("studio.generate")}
-                val imageFollowUp=nativeEligible&&lastStudio!=null&&(
-                    StudioIntent.explicitRepeat(routeQuestion)||Regex("""\b(?:buat versi|jana versi|hasilkan versi|versi lain|another version|new variation|buat satu lagi|jana lagi|generate another)\b""",RegexOption.IGNORE_CASE).containsMatchIn(routeQuestion))
-                val priorImagePrompt=if(imageFollowUp)try{
-                    my.aksara.nativeapp.feature.studio.StudioHistoryStore(getApplication<Application>()).list().firstOrNull{it.id==lastStudio?.studioImageId}?.prompt.orEmpty()
-                }catch(e:CancellationException){throw e}catch(_:Exception){""} else ""
-                var semanticResolved=false
-                // Explicit Studio requests and clear variations use model reasoning; local matching is outage recovery.
-                val selected=if((localImage!=null||imageFollowUp&&priorImagePrompt.isNotBlank())&&!nativeAgent){
-                    mutable.update{it.copy(responsePhase="semantic_intent")}
-                    val sharing=AdaptivePoolConsent.allowed(getApplication<Application>())
-                    val decision=SemanticNativeActions.resolve(api,routeQuestion,priorImagePrompt,sharing)
-                    ensureActive()
-                    semanticResolved=decision!=null
-                    if(decision==null){
-                        if(StudioIntent.explicitRepeat(routeQuestion)&&priorImagePrompt.isNotBlank())NativeRuntimePlanner.Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,priorImagePrompt)))
-                        else localCandidate
-                    }else if(decision.action=="studio.generate")SemanticNativeActions.plan(decision,routeQuestion)
-                    else null
-                }else if(personalSession!=null&&nativeEligible&&!nativeAgent&&localCandidate==null&&SemanticNativeActions.personalCandidate(routeQuestion)!=null){
-                    mutable.update{it.copy(responsePhase="semantic_intent")}
-                    val decision=SemanticNativeActions.resolve(api,routeQuestion)
-                    ensureActive()
-                    semanticResolved=decision!=null
-                    decision?.let{SemanticNativeActions.personalPlan(it,routeQuestion)}
-                }else localCandidate
+                // The provider proposes natural-language actions through the structured intent call; only
+                // explicit command grammar and deterministic aliases are planned locally.
+                val semanticResolved=false
+                val selected=localCandidate
                 val nativeRequest=selected?.let{NativeRuntimePlanner.adapt(it,savedContext)}
                 // Keep native dispatch in its own coroutine state machine. Inlining this
                 // branch into send can exceed the JVM method bytecode limit.
@@ -1579,7 +1556,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Explicit module facts are authoritative and do not depend on stale cloud identity.
                 val localAnswer=if(!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin)withContext(Dispatchers.IO){
                     runCatching{
-                        (NativeEcosystemBridge.answer(getApplication<Application>(),routeQuestion)?:my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(routeQuestion)?:(if(saraTurn)null else NativeIdentity.answer(routeQuestion)))?:AksaraIntelligenceV8.clockAnswer(routeQuestion)?:run {
+                        (NativeEcosystemBridge.answer(getApplication<Application>(),routeQuestion)?:(if(saraTurn)null else NativeIdentity.answer(routeQuestion)))?:AksaraIntelligenceV8.clockAnswer(routeQuestion)?:run {
                             val facts=getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
                             val priorAnswer=previous.lastOrNull()
                             val priorQuestion=previous.lastOrNull{it.role=="user"}?.text.orEmpty()
@@ -1589,7 +1566,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }.getOrNull()
                 }else null
                 if(localAnswer!=null){
-                    val identityModel=if(my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(routeQuestion)!=null)"native-skill-registry-v9" else if(!saraTurn&&NativeIdentity.answer(routeQuestion)!=null)"native-identity-v2" else "project-registry-v8"
+                    val identityModel=if(!saraTurn&&NativeIdentity.answer(routeQuestion)!=null)"native-identity-v2" else "project-registry-v8"
                     mutable.update{value->value.copy(
                         messages=value.messages.map{if(it.id==assistant.id)it.copy(text=localAnswer,incomplete=false,provider="aksara_local",model=identityModel)else it},
                         lastProvider="aksara_local",lastModel=identityModel,completedRequests=value.completedRequests+1,

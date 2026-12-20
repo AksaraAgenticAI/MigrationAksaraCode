@@ -95,15 +95,6 @@ internal object NativeRuntimePlanner {
     private val deniedExecution=Regex("""\b(?:jangan|tak nak|tak mahu|tidak mahu|do not|don't|never|tanpa|without)\s+(?:(?:kau|anda|tolong|please|buat|perlu)\s+)*(?:semak|semakkan|periksa|check|inspect|lihat|tunjukkan|senarai(?:kan)?|list|uji|test|jalankan|execute|jana|hasilkan|generate|lukis(?:kan)?|draw|akses|access|cari|search)\b""",RegexOption.IGNORE_CASE)
     fun plan(question:String,previous:List<Message> = emptyList()):Plan?{
         if(deniedExecution.containsMatchIn(question.trim()))return null
-        StudioIntent.prompt(question)?.let{return Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,it)))}
-        if(StudioIntent.explicitRepeat(question)){
-            val last=previous.lastOrNull()
-            val prior=previous.getOrNull(previous.size-2)
-            if(last?.role=="assistant" && !last.incomplete && last.studioImageId!=null && last.toolsUsed.contains("studio.generate") && prior?.role=="user"){
-                StudioIntent.prompt(prior.text)?.let{return Plan(listOf(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,it)))}
-            }
-            return null
-        }
         val q=norm(question)
         // Explicit compound observations stay local and do not send one tool's output to another.
         if(q.length<=500 && !q.contains('\n') && !blocked.containsMatchIn(q)){

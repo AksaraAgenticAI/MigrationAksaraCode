@@ -124,22 +124,8 @@ internal class ChatInferencePayloadBuilder(
         mutable.update{it.copy(nativeTrace=trace)}
         if(!publicOnly&&savedContext.memoryEnabled)trace.coreSkills.forEach{id->NativeRuntimeBus.publish("skill.v9."+id,"selected",count=true)}
     
-        // Share only ~1 km rounded coordinates when Android location
-        // permission is already granted. Never request permission from chat,
-        // and never attach location to unrelated model prompts or summaries.
-        val liveDataTopic = Regex("""\b(cuaca|ramalan|weather|forecast|waktu solat|solat|isyak|isya|maghrib|subuh|zohor|asar)\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
-        val liveDataTime = Regex("""\b(esok|besok|hari ini|hari ni|malam ini|malam ni|today|tomorrow|sekarang|jam|pukul|berapa|waktu|ramalan)\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
-        val locationDenied = Regex("jangan (guna|akses) lokasi|tanpa lokasi", RegexOption.IGNORE_CASE).containsMatchIn(question)
-        if (!isolatedContext && liveDataTopic && liveDataTime && !locationDenied &&
-            effective==null && documentText.isNullOrBlank() && !hasPlugin &&
-            hasTodayLocationPermission(app)) {
-            val loc = withTimeoutOrNull(1700L) { todayLocation(app) }
-            if (loc != null && loc.latitude in 0.5..7.8 && loc.longitude in 99.0..120.0) {
-                payload.put("coarseLocation", JSONObject()
-                    .put("latitude", round(loc.latitude * 100.0) / 100.0)
-                    .put("longitude", round(loc.longitude * 100.0) / 100.0))
-            }
-        }
+        // Location is never attached from message wording. A live weather/prayer request is a structured
+        // provider proposal; without a named place the gateway asks for one instead of guessing.
         // Semantic product-knowledge selection (local E5). Empty means the gateway/personal
         // transport falls back to lexical retrieval; it never means "no knowledge allowed".
         if(knowledgeIds.isNotEmpty())payload.put("knowledgeIds",JSONArray(knowledgeIds))

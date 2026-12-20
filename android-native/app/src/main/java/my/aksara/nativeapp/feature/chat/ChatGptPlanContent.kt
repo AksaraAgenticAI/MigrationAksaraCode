@@ -417,8 +417,7 @@ internal object ChatGptTrialOwner {
             {call->
                 val q=call.input.trim()
                 if(q.length !in 3..180||NativeSemanticRetrieval.isPrivate(q)||q.any{it.isISOControl()})"Public catalogue query rejected."
-                else my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(q)?.take(10000)?.also{read=true}
-                    ?:"No matching public catalogue entry. Do not infer installed tools or execution status."
+                else my.aksara.nativeapp.core.network.NativeSkillRegistryV9.catalogueReference().take(10000).also{read=true}
             })
         model to result.copy(localTools=if(read)listOf("aksara_public.skill_reference") else emptyList())
     }

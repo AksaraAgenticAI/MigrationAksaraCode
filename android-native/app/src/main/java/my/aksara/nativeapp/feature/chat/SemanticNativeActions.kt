@@ -9,68 +9,26 @@ import org.json.JSONObject
 
 /** Model selects intent; the app retains authority over typed execution and permissions. */
 internal object SemanticNativeActions {
-    private val veto=Regex("""^\s*(?:(?:tolong|please|boleh kau)\s+)?(?:jangan|don't|do not|stop|cancel|batalkan|bukan nak|tak nak|cara|how to|tutorial|apa itu|what is|terangkan|explain|tulis prompt|buat prompt|write a prompt|write code|tulis kod|ubah imej|edit (?:the )?image|cari gambar|find (?:an? )?image)\b""",RegexOption.IGNORE_CASE)
-    private val generationDenied=Regex("""\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|anda|please|tolong)\s+)?(?:jana|generate|hasilkan|buat|create|draw|lukis|gambarkan|render)\b|\b(?:contoh|example|terangkan|explain|tutorial|panduan|cara|how to|prompt)\s+(?:untuk\s+|for\s+)?(?:jana|generate|hasilkan|buat|create|draw|lukis|gambarkan|render)\b""",RegexOption.IGNORE_CASE)
-    // Only an explicit observation/research request can enter the personal
-    // semantic preflight. The model cannot broaden this user-derived scope.
-    private val observationVerb=Regex("""^\s*(?:(?:tolong|please|boleh kau|boleh tak kau|aku nak kau|can you)\s+)?(?:semak|periksa|tunjukkan|senaraikan|lihat|check|show|list|inspect|diagnose)\b""",RegexOption.IGNORE_CASE)
-    private val noAction=Regex("""\b(?:jangan|tidak mahu|tak nak|don't|do not|never|without|tanpa|contoh|example|tutorial|panduan|how to)\b""",RegexOption.IGNORE_CASE)
-    private val cues=linkedMapOf(
-        "studio.history" to Regex("""\b(?:sejarah studio|galeri studio|studio history|studio gallery)\b""",RegexOption.IGNORE_CASE),
-        "system.monitor" to Regex("""\b(?:ram|bateri|battery|storan|storage|thermal|suhu|status peranti|system monitor)\b""",RegexOption.IGNORE_CASE),
-        "linux.inventory" to Regex("""\b(?:pakej linux|linux packages|linux inventory|tool linux|tools linux|status linux)\b""",RegexOption.IGNORE_CASE),
-        "explorer.list" to Regex("""\b(?:fail workspace|folder workspace|workspace files|workspace folders|fail linux|folder linux)\b""",RegexOption.IGNORE_CASE),
-        "provider.health" to Regex("""\b(?:status provider|provider health|diagnostik adaptive ai|adaptive ai status|sambungan provider)\b""",RegexOption.IGNORE_CASE),
-        "deep_research" to Regex("""\b(?:kajian mendalam|deep research)\b""",RegexOption.IGNORE_CASE)
-    )
-    fun personalCandidate(question:String):String? {
-        if(question.isBlank()||question.length>32_000||question.any{it.isISOControl()&&it!='\n'&&it!='\r'&&it!='\t'}||
-            question.trimStart().startsWith("/")||veto.containsMatchIn(question)||noAction.containsMatchIn(question)||
-            !observationVerb.containsMatchIn(question))return null
-        return cues.filterValues{it.containsMatchIn(question)}.keys.singleOrNull()
-    }
-    fun personalPlan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan? {
-        val candidate=personalCandidate(question)?:return null
-        if(action.action!=candidate)return null
-        // Never let a model-supplied rewrite introduce data into public research.
-        val validated=if(candidate=="deep_research")action.copy(prompt=question.trim())else action
-        return plan(validated,question)
-    }
-    private fun authorizesVisualHandoff(question:String):Boolean =
-        StudioIntent.prompt(question.replace(Regex("\\s+")," "),32_000)!=null||
-                Regex("""^\s*(?:(?:aku nak kau|saya mahu|tolong|please|can you)\s+)?(?:gambarkan|lukiskan|draw|render)\s+.+$""",RegexOption.IGNORE_CASE).matches(question)
+    /** Typed actions the application can execute. The provider proposes one; the app validates and runs it. */
+    private val typed=listOf("studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
 
-    // Advertise only already-authorized capability IDs, never arguments or context.
-    // The executor still validates the actual directive against the current turn.
-    fun allowedHandoffActions(question:String):List<String> {
-        val explicit=NativeToolRouter.explicit(question)?.tool?.id
-        val candidates=listOfNotNull(explicit,personalCandidate(question),
-            "studio.generate".takeIf{authorizesVisualHandoff(question)}).distinct()
-        return candidates.filter { id ->
-            val scopeProbe=if(id=="studio.generate"||id=="deep_research")"scope" else ""
-            authorizedHandoff(NativeActionDirective(id,scopeProbe,"",""),question)!=null
-        }
-    }
+    // Advertise only capability IDs, never arguments or context. The executor still validates the
+    // actual directive. Slash commands are never offered a proposal.
+    fun allowedHandoffActions(question:String):List<String> =
+        if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/"))emptyList()
+        else (listOfNotNull(NativeToolRouter.explicit(question)?.tool?.id)+typed).distinct()
 
-    /** A gateway handoff is a proposal, never user authorization. */
+    /** A gateway handoff is a typed proposal, validated structurally; it is never free-form execution. */
     fun authorizedHandoff(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan? {
-        if(action.action=="studio.generate"){
-            // Arbitrary text must not become image generation; explicit repeat is handled upstream.
-            if(!authorizesVisualHandoff(question))return null
-            return plan(action,question)
-        }
         val explicit=NativeToolRouter.explicit(question)
         if(explicit!=null&&explicit.tool.id==action.action){
             if(plan(action,question)==null)return null
             return NativeRuntimePlanner.Plan(listOf(explicit))
         }
-        return personalPlan(action,question)
+        return plan(action,question)
     }
     fun plan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan?{
-        if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/")||veto.containsMatchIn(question))return null
-        // A model directive cannot turn a quoted instruction, negative request
-        // or request to explain a feature into an actual generation operation.
-        if(action.action=="studio.generate"&&generationDenied.containsMatchIn(question))return null
+        if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/"))return null
         val tool=when(action.action){
             "studio.generate"->NativeToolRouter.Tool.STUDIO_GENERATE
             "studio.history"->NativeToolRouter.Tool.STUDIO

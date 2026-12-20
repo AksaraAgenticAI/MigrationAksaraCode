@@ -26,11 +26,9 @@ class NativeSkillRegistryV9Test {
     assertTrue(attachments.any{it.id=="s071"})
     assertTrue(attachments.size<=4)
  }
- @Test fun localFacts(){assertTrue(NativeSkillRegistryV9.answer("Apa itu Aksara Intelligence V9?")!!.contains("100"));assertNull(NativeSkillRegistryV9.answer("Jalankan gcc"))}
- @Test fun colloquialSkillInventoryIsLocal(){
-    for(q in listOf("skill apa aksara ada","Aksara ada skill apa?","apa skill yang aksara ada")){
-        assertTrue(q,NativeSkillRegistryV9.answer(q)?.contains("150 playbook berdaftar")==true)
-    }
-    assertNull(NativeSkillRegistryV9.answer("jalankan skill aksara"))
+ @Test fun catalogueReferenceIsAProviderToolNotAPhraseInterceptor(){
+    val reference=NativeSkillRegistryV9.catalogueReference()
+    assertTrue(reference.contains("playbook berdaftar"))
+    assertTrue(reference.contains("150"))
  }
 }

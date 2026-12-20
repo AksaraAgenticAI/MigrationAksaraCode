@@ -95,7 +95,10 @@ internal data class PersonalMediaRequest(
             if(speech!=null)return RecognizedMedia(MediaIntent.SPEECH,speech.groupValues[2],speech.groupValues[1])
             val video=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))
             if(video!=null)return if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(video.groupValues[1]))null else RecognizedMedia(MediaIntent.VIDEO,q)
-            return if(my.aksara.nativeapp.feature.chat.StudioIntent.prompt(normalized,4000)!=null)RecognizedMedia(MediaIntent.IMAGE,q)else null
+            // Command grammar for a user-selected personal image model (same family as the music/speech/video forms above).
+            val image=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:imej|image|gambar)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized)
+            if(image!=null)return if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(image.groupValues[1]))null else RecognizedMedia(MediaIntent.IMAGE,q)
+            return null
         }
         fun mayRequestMedia(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Boolean =
             recognizeMedia(question,referenceImage,referenceAudio)!=null

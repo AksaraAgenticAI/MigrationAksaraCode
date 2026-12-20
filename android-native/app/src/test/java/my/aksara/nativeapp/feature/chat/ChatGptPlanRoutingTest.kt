@@ -8,7 +8,9 @@ class ChatGptPlanRoutingTest {
     private fun row(id:String,role:String,text:String)=Message(id,role,text)
     @Test fun privateResearchAndCommandsKeepExistingRoute(){
         assertTrue(ChatGptPlanRouting.eligible("Write a short poem about rain"))
-        for(q in listOf("/local hi","/agent native: check","my password","https://example.com","CAMERA_VISION_SEARCH: identify")){
+        // A URL or a news question is the provider's own web tool to use, not a reason to leave the route.
+        assertTrue(ChatGptPlanRouting.eligible("https://example.com"))
+        for(q in listOf("/local hi","/agent native: check","my password","CAMERA_VISION_SEARCH: identify")){
             assertFalse(q,ChatGptPlanRouting.eligible(q))
         }
     }

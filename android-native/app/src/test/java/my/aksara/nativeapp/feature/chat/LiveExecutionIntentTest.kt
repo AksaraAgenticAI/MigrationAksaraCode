@@ -23,8 +23,8 @@ class LiveExecutionIntentTest {
         assertNull(LiveExecutionIntent.agentObjective("Audit peranti\ndan pasang pakej Ubuntu"))
         assertNull(LiveExecutionIntent.agentObjective("Tolong semak telefon aku dan terangkan apa itu Linux"))
     }
-    @Test fun explicitNaturalStudio(){
-        assertEquals("jana imej: bulan emas",LiveExecutionIntent.nativeQuestion("hasilkan imej tentang bulan emas"))
+    @Test fun naturalImageWordingIsNotRewrittenLocally(){
+        assertEquals("hasilkan imej tentang bulan emas",LiveExecutionIntent.nativeQuestion("hasilkan imej tentang bulan emas"))
         assertEquals("Bagaimana jana imej?",LiveExecutionIntent.nativeQuestion("Bagaimana jana imej?"))
     }
     @Test fun localRecallCommandsStayPrivate(){

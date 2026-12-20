@@ -38,8 +38,6 @@ class NativeV5ContractTest{
   assertTrue(ContextPolicy.selectMemory(n,"projek").contains("baharu"))
  }
  @Test fun plannerCarriesProtocolFactsNotWording(){
-  assertNull(NativeCognitivePlan.plan("cari sumber awam: kata laluan","low").publicQuery)
-  assertEquals("sejarah komputer",NativeCognitivePlan.plan("cari sumber awam: sejarah komputer","low").publicQuery)
   assertEquals("direct",NativeCognitivePlan.plan("sambung tadi","low").reasoning)
   assertEquals("analysis",NativeCognitivePlan.plan("jelaskan","high","gelap").reasoning)
  }

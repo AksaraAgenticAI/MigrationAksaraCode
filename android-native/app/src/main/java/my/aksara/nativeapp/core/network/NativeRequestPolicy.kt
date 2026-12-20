@@ -34,8 +34,6 @@ internal object NativeRequestPolicy {
             (!hasMedia&&(out.optJSONArray("fileUploads")?.length()?:0)==0||out.optBoolean("imageFallbackConsent"))
         if(legacyScopedGrant)out.put("equalProviderPool",true)
         val modernPoolRequested=out.optBoolean("equalProviderPool")&&(!out.optBoolean("nativeSynthesis")||taskInference)
-        val directUrl=NativeCognitivePlan.requestsUrlRead(q)
-        val url=directUrl
         val modelBlocked=if(modernPoolRequested)NativeSensitiveInput.blocksOrdinaryInference(q) else NativeSensitiveInput.protectedMaterial(q)
         val inferenceBlocked=if(modernPoolRequested)modelBlocked else NativeSensitiveInput.detected(q)
         val privateContext=hasSelectedSkills||NativeSensitiveInput.detected(q)||out.optString("nativeIntentImageContext").isNotBlank()||out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
@@ -55,7 +53,7 @@ internal object NativeRequestPolicy {
         // the same ordinary-chat planning contract without enabling the Adaptive pool.
         // Special modes, selected skills, attachments and explicit link/tool work retain
         // their existing contracts; no change to credentials, permission or context share.
-        val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&!url&&
+        val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&
             !original.trimStart().startsWith("/")&&out.optString("episodicContext").isBlank()
         // Attachment admission is typed; text in the prompt is not a
         // format, provider, tool or recipient selection for the answer.
@@ -69,7 +67,7 @@ internal object NativeRequestPolicy {
         // through the structured intent route; the plan only carries protocol facts.
         val domain="general"
         val format="default"
-        val researchRequested=url||cameraVisionSearchRequested||NativeCognitivePlan.explicitPublicQuery(q)!=null
+        val researchRequested=cameraVisionSearchRequested
         val task=when{
             purpose!="chat"->purpose
             researchRequested&&!out.optBoolean("nativeSynthesis")->"research"
@@ -137,22 +135,15 @@ internal object NativeRequestPolicy {
         }
         // A selected reference guide does not revoke an explicit public search request.
         // Send only the current public question/URL to research; never forward the guide.
-        val publicSkillResearch=hasSelectedSkills&&equalPool&&contextFallback&&!hasDocument&&!hasMedia&&episode.isBlank()&&!NativeSensitiveInput.detected(q)&&directUrl
-        // An explicitly supplied public query is an independent grant for that query only.
-        // The gateway constructs a separate research request without attachments or memory.
-        val publicQuery=strategy.publicQuery
-        val isolatedPublicQuery=publicQuery?.takeIf{webSearchEnabled&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
-            !NativeSensitiveInput.detected(q)}
         val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&!cameraVisionSearch
         out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",2).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
             .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")
-            .put("search",webSearchEnabled&&(isolatedPublicQuery!=null||(!hasSelectedSkills||publicSkillResearch)&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")))
-            .put("publicQuery",isolatedPublicQuery?:JSONObject.NULL)
+            .put("search",webSearchEnabled&&(!hasSelectedSkills&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")))
             .put("depth",depth).put("coreSkills",JSONArray()).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal||memoryProposalPool||maintenancePool&&purpose=="reflection")"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
             .put("equalProviderPool",equalPool).put("maintenancePool",maintenancePool).put("memoryProposalPool",memoryProposalPool).put("contextFallback",contextFallback).put("safeContextFallback",safeContextFallback).put("reasoning",strategy.reasoning).put("outputBudgetMode",if(providerManagedOutput)"provider" else "bounded").put("outputBudget",if(providerManagedOutput)JSONObject.NULL else strategy.budget)
-            .put("url",(!hasSelectedSkills||publicSkillResearch)&&url&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")).put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
+            .put("url",false).put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
             .put("hypothesis",false)
             // No second provider round trip: cross-review is never requested from the client.
             .put("verify",false)
