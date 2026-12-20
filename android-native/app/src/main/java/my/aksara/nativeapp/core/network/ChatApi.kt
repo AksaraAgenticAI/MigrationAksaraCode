@@ -484,7 +484,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         if (event != null) send(event)
                         if (event is ChatEvent.Done) { done = true; break }
                     }
-                    if (!done) throw IOException("Jawapan terputus sebelum habis.")
+                    if (!done) {
+                        // Never replayed: the server may already have run the model. Record where
+                        // the stream ended so a physical test can separate a gateway/function limit
+                        // (before first token) from a mid-answer cut.
+                        emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
+                        throw IOException("Jawapan terputus sebelum habis.")
+                    }
                     close()
                 }
             }
