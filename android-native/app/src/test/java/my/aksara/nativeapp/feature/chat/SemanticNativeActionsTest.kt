@@ -92,7 +92,7 @@ class SemanticNativeActionsTest {
     @Test fun adaptivePrivateFailedDuplicateAndCancelledTurnsNeverReplay()=runBlocking {
         val action="system.monitor"
         val allowed=setOf(action,"today.github","memory.manage")
-        for(name in listOf("memory.manage","connector.use","media.generate","task.run","explorer.list","live.prayer")){
+        for(name in listOf("memory.manage","connector.use","media.generate","task.run","explorer.list","studio.history")){
             val result=AdaptiveReadback.continueTurn(adaptivePayload(),allowed+name,read(name),receipt(name),
                 {true},{error("unexpected execution")},{error("private result shared")},{false})
             assertEquals(receipt(name),result)
@@ -119,5 +119,21 @@ class SemanticNativeActionsTest {
                 {error("unexpected execution")},{throw kotlinx.coroutines.CancellationException("stop")},{false})
             fail("cancellation must propagate")
         }catch(_:kotlinx.coroutines.CancellationException){}
+    }
+
+    @Test fun liveFactReceiptsAreComposedByTheProposingProviderNotShownRaw()=runBlocking {
+        val prayer=NativeActionDirective("live.prayer","Shah Alam","groq","model")
+        // The gateway fact carries no native status; it is still a verified read the provider explains.
+        val fact=ChatEvent.Done("Waktu solat untuk Shah Alam (zon SGR01): Subuh 05:52, Zohor 13:15","aksara_local",emptyList(),
+            toolsUsed=listOf("live.prayer"))
+        var shared=""
+        val answer=AdaptiveReadback.continueTurn(adaptivePayload(),setOf("live.prayer","system.monitor"),prayer,fact,{true},
+            {error("unexpected execution")},{request->
+                shared=request.getJSONArray("nativeResults").getJSONObject(0).getString("content")
+                ChatEvent.Done("Subuh esok di Shah Alam pukul 05:52 ikut JAKIM.","groq",emptyList())
+            },{false})
+        assertEquals(fact.reply,shared)
+        assertEquals("Subuh esok di Shah Alam pukul 05:52 ikut JAKIM.",answer.reply)
+        assertEquals(listOf("live.prayer"),answer.toolsUsed)
     }
 }

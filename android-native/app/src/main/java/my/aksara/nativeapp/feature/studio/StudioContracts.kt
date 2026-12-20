@@ -25,6 +25,17 @@ internal object StudioRules {
         require(number != null && number in 0..MAX_SEED) { "Seed mesti antara 0 dan 2147483647." }
         return number
     }
+    /**
+     * Settings for an image requested from Chat: the owner's saved Studio choices, so Chat and Studio use the
+     * same engine. AI Horde is an asynchronous queue (minutes), so a chat turn uses Klein in its place.
+     */
+    data class ChatSettings(val model: String, val ratio: String, val quality: String)
+    fun chatSettings(model: String?, ratio: String?, quality: String?): ChatSettings {
+        val chosen = model?.takeIf { it in cloudModels && it != "horde" } ?: "klein"
+        val q = quality?.takeIf { it in cloudQualities } ?: "balanced"
+        val r = if (chosen == "klein") ratio?.takeIf { it in cloudRatios } ?: "1:1" else "1:1"
+        return ChatSettings(chosen, r, q)
+    }
     fun cloud(model: String, ratio: String, quality: String, seed: Long?) {
         require(model in cloudModels && ratio in cloudRatios && quality in cloudQualities) { "Tetapan Cloud tidak sah." }
         require(model == "klein" || (ratio == "1:1" && seed == null)) {

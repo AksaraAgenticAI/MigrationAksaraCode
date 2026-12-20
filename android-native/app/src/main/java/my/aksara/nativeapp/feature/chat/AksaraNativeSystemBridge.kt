@@ -288,11 +288,14 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         return answer(r,"**Studio Antara · sejarah setempat**\n\n"+rows.size+" rekod.\n"+rows.take(8).joinToString("\n"){stamp(it.createdAt)+" · "+it.model+" · "+it.width+"×"+it.height}+"\nBuka Studio untuk melihat imej. Prompt tidak disertakan.")
     }
     private suspend fun generateStudio(r:NativeToolRouter.Request):ChatEvent.Done{
-        if(!NativeResourceGovernor.allowExtraWork(context))return unavailable(r,"sumber peranti tidak mengizinkan penjanaan Studio")
+        // Same cloud contract and owner-selected engine as Studio itself. Generation runs in the cloud, so device
+        // memory pressure is not a reason to refuse (Studio does not refuse either).
         val prompt=my.aksara.nativeapp.feature.studio.StudioRules.prompt(r.argument)
-        val result=my.aksara.nativeapp.feature.studio.StudioGateway.generate(prompt,"schnell","none","balanced","1:1")
+        val prefs=context.getSharedPreferences("aksara-studio-v2",android.content.Context.MODE_PRIVATE)
+        val settings=my.aksara.nativeapp.feature.studio.StudioRules.chatSettings(prefs.getString("model",null),prefs.getString("ratio",null),prefs.getString("quality",null))
+        val result=my.aksara.nativeapp.feature.studio.StudioGateway.generate(prompt,settings.model,"none",settings.quality,settings.ratio)
         try{
-            val row=my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).save(result.bitmap,"CLOUD",result.model,prompt,result.elapsed,null,"1:1","balanced","none")
+            val row=my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).save(result.bitmap,"CLOUD",result.model,prompt,result.elapsed,null,settings.ratio,settings.quality,"none")
             return answer(r,"**Studio Antara · imej siap**\n\n"+row.model+" · "+row.width+"×"+row.height+"\n\nDisimpan dalam galeri Studio.").copy(studioImageId=row.id)
         }finally{result.bitmap.recycle()}
     }

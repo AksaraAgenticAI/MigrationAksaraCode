@@ -11,6 +11,8 @@ internal object NativeActionSchema {
     val all=setOf("chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list",
         "provider.health","deep_research","today.crypto","today.github","web.read","web.crawl","web.search","live.weather","live.prayer",
         "media.generate","task.run","connector.use","memory.manage")
+    /** Live facts change; offered actions are the model's live capability (mirrors the gateway contract). */
+    const val LIVE_GROUNDING="Current or live facts (prayer times, weather, prices, recent events, current releases) come from the offered actions, never from memory or estimation. When a live or web action is offered, do not say you lack internet or real-time access; use the action. When none is offered, say live data is not enabled for this turn instead of guessing."
     /** Registration id grammar of the MCP registry; the id must also be one issued to this turn. */
     val connectorId=Regex("[A-Za-z0-9_-]{1,64}")
     val mediaKinds=listOf("image","edit","video","animate","speech","music","transcribe")
@@ -199,9 +201,10 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
     val offered:Boolean get()=actions.any{it!="chat"}
 
     fun instruction():String = "Application actions available this turn: "+NativeActionSchema.describe(actions)+
-        ". Answer ordinary requests normally. Only when the user's current request genuinely needs one of these actions, reply with nothing except "+marker+
-        " immediately followed by one JSON object {\"action\":...,\"prompt\":...} plus only that action's listed fields. Understand any language, informal wording and follow-ups from context. "+
-        "A proposal is validated and may need the owner's approval; never claim it ran. If uncertain, answer or ask."+
+        ". Answer ordinary requests normally. When the user's current request genuinely needs one of these actions, you may write one short sentence, then output "+marker+
+        " immediately followed by one JSON object {\"action\":...,\"prompt\":...} plus only that action's listed fields, and nothing after it. Understand any language, informal wording and follow-ups from context. "+
+        "A proposal is validated and may need the owner's approval; Aksara returns its result to you so you can answer with it. Never claim it ran before then. If uncertain, answer or ask. "+
+        NativeActionSchema.LIVE_GROUNDING+
         (if(assets.isEmpty()||"media.generate" !in actions)"" else " media.generate may add reference: one of "+assets.joinToString{(r,k)->"$r ($k)"}+" (a1 is the newest generated) to edit, animate or transcribe that existing asset.")+
         (if(connectors.isEmpty()||"connector.use" !in actions)"" else " connector.use requires connector: one of "+connectors.joinToString{(id,name)->"$id ($name)"}+".")
 
@@ -273,6 +276,11 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
         private val token=Regex("""\[\[AKSARA_ACTION_[0-9a-f]{32}]]""")
         private val partial=Regex("""\[\[AKSARA_ACTION_[0-9a-f]{0,32}]?$""")
         internal data class Cut(val safe:Int,val control:Int)
+        /** Text without control metadata: everything from the first control token outside a code fence is removed. */
+        fun stripControl(text:String):String{
+            val cut=scan(text,0,true)
+            return if(cut.control<0)text else text.substring(0,cut.control).trimEnd()
+        }
         private fun countFences(s:String)=Regex("```").findAll(s).count()
         /**
          * [safe]: text before this index cannot become part of a control token. [control]: index of the first

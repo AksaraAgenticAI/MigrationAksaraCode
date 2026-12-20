@@ -27,7 +27,10 @@ internal object MessageCodec {
                 .put("failureClass",it.failureClass?:JSONObject.NULL).put("saraExperience",if(it.role=="user")it.saraExperience?:JSONObject.NULL else JSONObject.NULL)
 
     fun decode(it: JSONObject): Message =
-        Message(it.getString("id"), it.getString("role"), it.getString("text"), it.getLong("at"),
+        Message(it.getString("id"), it.getString("role"),
+            // Earlier builds could persist leaked action control metadata in an assistant reply; never replay it.
+            it.getString("text").let{text->if(it.getString("role")=="assistant")my.aksara.nativeapp.core.network.NativeActionFrame.stripControl(text) else text},
+            it.getLong("at"),
                 it.optBoolean("incomplete"), it.optString("provider").takeIf { id ->
                     !it.isNull("provider") && id.isNotBlank() && id != "null"
                 },

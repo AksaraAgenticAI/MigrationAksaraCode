@@ -38,6 +38,12 @@ internal class ChatInferenceTransport(
     ): Outcome {
         var sawFirstDelta = false
         var finishedEvent:ChatEvent.Done?=null
+        // Visible text released so far: a provider may announce an action before proposing it.
+        val streamed=StringBuilder()
+        // Defence in depth for the Adaptive stream: control metadata from any route is never rendered.
+        // A personal session already frames its own stream with this turn's nonce.
+        var controlFilter=if(hasPersonalSession)null else NativeActionFrame(emptyList())
+        var readbackStreamed=false
         var inlineProposal:String?=null
         val webSearchEnabled=payload.optBoolean("webSearchEnabled",true)
         // Explicit standalone public query plus the saved public-research grant.
@@ -88,45 +94,64 @@ internal class ChatInferenceTransport(
             // The gateway returns a typed handoff before streaming text; execute once in this turn.
             val directive=(incoming as? ChatEvent.Done)?.nativeAction
             val event:ChatEvent=if(directive!=null){
-                val handled=if(admits(directive)&&!sawFirstDelta&&finishedEvent==null)execute(directive) else null
+                // A short visible preface ("Baik, aku semak…") may precede the proposal; it is not an interruption.
+                val preface=streamed.toString().trim()
+                val handled=if(admits(directive)&&finishedEvent==null)execute(directive) else null
                 currentCoroutineContext().ensureActive()
                 if(!isCurrentRequest())return
-                if(handled!=null && !hasPersonalSession && !publicOnly && !hasPlugin && effective==null &&
-                    documentText.isBlank() && !incoming.partial && !sawFirstDelta && finishedEvent==null) {
+                val result=if(handled!=null && !hasPersonalSession && !publicOnly && !hasPlugin && effective==null &&
+                    documentText.isBlank() && !incoming.partial && finishedEvent==null) {
+                    // The proposing provider composes the answer from the read-only result.
                     AdaptiveReadback.continueTurn(payload,offered,directive,handled,
                         authorized={isCurrentRequest() && adaptiveSharingAllowed()},
                         execute={d->if(admits(d))execute(d) else null},
                         infer={request->
                             mutable.update{it.copy(responsePhase="provider_connecting")}
+                            controlFilter=NativeActionFrame(emptyList())
                             var response:ChatEvent.Done?=null
                             withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
                                 api.chat(request).collect{part->
                                     if(isCurrentRequest())when(part){
                                         is ChatEvent.Done->response=part
+                                        is ChatEvent.Delta->{
+                                            if(part.text.isNotEmpty()&&!readbackStreamed){
+                                                readbackStreamed=true
+                                                if(streamed.isNotBlank())consumeEvent(ChatEvent.Delta("\n\n"))
+                                            }
+                                            consumeEvent(part)
+                                        }
                                         else->consumeEvent(part)
                                     }
                                 }
                             }
                             response
-                        },visible={sawFirstDelta})
+                        },visible={readbackStreamed})
                 }else if(handled!=null)handled
                 else if(incoming is ChatEvent.Done&&incoming.provider!="aksara_local"&&
                     incoming.reply.isNotBlank()&&incoming.researchStatus!="native_action_pending"&&incoming.toolsUsed.isEmpty()){
                     incoming.copy(nativeAction=null)
-                }else if(sawFirstDelta&&finishedEvent==null){
-                    pending.flush()
-                    throw ApiFailure(502,"Jawapan terputus sebelum habis. Tiada pengulangan automatik inferens; gunakan Retry jika perlu.")
+                }else if(preface.isNotEmpty()&&finishedEvent==null){
+                    // Keep what the provider already said; state honestly that its proposal did not run.
+                    ChatEvent.Done(preface+"\n\n_Tindakan yang dicadangkan tidak tersedia atau tidak dibenarkan untuk giliran ini. Tiada tindakan dijalankan._",
+                        directive.provider.ifBlank{incoming.provider},emptyList(),model=directive.model.ifBlank{incoming.model},researchStatus="native_unavailable")
                 }else ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
+                if(preface.isNotEmpty()&&!result.reply.startsWith(preface))
+                    result.copy(reply=preface+"\n\n"+result.reply)
+                else result
             }else when(incoming){
-                is ChatEvent.Delta->ChatEvent.Delta(inlineMemory?.delta(incoming.text)?:incoming.text)
+                is ChatEvent.Delta->{
+                    val text=inlineMemory?.delta(incoming.text)?:incoming.text
+                    ChatEvent.Delta(controlFilter?.delta(text)?:text)
+                }
                 is ChatEvent.Done->{
                     val framed=inlineMemory?.finish(incoming.reply)
-                    if(framed==null)incoming else {
+                    val done=if(framed==null)incoming else {
                         if(!incoming.partial&&incoming.provider!="aksara_local"&&incoming.sources.isEmpty()&&incoming.toolsUsed.isEmpty()&&
                             incoming.researchStatus in setOf("","not_requested")&&framed.reply.isNotBlank())
                             inlineProposal=framed.proposal
                         incoming.copy(reply=framed.reply)
                     }
+                    if(controlFilter==null)done else done.copy(reply=NativeActionFrame.stripControl(done.reply))
                 }
                 else->incoming
             }
@@ -135,6 +160,7 @@ internal class ChatInferenceTransport(
                     sawFirstDelta = true
                     mutable.update { it.copy(responsePhase = "streaming",lastFirstTokenMs=elapsedMs()) }
                 }
+                streamed.append(event.text)
                 pending.append(event.text)
                 return
             }
@@ -233,10 +259,13 @@ internal class ChatInferenceTransport(
 
 
 /** A gateway handoff has already released the inference scheduler. Each read is executed once,
- * then the same Adaptive recipient can reason over its results or request another distinct read.
- * This path never resumes private connector exchanges, memory edits or side effects. */
+ * then the same Adaptive recipient composes the answer from its results or requests another distinct read.
+ * Public live facts (weather, JAKIM prayer times) and read-only device inventory are reads too: the provider
+ * reasons over them instead of the user receiving a raw tool receipt. This path never resumes private
+ * connector exchanges, workspace files, Studio history, memory edits or side effects. */
 internal object AdaptiveReadback {
-    private val reads=setOf("today.crypto","today.github","system.monitor","provider.health")
+    internal val reads=setOf("today.crypto","today.github","system.monitor","provider.health","system.registry",
+        "linux.inventory","linux.probe","live.weather","live.prayer")
     private const val MAX_READS=3
 
     suspend fun continueTurn(payload:JSONObject,offered:Set<String>,first:NativeActionDirective,initial:ChatEvent.Done,
@@ -259,9 +288,10 @@ internal object AdaptiveReadback {
         while(true){
             receipts+=receipt
             currentCoroutineContext().ensureActive()
+            // An honest "source unavailable" receipt is still data the provider explains in context.
             if(!authorized() || !remaining.remove(directive.action) || receipt.partial ||
-                receipt.provider!="aksara_local" || receipt.researchStatus!="native_observation" ||
-                directive.action !in receipt.toolsUsed || receipt.reply.isBlank() || receipt.reply.length>8000 ||
+                receipt.provider!="aksara_local" || receipt.researchStatus=="native_unavailable" ||
+                receipt.toolsUsed.isEmpty() || receipt.reply.isBlank() || receipt.reply.length>8000 ||
                 NativeSensitiveInput.protectedMaterial(receipt.reply))return fallback()
             rows.put(JSONObject().put("action",directive.action).put("content",receipt.reply))
             if(rows.length()>=MAX_READS)remaining.clear()

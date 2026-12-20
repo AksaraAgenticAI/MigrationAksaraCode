@@ -47,7 +47,8 @@ internal class ChatInferencePayloadBuilder(
         val payload = WebBrainBridge.chatPayload(
             question = saraPromptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
-                row.copy(text=LinuxMigrationContext.historyForInference(row.text))
+                row.copy(text=LinuxMigrationContext.historyForInference(
+                    if(row.role=="assistant")NativeActionFrame.stripControl(row.text) else row.text))
             }, thoughtMode = mutable.value.mode,
             summary = if(isolatedContext||!savedContext.memoryEnabled) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
             memoryNotes = if(isolatedContext||!savedContext.memoryEnabled) "" else inferenceMemoryNotes, thoughtLedger = if(isolatedContext||!savedContext.memoryEnabled) emptyList() else savedContext.thoughtLedger,

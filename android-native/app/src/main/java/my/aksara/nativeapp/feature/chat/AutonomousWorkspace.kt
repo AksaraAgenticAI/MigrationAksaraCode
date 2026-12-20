@@ -248,7 +248,7 @@ internal object AutonomousWorkspace {
         val proposal=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,prompt).reply}
         emit("autonomous.project.validate","running")
         val result=try{decode(proposal)}finally{emit("autonomous.project.validate","idle")}
-        require(result.steps.none{it.operation==Operation.IMAGE}||Regex("""\b(?:imej|gambar|image|ilustrasi|studio)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)){"Studio memerlukan permintaan imej daripada pengguna."}
+        // The planner decides from the user's meaning (its prompt allows IMAGE only when an image is requested).
         return result
     }
     private suspend fun research(context:Context,api:ChatApi,id:String,topic:String,checkpointScope:String,emit:(String,String)->Unit):Pair<File,Boolean> {

@@ -262,7 +262,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
    let functionExecuted=false,firstFunctionUsage=null,finalQuotaHeaders=null;
-   const builtTools=unifiedIntent?[{type:"function",function:Intent.unifiedDeclaration(unifiedIntent.allowedNativeHandoffActions,unifiedIntent.actionAssets,unifiedIntent.actionConnectors,unifiedIntent.readOnly)}]:pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
+   const builtTools=unifiedIntent?[{type:"function",function:Intent.unifiedDeclaration(unifiedIntent.allowedNativeHandoffActions,unifiedIntent.actionAssets,unifiedIntent.actionConnectors,unifiedIntent.readOnly,unifiedIntent.web!==false)}]:pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
    if(builtTools.length){
      // Older fallback prompt claimed web tools were absent. Correct it for this request.
      providerMessages=providerMessages.map((m,i)=>m.role==="system"
@@ -402,7 +402,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(!modelReported&&!boundUnifiedModel)throw Object.assign(new Error("Unified stream model unverified"),{status:502,reason:"unified_contract"});
      if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
      const decision=unified.finish("openai",localOutputLimit?"length":finish);
-     if(decision)return {nativeAction:{...decision,provider:provider.id,model},provider:provider.id,model};
+     if(decision)return {nativeAction:{...decision,provider:provider.id,model},provider:provider.id,model,reply:full};
     }
     if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);
@@ -422,14 +422,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if((!modelReported&&!boundUnifiedModel)||!acceptsUnifiedModel(data.model||body.model)||message?.refusal||message?.function_call)
      throw Object.assign(new Error("Unified intent model/response unverified"),{status:502,reason:"unified_contract"});
     if(calls?.length||choice.finish_reason==="tool_calls"){
-     const call=Array.isArray(calls)&&calls.length===1?calls[0]:null;
+     // The first call is the proposal; a short visible preface may accompany it.
+     const call=Array.isArray(calls)&&calls.length>=1?calls[0]:null;
      let args;try{args=JSON.parse(call?.function?.arguments);}catch(_){}
-     const decision=choice.finish_reason==="tool_calls"&&call?.type==="function"&&
+     const preface=typeof message.content==="string"?Intent.stripControl(message.content).trim():"";
+     const decision=["tool_calls","stop"].includes(choice.finish_reason)&&call?.type==="function"&&
        typeof call.id==="string"&&call.id.length>0&&call.id.length<=200&&
-       (message.content==null||typeof message.content==="string"&&!message.content.trim())?
+       (message.content==null||typeof message.content==="string")?
        Intent.parseUnifiedCall(call.function?.name,args,unifiedIntent.question):null;
      if(!decision)throw Object.assign(new Error("Invalid unified action proposal"),{status:502,reason:"unified_contract"});
-     return {nativeAction:{...decision,provider:provider.id,model:data.model||body.model},provider:provider.id,model:data.model||body.model};
+     return {nativeAction:{...decision,provider:provider.id,model:data.model||body.model},provider:provider.id,model:data.model||body.model,reply:preface};
     }
    }
    if(pinnedMcp){

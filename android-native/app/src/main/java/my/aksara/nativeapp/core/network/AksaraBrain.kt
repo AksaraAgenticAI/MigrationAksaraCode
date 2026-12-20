@@ -12,12 +12,17 @@ import org.json.JSONObject
  */
 internal class AksaraBrain private constructor(
     val core:String,
-    val sections:List<Section>
+    val sections:List<Section>,
+    /** The gateway's NATIVE_IDENTITY (contract `persona`): voice and personality shared by every route. */
+    val persona:String=""
 ){
     internal data class Section(val id:String,val title:String,val text:String)
 
     /** Worst-case size of the rendered knowledge block, used by context budgeting. */
-    val maxChars:Int get()=core.length+KNOWLEDGE_BUDGET+HEADING.length+2
+    val maxChars:Int get()=core.length+KNOWLEDGE_BUDGET+HEADING.length+2+(if(persona.isEmpty())0 else persona.length+1)
+
+    /** Identity, selected knowledge and persona in the gateway's order (identityFor, then NATIVE_IDENTITY). */
+    fun identity(ids:List<String>?):String=if(persona.isEmpty())render(ids) else render(ids)+"\n"+persona
 
     /** Section ids are validated against the contract: unknown ids are ignored, duplicates removed. */
     fun validIds(ids:List<String>?):List<String> =
@@ -57,7 +62,8 @@ internal class AksaraBrain private constructor(
                 val item=knowledge.getJSONObject(it)
                 Section(item.getString("id"),item.getString("title"),item.getString("text"))
             }
-            return AksaraBrain(core.toString(),sections)
+            val persona=root.optJSONArray("persona")?.let{rows->(0 until rows.length()).joinToString("\n"){rows.getString(it)}}.orEmpty()
+            return AksaraBrain(core.toString(),sections,persona)
         }
     }
 }

@@ -1838,9 +1838,13 @@ test("Gemini unified adapter uses AUTO and returns only one validated answer or 
    const action=await run([call]);
    assert.equal(action.nativeAction.action,"studio.generate");
    assert.equal(action.nativeAction.provider,"gemini");
-   assert.equal(action.reply,undefined);
-   await assert.rejects(run([{text:"mixed text"},call]),e=>e.status===502);
-   assert.equal(count,3);
+   assert.equal(action.reply,"");
+   // A visible preface before the call is the model announcing its action, not a broken contract.
+   const prefaced=await run([{text:"Baik, aku lukis sekarang."},call]);
+   assert.equal(prefaced.nativeAction.action,"studio.generate");
+   assert.equal(prefaced.reply,"Baik, aku lukis sekarang.");
+   await assert.rejects(run([{text:"text"},{functionCall:{name:"other_tool",args:{}}}]),e=>e.status===502);
+   assert.equal(count,4);
    return {statusCode:200,body:"{}"};
   });
  }finally{if(old===undefined)delete process.env.GEMINI_MODEL_FAST;else process.env.GEMINI_MODEL_FAST=old;}
@@ -1864,10 +1868,12 @@ test("fixed-model OpenAI-compatible unified adapter validates completed function
    const run=()=>R.complete({system:"fixture",history:[],question,only:["groq"],deadline:Date.now()+10000,timeoutMs:8000,unifiedIntent:{model,question}});
    const answer=await run();assert.equal(answer.reply,"fixture answer");
    choice={finish_reason:"tool_calls",message:{content:null,tool_calls:[{type:"function",id:"fixture-call",function:{name:I.unifiedDeclaration().name,arguments:JSON.stringify({action:"studio.generate",prompt:"A cat"})}}]}};
-   const action=await run();assert.equal(action.nativeAction.action,"studio.generate");assert.equal(action.reply,undefined);
-   choice.message.content="mixed text";
+   const action=await run();assert.equal(action.nativeAction.action,"studio.generate");assert.equal(action.reply,"");
+   choice.message.content="Baik, aku lukis.";
+   const prefaced=await run();assert.equal(prefaced.nativeAction.action,"studio.generate");assert.equal(prefaced.reply,"Baik, aku lukis.");
+   choice.message.tool_calls[0].function.name="other_tool";
    const rejected=await run();assert.equal(rejected.error,"unified_intent_unavailable");
-   assert.equal(count,3);
+   assert.equal(count,4);
    return {statusCode:200,body:"{}"};
   });
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
@@ -1887,8 +1893,11 @@ test("unified stream decoder distinguishes fragments, visible text, reasoning an
  assert.equal(b.gemini([{thought:true,text:"hidden"},{text:"Bintang"}]),"Bintang");
  assert.equal(b.gemini([{text:" bersinar"}])," bersinar");
  assert.equal(b.finish("gemini","STOP"),null);
- const late=I.createUnifiedStream("lukis kucing");late.openAI({content:"Visible text"});
- assert.throws(()=>late.openAI(call('{}',{id:"x",type:"function"})),/Invalid unified stream/);
+ // A visible preface may precede the call; text after the call is withheld.
+ const late=I.createUnifiedStream("lukis kucing");assert.equal(late.openAI({content:"Baik, aku lukis."}),"Baik, aku lukis.");
+ assert.equal(late.openAI(call('{"action":"studio.generate","prompt":"A cat"}',{id:"x",type:"function"})),"");
+ assert.equal(late.openAI({content:"after call"}),"");
+ assert.deepEqual(late.finish("openai","tool_calls"),{action:"studio.generate",prompt:"A cat"});
  const invalid=I.createUnifiedStream("lukis kucing");
  invalid.openAI(call('{"action":',{id:"x",type:"function"}));
  assert.throws(()=>invalid.finish("openai","tool_calls"),/Invalid unified stream/);
@@ -1896,6 +1905,11 @@ test("unified stream decoder distinguishes fragments, visible text, reasoning an
  assert.throws(()=>partial.gemini([{functionCall:{name,args:{},willContinue:true}}]),/Invalid unified stream/);
  const parallel=I.createUnifiedStream("lukis kucing");
  assert.throws(()=>parallel.openAI({tool_calls:[{index:1,id:"x",type:"function"}]}),/Invalid unified stream/);
+ // Parallel calls after the first are ignored; only the first proposal executes.
+ const first=I.createUnifiedStream("lukis kucing");
+ first.openAI(call('{"action":"studio.generate","prompt":"A cat"}',{id:"a",type:"function"}));
+ assert.equal(first.openAI({tool_calls:[{index:1,id:"b",type:"function",function:{name,arguments:"{}"}}]}),"");
+ assert.equal(first.finish("openai","tool_calls").action,"studio.generate");
  const truncated=I.createUnifiedStream("terangkan astronomi");truncated.openAI({content:"Partial"});
  assert.throws(()=>truncated.finish("openai",""),/Invalid unified stream/);
 });
@@ -1920,7 +1934,8 @@ test("Gemini AUTO SSE streams visible text and dispatches only completed functio
    deltas.length=0;
    const proposal=await run([frame([action]),frame([],"STOP")]);
    assert.equal(proposal.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
-   await assert.rejects(run([frame([{text:"Visible"}]),frame([action],"STOP")]),e=>e.status===502);
+   const prefaced=await run([frame([{text:"Visible"}]),frame([action],"STOP")]);
+   assert.equal(prefaced.nativeAction.action,"studio.generate");assert.equal(prefaced.reply,"Visible");
    assert.deepEqual(deltas,["Visible"]);assert.equal(calls,3);
    return {statusCode:200,body:"{}"};
   });
@@ -1973,6 +1988,10 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
     assert.equal(deltas.join(""),"First second");assert.ok(!stages.includes("semantic_intent"));
    }else if(scenario==="action"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
+   }else if(scenario==="late"){
+    // A streamed preface followed by the call is a complete proposal; the device executes it after the preface.
+    assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.nativeAction.action,"studio.generate");
+    assert.equal(deltas.join(""),"Visible");
    }else if(scenario==="misroute"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,2);assert.equal(result.reply,"Fallback answer");
     assert.equal(result.nativeAction,undefined);assert.equal(deltas.join(""),"Fallback answer");assert.ok(!stages.includes("semantic_intent"));
@@ -2199,17 +2218,37 @@ test("Ranking values first visible latency and does not reward reasoning token c
 });
 
 
-test("Text-only unified intent framing preserves ordinary streaming and validates a complete hidden proposal",()=>{
+test("Text-only unified intent framing preserves ordinary streaming and never releases control metadata",()=>{
  const I=require("../netlify/functions/aksara-native-intent"),nonce="a".repeat(32),marker="[[AKSARA_ACTION_"+nonce+"]]";
  let f=I.createTextProposal("Explain rain",nonce);
  assert.equal(f.delta("["),"");assert.equal(f.delta("ordinary text"),"[ordinary text");
- assert.deepEqual(f.finish("[ordinary text"),{decision:null,tail:""});
+ assert.deepEqual(f.finish("[ordinary text"),{decision:null,tail:"",visible:"[ordinary text",control:false});
  f=I.createTextProposal("lukis kucing",nonce);
  const raw=marker+'{"action":"studio.generate","prompt":"A cat"}';
  for(const part of [raw.slice(0,9),raw.slice(9,40),raw.slice(40)])assert.equal(f.delta(part),"");
  assert.equal(f.finish(raw).decision.action,"studio.generate");
- assert.throws(()=>I.createTextProposal("lukis kucing",nonce).finish(raw,true));
- f=I.createTextProposal("lukis kucing",nonce);assert.equal(f.delta("visible"),"visible");assert.throws(()=>f.finish(raw));
+ // An interrupted proposal is never executed and never shown.
+ assert.equal(I.createTextProposal("lukis kucing",nonce).finish(raw,true).decision,null);
+ // A preface before the marker stays visible; the marker and JSON are never released, in any chunking.
+ const mixed="Baik, aku lukis sekarang. "+raw;
+ for(const size of [1,3,7,16,64]){
+  f=I.createTextProposal("lukis kucing",nonce);let shown="";
+  for(let i=0;i<mixed.length;i+=size)shown+=f.delta(mixed.slice(i,i+size));
+  const done=f.finish(mixed);shown+=done.tail;
+  assert.equal(shown.trim(),"Baik, aku lukis sekarang.");
+  assert.ok(!shown.includes("AKSARA_ACTION"));assert.ok(!shown.includes("studio.generate"));
+  assert.equal(done.decision.action,"studio.generate");assert.equal(done.visible,"Baik, aku lukis sekarang.");
+ }
+ // A stale or invented nonce is metadata too: hidden, never executed.
+ const stale="Okay. [[AKSARA_ACTION_"+"c".repeat(32)+"]]"+'{"action":"studio.generate","prompt":"A cat"}';
+ f=I.createTextProposal("lukis kucing",nonce);
+ assert.equal(f.delta(stale),"Okay. ");
+ assert.deepEqual(f.finish(stale),{decision:null,tail:"",visible:"Okay.",control:true});
+ // Inside a code fence the syntax is user content.
+ const fenced="```\n"+raw+"\n```";
+ f=I.createTextProposal("explain the syntax",nonce);
+ assert.equal(f.delta(fenced)+f.finish(fenced).tail,fenced);
+ assert.equal(I.stripControl("Hi "+raw),"Hi");
 });
 test("APIsFreeLLM ordinary Adaptive text uses one semantic-capable answer call without fake native tools",async()=>{
  const original=global.fetch,old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";let calls=0;
@@ -2384,8 +2423,11 @@ test("Adaptive rejects invalid readback grants, private actions, duplicates and 
    {nativeResults:[]},{nativeResults:[{...first,content:"a".repeat(8001)}]},{nativeResults:[{...first,extra:true}]},
    {nativeResults:[{...first,content:"password: sensitive-example"}]},{nativeResults:[first,{action:"today.github",content:"a"},
     {action:"today.crypto",content:"b"},{action:"provider.health",content:"c"}]},
-   ...["connector.use","memory.manage","media.generate","task.run","explorer.list","live.prayer"].map(action=>({nativeResults:[{...first,action}]}))])
+   ...["connector.use","memory.manage","media.generate","task.run","explorer.list","studio.history"].map(action=>({nativeResults:[{...first,action}]}))])
   assert.throws(()=>G.validate(adaptiveChat({...base,...extra})),/native result/i);
+ // Public live facts and read-only device inventory can be composed by the same provider.
+ for(const action of ["live.prayer","live.weather","system.registry","linux.inventory"])
+  assert.equal(G.validate(adaptiveChat({...base,nativeResults:[{action,content:"Waktu solat Subuh 5:50"}]})).observations[0].action,action);
 });
 
 test("Adaptive SSE round trip carries observations and narrows tools without forwarding private catalogues",async()=>{
@@ -2422,4 +2464,39 @@ test("Adaptive SSE round trip carries observations and narrows tools without for
   assert.ok(!calls[4].tools[0].function.parameters.properties.action.enum.some(a=>a==="connector.use"||a==="memory.manage"));
   assert.equal(calls.length,5);
  }finally{global.fetch=original;}
+});
+test("Owner Web Search OFF removes gateway web actions from every offered schema and instruction",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ for(const decl of [I.unifiedDeclaration(null,[],[],false,false).parameters,I.unifiedGeminiDeclaration(null,[],[],false,false).parametersJsonSchema]){
+  for(const a of ["web.search","web.read","web.crawl"])assert.ok(!decl.properties.action.enum.includes(a),a);
+  assert.ok(decl.properties.action.enum.includes("live.prayer"));
+ }
+ assert.ok(I.unifiedDeclaration().parameters.properties.action.enum.includes("web.search"));
+ const scoped=I.applyHandoffScope(I.unifiedInstruction,null,[],false,false);
+ assert.match(scoped,/Allowed action values: chat, /);
+ assert.doesNotMatch(scoped.split("Allowed action values: ")[1].split("\n")[0],/web\.search/);
+ // Live grounding is part of both protocols.
+ assert.match(I.unifiedInstruction,/never from memory/);
+ assert.match(I.createTextProposal("q","a".repeat(32)).instruction,/never from memory/);
+});
+test("Text-only Adaptive provider: a preface plus framed proposal streams only the preface and hands off the action",async()=>{
+ const original=global.fetch,old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";let calls=0;
+ global.fetch=async(url,opts)=>{
+  calls++;
+  const body=JSON.parse(opts.body);
+  const nonce=body.messages[0].content.match(/\[\[AKSARA_ACTION_([a-f0-9]{32})\]\]/)[1];
+  const content="Baik, aku lukis kucing itu. [[AKSARA_ACTION_"+nonce+"]]"+JSON.stringify({action:"studio.generate",prompt:"A cat"});
+  return Response.json({model:"free-ai",choices:[{index:0,message:{content},finish_reason:"stop"}]});
+ };
+ try{
+  const deltas=[];
+  const payload=req({question:"lukis kucing",equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,webSearchEnabled:false,allowedNativeHandoffActions:["studio.generate"],
+   nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["apisfreellm"],equalProviderPool:true,contextFallback:true,search:false}});
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-text-proposal-key")},payload),headers:{"x-nf-client-connection-ip":"text-preface-fixture"},streamDeadline:Date.now()+45000,onDelta:t=>deltas.push(t)});
+  const result=JSON.parse(response.body);
+  assert.equal(response.statusCode,200,response.body.slice(0,200));assert.equal(calls,1);
+  assert.equal(result.nativeAction.action,"studio.generate");
+  const shown=deltas.join("")+(result.reply||"");
+  assert.ok(!shown.includes("AKSARA_ACTION"),shown);assert.ok(!deltas.join("").includes("studio.generate"));
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
 });
