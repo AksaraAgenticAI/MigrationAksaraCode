@@ -149,7 +149,7 @@ jobs:
         if: ${{ !cancelled() }}
       - name: Run restored human experience, voice and refinement contracts
         if: ${{ !cancelled() }}
-        run: node --test tests/aksara-human-experience.test.cjs tests/aksara-unified-experience-voice.test.cjs tests/aksara-refinement-dec08.test.cjs tests/unified-intelligence-system-master.test.cjs
+        run: node --test tests/aksara-human-experience.test.cjs tests/aksara-unified-experience-voice.test.cjs tests/aksara-refinement-dec08.test.cjs tests/unified-intelligence-system-master.test.cjs tests/typed-action-architecture.test.cjs
       - name: Run Motion Engine V1 source contracts
         if: ${{ !cancelled() }}
         run: node --test tests/aksara-motion-engine-v1.test.cjs tests/aksara-pr217-ui-status.test.cjs tests/aksara-pr219-refinement.test.cjs
