@@ -1570,8 +1570,10 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val contentWidth=maxWidth
         val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,
             fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
-        val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
-        val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
+        // Generated assets stay attached when the proposing provider composes the reply around them: the image id is
+        // only ever set on-device (never parsed from a network reply) and artifacts are looked up locally by message id.
+        val studio=ai && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
+        val video=ai && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val accountName=LocalAksaraAccount.current?.name?:"Developer"
         val identityPadding=13.dp
         val identityAvatar=13.dp

@@ -21,6 +21,8 @@ internal object NativeActionSchema {
     val cryptoSymbols=listOf("BTC","ETH","SOL")
     val linuxPackages=listOf("gcc","g++","clang","python","python3","ffmpeg","tmux","git","node","nodejs","rustc","go")
     val probeBinaries=listOf("gcc","python","python3","clang","ffmpeg","tmux")
+    /** Studio Cloud aspect ratios (mirrors StudioRules.cloudRatios and the gateway). */
+    val studioAspects=listOf("1:1","4:5","9:16","16:9","3:2")
     private fun text(prompt:String,max:Int,required:Boolean)=(!required||prompt.isNotBlank())&&prompt.length<=max
 
     /** Argument grammar per typed action. Values are closed sets or bounded text; never a command line. */
@@ -58,6 +60,7 @@ internal object NativeActionSchema {
         val out=JSONObject()
         val allowed:Set<String> = when(action){
             "live.weather","live.prayer"->setOf("when","prayer")
+            "studio.generate"->setOf("aspect")
             "media.generate"->setOf("kind","size","quality","aspect","seconds","resolution","voice","reference")
             "task.run"->setOf("mode")
             "connector.use"->setOf("connector")
@@ -66,6 +69,7 @@ internal object NativeActionSchema {
         }
         if(!allowed.containsAll(extra))return null
         when(action){
+            "studio.generate"->out.put("aspect",choice(json,"aspect",studioAspects,false)?:return null)
             "live.weather"->{
                 out.put("when",choice(json,"when",listOf("today","tomorrow","current"),true)?:return null)
                 if(json.has("prayer")&&json.optString("prayer").isNotEmpty())return null
@@ -105,7 +109,7 @@ internal object NativeActionSchema {
         return out
     }
     fun describe(actions:Collection<String>):String = actions.filter{it in all&&it!="chat"}.joinToString("; "){a->when(a){
-        "studio.generate"->"studio.generate (prompt: faithful English visual prompt for a NEW Studio image)"
+        "studio.generate"->"studio.generate (prompt: faithful English visual prompt for a NEW Studio image; optional aspect: "+studioAspects.joinToString("|")+" only when the user stated a ratio or format)"
         "deep_research"->"deep_research (public web research; prompt: research topic from the user's request; not when the user asked you not to browse)"
         "web.search"->"web.search (prompt: standalone public search query; never private data; not when the user asked you not to browse)"
         "live.weather"->"live.weather (Malaysian weather; prompt: place named by the user, empty for the owner's authorized device location; when: today|tomorrow|current)"
@@ -147,6 +151,7 @@ internal object NativeActionSchema {
             if(action in promptRequired||action=="linux.probe")required.put("prompt")
         }
         when(action){
+            "studio.generate"->properties.put("aspect",enum(studioAspects,"Only when the user stated an aspect ratio or format"))
             "live.weather"->{properties.put("when",enum(listOf("current","today","tomorrow"),"Which forecast"));required.put("when")}
             "live.prayer"->{
                 properties.put("when",enum(listOf("today","tomorrow"),"Which day"));required.put("when")
@@ -199,6 +204,10 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
     private var releasedTail=""
     private var control=false
     val offered:Boolean get()=actions.any{it!="chat"}
+    /** This turn's control token, for a continuation that may propose again. */
+    internal val token:String get()=marker
+    /** A fresh frame (new nonce) over the same offered actions, for the next continuation round. */
+    fun next()=NativeActionFrame(actions,assets=assets,connectors=connectors)
 
     fun instruction():String = "Application actions available this turn: "+NativeActionSchema.describe(actions)+
         ". Answer ordinary requests normally. When the user's current request genuinely needs one of these actions, you may write one short sentence, then output "+marker+

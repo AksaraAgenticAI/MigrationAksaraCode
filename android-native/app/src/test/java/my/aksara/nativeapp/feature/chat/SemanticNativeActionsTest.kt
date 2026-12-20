@@ -66,74 +66,124 @@ class SemanticNativeActionsTest {
     private fun receipt(action:String)=ChatEvent.Done("data for "+action,"aksara_local",emptyList(),
         researchStatus="native_observation",toolsUsed=listOf(action))
 
-    @Test fun adaptiveReadbackPinsRecipientNarrowsScopeAndPreservesEvidence()=runBlocking {
-        val reads=listOf("system.monitor","today.crypto","today.github")
+    private fun call(id:String,d:NativeActionDirective?)=my.aksara.nativeapp.core.network.NativeActionTurn.Call(id,
+        d?.let{my.aksara.nativeapp.core.network.NativeActionSchema.functionName(it.action)}?:"unknown",d)
+
+    @Test fun adaptiveReadbackSendsEveryParallelResultWithIdsAndKeepsScopeForComparisons() {
+        val run=ActionTurnRun()
         val payload=adaptivePayload()
-        val executed=mutableListOf<String>()
-        var requests=0
-        val result=AdaptiveReadback.continueTurn(payload,reads.toSet()+"memory.manage",read(reads[0]),receipt(reads[0]),
-            {true},{ d->executed+=d.action;receipt(d.action) },{request->
-                requests++
-                assertEquals("groq",request.getString("nativeRecipient"))
-                assertFalse(request.has("coarseLocation")||request.has("actionConnectors")||request.has("inlineMemoryNonce"))
-                assertEquals(requests,request.getJSONArray("nativeResults").length())
-                val remaining=request.getJSONArray("allowedNativeHandoffActions")
-                assertEquals(reads.drop(requests).toSet(),(0 until remaining.length()).map{remaining.getString(it)}.toSet())
-                if(requests<3)ChatEvent.Done("","aksara_local",emptyList(),nativeAction=read(reads[requests]))
-                else ChatEvent.Done("summary","groq",emptyList())
-            },{false})
+        val offered=setOf("system.monitor","today.crypto","memory.manage")
+        // Parallel calls of the same action with different arguments are distinct work.
+        val btc=NativeActionDirective("today.crypto","BTC","groq","model")
+        val eth=NativeActionDirective("today.crypto","ETH","groq","model")
+        val step=listOf(run.record(call("c1",btc),receipt("today.crypto"),false),run.record(call("c2",eth),receipt("today.crypto"),false))
+        assertTrue(run.needsProvider(step,gateway=true))
+        val request=run.adaptiveRows(step,payload,offered)!!
+        assertFalse(request.has("coarseLocation")||request.has("actionConnectors")||request.has("inlineMemoryNonce"))
         assertTrue(payload.has("inlineMemoryNonce")&&!payload.has("nativeResults"))
-        assertEquals(3,requests)
-        assertEquals(reads.drop(1),executed)
-        assertEquals("summary",result.reply)
-        assertEquals(reads,result.toolsUsed)
+        val rows=request.getJSONArray("nativeResults")
+        assertEquals(listOf("c1","c2"),(0 until rows.length()).map{rows.getJSONObject(it).getString("id")})
+        assertEquals("BTC",rows.getJSONObject(0).getString("prompt"))
+        // Executed read types stay available: a comparison may read the same source again with new arguments.
+        val scope=request.getJSONArray("allowedNativeHandoffActions")
+        assertEquals(setOf("system.monitor","today.crypto"),(0 until scope.length()).map{scope.getString(it)}.toSet())
+        val next=run.adaptiveRows(listOf(run.record(call("c3",read("system.monitor")),receipt("system.monitor"),false)),payload,offered)!!
+        assertEquals(3,next.getJSONArray("nativeResults").length())
     }
 
-    @Test fun adaptivePrivateFailedDuplicateAndCancelledTurnsNeverReplay()=runBlocking {
-        val action="system.monitor"
-        val allowed=setOf(action,"today.github","memory.manage")
-        for(name in listOf("memory.manage","connector.use","media.generate","task.run","explorer.list","studio.history")){
-            val result=AdaptiveReadback.continueTurn(adaptivePayload(),allowed+name,read(name),receipt(name),
-                {true},{error("unexpected execution")},{error("private result shared")},{false})
-            assertEquals(receipt(name),result)
-        }
-        val original=receipt(action)
-        for(next in listOf(read(action),read("memory.manage"),read("today.github").copy(provider="another"))){
-            val answer=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
-                {error("invalid action executed")},{ChatEvent.Done("","aksara_local",emptyList(),nativeAction=next)},{false})
-            assertEquals(original.reply,answer.reply)
-        }
-        for(failure in listOf(original.copy(partial=true),original.copy(researchStatus="native_unavailable"),original.copy(reply=""))){
-            val answer=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),failure,{true},
-                {error("unexpected execution")},{error("invalid receipt shared")},{false})
-            assertEquals(failure.reply,answer.reply)
-        }
-        val revoked=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{false},
-            {error("unexpected execution")},{error("consent was revoked")},{false})
-        assertEquals(original.reply,revoked.reply)
-        val offline=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
-            {error("unexpected execution")},{throw java.io.IOException("offline")},{false})
-        assertEquals(original.reply,offline.reply)
-        try{
-            AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
-                {error("unexpected execution")},{throw kotlinx.coroutines.CancellationException("stop")},{false})
-            fail("cancellation must propagate")
-        }catch(_:kotlinx.coroutines.CancellationException){}
+    @Test fun duplicateCallsAreNeverExecutedTwiceButDifferentArgumentsAre() {
+        val run=ActionTurnRun()
+        val btc=NativeActionDirective("today.crypto","BTC","groq","model")
+        run.record(call("c1",btc),receipt("today.crypto"),false)
+        assertNotNull(run.prior(btc.copy(provider="other")))
+        assertNull(run.prior(btc.copy(prompt="ETH")))
+        assertNull(run.prior(NativeActionDirective("studio.generate","cat","groq","model",JSONObject().put("aspect","16:9"))))
+        val image=NativeActionDirective("studio.generate","cat","groq","model",JSONObject().put("aspect","1:1"))
+        run.record(call("i1",image),receipt("studio.generate"),false)
+        assertNull(run.prior(image.copy(args=JSONObject().put("aspect","16:9"))))
+        val again=run.record(call("c9",btc),run.prior(btc)!!.result,true)
+        assertTrue(again.repeated)
+        assertEquals(2,run.results.size)
     }
 
-    @Test fun liveFactReceiptsAreComposedByTheProposingProviderNotShownRaw()=runBlocking {
-        val prayer=NativeActionDirective("live.prayer","Shah Alam","groq","model")
-        // The gateway fact carries no native status; it is still a verified read the provider explains.
-        val fact=ChatEvent.Done("Waktu solat untuk Shah Alam (zon SGR01): Subuh 05:52, Zohor 13:15","aksara_local",emptyList(),
-            toolsUsed=listOf("live.prayer"))
-        var shared=""
-        val answer=AdaptiveReadback.continueTurn(adaptivePayload(),setOf("live.prayer","system.monitor"),prayer,fact,{true},
-            {error("unexpected execution")},{request->
-                shared=request.getJSONArray("nativeResults").getJSONObject(0).getString("content")
-                ChatEvent.Done("Subuh esok di Shah Alam pukul 05:52 ikut JAKIM.","groq",emptyList())
-            },{false})
-        assertEquals(fact.reply,shared)
-        assertEquals("Subuh esok di Shah Alam pukul 05:52 ikut JAKIM.",answer.reply)
-        assertEquals(listOf("live.prayer"),answer.toolsUsed)
+    @Test fun readbackRowsWithholdPrivateResultsAndReportRejectedCalls() {
+        val run=ActionTurnRun()
+        for(name in listOf("memory.manage","connector.use","task.run","explorer.list","studio.history")){
+            val row=AdaptiveReadback.row(run.record(call(name,read(name)),receipt(name),false))!!
+            assertTrue(row.getBoolean("withheld"));assertFalse(row.has("content"))
+        }
+        val image=AdaptiveReadback.row(run.record(call("img",NativeActionDirective("studio.generate","a red bicycle","groq","m")),receipt("studio.generate"),false))!!
+        assertEquals("a red bicycle",image.getString("prompt"));assertTrue(image.getBoolean("withheld"))
+        val rejected=AdaptiveReadback.row(run.record(call("bad",null),null,false))!!
+        assertEquals(setOf("id","error"),rejected.keys().asSequence().toSet())
+        val failed=AdaptiveReadback.row(run.record(call("f",read("system.monitor")),receipt("system.monitor").copy(researchStatus="native_unavailable"),false))!!
+        assertTrue(failed.getBoolean("error"));assertEquals("data for system.monitor",failed.getString("content"))
+        // A receipt that cannot be shared safely ends the readback; the receipts stand as the answer.
+        for(unsafe in listOf(receipt("today.github").copy(partial=true),receipt("today.github").copy(reply=""),receipt("today.github").copy(provider="groq")))
+            assertNull(AdaptiveReadback.row(ActionTurnRun().record(call("u",read("today.github")),unsafe,false)))
+    }
+
+    @Test fun readbackIsBoundedByTheGatewayEnvelopeNotByActionType() {
+        val run=ActionTurnRun()
+        val first=(0 until AdaptiveReadback.MAX_RESULTS).map{run.record(call("c$it",NativeActionDirective("today.crypto","T$it","groq","m")),receipt("today.crypto"),false)}
+        assertNotNull(run.adaptiveRows(first,adaptivePayload(),setOf("today.crypto")))
+        assertNull(run.adaptiveRows(listOf(run.record(call("over",read("system.monitor")),receipt("system.monitor"),false)),adaptivePayload(),setOf("system.monitor")))
+        assertNull(ActionTurnRun().adaptiveRows(first.take(1),adaptivePayload().put("nativeIntentResolved",true),setOf("today.crypto")))
+    }
+
+    @Test fun generativeOnlyStepsDoNotRoundTripAndPersonalProvidersHearRejections() {
+        val run=ActionTurnRun()
+        val image=listOf(run.record(call("i",NativeActionDirective("studio.generate","cat","groq","m")),receipt("studio.generate"),false))
+        assertFalse(run.needsProvider(image,gateway=true))
+        assertFalse(run.needsProvider(image,gateway=false))
+        val rejected=listOf(run.record(call("r",null),null,false))
+        assertFalse(run.needsProvider(rejected,gateway=true))
+        assertTrue(run.needsProvider(rejected,gateway=false))
+    }
+
+    @Test fun providerContinuationKeepsGeneratedImageSourcesAndExecutionMetadata() {
+        val run=ActionTurnRun()
+        val studio=ChatEvent.Done("Imej siap.","aksara_local",emptyList(),researchStatus="native_observation",
+            toolsUsed=listOf("studio.generate"),studioImageId="img-42",nativeAudit=mapOf("Studio" to "klein"))
+        val crypto=ChatEvent.Done("BTC 1","aksara_local",listOf("CoinGecko" to "https://www.coingecko.com"),
+            researchStatus="native_observation",toolsUsed=listOf("today.crypto"),evidenceLevel="verified_live")
+        run.record(call("i",NativeActionDirective("studio.generate","cat","groq","m")),studio,false)
+        run.record(call("c",read("today.crypto")),crypto,false)
+        val answer=run.carry(ChatEvent.Done("Ini imej dan harga.","groq",emptyList(),model="m"))
+        assertEquals("img-42",answer.studioImageId)
+        assertEquals(listOf("studio.generate","today.crypto"),answer.toolsUsed)
+        assertEquals(crypto.sources,answer.sources)
+        assertEquals("native_observation",answer.researchStatus)
+        assertEquals("verified_live",answer.evidenceLevel)
+        assertEquals("klein",answer.nativeAudit["Studio"])
+        assertEquals("Ini imej dan harga.",answer.reply)
+        // Without a continuation, a lone receipt is the answer unchanged.
+        val single=ActionTurnRun().also{it.record(call("i",read("studio.generate")),studio,false)}
+        assertEquals(studio.reply,single.conclude("",studio,gateway=true).reply)
+        assertEquals("img-42",single.conclude("Sedang menjana.",studio,gateway=true).studioImageId)
+    }
+
+    @Test fun gatewayParallelCallsBecomeOneActionTurnWithIdsKept() {
+        val T=my.aksara.nativeapp.core.network.NativeActionTurn
+        val rows=org.json.JSONArray()
+            .put(JSONObject().put("id","a1").put("action","today.crypto").put("prompt","BTC").put("provider","groq").put("model","m"))
+            .put(JSONObject().put("id","a1").put("action","system.monitor").put("prompt","").put("provider","groq").put("model","m"))
+            .put(JSONObject().put("id","r").put("name","aksara_shell").put("rejected",true))
+            .put(JSONObject().put("id","bad").put("action","shell.exec").put("prompt","rm").put("provider","groq").put("model","m"))
+        val turn=T.fromGateway(rows)!!
+        assertEquals(listOf("a1","call-1","r","bad"),turn.calls.map{it.id})
+        assertEquals(listOf("today.crypto","system.monitor",null,null),turn.calls.map{it.directive?.action})
+        assertNull(T.fromGateway(org.json.JSONArray().put(JSONObject().put("id","r").put("rejected",true))))
+        assertNull(T.fromGateway(org.json.JSONArray().apply{repeat(9){put(rows.getJSONObject(0))}}))
+        assertNull(T.fromGateway(null))
+    }
+
+    @Test fun studioAspectIsAClosedOptionalArgument() {
+        val schema=my.aksara.nativeapp.core.network.NativeActionSchema
+        assertEquals("16:9",schema.args("studio.generate",JSONObject().put("action","studio.generate").put("aspect","16:9"))?.getString("aspect"))
+        assertEquals("",schema.args("studio.generate",JSONObject().put("action","studio.generate"))?.getString("aspect"))
+        assertNull(schema.args("studio.generate",JSONObject().put("action","studio.generate").put("aspect","21:9")))
+        assertNull(schema.args("studio.generate",JSONObject().put("action","studio.generate").put("seed",1)))
+        assertTrue(schema.functionSchema("studio.generate").toString().contains("16:9"))
     }
 }

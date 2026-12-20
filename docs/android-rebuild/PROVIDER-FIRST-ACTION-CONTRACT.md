@@ -25,12 +25,26 @@ Common rules:
 2. Any `[[AKSARA_ACTION_` token outside a Markdown code fence, whatever its nonce or position, is
    control metadata: it and everything after it are never rendered, persisted or replayed. Only
    this turn's nonce followed by one valid JSON object becomes a proposal.
-3. Only the first function call of a turn is a proposal; text after a call is withheld.
+3. A turn may carry several function calls (parallel calls, up to 8 per turn). Each keeps its
+   provider call id; invalid or unauthorized calls stay in the turn and receive an honest
+   "not executed" result. A call identical to one already executed this turn (same action,
+   prompt and arguments) is answered from the earlier result and never executed twice; the
+   same action with different arguments (a comparison) runs. A compatibility frame must hold
+   exactly one JSON object; anything after it other than an identical repeated frame (a
+   conflicting marker, cancellation text, malformed tail) makes the proposal invalid and
+   nothing runs.
 4. Results return to the proposing provider, which composes the answer:
    - personal native calls: provider-native tool-result continuation (existing);
    - personal compatibility frame: text continuation with results as data (new);
-   - Adaptive: `nativeResults` readback to the same recipient for public live facts and read-only
-     device inventory (extended).
+   - Adaptive: `nativeResults` readback (rows `{id, action, prompt?, content | withheld, error?}`)
+     to the same recipient for public live facts and read-only device inventory. Executed read
+     types stay offered, so multi-step reasoning and comparisons continue; the bound is the
+     gateway result envelope (16 results), an 8-round loop guard, the deadline and consent.
+   - Personal routes: each continuation consumes one call of the owner's `maxCalls` allowance;
+     the provider may keep proposing while the allowance lasts (the compatibility frame gets a
+     fresh nonce per round). Generated assets, tasks and memory changes do not round-trip.
+6. Results that the provider continues from keep the executed metadata: `studioImageId`,
+   sources, evidence links, tools used and audit survive into the composed answer on both routes.
 5. Side-effect actions (media, task, connector, memory) keep their own approval paths and receipts;
    connector output, workspace files, Studio history and memory never enter readback.
 
@@ -58,11 +72,26 @@ user-typed syntax, not intent inference.
 
 - Owner consent boundaries: personal `web.search` still needs the saved public-research grant;
   Adaptive readback still requires Adaptive context-sharing consent at each step.
-- Provider-hosted web search tools (Anthropic `web_search`, Gemini `google_search`, OpenAI
-  Responses `web_search`) are not enabled on personal routes in this change. Their availability
-  depends on account/organisation settings and combination rules with function declarations that
-  cannot be verified without live keys; enabling them blind could break every chat for an account
-  where the tool is disabled. Aksara's own `web.search` action remains the web capability there.
+- Provider-hosted web search (Anthropic `web_search_20250305`, Gemini `google_search`, OpenAI
+  `web_search_options` on search models) is used on personal routes when Web Search is on and
+  Public Research is granted, on ordinary chat without private context. Support is negotiated
+  without a preflight: a pre-inference HTTP 400 drops the feature and retries the turn once; only
+  a successful degraded retry records the provider/model as incompatible (per device, 7 days).
+  Function calling uses the same negotiation. Searches are billed to the owner's key.
+
+## Studio settings in Chat
+
+Chat uses the owner's Studio engine, ratio and quality. A ratio stated in the request (`aspect`,
+closed set 1:1, 4:5, 9:16, 16:9, 3:2) wins on engines that support it; on fixed 1:1 engines the
+owner's engine is kept and the reply says why the ratio differs. Horde is no longer replaced.
+
+## Known limitations
+
+- Adaptive readback replays results as data in a new gateway request, not as native
+  `tool_result` messages (the gateway is stateless); Gemini thought signatures are not preserved.
+- In a batch mixing device and gateway-executed calls, the gateway-run calls are reported as
+  not executed to the provider.
+- OpenAI hosted search is limited to Chat Completions search models (no Responses API route).
 
 ## Device verification required
 

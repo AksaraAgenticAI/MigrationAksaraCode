@@ -21,7 +21,8 @@ internal object NativeToolRouter {
         LINUX("linux.inventory"), EXPLORER("explorer.list"), RESEARCH("deep_research"),
         LINUX_PROBE("linux.probe"), STUDIO("studio.history"), STUDIO_GENERATE("studio.generate"), REGISTRY("system.registry"), PROVIDER_HEALTH("provider.health")
     }
-    data class Request(val tool:Tool,val argument:String="",val refresh:Boolean=false)
+    /** [aspect]: an aspect ratio the user stated for a Studio image (validated closed set), empty otherwise. */
+    data class Request(val tool:Tool,val argument:String="",val refresh:Boolean=false,val aspect:String="")
     /**
      * Optional deterministic shortcut, language-neutral: `/native <action-id> [argument]` with the same typed
      * vocabulary and validation as a provider proposal. Natural requests never need it.
@@ -292,11 +293,11 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         // memory pressure is not a reason to refuse (Studio does not refuse either).
         val prompt=my.aksara.nativeapp.feature.studio.StudioRules.prompt(r.argument)
         val prefs=context.getSharedPreferences("aksara-studio-v2",android.content.Context.MODE_PRIVATE)
-        val settings=my.aksara.nativeapp.feature.studio.StudioRules.chatSettings(prefs.getString("model",null),prefs.getString("ratio",null),prefs.getString("quality",null))
+        val settings=my.aksara.nativeapp.feature.studio.StudioRules.chatSettings(prefs.getString("model",null),prefs.getString("ratio",null),prefs.getString("quality",null),r.aspect.ifEmpty{null})
         val result=my.aksara.nativeapp.feature.studio.StudioGateway.generate(prompt,settings.model,"none",settings.quality,settings.ratio)
         try{
             val row=my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).save(result.bitmap,"CLOUD",result.model,prompt,result.elapsed,null,settings.ratio,settings.quality,"none")
-            return answer(r,"**Studio Antara · imej siap**\n\n"+row.model+" · "+row.width+"×"+row.height+"\n\nDisimpan dalam galeri Studio.").copy(studioImageId=row.id)
+            return answer(r,"**Studio Antara · imej siap**\n\n"+row.model+" · "+row.width+"×"+row.height+" · "+settings.ratio+" · "+settings.quality+(settings.note?.let{"\n\n"+it}?:"")+"\n\nDisimpan dalam galeri Studio.").copy(studioImageId=row.id)
         }finally{result.bitmap.recycle()}
     }
     private suspend fun research(r:NativeToolRouter.Request,progress:(String,String)->Unit):ChatEvent.Done=coroutineScope{
