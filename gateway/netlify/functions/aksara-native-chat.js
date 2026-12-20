@@ -21,7 +21,9 @@ const Facts=require("./aksara-live-facts");
 const GlobalGuard=require("./aksara-global-guard-v5");
 const Auth=require("./lib/aksara-auth");
 const ORIGIN="https://aksara-native-gateway.netlify.app";
-const MODELS=new Set(["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]);
+// The operator names the Gemini models through GEMINI_MODEL*; any well-formed Gemini model ID is usable,
+// so a new model needs configuration, not a code change. The pattern only keeps the ID safe for the URL path.
+const MODELS={has:value=>typeof value==="string"&&/^gemini-[a-z0-9][a-z0-9.-]{0,58}$/.test(value)};
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
 const Horde=require("./lib/aksara-horde-queue");

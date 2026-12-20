@@ -160,11 +160,6 @@ class ForgeProductConformanceTest {
             Message("a1", "assistant", "Jawapan", 2L),
             Message("u2", "user", "Topik kedua", 3L)
         )
-        val first = ContextPolicy.sessionRecall(turns, "Apa mesej pertama aku?")
-        val last = ContextPolicy.sessionRecall(turns, "Apa mesej terakhir aku?")
-        assertTrue(first.orEmpty().endsWith("Topik pertama"))
-        assertTrue(last.orEmpty().endsWith("Topik kedua"))
-        assertNull(ContextPolicy.sessionRecall(turns, "Terangkan Kotlin"))
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"approved":true}"""))
         assertNull(McpChatTools.parse("""{"index":0,"arguments":{},"endpoint":"https://other.test"}"""))
 
@@ -190,9 +185,6 @@ class ForgeProductConformanceTest {
         assertEquals("Kotlin coroutine cancellation contract",hits.single().user)
         assertTrue(NativeEpisodicMemory.retrieve(archive,starts,setOf("old"),"Kotlin coroutine").isEmpty())
         assertTrue(NativeEpisodicMemory.retrieve(archive,starts,emptySet(),"astronomy telescope").isEmpty())
-        val exact=NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku dalam semua sesi")!!
-        assertTrue(NativeEpisodicMemory.recallArchiveBoundary(archive,emptyList(),emptySet(),exact)
-            .endsWith("Kotlin coroutine cancellation contract"))
         var checks=0
         assertThrows(kotlinx.coroutines.CancellationException::class.java){
             NativeEpisodicMemory.retrieve(archive,starts,emptySet(),"Kotlin",checkCancelled={

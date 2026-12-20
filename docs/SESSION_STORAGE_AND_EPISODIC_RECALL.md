@@ -35,3 +35,19 @@ migration or compatibility layer. A device that still has `conversation.enc` sim
 - Used only by explicit/implicit archive recall; the normal chat path is unchanged.
 - The trigger phrases that decide a message is a recall request are still pattern based and
   unchanged by this work.
+
+## Recall without phrase triggers
+
+Natural recall ("what did I tell you about X", "my first message") is no longer parsed. Those turns
+use the normal pipeline, where the E5 index (lexical fallback when it is cold) supplies the most
+relevant archived turns as context and the selected provider answers. No extra provider request is made.
+
+Only two literal command prefixes remain, because they are a consent protocol rather than intent
+detection: `ingat sesi lama:` searches locally and shows the excerpt on the device, `rujuk sesi lama:`
+lets an eligible excerpt join the provider request. Removed: the natural-language recall regexes, the
+implicit recall probe, the whole-archive first/last-message interceptor and the active-session
+first/last-message interceptor. Deletion integrity is unchanged: recall maps index hits back onto live
+archive turns, so a deleted turn cannot come back through the derived index.
+
+Known limitation: an exact "first/last message across every session" answer now depends on the
+provider seeing the relevant turn through E5 retrieval; it is no longer guaranteed verbatim.

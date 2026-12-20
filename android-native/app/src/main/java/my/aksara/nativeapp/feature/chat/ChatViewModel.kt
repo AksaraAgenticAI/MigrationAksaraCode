@@ -858,7 +858,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val archiveRequest = if (!publicOnly && effective == null && documentText.isBlank() &&
                     !hasPlugin && attachmentNames.isEmpty() && (media?.length() ?: 0) == 0 &&
                     (uploadedFiles?.length() ?: 0) == 0)
-                    NativeEpisodicMemory.request(memoryQuestion, previous.isEmpty()) else null
+                    NativeEpisodicMemory.request(memoryQuestion) else null
                 val archiveEnabled = savedContext.memoryEnabled && contextReadable && storageReadable
                 var archiveHits: List<NativeEpisodicMemory.Hit>? = null
                 suspend fun recall(request: NativeEpisodicMemory.Request): List<NativeEpisodicMemory.Hit> {
@@ -987,28 +987,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             contextMaintenance.reviewLocal(localQuestion, answer, previous, user, assistant)
                         }
                     }
-                    return@launch
-                }
-                val sessionRecall=if(!publicOnly&&effective==null&&!hasPlugin)
-                    ContextPolicy.sessionRecall(previous,routeQuestion) else null
-                if(sessionRecall!=null){
-                    val model="native-session-recall-v1"
-                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=sessionRecall,incomplete=false,provider="aksara_local",model=model)else it},
-                        lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
-                    return@launch
-                }
-                val archiveBoundary=if(!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
-                    NativeEpisodicMemory.archiveBoundary(routeQuestion) else null
-                if(archiveBoundary!=null){
-                    val reply=if(!savedContext.memoryEnabled||!contextReadable||!storageReadable) "Memori arkib tidak tersedia."
-                    else withContext(Dispatchers.Default){
-                        NativeEpisodicMemory.recallArchiveBoundary(state.value.archive,previous,setOf(user.id,assistant.id),archiveBoundary)
-                    }
-                    ensureActive()
-                    if(activeRequestId!=requestId)return@launch
-                    val model="native-archive-boundary-v1"
-                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model=model)else it},
-                        lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
                 // Self-knowledge is build-bound and independent of access mode or external search.

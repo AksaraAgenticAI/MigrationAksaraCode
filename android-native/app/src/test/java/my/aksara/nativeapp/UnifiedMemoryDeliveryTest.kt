@@ -64,8 +64,6 @@ class UnifiedMemoryDeliveryTest {
         assertTrue(ContextPolicy.withoutSupersededPairs(multi,listOf(corrected)).isEmpty())
         val current=listOf(Message("c","user","Nama projek aku Orchid",at=20),Message("d","assistant","Orchid",at=21))
         assertEquals(current,ContextPolicy.withoutSupersededPairs(current,listOf(corrected.copy(forgotten=false))))
-        assertNotNull(NativeEpisodicMemory.implicitRequest(question))
-        assertNull(NativeEpisodicMemory.implicitRequest("apa itu relativiti"))
     }
 
     @Test fun semanticHintsSelectCanonicalFactsWithoutExposingArchivedReply(){

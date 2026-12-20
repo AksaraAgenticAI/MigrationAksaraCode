@@ -73,12 +73,6 @@ internal object LiveExecutionIntent {
         if(Regex("^(?:tolong )?(?:semak|tunjukkan) (?:sejarah|status|imej terakhir) studio(?: aku)?$",RegexOption.IGNORE_CASE).matches(text))return "status studio"
         return q
     }
-    fun memoryQuestion(q:String):String {
-        val text=clean(q)
-        if(text.length>300 || text.contains('\n'))return q
-        val match=Regex("^(?:tolong )?(?:ingat semula|ingat balik|cari dalam ingatan) (?:tentang |mengenai )?(.+)$",RegexOption.IGNORE_CASE).matchEntire(text)?:return q
-        return "ingat sesi lama: "+match.groupValues[1]
-    }
 }
 
 /** Shared clock anchor and display format for Dynamic Island and Live Execution. */
