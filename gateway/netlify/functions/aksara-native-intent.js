@@ -175,16 +175,16 @@ async function choose({question,order,deadline,signal,infer,now=Date.now}){
 }
 // One explicit web veto shared by validation, typed intent and recovery.
 function webDenied(q){return /\b(?:jangan cari|tanpa carian|jangan guna web|jangan guna internet|tanpa web|tanpa internet|tak perlu cari|jangan buka|no search|no web|without web|do not browse|don't browse|do not search|don't search|do not use the internet|don't use the internet)\b/i.test(q);}
+// Research and URL reads are protocol facts, mirroring the client plan: the explicit `cari sumber awam:`
+// command prefix, or a message that is nothing but one public URL. Any other wording reaches search only
+// through the provider's own structured tool call, never through a phrase list.
 function researchRequested(question){
- const q=String(question||"").trim().replace(/\b(?:skrg|skang|sekrang)\b/gi,"sekarang").replace(/\b(?:tlg|tolg)\b/gi,"tolong");
- if(!q||webDenied(q)||q.startsWith("/"))return false;
- if(/^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau|saya mahu anda)\s+)*(?:cari(?:kan)?\s+(?:sumber|maklumat|di web|dalam talian|online|web|berita|artikel|kajian|fakta)|carian\s+web|google(?=\s+\S)|web search|search(?:\s+(?:the web|online|for|web))?\b|find\s+(?:sources|articles|news|information)|look\s+up|semak\s+fakta|fact[- ]check|deep research|kajian mendalam|research\s+(?:on|about)|penyelidikan\s+(?:tentang|mengenai))\b/i.test(q)&&!/^google\s+.+\b(?:ialah|adalah|merupakan|is|are|was|were|mempunyai|has|have|telah|sudah)\b/i.test(q))return true;
- if(/^(?:aku|saya|i|my|nama aku|nama saya|projek aku|projek saya|my project|my name)\b/i.test(q)||/\b(?:aku|saya|kau|awak|anda|aksara|my|your|you)\b/i.test(q))return false;
- return /^(?:(?:tolong|please|cuba)\s+)*(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|bila(?:kah)?|di mana|macam mana|bagaimana|what|who|when|where|how|semak|check|tunjuk(?:kan)?|show|senaraikan|list|berikan|give|harga|price|cuaca|weather|berita|news|latest|terkini|current|status|keputusan|jadual)\b/i.test(q)&&/\b(?:terkini|sekarang|hari ini|hari ni|latest|current|today|right now|this week|minggu ini|baru-baru ini|recent)\b/i.test(q)&&/\b(?:berita|news|harga|price|prices|cuaca|weather|suhu|temperature|ramalan|forecast|keputusan|results|scores|skor|jadual|schedule|kadar|rate|exchange rate|presiden|president|perdana menteri|prime minister|pilihan raya|election|versi|version|release|kemas kini|updates?|status|outage|gangguan|population|populasi|model|models)\b/i.test(q);
+ const q=String(question||"").trim();
+ return !webDenied(q)&&/^cari sumber awam:\s*\S/i.test(q);
 }
 function requestsUrlRead(question){
  const q=String(question||"").trim();
- return !webDenied(q)&&(/^https:\/\/[^\s<>]+$/i.test(q)||/^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau)\s+)*(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check|crawl|crawler|rayap|merayap|teroka|open|read|visit|inspect|summari[sz]e|ringkaskan|compare|bandingkan|explain|terangkan|what|apa|apakah)\b/i.test(q));
+ return !webDenied(q)&&/^https:\/\/[^\s<>]+$/i.test(q);
 }
 // Selected Skill content is an inference scope, not a public search payload.
 // Modern requests may resolve a standalone public action from the user turn

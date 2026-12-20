@@ -1270,7 +1270,7 @@ test("explicit web veto wins over direct URL, search flags and intent recovery",
   assert.equal(r.url,null,veto);assert.equal(r.search,false,veto);assert.equal(r.crawl,false,veto);
   assert.equal(Intent.publicWebAllowed(r,q,raw),false,veto);
  }
- const raw=req({question:"Baca https://example.org/",nativePlan:plan});
+ const raw=req({question:"https://example.org/",nativePlan:plan});
  const r=G.validate(raw);assert.equal(r.url,"https://example.org/");
  assert.equal(Intent.publicWebAllowed(r,r.q,raw),true);
  assert.equal(Intent.publicWebAllowed({...r,skillContext:"PRIVATE"},r.q,raw),false);
@@ -1621,17 +1621,13 @@ test("Protected multimodal MCP pins vision before disclosure and requires every 
  assert.equal((await protectedRequest(body,{geminiCall:async()=>answer})).statusCode,503);
 });
 
-test("research hint rejects standalone freshness and vendor references even from legacy research plans",()=>{
+test("research is structural: only the explicit public-source prefix triggers search, and a veto wins",()=>{
  const plan={purpose:"chat",task:"research",effort:"medium",providers:["gemini","groq"],search:true};
- for(const question of ["Aku sekarang tinggal di Shah Alam","My current project is Aksara","Google Gemini ialah model AI","Apa model kau guna sekarang?","Aku suka jawapan ringkas","Terangkan apa itu objek JSON"]){
+ for(const question of ["Aku sekarang tinggal di Shah Alam","Google Gemini ialah model AI","Terangkan apa itu objek JSON"]){
   const r=G.validate(req({question,nativePlan:plan}));assert.equal(r.search,false,question);assert.equal(r.task,"general",question);
  }
- for(const question of ["cari di web Kotlin","google Kotlin","cari maklumat Kotlin","Apa harga bitcoin sekarang?","Berita teknologi terkini","What is the latest Kotlin version?"]){
-  assert.equal(G.validate(req({question,nativePlan:plan})).search,true,question);
- }
- for(const question of ["Cari sumber Kotlin tanpa internet","Search for news, do not browse","Cari berita terkini, jangan guna web"]){
-  assert.equal(G.validate(req({question,nativePlan:plan})).search,false,question);
- }
+ assert.equal(G.validate(req({question:"cari sumber awam: Kotlin",nativePlan:plan})).search,true);
+ assert.equal(G.validate(req({question:"cari sumber awam: Kotlin tanpa internet",nativePlan:plan})).search,false);
 });
 
 test("code execution and URL access require actual request rather than incidental text",()=>{
@@ -1642,7 +1638,7 @@ test("code execution and URL access require actual request rather than incidenta
   assert.deepEqual(Potential.geminiTools(G.validate(req({question})),{}, {toolExecutionEnabled:true},{}),[{code_execution:{}}],question);
  }
  assert.equal(G.validate(req({question:"Bina contoh kod dengan URL https://example.org/"})).url,null);
- assert.equal(G.validate(req({question:"Baca https://example.org/"})).url,"https://example.org/");
+ assert.equal(G.validate(req({question:"https://example.org/"})).url,"https://example.org/");
 });
 
 test("inline media requires the whole modality set and an exact current free model",()=>{

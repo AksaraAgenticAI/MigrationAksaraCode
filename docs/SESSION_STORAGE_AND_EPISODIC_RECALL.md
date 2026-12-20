@@ -49,5 +49,9 @@ implicit recall probe, the whole-archive first/last-message interceptor and the 
 first/last-message interceptor. Deletion integrity is unchanged: recall maps index hits back onto live
 archive turns, so a deleted turn cannot come back through the derived index.
 
-Known limitation: an exact "first/last message across every session" answer now depends on the
-provider seeing the relevant turn through E5 retrieval; it is no longer guaranteed verbatim.
+Chronological anchors: `UnifiedContextEngine.retrieve` also attaches the earliest eligible archive
+pair and the latest eligible pair that is not already in the active messages, tagged with
+`ARCHIVE_ANCHOR_MARKER` and capped at 800 characters each. They are data, not a trigger: no phrase is
+matched, no extra provider request is made, and they respect the retrieval budget and turn limit.
+Anchors are excluded from the recalled-id set. Turns removed by the owner, and turns whose id is the
+source of a forgotten fact stamp, are never anchored, so deletion integrity is preserved.

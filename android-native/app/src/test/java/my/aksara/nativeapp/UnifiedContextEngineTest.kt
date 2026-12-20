@@ -18,6 +18,9 @@ import org.junit.Test
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
+/** Retrieved history without the always-present chronological anchors, which are asserted in their own test. */
+private fun core(r:UnifiedContextEngine.RetrievedContext)=r.history.filterNot{it.text.startsWith("[Anchor kronologi")}.map{it.id}
+
 class UnifiedContextEngineTest {
     @Test fun e5IdleArchiveResumesAfterResourcePauseWithoutRebuildingCompletedRows()=runBlocking{
         val index=FakeIndex()
@@ -76,13 +79,37 @@ class UnifiedContextEngineTest {
             Message("u3","user","Topik yang berbeza",at=20),Message("a3","assistant","Baik",at=21))
         val result=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive,
             semanticSessionStarts=listOf("u1","u3"))
-        assertEquals(listOf("u1","a1","u2","a2"),result.history.map{it.id})
+        assertEquals(listOf("u1","a1","u2","a2"),core(result))
         assertTrue(result.history.first{it.id=="u2"}.text.contains("Konteks bersebelahan"))
         val boundary=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive,
             semanticSessionStarts=listOf("u1","u2","u3"))
-        assertEquals(listOf("u1","a1"),boundary.history.map{it.id})
+        assertEquals(listOf("u1","a1"),core(boundary))
         val unknown=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive)
-        assertEquals(listOf("u1","a1"),unknown.history.map{it.id})
+        assertEquals(listOf("u1","a1"),core(unknown))
+        engine.close()
+    }
+
+    @Test fun chronologicalAnchorsAreDataNotATriggerAndRespectDeletion()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val archive=listOf(
+            Message("u1","user","Mesej paling awal",at=10),Message("a1","assistant","Jawapan awal",at=11),
+            Message("u2","user","Topik tengah",at=20),Message("a2","assistant","Jawapan tengah",at=21),
+            Message("u3","user","Mesej sesi terakhir",at=30),Message("a3","assistant","Jawapan terakhir",at=31))
+        // Wording is irrelevant: no phrase is detected, the anchors are simply candidate data.
+        val result=engine.retrieve(emptyList(),"cuaca esok bagaimana","",true,semanticMessages=archive)
+        val texts=result.history.joinToString("\n"){it.text}
+        assertTrue(texts.contains("Mesej paling awal"))
+        assertTrue(texts.contains("Mesej sesi terakhir"))
+        assertFalse("middle turn is not an anchor",texts.contains("Topik tengah"))
+        // Deleting the earliest turn moves the anchor; a deleted turn can never be resurrected.
+        val afterDelete=engine.retrieve(emptyList(),"cuaca esok bagaimana","",true,
+            semanticMessages=archive.filterNot{it.id=="u1"||it.id=="a1"})
+        val remaining=afterDelete.history.joinToString("\n"){it.text}
+        assertFalse(remaining.contains("Mesej paling awal"))
+        assertTrue(remaining.contains("Topik tengah"))
+        // The active session is never duplicated as an anchor.
+        val active=engine.retrieve(archive.takeLast(2),"cuaca esok bagaimana","",true,semanticMessages=archive)
+        assertEquals(1,active.history.count{it.id=="u3"})
         engine.close()
     }
 
@@ -118,11 +145,11 @@ class UnifiedContextEngineTest {
         engine.prepareSemanticDreaming(notes,true)
         val result=engine.retrieve(emptyList(),"needle",notes,true,semanticMessages=archive,
             factStamps=listOf(FactStamp("project",1,10,sourceMessageId="u")))
-        assertEquals(listOf("u","a"),result.history.map{it.id})
+        assertEquals(listOf("u","a"),core(result))
         assertTrue(result.selectedMemory.contains("alpha target"))
         val forgotten=engine.retrieve(emptyList(),"needle","",true,semanticMessages=archive,
             factStamps=listOf(FactStamp("project",2,20,forgotten=true,sourceMessageId="u")))
-        assertTrue(forgotten.history.isEmpty())
+        assertTrue(forgotten.history.map{it.id+":"+it.text.take(60)}.toString(),forgotten.history.isEmpty())
         engine.close()
     }
 
@@ -139,7 +166,7 @@ class UnifiedContextEngineTest {
             semanticMessages=archive,maxHistoryChars=1000,maxHistoryTurns=4)
         assertTrue(result.semanticMatches.isEmpty())
         assertTrue(result.graphMatches.isEmpty())
-        assertEquals(listOf("daniel","answer"),result.history.map{it.id})
+        assertEquals(listOf("daniel","answer"),core(result))
         assertTrue(result.history.first().text.contains("fotografi"))
         assertTrue(result.history.sumOf{it.text.length}<=1000)
         val forgotten=engine.retrieve(emptyList(),"Siapa yang minat fotografi?","",true,
@@ -459,7 +486,7 @@ class UnifiedContextEngineTest {
         val result=engine.retrieve(rows,"alpha target","",true,maxHistoryChars=1000,maxHistoryTurns=8)
         assertTrue(result.history.size<=8)
         assertTrue(result.history.sumOf{it.text.length}<=1000)
-        assertEquals(result.history.size,result.history.map{it.id}.distinct().size)
+        assertEquals(result.history.size,core(result).distinct().size)
         engine.close()
     }
 
