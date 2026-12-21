@@ -12,6 +12,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.geometry.Offset
@@ -222,7 +226,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
  * The Haze source remains the real scene, never a previous lens's tint. */
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
-    role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f, content: @Composable BoxScope.() -> Unit) {
+    role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
+    physics:Boolean=true, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val material = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
@@ -240,6 +245,22 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     // Cache the compiled lens across layout and focus changes.
     val lens = if(optical && android.os.Build.VERSION.SDK_INT >= 33) remember { lazy { FluidityLens() } } else null
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
+    // Touch-responsive glass: observed on the Initial pass and never consumed, so every gesture keeps its meaning.
+    // The press value springs in and out and is read only in the layer block (no recomposition per frame).
+    val touchPress = if(useShader && physics) remember { androidx.compose.animation.core.Animatable(0f) } else null
+    val touchPoint = remember { FloatArray(2) }
+    val touchInput = if(touchPress != null && aksaraMotionAllowed()) Modifier.pointerInput(Unit) {
+        kotlinx.coroutines.coroutineScope {
+            val springs = this
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                touchPoint[0] = down.position.x; touchPoint[1] = down.position.y
+                springs.launch { touchPress.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .72f, stiffness = 520f)) }
+                waitForUpOrCancellation(PointerEventPass.Initial)
+                springs.launch { touchPress.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .42f, stiffness = 260f)) }
+            }
+        }
+    } else Modifier
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
@@ -273,13 +294,16 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
         else Modifier
     val elevation = if(material==LiquidGlassRole.Floating && depth==0 && !ime && AksaraThemeState.isDefault) 5.dp else 0.dp
-    Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
+    Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge).then(touchInput)) {
         if(samplesBackdrop) {
             // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
             val opticalShape=shape
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
                 this.shape=opticalShape;clip=true
-                renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
+                // Tilt moves the specular light; the press drives the local compression. Both are read here only.
+                renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale,
+                    lightX=AksaraTilt.x*.9f,lightY=1f-AksaraTilt.y*.5f,
+                    touchX=touchPoint[0],touchY=touchPoint[1],touchAmount=touchPress?.value?:0f,physics=physics)
             } else Modifier
             // The outer surface already clips the entire bubble to the exact same
             // shape. Sample its full rectangular bounds and clip once at the

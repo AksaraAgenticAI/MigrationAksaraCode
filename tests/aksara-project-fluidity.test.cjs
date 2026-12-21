@@ -76,11 +76,21 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
  assert.match(a,/reportedPython \?: uiLabel\("Not reported","Tidak dilaporkan"\)/);
 });
 
-test("optical lens preserves sampled RGBA instead of darkening bright wallpaper",()=>{
+test("physical lens: real scene sampling, rim-only dispersion, white tilt specular and bounded adaptive luminance",()=>{
+ // Owner-approved 2026-12-21 (UX Evolution): specular, touch, dispersion and adaptive luminance replace the
+ // earlier pass-through lens. The scene is still sampled, never replaced by a decorative gradient.
  const lens=read(main+"core/design/AksaraFluidity.kt");
  const shader=lens.split('const val SOURCE = """')[1].split('"""')[0];
- assert.match(shader,/return backdrop\.eval\(samplePoint\);/);
- assert.doesNotMatch(shader,/\bglare\b|\bmix\s*\(|color\.rgb\s*[*+\-]?=/);
+ assert.match(shader,/half4 scene = backdrop\.eval\(samplePoint\);/);
+ assert.match(shader,/return scene;/);
+ // Spectral separation only inside the rim bevel, and only for red/blue sample offsets of a few percent.
+ assert.match(shader,/if \(physics > 0\.5 && bevel > 0\.002\) \{[\s\S]*?bend\*1\.035[\s\S]*?bend\*0\.965[\s\S]*?\}/);
+ // Specular is neutral white light (no tinted glow) and premultiplied-safe.
+ assert.match(shader,/scene\.rgb = min\(scene\.rgb \+ half3\(sheen\)\*scene\.a, half3\(scene\.a\)\)/);
+ assert.match(shader,/dot\(normal, -normalize\(light/);
+ // Adaptive luminance compresses only bright regions, by at most 20%.
+ assert.match(shader,/half\(0\.2\*physics\)\*smoothstep\(half\(0\.6\),half\(1\.0\),luminance\)/);
+ assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
 
@@ -149,7 +159,7 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.match(d,/val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current/);
   assert.match(d,/material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur/);
   assert.match(d,/val samplingClip=if\(material==LiquidGlassRole.Bubble\)Modifier else Modifier.clip\(shape\)/);
-  assert.match(d,/Box\(modifier\.then\(if\(elevation>0.dp\)[^\n]*\.clip\(shape\)\.then\(edge\)\)/);
+  assert.match(d,/Box\(modifier\.then\(if\(elevation>0.dp\)[^\n]*\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
   assert.match(s,/val chatImeTargetInsets=WindowInsets.imeAnimationTarget/);
   assert.equal((s.match(/LaunchedEffect\(list, chatImeInsets/g)||[]).length,1);
   assert.match(s,/settledImeBottom\(chatImeInsets.getBottom\(imeDensity\),chatImeTargetInsets.getBottom\(imeDensity\)\)/);

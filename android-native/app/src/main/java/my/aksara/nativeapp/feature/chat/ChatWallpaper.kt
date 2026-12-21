@@ -28,7 +28,16 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
     // Keep the source modifier on one layout node when the inner wallpaper changes kind.
     Box(modifier){
-        ChatWallpaperContent(Modifier.fillMaxSize(),ocean)
+        // Gyroscope parallax: the scene moves a few dp behind the glass while foreground content stays still.
+        // Liquid Glass only; flat themes, reduced motion and protected literary screens keep a fixed wallpaper.
+        val parallax=ocean&&AksaraThemeState.isDefault&&aksaraMotionAllowed()
+        if(parallax)AksaraTilt.Provide()
+        val depth=if(parallax)Modifier.graphicsLayer{
+            val shift=10.dp.toPx()
+            scaleX=1.06f;scaleY=1.06f
+            translationX=AksaraTilt.x*shift;translationY=AksaraTilt.y*shift
+        } else Modifier
+        ChatWallpaperContent(Modifier.fillMaxSize().then(depth),ocean)
         if(AksaraThemeState.isDefault) {
             val optical=Color.Transparent
             Box(Modifier.matchParentSize().background(optical))
@@ -39,8 +48,9 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 @Composable private fun ChatWallpaperContent(modifier:Modifier,ocean:Boolean){
     val appearance=LocalAksaraAppearance.current
     val requestedWallpaper=appearance?.state?.wallpaper ?: "the_quiet_between_tides"
-    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{it=="custom"}?:"the_quiet_between_tides")}
-    if(requestedWallpaper!="custom")SideEffect{lastBuiltIn=requestedWallpaper}
+    val imported=requestedWallpaper=="custom"||requestedWallpaper=="video"
+    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{imported}?:"the_quiet_between_tides")}
+    if(!imported)SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
         val background=if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black
@@ -63,21 +73,20 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             // Retain the previous built-in wallpaper while the custom photo loads.
             // The stable parent continues to own the Haze source.
         }
+        if(state?.wallpaper=="video" && appearance!=null && appearance.video.isFile) {
+            VideoWallpaper(appearance.video,appearance.videoPoster,appearance.videoSize,state.revision,modifier.fillMaxSize())
+            return
+        }
+        if(requestedWallpaper in liveWallpaperIds) {
+            LiveShaderWallpaper(requestedWallpaper,modifier.fillMaxSize())
+            return
+        }
     }
     if(ocean) {
         // Built-in wallpaper assets are local Android resources; display names live in Customize.
-        val wallpaperId=if(requestedWallpaper=="custom")lastBuiltIn else requestedWallpaper
-        val resource=when(wallpaperId) {
-            "ocean" -> R.drawable.aksara_ocean
-            "behind_the_rose_wall" -> R.drawable.behind_the_rose_wall
-            "moonlight_farewell" -> R.drawable.moonlight_farewell
-            "nostalgic_horizon" -> R.drawable.nostalgic_horizon
-            "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
-            "the_creation_of_cat" -> R.drawable.the_creation_of_cat
-            "the_quiet_between_tides" -> R.drawable.the_quiet_between_tides
-            "veil_of_clouds" -> R.drawable.veil_of_clouds
-            else -> R.drawable.the_quiet_between_tides
-        }
+        val wallpaperId=if(imported)lastBuiltIn else requestedWallpaper
+        // Live wallpapers on protected literary screens show their static artwork.
+        val resource=wallpaperResource(wallpaperId)
         Image(painterResource(resource),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         return
     }
@@ -109,4 +118,17 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0f to Color(0xA0040810), .18f to Color(0x33040810), .55f to Color(0x17040810), .86f to Color(0x47040810), 1f to Color(0xA0040810))))
     }
+}
+
+/** Packaged artwork resource for a static or live wallpaper id. */
+internal fun wallpaperResource(id: String): Int = when (liveWallpaperBase(id)) {
+    "ocean" -> R.drawable.aksara_ocean
+    "behind_the_rose_wall" -> R.drawable.behind_the_rose_wall
+    "moonlight_farewell" -> R.drawable.moonlight_farewell
+    "nostalgic_horizon" -> R.drawable.nostalgic_horizon
+    "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
+    "the_creation_of_cat" -> R.drawable.the_creation_of_cat
+    "the_quiet_between_tides" -> R.drawable.the_quiet_between_tides
+    "veil_of_clouds" -> R.drawable.veil_of_clouds
+    else -> R.drawable.the_quiet_between_tides
 }

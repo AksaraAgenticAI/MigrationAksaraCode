@@ -121,6 +121,15 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val mediaActivity by AutonomousMediaService.updates.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Interaction sound: a finished answer and a failed request, once per counter step, never on restore.
+    LaunchedEffect(Unit){ AksaraFeedback.prepare(context) }
+    var heardCompleted by remember { mutableIntStateOf(-1) }
+    var heardFailed by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.completedRequests,state.failedRequests){
+        if(heardCompleted>=0&&state.completedRequests>heardCompleted)AksaraFeedback.play(context,AksaraSound.COMPLETE)
+        else if(heardFailed>=0&&state.failedRequests>heardFailed)AksaraFeedback.play(context,AksaraSound.ERROR)
+        heardCompleted=state.completedRequests;heardFailed=state.failedRequests
+    }
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var sentAttachmentPreview by remember { mutableStateOf<Pair<String,List<Attachment>>?>(null) }
     val previewOwner=sentAttachmentPreview?.first
@@ -322,6 +331,8 @@ const val WelcomeText = "Good to see you, curious mind."
     // Dashboard is a transient modal. Persisting its open bit can restore an
     // invisible modal input shield after session/activity lifecycle changes.
     var todayOpen by remember { mutableStateOf(false) }
+    var heardTodayOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(todayOpen){ if(todayOpen&&!heardTodayOpen)AksaraFeedback.play(context,AksaraSound.DASHBOARD);heardTodayOpen=todayOpen }
     val workspaceBackdrop=remember { HazeState() }
     val modalRegistry=remember { AksaraModalRegistry() }
     val registeredFocus by aksaraModalFocusProgress(modalRegistry.active)
@@ -512,6 +523,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val beforeSendId=vm.state.value.messages.lastOrNull{it.role=="user"}?.id
         val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },attachmentSharing=attachments.isNotEmpty())
         if (accepted) {
+            AksaraFeedback.play(context,AksaraSound.SEND)
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
             val admittedId=vm.state.value.messages.lastOrNull{it.role=="user"}?.id
