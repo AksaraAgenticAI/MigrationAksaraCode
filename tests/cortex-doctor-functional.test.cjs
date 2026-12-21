@@ -168,3 +168,28 @@ test('Doctor keeps its existing commands, adds quick and full, and is never run 
   const build=fs.readFileSync(path.join(__dirname,'../android-native/scripts/build-cortex-workstation.sh'),'utf8');
   assert.match(build,/cortex-foundation\/gh "\$root\/usr\/local\/bin\/gh"/);
 });
+
+test('Installer 2.0 verifies with Doctor quick once after install, never at startup, and reports only measured progress',()=>{
+  const linux=path.join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/');
+  const screen=fs.readFileSync(linux+'CortexPreviewScreen.kt','utf8');
+  const runtime=fs.readFileSync(linux+'CortexPreviewRuntime.kt','utf8');
+  const install=screen.slice(screen.indexOf('private fun startInstall()'),screen.indexOf('fun retryInstall()'));
+  const check=screen.slice(screen.indexOf('fun checkRuntime()'),screen.indexOf('fun submit(text: String)'));
+  assert.match(install,/CortexPreviewRuntime\.quickDoctor\(app\)/);
+  assert.doesNotMatch(check,/quickDoctor|aksara-doctor/);
+  assert.match(runtime,/exec bash \/usr\/local\/bin\/aksara-doctor-functional quick/);
+  // An unhealthy or unverifiable report is never presented as healthy.
+  assert.match(install,/if \(!doctor\.healthy\)/);
+  assert.match(install,/getOrElse \{ CortexDoctorReport\(-1, emptyList\(\)\) \}/);
+  // Island: the current measurable stage's percent, otherwise no number.
+  assert.match(install,/view\.current in setOf\(CortexInstallStage\.DOWNLOAD, CortexInstallStage\.EXTRACT\)/);
+  assert.match(install,/\?: "idle"/);
+  // Storage preflight for both distributions, before the install marker is created.
+  assert.ok(runtime.indexOf('storagePreflight(context, manifest, basic)')<runtime.indexOf('check(marker.createNewFile())'));
+  assert.match(runtime,/context\.assets\.openFd\("bootstrap-arm64\.tar\.zst"\)/);
+  // Uninstall never follows links and requires the separate confirmation dialog.
+  assert.match(runtime,/CortexInstallMaintenance\.deleteTree\(root\)/);
+  assert.match(screen,/"Uninstall Ubuntu" -> \{/);
+  assert.match(screen,/CortexModalAction\(uiLabel\("Uninstall Ubuntu","Nyahpasang Ubuntu"\),"trash"\)\{dialog="Uninstall Ubuntu"\}/);
+  assert.doesNotMatch(screen,/AlertDialog\(/);
+});

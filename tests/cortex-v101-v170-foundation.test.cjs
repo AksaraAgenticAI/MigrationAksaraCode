@@ -37,7 +37,7 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 test('Cortex header is clean: no selector, no resource indicators, no tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
   assert.doesNotMatch(screen,/CortexEngineSelector|CortexCompactMetrics/);
-  assert.match(screen,/fun submitTask\(prompt:String\):Boolean\{/);
+  assert.match(screen,/fun submitTask\(prompt:String,directory:String=""\):Boolean\{/);
   assert.match(screen,/val target=automaticRoute\(prompt\)\?:return false\n\s+if\(!requestNative\(target,"run",prompt\)\)return false/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
@@ -92,7 +92,8 @@ test('team handoff shares workspace and unresolved review survives queue recover
  assert.match(core,/Team builder OpenCode tidak tersedia/);
  assert.match(bundle,/if\(reviewPassed==false\)"partial"/);
  assert.match(queue,/entry.state=="partial"\|\|artifactPartial/);
- assert.match(controller,/state\(it\).workspace==old.workspace/);
+ assert.match(controller,/place\(state\(it\),null\)==place\(old,req\)/);
+ assert.match(controller,/fun place\(s:CortexNativeState,r:CortexNativeRequest\?\)/);
  assert.doesNotMatch(screen,/CortexCompactMetrics/);
  assert.match(screen,/AksaraSettingsRow\("System Monitor","system-monitor",\{dialog="Settings:Runtime"\}/);
 });
@@ -155,7 +156,10 @@ test('provider online requires successful inference; storage order and CPU are l
 
 test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  const bubble=section(panel,'internal fun CortexAgentBubble','internal fun AgentButton');
- assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Developer"\) else when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE,CortexSlot\.HERMES->"Cortex"\}/);
+ assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Developer"\) else cortexEngineName\(slot\)/);
+ // Replies are labelled with the engine that produced them; the model's own self-description is not rewritten.
+ assert.match(panel,/internal fun cortexEngineName\(slot:CortexSlot\)=when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"opencode";CortexSlot\.HERMES->"hermes"\}/);
+ assert.doesNotMatch(panel,/Big Pickle|big-pickle"\s*->|replace\([^)]*Big Pickle/i);
  assert.match(bubble,/LocalAccountAvatar\(Modifier.size\(20.dp\)\)/);
  assert.match(bubble,/horizontalAlignment=Alignment.Start/);
  assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
@@ -170,10 +174,10 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
  assert.doesNotMatch(panel,/Text\("❯ User"/);
  const header=section(panel,'val lastRoute=s.logs.asReversed()','if(busy){');
- assert.match(header,/Text\(providerLabel/);
+ assert.match(header,/Text\(cortexEngineName\(slot\)/);
  assert.match(header,/Adaptive Router/);
  assert.match(header,/IconButton\(onClick=/);
- assert.ok(header.indexOf('Text(providerLabel')<header.indexOf('IconButton(onClick='));
+ assert.ok(header.indexOf('Text(cortexEngineName(slot)')<header.indexOf('IconButton(onClick='));
  assert.doesNotMatch(header,/Agentic Coding Agent|Autonomous Intelligence Agent|CortexAgentOrbit/);
  assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);
  assert.match(panel,/s.exit\?\.let\{"Exit \$it"\}/);

@@ -125,8 +125,7 @@ internal object CortexPreviewRuntime {
         }.joinToString("\n")
     }
 
-    private fun requiredStorage(payload: Long, basic: Boolean): Long =
-        payload * (if (basic) 5L else 4L) + 512L * 1024 * 1024
+    private fun requiredStorage(payload: Long, basic: Boolean): Long = CortexInstallMaintenance.requiredBytes(payload, basic)
 
     private fun installationMarker(context: Context) = File(context.noBackupFilesDir, "cortex-install-pending")
 
@@ -138,11 +137,27 @@ internal object CortexPreviewRuntime {
     fun installed(context: Context) = available(context) && BootstrapManager.isBootstrapInstalled(context) &&
         (!installationMarker(context).exists() || hasWorkstation(context))
 
-    fun install(context: Context, stage: (Int) -> Unit = {}, progress: (Int) -> Unit) = synchronized(installLock) {
+    /** Free space required before extraction starts; the bundled archive size is read, never assumed. */
+    private fun storagePreflight(context: Context, manifest: org.json.JSONObject?, basic: Boolean) {
+        val payload = manifest?.getLong("payloadBytes")
+            ?: if (basic) 0L else runCatching { context.assets.openFd("bootstrap-arm64.tar.zst").use { it.length } }.getOrDefault(0L)
+        check(payload in 0..(8L * 1024 * 1024 * 1024)) { "Saiz workstation tidak sah." }
+        val required = CortexInstallMaintenance.requiredBytes(payload, basic)
+        val available = context.filesDir.usableSpace
+        check(available > required) {
+            "Ruang storan tidak mencukupi: perlu " + CortexInstallMaintenance.gib(required) + " kosong, ada " + CortexInstallMaintenance.gib(available) + "."
+        }
+    }
+
+    /**
+     * Install, or resume, the Ubuntu rootfs and report each stage as it is reached. Extraction is skipped when a
+     * complete rootfs already exists, so a retry after a later-stage failure resumes from configuration. Returns
+     * whether the developer overlay is complete; a stage failure throws and leaves the install marker in place.
+     */
+    fun install(context: Context, report: (CortexInstallUpdate) -> Unit) = synchronized(installLock) {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
-        stage(1)
+        val basic = isBasic(context)
         if (!installed(context)) {
-            val basic = isBasic(context)
             val manifest = runCatching { workstationManifest(context) }.getOrNull()
             val marker = installationMarker(context)
             val root = Environment.getCortexRoot(context)
@@ -155,34 +170,84 @@ internal object CortexPreviewRuntime {
                     !Files.isSymbolicLink(it.toPath()) && it.listFiles()?.isEmpty() == true }) {
                     "Ubuntu sedia ada tidak lengkap. Backup diperlukan sebelum pemasangan semula."
                 }
+                storagePreflight(context, manifest, basic)
                 check(marker.createNewFile()) { "Tidak dapat merekod pemasangan." }
-            }
-            if (manifest != null) {
-                val payload = manifest.getLong("payloadBytes")
-                check(payload in 1..(8L * 1024 * 1024 * 1024)) { "Saiz workstation tidak sah." }
-                check(context.filesDir.usableSpace > requiredStorage(payload, basic)) { "Ruang storan tidak mencukupi untuk Workstation." }
-            }
+            } else storagePreflight(context, manifest, basic)
             val ok = if (basic) {
                 val spec = downloadSpec(context)
+                report(CortexInstallUpdate(CortexInstallStage.DOWNLOAD, 0f))
                 val archive = LinuxPayloadDownload.fetch(spec, File(context.noBackupFilesDir, "cortex-download")) { done, total ->
-                    progress((done * 60 / total).toInt())
+                    report(CortexInstallUpdate(CortexInstallStage.DOWNLOAD, if (total > 0) done.toFloat() / total else null, done, total.takeIf { it > 0 }))
                 }
                 check(LinuxPayloadDownload.verify(archive, spec)) { "Checksum workstation tidak sepadan." }
-                progress(60)
+                report(CortexInstallUpdate(CortexInstallStage.EXTRACT, 0f))
                 val extracted = BootstrapManager.installBootstrap(context, { archive.inputStream() },
-                    onProgress = { progress(60 + it.coerceIn(0, 100) * 40 / 100) })
+                    onProgress = { report(CortexInstallUpdate(CortexInstallStage.EXTRACT, it.coerceIn(0, 100) / 100f)) })
                 if (extracted && hasWorkstation(context)) archive.delete()
                 extracted
-            } else BootstrapManager.installBootstrapFromAssets(context, progress)
+            } else {
+                report(CortexInstallUpdate(CortexInstallStage.EXTRACT, 0f))
+                BootstrapManager.installBootstrapFromAssets(context) { report(CortexInstallUpdate(CortexInstallStage.EXTRACT, it.coerceIn(0, 100) / 100f)) }
+            }
             check(ok) { "Bootstrap Ubuntu gagal. Cuba semula." }
             if (manifest != null) check(hasWorkstation(context)) { "Full Workstation payload tidak lengkap." }
             check(marker.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." }
         }
         if (BootstrapManager.isBootstrapInstalled(context) && hasWorkstation(context)) installationMarker(context).delete()
-        stage(2)
+        report(CortexInstallUpdate(CortexInstallStage.CONFIGURE))
         BootstrapManager.initializeFileSystem(context)
-        stage(3)
-        verifyShell(context).also { stage(4) }
+        report(CortexInstallUpdate(CortexInstallStage.VERIFY))
+        verifyShell(context)
+    }
+
+    /**
+     * Doctor 3.0 quick functional verification, run once after installation (never at app startup). Bounded,
+     * offline and isolated; the parsed report decides whether the new installation is healthy.
+     */
+    fun quickDoctor(context: Context): CortexDoctorReport {
+        val log = File.createTempFile("cortex-doctor-", ".txt", context.cacheDir)
+        var child: Process? = null
+        try {
+            val args = argv(context, "-c", "exec bash /usr/local/bin/aksara-doctor-functional quick")
+            val process = ProcessBuilder(listOf(runner(context).absolutePath) + args.drop(1))
+                .directory(home(context)).redirectErrorStream(true).redirectOutput(log).apply {
+                    environment().clear()
+                    env(context).forEach { value -> environment()[value.substringBefore('=')] = value.substringAfter('=') }
+                }.start()
+            child = process
+            val exit = if (process.waitFor(180, TimeUnit.SECONDS)) process.exitValue() else 124
+            val output = log.inputStream().use { it.readNBytes(65536).toString(Charsets.UTF_8) }
+            return CortexDoctorReport.parse(output, exit)
+        } finally {
+            child?.takeIf { it.isAlive }?.destroyForcibly()
+            log.delete()
+        }
+    }
+
+    /** Remove the installer's leftover download and temporary files; the installed rootfs is untouched. */
+    fun cleanInstallerCache(context: Context): Long {
+        if (installationMarker(context).exists()) return 0L
+        val targets = listOf(File(context.noBackupFilesDir, "cortex-download")) +
+            context.cacheDir.listFiles { f -> f.name.startsWith("cortex-probe-") || f.name.startsWith("cortex-doctor-") }.orEmpty()
+        var freed = 0L
+        for (target in targets) {
+            val size = runCatching { Files.walk(target.toPath()).use { s -> s.filter { Files.isRegularFile(it, java.nio.file.LinkOption.NOFOLLOW_LINKS) }.mapToLong { Files.size(it) }.sum() } }.getOrDefault(0L)
+            if (CortexInstallMaintenance.deleteTree(target)) freed += size
+        }
+        return freed
+    }
+
+    /**
+     * Uninstall Ubuntu: removes the rootfs, its home directory included, without following any link out of it.
+     * The caller must have stopped every session and obtained explicit confirmation.
+     */
+    fun uninstall(context: Context) = synchronized(installLock) {
+        val root = Environment.getCortexRoot(context)
+        check(!Files.isSymbolicLink(root.toPath())) { "Cortex root is a link; refusing to remove it." }
+        check(CortexInstallMaintenance.deleteTree(root)) { "Sebahagian fail Ubuntu tidak dapat dipadam. Cuba semula." }
+        installationMarker(context).delete()
+        cleanInstallerCache(context)
+        workstationWarning = null
     }
 
     fun hasWorkstation(context:Context):Boolean =

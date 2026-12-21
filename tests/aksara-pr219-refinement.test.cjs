@@ -27,7 +27,9 @@ test("Cortex gates unavailable local agents and uses existing consent owner",()=
 });
 test("refinement keeps explicit consent and uses neutral SSH progress",()=>{
  const ssh=read("cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt");
- assert.ok(cortex.includes('if(basic) AksaraText(uiLabel("Base RootFS","RootFS Asas")'));
+ // A bundled payload is reported truthfully as a completed, bundled download stage.
+ assert.ok(cortex.includes('" · "+uiLabel("bundled","disertakan")'));
+ assert.ok(!cortex.includes('uiLabel("Base RootFS","RootFS Asas")'));
  assert.ok(!cortex.includes('if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan")'));
  assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=if(AksaraThemeState.isLight)AksaraVisualPolicy.lightPrimary else Color.White,trackColor='));
 });

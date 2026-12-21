@@ -54,12 +54,15 @@ private fun AgentMarkdown(value:String) {
     FluidityMarkdown(value,size=13f,line=19f,color=uiTextColor(agentText),terminalOutput=true)
 }
 
+/** Name of the engine that produced a reply: the real CLI, not a product alias. */
+internal fun cortexEngineName(slot:CortexSlot)=when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"opencode";CortexSlot.HERMES->"hermes"}
+
 /** Lightweight translucent bubbles over the existing blurred Cortex surface.
  * Keep user prompts selectable and engine replies in the existing Markdown renderer. */
 @Composable
 internal fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
     if(value.isEmpty())return
-    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Developer") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE,CortexSlot.HERMES->"Cortex"}
+    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Developer") else cortexEngineName(slot)
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         val cap=maxWidth*(if(fromUser).85f else .94f)
@@ -211,9 +214,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     Column(modifier.padding(horizontal=6.dp,vertical=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}
-            val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: uiLabel("Adaptive Router","Router Adaptif")
-                else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{uiLabel("Engine Default","Lalai Engine")}}
-            Text(providerLabel,color=uiAccent(),fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            // The engine that actually runs the task, then its route/model as configured. The model's own
+            // self-description in replies is never rewritten.
+            val route=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: uiLabel("Adaptive Router","Router Adaptif")
+                else s.model.ifBlank{s.provider.ifBlank{uiLabel("Engine Default","Lalai Engine")}}
+            Text(cortexEngineName(slot),color=uiAccent(),fontSize=11.sp,maxLines=1)
+            Text(route,color=uiTextColor(agentMuted),fontSize=10.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
             // While a task runs, the single lifecycle row below owns status, timer and Stop.
             if(health!="Online"&&!busy&&!queueRunning) Text(uiStatusLabel(health),color=AksaraSemanticColour.status(health),fontSize=11.sp)
             val settingsDescription=if(showSettings)uiLabel("Close settings","Tutup tetapan") else uiLabel("Settings","Tetapan")
@@ -715,21 +721,25 @@ internal fun CortexProjectFiles(slot:CortexSlot,vm:CortexPreviewViewModel,target
 internal fun CortexSharedAgentApproval(slot:CortexSlot,controller:CortexNativeAgentController){
     val s=controller.state(slot)
     s.approval?.let{approval->
+        // Compact consent: who asks, the exact command, and one row of decisions. Nothing is approved without a
+        // tap; "Always" appears only when the agent itself offers a rule, and its scope is stated in one line.
         my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={},
-            title={Text(slot.label+" · "+uiLabel("Approval Required","Kelulusan Diperlukan"),color=uiAccent())},
+            title={Text(cortexEngineName(slot)+" · "+uiLabel("Run this command?","Jalankan arahan ini?"),color=uiAccent(),fontSize=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},
             text={
-                Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    controller.projectApprovalLabel(slot)?.let{Text(it,color=uiAccent(),fontSize=12.sp)}
-                    if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
-                    SelectionContainer{Text(approval.command,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.mono)}
-                    Text(if(s.approvalSending)uiLabel("Waiting for agent confirmation…","Menunggu pengesahan agent…") else if(approval.alwaysAllowed) uiLabel("Always Allow remembers the rule offered by the agent, including matching future commands. Review it first.","Always Allow mengingati peraturan yang agent tawarkan, termasuk arahan sepadan pada masa depan. Semak dahulu.") else uiLabel("Allow this command once only. Review it before approving.","Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan."),color=uiTextColor(agentMuted),fontSize=11.sp)
-                    if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
+                Column(Modifier.heightIn(max=280.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    controller.projectApprovalLabel(slot)?.let{Text(it,color=uiTextColor(agentMuted),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
+                    if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    SelectionContainer{Text(approval.command,color=uiTextColor(agentText),fontSize=12.sp,lineHeight=17.sp,fontFamily=FluidityTypography.mono,
+                        modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AksaraUnifiedGlass.muted.copy(alpha=.14f)).padding(horizontal=8.dp,vertical=6.dp))}
+                    if(s.approvalSending)Text(uiLabel("Sending decision…","Menghantar keputusan…"),color=uiTextColor(agentMuted),fontSize=11.sp)
+                    else if(approval.alwaysAllowed)Text(uiLabel("Always also allows matching future commands.","Sentiasa turut membenarkan arahan sepadan pada masa depan."),color=uiTextColor(agentMuted),fontSize=11.sp)
+                    if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                 }
             },
-            confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                if(approval.alwaysAllowed)TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")}){Text(uiLabel("Allow Once","Benarkan Sekali"),color=uiAccent())}
-                Button(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,if(approval.alwaysAllowed)"always" else "once")},colors=ButtonDefaults.buttonColors(containerColor=agentGold,contentColor=if(AksaraThemeState.isLight)Color.White else Color(0xFF171C23))){Text(if(approval.alwaysAllowed)uiLabel("Always Allow","Sentiasa Benarkan") else uiLabel("Allow Once","Benarkan Sekali"))}
+            confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically){
+                TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Allow Once","Benarkan Sekali"),color=uiAccent(),fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))}
+                if(approval.alwaysAllowed)TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"always")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Always","Sentiasa"),color=uiAccent())}
             }},
-            dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")}){Text(uiLabel("Deny","Tolak"),color=agentRed)}})
+            dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Deny","Tolak"),color=agentRed)}})
     }
 }

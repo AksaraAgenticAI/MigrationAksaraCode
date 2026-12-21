@@ -84,7 +84,9 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
             }
             else {
                 val context=LocalContext.current
-                val codeBackground=if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)
+                // Agent output sits on the Cortex glass: its code blocks stay translucent instead of an opaque slab.
+                val codeBackground=if(terminalOutput)AksaraUnifiedGlass.muted.copy(alpha=if(AksaraThemeState.isLight).16f else .22f)
+                    else if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)
                 val codeLabel=if(AksaraThemeState.isLight)AksaraThemeState.secondary else Color(0xFFE5E7EA)
                 val codeInk=if(AksaraThemeState.isLight)AksaraThemeState.foreground else Color(0xFFF1F3F5)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(codeBackground).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -119,6 +121,8 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
 }
 
+private val TERMINAL_HEADINGS=floatArrayOf(1.22f,1.14f,1.07f,1f,1f,1f)
+
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
 @Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
@@ -126,6 +130,12 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     val fluidity=LocalFluidityEnabled.current
     val renderer=remember(context,size,terminalOutput){
         val builder=Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context))
+        // Agent output: headings stay close to body size so a reply does not turn into a poster.
+        if(terminalOutput)builder.usePlugin(object:io.noties.markwon.AbstractMarkwonPlugin(){
+            override fun configureTheme(theme:io.noties.markwon.core.MarkwonTheme.Builder){
+                theme.headingTextSizeMultipliers(TERMINAL_HEADINGS).headingBreakHeight(0)
+            }
+        })
         if(!terminalOutput)builder.usePlugin(MarkwonInlineParserPlugin.create())
             .usePlugin(JLatexMathPlugin.create(size*context.resources.displayMetrics.scaledDensity){latex->latex.inlinesEnabled(true)})
         builder.build()
