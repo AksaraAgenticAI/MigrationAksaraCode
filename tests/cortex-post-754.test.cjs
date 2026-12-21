@@ -16,7 +16,8 @@ const legacy=read(main+'core/linux/AksaraLinuxViewModel.kt');
 
 test('extra-key Ctrl/Alt are one-shot latches consumed where input is delivered, in both terminals',()=>{
   assert.match(latch,/fun onCodePoint\(\) = release\(\)/);
-  assert.match(latch,/val meta = event\.metaState or takeMeta\(\)/);
+  assert.match(latch,/event\.metaState or meta/);
+  assert.match(latch,/if \(action == KeyEvent\.ACTION_MULTIPLE && keyCode == KeyEvent\.KEYCODE_UNKNOWN\) \{ release\(\); return null \}/);
   for(const source of [screen,legacy]) {
     assert.match(source,/TerminalModifierLatch\(\)/);
     assert.match(source,/override fun readControlKey\(\) ?= ?modifiers\.ctrl/);
@@ -59,4 +60,13 @@ test('Doctor package fixtures set real package modes instead of inheriting the A
   assert.match(doctor,/chmod 0755 "\$work\/deb" "\$work\/deb\/DEBIAN"/);
   // dpkg-deb's own validation is kept.
   assert.doesNotMatch(functional+doctor,/dpkg-deb[^\n]*--nocheck/);
+});
+
+test('generated build output is never tracked: Cargo target, Gradle build directories, local SDK paths',()=>{
+  // Pre-merge review of PR #268 found Cargo's target directory committed from a local build.
+  const {execFileSync}=require('node:child_process');
+  const tracked=execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0');
+  const generated=tracked.filter(p=>/(^|\/)target\/(release|debug|[a-z0-9_]+-linux-android)\/|(^|\/)target\/(CACHEDIR\.TAG|\.rustc_info\.json)$|^android-native\/(app|engine\/[^/]+)\/build\/|(^|\/)\.gradle\/|(^|\/)local\.properties$/.test(p));
+  assert.deepEqual(generated,[]);
+  assert.match(read('android-native/app/src/main/rust/.gitignore'),/^\/target\/$/m);
 });

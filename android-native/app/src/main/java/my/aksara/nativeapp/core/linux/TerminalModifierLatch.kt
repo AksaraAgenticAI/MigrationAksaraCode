@@ -48,10 +48,22 @@ internal class TerminalModifierLatch {
      * deliver instead, so the modifiers apply to this key alone; otherwise null and the press continues unchanged.
      */
     fun keyDown(event: KeyEvent): KeyEvent? {
-        if (!engaged || event.action != KeyEvent.ACTION_DOWN || !consumes(event.keyCode, event.isSystem)) return null
-        val meta = event.metaState or takeMeta()
-        return KeyEvent(event.downTime, event.eventTime, event.action, event.keyCode, event.repeatCount, meta,
+        val meta = keyMeta(event.action, event.keyCode, event.isSystem) ?: return null
+        return KeyEvent(event.downTime, event.eventTime, event.action, event.keyCode, event.repeatCount, event.metaState or meta,
             event.deviceId, event.scanCode, event.flags, event.source)
+    }
+
+    /**
+     * The decision behind [keyDown], without the platform event: the latched meta state to add to this key (and the
+     * latch released), or null when the key passes unchanged.
+     */
+    fun keyMeta(action: Int, keyCode: Int, system: Boolean): Int? {
+        if (!engaged) return null
+        // ACTION_MULTIPLE carries raw text (KEYCODE_UNKNOWN) that TerminalView writes as is: older IMEs, some paste
+        // paths. It is the next input, so the latch ends with it instead of applying to the character after it.
+        if (action == KeyEvent.ACTION_MULTIPLE && keyCode == KeyEvent.KEYCODE_UNKNOWN) { release(); return null }
+        if (action != KeyEvent.ACTION_DOWN || !consumes(keyCode, system)) return null
+        return takeMeta()
     }
 
     companion object {
