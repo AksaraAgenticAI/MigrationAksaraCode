@@ -335,6 +335,18 @@ test('Cortex rebuilds the pinned security-patched tar source and requires ENOSYS
   assert.match(probe,/sentinel\.read_text\(\) == "UNCHANGED"/);
 });
 
+test('only the disposable tar builder lifts the Cortex rust-coreutils pin; runtime pins stay byte-identical',()=>{
+  const builder=build.indexOf('root="$work/tar-builder"');
+  const unpin=build.indexOf("sudo sed -i 's/^Package: rust-coreutils sudo-rs$/Package: sudo-rs/' \"$builder_pins\"");
+  const runtime=build.indexOf('root="$runtime_root"');
+  assert.ok(builder>0&&unpin>builder&&unpin<runtime);
+  assert.ok(unpin<build.indexOf('apt-get -s --no-install-recommends build-dep'));
+  assert.match(build,/builder_pins="\$root\/etc\/apt\/preferences\.d\/01cortex-pins"/);
+  assert.match(build,/grep -qx 'Package: rust-coreutils sudo-rs' "\$builder_pins"/);
+  assert.equal((build.match(/sed -i [^\n]*01cortex-pins|sed -i [^\n]*_pins"/g)||[]).length,1);
+  assert.ok(build.indexOf('tar --zstd -xOf "$base" etc/apt/preferences.d/01cortex-pins | cmp - "$runtime_pins"')>runtime);
+  assert.doesNotMatch(build,/sed -i[^\n]*runtime_pins/);
+});
 test('tar build dependencies cannot replace GNU coreutils in the delivered root',()=>{
   assert.match(build,/runtime_root="\$root"/);
   assert.match(build,/root="\$work\/tar-builder"/);
