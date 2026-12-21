@@ -469,7 +469,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         try{
                             val uri=CortexArtifacts.shareUri(context,relative)
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open file"))
-                        }catch(e:CancellationException){throw e}catch(_:Exception){error="Tiada aplikasi sesuai atau fail tidak boleh dibuka."}
+                        }catch(e:CancellationException){throw e}catch(_:Exception){error="No suitable app is available or the file cannot be opened."}
                         finally{sharing=false}
                     }
                 }){Text(if(sharing)uiLabel("Preparing…","Menyediakan…") else uiLabel("Open With","Buka Dengan"),color=accent)}
@@ -502,7 +502,7 @@ private fun CortexArtifactTerminal(relative:String,vm:CortexPreviewViewModel,onE
                 override fun onTerminalCursorStateChange(state:Boolean){}
             }
             session=TerminalSession(CortexPreviewRuntime.runner(context).absolutePath,requireNotNull(f.parent),args,CortexPreviewRuntime.agentEnv(context),3000,client)
-        }catch(e:CancellationException){throw e}catch(_:Exception){onError("Runtime tidak dapat memulakan fail ini.")}
+        }catch(e:CancellationException){throw e}catch(_:Exception){onError("The runtime cannot open this file.")}
     }
     val active=session
     if(active!=null){

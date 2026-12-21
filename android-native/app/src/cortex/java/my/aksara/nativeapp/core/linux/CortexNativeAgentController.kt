@@ -178,11 +178,11 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val other=activeSlots().filter{it!=slot}
         fun place(s:CortexNativeState,r:CortexNativeRequest?)=r?.directory?.takeIf{it.isNotEmpty()}?:s.directory.takeIf{s.operation=="run"&&it.isNotEmpty()}?:"workspace:"+s.workspace
         if(req.operation=="run"&&other.any{state(it).operation=="run"&&place(state(it),null)==place(old,req)}){
-            update(slot){it.copy(diagnostic="Workspace sedang digunakan agent lain. Tunggu ia selesai atau pilih workspace lain.")}
+            update(slot){it.copy(diagnostic="This workspace is in use by another agent. Wait for it to finish or choose another workspace.")}
             return false
         }
         if(other.isNotEmpty()&&my.aksara.nativeapp.feature.chat.NativeResourceGovernor.parallelism(app)<2){
-            update(slot){it.copy(diagnostic="Resource pressure: satu agent sedang berjalan. Confirm semula apabila ia selesai.")}
+            update(slot){it.copy(diagnostic="Resource pressure: an agent is already running. Confirm again when it finishes.")}
             return false
         }
         val warning=resourceWarning()
