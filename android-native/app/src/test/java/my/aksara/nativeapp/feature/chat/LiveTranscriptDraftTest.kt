@@ -34,7 +34,7 @@ class LiveTranscriptDraftTest {
 
     @Test fun streamEndDistinguishesNoAnswerFromMidAnswerCut() {
         assertNotEquals(StreamEnd.message(false), StreamEnd.message(true))
-        assertTrue(StreamEnd.message(false).contains("token pertama"))
-        assertTrue(StreamEnd.message(true).contains("separa"))
+        assertTrue(StreamEnd.message(false).contains("before the provider answered"))
+        assertTrue(StreamEnd.message(true).contains("partial text is kept"))
     }
 }

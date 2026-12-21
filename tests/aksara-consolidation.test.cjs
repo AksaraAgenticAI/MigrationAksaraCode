@@ -13,11 +13,13 @@ const voice = 'android-native/engine/voice/src/main/java/my/aksara/engine/voice/
 test('Main Chat mic: capture opens and reports ready before the bundled model loads', () => {
   const s = read(app + 'feature/voice/BundledSpeech.kt');
   const listen = s.slice(s.indexOf('suspend fun listen('), s.indexOf('private suspend fun transcribe('));
-  const start = listen.indexOf('capture.start(');
+  // A fresh capture is started here; a capture handed over by the Android engine is already live.
+  const start = listen.indexOf('fresh.start(');
   const ready = listen.indexOf('ready()');
   const decode = listen.indexOf('BundledSpeech.decode(');
   assert.ok(start > 0 && ready > start && decode > ready, 'mic must be live and ready before model preparation');
-  assert.match(s, /var cursor = capture\.ring\.oldest\(\)/, 'speech captured during preparation is decoded');
+  assert.match(listen, /shared\?\.takeIf \{ it\.isRunning \}\?\.also \{ it\.rebind\(onLevel\)/, 'a handed-over capture keeps its microphone and buffer');
+  assert.match(s, /var cursor = maxOf\(capture\.ring\.oldest\(\), from \?: 0L\) and 1L\.inv\(\)/, 'speech captured during preparation is decoded');
   const input = read(app + 'feature/voice/AksaraSpeechInput.kt');
   assert.match(input, /RECHECK_MS=24L\*60\*60\*1000/, 'Android recogniser refusal must expire');
 });

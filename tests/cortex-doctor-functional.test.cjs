@@ -180,12 +180,14 @@ test('Installer 2.0 verifies with Doctor quick once after install, never at star
   assert.match(runtime,/exec bash \/usr\/local\/bin\/aksara-doctor-functional quick/);
   // An unhealthy or unverifiable report is never presented as healthy.
   assert.match(install,/if \(!doctor\.healthy\)/);
-  assert.match(install,/catch \(e: Exception\) \{ CortexDoctorReport\(-1, emptyList\(\)\) \}/);
+  assert.match(install,/catch \(e: Exception\) \{ doctorFailure = e\.message\?\.take\(240\); CortexDoctorReport\(-1, emptyList\(\)\) \}/);
   // Island: the current measurable stage's percent, otherwise no number.
   assert.match(install,/view\.current in setOf\(CortexInstallStage\.DOWNLOAD, CortexInstallStage\.EXTRACT\)/);
   assert.match(install,/\?: "idle"/);
   // Storage preflight for both distributions, before the install marker is created.
-  assert.ok(runtime.indexOf('storagePreflight(context, manifest, basic)')<runtime.indexOf('transaction.begin()'));
+  const installer=fs.readFileSync(linux+'CortexInstall.kt','utf8');
+  assert.match(runtime,/override fun preflight\(\) \{[\s\S]{0,200}storagePreflight\(context, manifest, basic\)/);
+  assert.ok(installer.indexOf('steps.preflight()')>0&&installer.indexOf('steps.preflight()')<installer.indexOf('transaction.begin()\n'));
   assert.match(runtime,/context\.assets\.openFd\("bootstrap-arm64\.tar\.zst"\)/);
   // Uninstall never follows links and requires the separate confirmation dialog.
   assert.match(runtime,/CortexInstallMaintenance\.deleteTree\(root\)/);
@@ -205,12 +207,17 @@ test('Installer cancellation at any stage never reports readiness and never repe
   const service=fs.readFileSync(path.join(__dirname,'../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraRuntimeService.kt'),'utf8');
   const install=screen.slice(screen.indexOf('private fun startInstall()'),screen.indexOf('fun retryInstall()'));
   const body=runtime.slice(runtime.indexOf('fun install(context: Context, report'),runtime.indexOf('fun completeInstall('));
+  const installer=fs.readFileSync(linux+'CortexInstall.kt','utf8');
+  const lifecycle=installer.slice(installer.indexOf('fun run(report'),installer.indexOf('fun finish() = transaction.complete()'));
   // Installed is decided by the transaction; extraction completion is recorded only after validation and never
   // when cancelled, and configuration/verification run while the installation is still recorded incomplete.
-  assert.match(runtime,/transaction\(context\)\.installed\(BootstrapManager\.isBootstrapInstalled\(context\), hasWorkstation\(context\)\)/);
-  assert.ok(body.indexOf('isInterrupted')<body.indexOf('transaction.extracted()'));
-  assert.ok(body.indexOf('transaction.extracted()')<body.indexOf('initializeFileSystem'));
+  assert.match(runtime,/transaction\(context\)\.access\(BootstrapManager\.isBootstrapInstalled\(context\), hasWorkstation\(context\)\)/);
+  assert.match(runtime,/fun installed\(context: Context\) = access\(context\) == CortexInstallTransaction\.Access\.READY/);
+  assert.ok(lifecycle.indexOf('steps.cancelled()')<lifecycle.indexOf('transaction.extracted()'));
+  assert.ok(lifecycle.indexOf('transaction.extracted()')<lifecycle.indexOf('steps.configure()'));
+  assert.match(body,/override fun configure\(\) = BootstrapManager\.initializeFileSystem\(context\)/);
   assert.doesNotMatch(body,/complete\(\)|marker\.delete\(\)/);
+  assert.doesNotMatch(lifecycle,/complete\(\)|marker\.delete\(\)/);
   // Interrupts reach the installer instead of being recorded as a degraded component.
   assert.equal((runtime.match(/rethrowInterrupt\(it\)/g)||[]).length,2);
   // Doctor is interruptible; completion happens only after a Doctor check that ran to its end, together with the session.

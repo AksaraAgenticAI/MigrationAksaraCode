@@ -33,9 +33,10 @@ test('single online APK delivers the entire verified workstation without a Full 
   assert.doesNotMatch(wf,/Build Basic APK from the same verified workstation/);
 });
 test('fresh initialization checks actual local execution before a durable receipt',()=>{
-  assert.match(runtime,/if \(!installed\(context\)\)/);
+  // Every rootfs use passes the access gate; only the installer's verification accepts an unfinished install.
+  assert.match(runtime,/private fun verifyShell\(context: Context, installing: Boolean\): Boolean \{\s+requireAccess\(context, installing\)/);
   assert.match(runtime,/verifyWorkstationIfNeeded/);
-  assert.match(runtime,/verifyWorkstation\(context\)[\s\S]*AtomicFile/);
+  assert.match(runtime,/verifyWorkstation\(context, installing\)[\s\S]*AtomicFile/);
   assert.match(smoke,/hermes tools list/);
   assert.match(smoke,/ffprobe/);
   assert.match(smoke,/gcc "\$scratch\/probe\.c"/);
@@ -183,7 +184,7 @@ test('final archive passes without repair and disposable tree proves offline rec
   assert.match(build,/Repair fixture still has an alternate PPTX installation/);
   assert.match(build,/sudo unshare --net -- chroot[^\n]+--runtime/);
   assert.match(runtime,/workstation-repair-v2/);
-  assert.match(runtime,/runCatching \{ verifyWorkstationIfNeeded\(context\) \}\.onFailure/);
+  assert.match(runtime,/runCatching \{ verifyWorkstationIfNeeded\(context, installing\) \}\.onFailure/);
   assert.match(runtime,/workstationWarning =/);
   assert.match(smoke,/HERMES FAIL/);
 });

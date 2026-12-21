@@ -84,9 +84,9 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
             }
             else {
                 val context=LocalContext.current
-                // Agent output sits on the Cortex glass: its code blocks stay translucent instead of an opaque slab.
-                val codeBackground=if(terminalOutput)AksaraUnifiedGlass.muted.copy(alpha=if(AksaraThemeState.isLight).16f else .22f)
-                    else if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)
+                // Main Chat and Cortex share one Liquid Glass code block: a light translucent tint of the shared muted
+                // glass ink over the wallpaper/theme, never an opaque dark slab or a separate colour.
+                val codeBackground=AksaraUnifiedGlass.muted.copy(alpha=if(AksaraThemeState.isLight).16f else .22f)
                 val codeLabel=if(AksaraThemeState.isLight)AksaraThemeState.secondary else Color(0xFFE5E7EA)
                 val codeInk=if(AksaraThemeState.isLight)AksaraThemeState.foreground else Color(0xFFF1F3F5)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(codeBackground).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
