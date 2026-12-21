@@ -15,7 +15,7 @@ test('Cortex fixed slots use real session count',()=>{
 });
 test('Cortex retains native terminal and glass modal, samples real metrics',()=>{
  assert.match(s,/TerminalView\(ctx,null\)/);
- assert.match(s,/COMPLEX_UNIT_SP, 10f/);
+ assert.match(s,/CortexTerminalStyle\.apply\(this,terminalTheme\)/);
  assert.match(s,/private fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
  assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)\)/);
@@ -288,6 +288,29 @@ test('Hub rows use local Humanistic artwork, neutral material and Customize text
  assert.match(registry,/"ubuntu" to R\.drawable\.humanistic_ubuntu/);
  assert.match(registry,/"opencode" to R\.drawable\.humanistic_opencode/);
  assert.match(registry,/"hermes-agent" to R\.drawable\.humanistic_hermes_agent/);
- assert.match(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
+ // Clean Workspace (owner-approved 2026-12-21): no panel around the terminal; agent bubbles keep their glass.
+ assert.doesNotMatch(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(s,/SessionChip|Role\.Tab/);
+});
+test('Clean Workspace terminal: real Medium face at 11sp, white ink, wallpaper-only shadow, ANSI backgrounds preserved',()=>{
+ const dir="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+ const style=fs.readFileSync(dir+"CortexTerminalStyle.kt","utf8");
+ const font=fs.readFileSync("android-native/app/src/main/res/font/jetbrains_mono_medium.ttf");
+ // The bundled face is the real JetBrains Mono NL Medium (OS/2 usWeightClass 500), not a synthetic weight.
+ const tables=font.readUInt16BE(4); let os2=-1;
+ for(let i=0;i<tables;i++){const r=12+i*16; if(font.toString("latin1",r,r+4)==="OS/2")os2=font.readUInt32BE(r+8)}
+ assert.ok(os2>0); assert.equal(font.readUInt16BE(os2+4),500);
+ assert.ok(font.includes(Buffer.from("JetBrains Mono NL Medium","latin1"))||font.includes(Buffer.from("JetBrains Mono NL Medium","utf16le").swap16()));
+ assert.match(style,/const val TEXT_SP = 11f/);
+ assert.match(style,/R\.font\.jetbrains_mono_medium/);
+ assert.doesNotMatch(style,/setFakeBoldText|Typeface\.BOLD|Typeface\.create/);
+ assert.match(style,/setBackgroundColor\(android\.graphics\.Color\.TRANSPARENT\)/);
+ assert.match(style,/if \(theme == "light" \|\| theme == "dark"\) paint\.clearShadowLayer\(\)/);
+ assert.ok(style.indexOf("view.setTypeface(")<style.indexOf("applyShadow(view, theme)"),"shadow after the renderer is rebuilt");
+ assert.match(s,/update=\{ CortexTerminalStyle\.applyShadow\(it,terminalTheme\); vm\.attach\(it\) \}/);
+ // Default foreground is solid white outside Light; the default background stays a distinct value, so the renderer
+ // still skips default cells (transparent) and draws only explicit ANSI backgrounds.
+ assert.match(s,/colors\[256\]=if\(light\)0xFF211E1B\.toInt\(\) else 0xFFFFFFFF\.toInt\(\)/);
+ assert.match(s,/colors\[257\]=if\(light\)0xFFF5F1EB\.toInt\(\) else 0xFF101010\.toInt\(\)/);
+ assert.doesNotMatch(s,/jetbrains_mono_regular\)\)\s+isFocusable/);
 });

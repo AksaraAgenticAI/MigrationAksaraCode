@@ -764,7 +764,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
             else intArrayOf(0xFF969FA9.toInt(),0xFFF1A5A1.toInt(),0xFF87D6AD.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFD6DEE8.toInt(),0xFFAEB9C7.toInt(),0xFFF1A5A1.toInt(),0xFF9ED8B5.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFF4F7FB.toInt())
         palette.copyInto(colors)
-        colors[256]=if(light)0xFF211E1B.toInt() else 0xFFF4F7FB.toInt() // default foreground
+        colors[256]=if(light)0xFF211E1B.toInt() else 0xFFFFFFFF.toInt() // default foreground: solid white over the wallpaper
         colors[257]=if(light)0xFFF5F1EB.toInt() else 0xFF101010.toInt() // inverse-video/default background
         colors[258]=colors[256] // cursor follows the readable terminal foreground
         // Keep the existing transparent terminal host and PTY unchanged.
@@ -1018,8 +1018,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
         WorkspaceIslandSlot(true)
-        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,role=LiquidGlassRole.Bubble,border=Color.Transparent,bubbleTint=AksaraUnifiedGlass.assistantBubble) {
-        Column(Modifier.fillMaxSize().padding(8.dp)) {
+        // Clean Workspace: the terminal and agent output sit directly on the shared wallpaper (same treatment and
+        // dimming as Main Chat), with Main Chat's horizontal content inset. No panel, border, tint or shadow.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().padding(horizontal=13.dp,vertical=4.dp)) {
             if((project==null && !mainSelected && vm.raw(selectedSlot)) || hasProjectTerminal) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     if(project==null && !mainSelected && vm.raw(selectedSlot)) {
@@ -1059,12 +1061,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 val taskWeight=if(taskSlot!=null&&(vm.nativeAgents.isBusy(taskSlot)||taskState?.answer?.isNotEmpty()==true||taskState?.pending!=null))2.2f else 1f
                 if(taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm,Modifier.weight(taskWeight).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+vm.nativeAgents.state(taskSlot).workspace;dialog="Storage"},onMessageMenu={selectedMessage=it;dialog="Message Actions"})
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
-                    setTypeface(ctx.resources.getFont(my.aksara.nativeapp.R.font.jetbrains_mono_regular))
+                    CortexTerminalStyle.apply(this,terminalTheme)
                     isFocusable=true; isFocusableInTouchMode=true
                     vm.attach(this)
-                } }, update={ terminalTheme.let{_->vm.attach(it)} }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
+                } }, update={ CortexTerminalStyle.applyShadow(it,terminalTheme); vm.attach(it) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(vm.status in setOf("Setup","Installing")||vm.install?.failed==true) {
