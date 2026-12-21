@@ -302,7 +302,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
                 this.shape=opticalShape;clip=true
                 // Tilt moves the specular light; the press drives the local compression. Both are read here only.
                 renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale,
-                    lightX=AksaraTilt.x*.9f,lightY=1f-AksaraTilt.y*.5f,
+                    // Protected surfaces (physics=false) never read tilt, so tilting does not invalidate or rebuild them.
+                    lightX=if(physics) AksaraTilt.x*.9f else 0f,lightY=if(physics) 1f-AksaraTilt.y*.5f else 1f,
                     touchX=touchPoint[0],touchY=touchPoint[1],touchAmount=touchPress?.value?:0f,physics=physics)
             } else Modifier
             // The outer surface already clips the entire bubble to the exact same

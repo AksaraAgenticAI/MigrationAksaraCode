@@ -35,7 +35,8 @@ internal object AksaraSoundPolicy {
  *
  * Sounds use the sonification usage, so they follow the system UI volume, never request audio focus and never pause
  * music or speech. They are skipped in silent/vibrate mode, during calls and while any microphone capture is active
- * (dictation, voice notes, recognition, Live Translation), and repeated triggers are coalesced.
+ * (dictation, voice notes, voice chat, recognition, Live Translation), and repeated triggers are coalesced. A clip
+ * that has not finished loading is skipped rather than played late.
  */
 internal object AksaraFeedback {
     @Volatile var soundEnabled = true
@@ -72,7 +73,8 @@ internal object AksaraFeedback {
         val now = SystemClock.uptimeMillis()
         val recording = runCatching { manager.activeRecordingConfigurations.isNotEmpty() }.getOrDefault(false) ||
             my.aksara.nativeapp.feature.voice.VoiceCaptureOwner.lease.active
-        val inCall = manager.mode == AudioManager.MODE_IN_CALL || manager.mode == AudioManager.MODE_IN_COMMUNICATION
+        // Any mode other than normal is telephony or communication: ringing, a call, VoIP, call screening or redirect.
+        val inCall = manager.mode != AudioManager.MODE_NORMAL
         synchronized(this) {
             if (!AksaraSoundPolicy.allowed(true, manager.ringerMode == AudioManager.RINGER_MODE_NORMAL, inCall, recording,
                     now, lastPlayed[sound.ordinal], lastAny)) return

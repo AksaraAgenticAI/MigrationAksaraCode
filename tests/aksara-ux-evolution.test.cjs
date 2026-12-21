@@ -12,7 +12,7 @@ test('touch-responsive glass observes on the Initial pass and never consumes ges
   const block = d.slice(d.indexOf('val touchInput'), d.indexOf('} else Modifier', d.indexOf('val touchInput')));
   assert.doesNotMatch(block, /consume\(/);
   // Tilt and press are read in the layer block only, not in composition.
-  assert.match(d, /renderEffect=lens\?\.value\?\.effect\([\s\S]*?lightX=AksaraTilt\.x\*\.9f[\s\S]*?touchAmount=touchPress\?\.value\?:0f,physics=physics\)/);
+  assert.match(d, /renderEffect=lens\?\.value\?\.effect\([\s\S]*?lightX=if\(physics\) AksaraTilt\.x\*\.9f[\s\S]*?touchAmount=touchPress\?\.value\?:0f,physics=physics\)/);
 });
 
 test('tilt uses sensor fusion with lifecycle-bounded registration and a still fallback', () => {
@@ -93,4 +93,60 @@ test('protected domains are untouched by the sensory work', () => {
   const sensory = ['core/design/AksaraFeedback.kt', 'core/design/AksaraTilt.kt', 'feature/chat/LiveWallpaper.kt', 'core/design/VideoWallpaperImport.kt']
     .map((p) => read(main + p)).join('\n');
   assert.doesNotMatch(sensory, /DynamicIsland|Dreaming|EpisodicMemory|UnifiedMemory|WordsOfWisdom|E5Small/);
+});
+
+test('protected glass (physics=false) never reads tilt, so tilting does not rebuild the Dynamic Island lens', () => {
+  const d = read(main + 'core/design/AksaraDesign.kt');
+  assert.match(d, /lightX=if\(physics\) AksaraTilt\.x\*\.9f else 0f,lightY=if\(physics\) 1f-AksaraTilt\.y\*\.5f else 1f/);
+});
+
+test('video wallpaper: asynchronous preparation, replacement shows at once, idle decoder released, failures not retried', () => {
+  const l = read(main + 'feature/chat/LiveWallpaper.kt');
+  const player = l.slice(l.indexOf('internal object VideoWallpaperPlayer'), l.indexOf('@Composable internal fun VideoWallpaper('));
+  assert.match(player, /prepareAsync\(\)/);
+  assert.doesNotMatch(player, /\bprepare\(\)/, 'synchronous prepare blocks the main thread');
+  assert.match(player, /setOnPreparedListener \{ ready ->\n\s*if \(player !== ready\) return@setOnPreparedListener/);
+  assert.match(player, /if \(failedRevision == revision\) return/);
+  assert.match(player, /HIDDEN_GRACE_MS = 10_000L/);
+  assert.match(player, /resumeAt = runCatching \{ it\.currentPosition \}/);
+  // A surface is detached from the decoder before it is released.
+  assert.match(player, /if \(current === host\.surface\) \{ runCatching \{ player\?\.setSurface\(null\) \}; current = null \}\n\s*host\.surface\.release\(\)/);
+  // A new import (revision, file or size) builds a new TextureView with its own host key.
+  assert.match(l, /key\(file\.path, revision, videoSize\) \{\n\s*val host = remember \{ Any\(\) \}/);
+});
+
+test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps, artwork decoded once and shared', () => {
+  const l = read(main + 'feature/chat/LiveWallpaper.kt');
+  assert.match(l, /val animate = !thumbnail && aksaraAnimationsEnabled\(\)/);
+  assert.match(l, /LIVE_FRAME_NANOS = 30_000_000L/);
+  assert.match(l, /if \(now - last >= LIVE_FRAME_NANOS\)/);
+  assert.match(l, /android\.util\.LruCache<String, android\.graphics\.Bitmap>\(40 shl 20\)/);
+});
+
+test('After the Sunset and The Last Train Home are procedural scenes registered end to end; Kyoto is not shipped as a placeholder', () => {
+  const l = read(main + 'feature/chat/LiveWallpaper.kt');
+  const a = read(main + 'core/design/AksaraAppearance.kt');
+  const c = read(main + 'feature/chat/AksaraCustomize.kt');
+  for (const [id, name, constant] of [['live:after_the_sunset', 'After the Sunset', 'SUNSET'], ['live:the_last_train_home', 'The Last Train Home', 'TRAIN']]) {
+    assert.match(l, new RegExp(`"${id}" -> ${constant}`));
+    assert.match(l, new RegExp(`private const val ${constant} = COMMON \\+ """`));
+    assert.ok(a.includes(`"${id}"`), id + ' offered');
+    assert.ok(c.includes(`"${id}" to "${name}"`), name + ' named');
+  }
+  assert.match(l, /val procedural = setOf\("live:deep_into_space", "live:after_the_sunset", "live:the_last_train_home"\)/);
+  assert.doesNotMatch(l + a + c, /kyoto/i);
+});
+
+test('interaction sounds are silent in every non-normal audio mode (ringing, calls, VoIP, screening)', () => {
+  const f = read(main + 'core/design/AksaraFeedback.kt');
+  assert.match(f, /val inCall = manager\.mode != AudioManager\.MODE_NORMAL/);
+});
+
+test('liquid selection: two edge springs stretch the one selection glass between slots, read in layout only', () => {
+  const s = read(main + 'feature/chat/AksaraModeSegments.kt');
+  assert.match(s, /launch\{span\.lead\.animateTo\(index,spring\(dampingRatio=\.78f,stiffness=if\(forward\) 360f else 900f\)\)\}/);
+  assert.match(s, /launch\{span\.tail\.animateTo\(index\+1f,spring\(dampingRatio=\.78f,stiffness=if\(forward\) 900f else 360f\)\)\}/);
+  assert.match(s, /if\(!animated\)\{span\.lead\.snapTo\(index\);span\.tail\.snapTo\(index\+1f\)/);
+  assert.match(s, /internal fun Modifier\.liquidSpan\(span:LiquidSpan,vertical:Boolean,slots:Int\):Modifier=layout\{/);
+  assert.doesNotMatch(s, /animateDpAsState/);
 });

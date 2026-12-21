@@ -14,8 +14,14 @@ internal object CortexDoctorHealth {
     enum class Mode(val label:String,val argument:String) { QUICK("Quick","quick"), FULL("Full","full") }
 
     data class Evidence(val status:Status,val label:String,val required:Boolean?,val detail:String)
-    data class Category(val name:String,val status:Status,val reason:String,val evidence:List<Evidence>)
-    data class Report(val mode:Mode,val categories:List<Category>,val exit:Int,val complete:Boolean)
+    /** [finished]: the guest closed the section (`@end`), so its evidence is the whole of it. */
+    data class Category(val name:String,val status:Status,val reason:String,val evidence:List<Evidence>,val finished:Boolean=true)
+    /**
+     * [complete] only when the guest closed every section and exited by itself with 0 (all passed) or 1 (it reported
+     * a failure). Otherwise [problem] says why the run is incomplete: timed out, cancelled, could not start, or ended
+     * early; the categories it did not finish are never Passed.
+     */
+    data class Report(val mode:Mode,val categories:List<Category>,val exit:Int,val complete:Boolean,val problem:String?=null)
 
     val CATEGORIES = listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies","Network")
 
@@ -74,15 +80,43 @@ internal object CortexDoctorHealth {
 
     private fun reason(e:Evidence)=if(e.detail.isBlank()) e.label else e.label+": "+e.detail
 
-    fun parse(mode:Mode,lines:List<String>,exit:Int,complete:Boolean):Report {
+    /**
+     * [stopped] is set when the run did not end by itself (timeout, cancel, start failure); [running] while the guest
+     * is still writing. A section without its `@end` keeps a failure it already showed, and is otherwise Not Tested:
+     * checks that passed before the run stopped do not stand for the ones that never ran.
+     */
+    fun parse(mode:Mode,lines:List<String>,exit:Int,stopped:String?=null,running:Boolean=false):Report {
         val sections=linkedMapOf<String,MutableList<Evidence>>()
+        val ended=mutableSetOf<String>()
         var current:String?=null
         for(line in lines) {
             if(line.startsWith("@section ")) { current=line.removePrefix("@section ").trim().takeIf{it in CATEGORIES}; continue }
+            if(line.startsWith("@end ")) { line.removePrefix("@end ").trim().takeIf{it==current}?.let(ended::add); current=null; continue }
             val section=current?:continue
             evidence(line)?.let{sections.getOrPut(section){mutableListOf()}.add(it)}
         }
-        return Report(mode,CATEGORIES.map{summarize(it,sections[it].orEmpty())},exit,complete)
+        val categories=CATEGORIES.map { name ->
+            val evidence=sections[name].orEmpty()
+            val summary=summarize(name,evidence)
+            when {
+                name in ended -> summary
+                summary.status==Status.FAILED -> summary.copy(finished=false)
+                running -> Category(name,Status.NOT_TESTED,"",evidence,finished=false)
+                else -> {
+                    val passed=evidence.count{it.status==Status.PASSED}
+                    Category(name,Status.NOT_TESTED,if(evidence.isEmpty()) "Not reached before the run stopped" else
+                        "Stopped before this category finished; $passed of the checks it reached passed",evidence,finished=false)
+                }
+            }
+        }
+        val complete=!running&&stopped==null&&exit in 0..1&&ended.containsAll(CATEGORIES)
+        val problem=when {
+            running||complete -> null
+            stopped!=null -> stopped
+            exit !in 0..1 -> "Doctor exited with code $exit"+(lines.firstOrNull{it.isNotBlank()&&!it.startsWith("@")&&!it.startsWith("[")}?.let{": "+it.take(200)}?:"")
+            else -> "Doctor output ended before every category finished"
+        }
+        return Report(mode,categories,exit,complete,problem)
     }
 
     /** Dependency inventory lines (`aksara-doctor --dependencies`), with the same statuses. */

@@ -66,8 +66,37 @@ test('Runtime PTY probe passes on a real pseudo-terminal: tty, termios, window s
 
 test('package lifecycle probe: tar with each compressor, dpkg-deb build/extract, private dpkg install/run/remove',{skip:!['dpkg','dpkg-deb','zstd','xz','gzip'].every(have)&&'dpkg tools missing'},()=>{
   const result=runFunctional(['full','pkg']);
-  assert.match(result.stdout,/\[PASS\] Package extraction \(required\): tar gzip\/xz\/zstd, dpkg-deb build and extract \(zstd, xz\), dpkg install, configure, run, remove/,result.stdout+result.stderr);
+  assert.match(result.stdout,/\[PASS\] Package extraction \(required\): tar gzip\/xz\/zstd, dpkg-deb build and extract \(zstd, xz\), dpkg install, configure, run, remove of a root-owned package/,result.stdout+result.stderr);
   assert.equal(result.status,0);
+});
+
+const userns=have('unshare')&&spawnSync('unshare',['--user','--map-user=1000','--map-group=1000','true']).status===0;
+test('root ownership: the lifecycle uses a root-owned package like Ubuntu; an unmapped owner is separated from dpkg mechanics with the full reason',{skip:(!['dpkg','dpkg-deb','zstd','xz','gzip','cc'].every(have)||!userns)&&'dpkg tools, cc or user namespaces missing'},()=>{
+  const source=read(functional);
+  assert.match(source,/dpkg-deb --root-owner-group -Z"\$z" --build pkg/,'Ubuntu packages are root-owned; the fixture must be too');
+  assert.match(source,/pkg_lifecycle "\$d" probe-zstd\.deb root\)/,'the root-owned package is installed first');
+  // Inside a user namespace that maps only uid/gid 1000, chown to root fails with EINVAL (Codex's sandbox).
+  const inNs=(env={})=>spawnSync('unshare',['--user','--map-user=1000','--map-group=1000','bash',functional,'full','pkg'],
+    {encoding:'utf8',timeout:240000,env:{...process.env,HOME:os.tmpdir(),TMPDIR:os.tmpdir(),CORTEX_ROOT:'',...env}});
+  let result=inNs();
+  assert.match(result.stdout,/\[LIMITED\] Package extraction \(required\): not under the Cortex hook, which emulates root ownership; dpkg install, run and remove verified with a caller-owned package; root-owned: dpkg -i: exit 1: error setting ownership of '[^']+': Invalid argument/,result.stdout+result.stderr);
+  // Under the Cortex hook, ownership emulation is the runtime's job: the same failure is a real FAIL.
+  const lib=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-hook-'));
+  try {
+    fs.chmodSync(lib,0o755);
+    fs.writeFileSync(path.join(lib,'h.c'),'int aksara_doctor_test_hook;\n');
+    assert.equal(spawnSync('cc',['-shared','-fPIC','-o',path.join(lib,'libcortex-hook.so'),path.join(lib,'h.c')]).status,0);
+    result=inNs({LD_PRELOAD:path.join(lib,'libcortex-hook.so')});
+    assert.match(result.stdout,/\[FAIL\] Package extraction \(required\): dpkg works for caller-owned files but cannot apply root ownership, so Ubuntu packages fail to install \(ownership emulation is not effective\): dpkg -i: exit 1: error setting ownership of '[^']+': Invalid argument/,result.stdout+result.stderr);
+    assert.equal(result.status,1);
+  } finally { fs.rmSync(lib,{recursive:true,force:true}); }
+});
+
+test('failure reasons keep the specific error line instead of the first 160 characters of progress output',()=>{
+  const source=read(functional);
+  assert.match(source,/key_line\(\) \{/);
+  assert.match(source,/printf 'exit %s: %s' "\$rc" "\$key"/);
+  assert.match(source,/cut -c1-300/);
 });
 
 test('a crashing or ENOSYS tar is reported as a failure with the signal or errno, never as a pass',{skip:!['dpkg','dpkg-deb','zstd','xz','gzip'].every(have)&&'dpkg tools missing'},()=>{
@@ -87,7 +116,7 @@ test('the health command emits the six Doctor categories in the order the screen
   const doctor=read(path.join(foundation,'aksara-doctor'));
   const health=read(linux+'CortexDoctorHealth.kt');
   const screen=read(linux+'CortexPreviewScreen.kt');
-  const sections=[...doctor.matchAll(/printf '@section ([^\\]+)\\n'/g)].map(m=>m[1]);
+  const sections=[...doctor.matchAll(/^    section '?([^'\n]+?)'?$/gm)].map(m=>m[1]);
   const categories=JSON.parse('['+health.match(/val CATEGORIES = listOf\(([^)]*)\)/)[1]+']');
   assert.deepEqual(sections,categories);
   assert.deepEqual(categories,['Runtime','Developer Tools','Python Environment','Node Environment','Agent Dependencies','Network']);
@@ -96,6 +125,64 @@ test('the health command emits the six Doctor categories in the order the screen
   assert.doesNotMatch(doctor,/printf 'HTTP %s\\n'/);
   // The screen never derives a category or a status from label words.
   assert.doesNotMatch(screen,/Limited \/ observed|checks\.groupBy|label\.contains\("python"\)/);
+});
+
+function healthCommand(functionalPath) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-health-'));
+  const doctor=path.join(dir,'aksara-doctor');
+  fs.writeFileSync(doctor,read(path.join(foundation,'aksara-doctor'))
+    .replaceAll('/usr/local/bin/aksara-doctor-functional',functionalPath)
+    .replaceAll('/usr/local/bin/aksara-resilience',path.join(foundation,'aksara-resilience')));
+  return {dir,doctor};
+}
+
+test('health: every section is closed by @end; probes that stop abnormally leave a FAIL line, never a silent pass',()=>{
+  const fake=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-fake-functional-'));
+  const crashing=path.join(fake,'functional');
+  fs.writeFileSync(crashing,'#!/bin/bash\necho "[PASS] partial (required): ok"\nkill -SEGV $$\n',{mode:0o755});
+  const {dir,doctor}=healthCommand(crashing);
+  try {
+    const result=spawnSync('bash',[doctor,'--health','quick'],{encoding:'utf8',timeout:120000,env:{...process.env,HOME:dir,CORTEX_ROOT:''}});
+    const lines=result.stdout.split('\n');
+    const categories=['Runtime','Developer Tools','Python Environment','Node Environment','Agent Dependencies','Network'];
+    assert.deepEqual(lines.filter(l=>l.startsWith('@section ')).map(l=>l.slice(9)),categories);
+    assert.deepEqual(lines.filter(l=>l.startsWith('@end ')).map(l=>l.slice(5)),categories);
+    assert.match(result.stdout,/@section Runtime\n\[PASS\] partial \(required\): ok\n\[FAIL\] Doctor probes \(required\): fs process pty elf path bash stopped by signal 11 \(SEGV\) before finishing\n@end Runtime/);
+    assert.notEqual(result.status,0);
+  } finally { fs.rmSync(fake,{recursive:true,force:true}); fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('the health screen and the inventory never call an unfinished or stopped run verified',()=>{
+  const health=read(linux+'CortexDoctorHealth.kt');
+  const screen=read(linux+'CortexPreviewScreen.kt');
+  const probe=read(linux+'CortexPanelProbe.kt');
+  assert.match(health,/if\(line\.startsWith\("@end "\)\)/);
+  assert.match(health,/val complete=!running&&stopped==null&&exit in 0\.\.1&&ended\.containsAll\(CATEGORIES\)/);
+  // Completion sound only for a complete run without failures; cancel and errors replace the previous report.
+  assert.match(screen,/if\(parsed\.complete&&parsed\.categories\.none\{it\.status==CortexDoctorHealth\.Status\.FAILED\}\) AksaraSound\.COMPLETE else AksaraSound\.ERROR/);
+  assert.match(screen,/catch\(e:CancellationException\)\{\n\s*record\(CortexDoctorHealth\.parse\(runMode,seen,-1,stopped="Cancelled/);
+  assert.match(screen,/color=if\(exit==0&&problem==null&&lines\.isNotEmpty\(\)&&passed==lines\.size\) AksaraSemanticColour\.success/);
+  assert.match(probe,/Timed out after \$\{limit\/1000\} s/);
+});
+
+test('supervisor: cancelling a Doctor run kills its whole tree, including setsid and timeout process groups',{skip:!have('setsid')&&'setsid missing'},()=>{
+  const kotlin=read(linux+'CortexPanelProbe.kt');
+  const supervisor=kotlin.match(/internal val SUPERVISOR = """\n([\s\S]*?)\n\s*"""\.trimIndent\(\)/)[1]
+    .replaceAll("${'$'}",'$').split('\n').map(l=>l.replace(/^ {8}/,'')).join('\n');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-supervisor-'));
+  const marks=path.join(dir,'pids');
+  const sup=path.join(dir,'sup.sh'); fs.writeFileSync(sup,supervisor);
+  const child=path.join(dir,'child.sh');
+  fs.writeFileSync(child,`setsid sleep 300 & echo $! >>${marks}\ntimeout 300 sleep 301 & echo $! >>${marks}\n(sleep 302 & echo $! >>${marks}; wait) & echo $! >>${marks}\nwait\n`);
+  try {
+    const run=spawnSync('bash',['-c',`bash ${sup} bash ${child} & s=$!; for i in $(seq 50); do [ "$(wc -l <${marks} 2>/dev/null)" -ge 4 ] && break; sleep .1; done; sleep .3; kill -TERM $s; wait $s; echo "exit=$?"; sleep .3; for p in $(cat ${marks}); do st=$(cut -d")" -f2 /proc/$p/stat 2>/dev/null | cut -d" " -f2); [ -n "$st" ] && [ "$st" != Z ] && echo "alive=$p:$st"; done; pgrep -f "sleep 30[012]" | sed 's/^/stray=/'; true`],{encoding:'utf8',timeout:30000});
+    assert.match(run.stdout,/exit=143/,run.stdout+run.stderr);
+    assert.doesNotMatch(run.stdout,/alive=|stray=/,run.stdout);
+    // (A killed process may linger as a zombie until its new parent reaps it; it no longer runs.)
+    // A run that ends by itself passes its output and exit status through.
+    const ok=spawnSync('bash',['-c',supervisor,'supervisor','bash','-c','echo hi; exit 3'],{encoding:'utf8'});
+    assert.equal(ok.stdout,'hi\n'); assert.equal(ok.status,3);
+  } finally { spawnSync('pkill',['-f','sleep 30[012]']); fs.rmSync(dir,{recursive:true,force:true}); }
 });
 
 test('Doctor screen: one scroll, health overview without icons or chevrons, maintenance moved out',()=>{

@@ -54,12 +54,22 @@ why() {
   fi
   case "$out" in
     *'cannot find GOROOT'*) printf 'Go cannot find GOROOT' ;;
-    *'Permission denied'*|*'permission denied'*) printf 'EACCES (permission denied)' ;;
-    *'Operation not permitted'*|*'operation not permitted'*) printf 'EPERM (operation not permitted)' ;;
+    *'Permission denied'*|*'permission denied'*) printf '%s: %s' 'EACCES (permission denied)' "$(key_line)" ;;
+    *'Operation not permitted'*|*'operation not permitted'*) printf '%s: %s' 'EPERM (operation not permitted)' "$(key_line)" ;;
     *'Bad system call'*) printf 'SIGSYS (blocked system call)' ;;
     *'No such file'*|*'not found'*) printf 'missing executable, library or interpreter' ;;
-    *) printf 'exit %s, unexpected output: %s' "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-160)" ;;
+    *) local key; key=$(key_line)
+       if [ -n "$key" ]; then printf 'exit %s: %s' "$rc" "$key"
+       else printf 'exit %s, unexpected output: %s' "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-240)"; fi ;;
   esac
+}
+# The most specific diagnostic line of a failed run (an error/errno line, not progress chatter or
+# dpkg's summary footer), so the actual cause survives instead of the first 160 characters.
+key_line() {
+  printf '%s\n' "$out" \
+    | grep -v -E '^(Errors were encountered while processing:|dpkg: error processing (archive|package) .*:$)' \
+    | grep -m1 -iE 'error|cannot|can.t |failed|denied|not permitted|invalid argument|not implemented|no such|read-only|no space|too many|fatal|segmentation|killed' \
+    | sed 's/^[[:space:]]*//' | cut -c1-300
 }
 probe_dir() { mkdir -p "$work/$1" && printf '%s' "$work/$1"; }
 
@@ -250,7 +260,7 @@ probe_pkg() {
     have "$need" || { report LIMITED required 'Package extraction' "$need is not installed"; return; }
   done
   local d; d=$(probe_dir pkg) || return
-  mkdir -p "$d/src/a/b" "$d/out" "$d/pkg/DEBIAN" "$d/pkg/usr/bin" "$d/root/var/lib/dpkg/info" "$d/root/var/lib/dpkg/updates" || return
+  mkdir -p "$d/src/a/b" "$d/out" "$d/pkg/DEBIAN" "$d/pkg/usr/bin" || return
   printf 'cortex\n' > "$d/src/a/b/file"; ln -s b/file "$d/src/a/link"
   local z
   for z in gzip xz zstd; do
@@ -266,14 +276,41 @@ probe_pkg() {
     run "$d" 60 bash --noprofile --norc -c "rm -rf x-$z && dpkg-deb -x probe-$z.deb x-$z && ./x-$z/usr/bin/aksara-doctor-probe"
     if [ "$rc" -ne 0 ] || [ "$out" != AKSARA_PKG_OK ]; then report FAIL required 'Package extraction' "dpkg-deb -x ($z data): $(why)"; return; fi
   done
-  : > "$d/root/var/lib/dpkg/status"
-  run "$d" 90 dpkg --root="$d/root" --force-not-root --force-bad-path --log=/dev/null -i probe-zstd.deb
-  if [ "$rc" -ne 0 ]; then report DEGRADED required 'Package extraction' "archives and dpkg-deb work; dpkg -i in a private root failed: $(why)"; return; fi
-  run "$d" 20 bash --noprofile --norc -c 'dpkg --root="$1" --force-not-root -s aksara-doctor-probe | grep -x "Status: install ok installed" && "$1/usr/bin/aksara-doctor-probe"' doctor "$d/root"
-  if [ "$rc" -ne 0 ] || [[ "$out" != *AKSARA_PKG_OK ]]; then report DEGRADED required 'Package extraction' "installed package is not configured or does not run: $(why)"; return; fi
-  run "$d" 60 dpkg --root="$d/root" --force-not-root --force-bad-path --log=/dev/null -r aksara-doctor-probe
-  if [ "$rc" -ne 0 ] || [ -e "$d/root/usr/bin/aksara-doctor-probe" ]; then report DEGRADED required 'Package extraction' "package removal failed: $(why)"; return; fi
-  report PASS required 'Package extraction' 'tar gzip/xz/zstd, dpkg-deb build and extract (zstd, xz), dpkg install, configure, run, remove'
+  # Ubuntu's packages are owned by root:root, so the lifecycle is checked with a root-owned package:
+  # under Cortex, libcortex-hook.so emulates ownership (CORTEX_IDS) and dpkg must apply it.
+  local rootfail
+  if rootfail=$(pkg_lifecycle "$d" probe-zstd.deb root); then
+    report PASS required 'Package extraction' 'tar gzip/xz/zstd, dpkg-deb build and extract (zstd, xz), dpkg install, configure, run, remove of a root-owned package'
+    return
+  fi
+  # Separate dpkg's own mechanics from ownership: the same package, owned by the caller.
+  run "$d" 60 dpkg-deb -Zzstd --build pkg probe-caller.deb
+  local caller=
+  if [ "$rc" -ne 0 ]; then caller="dpkg-deb --build (caller-owned): $(why)"
+  else caller=$(pkg_lifecycle "$d" probe-caller.deb caller) && caller=; fi
+  if [ -n "$caller" ]; then
+    report FAIL required 'Package extraction' "archives and dpkg-deb work; dpkg cannot install packages: $rootfail"
+  elif cortex_hooked; then
+    report FAIL required 'Package extraction' "dpkg works for caller-owned files but cannot apply root ownership, so Ubuntu packages fail to install (ownership emulation is not effective): $rootfail"
+  else
+    report LIMITED required 'Package extraction' "not under the Cortex hook, which emulates root ownership; dpkg install, run and remove verified with a caller-owned package; root-owned: $rootfail"
+  fi
+}
+
+# Loaded into this process by the Cortex loader (the hook is what emulates ids and ownership).
+cortex_hooked() { grep -q 'libcortex-hook\.so' /proc/$$/maps 2>/dev/null; }
+
+# install → status → run → remove in a fresh private root; prints the failing step and reason.
+pkg_lifecycle() {
+  local d=$1 deb=$2 tag=$3 root="$1/root-$3"
+  rm -rf "$root" && mkdir -p "$root/var/lib/dpkg/info" "$root/var/lib/dpkg/updates" && : > "$root/var/lib/dpkg/status" \
+    || { printf 'cannot prepare a private dpkg root'; return 1; }
+  run "$d" 90 dpkg --root="$root" --force-not-root --force-bad-path --log=/dev/null -i "$deb"
+  if [ "$rc" -ne 0 ]; then printf 'dpkg -i: %s' "$(why)"; return 1; fi
+  run "$d" 20 bash --noprofile --norc -c 'dpkg --root="$1" --force-not-root -s aksara-doctor-probe | grep -x "Status: install ok installed" && "$1/usr/bin/aksara-doctor-probe"' doctor "$root"
+  if [ "$rc" -ne 0 ] || [[ "$out" != *AKSARA_PKG_OK ]]; then printf 'installed package is not configured or does not run: %s' "$(why)"; return 1; fi
+  run "$d" 60 dpkg --root="$root" --force-not-root --force-bad-path --log=/dev/null -r aksara-doctor-probe
+  if [ "$rc" -ne 0 ] || [ -e "$root/usr/bin/aksara-doctor-probe" ]; then printf 'dpkg -r: %s' "$(why)"; return 1; fi
 }
 
 probe_bash() {

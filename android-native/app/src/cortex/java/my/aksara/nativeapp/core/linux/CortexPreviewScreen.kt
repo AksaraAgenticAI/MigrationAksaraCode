@@ -2111,15 +2111,23 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
     LaunchedEffect(request) {
         if(request<=0) return@LaunchedEffect
         val runMode=mode
+        var seen=emptyList<String>()
+        // Every outcome replaces the previous report: an earlier pass can never stand in for this run.
+        fun record(parsed:CortexDoctorHealth.Report){report=parsed;CortexDoctorMemory.report=parsed}
         running=true;live=null
         try {
-            val result=CortexPanelProbe.health(context,runMode){lines->live=CortexDoctorHealth.parse(runMode,lines,0,complete=false)}
-            val parsed=CortexDoctorHealth.parse(runMode,result.lines,result.exit,complete=result.exit!=124)
-            report=parsed;CortexDoctorMemory.report=parsed
-            AksaraFeedback.play(context,if(parsed.categories.any{it.status==CortexDoctorHealth.Status.FAILED}) AksaraSound.ERROR else AksaraSound.COMPLETE)
-        } catch(e:CancellationException){throw e}
-        catch(_:Exception){AksaraFeedback.play(context,AksaraSound.ERROR)}
-        finally{running=false;live=null}
+            val result=CortexPanelProbe.health(context,runMode){lines->seen=lines;live=CortexDoctorHealth.parse(runMode,lines,0,running=true)}
+            val parsed=CortexDoctorHealth.parse(runMode,result.lines,result.exit,stopped=result.stopped)
+            record(parsed)
+            // Completion sound only for a run that finished with every category's evidence and no failure.
+            AksaraFeedback.play(context,if(parsed.complete&&parsed.categories.none{it.status==CortexDoctorHealth.Status.FAILED}) AksaraSound.COMPLETE else AksaraSound.ERROR)
+        } catch(e:CancellationException){
+            record(CortexDoctorHealth.parse(runMode,seen,-1,stopped="Cancelled; the run and its child processes were stopped"))
+            throw e
+        } catch(e:Exception){
+            record(CortexDoctorHealth.parse(runMode,seen,-1,stopped="Doctor could not run: "+(e.message?.take(200)?:e.javaClass.simpleName)))
+            AksaraFeedback.play(context,AksaraSound.ERROR)
+        } finally{running=false;live=null}
     }
     val shown=if(running) live else report
     AksaraSettingsCluster {
@@ -2128,8 +2136,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
             val category=shown?.categories?.firstOrNull{it.name==name}
             val evidence=category?.evidence.orEmpty()
             val status=when {
-                category!=null && evidence.isNotEmpty() -> category.status.label
-                running -> "Running"
+                running && category?.finished!=true && category?.status!=CortexDoctorHealth.Status.FAILED -> "Running"
                 else -> category?.status?.label ?: CortexDoctorHealth.Status.NOT_TESTED.label
             }
             val open=expanded==name
@@ -2156,7 +2163,8 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
                 }
             }
         }
-        if(!running && report?.complete==false) AksaraText("The last run stopped before it finished; categories without evidence were not tested.",Modifier.padding(bottom=6.dp),size=10.5f,color=AksaraSemanticColour.warning)
+        if(!running) report?.problem?.let { AksaraText("$it. Categories the run did not finish are Not Tested.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraSemanticColour.warning) }
+        if(!running) report?.let { AksaraText(if(it.mode==CortexDoctorHealth.Mode.QUICK) "Quick: offline runtime, tools and languages. Package extraction, npm, compilers and the network run in Full." else "Full: runtime, package extraction, npm, compilers and the network.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraUnifiedGlass.secondary) }
     }
     AksaraSettingsCluster {
         Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -2168,7 +2176,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
                 }
             }
         }
-        CortexDoctorControl("Run Diagnostics",if(running) "Cancel" else "Run") { if(running){request=0;running=false;live=null} else request++ }
+        CortexDoctorControl("Run Diagnostics",if(running) "Cancel" else "Run") { if(running) request=0 else request++ }
         CortexDoctorControl("Dependency Inventory","View",onInventory)
         CortexDoctorControl("Runtime Event Journal","View",onJournal)
         // Repairs appear only with the evidence that calls for them.
@@ -2200,13 +2208,16 @@ private fun CortexDependencyInventory() {
     var running by remember { mutableStateOf(false) }
     var lines by remember { mutableStateOf<List<CortexDoctorHealth.Evidence>>(emptyList()) }
     var exit by remember { mutableStateOf<Int?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(request) {
-        running=true;exit=null
+        running=true;exit=null;problem=null
         try {
             val result=CortexPanelProbe.dependencies(context){lines=CortexDoctorHealth.inventory(it)}
             lines=CortexDoctorHealth.inventory(result.lines);exit=result.exit
+            problem=result.stopped ?: if(result.exit!=0&&lines.none{it.status!=CortexDoctorHealth.Status.PASSED})
+                "The inventory exited with code ${result.exit}"+(result.lines.firstOrNull{!it.startsWith("[")}?.let{": "+it.take(200)}?:"") else null
         } catch(e:CancellationException){throw e}
-        catch(_:Exception){exit=70}
+        catch(e:Exception){exit=70;problem="The inventory could not run: "+(e.message?.take(200)?:e.javaClass.simpleName)}
         finally{running=false}
     }
     AksaraSettingsCluster {
@@ -2215,8 +2226,9 @@ private fun CortexDependencyInventory() {
         Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
             AksaraText("Verified",Modifier.weight(1f),size=13f,weight=500)
             AksaraText(if(running&&lines.isEmpty()) "Running" else "$passed / ${lines.size}",size=11f,weight=550,
-                color=if(lines.isNotEmpty()&&passed==lines.size) AksaraSemanticColour.success else if(exit!=null&&exit!=0) AksaraSemanticColour.error else AksaraUnifiedGlass.secondary)
+                color=if(exit==0&&problem==null&&lines.isNotEmpty()&&passed==lines.size) AksaraSemanticColour.success else if(exit!=null&&exit!=0) AksaraSemanticColour.error else AksaraUnifiedGlass.secondary)
         }
+        problem?.let { AksaraText("$it. The list may be incomplete.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraSemanticColour.warning) }
         androidx.compose.foundation.text.selection.SelectionContainer {
             Column(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 lines.forEach { item ->

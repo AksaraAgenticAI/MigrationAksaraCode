@@ -67,7 +67,9 @@ private val liveWallpaperOptions=listOf(
     "live:veil_of_clouds" to "Veil of Clouds",
     "live:behind_the_rose_wall" to "Behind the Rose Wall",
     "live:midnight_rain" to "Midnight Rain",
-    "live:deep_into_space" to "Deep Into Space"
+    "live:deep_into_space" to "Deep Into Space",
+    "live:after_the_sunset" to "After the Sunset",
+    "live:the_last_train_home" to "The Last Train Home"
 )
 private fun wallpaperDisplayName(id:String):String =
     (builtInWallpaperOptions+liveWallpaperOptions).firstOrNull{it.first==id}?.second ?: "The Quiet Between Tides"

@@ -85,7 +85,12 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     if(ocean) {
         // Built-in wallpaper assets are local Android resources; display names live in Customize.
         val wallpaperId=if(imported)lastBuiltIn else requestedWallpaper
-        // Live wallpapers on protected literary screens show their static artwork.
+        // Live wallpapers on protected literary screens show their static artwork; a procedural scene has none, so it
+        // shows its own still frame (LiveShaderWallpaper does not animate while motion is locked).
+        if(!imported && wallpaperId in LiveWallpaperShaders.procedural && android.os.Build.VERSION.SDK_INT>=33) {
+            LiveShaderWallpaper(wallpaperId,modifier.fillMaxSize())
+            return
+        }
         val resource=wallpaperResource(wallpaperId)
         Image(painterResource(resource),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         return

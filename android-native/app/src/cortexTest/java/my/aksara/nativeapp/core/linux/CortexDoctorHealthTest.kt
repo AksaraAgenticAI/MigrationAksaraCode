@@ -3,12 +3,24 @@ package my.aksara.nativeapp.core.linux
 import my.aksara.nativeapp.core.linux.CortexDoctorHealth.Mode
 import my.aksara.nativeapp.core.linux.CortexDoctorHealth.Status
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CortexDoctorHealthTest {
-    private fun report(vararg lines:String,mode:Mode=Mode.FULL) = CortexDoctorHealth.parse(mode,lines.toList(),0,complete=true)
+    /** Lines as the guest writes them: every section closed by its "@end". */
+    private fun closed(lines:List<String>):List<String> {
+        val out=mutableListOf<String>(); var open:String?=null
+        for(line in lines) {
+            if(line.startsWith("@section ")){open?.let{out+="@end $it"};open=line.removePrefix("@section ")}
+            out+=line
+        }
+        open?.let{out+="@end $it"}
+        return out
+    }
+    private fun report(vararg lines:String,mode:Mode=Mode.FULL) = CortexDoctorHealth.parse(mode,closed(lines.toList()),0)
+    private val allSections=CortexDoctorHealth.CATEGORIES.flatMap{listOf("@section $it","[PASS] $it probe (required): ok")}
     private fun CortexDoctorHealth.Report.status(name:String) = categories.first{it.name==name}.status
 
     @Test fun networkWithDnsAndHttpsEvidenceIsPassedNotLimited() {
@@ -102,5 +114,55 @@ class CortexDoctorHealthTest {
         val inventory=CortexDoctorHealth.inventory(lines)
         assertEquals(10,inventory.size)
         assertTrue(inventory.all{it.status==Status.PASSED})
+    }
+
+    @Test fun aCompleteRunNeedsEverySectionClosedAndANormalExit() {
+        val passing=CortexDoctorHealth.parse(Mode.FULL,closed(allSections),0)
+        assertTrue(passing.complete); assertNull(passing.problem)
+        assertTrue(passing.categories.all{it.status==Status.PASSED&&it.finished})
+        // Exit 1 is a finished run that reported a failure.
+        assertTrue(CortexDoctorHealth.parse(Mode.FULL,closed(allSections),1).complete)
+        // The same lines without the closing markers are not a verification.
+        val unclosed=CortexDoctorHealth.parse(Mode.FULL,allSections,0)
+        assertFalse(unclosed.complete)
+        assertTrue(unclosed.categories.none{it.status==Status.PASSED})
+        assertEquals("Doctor output ended before every category finished",unclosed.problem)
+    }
+
+    @Test fun aTimeoutNeverTurnsPartialEvidenceIntoPassed() {
+        // Runtime finished; Developer Tools had two passing checks when the time limit stopped the run.
+        val lines=closed(listOf("@section Runtime","[PASS] Runtime filesystem (required): ok"))+
+            listOf("@section Developer Tools","[PASS] Git (required): ok","[PASS] GitHub CLI (required): ok")
+        val health=CortexDoctorHealth.parse(Mode.FULL,lines,124,stopped="Timed out after 1200 s; the run was stopped")
+        assertFalse(health.complete)
+        assertEquals("Timed out after 1200 s; the run was stopped",health.problem)
+        assertEquals(Status.PASSED,health.status("Runtime"))
+        val tools=health.categories.first{it.name=="Developer Tools"}
+        assertEquals(Status.NOT_TESTED,tools.status); assertFalse(tools.finished)
+        assertEquals("Stopped before this category finished; 2 of the checks it reached passed",tools.reason)
+        assertEquals(2,tools.evidence.size)
+        assertEquals("Not reached before the run stopped",health.categories.first{it.name=="Network"}.reason)
+    }
+
+    @Test fun aFailureSeenBeforeTheRunStoppedStaysFailed() {
+        val health=CortexDoctorHealth.parse(Mode.FULL,listOf("@section Runtime","[FAIL] Package extraction (required): dpkg -i: exit 1: error setting ownership of '/usr.dpkg-new': Invalid argument"),-1,stopped="Cancelled")
+        val runtime=health.categories.first{it.name=="Runtime"}
+        assertEquals(Status.FAILED,runtime.status)
+        assertTrue(runtime.reason.endsWith("Invalid argument"))
+        assertEquals("Cancelled",health.problem)
+    }
+
+    @Test fun anAbnormalExitWithoutEvidenceExplainsItselfAndPassesNothing() {
+        val health=CortexDoctorHealth.parse(Mode.QUICK,listOf("Ubuntu Not Installed"),69)
+        assertFalse(health.complete)
+        assertEquals("Doctor exited with code 69: Ubuntu Not Installed",health.problem)
+        assertTrue(health.categories.all{it.status==Status.NOT_TESTED})
+    }
+
+    @Test fun whileRunningUnfinishedCategoriesAreNotFinishedAndCarryNoVerdict() {
+        val live=CortexDoctorHealth.parse(Mode.QUICK,listOf("@section Runtime","[PASS] Runtime filesystem (required): ok"),0,running=true)
+        assertFalse(live.complete); assertNull(live.problem)
+        val runtime=live.categories.first{it.name=="Runtime"}
+        assertFalse(runtime.finished); assertEquals(Status.NOT_TESTED,runtime.status); assertEquals("",runtime.reason)
     }
 }

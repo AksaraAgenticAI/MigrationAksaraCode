@@ -8,7 +8,8 @@ import java.io.File
 
 /** Read-only fixed-argv diagnostics, separated from the interactive PTY. */
 internal object CortexPanelProbe {
-    data class Result(val exit:Int,val lines:List<String>)
+    /** [stopped]: why the run was ended from here (time limit, output limit); null when it exited by itself. */
+    data class Result(val exit:Int,val lines:List<String>,val stopped:String?=null)
     private val packageNames=listOf("git","gh","openssh-client","curl","wget","nano","python3","python3-venv","python3-pip","nodejs","npm","gcc","g++","dpkg-dev","cmake","make","rustc","cargo","ffmpeg","vim","tmux","htop","dnsutils")
     internal const val PACKAGE_FORMAT = "-f=${'$'}{Package}\t${'$'}{db:Status-Abbrev}\t${'$'}{Version}\n"
     internal fun packageAliases(versions:Map<String,String>):Map<String,String> {
@@ -37,27 +38,60 @@ internal object CortexPanelProbe {
     private val GITHUB_REMOTE = """
         if user=${'$'}(timeout 20 gh api user --jq .login 2>/dev/null) && [ -n "${'$'}user" ]; then printf 'account\t%s\n' "${'$'}user"; else printf 'account\tVerification Failed\n'; exit 1; fi
     """
+    /**
+     * Runs [command] as the child of a small guest supervisor. SIGTERM (time limit, output limit, cancel) makes it
+     * freeze and kill the whole descendant tree, level by level from /proc, so probes in their own process group or
+     * session (timeout, setsid, dpkg, compilers) cannot outlive the Doctor run. SIGKILL follows only if it hangs.
+     */
+    internal val SUPERVISOR = """
+        "${'$'}@" & child=${'$'}!
+        stop() {
+          trap '' TERM INT HUP
+          local all=() frontier=("${'$'}child") next s p f stat
+          while [ "${'$'}{#frontier[@]}" -gt 0 ]; do
+            kill -STOP "${'$'}{frontier[@]}" 2>/dev/null
+            all+=("${'$'}{frontier[@]}"); next=()
+            for s in /proc/[0-9]*/stat; do
+              read -r stat < "${'$'}s" 2>/dev/null || continue
+              p=${'$'}{s#/proc/}; p=${'$'}{p%/stat}; stat=${'$'}{stat##*) }; set -- ${'$'}stat
+              for f in "${'$'}{frontier[@]}"; do [ "${'$'}2" != "${'$'}f" ] || next+=("${'$'}p"); done
+            done
+            frontier=("${'$'}{next[@]}")
+          done
+          kill -KILL "${'$'}{all[@]}" 2>/dev/null
+          exit 143
+        }
+        trap stop TERM INT HUP
+        wait "${'$'}child"
+    """.trimIndent()
+
     private suspend fun run(context:Context,command:List<String>,limit:Long,onLines:(List<String>)->Unit={},maxBytes:Int=96*1024,maxLines:Int=300):Result = withContext(Dispatchers.IO) {
         if(!CortexPreviewRuntime.installed(context)) return@withContext Result(69,listOf("Ubuntu Not Installed"))
         val log=File.createTempFile("cortex-panel-",".txt",context.cacheDir)
         var process:Process?=null
         try {
-            val p=CortexAgentRuntime.builder(context,CortexPreviewRuntime.home(context),command).redirectErrorStream(true).redirectOutput(log).start()
+            val p=CortexAgentRuntime.builder(context,CortexPreviewRuntime.home(context),listOf("bash","-c",SUPERVISOR,"aksara-doctor-supervisor")+command)
+                .redirectErrorStream(true).redirectOutput(log).start()
             process=p
             p.outputStream.close()
             val start=android.os.SystemClock.elapsedRealtime()
             var previous=-1L
             fun read():List<String> = log.inputStream().use { it.readNBytes(maxBytes).toString(Charsets.UTF_8) }.lines().filter{it.isNotBlank()}.take(maxLines)
             while(p.isAlive) {
-                if(log.length()>maxBytes || android.os.SystemClock.elapsedRealtime()-start>limit) return@withContext Result(124,read())
+                if(log.length()>maxBytes) return@withContext Result(124,read(),"Output exceeded ${maxBytes/1024} KB; the run was stopped")
+                if(android.os.SystemClock.elapsedRealtime()-start>limit) return@withContext Result(124,read(),"Timed out after ${limit/1000} s; the run was stopped")
                 if(log.length()!=previous){previous=log.length();val lines=read();withContext(Dispatchers.Main){onLines(lines)}}
                 delay(200)
             }
             val lines=read()
             withContext(Dispatchers.Main){onLines(lines)}
-            Result(if(log.length()>maxBytes) 124 else p.exitValue(),lines)
+            if(log.length()>maxBytes) Result(124,lines,"Output exceeded ${maxBytes/1024} KB") else Result(p.exitValue(),lines)
         } finally {
-            process?.takeIf{it.isAlive}?.destroyForcibly()
+            // Cancel and limits: SIGTERM lets the supervisor take down the whole tree; SIGKILL only if it does not exit.
+            process?.takeIf{it.isAlive}?.let { p ->
+                p.destroy()
+                if(!p.waitFor(3,java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
+            }
             log.delete()
         }
     }

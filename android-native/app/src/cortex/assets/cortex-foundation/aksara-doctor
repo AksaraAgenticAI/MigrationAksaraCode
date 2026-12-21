@@ -195,16 +195,31 @@ PY
     # package extraction and the public network (DNS and HTTPS to github.com).
     mode=${2:-quick}
     case "$mode" in quick|full) ;; *) printf '%s\n' 'Usage: aksara-doctor --health quick|full' >&2; exit 2 ;; esac
-    functional() { bash /usr/local/bin/aksara-doctor-functional "$mode" "$@" | grep '^\['; [ "${PIPESTATUS[0]}" -eq 0 ] || failed=1; }
-    printf '@section Runtime\n'
+    failed=0 open=
+    # Exit 0 or 1 is a finished probe run (1: it reported a failure); anything else means the probes
+    # themselves stopped (killed, crashed), which is evidence of its own and never a silent pass.
+    functional() {
+      bash /usr/local/bin/aksara-doctor-functional "$mode" "$@" | grep '^\['
+      local rc=${PIPESTATUS[0]}
+      case "$rc" in
+        0) ;;
+        1) failed=1 ;;
+        *) failed=1
+           if [ "$rc" -gt 128 ]; then printf '[FAIL] Doctor probes (required): %s stopped by signal %s (%s) before finishing\n' "$*" "$((rc - 128))" "$(kill -l "$((rc - 128))" 2>/dev/null || printf unknown)"
+           else printf '[FAIL] Doctor probes (required): %s stopped with exit %s before finishing\n' "$*" "$rc"; fi ;;
+      esac
+    }
+    # Each section is closed by "@end": the screen never treats an unclosed section as verified.
+    section() { [ -z "$open" ] || printf '@end %s\n' "$open"; open=$1; printf '@section %s\n' "$1"; }
+    section Runtime
     if [ "$mode" = full ]; then functional fs process pty elf path pkg bash; else functional fs process pty elf path bash; fi
-    printf '@section Developer Tools\n'
+    section 'Developer Tools'
     if [ "$mode" = full ]; then functional git gh sqlite c cpp rust go java ffmpeg; else functional git gh sqlite; fi
-    printf '@section Python Environment\n'
+    section 'Python Environment'
     functional python
-    printf '@section Node Environment\n'
+    section 'Node Environment'
     if [ "$mode" = full ]; then functional node npm; else functional node; fi
-    printf '@section Agent Dependencies\n'
+    section 'Agent Dependencies'
     for agent in opencode hermes; do
       case "$agent" in opencode) label=OpenCode ;; *) label=Hermes ;; esac
       state=$(cortex_agent_state "$agent" "$HOME/.local/state/aksara-agents")
@@ -219,9 +234,10 @@ PY
       esac
     done
     cortex_dependency_report | sed 's/^\[MISSING\/DEGRADED\]/[FAIL]/'; [ "${PIPESTATUS[0]}" -eq 0 ] || failed=1
-    printf '@section Network\n'
+    section 'Network'
     if [ "$mode" = full ]; then cortex_network_probe || failed=1
     else printf '[NOT TESTED] Network (optional): uses the internet; runs in Full mode\n'; fi
+    printf '@end %s\n' "$open"
     exit "$failed"
     ;;
   --ssh)
