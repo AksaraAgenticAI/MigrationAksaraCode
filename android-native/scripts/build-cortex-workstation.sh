@@ -138,6 +138,17 @@ printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/nul
 sudo chmod 755 "$root/usr/sbin/policy-rc.d"
 sudo cp "$runtime_root/tmp/aksara-snapshot.sources" "$runtime_root/tmp/aksara-snapshot.conf" "$root/tmp/"
 sudo find "$root/var/lib/apt/lists" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+# Cortex pins rust-coreutils to -1 because it needs ARMv8.1 on Android phones.
+# Ubuntu build-essential requires coreutils-from-uutils (rust-coreutils), so
+# lift exactly that one pin in this disposable CI builder only. Every other
+# Cortex pin (glibc, locales, sudo-rs) stays; the runtime root is not touched.
+builder_pins="$root/etc/apt/preferences.d/01cortex-pins"
+if [ -e "$builder_pins" ] && grep -q 'rust-coreutils' "$builder_pins"; then
+  grep -qx 'Package: rust-coreutils sudo-rs' "$builder_pins"
+  test "$(grep -c 'rust-coreutils' "$builder_pins")" = 1
+  sudo sed -i 's/^Package: rust-coreutils sudo-rs$/Package: sudo-rs/' "$builder_pins"
+  if grep -q 'rust-coreutils' "$builder_pins"; then exit 1; fi
+fi
 inside apt-mark hold libc6 libc-bin
 sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
@@ -179,6 +190,11 @@ while ((${#mounted[@]} > runtime_mount_count)); do
 done
 sudo rm -rf -- "$root"
 root="$runtime_root"
+# The builder-only pin change must never reach the delivered runtime root.
+runtime_pins="$root/etc/apt/preferences.d/01cortex-pins"
+if [ -e "$runtime_pins" ]; then
+  tar --zstd -xOf "$base" etc/apt/preferences.d/01cortex-pins | cmp - "$runtime_pins"
+fi
 inside dpkg -i /tmp/aksara-tar-build/tar.deb
 test "$(inside dpkg-query -W -f='${Version}' tar)" = "$tar_version+aksara1"
 test "$(inside dpkg-query -W -f='${Version}' coreutils-from-gnu)" = "$gnu_before"
