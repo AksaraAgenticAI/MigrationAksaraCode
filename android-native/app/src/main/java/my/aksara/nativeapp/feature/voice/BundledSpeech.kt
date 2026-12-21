@@ -151,7 +151,27 @@ internal fun appendSpeech(output: StringBuilder, segment: String) {
 
 /** Only the decoder stream is rotated. Keep a short audio pre-roll to cover
  * the VAD's decision delay and retain initial words when speech resumes. */
-internal class SpeechUtterances(private val decoder: SherpaOnnxNative.Session) {
+/** The decoder operations utterance segmentation needs; the bundled Sherpa session implements them natively. */
+internal interface UtteranceDecoder {
+    /** Bit 1: speech is being detected in this window. Bit 2: a speech segment completed. */
+    fun voiceActivity(samples: FloatArray, count: Int): Int
+    fun feed(samples: FloatArray, count: Int = samples.size)
+    fun finish()
+    fun text(): String
+    fun resetUtterance()
+}
+
+private class SherpaUtteranceDecoder(private val session: SherpaOnnxNative.Session) : UtteranceDecoder {
+    override fun voiceActivity(samples: FloatArray, count: Int) = session.voiceActivity(samples, count)
+    override fun feed(samples: FloatArray, count: Int) { session.feed(samples, count) }
+    override fun finish() { session.finish() }
+    override fun text() = session.text()
+    override fun resetUtterance() { session.resetUtterance() }
+}
+
+internal class SpeechUtterances(private val decoder: UtteranceDecoder) {
+    constructor(session: SherpaOnnxNative.Session) : this(SherpaUtteranceDecoder(session) as UtteranceDecoder)
+
     private val preRoll = FloatArray(10240)
     private var buffered = 0
     private var head = 0
@@ -186,6 +206,9 @@ internal class SpeechUtterances(private val decoder: SherpaOnnxNative.Session) {
             val final = finish()
             decoder.resetUtterance()
             active = false
+            // The window that closed this utterance can already hold the onset of the next one; keep it as pre-roll
+            // so the first syllable after a short pause is not clipped.
+            remember(samples, count)
             return final
         }
         return null
@@ -211,15 +234,22 @@ internal class SherpaMicCapture {
 
     /** Streams from the shared [PcmCapture]; the same capture feeds the Android engine. */
     suspend fun listen(app: Context, autoTurn: Boolean, ready: suspend () -> Unit,
-                       preview: suspend (String, Float) -> Unit, onLevel: (Float) -> Unit = {}): String {
-        if (finishRequested.get()) return ""
-        val capture = PcmCapture(bufferSeconds = PREPARATION_BUFFER_SECONDS)
+                       preview: suspend (String, Float) -> Unit, onLevel: (Float) -> Unit = {},
+                       shared: PcmCapture? = null, from: Long? = null): String {
+        if (finishRequested.get()) { shared?.stop(); return "" }
         val failure = java.util.concurrent.atomic.AtomicReference<String?>(null)
-        check(capture.start(onLevel = onLevel, onFailure = { failure.set(it) })) { "Microphone unavailable" }
+        // A capture handed over by another engine keeps its microphone and everything it has buffered;
+        // this session owns it from here and stops it when done.
+        val capture = shared?.takeIf { it.isRunning }?.also { it.rebind(onLevel) { message -> failure.set(message) } }
+            ?: PcmCapture(bufferSeconds = PREPARATION_BUFFER_SECONDS).also { fresh ->
+                shared?.stop()
+                check(fresh.start(onLevel = onLevel, onFailure = { failure.set(it) })) { "Microphone unavailable" }
+            }
         try {
             // Capture is live from here; the model loads while audio accumulates in the ring.
             ready()
-            return BundledSpeech.decode(app) { decoder -> transcribe(decoder, capture, failure, autoTurn, preview) }
+            val start = if (capture === shared) from else null
+            return BundledSpeech.decode(app) { decoder -> transcribe(decoder, capture, failure, autoTurn, preview, start) }
         } finally {
             capture.stop()
         }
@@ -227,11 +257,11 @@ internal class SherpaMicCapture {
 
     private suspend fun transcribe(decoder: SherpaOnnxNative.Session, capture: PcmCapture,
                                    failure: java.util.concurrent.atomic.AtomicReference<String?>,
-                                   autoTurn: Boolean, preview: suspend (String, Float) -> Unit): String {
+                                   autoTurn: Boolean, preview: suspend (String, Float) -> Unit, from: Long?): String {
         val text = StringBuilder()
         val segmenter = SpeechUtterances(decoder)
         // Start at the oldest buffered sample: speech during model preparation is decoded, not dropped.
-        var cursor = capture.ring.oldest()
+        var cursor = maxOf(capture.ring.oldest(), from ?: 0L) and 1L.inv()
         val bytes = ByteArray(640)
         val normalized = FloatArray(bytes.size / 2)
         var samplesSincePreview = 0

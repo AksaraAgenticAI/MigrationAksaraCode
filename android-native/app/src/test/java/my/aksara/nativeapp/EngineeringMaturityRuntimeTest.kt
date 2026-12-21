@@ -13,7 +13,7 @@ class EngineeringMaturityRuntimeTest {
         assertEquals(60L,ChatFailurePolicy.retrySeconds("Thu, 1 Jan 1970 00:01:00 GMT",0))
         assertNull(ChatFailurePolicy.retrySeconds("-5"))
         assertNull(ChatFailurePolicy.retrySeconds("not a date"))
-        assertTrue(ChatFailurePolicy.recovery(429).contains("had kadar"))
+        assertTrue(ChatFailurePolicy.recovery(429).contains("rate limit"))
     }
     @Test fun planningReadsNoWording() {
         // Search, URL reads and tools are never decided from phrases: the plan carries owner mode and size only.

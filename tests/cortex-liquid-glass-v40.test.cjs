@@ -24,7 +24,9 @@ test('setup consent and actual extraction phases',()=>{
  assert.match(r,/Download size: \$size/);
  assert.match(r,/Recommended free storage: \$space/);
  assert.match(s,/text.trim\(\).equals\("setuju", true\)/);
- assert.match(r,/CortexInstallStage\.EXTRACT[\s\S]*installBootstrapFromAssets[\s\S]*CortexInstallStage\.CONFIGURE[\s\S]*initializeFileSystem[\s\S]*CortexInstallStage\.VERIFY[\s\S]*verifyShell/);
+ assert.match(r,/CortexInstallStage\.EXTRACT[\s\S]*installBootstrapFromAssets[\s\S]*override fun configure\(\) = BootstrapManager\.initializeFileSystem[\s\S]*verifyShell\(context, installing =/);
+ const i=fs.readFileSync(root+'CortexInstall.kt','utf8');
+ assert.match(i,/steps\.extract\(report\)[\s\S]*CortexInstallStage\.CONFIGURE[\s\S]*steps\.configure\(\)[\s\S]*CortexInstallStage\.VERIFY[\s\S]*steps\.verify\(access\)/);
 });
 test('storage filtering and panel probes do not expose credentials',()=>{
  assert.match(r,/privateStorageName/);

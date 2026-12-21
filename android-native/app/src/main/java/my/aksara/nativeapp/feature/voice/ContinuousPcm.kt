@@ -106,6 +106,12 @@ internal class PcmCapture(bufferSeconds:Int=12){
     @Volatile var silenced=false;private set
     private var thread:Thread?=null
     private val sinks=mutableListOf<Sink>()
+    @Volatile private var levelListener:(Float)->Unit={}
+    @Volatile private var failureListener:(String)->Unit={}
+    val isRunning:Boolean get()=running
+
+    /** Hands the live capture to another engine session without closing the microphone or losing buffered audio. */
+    fun rebind(onLevel:(Float)->Unit,onFailure:(String)->Unit){levelListener=onLevel;failureListener=onFailure}
 
     @SuppressLint("MissingPermission") // Callers check RECORD_AUDIO first.
     private fun open(audioSource:Int):AudioRecord?{
@@ -128,6 +134,7 @@ internal class PcmCapture(bufferSeconds:Int=12){
         var rec:AudioRecord?=null
         while(index<order.size&&rec==null){rec=open(order[index].first);if(rec==null)index++}
         if(rec==null)return false
+        levelListener=onLevel;failureListener=onFailure
         source=order[index].second;running=true
         var current:AudioRecord=rec
         thread=Thread({
@@ -137,9 +144,9 @@ internal class PcmCapture(bufferSeconds:Int=12){
             try{
                 while(running){
                     val n=current.read(buffer,0,buffer.size)
-                    if(n<0){if(running)onFailure("Microphone stopped");break}
+                    if(n<0){if(running)failureListener("Microphone stopped");break}
                     if(n==0)continue
-                    ring.append(buffer,n);onLevel(SpeechReplay.rms(buffer,n))
+                    ring.append(buffer,n);levelListener(SpeechReplay.rms(buffer,n))
                     if(SpeechReplay.isDigitalSilence(buffer,n))zeroMs+=n/SpeechReplay.BYTES_PER_MS else zeroMs=0
                     if(zeroMs>=SILENCE_SWITCH_MS){
                         zeroMs=0
@@ -153,7 +160,7 @@ internal class PcmCapture(bufferSeconds:Int=12){
                             my.aksara.nativeapp.core.network.RuntimeTelemetry.speechNote("capture was silenced by Android; switched to "+source)
                         }else if(!reportedSilence){
                             reportedSilence=true;silenced=true
-                            onFailure("Microphone input is silenced by Android (privacy toggle or another app is using it)")
+                            failureListener("Microphone input is silenced by Android (privacy toggle or another app is using it)")
                         }
                     }
                 }

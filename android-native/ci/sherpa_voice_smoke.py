@@ -73,6 +73,8 @@ def words(audio):
             finish()
             stream = recognizer.create_stream()
             active = False
+            # Mirrors SpeechUtterances: the closing window seeds the next utterance's pre-roll.
+            ring = piece.copy()
     if not active and len(ring):
         feed(ring)
     finish()

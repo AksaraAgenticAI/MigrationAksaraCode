@@ -77,9 +77,9 @@ internal class AksaraSpeechInput(private val context:Context){
         return false
     }
 
-    private fun startSherpa(purpose:String, onResult:(String)->Unit):Boolean {
+    private fun startSherpa(purpose:String, onResult:(String)->Unit, shared:PcmCapture?=null, from:Long?=null):Boolean {
         val capture=SherpaMicCapture()
-        if(!VoiceCaptureOwner.lease.acquire(capture)){error="Microphone is in use";return false}
+        if(!VoiceCaptureOwner.lease.acquire(capture)){shared?.stop();error="Microphone is in use";return false}
         val token=++generation
         RuntimeTelemetry.speechSession(requestedEngine(),"sherpa",fallbackReason=pendingFallbackReason.also{pendingFallbackReason=""})
         sherpaCapture=capture
@@ -96,7 +96,8 @@ internal class AksaraSpeechInput(private val context:Context){
                         if(generation==token&&!stopping){partial=draft;level=amplitude}
                     }},
                     // Live input level while the model is still preparing; the session is already capturing.
-                    onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}})
+                    onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
+                    shared=shared,from=from)
                 if(generation==token){
                     VoiceCaptureOwner.lease.release(capture)
                     sherpaJob=null;release()
@@ -247,8 +248,11 @@ internal class AksaraSpeechInput(private val context:Context){
                 val downloadable=support.supportedOnDeviceLanguages.any(matches)
                 if(!installed&&(pending||downloadable)){
                     val requested=!pending&&runCatching{engine.triggerModelDownload(probeIntent)}.isSuccess
+                    // First use: Android is fetching its language model. The microphone is already capturing, so the
+                    // session continues on the bundled engine with the same audio instead of ending with Retry.
+                    if(handOffToBundled(if(pending)"Android speech model download pending" else if(requested)"Android speech model download requested" else "Android speech model not installed"))return
                     release();if(offerSystemRecovery(purpose,language,onResult))return
-                    error=when{pending->"Speech model download pending";requested->"Speech model requested. Retry when Android finishes.";else->"On-device language model unavailable"}
+                    error=when{pending->"The Android speech model is still downloading. Try again when it finishes, or select Sherpa ONNX in Voice Models.";requested->"Android is downloading its speech model. Try again when it finishes, or select Sherpa ONNX in Voice Models.";else->"On-device language model unavailable"}
                 }else{
                     // Only enable switching when both exact/base language assets are reported installed.
                     if(Build.VERSION.SDK_INT>=34&&purpose=="dictation"&&SpeechModelReadiness.mixedLanguages(support.installedOnDeviceLanguages))mixedLanguages=true
@@ -365,14 +369,35 @@ internal class AksaraSpeechInput(private val context:Context){
 
     /** The recognition service demonstrably does not read app-owned audio; continue on the built-in engine. */
     private fun useBuiltInEngine(){
-        val purpose=owner?:return
-        val callback=purposeCallback?:return
-        val system=attemptSystem
-        release()
+        owner?:return
+        purposeCallback?:return
         AndroidAudioSource.markUnsupported(context)
-        pendingFallbackReason="recogniser did not read app audio (strikes=$strikes); continued on built-in engine"
-        if(system||!BundledSpeech.isAvailable(context)){RuntimeTelemetry.speechError("recogniser did not read app audio; built-in engine unavailable");error="This speech service cannot take app audio. Select Sherpa ONNX in Voice Models.";return}
-        startSherpa(purpose,callback)
+        if(attemptSystem||!handOffToBundled("recogniser did not read app audio (strikes=$strikes)")){
+            release()
+            RuntimeTelemetry.speechError("recogniser did not read app audio; built-in engine unavailable")
+            error="This speech service cannot take app audio. Select Sherpa ONNX in Voice Models."
+        }
+    }
+
+    /**
+     * Continues the current session on the bundled engine with the microphone capture that is already running,
+     * so words spoken before the hand-over are transcribed and the user never has to start again.
+     * Text the Android recogniser already finalised is kept in front of the bundled transcript.
+     */
+    private fun handOffToBundled(reason:String):Boolean{
+        val purpose=owner?:return false
+        val callback=purposeCallback?:return false
+        if(purpose=="hold"||!BundledSpeech.isAvailable(context))return false
+        val capture=pcm?.takeIf{it.isRunning}
+        val earlier=sessionSegments.text().trim()
+        // Audio the Android recogniser already turned into text is not decoded twice.
+        val from=capture?.let{if(earlier.isBlank())null else SpeechReplay.resumeCursor(it.ring.written,it.ring.oldest(),lastSpeechEnd)}
+        pcm=null // release() must not close the microphone being handed over
+        release()
+        pendingFallbackReason="$reason; continued on built-in engine"
+        RuntimeTelemetry.speechNote("speech session handed to built-in engine: $reason")
+        val deliver:(String)->Unit=if(earlier.isBlank())callback else {text->callback(listOf(earlier,text).filter(String::isNotBlank).joinToString(" "))}
+        return startSherpa(purpose,deliver,capture,from)
     }
 
     private fun failureMessage(code:Int?)=when(code){

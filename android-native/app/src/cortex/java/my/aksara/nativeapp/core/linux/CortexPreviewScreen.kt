@@ -526,7 +526,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         agentLaunchJob=viewModelScope.launch {
             try {
                 val prepared=withContext(Dispatchers.IO) {
-                    check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
+                    check(CortexPreviewRuntime.installed(app)) { "Install Ubuntu from the Main Session first." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
                         if(project!=null){
@@ -551,10 +551,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 if(session===next)terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
                 publishSessions()
             } catch(e:CancellationException){throw e}
-            catch(e:Exception){agentErrors[slot]="Agent launch gagal: "+e.message.orEmpty().take(200);agentExit[slot]=-1}
+            catch(e:Exception){agentErrors[slot]="Agent launch failed: "+e.message.orEmpty().take(200);agentExit[slot]=-1}
         }
     }
-    internal fun agentMessage(slot:CortexSlot):String=agentErrors[slot] ?: agentExit[slot]?.let{"Sesi tamat (exit $it). Launch semula jika perlu."} ?: "Konfigurasi provider dibuat dalam CLI agent. Status Installed bukan bukti inference."
+    internal fun agentMessage(slot:CortexSlot):String=agentErrors[slot] ?: agentExit[slot]?.let{"Session ended (exit $it). Launch again if needed."} ?: "Provider configuration is done in the agent CLI. Installed status is not proof of inference."
 
     fun checkRuntime() {
         if (busy || sessions[CortexSlot.MAIN]?.isRunning==true) return
@@ -564,7 +564,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         runtimeJob = viewModelScope.launch {
             try {
                 val installed = withContext(Dispatchers.IO) {
-                    check(CortexPreviewRuntime.available(getApplication())) { "Cortex payload / ABI tidak tersedia." }
+                    check(CortexPreviewRuntime.available(getApplication())) { "The Cortex payload or ARM64 ABI is not available on this device." }
                     CortexPreviewRuntime.installed(getApplication())
                 }
                 if (installed) {
@@ -630,14 +630,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     CortexPreviewRuntime.install(app) { update -> tracker.update(update); viewModelScope.launch { if (status == "Installing") publish() } }
                 }
                 // Interruptible: Cancel stops the Doctor child process instead of waiting for its timeout.
+                // The Doctor runs against the extracted rootfs before the installation is recorded complete; the
+                // runtime grants it verification access only, never public readiness.
+                var doctorFailure: String? = null
                 val doctor = runInterruptible(Dispatchers.IO) {
                     try { CortexPreviewRuntime.quickDoctor(app) }
                     catch (e: InterruptedException) { throw e }
-                    catch (e: Exception) { CortexDoctorReport(-1, emptyList()) }
+                    catch (e: Exception) { doctorFailure = e.message?.take(240); CortexDoctorReport(-1, emptyList()) }
                 }
                 // The installation is recorded complete only after a Doctor check that ran to its end. Otherwise it
                 // stays incomplete: no session starts, and Retry resumes from configuration without extracting again.
-                check(doctor.completed) { "Doctor verification did not complete (exit ${doctor.exit}). Retry continues from configuration; Ubuntu is not extracted again." }
+                check(doctor.completed) {
+                    "Doctor verification did not complete (" + (doctorFailure ?: "exit ${doctor.exit}") + "). Retry continues from configuration; Ubuntu is not extracted again."
+                }
                 tracker.update(CortexInstallUpdate(CortexInstallStage.PREPARE)); publish()
                 // Completion and the first session are one step, so a late Cancel cannot leave a recorded-complete
                 // installation behind an error message.
@@ -746,11 +751,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         readySince = android.os.SystemClock.elapsedRealtime()
         refreshAgents()
         publishSessions()
-        detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu, OpenCode dan Hermes tersedia; setup provider jika diperlukan." else if (developerReady) "Ubuntu siap digunakan. OpenCode dan Hermes memasang tool yang belum ada secara automatik." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
+        detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu, OpenCode and Hermes are available; set up a provider if needed." else if (developerReady) "Ubuntu is ready. OpenCode and Hermes install missing tools automatically." else "Ubuntu passed; the glibc development overlay is incomplete. Close the session and run Doctor again."
         CortexPreviewRuntime.workstationWarning?.let { warning ->
             detail = "Ubuntu sedia · Full Workstation Degraded. " + warning
         }
-        if (CortexSlot.MAIN.name in interruptedSlots) detail += " Sesi terdahulu terhenti; command tidak diulang."
+        if (CortexSlot.MAIN.name in interruptedSlots) detail += " The previous session was interrupted; commands were not repeated."
     }
 
     private var paletteEmulator:com.termux.terminal.TerminalEmulator?=null
@@ -795,11 +800,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     fun clipboard(): List<String> = CortexClipboardHistory.read(getApplication<Application>())
     fun importDocument(uri: Uri) {
         viewModelScope.launch { detail = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { "Import gagal: " + e.message.orEmpty().take(150) } }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { "Import failed: " + e.message.orEmpty().take(150) } }
     }
     fun exportDocument(relative: String, uri: Uri) {
         viewModelScope.launch { detail = try { CortexPreviewRuntime.exportFile(getApplication(), relative, uri); "Export selesai." }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { "Export gagal: " + e.message.orEmpty().take(150) } }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { "Export failed: " + e.message.orEmpty().take(150) } }
     }
     override fun onCleared() { stopSession(); AksaraRuntimeService.stopTerminal=null; super.onCleared() }
     // PTY output is never dropped: only coalesce the screen invalidation to the next display frame.
@@ -822,7 +827,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if (sessions[CortexSlot.MAIN] === finishedSession) {
             status = "Stopped"
             readySince = 0L
-            detail = "Sesi tamat (exit " + runCatching { finishedSession.exitStatus }.getOrDefault(-1) + "). Tekan Enter untuk memulakan semula."
+            detail = "Session ended (exit " + runCatching { finishedSession.exitStatus }.getOrDefault(-1) + "). Press Enter to start again."
             if(session===finishedSession) terminal?.onScreenUpdated()
         }
         sessions.entries.firstOrNull{it.key!=CortexSlot.MAIN && it.value===finishedSession}?.let{ entry->
@@ -1390,7 +1395,7 @@ private fun CortexStorageBrowser(
         try {
             listing=CortexPreviewRuntime.listStorage(context,folder)
         } catch(e: CancellationException) { throw e }
-        catch(e: Exception) { listing=null; error=e.message.orEmpty().ifBlank { "Storage tidak tersedia." } }
+        catch(e: Exception) { listing=null; error=e.message.orEmpty().ifBlank { "Storage unavailable." } }
         finally { loading=false }
     }
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -1407,7 +1412,7 @@ private fun CortexStorageBrowser(
         }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
-            error!=null -> Text(when(error){"Ubuntu belum dipasang."->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage tidak tersedia."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(pale),fontSize=13.sp)
+            error!=null -> Text(when(error){CortexPreviewRuntime.NOT_INSTALLED->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage unavailable."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(pale),fontSize=13.sp)
             listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(pale),fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {

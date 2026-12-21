@@ -275,4 +275,40 @@ class ChatApiTest {
             assertEquals(1,events.size);assertEquals(2,server.requestCount)
         }
     }
+    @Test fun heartbeatFramesAreNeverAnswerTextAndTheStreamCompletesOnce()=runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody(
+                "{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n{\"type\":\"ping\"}\n{\"type\":\"done\",\"reply\":\"RM5,000\",\"provider\":\"fixture\"}\n"))
+            server.start()
+            val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","q")).toList()
+            assertEquals(1,events.size)
+            assertEquals("RM5,000",(events.single() as ChatEvent.Done).reply)
+            assertEquals(1,server.requestCount)
+        }
+    }
+    @Test fun streamClosedBeforeFirstTokenIsReportedInEnglishAndNeverReplayed()=runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody("{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n"))
+            server.start()
+            var failure:Throwable?=null
+            try{ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","q")).toList()}catch(e:Throwable){failure=e}
+            assertEquals(StreamEnd.message(false),failure?.message)
+            assertTrue(failure!!.message!!.startsWith("The gateway connection closed before the provider answered"))
+            assertEquals("no duplicate inference",1,server.requestCount)
+        }
+    }
+    @Test fun gatewayTimeoutErrorFrameKeepsItsOwnStatusAndMessage()=runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody(
+                "{\"type\":\"start\",\"version\":1}\n{\"type\":\"error\",\"status\":504,\"code\":\"STREAM_INTERRUPTED\",\"error\":\"The provider did not finish within the gateway streaming time limit.\",\"retryAfterSeconds\":3}\n"))
+            server.start()
+            var failure:Throwable?=null
+            try{ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","q")).toList()}catch(e:Throwable){failure=e}
+            val api=failure as ApiFailure
+            assertEquals(504,api.status)
+            assertEquals("3",api.retryAfter)
+            assertTrue(api.message!!.contains("streaming time limit"))
+            assertEquals(1,server.requestCount)
+        }
+    }
 }

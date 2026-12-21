@@ -97,7 +97,7 @@ internal object CortexPreviewRuntime {
 
     private fun downloadSpec(context: Context): LinuxPayloadDownload.Manifest {
         val url = downloadDescriptor(context).getString("url")
-        require(Regex("https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-[a-f0-9]{40}-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst").matches(url)) { "Sumber workstation tidak sah." }
+        require(Regex("https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-[a-f0-9]{40}-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst").matches(url)) { "Invalid workstation download source." }
         val manifest = workstationManifest(context)
         require(manifest.getString("profile") == "full-workstation" && manifest.getString("architecture") == "arm64")
         return LinuxPayloadDownload.Manifest(url, manifest.getString("payloadSha256"), manifest.getLong("payloadBytes"))
@@ -140,18 +140,36 @@ internal object CortexPreviewRuntime {
         runner(context).isFile && (if (isBasic(context)) runCatching { downloadSpec(context); true }.getOrDefault(false)
         else BootstrapManager.findBootstrapAsset(context) == "bootstrap-arm64.tar.zst")
 
-    fun installed(context: Context) = available(context) &&
-        transaction(context).installed(BootstrapManager.isBootstrapInstalled(context), hasWorkstation(context))
+    fun installed(context: Context) = access(context) == CortexInstallTransaction.Access.READY
+
+    /**
+     * The single gate for every use of the rootfs. Public callers (sessions, agents, storage, tools) require READY;
+     * only the installer's verification steps accept VERIFICATION, so an unverified rootfs is never exposed as ready
+     * while the installation can still verify itself before it is recorded complete.
+     */
+    private fun access(context: Context): CortexInstallTransaction.Access =
+        if (!available(context)) CortexInstallTransaction.Access.NONE
+        else transaction(context).access(BootstrapManager.isBootstrapInstalled(context), hasWorkstation(context))
+
+    private fun requireAccess(context: Context, verification: Boolean) {
+        val access = access(context)
+        check(access == CortexInstallTransaction.Access.READY || verification && access == CortexInstallTransaction.Access.VERIFICATION) {
+            if (access == CortexInstallTransaction.Access.VERIFICATION) NOT_FINISHED else NOT_INSTALLED
+        }
+    }
+
+    const val NOT_INSTALLED = "Ubuntu is not installed."
+    const val NOT_FINISHED = "Ubuntu installation has not finished. Retry to complete configuration and verification."
 
     /** Free space required before extraction starts; the bundled archive size is read, never assumed. */
     private fun storagePreflight(context: Context, manifest: org.json.JSONObject?, basic: Boolean) {
         val payload = manifest?.getLong("payloadBytes")
             ?: if (basic) 0L else runCatching { context.assets.openFd("bootstrap-arm64.tar.zst").use { it.length } }.getOrDefault(0L)
-        check(payload in 0..(8L * 1024 * 1024 * 1024)) { "Saiz workstation tidak sah." }
+        check(payload in 0..(8L * 1024 * 1024 * 1024)) { "Invalid workstation payload size." }
         val required = CortexInstallMaintenance.requiredBytes(payload, basic)
         val available = context.filesDir.usableSpace
         check(available > required) {
-            "Ruang storan tidak mencukupi: perlu " + CortexInstallMaintenance.gib(required) + " kosong, ada " + CortexInstallMaintenance.gib(available) + "."
+            "Not enough storage: " + CortexInstallMaintenance.gib(required) + " free space required, " + CortexInstallMaintenance.gib(available) + " available."
         }
     }
 
@@ -162,32 +180,35 @@ internal object CortexPreviewRuntime {
      * stage resumes from configuration. Returns whether the developer overlay is complete.
      */
     fun install(context: Context, report: (CortexInstallUpdate) -> Unit) = synchronized(installLock) {
-        check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
+        check(available(context)) { "The Cortex ARM64 payload is not available in this build." }
         val basic = isBasic(context)
         val transaction = transaction(context)
-        transaction.clearLegacyMarker(BootstrapManager.isBootstrapInstalled(context), hasWorkstation(context))
-        if (!installed(context) && transaction.needsExtraction(BootstrapManager.isBootstrapInstalled(context))) {
-            val manifest = runCatching { workstationManifest(context) }.getOrNull()
-            val root = Environment.getCortexRoot(context)
-            // Never extract over an existing user environment that was not created by this
-            // install transaction. A failed fresh install may be retried explicitly.
-            check(!Files.isSymbolicLink(root.toPath()))
-            if (!transaction.extractionStarted) {
+        val manifest = runCatching { workstationManifest(context) }.getOrNull()
+        CortexInstaller(transaction, object : CortexInstallSteps {
+            override fun bootstrapInstalled() = BootstrapManager.isBootstrapInstalled(context)
+            override fun hasWorkstation() = hasWorkstation(context)
+            override fun checkCleanTarget() {
+                // Never extract over an existing user environment that was not created by this
+                // install transaction. A failed fresh install may be retried explicitly.
+                val root = Environment.getCortexRoot(context)
+                check(!Files.isSymbolicLink(root.toPath())) { "The Ubuntu directory is a link; refusing to install into it." }
                 val entries = root.listFiles().orEmpty()
                 check(entries.all { it.name in setOf("home", "tmp") && it.isDirectory &&
                     !Files.isSymbolicLink(it.toPath()) && it.listFiles()?.isEmpty() == true }) {
-                    "Ubuntu sedia ada tidak lengkap. Backup diperlukan sebelum pemasangan semula."
+                    "An incomplete Ubuntu environment already exists. Back it up before reinstalling."
                 }
             }
-            storagePreflight(context, manifest, basic)
-            transaction.begin()
-            val ok = if (basic) {
+            override fun preflight() {
+                check(!Files.isSymbolicLink(Environment.getCortexRoot(context).toPath())) { "The Ubuntu directory is a link; refusing to install into it." }
+                storagePreflight(context, manifest, basic)
+            }
+            override fun extract(report: (CortexInstallUpdate) -> Unit): Boolean = if (basic) {
                 val spec = downloadSpec(context)
                 report(CortexInstallUpdate(CortexInstallStage.DOWNLOAD, 0f))
                 val archive = LinuxPayloadDownload.fetch(spec, File(context.noBackupFilesDir, "cortex-download")) { done, total ->
                     report(CortexInstallUpdate(CortexInstallStage.DOWNLOAD, if (total > 0) done.toFloat() / total else null, done, total.takeIf { it > 0 }))
                 }
-                check(LinuxPayloadDownload.verify(archive, spec)) { "Checksum workstation tidak sepadan." }
+                check(LinuxPayloadDownload.verify(archive, spec)) { "Workstation download checksum does not match." }
                 report(CortexInstallUpdate(CortexInstallStage.EXTRACT, 0f))
                 val extracted = BootstrapManager.installBootstrap(context, { archive.inputStream() },
                     onProgress = { report(CortexInstallUpdate(CortexInstallStage.EXTRACT, it.coerceIn(0, 100) / 100f)) })
@@ -197,22 +218,18 @@ internal object CortexPreviewRuntime {
                 report(CortexInstallUpdate(CortexInstallStage.EXTRACT, 0f))
                 BootstrapManager.installBootstrapFromAssets(context) { report(CortexInstallUpdate(CortexInstallStage.EXTRACT, it.coerceIn(0, 100) / 100f)) }
             }
-            // An extraction that was cancelled is never recorded as finished, even if upstream returned normally:
-            // its completeness cannot be proven, so the marker stays and a retry extracts again.
-            if (Thread.currentThread().isInterrupted) throw InterruptedException("Installation cancelled during extraction.")
-            check(ok && BootstrapManager.isBootstrapInstalled(context)) { "Bootstrap Ubuntu gagal. Cuba semula." }
-            if (manifest != null) check(hasWorkstation(context)) { "Full Workstation payload tidak lengkap." }
-            transaction.extracted()
-        } else if (!installed(context)) transaction.resume()
-        report(CortexInstallUpdate(CortexInstallStage.CONFIGURE))
-        BootstrapManager.initializeFileSystem(context)
-        if (Thread.currentThread().isInterrupted) throw InterruptedException("Installation cancelled during configuration.")
-        report(CortexInstallUpdate(CortexInstallStage.VERIFY))
-        verifyShell(context)
+            override fun extractionMustIncludeWorkstation() = manifest != null
+            override fun configure() = BootstrapManager.initializeFileSystem(context)
+            override fun verify(access: CortexInstallTransaction.Access) =
+                verifyShell(context, installing = access == CortexInstallTransaction.Access.VERIFICATION)
+        }).run(report)
     }
 
     /** Record the installation as complete. Called only after a Doctor check that ran to its end. */
     fun completeInstall(context: Context) = synchronized(installLock) { transaction(context).complete() }
+
+    /** The installer's Doctor check may run only on a READY rootfs or the extracted rootfs awaiting verification. */
+    fun canVerify(context: Context) = access(context) != CortexInstallTransaction.Access.NONE
 
     /**
      * Doctor 3.0 quick functional verification, run once after installation (never at app startup). Bounded,
@@ -222,7 +239,8 @@ internal object CortexPreviewRuntime {
         val log = File.createTempFile("cortex-doctor-", ".txt", context.cacheDir)
         var child: Process? = null
         try {
-            val args = argv(context, "-c", "exec bash /usr/local/bin/aksara-doctor-functional quick")
+            // Runs before the installation is recorded complete; it is part of the installer's own verification.
+            val args = argv(context, true, "-c", "exec bash /usr/local/bin/aksara-doctor-functional quick")
             val process = ProcessBuilder(listOf(runner(context).absolutePath) + args.drop(1))
                 .directory(home(context)).redirectErrorStream(true).redirectOutput(log).apply {
                     environment().clear()
@@ -258,7 +276,7 @@ internal object CortexPreviewRuntime {
     fun uninstall(context: Context) = synchronized(installLock) {
         val root = Environment.getCortexRoot(context)
         check(!Files.isSymbolicLink(root.toPath())) { "Cortex root is a link; refusing to remove it." }
-        check(CortexInstallMaintenance.deleteTree(root)) { "Sebahagian fail Ubuntu tidak dapat dipadam. Cuba semula." }
+        check(CortexInstallMaintenance.deleteTree(root)) { "Some Ubuntu files could not be removed. Try again." }
         transaction(context).clear()
         cleanInstallerCache(context)
         workstationWarning = null
@@ -301,7 +319,7 @@ internal object CortexPreviewRuntime {
         }finally{temp.delete()}
     }
 
-    private fun verifyWorkstation(context:Context) {
+    private fun verifyWorkstation(context:Context, installing:Boolean) {
         // An updated APK can repair an already extracted rootfs without wiping user data.
         runCatching { stageRepairWheel(context) }.onFailure {
             android.util.Log.w("AksaraCortex", "Offline PPTX repair asset unavailable", it)
@@ -312,7 +330,7 @@ internal object CortexPreviewRuntime {
         val log=File.createTempFile("cortex-workstation-", ".log",context.cacheDir)
         var child:Process?=null
         try {
-            val args=agentArgv(context,"-c","exec bash /usr/local/bin/aksara-workstation --runtime")
+            val args=argv(context,installing,"-c","exec bash /usr/local/bin/aksara-workstation --runtime").map { agentPath(context,it) }
             val p=ProcessBuilder(listOf(runner(context).absolutePath)+args.drop(1)).directory(home(context))
                 .redirectErrorStream(true).redirectOutput(log).apply {
                     environment().clear()
@@ -323,16 +341,18 @@ internal object CortexPreviewRuntime {
             check(p.waitFor(720,TimeUnit.SECONDS)){"Full Workstation verification timeout."}
             val output=log.inputStream().use{it.readNBytes(16384).toString(Charsets.UTF_8)}
             check(p.exitValue()==0&&output.lineSequence().any{it=="WORKSTATION_LOCAL_OK"}) {
-                "Full Workstation local verification gagal (exit "+p.exitValue()+"): "+output.takeLast(1000)
+                "Full Workstation local verification failed (exit "+p.exitValue()+"): "+output.takeLast(1000)
             }
         } finally { child?.takeIf{it.isAlive}?.destroyForcibly();log.delete() }
     }
 
-    fun shell(context: Context): File {
-        check(installed(context)) { "Ubuntu belum dipasang." }
+    fun shell(context: Context): File = shell(context, verification = false)
+
+    private fun shell(context: Context, verification: Boolean): File {
+        requireAccess(context, verification)
         val root = Environment.getCortexRoot(context).canonicalFile
         val shell = File(BootstrapManager.getInitialShellCommand(context)).canonicalFile
-        check(shell.isFile && shell.path.startsWith(root.path + "/")) { "Ubuntu shell tidak sah; Android fallback disekat." }
+        check(shell.isFile && shell.path.startsWith(root.path + "/")) { "Invalid Ubuntu shell; the Android shell fallback is blocked." }
         check(CortexArm64Elf.valid(shell)) { "Cortex doctor: invalid Ubuntu ARM64 shell ELF" }
         return shell
     }
@@ -346,11 +366,13 @@ internal object CortexPreviewRuntime {
             "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1", "usr/lib/ld-linux-aarch64.so.1")
         return candidates.asSequence().mapNotNull { runCatching { File(root, it).canonicalFile }.getOrNull() }.distinct()
             .firstOrNull { it.path.startsWith(root.path + "/") && CortexArm64Elf.valid(it, loader=true) }
-            ?: error("Cortex doctor: Ubuntu glibc loader tidak ditemui.")
+            ?: error("Cortex doctor: Ubuntu glibc loader not found.")
     }
 
-    fun argv(context: Context, vararg args: String): Array<String> {
-        val target = shell(context)
+    fun argv(context: Context, vararg args: String): Array<String> = argv(context, false, *args)
+
+    private fun argv(context: Context, verification: Boolean, vararg args: String): Array<String> {
+        val target = shell(context, verification)
         return arrayOf(loader(context).absolutePath, "--argv0", target.name, target.absolutePath, *args)
     }
 
@@ -444,13 +466,13 @@ internal object CortexPreviewRuntime {
     /** Termux-style private HOME layout. Never replaces existing files or follows home symlinks. */
     private fun ensureTermuxHome(context: Context) {
         val home = home(context).canonicalFile
-        check(home.isDirectory || home.mkdirs()) { "Cortex HOME tidak boleh disediakan." }
+        check(home.isDirectory || home.mkdirs()) { "Cannot prepare the Cortex home directory." }
         for (name in listOf("bin", "projects", "tmp", "storage")) {
             val dir = File(home, name)
             // Preserve a user-managed link, but never create through it.
             if (Files.isSymbolicLink(dir.toPath())) continue
-            check(dir.isDirectory || dir.mkdirs()) { "Tidak dapat menyediakan ~/$name." }
-            check(dir.canonicalFile.parentFile == home) { "Direktori HOME tidak sah: ~/$name." }
+            check(dir.isDirectory || dir.mkdirs()) { "Cannot prepare ~/$name." }
+            check(dir.canonicalFile.parentFile == home) { "Invalid home directory entry: ~/$name." }
         }
     }
     /** A cancelled installation must stop, not be recorded as a degraded component. */
@@ -461,7 +483,12 @@ internal object CortexPreviewRuntime {
 
     /** A bounded actual native process, never a static Ready flag. */
     @Synchronized
-    fun verifyShell(context: Context): Boolean {
+    fun verifyShell(context: Context): Boolean = verifyShell(context, installing = false)
+
+    /** [installing] is true only for the installer, against an extracted rootfs that is not yet recorded complete. */
+    @Synchronized
+    private fun verifyShell(context: Context, installing: Boolean): Boolean {
+        requireAccess(context, installing)
         // Repair both fresh and existing Ubuntu installations before the shell opens.
         val developerReady = runCatching { ensureDeveloperOverlay(context) }
             .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
@@ -479,7 +506,7 @@ internal object CortexPreviewRuntime {
         val log = File.createTempFile("cortex-probe-", ".txt", context.cacheDir)
         var child: Process? = null
         try {
-            val args = argv(context, "-c",
+            val args = argv(context, installing, "-c",
                 "test -n \"\$CORTEX_ROOT\" && test -x /usr/bin/apt && grep -q '^ID=ubuntu' /etc/os-release && test \"\$(uname -m)\" = aarch64 && /usr/bin/apt --version && printf 'CORTEX_PROBE_OK\\n'")
             val process = ProcessBuilder(listOf(runner(context).absolutePath) + args.drop(1))
                 .directory(home(context)).redirectErrorStream(true).redirectOutput(log).apply {
@@ -491,7 +518,7 @@ internal object CortexPreviewRuntime {
             val output = log.inputStream().use { it.readNBytes(8192).toString(Charsets.UTF_8) }
             check(process.exitValue() == 0 && output.contains("CORTEX_PROBE_OK")) {
                 "Cortex doctor: exit " + process.exitValue() + "\n" +
-                    output.replace(context.filesDir.absolutePath, "<app-data>").take(650).ifBlank { "Tiada output loader." }
+                    output.replace(context.filesDir.absolutePath, "<app-data>").take(650).ifBlank { "No output from the loader." }
             }
         } finally {
             child?.takeIf { it.isAlive }?.destroyForcibly()
@@ -501,23 +528,23 @@ internal object CortexPreviewRuntime {
         if(hasWorkstation(context)) {
             // The core native shell has already passed. Optional workstation failures
             // must remain visible but never lock the user out of the repair terminal.
-            runCatching { verifyWorkstationIfNeeded(context) }.onFailure {
+            runCatching { verifyWorkstationIfNeeded(context, installing) }.onFailure {
                 rethrowInterrupt(it)
-                workstationWarning = (it.message ?: "Full Workstation verification gagal").takeLast(650)
+                workstationWarning = (it.message ?: "Full Workstation verification failed").takeLast(650)
                 android.util.Log.e("AksaraCortex", "Workstation degraded; native shell remains usable", it)
             }
         }
         return developerReady
     }
 
-    private fun verifyWorkstationIfNeeded(context:Context) {
+    private fun verifyWorkstationIfNeeded(context:Context, installing:Boolean) {
         val root=Environment.getCortexRoot(context)
         val revision=File(root,"opt/aksara/workstation.revision").readText().trim()
         require(Regex("[a-f0-9]{40}").matches(revision))
         val stamp=File(root,".aksara-workstation-verified")
         val expected=revision+":"+sourceRevision+":workstation-repair-v2-pnpm-v1"
         if(stamp.isFile&&!Files.isSymbolicLink(stamp.toPath())&&stamp.readText().trim()==expected)return
-        verifyWorkstation(context)
+        verifyWorkstation(context, installing)
         val marker=android.util.AtomicFile(stamp)
         val output=marker.startWrite()
         try{output.write(expected.toByteArray());marker.finishWrite(output)}catch(e:Exception){marker.failWrite(output);throw e}
@@ -633,25 +660,25 @@ internal object CortexPreviewRuntime {
     }
 
     private fun storagePath(context: Context, relative: String): File {
-        check(installed(context)) { "Ubuntu belum dipasang." }
+        check(installed(context)) { NOT_INSTALLED }
         val base = home(context).canonicalFile
         val clean = relative.removePrefix("/home/")
         if (clean.isEmpty()) return base
         val parts = clean.split('/')
-        check(parts.all { it.isNotBlank() && !privateStorageName(it) && it != ".." }) { "Path storan tidak dibenarkan." }
+        check(parts.all { it.isNotBlank() && !privateStorageName(it) && it != ".." }) { "This storage path is not allowed." }
         var current = base
         for (part in parts) {
             current = File(current, part)
-            check(!Files.isSymbolicLink(current.toPath())) { "Symbolic link tidak boleh diakses melalui Storage." }
+            check(!Files.isSymbolicLink(current.toPath())) { "Symbolic links cannot be opened from Storage." }
         }
         val canonical = current.canonicalFile
-        check(canonical.path.startsWith(base.path + "/")) { "Fail di luar home Ubuntu." }
+        check(canonical.path.startsWith(base.path + "/")) { "The file is outside the Ubuntu home directory." }
         return canonical
     }
 
     suspend fun listStorage(context: Context, relative: String): StorageListing = withContext(Dispatchers.IO) {
         val dir = storagePath(context, relative)
-        check(dir.isDirectory) { "Folder tidak ditemui." }
+        check(dir.isDirectory) { "Folder not found." }
         val entries = mutableListOf<StorageEntry>()
         var truncated = false
         Files.newDirectoryStream(dir.toPath()).use { stream ->
@@ -671,7 +698,7 @@ internal object CortexPreviewRuntime {
 
     fun exportSource(context: Context, relative: String): File {
         val file = storagePath(context, relative)
-        check(file.isFile) { "Fail tidak sah." }
+        check(file.isFile) { "Invalid file." }
         return file
     }
 
@@ -679,7 +706,7 @@ internal object CortexPreviewRuntime {
         val file = exportSource(context, relative)
         // NOFOLLOW_LINKS also rejects a last-component symlink swapped in after listing.
         Files.newInputStream(file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS).use { input ->
-            val output = context.contentResolver.openOutputStream(uri, "w") ?: error("Destinasi tidak boleh dibuka.")
+            val output = context.contentResolver.openOutputStream(uri, "w") ?: error("The destination cannot be opened.")
             output.use {
                 val buffer = ByteArray(65536)
                 while (true) {
