@@ -70,7 +70,7 @@ const cortex = 'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linu
 
 test('Chat continuity: executed tool results survive a failed continuation; a streamed answer is kept', () => {
   const t = read(app + 'feature/chat/ChatInferenceTransport.kt');
-  assert.match(t, /if\(spoke\|\|e is CancellationException&&e !is TimeoutCancellationException\)throw e/);
+  assert.match(t, /if\(failure is CancellationException&&failure !is TimeoutCancellationException\)throw failure/);
   assert.ok(!t.includes('if(spoke||!gateway||e is CancellationException'), 'BYOK continuation failure must not discard executed actions');
   assert.match(t, /continuation\.append\(event\.text\)/);
   assert.match(t, /r==null->current\.copy\(reply=continuation\.toString\(\)/);
@@ -120,4 +120,37 @@ test('Markdown tables render as a measured, horizontally scrolling grid', () => 
   const table = read(app + 'core/design/MarkdownTable.kt');
   assert.match(table, /horizontalScroll\(rememberScrollState\(\)\)/);
   assert.match(table, /maxIntrinsicHeight/);
+});
+
+test('Mic transcript: complete text scrolls in a four-line viewport and drafts are never cut silently', () => {
+  const ui = read(app + 'feature/chat/VoiceUiFoundation.kt');
+  assert.match(ui, /LiveTranscript\(transcript\)/);
+  assert.ok(!/AksaraText\(transcript,size=12f,maxLines=4\)/.test(ui), 'clipped transcript rendering returned');
+  assert.match(ui, /verticalScroll\(scroll\)/);
+  const screen = read(app + 'feature/chat/AksaraScreen.kt');
+  assert.ok(!/take\(20000\)/.test(screen), 'speech or shared text is truncated silently again');
+  assert.match(screen, /!ComposerDraft\.overLimit\(draft\)/);
+  const draft = read(app + 'feature/chat/ComposerDraft.kt');
+  const gateway = read('gateway/netlify/functions/aksara-native-chat.js');
+  const limit = Number(/MAX_CHARS=(\d+)_(\d+)/.exec(draft).slice(1).join(''));
+  assert.ok(gateway.includes(`if(q.length>${limit}||`), 'composer limit must equal the gateway question contract');
+});
+
+test('Voice Chat: transcription language hint follows the explicit preference with a one-shot fallback', () => {
+  const live = read(voice + 'LiveVoiceClient.kt');
+  assert.match(live, /VoiceTranscriptionHint\.config\(transcriptionLanguages, transcriptionHintRejected\)/);
+  assert.equal((live.match(/dropRejectedHint\(id, code\)/g) || []).length, 2, 'setup error and pre-setup close both drop the hint once');
+  const content = read(app + 'feature/voice/VoiceContent.kt');
+  assert.match(content, /VoiceTranscriptionHint\.languageCodes\(spokenLanguage\)/);
+  const hint = read(voice + 'VoiceTranscriptionHint.kt');
+  assert.ok(!/Regex\(|transcript/.test(hint.slice(hint.indexOf('object VoiceTranscriptionHint'))), 'hint must never read transcript content');
+});
+
+test('Provider continuation: a mid-answer cut keeps executed results; repeated calls end the loop', () => {
+  const t = read(app + 'feature/chat/ChatInferenceTransport.kt');
+  assert.match(t, /next=turnRun\.interrupted\(preface,continuation\.toString\(\),current\)/);
+  assert.ok(!/if\(spoke\|\|e is CancellationException/.test(t), 'a spoken continuation failure discards executed results again');
+  assert.match(t, /repeatedOnly->null/);
+  const api = read(app + 'core/network/ChatApi.kt');
+  assert.match(api, /throw IOException\(StreamEnd\.message\(firstFrame\)\)/);
 });

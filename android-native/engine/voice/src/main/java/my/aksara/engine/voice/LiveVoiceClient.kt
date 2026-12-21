@@ -102,6 +102,20 @@ class LiveVoiceClient(
     @Volatile private var nativeDeclarations: JSONArray? = null
     @Volatile private var nativeLookup: (suspend (String, JSONObject) -> String)? = null
     private var nativeToolsRejected = false
+    /** BCP-47 input-transcription hint from the user's spoken-language preference; empty keeps auto-detection. */
+    @Volatile private var transcriptionLanguages: List<String> = emptyList()
+    /** Set once a setup with the hint was rejected; kept for this client so later sessions skip the extra setup. */
+    private var transcriptionHintRejected = false
+    private var transcriptionHintSent = false
+    @Synchronized fun setTranscriptionLanguages(codes: List<String>) { transcriptionLanguages = codes.toList() }
+    /** Drop the language hint after a pre-setup rejection and reconnect once without it. */
+    private fun dropRejectedHint(id: Int, code: Int): Boolean {
+        if (!VoiceTranscriptionHint.rejectedBySetup(state.value.ready, transcriptionHintSent, transcriptionHintRejected, code)) return false
+        transcriptionHintRejected = true
+        resumptionHandle = ""
+        recover(id, "Model Live menolak petunjuk bahasa transkripsi; sambung semula tanpanya.", true)
+        return true
+    }
     private val nativeToolJobs = mutableMapOf<String,Job>()
     private val nativeToolIds = mutableSetOf<String>()
     /** Configure before start. Only public, read-only facts may cross this interface. */
@@ -150,6 +164,7 @@ class LiveVoiceClient(
         focusSuspended = false
         preferStandardModel = false
         nativeToolsRejected = false
+        transcriptionHintSent = false
         recentVoiceTurns.clear()
         incomingTranscript = ""
         outgoingTranscript = ""
@@ -233,8 +248,10 @@ class LiveVoiceClient(
                             .put("sessionResumption", if (resumptionHandle.isNotBlank())
                                 JSONObject().put("handle", resumptionHandle) else JSONObject())
                         // Unsupported locale hints must not break the actual Live API.
-                        // outputAudioTranscription is optional; ms-MY input languageCodes is NOT forced.
-                        setup.put("inputAudioTranscription", JSONObject())
+                        // The input hint follows the explicit spoken-language preference only; see VoiceTranscriptionHint.
+                        val transcription = VoiceTranscriptionHint.config(transcriptionLanguages, transcriptionHintRejected)
+                        transcriptionHintSent = transcription.has("languageCodes")
+                        setup.put("inputAudioTranscription", transcription)
                         setup.put("outputAudioTranscription", JSONObject())
                         val declarations=nativeDeclarations
                         if(nativeLookup!=null&&declarations!=null&&!nativeToolsRejected){
@@ -270,6 +287,7 @@ class LiveVoiceClient(
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                         synchronized(this@LiveVoiceClient) {
                         if (!active(id)) return
+                        if (dropRejectedHint(id, code)) return
                         val unsupportedExtended = isExtended && !preferStandardModel &&
                             !state.value.ready && code in setOf(1003, 1006, 1008, 1011)
                         if (unsupportedExtended) {
@@ -311,6 +329,7 @@ class LiveVoiceClient(
             if (data.has("error")) {
                 val details = data.getJSONObject("error")
                 val code = details.optInt("code", 0)
+                if (dropRejectedHint(id, code)) return
                 if(code==400&&!state.value.ready&&nativeLookup!=null&&!nativeToolsRejected){
                     nativeToolsRejected=true
                     resumptionHandle=""

@@ -112,8 +112,12 @@ private fun voiceStyleInstruction():String=
             val bridge=my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge(context.applicationContext,api)
             // Structured live function calls, mapped onto the shared typed action executors.
             live.setNativeTools(VoicePublicTools.declarations()){name,args->VoicePublicTools.execute(name,args,bridge,api)}
+            live.setTranscriptionLanguages(my.aksara.engine.voice.VoiceTranscriptionHint.languageCodes(spokenLanguage))
         }
     }
+    // The transcription hint follows the same explicit preference; declared first so it is set before the
+    // fresh setup that the preference change (part of the policy) triggers below.
+    LaunchedEffect(client,spokenLanguage){client.setTranscriptionLanguages(my.aksara.engine.voice.VoiceTranscriptionHint.languageCodes(spokenLanguage))}
     LaunchedEffect(client,policy){client.updateIdentity(policy)}
     LaunchedEffect(client){client.setPushToTalk(startPtt)}
     val state by client.state.collectAsStateWithLifecycle()

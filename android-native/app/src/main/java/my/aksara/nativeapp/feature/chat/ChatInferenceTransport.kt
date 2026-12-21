@@ -193,7 +193,12 @@ internal class ChatInferenceTransport(
             val readback=if(gateway&&turnRun.needsProvider(step,true)&&!current.partial&&!publicOnly&&effective==null&&
                 documentText.isBlank()&&adaptiveSharingAllowed())recipient?.takeIf{it.isNotBlank()}?.let{who->
                     turnRun.adaptiveRows(step,payload,offered)?.put("nativeRecipient",who)} else null
+            // A step that only repeated calls already answered gives the provider nothing new: another round trip
+            // would replay identical results (a proposal loop), so the executed receipts conclude the turn.
+            val repeatedOnly=ActionTurnRun.onlyRepeats(step)
+            if(repeatedOnly)turnRun.audit+=("Repeated calls" to "Identical calls reused their results; no further provider round trip")
             val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
+                repeatedOnly->null
                 !gateway->if(turnRun.needsProvider(step,false))turn.resume else null
                 readback!=null->{_->api.chat(readback)}
                 else->null
@@ -220,11 +225,18 @@ internal class ChatInferenceTransport(
                         }
                     }
                 }
-                outcome.exceptionOrNull()?.let{e->
+                val failure=outcome.exceptionOrNull()
+                if(failure!=null){
                     currentCoroutineContext().ensureActive()
-                    // A continuation that already spoke cannot be replaced silently. Otherwise the actions that
-                    // already ran stand as the answer (BYOK included): they must not be lost to a failed readback.
-                    if(spoke||e is CancellationException&&e !is TimeoutCancellationException)throw e
+                    // Stop is the user's decision. Any other failure never discards the actions that already ran
+                    // (BYOK included): a silent readback failure concludes with the receipts; one that already spoke
+                    // keeps its partial text, is marked incomplete, and the executed results follow it.
+                    if(failure is CancellationException&&failure !is TimeoutCancellationException)throw failure
+                    if(spoke){
+                        turnRun.audit+=("Continuation" to "Provider stream ended mid-answer; executed results kept")
+                        next=turnRun.interrupted(preface,continuation.toString(),current)
+                        continue
+                    }
                     turnRun.audit+=("Continuation" to "Provider did not answer after the actions; results shown as executed")
                 }
                 // The provider's streamed answer is the answer even when its stream ended without a usable Done.
@@ -337,12 +349,26 @@ internal class ActionTurnRun {
             current.provider,emptyList(),model=current.model,researchStatus="native_unavailable",nativeAudit=current.nativeAudit+audit)
     }
     fun finish(done:ChatEvent.Done)=if(results.isEmpty())done else carry(done)
+    /**
+     * The provider's continuation stopped after it began answering. Its partial text stays visible and the turn is
+     * marked incomplete (never a false completion); the executed results follow so no successful result is lost.
+     */
+    fun interrupted(preface:String,partialText:String,current:ChatEvent.Done):ChatEvent.Done{
+        val receipts=results.joinToString("\n\n"){it.reply}
+        val reply=join(join(preface,partialText),if(receipts.isBlank())"" else INTERRUPTED_RESULTS+"\n\n"+receipts)
+        val base=results.lastOrNull()?:current
+        return carry(base.copy(reply=reply,actionTurn=null,nativeAction=null,partial=true,
+            researchStatus=if(base.researchStatus=="native_action_pending")"" else base.researchStatus))
+    }
     companion object {
         /** Guard against a provider that keeps proposing; budgets (allowance, envelope, deadline) bound real work. */
         const val MAX_ROUNDS=8
+        const val INTERRUPTED_RESULTS="_Jawapan provider terputus sebelum selesai. Hasil tindakan yang telah dijalankan:_"
         /** Actions whose receipt is the complete outcome (an asset, a task, a saved memory). */
         val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage")
         fun join(a:String,b:String)=listOf(a.trim(),b.trim()).filter{it.isNotEmpty()}.joinToString("\n\n")
+        /** Every call in the step reused an earlier result: there is nothing new to send back. */
+        fun onlyRepeats(step:List<Executed>)=step.isNotEmpty()&&step.all{it.repeated}
     }
 }
 
