@@ -40,8 +40,17 @@ internal fun AksaraGlassModal(
     bottomAligned: Boolean = false,
     imeAware: Boolean = false,
     refinedWallpaperOptics: Boolean = false,
+    sound: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
+    if(sound){
+        // The shared dialog sounds, once per modal session (pages inside it do not repeat them).
+        val soundContext=androidx.compose.ui.platform.LocalContext.current
+        DisposableEffect(Unit){
+            my.aksara.nativeapp.core.design.AksaraFeedback.play(soundContext,my.aksara.nativeapp.core.design.AksaraSound.DIALOG_OPEN)
+            onDispose{my.aksara.nativeapp.core.design.AksaraFeedback.play(soundContext,my.aksara.nativeapp.core.design.AksaraSound.DIALOG_CLOSE)}
+        }
+    }
     val margins = aksaraDeviceMargins()
     val haze = LocalBackdrop.current
     var closing by remember { mutableStateOf(false) }

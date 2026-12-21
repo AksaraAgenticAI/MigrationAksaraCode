@@ -28,7 +28,7 @@ internal object CortexArm64Elf {
                 val entry = header.getLong(24)
                 val table = header.getLong(32)
                 val count = header.getShort(56).toInt() and 65535
-                // v1.29.1 cortex-exec.c uses a fixed MAX_PHDRS table for the mapped loader.
+                // The pinned cortex-exec.c (v1.29.1 through v1.30.11) uses a fixed 64-entry MAX_PHDRS table for the mapped loader.
                 if (loader && count > 64) return false
                 if (header.getShort(52).toInt() != 64 || header.getShort(54).toInt() != 56 ||
                     count == 0 || table < 64 || table > length - 56L * count) return false

@@ -1,5 +1,5 @@
 ================================================================================
-UPSTREAM: https://github.com/ssfuisu/cortex/blob/8f0c2c9408738c95c31bb5fcf73a4d419f15b054/LICENSE
+UPSTREAM: https://github.com/ssfuisu/cortex/blob/c3d3f4a10c046fd6c834c772b97f7578b46a04a0/LICENSE
 Git blob: d645695673349e3947e8e5ae42332d0ac3164cd7
 Scope: upstream project license, not all bundled or transitive dependencies.
 ================================================================================

@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 
 /** Dedicated Ubuntu runtime, isolated from the legacy Linux implementation and its state. */
 internal object CortexPreviewRuntime {
-    const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"
+    const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
     const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
     const val credentialCommand = "PATH=/usr/local/bin:/usr/bin:/bin gh auth setup-git --hostname github.com --force"
@@ -444,7 +444,7 @@ internal object CortexPreviewRuntime {
     fun agentEnv(context: Context, hermesAppIdentity:Boolean=false): Array<String> {
         val values=env(context).map { agentPath(context,it) }
         if(!hermesAppIdentity)return values.toTypedArray()
-        // Cortex v1.29.1 hook/ids.c supports the real app identity (no-fakeroot mode).
+        // The pinned Cortex hook/ids.c (since v1.29.1) supports the real app identity (no-fakeroot mode).
         // Keep upstream ownership checks intact; do not use root or fake chown.
         val uid=android.os.Process.myUid()
         val gid=android.system.Os.getgid()
@@ -489,6 +489,15 @@ internal object CortexPreviewRuntime {
     @Synchronized
     private fun verifyShell(context: Context, installing: Boolean): Boolean {
         requireAccess(context, installing)
+        // An Ubuntu system set up by an earlier app version keeps the hook library it was extracted with: the
+        // runtime fixes an app update brings (tar's openat2, termios on a pty, exec paths) reach every program
+        // only once that library is replaced. Upstream does this before its first session; both calls are
+        // non-destructive, rewrite a file only when it differs, and do nothing for a current system.
+        if (!installing) {
+            runCatching { BootstrapManager.updateInstalledSystem(context) }
+                .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Installed system update failed", it) }
+            BootstrapManager.ensureHookLibrary(context, Environment.getCortexRoot(context))
+        }
         // Repair both fresh and existing Ubuntu installations before the shell opens.
         val developerReady = runCatching { ensureDeveloperOverlay(context) }
             .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Development overlay failed", it) }

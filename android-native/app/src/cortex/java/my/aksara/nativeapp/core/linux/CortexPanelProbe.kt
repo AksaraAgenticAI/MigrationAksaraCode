@@ -19,29 +19,14 @@ internal object CortexPanelProbe {
     suspend fun packages(context:Context):Result = run(context,packageQuery(),20_000)
     suspend fun fullInventory(context:Context):Result = run(context,listOf("dpkg-query","-W",PACKAGE_FORMAT),30_000,maxBytes=512*1024,maxLines=4000)
     suspend fun github(context:Context,verify:Boolean):Result = run(context,listOf("bash","-c",if(verify) GITHUB_REMOTE else GITHUB_LOCAL),35_000)
-    suspend fun doctor(context:Context,network:Boolean=false,onLines:(List<String>)->Unit={}):Result =
-        run(context,listOf("bash","/usr/local/bin/aksara-doctor")+(if(network) listOf("--network") else emptyList()),if(network) 50_000 else 420_000,onLines)
-    // Opening Doctor never launches network, compiler or repair operations.
-    suspend fun quickDoctor(context:Context,onLines:(List<String>)->Unit={}):Result =
-        run(context,listOf("bash","-c",QUICK_LOCAL),25_000,onLines)
-    private val QUICK_LOCAL = """
-        failed=0
-        probe() {
-          label="${'$'}1"; shift
-          if timeout 3 "${'$'}@" >/dev/null 2>&1; then printf '[PASS] %s\n' "${'$'}label"
-          else printf '[FAIL] %s\n' "${'$'}label"; failed=1; fi
-        }
-        probe 'RootFS directory' test -d "${'$'}CORTEX_ROOT/usr"
-        probe 'ARM64' bash -c 'test "${'$'}(uname -m)" = aarch64'
-        for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "${'$'}tool" >/dev/null 2>&1; then printf '[FOUND] %s present (not execution tested)\n' "${'$'}tool"
-          else printf '[MISSING] %s\n' "${'$'}tool"; failed=1; fi
-        done
-        if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then
-          printf '[PASS] Shared storage accessible\n'
-        else printf '[LIMITED] Shared storage: Android permission required\n'; fi
-        exit "${'$'}failed"
-    """
+    /**
+     * Doctor's health overview: the guest's sectioned functional evidence. Quick is offline (seconds); Full adds
+     * compilers, package extraction and the network, which can take minutes on a phone.
+     */
+    suspend fun health(context:Context,mode:CortexDoctorHealth.Mode,onLines:(List<String>)->Unit={}):Result =
+        run(context,CortexDoctorHealth.command(mode),if(mode==CortexDoctorHealth.Mode.QUICK) 120_000 else 1_200_000,onLines)
+    suspend fun dependencies(context:Context,onLines:(List<String>)->Unit={}):Result =
+        run(context,listOf("bash","/usr/local/bin/aksara-doctor","--dependencies"),120_000,onLines)
     private val GITHUB_LOCAL = """
         for c in git gh ssh; do
           if command -v "${'$'}c" >/dev/null 2>&1; then printf '%s\tDetected\n' "${'$'}c"; else printf '%s\tMissing\n' "${'$'}c"; fi

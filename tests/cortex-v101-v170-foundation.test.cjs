@@ -21,17 +21,18 @@ test('dialog open auto loads; manual refresh and full inventory UI removed',()=>
   assert.doesNotMatch(packages,/Full Inventory|Text\("Refresh"/);
   assert.doesNotMatch(github,/Refresh Status/);
   assert.match(doc,/mutableIntStateOf\(1\)/);
-  assert.match(doc,/quickDoctor/);
-  for(const label of ['Run Full Diagnostics','Network Diagnostics','Dependency Inventory'])assert.ok(doc.includes(label));
+  assert.match(doc,/CortexPanelProbe\.health\(context,runMode\)/);
+  for(const label of ['Diagnostic Mode','Run Diagnostics','Dependency Inventory','Runtime Event Journal'])assert.ok(doc.includes(label));
+  // One Run control with a Quick/Full mode replaces the separate full, network and functional buttons.
+  for(const retired of ['Run Full Diagnostics','Network Diagnostics','Functional Check','Self-Diagnostic','Clean Installer Cache','Uninstall Ubuntu'])assert.ok(!doc.includes(retired),retired);
   assert.ok(github.includes('Connect GitHub')&&github.includes('Trust Current Repository'));
 });
-test('quick doctor avoids network and build tasks, marks presence-only checks',()=>{
-  const quick=section(probe,'private val QUICK_LOCAL','private val GITHUB_LOCAL');
-  assert.doesNotMatch(quick,/curl |apt-get update|gcc -c|--network|--repair/);
-  assert.match(quick,/present \(not execution tested\)/);
-  assert.match(quick,/\[FOUND\]/);
-  assert.doesNotMatch(quick,/\$(?:CORTEX_ROOT|label|tool|failed)/);
-  assert.ok(quick.length<1500);
+test('quick health run avoids network and build tasks; presence is never a pass',()=>{
+  const health=section(doctor,'  --health)','    exit "$failed"\n    ;;');
+  const quickBranch=health.split('\n').filter(line=>/functional (fs|git|python|node)/.test(line)).map(line=>line.split('; else ')[1]||'').join('\n');
+  assert.doesNotMatch(quickBranch,/\b(pkg|c|cpp|rust|go|java|ffmpeg|npm)\b/);
+  assert.match(health,/else printf '\[NOT TESTED\] Network \(optional\): uses the internet; runs in Full mode\\n'; fi/);
+  assert.doesNotMatch(probe,/QUICK_LOCAL|present \(not execution tested\)|\[FOUND\]/);
   assert.match(doctor,/\[MISSING\].*failed=1/);
 });
 test('Cortex header is clean: no selector, no resource indicators, no tabs',()=>{
