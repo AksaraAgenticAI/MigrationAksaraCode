@@ -493,8 +493,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(cortexRuntime,/private fun guestPath\(context: Context, path: String\)/);
   assert.doesNotMatch(cortexRuntime,/aksara-path\.sh|AksaraLinuxRuntime/);
   const doctor=read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor");
-  assert.match(doctor,/gh auth setup-git/);
-  assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
+  assert.match(doctor,/aksara-doctor-functional full gh/);
+  assert.match(read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor-functional"),/gh auth setup-git --hostname github\.com/);
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
 

@@ -10,6 +10,17 @@ internal object CortexAgentRuntime {
     fun installed(context:Context)=CortexPreviewRuntime.installed(context)
     fun root(context:Context)=org.cortex.terminal.runtime.Environment.getCortexRoot(context)
     fun home(context:Context)=CortexPreviewRuntime.home(context)
+    /** Other spellings of the root: Android exposes app data as both /data/user/0 and /data/data. */
+    fun rootAliases(context:Context):List<File> {
+        val root=root(context)
+        val path=root.absolutePath
+        val alias=when{
+            path.startsWith("/data/user/0/")->File("/data/data/"+path.removePrefix("/data/user/0/"))
+            path.startsWith("/data/data/")->File("/data/user/0/"+path.removePrefix("/data/data/"))
+            else->null
+        }
+        return listOfNotNull(root,alias?.takeIf{runCatching{Files.isSameFile(it.toPath(),root.toPath())}.getOrDefault(false)})
+    }
     fun workspace(context:Context):File {
         val home=home(context).canonicalFile
         val dir=File(home,"aksara-agent-workspace")

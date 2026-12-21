@@ -39,10 +39,12 @@ test('Cortex keeps Go child execution in Ubuntu guest paths without widening roo
 
 test('Cortex Doctor exercises the actual gh Go-to-Git subprocess path in isolated config',()=>{
   const doctor=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor','utf8');
-  assert.match(doctor,/gh auth setup-git/);
-  assert.match(doctor,/GH_TOKEN=aksara-local-exec-probe/);
-  assert.match(doctor,/GIT_CONFIG_GLOBAL=/);
-  assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
+  const functional=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor-functional','utf8');
+  assert.match(doctor,/aksara-doctor-functional full gh/);
+  assert.match(functional,/env GH_TOKEN="\$token" gh auth setup-git --hostname github\.com/);
+  assert.match(functional,/token=aksara-local-exec-probe/);
+  assert.match(functional,/GIT_CONFIG_GLOBAL=/);
+  assert.match(functional,/git credential fill/);
 });
 
 test('Cortex exposes Git to gh and opens queued browser requests in the built-in WebView',()=>{

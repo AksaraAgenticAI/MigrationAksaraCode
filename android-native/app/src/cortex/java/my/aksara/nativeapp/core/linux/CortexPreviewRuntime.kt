@@ -317,7 +317,7 @@ internal object CortexPreviewRuntime {
             // Guest path: Cortex maps it inside Ubuntu and the UI consumes the queued request.
             "BROWSER=/usr/local/bin/aksara-browser",
             "AKSARA_SHARED_STORAGE=/storage/emulated/0"
-        )).toTypedArray()
+        ) + CortexToolchain.environment(Environment.getCortexRoot(context), base)).toTypedArray()
     }
 
     // Python's realpath can return /data/data on user 0 while Android Context
@@ -456,7 +456,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native")) {
+        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native", "aksara-doctor-functional", "go", "gh")) {
             val target = File(dir,name)
             // Recheck immutable content and guest-readable executable mode on every
             // preparation. Never trust a stale installation marker or a symlink.

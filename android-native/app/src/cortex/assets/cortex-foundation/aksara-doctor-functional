@@ -1,0 +1,363 @@
+#!/bin/bash
+# Aksara Cortex Doctor 3.0: functional verification.
+#
+# A PASS is earned only by running the tool on a real input inside Cortex and checking the result. Being
+# installed, or answering --version, never passes a functional probe. Probes run in a private temporary
+# workspace with an isolated HOME, Git and GitHub CLI configuration, bounded timeouts and a dead proxy that makes
+# any accidental network use fail fast. Nothing is installed, no account or provider is contacted, and the
+# workspace is removed on exit. This script is run on demand only (aksara-doctor --quick | --full).
+#
+# Statuses: PASS, FAIL (installed but not working), DEGRADED (works with a reduced capability), LIMITED
+# (cannot be verified in this environment), NOT INSTALLED. Every line says whether the component is required.
+# Exit status 1 when any probe FAILs or a required component is not installed; 0 otherwise.
+set +e
+mode=
+case "${1:-}" in
+  quick|full) mode=$1; shift ;;
+  *) printf '%s\n' 'Usage: aksara-doctor-functional quick|full [PROBE ...]' >&2; exit 2 ;;
+esac
+selected=" $* "
+
+pass=0 fail=0 degraded=0 limited=0 missing=0 status_rc=0
+report() { # STATUS required|optional LABEL [DETAIL]
+  local status=$1 need=$2 label=$3 detail=${4:-}
+  case "$status" in
+    PASS) pass=$((pass + 1)) ;;
+    FAIL) fail=$((fail + 1)); status_rc=1 ;;
+    DEGRADED) degraded=$((degraded + 1)) ;;
+    LIMITED) limited=$((limited + 1)) ;;
+    'NOT INSTALLED') missing=$((missing + 1)); [ "$need" = optional ] || status_rc=1 ;;
+  esac
+  if [ -n "$detail" ]; then printf '[%s] %s (%s): %s\n' "$status" "$label" "$need" "$detail"
+  else printf '[%s] %s (%s)\n' "$status" "$label" "$need"; fi
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+wanted() { [ "$selected" = '  ' ] || [[ "$selected" == *" $1 "* ]]; }
+# run DIR SECONDS COMMAND...: sets out (stdout+stderr, bounded) and rc; rc 124 means timeout.
+run() {
+  local dir=$1 seconds=$2; shift 2
+  out=$(cd "$dir" && timeout --kill-after=3s "$seconds" "$@" 2>&1 </dev/null)
+  rc=$?
+  [ "$rc" -ne 137 ] || rc=124
+  out=${out:0:4000}
+}
+# One line explaining a failed run without dumping logs or secrets.
+why() {
+  if [ "$rc" -eq 124 ]; then printf 'timed out'; return; fi
+  case "$out" in
+    *'cannot find GOROOT'*) printf 'Go cannot find GOROOT' ;;
+    *'Permission denied'*|*'permission denied'*) printf 'EACCES (permission denied)' ;;
+    *'Operation not permitted'*|*'operation not permitted'*) printf 'EPERM (operation not permitted)' ;;
+    *'Bad system call'*) printf 'SIGSYS (blocked system call)' ;;
+    *'No such file'*|*'not found'*) printf 'missing executable, library or interpreter' ;;
+    *) printf 'exit %s, unexpected output: %s' "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-160)" ;;
+  esac
+}
+probe_dir() { mkdir -p "$work/$1" && printf '%s' "$work/$1"; }
+
+real_home=$HOME
+root_tmp="${CORTEX_ROOT:-}/tmp"
+{ [ -d "$root_tmp" ] && [ -w "$root_tmp" ]; } || root_tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "$root_tmp/aksara-doctor3.XXXXXX") || {
+  printf '[FAIL] Doctor workspace (required): cannot create a temporary directory in %s\n' "$root_tmp"; exit 1; }
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 130' INT TERM HUP
+mkdir -p "$work/home" "$work/tmp" "$work/gh" || exit 1
+# rustup-managed toolchains live under the real home; keep them reachable without writing there.
+[ -n "${RUSTUP_HOME:-}" ] || { [ -d "$real_home/.rustup" ] && export RUSTUP_HOME="$real_home/.rustup"; }
+export HOME="$work/home" TMPDIR="$work/tmp" XDG_CONFIG_HOME="$work/home/.config" XDG_CACHE_HOME="$work/home/.cache" \
+  XDG_DATA_HOME="$work/home/.local/share" XDG_STATE_HOME="$work/home/.local/state" LC_ALL=C \
+  GIT_CONFIG_GLOBAL="$work/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+  GH_CONFIG_DIR="$work/gh" GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 DO_NOT_TRACK=1 \
+  GOPATH="$work/gopath" GOCACHE="$work/gocache" GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-buildvcs=false \
+  CARGO_HOME="$work/cargo" CARGO_NET_OFFLINE=true PYTHONDONTWRITEBYTECODE=1 \
+  http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 \
+  HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 all_proxy=http://127.0.0.1:9 no_proxy= NO_PROXY=
+unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GH_HOST GIT_ASKPASS SSH_ASKPASS
+
+printf '\n=== Aksara Cortex Doctor 3.0 · %s functional verification ===\n' "$mode"
+
+probe_fs() {
+  local d; d=$(probe_dir fs) || { report FAIL required 'Runtime filesystem' 'cannot create probe directory'; return; }
+  run "$d" 20 bash --noprofile --norc -c '
+    set -e
+    mkdir -p a/b
+    printf "cortex\n" > a/b/file
+    printf "fs\n" >> a/b/file
+    mv a/b/file a/b/renamed
+    ln -s b/renamed a/link
+    printf "#!/bin/sh\nprintf exec-ok\n" > a/run.sh
+    chmod 755 a/run.sh
+    result="$(tr "\n" "-" < a/link)$(./a/run.sh)"
+    rm -r a
+    test ! -e a
+    printf "%s" "$result"'
+  if [ "$rc" -eq 0 ] && [ "$out" = 'cortex-fs-exec-ok' ]; then
+    report PASS required 'Runtime filesystem' 'write, append, rename, symlink, chmod +x, execute, remove'
+  else report FAIL required 'Runtime filesystem' "$(why)"; fi
+}
+
+probe_process() {
+  local d; d=$(probe_dir process) || return
+  run "$d" 20 bash --noprofile --norc -c '
+    sleep 30 & child=$!
+    kill -TERM "$child"; wait "$child"; signal=$?
+    (exit 7); status=$?
+    captured=$( (printf sub; exit 3) ); nested=$?
+    piped=$(printf "a\nb\nc\n" | wc -l | tr -d " ")
+    printf "%s %s %s %s %s" "$signal" "$status" "$nested" "$captured" "$piped"'
+  if [ "$rc" -eq 0 ] && [ "$out" = '143 7 3 sub 3' ]; then
+    report PASS required 'Runtime processes' 'fork/exec, signals, exit status, subshell capture, pipeline'
+  else report FAIL required 'Runtime processes' "$(why)"; fi
+}
+
+probe_pty() {
+  if ! have python3; then report LIMITED optional 'Runtime PTY' 'needs Python 3 for the pseudo-terminal probe'; return; fi
+  local d; d=$(probe_dir pty) || return
+  run "$d" 20 python3 -c '
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", "--noprofile", "--norc", "-c", "test -t 0 && test -t 1 && printf \"PTY_OK %s\" \"$(tty)\""])
+data = b""
+while True:
+    try:
+        chunk = os.read(fd, 1024)
+    except OSError:
+        break
+    if not chunk:
+        break
+    data += chunk
+_, status = os.waitpid(pid, 0)
+sys.stdout.write(data.decode(errors="replace").strip())
+sys.exit(os.waitstatus_to_exitcode(status))'
+  if [ "$rc" -eq 0 ] && [[ "$out" == 'PTY_OK /dev/'* ]]; then
+    report PASS optional 'Runtime PTY' "${out#PTY_OK }"
+  else report FAIL optional 'Runtime PTY' "$(why)"; fi
+}
+
+probe_elf() {
+  if [ -z "${CORTEX_EXEC_BIN:-}" ]; then
+    report LIMITED required 'Native ELF Loader' 'not running under the Cortex loader (CORTEX_EXEC_BIN unset)'; return
+  fi
+  if [ ! -e "$CORTEX_EXEC_BIN" ]; then report FAIL required 'Native ELF Loader' 'CORTEX_EXEC_BIN does not exist'; return; fi
+  local d; d=$(probe_dir elf) || return
+  run "$d" 20 /usr/bin/env bash --noprofile --norc -c 'printf ELF_OK'
+  if [ "$rc" -eq 0 ] && [ "$out" = ELF_OK ]; then
+    report PASS required 'Native ELF Loader' 'dynamic guest executable via env'
+  else report FAIL required 'Native ELF Loader' "$(why)"; fi
+}
+
+probe_path() {
+  if [ -z "${CORTEX_ROOT:-}" ]; then report LIMITED required 'Guest/host path translation' 'CORTEX_ROOT unset'; return; fi
+  local file token
+  file=$(mktemp /tmp/aksara-doctor3-path.XXXXXX 2>/dev/null) || { report FAIL required 'Guest/host path translation' 'cannot create a guest /tmp file'; return; }
+  token="aksara-path-$$-$RANDOM"
+  printf '%s' "$token" > "$file"
+  if [ "$(cat -- "$CORTEX_ROOT$file" 2>/dev/null)" = "$token" ] &&
+     [ "$(cd "$CORTEX_ROOT/tmp" 2>/dev/null && cat -- "${file#/tmp/}")" = "$token" ]; then
+    report PASS required 'Guest/host path translation' 'guest /tmp and rootfs host path name the same file'
+  else report FAIL required 'Guest/host path translation' "guest $file is not visible at \$CORTEX_ROOT$file"; fi
+  rm -f -- "$file"
+}
+
+probe_bash() {
+  local d; d=$(probe_dir bash) || return
+  run "$d" 20 bash --noprofile --norc -c '
+    set -e
+    declare -A map=([key]=value)
+    numbers=(1 2 3); sum=0
+    for n in "${numbers[@]}"; do sum=$((sum + n)); done
+    lines=$(printf "a\nb\n" | grep -c .)
+    cat <<EOF
+${map[key]}:$sum:$lines
+EOF'
+  if [ "$rc" -eq 0 ] && [ "$out" = 'value:6:2' ]; then report PASS required 'Bash' 'arrays, arithmetic, pipeline, heredoc'
+  else report FAIL required 'Bash' "$(why)"; fi
+}
+
+probe_python() {
+  if ! have python3; then report 'NOT INSTALLED' required 'Python 3'; return; fi
+  local d; d=$(probe_dir python) || return
+  run "$d" 30 python3 -c '
+import hashlib, json, pathlib, sqlite3, subprocess
+pathlib.Path("p.txt").write_text("aksara")
+digest = hashlib.sha256(pathlib.Path("p.txt").read_bytes()).hexdigest()[:12]
+child = subprocess.run(["bash", "--noprofile", "--norc", "-c", "printf child"], capture_output=True, text=True, check=True).stdout
+db = sqlite3.connect(":memory:"); total = db.execute("select 40 + 2").fetchone()[0]
+print(json.dumps([digest, child, total]))'
+  if [ "$rc" -ne 0 ] || [ "$out" != '["10d512e0d0ea", "child", 42]' ]; then report FAIL required 'Python 3' "$(why)"; return; fi
+  if [ "$mode" = full ]; then
+    run "$d" 90 bash --noprofile --norc -c 'python3 -m venv --without-pip venv && venv/bin/python -c "import sys; print(sys.prefix != sys.base_prefix)"'
+    if [ "$rc" -ne 0 ] || [ "$out" != True ]; then
+      report DEGRADED required 'Python 3' "runs (files, hashlib, subprocess, sqlite3) but venv failed: $(why)"; return
+    fi
+    report PASS required 'Python 3' 'files, hashlib, subprocess, sqlite3, venv'
+  else report PASS required 'Python 3' 'files, hashlib, subprocess, sqlite3'; fi
+}
+
+probe_node() {
+  if ! have node; then report 'NOT INSTALLED' required 'Node.js'; return; fi
+  local d; d=$(probe_dir node) || return
+  run "$d" 30 node -e '
+const crypto = require("crypto"), fs = require("fs"), cp = require("child_process");
+fs.writeFileSync("n.txt", "aksara");
+const digest = crypto.createHash("sha256").update(fs.readFileSync("n.txt")).digest("hex").slice(0, 12);
+const child = cp.execFileSync("bash", ["--noprofile", "--norc", "-c", "printf child"]).toString();
+process.stdout.write(digest + ":" + child);'
+  if [ "$rc" -eq 0 ] && [ "$out" = '10d512e0d0ea:child' ]; then report PASS required 'Node.js' 'fs, crypto, child_process'
+  else report FAIL required 'Node.js' "$(why)"; fi
+}
+
+probe_git() {
+  if ! have git; then report 'NOT INSTALLED' required 'Git'; return; fi
+  local d; d=$(probe_dir git) || return
+  run "$d" 60 bash --noprofile --norc -c '
+    set -e
+    git init -q repo
+    cd repo
+    git config user.email doctor@aksara.invalid
+    git config user.name "Aksara Doctor"
+    printf "cortex\n" > file
+    git add file
+    git commit -q -m probe
+    printf "%s:%s" "$(git rev-list --count HEAD)" "$(git cat-file -p HEAD:file)"'
+  if [ "$rc" -ne 0 ] || [ "$out" != '1:cortex' ]; then report FAIL required 'Git' "$(why)"; return; fi
+  if [ "$mode" = full ]; then
+    # --no-local forces the pack transport, which spawns git-upload-pack as a child process.
+    run "$d" 60 bash --noprofile --norc -c 'git clone -q --no-local repo clone && cat clone/file'
+    if [ "$rc" -ne 0 ] || [ "$out" != cortex ]; then report FAIL required 'Git' "commit works but local clone transport failed: $(why)"; return; fi
+    report PASS required 'Git' 'init, commit, object read, clone transport'
+  else report PASS required 'Git' 'init, commit, object read'; fi
+}
+
+# The exact Go -> Git path of `gh auth setup-git`, then the helper it wrote is used by Git for real.
+# Separate stages: command execution, written configuration, helper identity, credential round trip.
+probe_gh() {
+  if ! have gh; then report 'NOT INSTALLED' optional 'GitHub CLI'; return; fi
+  if ! have git; then report LIMITED optional 'GitHub CLI' 'Git is not installed'; return; fi
+  local d token=aksara-local-exec-probe helpers helper exe
+  d=$(probe_dir gh) || return
+  run "$d" 30 env GH_TOKEN="$token" gh auth setup-git --hostname github.com
+  if [ "$rc" -eq 127 ] && [[ "$out" == *'not installed'* ]]; then report 'NOT INSTALLED' optional 'GitHub CLI'; return; fi
+  if [ "$rc" -ne 0 ]; then report FAIL optional 'GitHub CLI' "gh auth setup-git did not run: $(why)"; return; fi
+  helpers=$(git config --get-all credential.https://github.com.helper 2>/dev/null | grep -v '^$')
+  helper=$(printf '%s\n' "$helpers" | grep ' auth git-credential$' | tail -n 1)
+  if [ -z "$helper" ]; then
+    report FAIL optional 'GitHub CLI' 'gh auth setup-git exited 0 but wrote no gh credential helper for github.com'; return
+  fi
+  exe=${helper#!}
+  case "$exe" in
+    \'*) exe=${exe#\'}; exe=${exe%%\'*} ;;
+    *) exe=${exe%% *} ;;
+  esac
+  run "$d" 15 "$exe" --version
+  if [ "$rc" -ne 0 ] || [[ "$out" != 'gh version '* ]]; then
+    report FAIL optional 'GitHub CLI' "setup-git wrote a helper that runs $exe, which is not GitHub CLI (gh resolved its own path to another executable; GH_PATH fixes this)"
+    return
+  fi
+  run "$d" 20 bash --noprofile --norc -c 'printf "protocol=https\nhost=github.com\n\n" | GH_TOKEN="$1" git credential fill' doctor "$token"
+  if [ "$rc" -ne 0 ] || ! printf '%s\n' "$out" | grep -qx "password=$token"; then
+    out=${out//$token/<probe-token>}
+    report FAIL optional 'GitHub CLI' "helper is configured but Git could not obtain credentials through it: $(why)"; return
+  fi
+  report PASS optional 'GitHub CLI' "setup-git, helper $exe, git credential fill (isolated, dummy token, no network)"
+}
+
+probe_c() {
+  if ! have gcc; then report 'NOT INSTALLED' optional 'C (GCC)'; return; fi
+  local d; d=$(probe_dir c) || return
+  printf '#include <stdio.h>\nint main(void){puts("AKSARA_C_OK");return 0;}\n' > "$d/main.c"
+  run "$d" 90 gcc main.c -o main
+  if [ "$rc" -ne 0 ] || [ ! -x "$d/main" ]; then report FAIL optional 'C (GCC)' "compile/link: $(why)"; return; fi
+  run "$d" 15 ./main
+  if [ "$rc" -eq 0 ] && [ "$out" = AKSARA_C_OK ]; then report PASS optional 'C (GCC)' 'compile, link, execute'
+  else report FAIL optional 'C (GCC)' "execute: $(why)"; fi
+}
+
+probe_cpp() {
+  if ! have g++; then report 'NOT INSTALLED' optional 'C++ (G++)'; return; fi
+  local d; d=$(probe_dir cpp) || return
+  printf '#include <iostream>\n#include <numeric>\n#include <vector>\nint main(){std::vector<int> v{20,22};std::cout<<"AKSARA_CPP_"<<std::accumulate(v.begin(),v.end(),0)<<"\\n";}\n' > "$d/main.cpp"
+  run "$d" 120 g++ main.cpp -o main
+  if [ "$rc" -ne 0 ] || [ ! -x "$d/main" ]; then report FAIL optional 'C++ (G++)' "compile/link: $(why)"; return; fi
+  run "$d" 15 ./main
+  if [ "$rc" -eq 0 ] && [ "$out" = AKSARA_CPP_42 ]; then report PASS optional 'C++ (G++)' 'compile, link, libstdc++, execute'
+  else report FAIL optional 'C++ (G++)' "execute: $(why)"; fi
+}
+
+probe_rust() {
+  if ! have rustc; then report 'NOT INSTALLED' optional 'Rust'; return; fi
+  local d; d=$(probe_dir rust) || return
+  printf 'fn main() { let v: u32 = [20u32, 22].iter().sum(); println!("AKSARA_RUST_{}", v); }\n' > "$d/main.rs"
+  run "$d" 180 rustc main.rs -o main
+  if [ "$rc" -ne 0 ] || [ ! -x "$d/main" ]; then report FAIL optional 'Rust' "compile/link: $(why)"; return; fi
+  run "$d" 15 ./main
+  if [ "$rc" -eq 0 ] && [ "$out" = AKSARA_RUST_42 ]; then report PASS optional 'Rust' 'rustc compile, link, execute'
+  else report FAIL optional 'Rust' "execute: $(why)"; fi
+}
+
+probe_go() {
+  if ! have go; then report 'NOT INSTALLED' optional 'Go'; return; fi
+  local d root; d=$(probe_dir go) || return
+  run "$d" 30 go env GOROOT
+  if [ "$rc" -eq 127 ] && [[ "$out" == *'not installed'* ]]; then report 'NOT INSTALLED' optional 'Go'; return; fi
+  root=$out
+  if [ "$rc" -ne 0 ] || [ -z "$root" ] || [ ! -d "$root/pkg/tool" ]; then report FAIL optional 'Go' "GOROOT discovery: $(why)"; return; fi
+  printf 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("AKSARA_GO_OK") }\n' > "$d/main.go"
+  # A cold build cache compiles the standard library: allow for it on a phone.
+  run "$d" 300 go build -o main main.go
+  if [ "$rc" -ne 0 ] || [ ! -x "$d/main" ]; then report FAIL optional 'Go' "build (GOROOT $root): $(why)"; return; fi
+  run "$d" 15 ./main
+  if [ "$rc" -eq 0 ] && [ "$out" = AKSARA_GO_OK ]; then report PASS optional 'Go' "GOROOT $root, build, execute"
+  else report FAIL optional 'Go' "execute: $(why)"; fi
+}
+
+probe_java() {
+  if ! have javac || ! have java; then report 'NOT INSTALLED' optional 'Java (JDK)'; return; fi
+  local d; d=$(probe_dir java) || return
+  printf 'public class Main { public static void main(String[] a) { System.out.println("AKSARA_JAVA_" + (20 + 22)); } }\n' > "$d/Main.java"
+  run "$d" 180 javac Main.java
+  if [ "$rc" -ne 0 ] || [ ! -f "$d/Main.class" ]; then report FAIL optional 'Java (JDK)' "javac: $(why)"; return; fi
+  run "$d" 120 java -cp . Main
+  if [ "$rc" -eq 0 ] && [ "$(printf '%s' "$out" | tail -n 1)" = AKSARA_JAVA_42 ]; then report PASS optional 'Java (JDK)' 'javac compile, JVM execute'
+  else report FAIL optional 'Java (JDK)' "JVM execute: $(why)"; fi
+}
+
+probe_ffmpeg() {
+  if ! have ffmpeg; then report 'NOT INSTALLED' optional 'FFmpeg'; return; fi
+  local d; d=$(probe_dir ffmpeg) || return
+  run "$d" 90 ffmpeg -nostdin -hide_banner -v error -f lavfi -i testsrc=duration=1:size=64x64:rate=5 -c:v mpeg4 -f matroska out.mkv
+  if [ "$rc" -ne 0 ] || [ ! -s "$d/out.mkv" ]; then report FAIL optional 'FFmpeg' "encode: $(why)"; return; fi
+  if have ffprobe; then
+    run "$d" 60 ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 out.mkv
+    if [ "$rc" -eq 0 ] && [ "$out" = 5 ]; then report PASS optional 'FFmpeg' 'lavfi source, MPEG-4 encode, Matroska mux, ffprobe decode (5 frames)'
+    else report FAIL optional 'FFmpeg' "decode check: $(why)"; fi
+  else
+    run "$d" 60 ffmpeg -nostdin -hide_banner -v error -i out.mkv -f null -
+    if [ "$rc" -eq 0 ]; then report DEGRADED optional 'FFmpeg' 'encode and decode work; ffprobe is not installed'
+    else report FAIL optional 'FFmpeg' "decode: $(why)"; fi
+  fi
+}
+
+probe_sqlite() {
+  if ! have sqlite3; then report 'NOT INSTALLED' optional 'SQLite CLI'; return; fi
+  local d; d=$(probe_dir sqlite) || return
+  run "$d" 20 sqlite3 probe.db 'create table t(v integer); insert into t values (20), (22); select sum(v) from t;'
+  if [ "$rc" -eq 0 ] && [ "$out" = 42 ] && [ -s "$d/probe.db" ]; then report PASS optional 'SQLite CLI' 'file database create, insert, query'
+  else report FAIL optional 'SQLite CLI' "$(why)"; fi
+}
+
+quick_probes='fs process elf path bash python node git gh sqlite'
+full_probes='fs process pty elf path bash python node git gh c cpp rust go java ffmpeg sqlite'
+probes=$quick_probes
+[ "$mode" = quick ] || probes=$full_probes
+ran=
+for probe in $probes; do
+  if wanted "$probe"; then "probe_$probe"; ran=1; fi
+done
+if [ -z "$ran" ]; then printf 'No %s probe matches:%s\nProbes: %s\n' "$mode" "$selected" "$probes" >&2; exit 2; fi
+[ "$mode" = full ] || [ "$selected" != '  ' ] ||
+  printf 'Not run in quick mode: PTY, C, C++, Rust, Go, Java, FFmpeg (aksara-doctor --full).\n'
+printf 'Summary: PASS %s · FAIL %s · DEGRADED %s · LIMITED %s · NOT INSTALLED %s\n' "$pass" "$fail" "$degraded" "$limited" "$missing"
+exit "$status_rc"

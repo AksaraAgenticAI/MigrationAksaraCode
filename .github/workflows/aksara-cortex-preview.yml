@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
       - name: Fast engineering regression preflight
-        run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-v101-v170-foundation.test.cjs
+        run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-doctor-functional.test.cjs tests/cortex-v101-v170-foundation.test.cjs
       - name: Verify ARM64 source contracts
         run: |
           bash -n android-native/scripts/build-cortex-workstation.sh
@@ -38,6 +38,10 @@ jobs:
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-pkg
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-capabilities
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-setup-storage
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor-functional
+          sh -n android-native/app/src/cortex/assets/cortex-foundation/go
+          sh -n android-native/app/src/cortex/assets/cortex-foundation/gh
           node --test tests/cortex-full-workstation.test.cjs
           python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - name: Fingerprint workstation build recipe and eligible legacy cache

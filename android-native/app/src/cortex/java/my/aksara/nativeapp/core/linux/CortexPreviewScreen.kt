@@ -210,10 +210,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun stopRaw(slot:CortexSlot){sessions[slot]?.finishIfRunning()}
     internal fun agentUsable(slot:CortexSlot)=installedAgents[slot] in setOf("Installed","Verified","Setup Required")
     internal fun readyForNativeRun(slot:CortexSlot):Boolean = nativeAgents.historyReady(slot)&&(installedAgents[slot] in setOf("Installed","Verified")||installedAgents[slot]=="Setup Required"&&nativeAgents.hasNativeProvider(slot))
-    internal fun requestNative(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
+    internal fun requestNative(slot:CortexSlot,operation:String,prompt:String="",directory:String=""):Boolean {
         if(slot==CortexSlot.MAIN||status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return false
         if(operation=="run"&&!readyForNativeRun(slot))return false
-        return nativeAgents.request(slot,operation,prompt)
+        return nativeAgents.request(slot,operation,prompt,directory=directory)
     }
     internal fun installNative(slot:CortexSlot) {
         if(requestNative(slot,"install"))confirmNative(slot)
@@ -390,10 +390,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     internal fun dismissTaskView(){ if(lastTaskSlot?.let{nativeAgents.isBusy(it)||nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null}!=true)lastTaskSlot=null }
     internal fun canSubmitTask(prompt:String):Boolean=selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&prompt.isNotBlank()&&automaticRoute(prompt)!=null
-    internal fun submitTask(prompt:String):Boolean{
+    /** [directory] is the Terminal's resolved working directory: the task runs there, not in a default workspace. */
+    internal fun submitTask(prompt:String,directory:String=""):Boolean{
         if(!canSubmitTask(prompt))return false
         val target=automaticRoute(prompt)?:return false
-        if(!requestNative(target,"run",prompt))return false
+        if(!requestNative(target,"run",prompt,directory))return false
         lastTaskSlot=target
         return true
     }
@@ -421,14 +422,25 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             ssh.review(selectedSlot,line,true,::sshReady)
             return true
         }
-        if(status=="Ready"&&submitTask(line))return true
+        // The task runs in the directory the shell is actually in (kernel cwd, else the shell's own report).
+        val place=CortexWorkingDirectory.resolve(proc,CortexComposerRoute.liveShellPid(report,lastIdleShell,terminal.pid,alive),root,state?.cwd,
+            CortexAgentRuntime.rootAliases(getApplication()))
+        if(place is CortexWorkingDirectory.Result.Unavailable){
+            directoryIssue=place
+            composerNotice=ComposerHold.DIRECTORY_UNAVAILABLE
+            return false
+        }
+        val directory=(place as CortexWorkingDirectory.Result.Ready).host.path
+        if(status=="Ready"&&submitTask(line,directory))return true
         composerNotice=if(lastTaskSlot?.let{nativeAgents.isBusy(it)||nativeAgents.queueRunning(it)}==true||nativeAgents.activeSlots().isNotEmpty())
             ComposerHold.TASK_RUNNING else ComposerHold.AGENT_NOT_READY
         return false
     }
     /** Why the last composer line was kept instead of running; cleared on the next routed line. */
-    internal enum class ComposerHold { TASK_RUNNING, AGENT_NOT_READY }
+    internal enum class ComposerHold { TASK_RUNNING, AGENT_NOT_READY, DIRECTORY_UNAVAILABLE }
     internal var composerNotice by mutableStateOf<ComposerHold?>(null)
+    /** Why the Terminal directory cannot host a task; shown with DIRECTORY_UNAVAILABLE. */
+    internal var directoryIssue by mutableStateOf<CortexWorkingDirectory.Result.Unavailable?>(null)
     
     private var lastIdleShell:CortexComposerRoute.ShellState?=null
     private fun automaticRoute(prompt:String):CortexSlot?{
@@ -974,6 +986,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Text(when(hold){
                 CortexPreviewViewModel.ComposerHold.TASK_RUNNING->uiLabel("A task is still running. Your instruction was kept, not sent to the shell; send it when the task finishes.","Tugasan masih berjalan. Arahan anda disimpan, tidak dihantar ke shell; hantar selepas tugasan selesai.")
                 CortexPreviewViewModel.ComposerHold.AGENT_NOT_READY->uiLabel("The engineering agent is not ready. Your instruction was kept, not sent to the shell.","Agen kejuruteraan belum sedia. Arahan anda disimpan, tidak dihantar ke shell.")
+                CortexPreviewViewModel.ComposerHold.DIRECTORY_UNAVAILABLE->vm.directoryIssue?.let{CortexWorkingDirectory.explain(it,uiLabel("en","ms")=="en")}.orEmpty()
             },color=uiAccent(),fontSize=11.sp)
         }
         if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Cortex HUB.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Cortex HUB."),color=uiAccent(),fontSize=11.sp)

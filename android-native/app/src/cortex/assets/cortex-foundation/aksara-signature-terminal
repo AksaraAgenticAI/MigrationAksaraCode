@@ -38,7 +38,10 @@ _cortex_prompt() {
     CORTEX_PROMPT_BRANCH=$branch
     CORTEX_PROMPT_EXIT=$rc
     if [[ -n $_cortex_state && ! -L $_cortex_state ]]; then
-        { printf 'idle\npid:%s\n' "$$"; [[ $PWD == *$'\n'* ]] || printf 'cwd:%s\n' "$PWD"; compgen -a; compgen -A function; } > "$_cortex_state" 2>/dev/null
+        # Exit status and background job count are metadata for the agent; command text and output are never recorded.
+        local jobs_running
+        jobs_running=$(jobs -pr 2>/dev/null | wc -l)
+        { printf 'idle\npid:%s\n' "$$"; printf 'exit:%s\njobs:%s\n' "$rc" "${jobs_running//[^0-9]/}"; [[ $PWD == *$'\n'* ]] || printf 'cwd:%s\n' "$PWD"; compgen -a; compgen -A function; } > "$_cortex_state" 2>/dev/null
     fi
     return "$rc"
 }
