@@ -20,12 +20,9 @@ internal object CortexPanelProbe {
     suspend fun packages(context:Context):Result = run(context,packageQuery(),20_000)
     suspend fun fullInventory(context:Context):Result = run(context,listOf("dpkg-query","-W",PACKAGE_FORMAT),30_000,maxBytes=512*1024,maxLines=4000)
     suspend fun github(context:Context,verify:Boolean):Result = run(context,listOf("bash","-c",if(verify) GITHUB_REMOTE else GITHUB_LOCAL),35_000)
-    /**
-     * Doctor's health overview: the guest's sectioned functional evidence. Quick is offline (seconds); Full adds
-     * compilers, package extraction and the network, which can take minutes on a phone.
-     */
-    suspend fun health(context:Context,mode:CortexDoctorHealth.Mode,onLines:(List<String>)->Unit={}):Result =
-        run(context,CortexDoctorHealth.command(mode),if(mode==CortexDoctorHealth.Mode.QUICK) 120_000 else 1_200_000,onLines)
+    /** Doctor's health overview: four categories of functional evidence, each check bounded in the guest. */
+    suspend fun health(context:Context,onLines:(List<String>)->Unit={}):Result =
+        run(context,CortexDoctorHealth.COMMAND,CortexDoctorHealth.TIME_LIMIT_MS,onLines)
     suspend fun dependencies(context:Context,onLines:(List<String>)->Unit={}):Result =
         run(context,listOf("bash","/usr/local/bin/aksara-doctor","--dependencies"),120_000,onLines)
     private val GITHUB_LOCAL = """

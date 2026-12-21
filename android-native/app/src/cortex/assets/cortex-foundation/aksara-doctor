@@ -6,7 +6,10 @@ failed=0
 source /usr/local/bin/aksara-resilience || exit 1
 # Public GitHub reachability; no provider credentials or inference.
 cortex_network_probe() {
-  if ! timeout 15 getent ahosts github.com >/dev/null 2>&1; then printf '%s\n' '[FAIL] DNS (required): github.com does not resolve'; return 1; fi
+  if ! timeout 15 getent ahosts github.com >/dev/null 2>&1; then
+    printf '%s\n' '[FAIL] DNS (required): github.com does not resolve' '[NOT TESTED] HTTPS (required): needs DNS'
+    return 1
+  fi
   printf '%s\n' '[PASS] DNS (required): github.com resolves'
   local result rc
   result=$(timeout 30 curl -sSI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' https://github.com/ 2>&1)
@@ -141,6 +144,9 @@ PY
     fi
     printf 'Package: cortex-fs-probe\nVersion: 1\nArchitecture: all\nMaintainer: Cortex\nDescription: Disposable filesystem fixture\n' > "$work/deb/DEBIAN/control" || exit 1
     printf 'CORTEX_DEB_OK\n' > "$work/deb/usr/share/cortex-probe/file" || exit 1
+    # Package trees need 0755 directories and a 0644 control file whatever the caller's umask (Android: 077).
+    chmod 0755 "$work/deb" "$work/deb/DEBIAN" "$work/deb/usr" "$work/deb/usr/share" "$work/deb/usr/share/cortex-probe" &&
+      chmod 0644 "$work/deb/DEBIAN/control" "$work/deb/usr/share/cortex-probe/file" || exit 1
     if timeout 20 dpkg-deb --build "$work/deb" "$work/probe.deb" >/dev/null &&
        timeout 20 dpkg-deb -x "$work/probe.deb" "$work/unpack" &&
        grep -qx CORTEX_DEB_OK "$work/unpack/usr/share/cortex-probe/file"; then
@@ -190,53 +196,74 @@ PY
     exit $?
     ;;
   --health)
-    # The Doctor screen's health overview: each section's evidence, in the functional format
-    # ([STATUS] Label (required|optional): detail). Quick is offline and takes seconds; Full adds compilers,
-    # package extraction and the public network (DNS and HTTPS to github.com).
-    mode=${2:-quick}
-    case "$mode" in quick|full) ;; *) printf '%s\n' 'Usage: aksara-doctor --health quick|full' >&2; exit 2 ;; esac
+    # The Doctor screen: four categories, each check run on a real input, in the functional format
+    # ([STATUS] Label (required|optional): detail). Every check runs as its own process under its own time limit,
+    # so a failing, crashing or hanging check is reported as a failure of that check and the others still run.
+    # Read-only: no repair, no installation, no account or provider. Network is DNS and HTTPS to github.com.
+    [ "$#" -eq 1 ] || { printf '%s\n' 'Usage: aksara-doctor --health' >&2; exit 2; }
     failed=0 open=
-    # Exit 0 or 1 is a finished probe run (1: it reported a failure); anything else means the probes
-    # themselves stopped (killed, crashed), which is evidence of its own and never a silent pass.
-    functional() {
-      bash /usr/local/bin/aksara-doctor-functional "$mode" "$@" | grep '^\['
-      local rc=${PIPESTATUS[0]}
-      case "$rc" in
-        0) ;;
-        1) failed=1 ;;
-        *) failed=1
-           if [ "$rc" -gt 128 ]; then printf '[FAIL] Doctor probes (required): %s stopped by signal %s (%s) before finishing\n' "$*" "$((rc - 128))" "$(kill -l "$((rc - 128))" 2>/dev/null || printf unknown)"
-           else printf '[FAIL] Doctor probes (required): %s stopped with exit %s before finishing\n' "$*" "$rc"; fi ;;
-      esac
+    # check LABEL SECONDS PROBE...: runs the named functional probes and reports them as one check called LABEL.
+    # The worst probe decides (FAIL, required NOT INSTALLED, DEGRADED/LIMITED, optional NOT INSTALLED, PASS); a run
+    # that ends by timeout or signal is a FAIL with that reason, never a silent pass.
+    check() {
+      local label=$1 limit=$2 out rc line status need detail rank best=0 pick= passes=() sub
+      shift 2
+      out=$(timeout --kill-after=5s "$limit" bash /usr/local/bin/aksara-doctor-functional full "$@" 2>&1 </dev/null)
+      rc=$?
+      while IFS= read -r line; do
+        [[ "$line" =~ ^\[([A-Z ]+)\]\ (.*)\ \((required|optional)\)(:\ (.*))?$ ]] || continue
+        status=${BASH_REMATCH[1]} sub=${BASH_REMATCH[2]} need=${BASH_REMATCH[3]} detail=${BASH_REMATCH[5]}
+        case "$status:$need" in
+          FAIL:*) rank=5 ;; 'NOT INSTALLED:required') rank=4 ;; DEGRADED:*|LIMITED:*) rank=3 ;;
+          'NOT INSTALLED:optional') rank=2 ;; PASS:*) rank=1; passes+=("$detail") ;; *) continue ;;
+        esac
+        [ "$#" -eq 1 ] || [ "$sub" = "$label" ] || detail="$sub: ${detail:-not installed}"
+        [ "$rank" -le "$best" ] || { best=$rank; pick="$status|$need|$detail"; }
+      done <<< "$out"
+      if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        best=5 pick="FAIL|required|did not finish within ${limit} s; the check and its child processes were stopped"
+      elif [ "$rc" -gt 128 ]; then
+        best=5 pick="FAIL|required|stopped by signal $((rc - 128)) ($(kill -l "$((rc - 128))" 2>/dev/null || printf unknown)) before finishing"
+      elif [ "$best" -eq 0 ]; then
+        best=5 pick="FAIL|required|exit $rc without a result"
+      fi
+      IFS='|' read -r status need detail <<< "$pick"
+      if [ "$best" -eq 1 ]; then detail=$(IFS=';'; printf '%s' "${passes[*]}" | sed 's/;/; /g'); fi
+      [ "$best" -lt 5 ] || failed=1
+      if [ -n "$detail" ]; then printf '[%s] %s (%s): %s\n' "$status" "$label" "$need" "$detail"
+      else printf '[%s] %s (%s)\n' "$status" "$label" "$need"; fi
     }
     # Each section is closed by "@end": the screen never treats an unclosed section as verified.
     section() { [ -z "$open" ] || printf '@end %s\n' "$open"; open=$1; printf '@section %s\n' "$1"; }
     section Runtime
-    if [ "$mode" = full ]; then functional fs process pty elf path pkg bash; else functional fs process pty elf path bash; fi
-    section 'Developer Tools'
-    if [ "$mode" = full ]; then functional git gh sqlite c cpp rust go java ffmpeg; else functional git gh sqlite; fi
-    section 'Python Environment'
-    functional python
-    section 'Node Environment'
-    if [ "$mode" = full ]; then functional node npm; else functional node; fi
-    section 'Agent Dependencies'
-    for agent in opencode hermes; do
-      case "$agent" in opencode) label=OpenCode ;; *) label=Hermes ;; esac
-      state=$(cortex_agent_state "$agent" "$HOME/.local/state/aksara-agents")
-      case "$state" in
-        'Not Installed') printf '[NOT INSTALLED] %s (optional)\n' "$label" ;;
-        Interrupted) printf '[FAIL] %s (optional): installation was interrupted; open %s to resume it\n' "$label" "$label"; failed=1 ;;
-        Degraded) printf '[FAIL] %s (optional): installed, but its executable does not run\n' "$label"; failed=1 ;;
-        'Setup Required') printf '[LIMITED] %s (optional): installed; provider setup required\n' "$label" ;;
-        'Installed (last inference passed)') printf '[PASS] %s (optional): last inference verified\n' "$label" ;;
-        # cortex_agent_state answers Installed only after the launcher ran (cortex_probe, its version flag).
-        *) printf '[PASS] %s (optional): launcher runs (version check); inference needs a provider and is not run by Doctor\n' "$label" ;;
-      esac
-    done
-    cortex_dependency_report | sed 's/^\[MISSING\/DEGRADED\]/[FAIL]/'; [ "${PIPESTATUS[0]}" -eq 0 ] || failed=1
-    section 'Network'
-    if [ "$mode" = full ]; then cortex_network_probe || failed=1
-    else printf '[NOT TESTED] Network (optional): uses the internet; runs in Full mode\n'; fi
+    check 'Native ELF Loader' 45 elf path
+    check PTY 45 pty
+    check Shell 60 fs process bash
+    section Development
+    check GCC 150 c
+    check Python 120 python
+    check Node.js 60 node
+    section 'Package Management'
+    # APT: the package database's dependency state, read-only (no lock, no download, no change).
+    if ! command -v apt-get >/dev/null 2>&1; then printf '%s\n' '[NOT INSTALLED] APT (required)'; failed=1
+    else
+      out=$(timeout --kill-after=5s 90 apt-get -o Debug::NoLocking=true -qq check 2>&1 </dev/null); rc=$?
+      if [ "$rc" -eq 0 ]; then printf '%s\n' '[PASS] APT (required): dependency state consistent (apt-get check)'
+      else
+        failed=1
+        [ "$rc" -ne 124 ] && [ "$rc" -ne 137 ] || out="did not finish within 90 s"
+        printf '[FAIL] APT (required): apt-get check exit %s: %s\n' "$rc" "$(printf '%s' "$out" | grep -m1 -E '^E:|error|broken|unmet' | cut -c1-240)"
+      fi
+    fi
+    # dpkg: no half-installed or unconfigured package (dpkg --audit), then a private package build/install/remove.
+    audit=$(timeout --kill-after=5s 60 dpkg --audit 2>&1 </dev/null); rc=$?
+    if [ "$rc" -ne 0 ] || [ -n "$audit" ]; then
+      failed=1
+      printf '[FAIL] dpkg (required): dpkg --audit reports packages that are not fully installed or configured: %s\n' "$(printf '%s' "$audit" | grep -m1 -v '^$' | cut -c1-240)"
+    else check dpkg 240 pkg; fi
+    check npm 150 npm
+    section Network
+    cortex_network_probe || failed=1
     printf '@end %s\n' "$open"
     exit "$failed"
     ;;
@@ -256,7 +283,7 @@ PY
     exec /usr/local/bin/aksara-workspace verify "$2" "$4" --revision "$3"
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--quick|--full [PROBE ...]|--health quick|full|--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--quick|--full [PROBE ...]|--health|--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m

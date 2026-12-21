@@ -101,19 +101,24 @@ internal val builtInWallpaperIds=setOf(
     "the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
     "the_apothecarys_rose","the_creation_of_cat"
 )
-/** Live wallpapers rendered in real time; each has a static artwork it falls back to. */
-internal val liveWallpaperIds=listOf(
-    "live:the_quiet_between_tides","live:veil_of_clouds","live:behind_the_rose_wall","live:midnight_rain","live:deep_into_space",
-    "live:after_the_sunset","live:the_last_train_home"
+/** Live wallpapers rendered in real time over their packaged artwork. Owner decision (post-build #754): only this one. */
+internal val liveWallpaperIds=listOf("live:the_quiet_between_tides")
+/**
+ * Live wallpapers retired after build #754, mapped to the static artwork the user keeps seeing (the static versions
+ * remain offered); the generated scenes had no artwork of their own and return to the default.
+ */
+private val retiredLiveWallpapers=mapOf(
+    "live:veil_of_clouds" to "veil_of_clouds",
+    "live:behind_the_rose_wall" to "behind_the_rose_wall",
+    "live:midnight_rain" to "moonlight_farewell",
+    "live:deep_into_space" to "the_quiet_between_tides",
+    "live:after_the_sunset" to "the_quiet_between_tides",
+    "live:the_last_train_home" to "the_quiet_between_tides"
 )
-/** Procedural scenes have no artwork to sample; these are their measured bright-quantile luminance, rounded up. */
-private val proceduralWallpaperLuminance=mapOf("live:deep_into_space" to .08f,"live:after_the_sunset" to .08f,"live:the_last_train_home" to .05f)
-/** The packaged static artwork behind (or substituting for) a live wallpaper; static ids map to themselves. */
-internal fun liveWallpaperBase(id:String):String = when(id) {
-    "live:midnight_rain" -> "moonlight_farewell"
-    "live:deep_into_space","live:after_the_sunset","live:the_last_train_home" -> "the_quiet_between_tides"
-    else -> id.removePrefix("live:")
-}
+/** A saved wallpaper id after retirement: a removed live wallpaper becomes its static artwork, anything else is kept. */
+internal fun migratedWallpaperId(id:String?):String? = id?.let{retiredLiveWallpapers[it]?:it}
+/** The packaged static artwork behind a live wallpaper; static ids map to themselves. */
+internal fun liveWallpaperBase(id:String):String = id.removePrefix("live:")
 /** Real-time shader wallpapers need RuntimeShader (Android 13+); they are not offered below that. */
 internal fun wallpaperSupported(id:String,photo:File,video:File):Boolean = id in builtInWallpaperIds ||
     (id=="custom"&&photo.isFile) || (id=="video"&&video.isFile) ||
@@ -129,7 +134,6 @@ internal class AksaraAppearanceController(context:Context) {
     val videoSize:Pair<Int,Int> get()=prefs.getInt("video_width",1080) to prefs.getInt("video_height",1920)
     /** Sample a small grid once per wallpaper revision, never during a frame draw. */
     fun sampleWallpaperLuminance(id:String):Float=runCatching {
-        proceduralWallpaperLuminance[id]?.let{return@runCatching it}
         val resource=when(liveWallpaperBase(id)){
             "moonlight_farewell"->my.aksara.nativeapp.R.drawable.moonlight_farewell
             "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
@@ -172,7 +176,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","the_quiet_between_tides")?.takeIf{wallpaperSupported(it,photo,video)}?:"the_quiet_between_tides",
+        wallpaper=migratedWallpaperId(prefs.getString("wallpaper","the_quiet_between_tides"))?.takeIf{wallpaperSupported(it,photo,video)}?:"the_quiet_between_tides",
         customIconInk=iconPreference.second,
         soundEffects=prefs.getBoolean("sound_effects",true),
         hapticFeedback=prefs.getBoolean("haptic_feedback",true),
@@ -181,7 +185,7 @@ internal class AksaraAppearanceController(context:Context) {
     init {
         if(!whiteDefaultMigrated) prefs.edit().putBoolean("icon_default_white_v1",true)
             .putString("icon",state.iconHex).putBoolean("custom_icon_ink",state.customIconInk).apply()
-        // Persist the resolved default when a retired or missing wallpaper is restored.
+        // Persist the resolved wallpaper when a retired live wallpaper (its static artwork) or a missing one (the default) is restored.
         // Existing supported selections and valid imported photos remain untouched.
         if(prefs.getString("wallpaper",null)!=state.wallpaper)
             prefs.edit().putString("wallpaper",state.wallpaper).apply()

@@ -102,9 +102,10 @@ internal class FluidityLens {
                     half blue = backdrop.eval(clamp(p+bend*0.965, float2(0.5),extent-float2(0.5))).b;
                     scene.rgb = mix(scene.rgb, half3(red, scene.g, blue), half(bevel*0.55*strength));
                 }
-                // Adaptive luminance: very bright scene regions are compressed so white ink stays readable.
+                // Adaptive luminance: very bright scene regions are compressed by at most 5% (owner-approved, post-build
+                // #754; was 20%) so the glass stays clear; white ink readability comes from the text contrast policy.
                 half luminance = dot(scene.rgb, half3(0.2126,0.7152,0.0722));
-                scene.rgb *= half(1.0) - half(0.2*physics)*smoothstep(half(0.6),half(1.0),luminance);
+                scene.rgb *= half(1.0) - half(0.05*physics)*smoothstep(half(0.6),half(1.0),luminance);
                 // Specular: soft white light on the rim facing the tilt-driven light, plus a faint touch sheen.
                 float facing = clamp(dot(normal, -normalize(light+float2(0.0001))), 0.0, 1.0);
                 half sheen = half((pow(facing,3.0)*bevel*0.11*strength + pressure*0.035)*physics);

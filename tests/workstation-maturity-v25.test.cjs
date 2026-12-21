@@ -13,12 +13,14 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('"Cortex HUB" -> AksaraSettingsCluster'));
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
-  assert.ok(c.includes('fun event(action:Int)=KeyEvent('));
- assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
- assert.ok(c.includes('InputDevice.SOURCE_KEYBOARD'));
- assert.ok(c.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))'));
- assert.ok(c.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
- assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
+ // Post-build #754: Cortex and the legacy terminal share one virtual-keyboard dispatch (TerminalExtraKeys).
+ const keys=read(main+'core/linux/TerminalModifierLatch.kt');
+ assert.ok(c.includes('TerminalExtraKeys.dispatch(view,code,modifiers.takeMeta())'));
+ assert.ok(keys.includes('fun event(action: Int) = KeyEvent('));
+ assert.ok(keys.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
+ assert.ok(keys.includes('InputDevice.SOURCE_KEYBOARD'));
+ assert.ok(keys.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))'));
+ assert.ok(keys.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
  assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
  assert.ok(c.includes('val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex")'));

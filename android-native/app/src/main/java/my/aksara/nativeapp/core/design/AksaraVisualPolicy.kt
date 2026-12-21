@@ -45,10 +45,15 @@ internal object AksaraVisualPolicy {
         if(contrastRatio(ink,surface)>=4.5f)return ink
         return if(contrastRatio(lightSecondary,surface)>=4.5f)lightSecondary else lightPrimary
     }
+    /**
+     * Contrast for light ink over a bright wallpaper: a tight (1dp) glyph shadow, never a dark layer. The glass tint
+     * is 8% (post-build #754), so the shadow starts at a lower wallpaper brightness and reaches a little further than
+     * it did over the former 21% tint; it stays a per-glyph edge, not a halo.
+     */
     fun shadowAlpha(risk:Float,readable:Boolean=false):Float {
-        val threshold=if(readable).55f else .72f
+        val threshold=if(readable).45f else .60f
         if(risk<=threshold)return 0f
-        return .06f+.08f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
+        return .10f+.12f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
     }
 }
 // Preserve literary and terminal content without changing its existing motion or palette.

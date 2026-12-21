@@ -38,11 +38,11 @@ test('storage filtering and panel probes do not expose credentials',()=>{
  assert.match(p,/finally \{[\s\S]*destroyForcibly\(\)/);
 });
 test('diagnostics and runtime are grounded in measured values',()=>{
- assert.match(s,/CortexPanelProbe\.health\(context,runMode\)/);
+ assert.match(s,/CortexPanelProbe\.health\(context\)/);
  assert.doesNotMatch(s,/Device Test Required/);
  // Categories come from the guest's @section headers, never from words in a probe label.
  assert.doesNotMatch(s,/val grouped=checks\.groupBy/);
- assert.match(s,/CortexDoctorHealth\.parse\(runMode,result\.lines,result\.exit/);
+ assert.match(s,/CortexDoctorHealth\.parse\(result\.lines,result\.exit/);
  assert.match(s,/android\.os\.Debug\.getMemoryInfo\(it\)/);
  assert.doesNotMatch(s,/Limited \/ observed/);
  assert.doesNotMatch(s,/CortexStatusLine\("Linux Child CPU"/);

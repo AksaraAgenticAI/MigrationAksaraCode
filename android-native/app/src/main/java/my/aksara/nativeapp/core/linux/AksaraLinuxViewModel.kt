@@ -54,10 +54,10 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
     val slots = mutableStateListOf<Slot>()
     var selected by mutableIntStateOf(0)
         private set
-    var ctrlDown by mutableStateOf(false)
-        private set
-    var altDown by mutableStateOf(false)
-        private set
+    /** Extra-key Ctrl/Alt: one-shot, consumed by the next key or character the terminal receives. */
+    private val modifiers = TerminalModifierLatch()
+    val ctrlDown get() = modifiers.ctrl
+    val altDown get() = modifiers.alt
     var fontSize by mutableIntStateOf(
         app.getSharedPreferences("aksara_linux", Context.MODE_PRIVATE)
             .getInt("terminal_font_size", 15).coerceIn(11, 26))
@@ -257,10 +257,7 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
         }
     }
 
-    private fun clearModifiers() {
-        ctrlDown = false
-        altDown = false
-    }
+    private fun clearModifiers() = modifiers.release()
 
     fun attach(view: TerminalView) {
         if (terminalView !== view) {
@@ -282,10 +279,13 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
 
     fun extraKey(label: String) {
         when (label) {
-            "CTRL" -> ctrlDown = !ctrlDown
-            "ALT" -> altDown = !altDown
-            "ENTER" -> if (slots.getOrNull(selected)?.ended == true) restartSession() else send("\r")
-            else -> LinuxTerminalKeyMap.sequence(label).takeIf { it.isNotEmpty() }?.let(::send)
+            "CTRL", "ALT" -> {
+                if (label == "CTRL") modifiers.toggleCtrl() else modifiers.toggleAlt()
+                // The modified key is typed next: give the terminal the keyboard focus.
+                if (modifiers.engaged) terminalView?.let { view -> view.requestFocus(); showKeyboard(view) }
+            }
+            "ENTER" -> if (slots.getOrNull(selected)?.ended == true) restartSession() else key(label)
+            else -> key(label)
         }
     }
 
@@ -500,23 +500,39 @@ class AksaraLinuxViewModel(app: Application) : AndroidViewModel(app),
     override fun onSingleTapUp(e: MotionEvent) {
         val view = terminalView ?: return
         view.requestFocus()
+        showKeyboard(view)
+    }
+    private fun showKeyboard(view: TerminalView) {
         val ime = getApplication<Application>()
             .getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         ime.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+    }
+    /** An extra key, delivered through TerminalView with the latched modifiers (released by taking them). */
+    private fun key(label: String) {
+        val code = TerminalExtraKeys.keyCode(label) ?: return
+        val session = slots.getOrNull(selected)?.takeUnless { it.ended }?.terminal ?: return
+        val view = terminalView?.takeIf { it.currentSession === session } ?: return
+        TerminalExtraKeys.dispatch(view, code, modifiers.takeMeta())
     }
     override fun shouldBackButtonBeMappedToEscape() = false
     override fun shouldEnforceCharBasedInput() = true
     override fun shouldUseCtrlSpaceWorkaround() = false
     override fun isTerminalViewSelected() = true
     override fun copyModeChanged(copyMode: Boolean) {}
-    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession) = false
+    // A latched extra-key modifier applies to this key only (see TerminalModifierLatch).
+    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean {
+        val view = terminalView ?: return false
+        val modified = modifiers.keyDown(e) ?: return false
+        view.onKeyDown(keyCode, modified)
+        return true
+    }
     override fun onKeyUp(keyCode: Int, e: KeyEvent) = false
     override fun onLongPress(event: MotionEvent) = false
-    override fun readControlKey() = ctrlDown
-    override fun readAltKey() = altDown
+    override fun readControlKey() = modifiers.ctrl
+    override fun readAltKey() = modifiers.alt
     override fun readShiftKey() = false
     override fun readFnKey() = false
-    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession) = false
+    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean { modifiers.onCodePoint(); return false }
     override fun onEmulatorSet() {
         publishMonitorSessions()
         terminalView?.onScreenUpdated()

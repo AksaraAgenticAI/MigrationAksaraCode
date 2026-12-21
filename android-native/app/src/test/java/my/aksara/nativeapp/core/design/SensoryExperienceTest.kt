@@ -65,12 +65,31 @@ class SensoryExperienceTest {
 
     @Test fun liveWallpapersFallBackToPackagedArtwork() {
         assertEquals("the_quiet_between_tides", liveWallpaperBase("live:the_quiet_between_tides"))
-        assertEquals("moonlight_farewell", liveWallpaperBase("live:midnight_rain"))
         assertEquals("veil_of_clouds", liveWallpaperBase("veil_of_clouds"))
         val missing = File("/nonexistent/aksara")
         assertTrue(wallpaperSupported("veil_of_clouds", missing, missing))
         assertFalse("an imported video that no longer exists is never selected", wallpaperSupported("video", missing, missing))
         assertFalse(wallpaperSupported("custom", missing, missing))
+    }
+
+    @Test fun onlyTheQuietBetweenTidesRemainsLive() {
+        assertEquals(listOf("live:the_quiet_between_tides"), liveWallpaperIds)
+    }
+
+    @Test fun retiredLiveWallpaperPreferencesBecomeTheirStaticArtwork() {
+        assertEquals("veil_of_clouds", migratedWallpaperId("live:veil_of_clouds"))
+        assertEquals("behind_the_rose_wall", migratedWallpaperId("live:behind_the_rose_wall"))
+        assertEquals("moonlight_farewell", migratedWallpaperId("live:midnight_rain"))
+        for (procedural in listOf("live:deep_into_space", "live:after_the_sunset", "live:the_last_train_home"))
+            assertEquals(procedural, "the_quiet_between_tides", migratedWallpaperId(procedural))
+        // Retained selections, static artwork and imports are untouched; a missing preference stays missing.
+        for (kept in listOf("live:the_quiet_between_tides", "veil_of_clouds", "behind_the_rose_wall", "custom", "video"))
+            assertEquals(kept, migratedWallpaperId(kept))
+        assertNull(migratedWallpaperId(null))
+        val missing = File("/nonexistent/aksara")
+        for (retired in listOf("live:veil_of_clouds", "live:behind_the_rose_wall", "live:midnight_rain", "live:deep_into_space"))
+            assertTrue(retired, wallpaperSupported(migratedWallpaperId(retired)!!, missing, missing))
+        assertFalse("a retired id is never offered as is", wallpaperSupported("live:midnight_rain", missing, missing))
     }
 
     @Test fun soundAndHapticsDefaultOn() {

@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -70,9 +69,10 @@ object AksaraGlassTokens {
     // One modal material for sheets, settings, approvals and registered dialogs.
     val modalBlur = 8.dp
     val modalWallpaperFocusBlur = 20.dp
-    // Restore pre-175 wallpaper material; flat Light/Dark keep their current tokens.
-    // Preserve the approved shader material even on the lightweight Haze path.
-    val wallpaperOpticalTint get() = Color(0x350A1722)
+    // Owner-approved post-build #754: the wallpaper optical tint is 8% (was about 21%), so glass reads as clear
+    // glass over bright wallpapers. Flat Light/Dark keep their own tokens. White ink stays readable through the
+    // adaptive text contrast policy, never through an extra dark layer.
+    val wallpaperOpticalTint get() = Color(0x140A1722)
     val wallpaperOpticalBlur = 1.dp
     const val modalFlatOpacity = .97f
     val capsuleRadius = 999.dp
@@ -221,6 +221,8 @@ val DialogGradient: Brush get() = when {
 /** Optical material roles: content is not a second floating lens. */
 enum class LiquidGlassRole { Auto, Floating, Content, Modal, Row, Bubble }
 private val LocalGlassDepth = staticCompositionLocalOf { 0 }
+/** The scene sampled by the nearest enclosing optical (Floating/Modal) glass, if any. */
+private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 
 /** V3 replaces the nested frosted surface across the shared UI, including literary routes.
  * The Haze source remains the real scene, never a previous lens's tint. */
@@ -229,9 +231,17 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
     physics:Boolean=true, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
-    val material = if(role == LiquidGlassRole.Auto) {
+    val haze = LocalBackdrop.current
+    val requested = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
     } else role
+    // One piece of glass per scene: an optical surface inside another that samples the same scene would refract,
+    // tint and edge the wallpaper a second time (double rim, stacked tint, darker inner shape). It becomes a Row of
+    // the enclosing glass. A surface over a different scene (a preview with its own wallpaper, a dialog window)
+    // remains its own lens.
+    val nestedOptical = (requested == LiquidGlassRole.Floating || requested == LiquidGlassRole.Modal) &&
+        LocalOpticalBackdrop.current === haze
+    val material = if(nestedOptical) LiquidGlassRole.Row else requested
     // Only Floating has an IME-dependent visible blur/elevation branch. Bubble
     // and Modal resolve fixed blur before that branch; Row/Content never sample.
     // Avoid subscribing every message bubble to keyboard visibility changes.
@@ -241,7 +251,6 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
     // IME and optional resource budgets must not switch the shared optical material.
     val useShader = optical && AksaraThemeState.isDefault && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
-    val haze = LocalBackdrop.current
     // Cache the compiled lens across layout and focus changes.
     val lens = if(optical && android.os.Build.VERSION.SDK_INT >= 33) remember { lazy { FluidityLens() } } else null
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
@@ -293,8 +302,9 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val edge = if(selected != null) Modifier.border(.75.dp, selected.copy(alpha=.62f),shape)
         else if(material == LiquidGlassRole.Bubble && bubbleTint != null) Modifier
         else Modifier
-    val elevation = if(material==LiquidGlassRole.Floating && depth==0 && !ime && AksaraThemeState.isDefault) 5.dp else 0.dp
-    Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge).then(touchInput)) {
+    // No elevation shadow: Android casts it under the whole outline, so through translucent glass it shows as
+    // smoke inside the surface and as dark corners at the rim. The glass is defined by refraction and light.
+    Box(modifier.clip(shape).then(edge).then(touchInput)) {
         if(samplesBackdrop) {
             // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
             val opticalShape=shape
@@ -324,7 +334,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         val opticalStyle=if(!protected&&(inheritedWeight==null||inheritedWeight==400)) inheritedStyle.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400))) else inheritedStyle
         val inheritedInk=androidx.compose.material3.LocalContentColor.current
         val contentInk=if(protected||!LocalAksaraColorCustomization.current)inheritedInk else uiTextColor(if(inheritedInk==Color.Unspecified)AksaraUnifiedGlass.primary else inheritedInk)
-        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalAksaraSurfaceColor provides textSurface,
+        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalOpticalBackdrop provides (if(optical) haze else LocalOpticalBackdrop.current),LocalAksaraSurfaceColor provides textSurface,
             androidx.compose.material3.LocalTextStyle provides opticalStyle,androidx.compose.material3.LocalContentColor provides contentInk) { content() }
     }
 }

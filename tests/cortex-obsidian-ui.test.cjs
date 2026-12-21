@@ -126,8 +126,11 @@ test('Cortex extra keys emit virtual keyboard events and expose a direct IME con
  assert.match(s,/fun showTerminalKeyboard\(\)/);
  assert.match(s,/manager\.showSoftInput\(view,0\)/);
  assert.match(s,/if\(label=="Keyboard"\)\{showTerminalKeyboard\(\);return\}/);
- assert.match(s,/KeyCharacterMap\.VIRTUAL_KEYBOARD/);
- assert.match(s,/KeyEvent\.FLAG_SOFT_KEYBOARD,InputDevice\.SOURCE_KEYBOARD/);
+ // Post-build #754: key dispatch lives in the shared TerminalExtraKeys, latched modifiers consumed once.
+ const keys=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/TerminalModifierLatch.kt","utf8");
+ assert.match(keys,/KeyCharacterMap\.VIRTUAL_KEYBOARD/);
+ assert.match(keys,/KeyEvent\.FLAG_SOFT_KEYBOARD,\s*InputDevice\.SOURCE_KEYBOARD/);
+ assert.match(s,/TerminalExtraKeys\.dispatch\(view,code,modifiers\.takeMeta\(\)\)/);
  assert.match(s,/override fun onSingleTapUp\(e: MotionEvent\) \{\s*showTerminalKeyboard\(\)/);
  assert.match(s,/listOf\(listOf\("Esc","Tab","Ctrl","Alt","Home","↑","End"\),listOf\("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard"\)\)/);
 });
@@ -292,17 +295,17 @@ test('Hub rows use local Humanistic artwork, neutral material and Customize text
  assert.doesNotMatch(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(s,/SessionChip|Role\.Tab/);
 });
-test('Clean Workspace terminal: real Medium face at 11sp, white ink, wallpaper-only shadow, ANSI backgrounds preserved',()=>{
+test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), white ink, wallpaper-only shadow, ANSI backgrounds preserved',()=>{
  const dir="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
  const style=fs.readFileSync(dir+"CortexTerminalStyle.kt","utf8");
- const font=fs.readFileSync("android-native/app/src/main/res/font/jetbrains_mono_medium.ttf");
- // The bundled face is the real JetBrains Mono NL Medium (OS/2 usWeightClass 500), not a synthetic weight.
+ const font=fs.readFileSync("android-native/app/src/main/res/font/jetbrains_mono_semibold.ttf");
+ // The bundled face is the real JetBrains Mono NL SemiBold (OS/2 usWeightClass 600), not a synthetic weight.
  const tables=font.readUInt16BE(4); let os2=-1;
  for(let i=0;i<tables;i++){const r=12+i*16; if(font.toString("latin1",r,r+4)==="OS/2")os2=font.readUInt32BE(r+8)}
- assert.ok(os2>0); assert.equal(font.readUInt16BE(os2+4),500);
- assert.ok(font.includes(Buffer.from("JetBrains Mono NL Medium","latin1"))||font.includes(Buffer.from("JetBrains Mono NL Medium","utf16le").swap16()));
- assert.match(style,/const val TEXT_SP = 11f/);
- assert.match(style,/R\.font\.jetbrains_mono_medium/);
+ assert.ok(os2>0); assert.equal(font.readUInt16BE(os2+4),600);
+ assert.ok(font.includes(Buffer.from("JetBrains Mono NL SemiBold","latin1"))||font.includes(Buffer.from("JetBrains Mono NL SemiBold","utf16le").swap16()));
+ assert.match(style,/const val TEXT_SP = 12f/);
+ assert.match(style,/R\.font\.jetbrains_mono_semibold/);
  assert.doesNotMatch(style,/setFakeBoldText|Typeface\.BOLD|Typeface\.create/);
  assert.match(style,/setBackgroundColor\(android\.graphics\.Color\.TRANSPARENT\)/);
  assert.match(style,/if \(theme == "light" \|\| theme == "dark"\) paint\.clearShadowLayer\(\)/);
