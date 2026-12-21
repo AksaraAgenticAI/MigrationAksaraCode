@@ -8,6 +8,21 @@ base="$out/bootstrap-arm64.tar.zst"
 test -s "$base"
 delivery="$(realpath -m "${1:-build/workstation}")"
 mkdir -p "$delivery"
+# Resolve every build-time Ubuntu package against a fixed signed archive. The
+# snapshot must contain the exact package state of the upstream bootstrap and
+# development overlay: apt never downgrades, so a snapshot older than the
+# bootstrap leaves sibling packages uninstallable. 20261219T190000Z is the first
+# hourly snapshot after the Cortex v1.30.11 bootstrap upgrade (2026-12-19 18:24 UTC).
+apt_snapshot=20261219T190000Z
+# The reviewed Ubuntu tar security source rebuilt below; it must equal the bootstrap's tar.
+reviewed_tar=1.35+dfsg-4ubuntu0.5
+overlay="$out/devpkgs-arm64.tar"
+if [ ! -s "$overlay" ]; then overlay="$out/devpkgs-arm64.tar.gz"; fi
+test -s "$overlay"
+# Early compatibility gate: verify the snapshot signatures with the bootstrap's own
+# archive keyring and report every bootstrap/snapshot version conflict before any
+# chroot, compiler or download work. Never fall back to a live mirror.
+python3 scripts/check-bootstrap-snapshot.py "$base" "$apt_snapshot" --overlay "$overlay" --report "$delivery/snapshot-compatibility.txt"
 # Editable wheels, uv path keys and compiler debug information can record
 # the absolute build path. Each hosted runner has its own filesystem; use a
 # fixed, exclusively created private path for independent CI builds. Never
@@ -49,9 +64,8 @@ printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/nul
 sudo chmod 755 "$root/usr/sbin/policy-rc.d"
 apt_env=()
 inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "${apt_env[@]}" "$@"; }
-# Resolve every build-time Ubuntu package against a fixed signed archive. The
-# shipped Cortex sources remain unchanged for normal runtime package management.
-apt_snapshot=20261207T000000Z
+# The fixed snapshot ($apt_snapshot, checked above) resolves every build-time
+# package. The shipped Cortex sources remain unchanged for runtime package management.
 sudo tee "$root/tmp/aksara-snapshot.sources" >/dev/null <<EOF
 Types: deb deb-src
 URIs: https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/
@@ -78,9 +92,6 @@ libc_before="$(inside dpkg-query -W -f='${Version}' libc6)"
 inside apt-mark hold libc6 libc-bin
 # Use the exact upstream development overlay, including real headers, static libraries
 # and the reviewed dpkg metadata, before asking apt to resolve compiler dependencies.
-overlay="$out/devpkgs-arm64.tar"
-if [ ! -s "$overlay" ]; then overlay="$out/devpkgs-arm64.tar.gz"; fi
-test -s "$overlay"
 sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
 inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-proto
 inside apt-get update
@@ -100,7 +111,7 @@ fi
 # Ubuntu build-dep can select uutils in place of GNU coreutils. That solver
 # decision must never modify the runtime root. Transfer only the rebuilt deb.
 tar_version="$(inside dpkg-query -W -f='${Version}' tar)"
-test "$tar_version" = 1.35+dfsg-4ubuntu0.4
+test "$tar_version" = "$reviewed_tar"
 gnu_before="$(inside dpkg-query -W -f='${Version}' coreutils-from-gnu)"
 test -n "$gnu_before"
 inside /usr/bin/ls --version | grep -F 'GNU coreutils'

@@ -44,6 +44,7 @@ jobs:
           sh -n android-native/app/src/cortex/assets/cortex-foundation/gh
           node --test tests/cortex-full-workstation.test.cjs
           python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
+          python3 -m unittest android-native/ci/test_bootstrap_snapshot_check.py
       - name: Fingerprint workstation build recipe and eligible legacy cache
         id: workstation-recipe
         run: |
