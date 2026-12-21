@@ -340,6 +340,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
         projectTerminals.clear()
         hiddenProjectTerminals.clear()
+        // A running installation is cancelled; it stays busy until its worker has actually stopped, so nothing
+        // can start a second installation over it in the meantime. Its own cleanup clears the flag.
+        val installing = status == "Installing" && runtimeJob?.isActive == true
         runtimeJob?.cancel()
         agentLaunchJob?.cancel()
         agentRefreshJob?.cancel()
@@ -347,7 +350,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         refreshPending=false
         agentLaunchJob=null
         runtimeJob = null
-        busy = false
+        busy = installing
         val closing = sessions.values.toList()
         sessions.clear()
         closing.forEach { it.finishIfRunning() }
@@ -568,6 +571,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     val developerReady = withContext(Dispatchers.IO) { CortexPreviewRuntime.verifyShell(getApplication()) }
                     startSession(developerReady)
                 } else {
+                    // An installation interrupted earlier (cancelled, or the app was stopped) is shown as such, never as ready.
+                    val phase = withContext(Dispatchers.IO) { CortexPreviewRuntime.installPhase(getApplication()) }
+                    installIssue = if (phase == CortexInstallTransaction.Phase.NONE) "" else interruptedInstallNotice(phase, cancelled = false)
                     status = "Setup"
                     installedAgents.putAll(CortexSlot.entries.filter { it != CortexSlot.MAIN }.associateWith { "Not Installed" })
                     detail = "Cortex Initialization · Awaiting Consent"
@@ -623,9 +629,22 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 val developerReady = runInterruptible(Dispatchers.IO) {
                     CortexPreviewRuntime.install(app) { update -> tracker.update(update); viewModelScope.launch { if (status == "Installing") publish() } }
                 }
-                val doctor = withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.quickDoctor(app) }.getOrElse { CortexDoctorReport(-1, emptyList()) } }
+                // Interruptible: Cancel stops the Doctor child process instead of waiting for its timeout.
+                val doctor = runInterruptible(Dispatchers.IO) {
+                    try { CortexPreviewRuntime.quickDoctor(app) }
+                    catch (e: InterruptedException) { throw e }
+                    catch (e: Exception) { CortexDoctorReport(-1, emptyList()) }
+                }
+                // The installation is recorded complete only after a Doctor check that ran to its end. Otherwise it
+                // stays incomplete: no session starts, and Retry resumes from configuration without extracting again.
+                check(doctor.completed) { "Doctor verification did not complete (exit ${doctor.exit}). Retry continues from configuration; Ubuntu is not extracted again." }
                 tracker.update(CortexInstallUpdate(CortexInstallStage.PREPARE)); publish()
-                startSession(developerReady)
+                // Completion and the first session are one step, so a late Cancel cannot leave a recorded-complete
+                // installation behind an error message.
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.IO) { CortexPreviewRuntime.completeInstall(app) }
+                    startSession(developerReady)
+                }
                 tracker.finish()
                 // A new installation that fails functional verification is usable for repair but never reported healthy.
                 if (!doctor.healthy) {
@@ -636,9 +655,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 }
             } catch (e: CancellationException) {
                 tracker.fail()
-                // A cancelled install keeps its marker: it is never treated as installed, and Retry continues it.
+                // A cancelled install stays recorded as incomplete: it is never treated as installed, and Retry continues it.
+                val phase = withContext(NonCancellable + Dispatchers.IO) { runCatching { CortexPreviewRuntime.installPhase(app) }.getOrNull() }
                 status = "Error"
-                installIssue = "Installation cancelled. Retry continues it; the incomplete Ubuntu is not used."
+                installIssue = interruptedInstallNotice(phase, cancelled = true)
                 detail = installIssue
                 throw e
             }
@@ -648,9 +668,20 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 install = tracker.view()
                 busy = false
                 bus.publish("cortex.ubuntu.progress","idle")
+                // The foreground lease was taken for the installation; without a session it is released, not left behind.
+                if (sessions.values.none { it.isRunning } && nativeAgents.activeSlots().isEmpty()) AksaraRuntimeService.releaseIfIdle()
                 val summary = tracker.summary()
                 withContext(NonCancellable + Dispatchers.IO) { CortexDiagnosticJournal(File(app.filesDir,"cortex-diagnostics"),"installer").append(summary) }
             }
+        }
+    }
+
+    private fun interruptedInstallNotice(phase: CortexInstallTransaction.Phase?, cancelled: Boolean): String {
+        val what = if (cancelled) "Installation cancelled." else "The previous installation did not finish."
+        return when (phase) {
+            CortexInstallTransaction.Phase.FINALIZE -> "$what Ubuntu was extracted but not yet configured and verified; it is not used. Installing continues from configuration without extracting again."
+            CortexInstallTransaction.Phase.EXTRACT -> "$what Extraction did not finish; the incomplete Ubuntu is not used. Installing extracts it again."
+            else -> "$what The incomplete Ubuntu is not used. Installing continues it."
         }
     }
 
@@ -1861,6 +1892,7 @@ private fun CortexInitialization(status:String,install:CortexInstallTracker.View
         Text("Cortex",color=uiTextColor(pale),fontFamily=FluidityTypography.heading,fontSize=18.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
         Text("Ubuntu 26.04 ARM64 · Native ELF Loader",color=uiTextColor(muted),fontSize=12.sp)
         if(install==null) {
+            if(issue.isNotBlank())Text(issue,color=uiTextColor(muted),fontSize=12.sp)
             if(notice.isNotBlank())Text(notice,color=uiTextColor(muted),fontSize=12.sp)
             CortexModalAction(uiLabel("Install Ubuntu","Pasang Ubuntu"),"download",onAgree)
             return@Column

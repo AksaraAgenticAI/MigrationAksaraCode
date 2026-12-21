@@ -129,13 +129,19 @@ internal object CortexPreviewRuntime {
 
     private fun installationMarker(context: Context) = File(context.noBackupFilesDir, "cortex-install-pending")
 
+    private fun transaction(context: Context) =
+        CortexInstallTransaction(installationMarker(context), File(context.noBackupFilesDir, "cortex-install-incomplete"))
+
+    /** The current installation phase: NONE (complete or never started), EXTRACT or FINALIZE (extraction done). */
+    fun installPhase(context: Context): CortexInstallTransaction.Phase = transaction(context).phase
+
     fun available(context: Context) = android.os.Process.is64Bit() &&
         android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a") &&
         runner(context).isFile && (if (isBasic(context)) runCatching { downloadSpec(context); true }.getOrDefault(false)
         else BootstrapManager.findBootstrapAsset(context) == "bootstrap-arm64.tar.zst")
 
-    fun installed(context: Context) = available(context) && BootstrapManager.isBootstrapInstalled(context) &&
-        (!installationMarker(context).exists() || hasWorkstation(context))
+    fun installed(context: Context) = available(context) &&
+        transaction(context).installed(BootstrapManager.isBootstrapInstalled(context), hasWorkstation(context))
 
     /** Free space required before extraction starts; the bundled archive size is read, never assumed. */
     private fun storagePreflight(context: Context, manifest: org.json.JSONObject?, basic: Boolean) {
@@ -150,29 +156,31 @@ internal object CortexPreviewRuntime {
     }
 
     /**
-     * Install, or resume, the Ubuntu rootfs and report each stage as it is reached. Extraction is skipped when a
-     * complete rootfs already exists, so a retry after a later-stage failure resumes from configuration. Returns
-     * whether the developer overlay is complete; a stage failure throws and leaves the install marker in place.
+     * Install, or resume, the Ubuntu rootfs and report each stage as it is reached. The installation stays recorded
+     * as incomplete until [completeInstall] runs after the Doctor check, so cancelling or killing it at any stage
+     * never leaves it reported as installed. Extraction is skipped once it has finished, so a retry after a later
+     * stage resumes from configuration. Returns whether the developer overlay is complete.
      */
     fun install(context: Context, report: (CortexInstallUpdate) -> Unit) = synchronized(installLock) {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
         val basic = isBasic(context)
-        if (!installed(context)) {
+        val transaction = transaction(context)
+        transaction.clearLegacyMarker(BootstrapManager.isBootstrapInstalled(context), hasWorkstation(context))
+        if (!installed(context) && transaction.needsExtraction(BootstrapManager.isBootstrapInstalled(context))) {
             val manifest = runCatching { workstationManifest(context) }.getOrNull()
-            val marker = installationMarker(context)
             val root = Environment.getCortexRoot(context)
             // Never extract over an existing user environment that was not created by this
             // install transaction. A failed fresh install may be retried explicitly.
-            check(!Files.isSymbolicLink(root.toPath()) && !Files.isSymbolicLink(marker.toPath()))
-            if (!marker.exists()) {
+            check(!Files.isSymbolicLink(root.toPath()))
+            if (!transaction.extractionStarted) {
                 val entries = root.listFiles().orEmpty()
                 check(entries.all { it.name in setOf("home", "tmp") && it.isDirectory &&
                     !Files.isSymbolicLink(it.toPath()) && it.listFiles()?.isEmpty() == true }) {
                     "Ubuntu sedia ada tidak lengkap. Backup diperlukan sebelum pemasangan semula."
                 }
-                storagePreflight(context, manifest, basic)
-                check(marker.createNewFile()) { "Tidak dapat merekod pemasangan." }
-            } else storagePreflight(context, manifest, basic)
+            }
+            storagePreflight(context, manifest, basic)
+            transaction.begin()
             val ok = if (basic) {
                 val spec = downloadSpec(context)
                 report(CortexInstallUpdate(CortexInstallStage.DOWNLOAD, 0f))
@@ -189,16 +197,22 @@ internal object CortexPreviewRuntime {
                 report(CortexInstallUpdate(CortexInstallStage.EXTRACT, 0f))
                 BootstrapManager.installBootstrapFromAssets(context) { report(CortexInstallUpdate(CortexInstallStage.EXTRACT, it.coerceIn(0, 100) / 100f)) }
             }
-            check(ok) { "Bootstrap Ubuntu gagal. Cuba semula." }
+            // An extraction that was cancelled is never recorded as finished, even if upstream returned normally:
+            // its completeness cannot be proven, so the marker stays and a retry extracts again.
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Installation cancelled during extraction.")
+            check(ok && BootstrapManager.isBootstrapInstalled(context)) { "Bootstrap Ubuntu gagal. Cuba semula." }
             if (manifest != null) check(hasWorkstation(context)) { "Full Workstation payload tidak lengkap." }
-            check(marker.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." }
-        }
-        if (BootstrapManager.isBootstrapInstalled(context) && hasWorkstation(context)) installationMarker(context).delete()
+            transaction.extracted()
+        } else if (!installed(context)) transaction.resume()
         report(CortexInstallUpdate(CortexInstallStage.CONFIGURE))
         BootstrapManager.initializeFileSystem(context)
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("Installation cancelled during configuration.")
         report(CortexInstallUpdate(CortexInstallStage.VERIFY))
         verifyShell(context)
     }
+
+    /** Record the installation as complete. Called only after a Doctor check that ran to its end. */
+    fun completeInstall(context: Context) = synchronized(installLock) { transaction(context).complete() }
 
     /**
      * Doctor 3.0 quick functional verification, run once after installation (never at app startup). Bounded,
@@ -226,7 +240,7 @@ internal object CortexPreviewRuntime {
 
     /** Remove the installer's leftover download and temporary files; the installed rootfs is untouched. */
     fun cleanInstallerCache(context: Context): Long {
-        if (installationMarker(context).exists()) return 0L
+        if (transaction(context).phase == CortexInstallTransaction.Phase.EXTRACT) return 0L
         val targets = listOf(File(context.noBackupFilesDir, "cortex-download")) +
             context.cacheDir.listFiles { f -> f.name.startsWith("cortex-probe-") || f.name.startsWith("cortex-doctor-") }.orEmpty()
         var freed = 0L
@@ -245,7 +259,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context)
         check(!Files.isSymbolicLink(root.toPath())) { "Cortex root is a link; refusing to remove it." }
         check(CortexInstallMaintenance.deleteTree(root)) { "Sebahagian fail Ubuntu tidak dapat dipadam. Cuba semula." }
-        installationMarker(context).delete()
+        transaction(context).clear()
         cleanInstallerCache(context)
         workstationWarning = null
     }
@@ -439,12 +453,18 @@ internal object CortexPreviewRuntime {
             check(dir.canonicalFile.parentFile == home) { "Direktori HOME tidak sah: ~/$name." }
         }
     }
+    /** A cancelled installation must stop, not be recorded as a degraded component. */
+    private fun rethrowInterrupt(error: Throwable) {
+        if (error is InterruptedException || error is java.io.InterruptedIOException || Thread.currentThread().isInterrupted)
+            throw (error as? InterruptedException ?: InterruptedException("Installation cancelled.").apply { initCause(error) })
+    }
+
     /** A bounded actual native process, never a static Ready flag. */
     @Synchronized
     fun verifyShell(context: Context): Boolean {
         // Repair both fresh and existing Ubuntu installations before the shell opens.
         val developerReady = runCatching { ensureDeveloperOverlay(context) }
-            .onFailure { android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
+            .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
             .getOrDefault(false)
         // Restore upstream runtime links after APT has populated the compiler and linker.
         val root = Environment.getCortexRoot(context)
@@ -482,6 +502,7 @@ internal object CortexPreviewRuntime {
             // The core native shell has already passed. Optional workstation failures
             // must remain visible but never lock the user out of the repair terminal.
             runCatching { verifyWorkstationIfNeeded(context) }.onFailure {
+                rethrowInterrupt(it)
                 workstationWarning = (it.message ?: "Full Workstation verification gagal").takeLast(650)
                 android.util.Log.e("AksaraCortex", "Workstation degraded; native shell remains usable", it)
             }

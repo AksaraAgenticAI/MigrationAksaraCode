@@ -142,3 +142,105 @@ class CortexInstallMaintenanceTest {
         assertEquals(5_000L + reserve, CortexInstallMaintenance.requiredBytes(1_000, true))
     }
 }
+
+/**
+ * The install transaction across every stage: a cancellation or process death at any point is never reported as
+ * installed, and a retry extracts only while extraction itself has not finished.
+ */
+class CortexInstallTransactionTest {
+    private val dir = Files.createTempDirectory("cortex-tx").toFile().also { it.deleteOnExit() }
+    private val pending = File(dir, "cortex-install-pending")
+    private val incomplete = File(dir, "cortex-install-incomplete")
+    private fun tx() = CortexInstallTransaction(pending, incomplete)
+
+    @Test fun cancelledDuringExtractionIsNotInstalledAndExtractsAgain() {
+        tx().begin()
+        // Simulated restart: a fresh object reads only the markers.
+        val after = tx()
+        assertEquals(CortexInstallTransaction.Phase.EXTRACT, after.phase)
+        // A partial rootfs can already contain the bootstrap files and the workstation revision (sorted archive order).
+        assertFalse(after.installed(bootstrapInstalled = true, hasWorkstation = true))
+        assertTrue(after.needsExtraction(bootstrapInstalled = true))
+        assertTrue(after.extractionStarted)
+        // The legacy stale-marker repair never applies to this version's unfinished transaction.
+        after.clearLegacyMarker(bootstrapInstalled = true, hasWorkstation = true)
+        assertTrue(pending.exists())
+    }
+
+    @Test fun cancelledDuringConfigurationVerificationOrDoctorIsNotInstalledAndDoesNotExtractAgain() {
+        tx().apply { begin(); extracted() }
+        // Configuration, shell verification and Doctor all run after this point; a cancel anywhere leaves this state.
+        val after = tx()
+        assertEquals(CortexInstallTransaction.Phase.FINALIZE, after.phase)
+        assertFalse("extracted but unverified is never ready", after.installed(bootstrapInstalled = true, hasWorkstation = true))
+        assertFalse("retry resumes from configuration", after.needsExtraction(bootstrapInstalled = true))
+        after.resume()
+        assertEquals(CortexInstallTransaction.Phase.FINALIZE, tx().phase)
+    }
+
+    @Test fun onlyACompletedDoctorCheckFinishesTheInstallation() {
+        tx().apply { begin(); extracted(); complete() }
+        val after = tx()
+        assertEquals(CortexInstallTransaction.Phase.NONE, after.phase)
+        assertTrue(after.installed(bootstrapInstalled = true, hasWorkstation = true))
+        assertFalse(after.needsExtraction(bootstrapInstalled = true))
+    }
+
+    @Test fun completionBeforeExtractionFinishedIsRefused() {
+        tx().begin()
+        assertThrows(IllegalStateException::class.java) { tx().complete() }
+        assertTrue(incomplete.exists())
+    }
+
+    @Test fun aCrashBetweenTheTwoMarkersNeverLooksLikeAFinishedExtraction() {
+        // begin() writes the incomplete marker first; with an empty rootfs extraction is still required.
+        incomplete.createNewFile()
+        val after = tx()
+        assertFalse(after.installed(bootstrapInstalled = false, hasWorkstation = false))
+        assertTrue(after.needsExtraction(bootstrapInstalled = false))
+        assertFalse(after.extractionStarted)
+    }
+
+    @Test fun aDamagedRootfsAfterExtractionNeedsExtraction() {
+        tx().apply { begin(); extracted() }
+        assertTrue(tx().needsExtraction(bootstrapInstalled = false))
+        assertFalse(tx().installed(bootstrapInstalled = false, hasWorkstation = true))
+    }
+
+    @Test fun installationsFromOlderVersionsKeepTheirMeaning() {
+        // No markers: a complete installation from an older APK is never reinstalled.
+        assertTrue(tx().installed(bootstrapInstalled = true, hasWorkstation = false))
+        assertFalse(tx().needsExtraction(bootstrapInstalled = true))
+        // An older version's extraction marker without a workstation is still an unfinished extraction.
+        pending.createNewFile()
+        assertFalse(tx().installed(bootstrapInstalled = true, hasWorkstation = false))
+        assertTrue(tx().needsExtraction(bootstrapInstalled = true))
+        // An older version's stale marker on a complete workstation is cleared, as before.
+        assertTrue(tx().installed(bootstrapInstalled = true, hasWorkstation = true))
+        tx().clearLegacyMarker(bootstrapInstalled = true, hasWorkstation = true)
+        assertFalse(pending.exists())
+        assertEquals(CortexInstallTransaction.Phase.NONE, tx().phase)
+    }
+
+    @Test fun uninstallClearsTheTransaction() {
+        tx().begin()
+        tx().clear()
+        assertFalse(pending.exists() || incomplete.exists())
+    }
+
+    @Test fun aMarkerThatIsALinkIsRefused() {
+        val elsewhere = File(dir, "elsewhere").apply { writeText("x") }
+        Files.createSymbolicLink(incomplete.toPath(), elsewhere.toPath())
+        assertThrows(IllegalStateException::class.java) { tx() }
+    }
+
+    @Test fun doctorReportsThatDidNotRunToTheirEndDoNotCompleteTheInstallation() {
+        val line = "[PASS] bash (required)"
+        assertTrue(CortexDoctorReport.parse(line, 0).completed)
+        assertTrue("an unhealthy check still completed", CortexDoctorReport.parse("[FAIL] git (required): x", 1).completed)
+        assertFalse("timeout", CortexDoctorReport.parse(line, 124).completed)
+        assertFalse("killed", CortexDoctorReport.parse(line, 137).completed)
+        assertFalse("no report", CortexDoctorReport.parse("", 0).completed)
+        assertFalse("process could not start", CortexDoctorReport(-1, emptyList()).completed)
+    }
+}

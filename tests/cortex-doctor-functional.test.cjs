@@ -180,12 +180,12 @@ test('Installer 2.0 verifies with Doctor quick once after install, never at star
   assert.match(runtime,/exec bash \/usr\/local\/bin\/aksara-doctor-functional quick/);
   // An unhealthy or unverifiable report is never presented as healthy.
   assert.match(install,/if \(!doctor\.healthy\)/);
-  assert.match(install,/getOrElse \{ CortexDoctorReport\(-1, emptyList\(\)\) \}/);
+  assert.match(install,/catch \(e: Exception\) \{ CortexDoctorReport\(-1, emptyList\(\)\) \}/);
   // Island: the current measurable stage's percent, otherwise no number.
   assert.match(install,/view\.current in setOf\(CortexInstallStage\.DOWNLOAD, CortexInstallStage\.EXTRACT\)/);
   assert.match(install,/\?: "idle"/);
   // Storage preflight for both distributions, before the install marker is created.
-  assert.ok(runtime.indexOf('storagePreflight(context, manifest, basic)')<runtime.indexOf('check(marker.createNewFile())'));
+  assert.ok(runtime.indexOf('storagePreflight(context, manifest, basic)')<runtime.indexOf('transaction.begin()'));
   assert.match(runtime,/context\.assets\.openFd\("bootstrap-arm64\.tar\.zst"\)/);
   // Uninstall never follows links and requires the separate confirmation dialog.
   assert.match(runtime,/CortexInstallMaintenance\.deleteTree\(root\)/);
@@ -196,4 +196,33 @@ test('Installer 2.0 verifies with Doctor quick once after install, never at star
   assert.match(install,/AksaraRuntimeService\.start\(app\)/);
   assert.match(screen,/fun cancelInstall\(\) \{ if \(status == "Installing"\) runtimeJob\?\.cancel\(\) \}/);
   assert.match(install,/catch \(e: CancellationException\) \{\s+tracker\.fail\(\)[\s\S]*?status = "Error"[\s\S]*?throw e/);
+});
+
+test('Installer cancellation at any stage never reports readiness and never repeats a finished extraction',()=>{
+  const linux=path.join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/');
+  const screen=fs.readFileSync(linux+'CortexPreviewScreen.kt','utf8');
+  const runtime=fs.readFileSync(linux+'CortexPreviewRuntime.kt','utf8');
+  const service=fs.readFileSync(path.join(__dirname,'../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraRuntimeService.kt'),'utf8');
+  const install=screen.slice(screen.indexOf('private fun startInstall()'),screen.indexOf('fun retryInstall()'));
+  const body=runtime.slice(runtime.indexOf('fun install(context: Context, report'),runtime.indexOf('fun completeInstall('));
+  // Installed is decided by the transaction; extraction completion is recorded only after validation and never
+  // when cancelled, and configuration/verification run while the installation is still recorded incomplete.
+  assert.match(runtime,/transaction\(context\)\.installed\(BootstrapManager\.isBootstrapInstalled\(context\), hasWorkstation\(context\)\)/);
+  assert.ok(body.indexOf('isInterrupted')<body.indexOf('transaction.extracted()'));
+  assert.ok(body.indexOf('transaction.extracted()')<body.indexOf('initializeFileSystem'));
+  assert.doesNotMatch(body,/complete\(\)|marker\.delete\(\)/);
+  // Interrupts reach the installer instead of being recorded as a degraded component.
+  assert.equal((runtime.match(/rethrowInterrupt\(it\)/g)||[]).length,2);
+  // Doctor is interruptible; completion happens only after a Doctor check that ran to its end, together with the session.
+  assert.match(install,/runInterruptible\(Dispatchers\.IO\) \{\s+try \{ CortexPreviewRuntime\.quickDoctor\(app\) \}/);
+  assert.ok(install.indexOf('check(doctor.completed)')<install.indexOf('completeInstall(app)'));
+  assert.match(install,/withContext\(NonCancellable\) \{\s+withContext\(Dispatchers\.IO\) \{ CortexPreviewRuntime\.completeInstall\(app\) \}\s+startSession\(developerReady\)/);
+  // The lease is released when the installation ends without a session; Stop keeps the install busy until its worker stops.
+  assert.match(install,/finally \{[\s\S]*AksaraRuntimeService\.releaseIfIdle\(\)/);
+  assert.match(screen,/val installing = status == "Installing" && runtimeJob\?\.isActive == true[\s\S]*?busy = installing/);
+  assert.match(service,/internal fun releaseIfIdle\(\) \{\s+if \(terminalCount > 0\) return/);
+  assert.match(service,/if \(releaseRequested && terminalCount == 0\) releaseIfIdle\(\)/);
+  // An interrupted installation found at startup is explained, not shown as ready or silently reset.
+  const check=screen.slice(screen.indexOf('fun checkRuntime()'),screen.indexOf('fun submit(text: String)'));
+  assert.match(check,/interruptedInstallNotice\(phase, cancelled = false\)/);
 });

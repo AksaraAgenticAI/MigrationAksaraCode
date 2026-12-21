@@ -126,6 +126,8 @@ internal data class CortexDoctorReport(val exit: Int, val entries: List<Entry>) 
 
     val problems: List<Entry> get() = entries.filter { it.status == "FAIL" || it.status == "NOT INSTALLED" && it.required }
     val healthy: Boolean get() = exit == 0 && entries.isNotEmpty() && problems.isEmpty()
+    /** The check ran to its end (healthy or not); a timeout, kill or missing report is not a completed check. */
+    val completed: Boolean get() = exit in 0..1 && entries.isNotEmpty()
 
     companion object {
         private val line = Regex("""^\[(PASS|FAIL|DEGRADED|LIMITED|NOT INSTALLED)] (.+?) \((required|optional)\)(?:: (.*))?$""")
@@ -133,6 +135,59 @@ internal data class CortexDoctorReport(val exit: Int, val entries: List<Entry>) 
             line.matchEntire(text.trimEnd())?.destructured?.let { (status, label, need, detail) -> Entry(status, label, need == "required", detail) }
         }.toList())
     }
+}
+
+/**
+ * The on-disk installation transaction, recorded by two markers in app-private storage.
+ *
+ * [incomplete] exists from the moment an installation starts until configuration, shell verification and the Doctor
+ * check have all finished, so an installation cancelled or killed at any stage is never reported as installed.
+ * [pending] exists only while the rootfs is being extracted, so a retry after extraction finished resumes from
+ * configuration instead of extracting again. A [pending] marker without [incomplete] comes from an older version and
+ * keeps that version's meaning; installations that have neither marker are complete and are never reinstalled.
+ */
+internal class CortexInstallTransaction(private val pending: File, private val incomplete: File) {
+    enum class Phase { NONE, EXTRACT, FINALIZE }
+
+    init { check(!Files.isSymbolicLink(pending.toPath()) && !Files.isSymbolicLink(incomplete.toPath())) { "Installer marker is a link." } }
+
+    val phase: Phase get() = when { pending.exists() -> Phase.EXTRACT; incomplete.exists() -> Phase.FINALIZE; else -> Phase.NONE }
+
+    /** Installed means a complete rootfs and no unfinished transaction of this version. */
+    fun installed(bootstrapInstalled: Boolean, hasWorkstation: Boolean): Boolean =
+        bootstrapInstalled && !incomplete.exists() && (!pending.exists() || hasWorkstation)
+
+    /** Extraction is needed while it has not finished, or when no complete rootfs exists. */
+    fun needsExtraction(bootstrapInstalled: Boolean): Boolean = pending.exists() || !bootstrapInstalled
+
+    /** Whether extraction was already started by an earlier attempt (its partial output may be overwritten). */
+    val extractionStarted: Boolean get() = pending.exists()
+
+    /** Record a new attempt. [incomplete] is written first, so a crash in between can never look like a finished extraction. */
+    fun begin() {
+        check(incomplete.exists() || incomplete.createNewFile()) { "Tidak dapat merekod pemasangan." }
+        check(pending.exists() || pending.createNewFile()) { "Tidak dapat merekod pemasangan." }
+    }
+
+    /** Record an attempt that resumes after extraction (configuration, verification and Doctor still to run). */
+    fun resume() { check(incomplete.exists() || incomplete.createNewFile()) { "Tidak dapat merekod pemasangan." } }
+
+    /** Extraction finished and was validated. The installation stays incomplete. */
+    fun extracted() { check(!pending.exists() || pending.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." } }
+
+    /** Configuration, verification and the Doctor check finished. Only valid after extraction finished. */
+    fun complete() {
+        check(!pending.exists()) { "Extraction has not finished." }
+        check(!incomplete.exists() || incomplete.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." }
+    }
+
+    /** An older version's stale extraction marker on a complete workstation rootfs. Never applies to this version's transactions. */
+    fun clearLegacyMarker(bootstrapInstalled: Boolean, hasWorkstation: Boolean) {
+        if (!incomplete.exists() && bootstrapInstalled && hasWorkstation) pending.delete()
+    }
+
+    /** Uninstall: the rootfs is gone, so no transaction remains. */
+    fun clear() { pending.delete(); incomplete.delete() }
 }
 
 /** Installer maintenance on app-private storage. Symbolic links are removed as links, never followed. */
