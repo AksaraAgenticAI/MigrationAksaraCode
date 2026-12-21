@@ -261,7 +261,8 @@ test('dual distribution preserves one runtime and explicit consent',()=>{
 });
 
 test('workstation build-time APT uses one signed immutable snapshot, not runtime mirrors',()=>{
-  assert.match(build,/apt_snapshot=20261207T000000Z/);
+  assert.match(build,/apt_snapshot=20261219T190000Z/);
+  assert.equal((build.match(/^apt_snapshot=/gm)||[]).length,1);
   assert.match(build,/URIs: https:\/\/snapshot\.ubuntu\.com\/ubuntu\/\$apt_snapshot\//);
   assert.match(build,/Signed-By: \/usr\/share\/keyrings\/ubuntu-archive-keyring\.gpg/);
   assert.match(build,/Dir::Etc::sourceparts "-"/);
@@ -270,6 +271,22 @@ test('workstation build-time APT uses one signed immutable snapshot, not runtime
   assert.match(build,/apt-index-sha256\.txt/);
   assert.match(build,/sudo rm -f "\$root\/tmp\/aksara-snapshot\.sources" "\$root\/tmp\/aksara-snapshot\.conf"/);
   assert.doesNotMatch(build,/--allow-unauthenticated|trusted=yes/);
+});
+test('bootstrap and snapshot compatibility is checked before any expensive workstation preparation',()=>{
+  const gate=build.indexOf('python3 scripts/check-bootstrap-snapshot.py "$base" "$apt_snapshot" --overlay "$overlay" --report "$delivery/snapshot-compatibility.txt"');
+  assert.ok(gate>0);
+  assert.ok(gate<build.indexOf('sudo tar --zstd -xf "$base" -C "$root"'));
+  assert.ok(gate<build.indexOf('inside apt-get update'));
+  assert.ok(build.indexOf('apt_snapshot=')<gate);
+  const checker=read('android-native/scripts/check-bootstrap-snapshot.py');
+  assert.match(checker,/"gpgv", "--keyring", str\(keyring\)/);
+  assert.match(checker,/hashlib\.sha256\(data\)\.hexdigest\(\) != sums\[name\]/);
+  assert.match(checker,/HELD = \("libc6", "libc-bin"\)/);
+  assert.doesNotMatch(checker,/ports\.ubuntu\.com|archive\.ubuntu\.com/);
+  const reviewed=build.match(/^reviewed_tar=(\S+)$/m)[1];
+  assert.match(build,/test "\$tar_version" = "\$reviewed_tar"/);
+  const patcher=read('android-native/scripts/patch-cortex-tar-source.py');
+  assert.ok(patcher.includes(`if version != "${reviewed}":`));
 });
 test('separate tools have source or archive identity pins and explicit evidence',()=>{
   assert.match(build,/gh_commit=b54f7a3bde50df3c31fdd68b638a0c0378a0ad58/);
@@ -306,7 +323,7 @@ test('Final Cortex APK verifies the approved native inference payload before pub
 
 test('Cortex rebuilds the pinned security-patched tar source and requires ENOSYS workload evidence',()=>{
   assert.match(build,/Types: deb deb-src/);
-  assert.match(build,/1\.35\+dfsg-4ubuntu0\.4/);
+  assert.match(build,/^reviewed_tar=1\.35\+dfsg-4ubuntu0\.5$/m);
   assert.match(build,/ac_cv_func_openat2=no/);
   assert.match(build,/dpkg-buildpackage -b -us -uc/);
   assert.match(build,/CORTEX_TAR_COMPAT_OK/);

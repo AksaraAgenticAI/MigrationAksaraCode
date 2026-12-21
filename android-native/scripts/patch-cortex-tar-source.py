@@ -6,7 +6,7 @@ import sys
 
 root = pathlib.Path(sys.argv[1])
 version = sys.argv[2]
-if version != "1.35+dfsg-4ubuntu0.4":
+if version != "1.35+dfsg-4ubuntu0.5":
     raise SystemExit("Unreviewed Ubuntu tar source version: " + version)
 header = root / "gnu/fcntl.in.h"
 content = header.read_text()
