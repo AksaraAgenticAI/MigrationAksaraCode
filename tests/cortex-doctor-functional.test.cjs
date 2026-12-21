@@ -192,4 +192,8 @@ test('Installer 2.0 verifies with Doctor quick once after install, never at star
   assert.match(screen,/"Uninstall Ubuntu" -> \{/);
   assert.match(screen,/CortexModalAction\(uiLabel\("Uninstall Ubuntu","Nyahpasang Ubuntu"\),"trash"\)\{dialog="Uninstall Ubuntu"\}/);
   assert.doesNotMatch(screen,/AlertDialog\(/);
+  // Lifecycle: foreground lease for background installs; cancel leaves an incomplete, never-healthy install for Retry.
+  assert.match(install,/AksaraRuntimeService\.start\(app\)/);
+  assert.match(screen,/fun cancelInstall\(\) \{ if \(status == "Installing"\) runtimeJob\?\.cancel\(\) \}/);
+  assert.match(install,/catch \(e: CancellationException\) \{\s+tracker\.fail\(\)[\s\S]*?status = "Error"[\s\S]*?throw e/);
 });

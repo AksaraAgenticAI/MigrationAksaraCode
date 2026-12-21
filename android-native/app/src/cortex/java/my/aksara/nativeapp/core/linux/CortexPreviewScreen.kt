@@ -601,6 +601,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         busy = true
         status = "Installing"
         installIssue = ""
+        // Foreground lease: the installation continues while the app is in the background.
+        AksaraRuntimeService.start(app)
         val bus = my.aksara.nativeapp.feature.chat.NativeRuntimeBus
         bus.publish("cortex.ubuntu.progress","idle")
         bus.publish("cortex.agent.ubuntu","installing")
@@ -632,7 +634,14 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                         else "Doctor found issues: $problems. Run aksara-doctor --quick for details."
                     detail = "Ubuntu installed · not verified healthy. $installIssue"
                 }
-            } catch (e: CancellationException) { tracker.fail(); throw e }
+            } catch (e: CancellationException) {
+                tracker.fail()
+                // A cancelled install keeps its marker: it is never treated as installed, and Retry continues it.
+                status = "Error"
+                installIssue = "Installation cancelled. Retry continues it; the incomplete Ubuntu is not used."
+                detail = installIssue
+                throw e
+            }
             catch (e: Exception) { tracker.fail(); status = "Error"; installIssue = e.message.orEmpty().take(400); detail = e.message.orEmpty().take(750) }
             finally {
                 ticker.cancel()
@@ -644,6 +653,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             }
         }
     }
+
+    /** Stop a running installation at its next interruptible point. */
+    fun cancelInstall() { if (status == "Installing") runtimeJob?.cancel() }
 
     /** Retry after a failed installation; a complete rootfs is not extracted again. */
     fun retryInstall() { if (!busy && status == "Error" && install?.failed == true) { status = "Setup"; startInstall() } }
@@ -1025,7 +1037,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(vm.status in setOf("Setup","Installing")||vm.install?.failed==true) {
-                        CortexInitialization(vm.status,vm.install,vm.installIssue,Modifier.weight(1f),onAgree={vm.submit("agree")},onRetry={vm.retryInstall()})
+                        CortexInitialization(vm.status,vm.install,vm.installIssue,Modifier.weight(1f),onAgree={vm.submit("agree")},onRetry={vm.retryInstall()},onCancel={vm.cancelInstall()})
                     } else {
                         Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
                         Text(vm.detail,color=uiTextColor(pale),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
@@ -1841,7 +1853,7 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 }
 
 @Composable
-private fun CortexInitialization(status:String,install:CortexInstallTracker.View?,issue:String,modifier:Modifier=Modifier,onAgree:()->Unit,onRetry:()->Unit) {
+private fun CortexInitialization(status:String,install:CortexInstallTracker.View?,issue:String,modifier:Modifier=Modifier,onAgree:()->Unit,onRetry:()->Unit,onCancel:()->Unit) {
     val context=LocalContext.current
     val english=uiLabel("en","ms")=="en"
     val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
@@ -1882,6 +1894,7 @@ private fun CortexInitialization(status:String,install:CortexInstallTracker.View
                 cortexElapsedLabel(install.elapsedMs)+" "+uiLabel("elapsed","berlalu"),
                 install.etaMs?.let{"≈ "+cortexElapsedLabel(it)+" "+uiLabel("left in this stage (estimate)","lagi bagi peringkat ini (anggaran)")})
             Text(facts.joinToString(" · "),color=uiTextColor(muted),fontSize=11.sp)
+            if(status=="Installing")CortexModalAction(uiLabel("Cancel installation","Batalkan pemasangan"),"close",onCancel)
         }
         if(install.failed){
             if(issue.isNotBlank())Text(issue,color=AksaraSemanticColour.error,fontSize=12.sp)

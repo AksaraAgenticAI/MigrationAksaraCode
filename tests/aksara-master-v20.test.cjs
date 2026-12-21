@@ -23,7 +23,7 @@ test("Cortex installer preserves ordered bilingual copy, consent and compact lay
  assert.ok(c.includes('Text("Cortex",color=uiTextColor(pale)'));
  assert.ok(c.includes('Text("Ubuntu 26.04 ARM64 · Native ELF Loader",color=uiTextColor(muted)'));
  assert.ok(c.includes('CortexModalAction(uiLabel("Install Ubuntu","Pasang Ubuntu"),"download",onAgree)'));
- assert.equal((c.split("private fun cortexBytes(")[0].match(/CortexModalAction\(/g)||[]).length,2,"install and retry only");
+ assert.equal((c.split("private fun cortexBytes(")[0].match(/CortexModalAction\(/g)||[]).length,3,"install, cancel and retry only");
  assert.doesNotMatch(c,/Text\("• \$label"|Your Engineering Workspace|Agree & Install|Native ELF Execution/);
  assert.ok(screen.includes('onAgree={vm.submit("agree")}'));
  assert.ok(c.includes('val english=uiLabel("en","ms")=="en"'));
