@@ -38,6 +38,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import my.aksara.nativeapp.R
+import androidx.compose.animation.animateContentSize
+import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -78,7 +80,6 @@ import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
 import my.aksara.nativeapp.feature.chat.AksaraReportIssuePage
 import my.aksara.nativeapp.feature.chat.LocalAccountSettings
 import my.aksara.nativeapp.feature.chat.AksaraRuntimeJournal
-import my.aksara.nativeapp.feature.chat.AksaraSelfDiagnostic
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
 import my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy
 import androidx.compose.ui.platform.LocalFocusManager
@@ -590,9 +591,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if (session?.isRunning == true) {
             AksaraRuntimeService.start(getApplication<Application>())
             val current=session ?: return
-            if(selectedSlot!=CortexSlot.MAIN && text.isNotEmpty()) {
-                // Keep the paste event and Enter distinct for interactive agent TUIs.
-                current.emulator?.paste(text) ?: current.write(text)
+            if((selectedSlot!=CortexSlot.MAIN && text.isNotEmpty()) || text.contains('\n')) {
+                // Keep the paste event and Enter distinct for interactive agent TUIs. Several lines for the shell go
+                // the same way: a bracketed paste reaches Readline as one edit (no PS2 prompt per line) and Enter
+                // runs it exactly as typed; heredocs and indentation are untouched. Where the program has not
+                // enabled bracketed paste, the emulator sends the lines as typed input.
+                current.emulator?.paste(text.trimEnd('\n','\r')) ?: current.write(text)
                 current.write("\r")
             } else current.write(text + "\r")
         } else if (status=="Setup" && (text.trim().equals("setuju", true)||text.trim().equals("agree", true))) {
@@ -933,8 +937,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     fun closeDialog(){
         clipboardItems=emptyList()
         dialog=when {
-            dialog in setOf("Runtime Event Journal","Self-Diagnostic") ->
+            dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
                 if(dialogOrigin=="Cortex HUB") "Doctor" else "Settings:Doctor"
+            dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
             dialogOrigin=="Cortex HUB" && dialog in setOf("SSH","GitHub","Packages","Doctor","Storage") -> {
                 dialogOrigin=""
                 "Cortex HUB"
@@ -1235,6 +1240,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
                     }
                     }
+                    // Ubuntu's own lifecycle: reachable whenever an installation exists, also when it fails to start.
+                    if(slot==CortexSlot.MAIN && vm.status !in setOf("Setup","Installing","Checking") && !vm.busy)
+                        CortexModalAction(uiLabel("Uninstall Ubuntu","Nyahpasang Ubuntu"),"trash"){dialog="Uninstall Ubuntu"}
                 }
                 "Privacy" -> my.aksara.nativeapp.feature.chat.AksaraPrivacyDataControl(onErase=onEraseLocal,enabled=privacyEnabled)
                 "Report a Problem" -> AksaraReportIssuePage()
@@ -1312,29 +1320,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=uiTextColor(muted),fontSize=11.sp)
                     }
                 }
-                "Doctor" -> if(vm.status=="Setup")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
-                    CortexDoctorPanel(vm.status,command={command(it)},recheck={openRuntimeSetup()})
-                    // Doctor 3.0 functional verification runs in the Terminal so its output stays visible.
-                    CortexModalAction(uiLabel("Functional Check (Quick)","Semakan Fungsi (Pantas)"),"activity"){command("aksara-doctor --quick")}
-                    CortexModalAction(uiLabel("Functional Check (Full)","Semakan Fungsi (Penuh)"),"activity"){command("aksara-doctor --full")}
-                    CortexModalAction(uiLabel("Clean Installer Cache","Bersihkan Cache Pemasang"),"trash"){vm.cleanInstallerCache()}
-                    CortexModalAction(uiLabel("Uninstall Ubuntu","Nyahpasang Ubuntu"),"trash"){dialog="Uninstall Ubuntu"}
-                    if(vm.maintenanceNotice.isNotBlank())Text(vm.maintenanceNotice,color=uiTextColor(muted),fontSize=11.sp)
-                    CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
-                    CortexModalAction("Runtime Event Journal","journal"){dialog="Runtime Event Journal"}
-                }
-                // Explicit, separate confirmation; nothing is removed from the Doctor screen itself.
+                "Doctor" -> CortexDoctorPanel(vm.status,command={command(it)},recheck={openRuntimeSetup()},
+                    onInventory={dialog="Dependency Inventory"},onJournal={dialog="Runtime Event Journal"})
+                // Explicit, separate confirmation, opened from Ubuntu settings; nothing is removed from a list row itself.
                 "Uninstall Ubuntu" -> {
                     Text(uiLabel("This stops every Terminal and agent and permanently deletes Ubuntu, including its home directory and workspaces. Shared storage shortcuts are removed as links; the files they point to are not deleted.","Ini menghentikan semua Terminal dan agent serta memadam Ubuntu secara kekal, termasuk direktori home dan ruang kerjanya. Pintasan storan kongsi dipadam sebagai pautan; fail yang ditunjuk tidak dipadam."),color=uiTextColor(pale),fontSize=12.sp)
                     CortexModalAction(uiLabel("Uninstall permanently","Nyahpasang secara kekal"),"trash"){dialog="";vm.uninstallUbuntu()}
-                    CortexModalAction(uiLabel("Keep Ubuntu","Kekalkan Ubuntu"),"close"){dialog="Doctor"}
+                    CortexModalAction(uiLabel("Keep Ubuntu","Kekalkan Ubuntu"),"close"){dialog="Settings:Ubuntu"}
                 }
-                "Self-Diagnostic" -> {
-                    AksaraSelfDiagnostic(null)
-                    CortexStatusLine("Runtime",vm.slotStatus(CortexSlot.MAIN))
-                    CortexStatusLine("Coding agent",vm.slotStatus(CortexSlot.OPENCODE))
-                    CortexStatusLine("Task agent",vm.slotStatus(CortexSlot.HERMES))
-                }
+                "Dependency Inventory" -> CortexDependencyInventory()
                 "Runtime Event Journal" -> AksaraRuntimeJournal()
                 "Storage" -> {
                     val storage = CortexStorageStatus()
@@ -1347,6 +1341,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.packageName))) }
                             .recoverCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
                     }
+                    CortexModalAction(uiLabel("Clean Installer Cache","Bersihkan Cache Pemasang"),"trash"){vm.cleanInstallerCache()}
+                    if(vm.maintenanceNotice.isNotBlank())Text(vm.maintenanceNotice,color=uiTextColor(muted),fontSize=11.sp)
                     CortexStorageBrowser(
                         vm=vm,folder=storageFolder,
                         onFolder={storageFolder=it},
@@ -1591,14 +1587,14 @@ private fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=false
         "SSH" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
         "Cortex HUB" -> 310.dp
-        "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
+        "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Dependency Inventory","Runtime Event Journal" -> 530.dp
         "Privacy" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex")) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"),sound=true) {
         val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex") || title=="SSH"
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)
@@ -2083,72 +2079,169 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSet
     }
 }
 
+/** The last health report of this process: reopening Doctor shows it instead of starting another run. */
+private object CortexDoctorMemory {
+    @Volatile var report:CortexDoctorHealth.Report?=null
+    @Volatile var mode:CortexDoctorHealth.Mode=CortexDoctorHealth.Mode.QUICK
+}
+
 @Composable
-private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->Unit) {
+private fun cortexHealthColour(status:CortexDoctorHealth.Status?)=when(status) {
+    CortexDoctorHealth.Status.PASSED -> AksaraSemanticColour.success
+    CortexDoctorHealth.Status.FAILED -> AksaraSemanticColour.error
+    CortexDoctorHealth.Status.LIMITED -> AksaraSemanticColour.warning
+    else -> AksaraUnifiedGlass.secondary
+}
+
+/**
+ * Cortex Doctor: runtime health, verification and investigation only. One health overview (six categories, each
+ * opening its evidence in place) and one group of controls. Quick runs offline in seconds; Full adds compilers,
+ * package extraction and the network. Maintenance lives elsewhere: installer cache in Storage, Uninstall in Ubuntu.
+ */
+@Composable
+private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->Unit,onInventory:()->Unit,onJournal:()->Unit) {
     val context=LocalContext.current
-    var request by remember(runtime) { mutableIntStateOf(1) }
-    var quick by remember(runtime) { mutableStateOf(true) }
-    var network by remember { mutableStateOf(false) }
-    var running by remember { mutableStateOf(false) }
-    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
-    var exit by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(request,runtime) {
-        if(request>0 && runtime=="Ready") {
-            running=true;lines=emptyList();exit=null
-            try {
-                val result=if(quick) CortexPanelProbe.quickDoctor(context){lines=it} else CortexPanelProbe.doctor(context,network){lines=it}
-                lines=result.lines;exit=result.exit
-            }catch(e:CancellationException){throw e}catch(_:Exception){exit=70}finally{running=false}
-        }
-    }
-    Text(uiLabel("Runtime Health Diagnostics","Diagnostik Kesihatan Runtime"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     if(runtime!="Ready"){CortexRuntimeRequired(runtime,recheck);return}
-    val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FOUND]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
-    if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
-    if(checks.isEmpty()) {
-        for(label in listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
-    } else {
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max=220.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            val grouped=checks.groupBy { line ->
-                val label=line.substringAfter("]","").trim().lowercase()
-                when {
-                    line.startsWith("HTTP ") || label.contains("dns") || label.contains("https") -> "Network"
-                    label.contains("hermes") || label.contains("opencode") || line.startsWith("[AGENT]") -> "Agent Dependencies"
-                    label.contains("python") -> "Python Environment"
-                    label.contains("node") || label.contains("npm") || label.contains("pnpm") -> "Node Environment"
-                    label.contains("rootfs") || label.contains("arm64") || label.contains("storage") || label.contains("glibc") || label.contains("loader") -> "Runtime"
-                    else -> "Developer Tools"
+    var mode by remember { mutableStateOf(CortexDoctorMemory.mode) }
+    var report by remember { mutableStateOf(CortexDoctorMemory.report) }
+    var request by remember { mutableIntStateOf(if(CortexDoctorMemory.report==null) 1 else 0) }
+    var running by remember { mutableStateOf(false) }
+    var live by remember { mutableStateOf<CortexDoctorHealth.Report?>(null) }
+    var expanded by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(request) {
+        if(request<=0) return@LaunchedEffect
+        val runMode=mode
+        var seen=emptyList<String>()
+        // Every outcome replaces the previous report: an earlier pass can never stand in for this run.
+        fun record(parsed:CortexDoctorHealth.Report){report=parsed;CortexDoctorMemory.report=parsed}
+        running=true;live=null
+        try {
+            val result=CortexPanelProbe.health(context,runMode){lines->seen=lines;live=CortexDoctorHealth.parse(runMode,lines,0,running=true)}
+            val parsed=CortexDoctorHealth.parse(runMode,result.lines,result.exit,stopped=result.stopped)
+            record(parsed)
+            // Completion sound only for a run that finished with every category's evidence and no failure.
+            AksaraFeedback.play(context,if(parsed.complete&&parsed.categories.none{it.status==CortexDoctorHealth.Status.FAILED}) AksaraSound.COMPLETE else AksaraSound.ERROR)
+        } catch(e:CancellationException){
+            record(CortexDoctorHealth.parse(runMode,seen,-1,stopped="Cancelled; the run and its child processes were stopped"))
+            throw e
+        } catch(e:Exception){
+            record(CortexDoctorHealth.parse(runMode,seen,-1,stopped="Doctor could not run: "+(e.message?.take(200)?:e.javaClass.simpleName)))
+            AksaraFeedback.play(context,AksaraSound.ERROR)
+        } finally{running=false;live=null}
+    }
+    val shown=if(running) live else report
+    AksaraSettingsCluster {
+        if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=AksaraUnifiedGlass.primary,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.18f))
+        CortexDoctorHealth.CATEGORIES.forEach { name ->
+            val category=shown?.categories?.firstOrNull{it.name==name}
+            val evidence=category?.evidence.orEmpty()
+            val status=when {
+                running && category?.finished!=true && category?.status!=CortexDoctorHealth.Status.FAILED -> "Running"
+                else -> category?.status?.label ?: CortexDoctorHealth.Status.NOT_TESTED.label
+            }
+            val open=expanded==name
+            Column(Modifier.fillMaxWidth().then(if(aksaraMotionAllowed()) Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier)) {
+                Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(enabled=evidence.isNotEmpty()){expanded=if(open) null else name}.padding(vertical=5.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    AksaraText(name,Modifier.weight(1f),size=13f,weight=500)
+                    AksaraText(status,size=11f,weight=550,color=if(status=="Running") AksaraUnifiedGlass.secondary else cortexHealthColour(category?.status))
+                }
+                if(!open && category!=null && category.reason.isNotBlank() && category.status!=CortexDoctorHealth.Status.PASSED)
+                    AksaraText(category.reason,Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if(open) androidx.compose.foundation.text.selection.SelectionContainer {
+                    Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        evidence.forEach { item ->
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    AksaraText(item.label,Modifier.weight(1f),size=11.5f,weight=500,color=AksaraUnifiedGlass.primary)
+                                    AksaraText(item.status.label,size=10.5f,color=cortexHealthColour(item.status))
+                                }
+                                if(item.detail.isNotBlank()) AksaraText(item.detail,size=10.5f,line=14.5f,color=AksaraUnifiedGlass.secondary,family=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)))
+                            }
+                        }
+                    }
                 }
             }
-            val order=listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies","Network")
-            items(grouped.entries.sortedBy{order.indexOf(it.key).let{index->if(index<0)Int.MAX_VALUE else index}},key={it.key}){(label,entries)->
-                var expanded by remember(label){mutableStateOf(false)}
-                val failed=entries.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")}
-                val limited=entries.any{it.startsWith("[LIMITED]")||it.startsWith("[AGENT]")||it.startsWith("[FOUND]")||it.startsWith("HTTP ")}
-                val allPassed=entries.all{it.startsWith("[PASS]")} && !limited
-                val presenceOnly=entries.all{it.startsWith("[FOUND]")}
-                val summary=when{failed->"Failed";running->"Running";presenceOnly->"Present";allPassed->"Passed";else->"Limited / observed"}
-                Column {
-                    Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(label,color=uiTextColor(pale),fontSize=11.sp,modifier=Modifier.weight(1f))
-                        Text(summary,color=if(failed)AksaraSemanticColour.error else if(allPassed&&!running)AksaraSemanticColour.success else AksaraSemanticColour.warning,fontSize=10.sp)
+        }
+        if(!running) report?.problem?.let { AksaraText("$it. Categories the run did not finish are Not Tested.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraSemanticColour.warning) }
+        if(!running) report?.let { AksaraText(if(it.mode==CortexDoctorHealth.Mode.QUICK) "Quick: offline runtime, tools and languages. Package extraction, npm, compilers and the network run in Full." else "Full: runtime, package extraction, npm, compilers and the network.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraUnifiedGlass.secondary) }
+    }
+    AksaraSettingsCluster {
+        Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            AksaraText("Diagnostic Mode",Modifier.weight(1f),size=13f,weight=500)
+            Box(Modifier.width(132.dp)) {
+                AksaraGlobalSelector(CortexDoctorHealth.Mode.entries.map{it.label},mode.label,enabled=!running) { choice ->
+                    val next=CortexDoctorHealth.Mode.entries.first{it.label==choice}
+                    if(next!=mode){mode=next;CortexDoctorMemory.mode=next;AksaraFeedback.play(context,AksaraSound.TOGGLE)}
+                }
+            }
+        }
+        CortexDoctorControl("Run Diagnostics",if(running) "Cancel" else "Run") { if(running) request=0 else request++ }
+        CortexDoctorControl("Dependency Inventory","View",onInventory)
+        CortexDoctorControl("Runtime Event Journal","View",onJournal)
+        // Repairs appear only with the evidence that calls for them.
+        val evidence=report?.categories?.flatMap{it.evidence}.orEmpty()
+        val failed=evidence.filter{it.status==CortexDoctorHealth.Status.FAILED}
+        if(failed.any{it.label.contains("APT",true)||it.label.contains("Dpkg",true)||it.label=="Package extraction"})
+            CortexDoctorControl("Repair APT","Run"){command("aksara-doctor --repair-apt")}
+        if(failed.any{it.detail.contains("interrupted",true)||it.detail.contains("does not run",true)})
+            CortexDoctorControl("Recover Agent Readiness","Run"){command("aksara-doctor --recover")}
+        if(failed.isNotEmpty() && CortexPreviewRuntime.hasWorkstation(context))
+            CortexDoctorControl("Repair Workstation","Run"){command("aksara-doctor --repair-workstation")}
+    }
+}
+
+@Composable
+private fun CortexDoctorControl(title:String,action:String,onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick).padding(vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
+        AksaraText(action,size=12f,weight=600,color=AksaraUnifiedGlass.primary)
+    }
+}
+
+/** The agents' required programs, each run once (`aksara-doctor --dependencies`). */
+@Composable
+private fun CortexDependencyInventory() {
+    val context=LocalContext.current
+    var request by remember { mutableIntStateOf(1) }
+    var running by remember { mutableStateOf(false) }
+    var lines by remember { mutableStateOf<List<CortexDoctorHealth.Evidence>>(emptyList()) }
+    var exit by remember { mutableStateOf<Int?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(request) {
+        running=true;exit=null;problem=null
+        try {
+            val result=CortexPanelProbe.dependencies(context){lines=CortexDoctorHealth.inventory(it)}
+            lines=CortexDoctorHealth.inventory(result.lines);exit=result.exit
+            problem=result.stopped ?: if(result.exit!=0&&lines.none{it.status!=CortexDoctorHealth.Status.PASSED})
+                "The inventory exited with code ${result.exit}"+(result.lines.firstOrNull{!it.startsWith("[")}?.let{": "+it.take(200)}?:"") else null
+        } catch(e:CancellationException){throw e}
+        catch(e:Exception){exit=70;problem="The inventory could not run: "+(e.message?.take(200)?:e.javaClass.simpleName)}
+        finally{running=false}
+    }
+    AksaraSettingsCluster {
+        if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=AksaraUnifiedGlass.primary,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.18f))
+        val passed=lines.count{it.status==CortexDoctorHealth.Status.PASSED}
+        Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+            AksaraText("Verified",Modifier.weight(1f),size=13f,weight=500)
+            AksaraText(if(running&&lines.isEmpty()) "Running" else "$passed / ${lines.size}",size=11f,weight=550,
+                color=if(exit==0&&problem==null&&lines.isNotEmpty()&&passed==lines.size) AksaraSemanticColour.success else if(exit!=null&&exit!=0) AksaraSemanticColour.error else AksaraUnifiedGlass.secondary)
+        }
+        problem?.let { AksaraText("$it. The list may be incomplete.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraSemanticColour.warning) }
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Column(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                lines.forEach { item ->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        AksaraText(item.label,Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.primary,family=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)))
+                        AksaraText(item.status.label,size=10.5f,color=cortexHealthColour(item.status))
                     }
-                    if(expanded) entries.forEach{line->Text(line,color=when{line.startsWith("[FAIL")||line.startsWith("[MISSING]")->AksaraSemanticColour.error;else->pale},fontSize=10.sp)}
+                    if(item.detail.isNotBlank()) AksaraText(item.detail,size=10.5f,color=AksaraUnifiedGlass.secondary)
                 }
             }
         }
     }
-    if(exit!=null) CortexStatusLine("Diagnostic Result",if(exit==0) "Completed" else "Exit $exit",if(exit==0)pale else AksaraSemanticColour.error)
-    if(running) TextButton(onClick={request=0;running=false;exit=null}){Text(uiLabel("Cancel Diagnostics","Batal Diagnostik"),color=uiAccent())}
-    else {
-        CortexModalAction("Run Full Diagnostics","activity"){quick=false;network=false;request++}
-        CortexModalAction("Network Diagnostics","network"){quick=false;network=true;request++}
-        if(checks.any{it.contains("APT",true)||it.contains("Dpkg",true)} && checks.any{it.startsWith("[FAIL")&&(it.contains("APT",true)||it.contains("Dpkg",true))})
-            CortexModalAction("Repair APT","utilities"){command("aksara-doctor --repair-apt")}
-        if(checks.any{it.contains("Degraded")||it.contains("Interrupted")}) CortexModalAction("Recover Stale Readiness","refresh"){command("aksara-doctor --recover")}
-        if(checks.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")})CortexModalAction("Repair Workstation (Offline)","toolchain"){command("aksara-doctor --repair-workstation")}
-        CortexModalAction("Dependency Inventory","grid"){command("aksara-doctor --dependencies")}
-    }
+    if(!running) CortexDoctorControl("Dependency Inventory","Run Again"){request++}
 }
 
 

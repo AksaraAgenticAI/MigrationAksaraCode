@@ -62,8 +62,17 @@ private val builtInWallpaperOptions=listOf(
     "the_apothecarys_rose" to "The Apothecarys Rose",
     "the_creation_of_cat" to "The Creation of Cat"
 )
+private val liveWallpaperOptions=listOf(
+    "live:the_quiet_between_tides" to "The Quiet Between Tides",
+    "live:veil_of_clouds" to "Veil of Clouds",
+    "live:behind_the_rose_wall" to "Behind the Rose Wall",
+    "live:midnight_rain" to "Midnight Rain",
+    "live:deep_into_space" to "Deep Into Space",
+    "live:after_the_sunset" to "After the Sunset",
+    "live:the_last_train_home" to "The Last Train Home"
+)
 private fun wallpaperDisplayName(id:String):String =
-    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "The Quiet Between Tides"
+    (builtInWallpaperOptions+liveWallpaperOptions).firstOrNull{it.first==id}?.second ?: "The Quiet Between Tides"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
@@ -79,6 +88,19 @@ private fun wallpaperDisplayName(id:String):String =
     var notice by remember {mutableStateOf("")}
     var resetConfirm by rememberSaveable {mutableStateOf(false)}
     val failed=uiLabel("Unable to import this photo.","Gambar ini tidak dapat diimport.")
+    val context=LocalContext.current
+    val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri->
+        if(uri!=null&&!importing) {
+            importing=true
+            scope.launch {
+                try {notice=controller.importVideo(uri).orEmpty()}
+                finally {importing=false}
+            }
+        }
+    }
+    // Real-time wallpapers need RuntimeShader; below Android 13 only Static and imported photos are offered.
+    val liveSupported=android.os.Build.VERSION.SDK_INT>=33
+    var wallpaperKind by rememberSaveable{mutableStateOf(if(appearance.wallpaper in liveWallpaperIds||appearance.wallpaper=="video")"Live" else "Static")}
     val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri->
         if(uri!=null&&!importing) {
             importing=true
@@ -111,13 +133,28 @@ private fun wallpaperDisplayName(id:String):String =
         }
         "wallpaper"->{
             AppearancePreview()
-            AksaraSettingsCluster {
-                builtInWallpaperOptions.forEach { (id,title) ->
-                    AksaraSettingsAlignedRow(title,{controller.wallpaper(id)},value=if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail(id,controller) }
-                }
-                if(controller.photo.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Photo","Gambar Diimport"),{controller.wallpaper("custom")},value=if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("custom",controller) }
+            val live=liveSupported&&wallpaperKind=="Live"
+            if(liveSupported)AksaraGlobalSelector(listOf("Static","Live"),wallpaperKind){
+                if(it!=wallpaperKind)AksaraFeedback.play(context,AksaraSound.TOGGLE)
+                wallpaperKind=it
             }
-            AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
+            AksaraSettingsCluster {
+                if(live) {
+                    liveWallpaperOptions.forEach { (id,title) ->
+                        AksaraSettingsAlignedRow(title,{controller.wallpaper(id)},value=if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null){
+                            LiveShaderWallpaper(id,Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)),thumbnail=true)
+                        }
+                    }
+                    if(controller.video.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Video","Video Diimport"),{controller.wallpaper("video")},value=if(appearance.wallpaper=="video")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("video",controller) }
+                } else {
+                    builtInWallpaperOptions.forEach { (id,title) ->
+                        AksaraSettingsAlignedRow(title,{controller.wallpaper(id)},value=if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail(id,controller) }
+                    }
+                    if(controller.photo.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Photo","Gambar Diimport"),{controller.wallpaper("custom")},value=if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("custom",controller) }
+                }
+            }
+            if(live) AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Video","Import Video"),{notice="";videoPicker.launch("video/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
+            else AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{notice="";photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
             if(notice.isNotBlank()) AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
         }
         else->{
@@ -125,7 +162,15 @@ private fun wallpaperDisplayName(id:String):String =
                 AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")},when(appearance.theme){"light"->"Light";"dark"->"Dark";else->"Liquid Glass"})
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
-                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
+                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");"video"->uiLabel("Imported Video","Video Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
+                AksaraSettingsToggleRow(uiLabel("Sound Effect","Kesan Bunyi"),"volume",appearance.soundEffects){on->
+                    controller.soundEffects(on)
+                    if(on)AksaraFeedback.play(context,AksaraSound.TOGGLE)
+                }
+                AksaraSettingsToggleRow(uiLabel("Haptic Feedback","Maklum Balas Haptik"),"haptic",appearance.hapticFeedback){on->
+                    controller.hapticFeedback(on)
+                    AksaraFeedback.play(context,AksaraSound.TOGGLE)
+                }
             }
             if(resetConfirm) {
                 AksaraText(uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),size=12f)
@@ -137,10 +182,23 @@ private fun wallpaperDisplayName(id:String):String =
         }
     }
 }
+/** ON/OFF on the right edge of a settings row, using the shared selector; the value applies immediately. */
+@Composable private fun AksaraSettingsToggleRow(title:String,icon:String,enabled:Boolean,onChange:(Boolean)->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Box(Modifier.size(20.dp),contentAlignment=Alignment.Center){AksaraIcon(icon,Modifier.size(20.dp),AksaraColors.foregroundInk)}
+        AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
+        Box(Modifier.width(108.dp)){
+            AksaraGlobalSelector(listOf("ON","OFF"),if(enabled)"ON" else "OFF"){choice->
+                if((choice=="ON")!=enabled)onChange(choice=="ON")
+            }
+        }
+    }
+}
 /** Decode list thumbnails off the UI thread, never the full wallpaper. */
 @Composable private fun WallpaperThumbnail(id:String,controller:AksaraAppearanceController) {
     val context=LocalContext.current
-    val revision=if(id=="custom")controller.state.revision else 0L
+    val revision=if(id=="custom"||id=="video")controller.state.revision else 0L
     val bitmap by produceState<ImageBitmap?>(null,id,revision) {
         value=null
         value=withContext(Dispatchers.IO) {
@@ -155,6 +213,7 @@ private fun wallpaperDisplayName(id:String):String =
                 else->0
             }
             fun decode(options:BitmapFactory.Options)=if(id=="custom")BitmapFactory.decodeFile(controller.photo.absolutePath,options)
+                else if(id=="video")BitmapFactory.decodeFile(controller.videoPoster.absolutePath,options)
                 else if(resource!=0)BitmapFactory.decodeResource(context.resources,resource,options) else null
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true;inScaled=false}
             decode(bounds)

@@ -64,6 +64,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
         val sharedPosition=LocalWorkspaceSelection.current
+        val hapticContext=androidx.compose.ui.platform.LocalContext.current
         val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=if(aksaraMotionAllowed())spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="workspace selection")
         val thumbWidth=maxWidth/2
         Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(if(AksaraThemeState.isDefault) AksaraThemeState.selectedSurface.copy(alpha=.09f) else AksaraThemeState.selectedSurface))
@@ -75,6 +76,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
                         if(!selected) {
                             focus.clearFocus(force=true)
                             keyboard?.hide()
+                            AksaraFeedback.play(hapticContext,AksaraSound.SWITCH)
                             if(index==0)navigation?.chat() else navigation?.linux()
                         }
                     }),contentAlignment=Alignment.Center) {
@@ -351,7 +353,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         AksaraGlassSurface(Modifier
             .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f),alignment=Alignment.Center) else Modifier)
             .then(if(widePresentation)Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
-            .semantics{testTag="dynamic-island-surface"},radius=if(widePresentation)18.dp else if(compactDownload)22.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+            .semantics{testTag="dynamic-island-surface"},radius=if(widePresentation)18.dp else if(compactDownload)22.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,
+            // Protected: the Dynamic Island keeps its existing optical rendering (no specular, touch or dispersion).
+            physics=false) {
             val islandPadding=if(compactDownload)Modifier.padding(start=12.dp,top=2.dp,end=8.dp,bottom=if(display.progress!=null)8.dp else 2.dp)
                 else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else 6.dp)) {

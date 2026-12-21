@@ -45,13 +45,31 @@ run() {
 why() {
   if [ "$rc" -eq 124 ]; then printf 'timed out'; return; fi
   case "$out" in
+    *'killed by signal'*|*'Segmentation fault'*|*'Bad system call'*|*'Illegal instruction'*|*'Aborted'*)
+      printf '%s' "$(printf '%s' "$out" | grep -m1 -E 'killed by signal|Segmentation fault|Bad system call|Illegal instruction|Aborted' | cut -c1-160)"; return ;;
+    *'Function not implemented'*) printf 'ENOSYS (function not implemented): %s' "$(printf '%s' "$out" | grep -m1 'Function not implemented' | cut -c1-120)"; return ;;
+  esac
+  if [ "$rc" -gt 128 ] && [ "$rc" -lt 160 ]; then
+    printf 'killed by signal %s (%s)' "$((rc - 128))" "$(kill -l "$((rc - 128))" 2>/dev/null || printf unknown)"; return
+  fi
+  case "$out" in
     *'cannot find GOROOT'*) printf 'Go cannot find GOROOT' ;;
-    *'Permission denied'*|*'permission denied'*) printf 'EACCES (permission denied)' ;;
-    *'Operation not permitted'*|*'operation not permitted'*) printf 'EPERM (operation not permitted)' ;;
+    *'Permission denied'*|*'permission denied'*) printf '%s: %s' 'EACCES (permission denied)' "$(key_line)" ;;
+    *'Operation not permitted'*|*'operation not permitted'*) printf '%s: %s' 'EPERM (operation not permitted)' "$(key_line)" ;;
     *'Bad system call'*) printf 'SIGSYS (blocked system call)' ;;
     *'No such file'*|*'not found'*) printf 'missing executable, library or interpreter' ;;
-    *) printf 'exit %s, unexpected output: %s' "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-160)" ;;
+    *) local key; key=$(key_line)
+       if [ -n "$key" ]; then printf 'exit %s: %s' "$rc" "$key"
+       else printf 'exit %s, unexpected output: %s' "$rc" "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-240)"; fi ;;
   esac
+}
+# The most specific diagnostic line of a failed run (an error/errno line, not progress chatter or
+# dpkg's summary footer), so the actual cause survives instead of the first 160 characters.
+key_line() {
+  printf '%s\n' "$out" \
+    | grep -v -E '^(Errors were encountered while processing:|dpkg: error processing (archive|package) .*:$)' \
+    | grep -m1 -iE 'error|cannot|can.t |failed|denied|not permitted|invalid argument|not implemented|no such|read-only|no space|too many|fatal|segmentation|killed' \
+    | sed 's/^[[:space:]]*//' | cut -c1-300
 }
 probe_dir() { mkdir -p "$work/$1" && printf '%s' "$work/$1"; }
 
@@ -111,41 +129,112 @@ probe_process() {
   else report FAIL required 'Runtime processes' "$(why)"; fi
 }
 
+# A real pseudo-terminal session, in the stages a terminal emulator and a coding agent depend on: allocate a pty
+# pair, start a child in a new session with the pty as its controlling terminal, run Bash on it, read the terminal
+# attributes and window size through termios (TCGETS, TIOCGWINSZ), and interrupt a foreground command with ^C
+# through the line discipline. The first stage that fails is reported with its errno.
 probe_pty() {
   if ! have python3; then report LIMITED optional 'Runtime PTY' 'needs Python 3 for the pseudo-terminal probe'; return; fi
   local d; d=$(probe_dir pty) || return
-  run "$d" 20 python3 -c '
-import os, pty, sys
-pid, fd = pty.fork()
+  run "$d" 30 python3 -c '
+import errno, fcntl, os, select, struct, sys, termios, time
+stage = "openpty"
+try:
+    master, slave = os.openpty()
+    stage = "set window size"
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 31, 101, 0, 0))
+except OSError as e:
+    print("STAGE %s: %s" % (stage, os.strerror(e.errno))); sys.exit(3)
+report_r, report_w = os.pipe()
+pid = os.fork()
 if pid == 0:
-    os.execvp("bash", ["bash", "--noprofile", "--norc", "-c", "test -t 0 && test -t 1 && printf \"PTY_OK %s\" \"$(tty)\""])
-data = b""
-while True:
+    os.close(master); os.close(report_r)
+    stage = "setsid"
     try:
-        chunk = os.read(fd, 1024)
-    except OSError:
+        os.setsid()
+        stage = "controlling terminal (TIOCSCTTY)"
+        fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+        stage = "dup2"
+        for fd in (0, 1, 2): os.dup2(slave, fd)
+        if slave > 2: os.close(slave)
+        stage = "exec bash"
+        os.set_inheritable(report_w, False)
+        os.execvp("bash", ["bash", "--noprofile", "--norc", "-c",
+            "test -t 0 && test -t 1 || { printf \"NOT_A_TTY\\n\"; exit 3; }; "
+            "printf \"TTY %s\\n\" \"$(tty)\"; printf \"SIZE %s\\n\" \"$(stty size)\"; "
+            "trap \"printf \\\"INT_OK\\\\n\\\"; exit 0\" INT; printf \"READY\\n\"; sleep 20; exit 4"])
+    except OSError as e:
+        os.write(report_w, ("STAGE %s: %s" % (stage, os.strerror(e.errno))).encode())
+        os._exit(5)
+os.close(slave); os.close(report_w)
+data = b""; sent = False; status = None; deadline = time.monotonic() + 20
+while time.monotonic() < deadline:
+    ready, _, _ = select.select([master], [], [], 0.2)
+    if master in ready:
+        try: chunk = os.read(master, 4096)
+        except OSError: chunk = b""
+        data += chunk
+        if not chunk:
+            break
+    if not sent and b"READY" in data:
+        time.sleep(0.2); os.write(master, b"\x03"); sent = True
+    done, waited = os.waitpid(pid, os.WNOHANG)
+    if done:
+        status = waited
         break
-    if not chunk:
-        break
-    data += chunk
-_, status = os.waitpid(pid, 0)
-sys.stdout.write(data.decode(errors="replace").strip())
-sys.exit(os.waitstatus_to_exitcode(status))'
+if status is None:
+    end = time.monotonic() + 3
+    while status is None and time.monotonic() < end:
+        done, waited = os.waitpid(pid, os.WNOHANG)
+        if done: status = waited
+        else: time.sleep(0.05)
+    if status is None:
+        os.kill(pid, 9); _, status = os.waitpid(pid, 0)
+try:
+    while True:
+        ready, _, _ = select.select([master], [], [], 0.1)
+        if master not in ready: break
+        chunk = os.read(master, 4096)
+        if not chunk: break
+        data += chunk
+except OSError: pass
+failure = os.read(report_r, 512).decode(errors="replace")
+text = data.decode(errors="replace").replace("\r", "")
+if failure: print(failure); sys.exit(5)
+lines = dict(line.split(" ", 1) for line in text.splitlines() if " " in line and line.split(" ", 1)[0] in ("TTY", "SIZE"))
+if "NOT_A_TTY" in text: print("STAGE isatty: Bash does not see a terminal on stdin/stdout"); sys.exit(3)
+if not lines.get("TTY", "").startswith("/dev/"): print("STAGE ttyname: " + (lines.get("TTY") or "no name")); sys.exit(3)
+if lines.get("SIZE") != "31 101": print("STAGE termios (stty size): " + (lines.get("SIZE") or "stty printed no size")); sys.exit(3)
+if "INT_OK" not in text or os.waitstatus_to_exitcode(status) != 0: print("STAGE ^C to the foreground job: no SIGINT through the line discipline"); sys.exit(3)
+print("PTY_OK %s, termios, window size, ^C job control" % lines["TTY"])'
   if [ "$rc" -eq 0 ] && [[ "$out" == 'PTY_OK /dev/'* ]]; then
     report PASS optional 'Runtime PTY' "${out#PTY_OK }"
+  elif [[ "$out" == 'STAGE '* ]]; then report FAIL optional 'Runtime PTY' "${out#STAGE }"
   else report FAIL optional 'Runtime PTY' "$(why)"; fi
 }
 
+# Whether guest programs really start through the Cortex exec runner with the glibc hook loaded. CORTEX_EXEC_BIN
+# is not evidence either way: the hook sets it for one exec only and the runner removes it before the program
+# starts. The evidence is the child's own memory map: a dynamically linked Ubuntu program started through
+# /usr/bin/env (fork + execve, as any shell or agent does) must have the runner and the hook mapped.
 probe_elf() {
-  if [ -z "${CORTEX_EXEC_BIN:-}" ]; then
-    report LIMITED required 'Native ELF Loader' 'not running under the Cortex loader (CORTEX_EXEC_BIN unset)'; return
-  fi
-  if [ ! -e "$CORTEX_EXEC_BIN" ]; then report FAIL required 'Native ELF Loader' 'CORTEX_EXEC_BIN does not exist'; return; fi
+  if [ -z "${CORTEX_ROOT:-}" ]; then report LIMITED required 'Native ELF Loader' 'not running inside Cortex (CORTEX_ROOT unset)'; return; fi
+  local runner=${CORTEX_EXEC_RUNNER:-}
+  if [ -z "$runner" ]; then report FAIL required 'Native ELF Loader' 'CORTEX_EXEC_RUNNER is not set in this process'; return; fi
+  if [ ! -x "$runner" ]; then report FAIL required 'Native ELF Loader' "exec runner $runner is not executable"; return; fi
   local d; d=$(probe_dir elf) || return
-  run "$d" 20 /usr/bin/env bash --noprofile --norc -c 'printf ELF_OK'
-  if [ "$rc" -eq 0 ] && [ "$out" = ELF_OK ]; then
-    report PASS required 'Native ELF Loader' 'dynamic guest executable via env'
-  else report FAIL required 'Native ELF Loader' "$(why)"; fi
+  run "$d" 20 /usr/bin/env bash --noprofile --norc -c '
+    maps=$(< /proc/self/maps)
+    r=0; h=0
+    [[ $maps == *libcortex-exec.so* ]] && r=1
+    [[ $maps == *libcortex-hook.so* ]] && h=1
+    printf "ELF %s %s %s" "$r" "$h" "$(/usr/bin/env bash --noprofile --norc -c "grep -c libcortex-hook.so /proc/self/maps")"'
+  case "$out" in
+    'ELF 1 1 '[1-9]*) report PASS required 'Native ELF Loader' 'child and grandchild started by the exec runner with the hook loaded' ;;
+    'ELF 0 '*) report FAIL required 'Native ELF Loader' 'a guest child was not started through the exec runner' ;;
+    'ELF 1 0 '*|'ELF 1 1 0'*) report FAIL required 'Native ELF Loader' 'a guest child runs without the Cortex hook (path translation and exec rules missing)' ;;
+    *) report FAIL required 'Native ELF Loader' "$(why)" ;;
+  esac
 }
 
 probe_path() {
@@ -159,6 +248,69 @@ probe_path() {
     report PASS required 'Guest/host path translation' 'guest /tmp and rootfs host path name the same file'
   else report FAIL required 'Guest/host path translation' "guest $file is not visible at \$CORTEX_ROOT$file"; fi
   rm -f -- "$file"
+}
+
+# Archive extraction and the dpkg package lifecycle, offline, in a disposable root. GNU tar round trips with each
+# compressor APT uses; dpkg-deb builds a package (Ubuntu's default zstd and xz) and extracts it, as `apt-get
+# install` does through `dpkg-deb --fsys-tarfile | tar -x`; then dpkg installs, configures, runs and removes it
+# in a private --root with its own database. Nothing touches the system's dpkg database.
+probe_pkg() {
+  local need
+  for need in tar dpkg-deb dpkg gzip xz zstd; do
+    have "$need" || { report LIMITED required 'Package extraction' "$need is not installed"; return; }
+  done
+  local d; d=$(probe_dir pkg) || return
+  mkdir -p "$d/src/a/b" "$d/out" "$d/pkg/DEBIAN" "$d/pkg/usr/bin" || return
+  printf 'cortex\n' > "$d/src/a/b/file"; ln -s b/file "$d/src/a/link"
+  local z
+  for z in gzip xz zstd; do
+    run "$d" 60 bash --noprofile --norc -c "rm -rf out/$z && mkdir -p out/$z && tar -c --$z -f t.$z -C src . && tar -x --$z -f t.$z -C out/$z && cat out/$z/a/link"
+    if [ "$rc" -ne 0 ] || [ "$out" != cortex ]; then report FAIL required 'Package extraction' "tar --$z round trip: $(why)"; return; fi
+  done
+  printf 'Package: aksara-doctor-probe\nVersion: 1.0\nArchitecture: all\nMaintainer: Aksara Doctor <doctor@aksara.invalid>\nDescription: Disposable Doctor fixture\n' > "$d/pkg/DEBIAN/control"
+  printf '#!/bin/sh\nprintf AKSARA_PKG_OK\n' > "$d/pkg/usr/bin/aksara-doctor-probe"
+  chmod 755 "$d/pkg/usr/bin/aksara-doctor-probe"
+  for z in zstd xz; do
+    run "$d" 60 dpkg-deb --root-owner-group -Z"$z" --build pkg "probe-$z.deb"
+    if [ "$rc" -ne 0 ]; then report FAIL required 'Package extraction' "dpkg-deb --build (-Z$z): $(why)"; return; fi
+    run "$d" 60 bash --noprofile --norc -c "rm -rf x-$z && dpkg-deb -x probe-$z.deb x-$z && ./x-$z/usr/bin/aksara-doctor-probe"
+    if [ "$rc" -ne 0 ] || [ "$out" != AKSARA_PKG_OK ]; then report FAIL required 'Package extraction' "dpkg-deb -x ($z data): $(why)"; return; fi
+  done
+  # Ubuntu's packages are owned by root:root, so the lifecycle is checked with a root-owned package:
+  # under Cortex, libcortex-hook.so emulates ownership (CORTEX_IDS) and dpkg must apply it.
+  local rootfail
+  if rootfail=$(pkg_lifecycle "$d" probe-zstd.deb root); then
+    report PASS required 'Package extraction' 'tar gzip/xz/zstd, dpkg-deb build and extract (zstd, xz), dpkg install, configure, run, remove of a root-owned package'
+    return
+  fi
+  # Separate dpkg's own mechanics from ownership: the same package, owned by the caller.
+  run "$d" 60 dpkg-deb -Zzstd --build pkg probe-caller.deb
+  local caller=
+  if [ "$rc" -ne 0 ]; then caller="dpkg-deb --build (caller-owned): $(why)"
+  else caller=$(pkg_lifecycle "$d" probe-caller.deb caller) && caller=; fi
+  if [ -n "$caller" ]; then
+    report FAIL required 'Package extraction' "archives and dpkg-deb work; dpkg cannot install packages: $rootfail"
+  elif cortex_hooked; then
+    report FAIL required 'Package extraction' "dpkg works for caller-owned files but cannot apply root ownership, so Ubuntu packages fail to install (ownership emulation is not effective): $rootfail"
+  else
+    report LIMITED required 'Package extraction' "not under the Cortex hook, which emulates root ownership; dpkg install, run and remove verified with a caller-owned package; root-owned: $rootfail"
+  fi
+}
+
+# Loaded into this process by the Cortex loader (the hook is what emulates ids and ownership).
+cortex_hooked() { grep -q 'libcortex-hook\.so' /proc/$$/maps 2>/dev/null; }
+
+# install → status → run → remove in a fresh private root; prints the failing step and reason.
+pkg_lifecycle() {
+  local d=$1 deb=$2 tag=$3 root="$1/root-$3"
+  rm -rf "$root" && mkdir -p "$root/var/lib/dpkg/info" "$root/var/lib/dpkg/updates" && : > "$root/var/lib/dpkg/status" \
+    || { printf 'cannot prepare a private dpkg root'; return 1; }
+  run "$d" 90 dpkg --root="$root" --force-not-root --force-bad-path --log=/dev/null -i "$deb"
+  if [ "$rc" -ne 0 ]; then printf 'dpkg -i: %s' "$(why)"; return 1; fi
+  run "$d" 20 bash --noprofile --norc -c 'dpkg --root="$1" --force-not-root -s aksara-doctor-probe | grep -x "Status: install ok installed" && "$1/usr/bin/aksara-doctor-probe"' doctor "$root"
+  if [ "$rc" -ne 0 ] || [[ "$out" != *AKSARA_PKG_OK ]]; then printf 'installed package is not configured or does not run: %s' "$(why)"; return 1; fi
+  run "$d" 60 dpkg --root="$root" --force-not-root --force-bad-path --log=/dev/null -r aksara-doctor-probe
+  if [ "$rc" -ne 0 ] || [ -e "$root/usr/bin/aksara-doctor-probe" ]; then printf 'dpkg -r: %s' "$(why)"; return 1; fi
 }
 
 probe_bash() {
@@ -207,6 +359,21 @@ const child = cp.execFileSync("bash", ["--noprofile", "--norc", "-c", "printf ch
 process.stdout.write(digest + ":" + child);'
   if [ "$rc" -eq 0 ] && [ "$out" = '10d512e0d0ea:child' ]; then report PASS required 'Node.js' 'fs, crypto, child_process'
   else report FAIL required 'Node.js' "$(why)"; fi
+}
+
+# npm resolves, links and installs a local dependency without the registry (offline), then Node loads it.
+probe_npm() {
+  if ! have npm; then report 'NOT INSTALLED' required 'npm'; return; fi
+  local d; d=$(probe_dir npm) || return
+  mkdir -p "$d/lib" "$d/app" || return
+  printf '{"name":"aksara-doctor-lib","version":"1.0.0","main":"index.js"}\n' > "$d/lib/package.json"
+  printf 'module.exports = () => "AKSARA_NPM_OK";\n' > "$d/lib/index.js"
+  printf '{"name":"aksara-doctor-app","version":"1.0.0","private":true,"dependencies":{"aksara-doctor-lib":"file:../lib"}}\n' > "$d/app/package.json"
+  run "$d/app" 120 npm install --offline --no-audit --no-fund --ignore-scripts --cache "$work/npm-cache" --loglevel=error
+  if [ "$rc" -ne 0 ]; then report FAIL required 'npm' "offline install of a local dependency: $(why)"; return; fi
+  run "$d/app" 30 node -e 'process.stdout.write(require("aksara-doctor-lib")())'
+  if [ "$rc" -eq 0 ] && [ "$out" = AKSARA_NPM_OK ]; then report PASS required 'npm' 'offline install of a local dependency, require from node_modules'
+  else report FAIL required 'npm' "installed dependency does not load: $(why)"; fi
 }
 
 probe_git() {
@@ -348,8 +515,8 @@ probe_sqlite() {
   else report FAIL optional 'SQLite CLI' "$(why)"; fi
 }
 
-quick_probes='fs process elf path bash python node git gh sqlite'
-full_probes='fs process pty elf path bash python node git gh c cpp rust go java ffmpeg sqlite'
+quick_probes='fs process pty elf path bash python node git gh sqlite'
+full_probes='fs process pty elf path pkg bash python node npm git gh c cpp rust go java ffmpeg sqlite'
 probes=$quick_probes
 [ "$mode" = quick ] || probes=$full_probes
 ran=
@@ -358,6 +525,6 @@ for probe in $probes; do
 done
 if [ -z "$ran" ]; then printf 'No %s probe matches:%s\nProbes: %s\n' "$mode" "$selected" "$probes" >&2; exit 2; fi
 [ "$mode" = full ] || [ "$selected" != '  ' ] ||
-  printf 'Not run in quick mode: PTY, C, C++, Rust, Go, Java, FFmpeg (aksara-doctor --full).\n'
+  printf 'Not run in quick mode: package extraction, npm, C, C++, Rust, Go, Java, FFmpeg (aksara-doctor --full).\n'
 printf 'Summary: PASS %s · FAIL %s · DEGRADED %s · LIMITED %s · NOT INSTALLED %s\n' "$pass" "$fail" "$degraded" "$limited" "$missing"
 exit "$status_rc"

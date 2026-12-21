@@ -110,6 +110,7 @@ internal object AksaraVectorIcons {
         "headphones" to listOf("M3 14v-2a9 9 0 0 1 18 0v2", "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"),
         "history" to listOf("M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6M12 7v5l4 2"),
         "volume" to listOf("M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"),
+        "haptic" to listOf("M9 3.5h6a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 19V5A1.5 1.5 0 0 1 9 3.5zM11 17.5h2M4 9v6M20 9v6M1.5 10.5v3M22.5 10.5v3"),
         "help" to listOf("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM9 8a3 3 0 1 1 4 3c-1 1-1 2-1 3M12 18h.1"),
         "hermes-agent" to listOf("M12 2l3 5 6 2-5 4-1 7-3-4-3 4-1-7-5-4 6-2zM12 9v4"),
         "home" to listOf("m3 10 9-7 9 7", "M5 9v12h14V9", "M9 21v-8h6v8"),

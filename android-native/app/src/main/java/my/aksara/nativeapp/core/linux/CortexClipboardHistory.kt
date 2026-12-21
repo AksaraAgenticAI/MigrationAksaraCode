@@ -40,6 +40,7 @@ internal object CortexClipboardHistory {
             clip.description.extras=android.os.PersistableBundle().apply{putBoolean("android.content.extra.IS_SENSITIVE",true)}
         }
         manager.setPrimaryClip(clip)
+        my.aksara.nativeapp.core.design.AksaraFeedback.play(context,my.aksara.nativeapp.core.design.AksaraSound.COPY)
     }
     /** Both Chat and Code read the same explicit-copy history. */
     fun read(context:Context):List<String>{

@@ -1,0 +1,251 @@
+'use strict';
+// Cortex runtime reliability: the pinned upstream runtime, the installed-system refresh, the Doctor's functional
+// probes run for real on this machine (PTY, package lifecycle, failure classification), the sectioned health
+// contract and multiline input to the shell through a real Bash/Readline on a real pseudo-terminal.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {spawnSync}=require('node:child_process');
+
+const repo=path.join(__dirname,'..');
+const linux=path.join(repo,'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/');
+const foundation=path.join(repo,'android-native/app/src/cortex/assets/cortex-foundation/');
+const read=file=>fs.readFileSync(file,'utf8');
+const have=cmd=>spawnSync('bash',['-c',`command -v ${cmd}`]).status===0;
+const functional=path.join(foundation,'aksara-doctor-functional');
+
+test('one pinned upstream Cortex runtime: script, runtime revision and license agree',()=>{
+  const prepare=read(path.join(repo,'android-native/scripts/prepare-cortex-preview.sh'));
+  const runtime=read(linux+'CortexPreviewRuntime.kt');
+  const license=read(path.join(repo,'android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt'));
+  const pin=prepare.match(/^PIN=([0-9a-f]{40})$/m)[1];
+  assert.equal(prepare.match(/^TAG=(v[0-9.]+)$/m)[1],'v1.30.11');
+  assert.match(runtime,new RegExp(`const val sourceRevision = "${pin}"`));
+  assert.ok(license.includes(`ssfuisu/cortex/blob/${pin}/LICENSE`));
+  // The release is still fetched by tag, checked against the pin, checksummed and attestation-verified.
+  assert.match(prepare,/test "\$\(git -C "\$TEMP\/source" rev-parse HEAD\)" = "\$PIN"/);
+  assert.match(prepare,/sha256sum -c selected\.sha256/);
+  assert.match(prepare,/gh attestation verify "\$APK" --repo "\$UPSTREAM" --source-digest "\$PIN"/);
+});
+
+test('an existing Ubuntu system receives the hook library of the app it runs with, before the probe',()=>{
+  const runtime=read(linux+'CortexPreviewRuntime.kt');
+  const verify=runtime.slice(runtime.indexOf('private fun verifyShell(context: Context, installing: Boolean)'),runtime.indexOf('private fun verifyWorkstationIfNeeded'));
+  const update=verify.indexOf('BootstrapManager.updateInstalledSystem(context)');
+  const hook=verify.indexOf('BootstrapManager.ensureHookLibrary(context, Environment.getCortexRoot(context))');
+  assert.ok(update>0&&hook>update,'installed-system update, then the hook library');
+  assert.ok(hook<verify.indexOf('ensureDeveloperOverlay(context)'));
+  assert.ok(hook<verify.indexOf('CORTEX_PROBE_OK'));
+  // Only for an installed system: a fresh extraction is configured by initializeFileSystem.
+  assert.match(verify,/if \(!installing\) \{\s+runCatching \{ BootstrapManager\.updateInstalledSystem\(context\) \}/);
+});
+
+test('Native ELF Loader evidence is the child memory map, never the per-exec CORTEX_EXEC_BIN variable',()=>{
+  const script=read(functional);
+  const elf=script.slice(script.indexOf('probe_elf() {'),script.indexOf('probe_path() {'));
+  assert.doesNotMatch(elf,/-z "\$\{CORTEX_EXEC_BIN/);
+  assert.match(elf,/\/usr\/bin\/env bash --noprofile --norc -c/);
+  assert.match(elf,/libcortex-exec\.so/);
+  assert.match(elf,/libcortex-hook\.so/);
+  assert.match(elf,/CORTEX_EXEC_RUNNER/);
+});
+
+function runFunctional(args,env={}) {
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-doctor-test-'));
+  try {
+    return spawnSync('bash',[functional,...args],{encoding:'utf8',timeout:240000,env:{...process.env,HOME:home,CORTEX_ROOT:'',...env}});
+  } finally { fs.rmSync(home,{recursive:true,force:true}); }
+}
+
+test('Runtime PTY probe passes on a real pseudo-terminal: tty, termios, window size and ^C',{skip:!have('python3')&&'python3 missing'},()=>{
+  const result=runFunctional(['full','pty']);
+  assert.match(result.stdout,/\[PASS\] Runtime PTY \(optional\): \/dev\/pts\/\d+, termios, window size, \^C job control/,result.stdout+result.stderr);
+});
+
+test('package lifecycle probe: tar with each compressor, dpkg-deb build/extract, private dpkg install/run/remove',{skip:!['dpkg','dpkg-deb','zstd','xz','gzip'].every(have)&&'dpkg tools missing'},()=>{
+  const result=runFunctional(['full','pkg']);
+  assert.match(result.stdout,/\[PASS\] Package extraction \(required\): tar gzip\/xz\/zstd, dpkg-deb build and extract \(zstd, xz\), dpkg install, configure, run, remove of a root-owned package/,result.stdout+result.stderr);
+  assert.equal(result.status,0);
+});
+
+const userns=have('unshare')&&spawnSync('unshare',['--user','--map-user=1000','--map-group=1000','true']).status===0;
+test('root ownership: the lifecycle uses a root-owned package like Ubuntu; an unmapped owner is separated from dpkg mechanics with the full reason',{skip:(!['dpkg','dpkg-deb','zstd','xz','gzip','cc'].every(have)||!userns)&&'dpkg tools, cc or user namespaces missing'},()=>{
+  const source=read(functional);
+  assert.match(source,/dpkg-deb --root-owner-group -Z"\$z" --build pkg/,'Ubuntu packages are root-owned; the fixture must be too');
+  assert.match(source,/pkg_lifecycle "\$d" probe-zstd\.deb root\)/,'the root-owned package is installed first');
+  // Inside a user namespace that maps only uid/gid 1000, chown to root fails with EINVAL (Codex's sandbox).
+  const inNs=(env={})=>spawnSync('unshare',['--user','--map-user=1000','--map-group=1000','bash',functional,'full','pkg'],
+    {encoding:'utf8',timeout:240000,env:{...process.env,HOME:os.tmpdir(),TMPDIR:os.tmpdir(),CORTEX_ROOT:'',...env}});
+  let result=inNs();
+  assert.match(result.stdout,/\[LIMITED\] Package extraction \(required\): not under the Cortex hook, which emulates root ownership; dpkg install, run and remove verified with a caller-owned package; root-owned: dpkg -i: exit 1: error setting ownership of '[^']+': Invalid argument/,result.stdout+result.stderr);
+  // Under the Cortex hook, ownership emulation is the runtime's job: the same failure is a real FAIL.
+  const lib=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-hook-'));
+  try {
+    fs.chmodSync(lib,0o755);
+    fs.writeFileSync(path.join(lib,'h.c'),'int aksara_doctor_test_hook;\n');
+    assert.equal(spawnSync('cc',['-shared','-fPIC','-o',path.join(lib,'libcortex-hook.so'),path.join(lib,'h.c')]).status,0);
+    result=inNs({LD_PRELOAD:path.join(lib,'libcortex-hook.so')});
+    assert.match(result.stdout,/\[FAIL\] Package extraction \(required\): dpkg works for caller-owned files but cannot apply root ownership, so Ubuntu packages fail to install \(ownership emulation is not effective\): dpkg -i: exit 1: error setting ownership of '[^']+': Invalid argument/,result.stdout+result.stderr);
+    assert.equal(result.status,1);
+  } finally { fs.rmSync(lib,{recursive:true,force:true}); }
+});
+
+test('failure reasons keep the specific error line instead of the first 160 characters of progress output',()=>{
+  const source=read(functional);
+  assert.match(source,/key_line\(\) \{/);
+  assert.match(source,/printf 'exit %s: %s' "\$rc" "\$key"/);
+  assert.match(source,/cut -c1-300/);
+});
+
+test('a crashing or ENOSYS tar is reported as a failure with the signal or errno, never as a pass',{skip:!['dpkg','dpkg-deb','zstd','xz','gzip'].every(have)&&'dpkg tools missing'},()=>{
+  const fake=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-fake-tar-'));
+  try {
+    fs.writeFileSync(path.join(fake,'tar'),'#!/bin/bash\nkill -SEGV $$\n',{mode:0o755});
+    let result=runFunctional(['full','pkg'],{PATH:fake+':'+process.env.PATH});
+    assert.match(result.stdout,/\[FAIL\] Package extraction \(required\): tar --gzip round trip: .*Segmentation fault/);
+    assert.equal(result.status,1);
+    fs.writeFileSync(path.join(fake,'tar'),'#!/bin/bash\necho "tar: ./a: Cannot open: Function not implemented" >&2\nexit 2\n',{mode:0o755});
+    result=runFunctional(['full','pkg'],{PATH:fake+':'+process.env.PATH});
+    assert.match(result.stdout,/\[FAIL\] Package extraction \(required\): tar --gzip round trip: ENOSYS \(function not implemented\)/);
+  } finally { fs.rmSync(fake,{recursive:true,force:true}); }
+});
+
+test('the health command emits the six Doctor categories in the order the screen shows them',()=>{
+  const doctor=read(path.join(foundation,'aksara-doctor'));
+  const health=read(linux+'CortexDoctorHealth.kt');
+  const screen=read(linux+'CortexPreviewScreen.kt');
+  const sections=[...doctor.matchAll(/^    section '?([^'\n]+?)'?$/gm)].map(m=>m[1]);
+  const categories=JSON.parse('['+health.match(/val CATEGORIES = listOf\(([^)]*)\)/)[1]+']');
+  assert.deepEqual(sections,categories);
+  assert.deepEqual(categories,['Runtime','Developer Tools','Python Environment','Node Environment','Agent Dependencies','Network']);
+  // Network evidence is tagged; a bare "HTTP 200" line is gone.
+  assert.match(doctor,/\[PASS\] HTTPS \(required\): github\.com answered HTTP %s over TLS/);
+  assert.doesNotMatch(doctor,/printf 'HTTP %s\\n'/);
+  // The screen never derives a category or a status from label words.
+  assert.doesNotMatch(screen,/Limited \/ observed|checks\.groupBy|label\.contains\("python"\)/);
+});
+
+function healthCommand(functionalPath) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-health-'));
+  const doctor=path.join(dir,'aksara-doctor');
+  fs.writeFileSync(doctor,read(path.join(foundation,'aksara-doctor'))
+    .replaceAll('/usr/local/bin/aksara-doctor-functional',functionalPath)
+    .replaceAll('/usr/local/bin/aksara-resilience',path.join(foundation,'aksara-resilience')));
+  return {dir,doctor};
+}
+
+test('health: every section is closed by @end; probes that stop abnormally leave a FAIL line, never a silent pass',()=>{
+  const fake=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-fake-functional-'));
+  const crashing=path.join(fake,'functional');
+  fs.writeFileSync(crashing,'#!/bin/bash\necho "[PASS] partial (required): ok"\nkill -SEGV $$\n',{mode:0o755});
+  const {dir,doctor}=healthCommand(crashing);
+  try {
+    const result=spawnSync('bash',[doctor,'--health','quick'],{encoding:'utf8',timeout:120000,env:{...process.env,HOME:dir,CORTEX_ROOT:''}});
+    const lines=result.stdout.split('\n');
+    const categories=['Runtime','Developer Tools','Python Environment','Node Environment','Agent Dependencies','Network'];
+    assert.deepEqual(lines.filter(l=>l.startsWith('@section ')).map(l=>l.slice(9)),categories);
+    assert.deepEqual(lines.filter(l=>l.startsWith('@end ')).map(l=>l.slice(5)),categories);
+    assert.match(result.stdout,/@section Runtime\n\[PASS\] partial \(required\): ok\n\[FAIL\] Doctor probes \(required\): fs process pty elf path bash stopped by signal 11 \(SEGV\) before finishing\n@end Runtime/);
+    assert.notEqual(result.status,0);
+  } finally { fs.rmSync(fake,{recursive:true,force:true}); fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('the health screen and the inventory never call an unfinished or stopped run verified',()=>{
+  const health=read(linux+'CortexDoctorHealth.kt');
+  const screen=read(linux+'CortexPreviewScreen.kt');
+  const probe=read(linux+'CortexPanelProbe.kt');
+  assert.match(health,/if\(line\.startsWith\("@end "\)\)/);
+  assert.match(health,/val complete=!running&&stopped==null&&exit in 0\.\.1&&ended\.containsAll\(CATEGORIES\)/);
+  // Completion sound only for a complete run without failures; cancel and errors replace the previous report.
+  assert.match(screen,/if\(parsed\.complete&&parsed\.categories\.none\{it\.status==CortexDoctorHealth\.Status\.FAILED\}\) AksaraSound\.COMPLETE else AksaraSound\.ERROR/);
+  assert.match(screen,/catch\(e:CancellationException\)\{\n\s*record\(CortexDoctorHealth\.parse\(runMode,seen,-1,stopped="Cancelled/);
+  assert.match(screen,/color=if\(exit==0&&problem==null&&lines\.isNotEmpty\(\)&&passed==lines\.size\) AksaraSemanticColour\.success/);
+  assert.match(probe,/Timed out after \$\{limit\/1000\} s/);
+});
+
+test('supervisor: cancelling a Doctor run kills its whole tree, including setsid and timeout process groups',{skip:!have('setsid')&&'setsid missing'},()=>{
+  const kotlin=read(linux+'CortexPanelProbe.kt');
+  const supervisor=kotlin.match(/internal val SUPERVISOR = """\n([\s\S]*?)\n\s*"""\.trimIndent\(\)/)[1]
+    .replaceAll("${'$'}",'$').split('\n').map(l=>l.replace(/^ {8}/,'')).join('\n');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-supervisor-'));
+  const marks=path.join(dir,'pids');
+  const sup=path.join(dir,'sup.sh'); fs.writeFileSync(sup,supervisor);
+  const child=path.join(dir,'child.sh');
+  fs.writeFileSync(child,`setsid sleep 300 & echo $! >>${marks}\ntimeout 300 sleep 301 & echo $! >>${marks}\n(sleep 302 & echo $! >>${marks}; wait) & echo $! >>${marks}\nwait\n`);
+  try {
+    const run=spawnSync('bash',['-c',`bash ${sup} bash ${child} & s=$!; for i in $(seq 50); do [ "$(wc -l <${marks} 2>/dev/null)" -ge 4 ] && break; sleep .1; done; sleep .3; kill -TERM $s; wait $s; echo "exit=$?"; sleep .3; for p in $(cat ${marks}); do st=$(cut -d")" -f2 /proc/$p/stat 2>/dev/null | cut -d" " -f2); [ -n "$st" ] && [ "$st" != Z ] && echo "alive=$p:$st"; done; pgrep -f "sleep 30[012]" | sed 's/^/stray=/'; true`],{encoding:'utf8',timeout:30000});
+    assert.match(run.stdout,/exit=143/,run.stdout+run.stderr);
+    assert.doesNotMatch(run.stdout,/alive=|stray=/,run.stdout);
+    // (A killed process may linger as a zombie until its new parent reaps it; it no longer runs.)
+    // A run that ends by itself passes its output and exit status through.
+    const ok=spawnSync('bash',['-c',supervisor,'supervisor','bash','-c','echo hi; exit 3'],{encoding:'utf8'});
+    assert.equal(ok.stdout,'hi\n'); assert.equal(ok.status,3);
+  } finally { spawnSync('pkill',['-f','sleep 30[012]']); fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('Doctor screen: one scroll, health overview without icons or chevrons, maintenance moved out',()=>{
+  const screen=read(linux+'CortexPreviewScreen.kt');
+  const panel=screen.slice(screen.indexOf('private fun CortexDoctorPanel('),screen.indexOf('/** Refresh local inventory'));
+  assert.doesNotMatch(panel,/LazyColumn|verticalScroll|heightIn\(max=/);
+  assert.doesNotMatch(panel,/AksaraIcon|chevron|CortexModalAction|AksaraGlassSurface/);
+  assert.equal((panel.match(/AksaraSettingsCluster \{/g)||[]).length,3,'health, controls, inventory');
+  const doctorBranch=screen.slice(screen.indexOf('"Doctor" -> CortexDoctorPanel('),screen.indexOf('"Uninstall Ubuntu" -> {'));
+  assert.doesNotMatch(doctorBranch,/Clean Installer Cache|Uninstall Ubuntu|Self-Diagnostic|Functional Check/);
+  const storage=screen.slice(screen.indexOf('"Storage" -> {'),screen.indexOf('CortexStorageBrowser(',screen.indexOf('"Storage" -> {')));
+  assert.match(storage,/Clean Installer Cache/);
+  const ubuntu=screen.slice(screen.indexOf('"Ubuntu","OpenCode","Hermes" -> {'),screen.indexOf('"Privacy" ->'));
+  assert.match(ubuntu,/slot==CortexSlot\.MAIN && vm\.status !in setOf\("Setup","Installing","Checking"\) && !vm\.busy/);
+  assert.match(ubuntu,/dialog="Uninstall Ubuntu"/);
+  // The confirmation stays a separate, explicit step and returns to Ubuntu settings.
+  assert.match(screen,/dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"/);
+  assert.match(screen,/CortexModalAction\(uiLabel\("Keep Ubuntu","Kekalkan Ubuntu"\),"close"\)\{dialog="Settings:Ubuntu"\}/);
+});
+
+test('composer input of several lines reaches the shell as a bracketed paste',()=>{
+  const screen=read(linux+'CortexPreviewScreen.kt');
+  const submit=screen.slice(screen.indexOf('    fun submit(text: String) {'),screen.indexOf('private fun startInstall()'));
+  assert.match(submit,/\|\| text\.contains\('\\n'\)\) \{/);
+  assert.match(submit,/current\.emulator\?\.paste\(text\.trimEnd\('\\n','\\r'\)\) \?: current\.write\(text\)\n\s+current\.write\("\\r"\)/);
+});
+
+test('Readline: typed lines print a PS2 prompt per line, a bracketed paste prints none and runs the same script',{skip:!have('python3')&&'python3 missing'},()=>{
+  const harness=String.raw`
+import json, os, pty, re, select, time
+def session(payload):
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ.update(TERM="xterm-256color", PS1="$ ", PS2="> ", INPUTRC="/dev/null")
+        os.execvp("bash", ["bash", "--norc", "--noprofile", "-i"])
+    out = b""
+    def drain(seconds):
+        nonlocal out
+        end = time.time() + seconds
+        while time.time() < end:
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if fd in ready:
+                try: out += os.read(fd, 65536)
+                except OSError: return
+    drain(1.0); start = len(out)
+    os.write(fd, payload); drain(2.0)
+    os.write(fd, b"exit\r"); drain(0.5)
+    os.waitpid(pid, 0)
+    return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\x08", "", out[start:].decode(errors="replace").replace("\r", ""))
+script = "for i in 1 2 3\ndo\n  echo item-$i\ndone\ncat <<'EOF'\n  indented $HOME\nEOF"
+typed = session((script + "\n").replace("\n", "\r").encode())
+pasted = session(b"\x1b[200~" + script.replace("\n", "\r").encode() + b"\x1b[201~\r")
+def summary(text):
+    return {"ps2": len(re.findall(r"(?m)^> ", text)), "items": [l for l in text.splitlines() if re.fullmatch(r"item-\d", l)], "heredoc": "  indented $HOME" in text.splitlines()[max(i for i, l in enumerate(text.splitlines()) if l == "item-3"):] if "item-3" in text.splitlines() else False}
+print(json.dumps({"typed": summary(typed), "pasted": summary(pasted)}))`;
+  const result=spawnSync('python3',['-c',harness],{encoding:'utf8',timeout:30000});
+  assert.equal(result.status,0,result.stderr);
+  const {typed,pasted}=JSON.parse(result.stdout);
+  assert.ok(typed.ps2>=5,'the old path printed a continuation prompt per line');
+  assert.equal(pasted.ps2,0);
+  assert.deepEqual(pasted.items,['item-1','item-2','item-3']);
+  assert.deepEqual(typed.items,pasted.items);
+  // The quoted heredoc runs after the loop, keeps its indentation and is not expanded.
+  assert.equal(pasted.heredoc,true);
+  assert.equal(typed.heredoc,true);
+});

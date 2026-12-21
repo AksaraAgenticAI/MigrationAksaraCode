@@ -94,6 +94,12 @@ internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegist
     content:@Composable ()->Unit
 ){
     val registry=LocalAksaraModalRegistry.current
+    // A soft pop on open and a muted tap on close; Sound Effect OFF, silent mode and active capture mute both.
+    val soundContext=androidx.compose.ui.platform.LocalContext.current
+    DisposableEffect(Unit){
+        AksaraFeedback.play(soundContext,AksaraSound.DIALOG_OPEN)
+        onDispose{AksaraFeedback.play(soundContext,AksaraSound.DIALOG_CLOSE)}
+    }
     if(registry!=null){
         val latestContent=rememberUpdatedState(content)
         val latestDismiss=rememberUpdatedState(onDismissRequest)

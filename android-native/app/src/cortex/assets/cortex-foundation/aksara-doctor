@@ -4,6 +4,19 @@ set +e
 printf '\n=== Aksara Cortex Doctor 3.0 ===\n'
 failed=0
 source /usr/local/bin/aksara-resilience || exit 1
+# Public GitHub reachability; no provider credentials or inference.
+cortex_network_probe() {
+  if ! timeout 15 getent ahosts github.com >/dev/null 2>&1; then printf '%s\n' '[FAIL] DNS (required): github.com does not resolve'; return 1; fi
+  printf '%s\n' '[PASS] DNS (required): github.com resolves'
+  local result rc
+  result=$(timeout 30 curl -sSI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' https://github.com/ 2>&1)
+  rc=$?
+  if [ "$rc" -ne 0 ]; then printf '[FAIL] HTTPS (required): connection to github.com failed (curl exit %s)\n' "$rc"; return 1; fi
+  case "$result" in
+    2??|3??) printf '[PASS] HTTPS (required): github.com answered HTTP %s over TLS\n' "$result" ;;
+    *) printf '[FAIL] HTTPS (required): github.com answered HTTP %s\n' "$result"; return 1 ;;
+  esac
+}
 case "${1:-}" in
   --repair-apt)
     printf '%s\n' 'Repair configures pending Ubuntu packages. No lock deletion, package removal or full upgrade.'
@@ -173,14 +186,59 @@ PY
     mkdir -p "$HOME/.local/state/aksara-agents" || exit 1
     exec flock -n -E 75 "$HOME/.local/state/aksara-agents/install.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-opencode.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-hermes.lock" bash /usr/local/bin/aksara-workstation --runtime ;;
   --network)
-    printf '%s\n' 'Public GitHub HTTPS probe; no provider credentials or inference.'
-    timeout 15 getent ahosts github.com >/dev/null || { printf '%s\n' '[FAIL] DNS'; exit 1; }
-    printf '%s\n' '[PASS] DNS'
-    result=$(timeout 30 curl -sSI --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' https://github.com/)
-    rc=$?
-    if [ "$rc" -ne 0 ]; then printf '[FAIL] HTTPS transport (exit %s)\n' "$rc"; exit 1; fi
-    printf 'HTTP %s\n' "$result"
-    case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
+    cortex_network_probe
+    exit $?
+    ;;
+  --health)
+    # The Doctor screen's health overview: each section's evidence, in the functional format
+    # ([STATUS] Label (required|optional): detail). Quick is offline and takes seconds; Full adds compilers,
+    # package extraction and the public network (DNS and HTTPS to github.com).
+    mode=${2:-quick}
+    case "$mode" in quick|full) ;; *) printf '%s\n' 'Usage: aksara-doctor --health quick|full' >&2; exit 2 ;; esac
+    failed=0 open=
+    # Exit 0 or 1 is a finished probe run (1: it reported a failure); anything else means the probes
+    # themselves stopped (killed, crashed), which is evidence of its own and never a silent pass.
+    functional() {
+      bash /usr/local/bin/aksara-doctor-functional "$mode" "$@" | grep '^\['
+      local rc=${PIPESTATUS[0]}
+      case "$rc" in
+        0) ;;
+        1) failed=1 ;;
+        *) failed=1
+           if [ "$rc" -gt 128 ]; then printf '[FAIL] Doctor probes (required): %s stopped by signal %s (%s) before finishing\n' "$*" "$((rc - 128))" "$(kill -l "$((rc - 128))" 2>/dev/null || printf unknown)"
+           else printf '[FAIL] Doctor probes (required): %s stopped with exit %s before finishing\n' "$*" "$rc"; fi ;;
+      esac
+    }
+    # Each section is closed by "@end": the screen never treats an unclosed section as verified.
+    section() { [ -z "$open" ] || printf '@end %s\n' "$open"; open=$1; printf '@section %s\n' "$1"; }
+    section Runtime
+    if [ "$mode" = full ]; then functional fs process pty elf path pkg bash; else functional fs process pty elf path bash; fi
+    section 'Developer Tools'
+    if [ "$mode" = full ]; then functional git gh sqlite c cpp rust go java ffmpeg; else functional git gh sqlite; fi
+    section 'Python Environment'
+    functional python
+    section 'Node Environment'
+    if [ "$mode" = full ]; then functional node npm; else functional node; fi
+    section 'Agent Dependencies'
+    for agent in opencode hermes; do
+      case "$agent" in opencode) label=OpenCode ;; *) label=Hermes ;; esac
+      state=$(cortex_agent_state "$agent" "$HOME/.local/state/aksara-agents")
+      case "$state" in
+        'Not Installed') printf '[NOT INSTALLED] %s (optional)\n' "$label" ;;
+        Interrupted) printf '[FAIL] %s (optional): installation was interrupted; open %s to resume it\n' "$label" "$label"; failed=1 ;;
+        Degraded) printf '[FAIL] %s (optional): installed, but its executable does not run\n' "$label"; failed=1 ;;
+        'Setup Required') printf '[LIMITED] %s (optional): installed; provider setup required\n' "$label" ;;
+        'Installed (last inference passed)') printf '[PASS] %s (optional): last inference verified\n' "$label" ;;
+        # cortex_agent_state answers Installed only after the launcher ran (cortex_probe, its version flag).
+        *) printf '[PASS] %s (optional): launcher runs (version check); inference needs a provider and is not run by Doctor\n' "$label" ;;
+      esac
+    done
+    cortex_dependency_report | sed 's/^\[MISSING\/DEGRADED\]/[FAIL]/'; [ "${PIPESTATUS[0]}" -eq 0 ] || failed=1
+    section 'Network'
+    if [ "$mode" = full ]; then cortex_network_probe || failed=1
+    else printf '[NOT TESTED] Network (optional): uses the internet; runs in Full mode\n'; fi
+    printf '@end %s\n' "$open"
+    exit "$failed"
     ;;
   --ssh)
     if [ "$#" -ne 3 ]; then
@@ -198,7 +256,7 @@ PY
     exec /usr/local/bin/aksara-workspace verify "$2" "$4" --revision "$3"
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--quick|--full [PROBE ...]|--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--quick|--full [PROBE ...]|--health quick|full|--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m

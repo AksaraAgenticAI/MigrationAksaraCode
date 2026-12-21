@@ -85,7 +85,8 @@ internal object AksaraHaptics {
         }.getOrDefault(false)
     }
     fun play(view:View,event:AksaraHapticEvent){
-        if(!view.isHapticFeedbackEnabled || !view.isAttachedToWindow)return
+        // The in-app Haptic Feedback preference and Android's own touch-feedback setting both apply.
+        if(!AksaraFeedback.hapticEnabled || !view.isHapticFeedbackEnabled || !view.isAttachedToWindow)return
         val now=SystemClock.uptimeMillis()
         if(now-(lastPulse[view]?:-1000L)<45L)return
         val effect=when(event){

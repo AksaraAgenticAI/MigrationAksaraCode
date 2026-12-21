@@ -489,7 +489,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(today,/weight\(if\(compact\)\.20f else \.21f\),\"GitHub\"/);
 
   const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
-  assert.match(cortexRuntime,/const val sourceRevision = "8f0c2c9408738c95c31bb5fcf73a4d419f15b054"/);
+  assert.match(cortexRuntime,/const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"/);
   assert.match(cortexRuntime,/"PATH=" \+ guestPath\(context, originalPath\)/);
   assert.match(cortexRuntime,/private fun guestPath\(context: Context, path: String\)/);
   assert.doesNotMatch(cortexRuntime,/aksara-path\.sh|AksaraLinuxRuntime/);

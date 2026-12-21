@@ -2,8 +2,8 @@
 # Fetch the exact upstream source and attested ARM64 release. Fail closed on mismatch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PIN=8f0c2c9408738c95c31bb5fcf73a4d419f15b054
-TAG=v1.29.1
+PIN=c3d3f4a10c046fd6c834c772b97f7578b46a04a0
+TAG=v1.30.11
 UPSTREAM=ssfuisu/cortex
 APK=Cortex-arm64-v8a-signed.apk
 TEMP="$(mktemp -d)"
