@@ -138,9 +138,11 @@ private object CortexSessionOwner {
 class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), TerminalSessionClient, TerminalViewClient {
     var status by mutableStateOf("Checking")
         private set
-    var progress by mutableIntStateOf(0)
+    /** Installer lifecycle (stages, measured progress, rate, estimate); null when no installation ran. */
+    internal var install by mutableStateOf<CortexInstallTracker.View?>(null)
         private set
-    var initializationStage by mutableIntStateOf(0)
+    /** Why the last installation is not healthy (failure or Doctor findings); empty when it is. */
+    var installIssue by mutableStateOf("")
         private set
     var readySince by mutableLongStateOf(0L)
         private set
@@ -210,10 +212,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun stopRaw(slot:CortexSlot){sessions[slot]?.finishIfRunning()}
     internal fun agentUsable(slot:CortexSlot)=installedAgents[slot] in setOf("Installed","Verified","Setup Required")
     internal fun readyForNativeRun(slot:CortexSlot):Boolean = nativeAgents.historyReady(slot)&&(installedAgents[slot] in setOf("Installed","Verified")||installedAgents[slot]=="Setup Required"&&nativeAgents.hasNativeProvider(slot))
-    internal fun requestNative(slot:CortexSlot,operation:String,prompt:String=""):Boolean {
+    internal fun requestNative(slot:CortexSlot,operation:String,prompt:String="",directory:String=""):Boolean {
         if(slot==CortexSlot.MAIN||status!="Ready"||busy||rawActive(slot)||agentLaunchJob?.isActive==true)return false
         if(operation=="run"&&!readyForNativeRun(slot))return false
-        return nativeAgents.request(slot,operation,prompt)
+        return nativeAgents.request(slot,operation,prompt,directory=directory)
     }
     internal fun installNative(slot:CortexSlot) {
         if(requestNative(slot,"install"))confirmNative(slot)
@@ -338,6 +340,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
         projectTerminals.clear()
         hiddenProjectTerminals.clear()
+        // A running installation is cancelled; it stays busy until its worker has actually stopped, so nothing
+        // can start a second installation over it in the meantime. Its own cleanup clears the flag.
+        val installing = status == "Installing" && runtimeJob?.isActive == true
         runtimeJob?.cancel()
         agentLaunchJob?.cancel()
         agentRefreshJob?.cancel()
@@ -345,7 +350,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         refreshPending=false
         agentLaunchJob=null
         runtimeJob = null
-        busy = false
+        busy = installing
         val closing = sessions.values.toList()
         sessions.clear()
         closing.forEach { it.finishIfRunning() }
@@ -390,10 +395,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     internal fun dismissTaskView(){ if(lastTaskSlot?.let{nativeAgents.isBusy(it)||nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null}!=true)lastTaskSlot=null }
     internal fun canSubmitTask(prompt:String):Boolean=selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&prompt.isNotBlank()&&automaticRoute(prompt)!=null
-    internal fun submitTask(prompt:String):Boolean{
+    /** [directory] is the Terminal's resolved working directory: the task runs there, not in a default workspace. */
+    internal fun submitTask(prompt:String,directory:String=""):Boolean{
         if(!canSubmitTask(prompt))return false
         val target=automaticRoute(prompt)?:return false
-        if(!requestNative(target,"run",prompt))return false
+        if(!requestNative(target,"run",prompt,directory))return false
         lastTaskSlot=target
         return true
     }
@@ -421,14 +427,25 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             ssh.review(selectedSlot,line,true,::sshReady)
             return true
         }
-        if(status=="Ready"&&submitTask(line))return true
+        // The task runs in the directory the shell is actually in (kernel cwd, else the shell's own report).
+        val place=CortexWorkingDirectory.resolve(proc,CortexComposerRoute.liveShellPid(report,lastIdleShell,terminal.pid,alive),root,state?.cwd,
+            CortexAgentRuntime.rootAliases(getApplication()))
+        if(place is CortexWorkingDirectory.Result.Unavailable){
+            directoryIssue=place
+            composerNotice=ComposerHold.DIRECTORY_UNAVAILABLE
+            return false
+        }
+        val directory=(place as CortexWorkingDirectory.Result.Ready).host.path
+        if(status=="Ready"&&submitTask(line,directory))return true
         composerNotice=if(lastTaskSlot?.let{nativeAgents.isBusy(it)||nativeAgents.queueRunning(it)}==true||nativeAgents.activeSlots().isNotEmpty())
             ComposerHold.TASK_RUNNING else ComposerHold.AGENT_NOT_READY
         return false
     }
     /** Why the last composer line was kept instead of running; cleared on the next routed line. */
-    internal enum class ComposerHold { TASK_RUNNING, AGENT_NOT_READY }
+    internal enum class ComposerHold { TASK_RUNNING, AGENT_NOT_READY, DIRECTORY_UNAVAILABLE }
     internal var composerNotice by mutableStateOf<ComposerHold?>(null)
+    /** Why the Terminal directory cannot host a task; shown with DIRECTORY_UNAVAILABLE. */
+    internal var directoryIssue by mutableStateOf<CortexWorkingDirectory.Result.Unavailable?>(null)
     
     private var lastIdleShell:CortexComposerRoute.ShellState?=null
     private fun automaticRoute(prompt:String):CortexSlot?{
@@ -554,9 +571,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     val developerReady = withContext(Dispatchers.IO) { CortexPreviewRuntime.verifyShell(getApplication()) }
                     startSession(developerReady)
                 } else {
+                    // An installation interrupted earlier (cancelled, or the app was stopped) is shown as such, never as ready.
+                    val phase = withContext(Dispatchers.IO) { CortexPreviewRuntime.installPhase(getApplication()) }
+                    installIssue = if (phase == CortexInstallTransaction.Phase.NONE) "" else interruptedInstallNotice(phase, cancelled = false)
                     status = "Setup"
-                    initializationStage = 0
-                    progress = 0
                     installedAgents.putAll(CortexSlot.entries.filter { it != CortexSlot.MAIN }.associateWith { "Not Installed" })
                     detail = "Cortex Initialization · Awaiting Consent"
                 }
@@ -578,28 +596,133 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 current.write("\r")
             } else current.write(text + "\r")
         } else if (status=="Setup" && (text.trim().equals("setuju", true)||text.trim().equals("agree", true))) {
-            busy = true
-            status = "Installing"
-            my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress","idle")
-            my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.agent.ubuntu","installing")
-            initializationStage = 1
-            progress = 0
-            detail = "Cortex Initialization · Installing"
-            runtimeJob = viewModelScope.launch {
-                try {
-                    val developerReady = runInterruptible(Dispatchers.IO) {
-                        CortexPreviewRuntime.install(getApplication(), stage = { stage ->
-                            viewModelScope.launch { if (status == "Installing") initializationStage = stage }
-                        }) { percent ->
-                            viewModelScope.launch { if (status == "Installing") { progress = percent.coerceIn(0,100);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress",progress.toString()) } }
-                        }
-                    }
-                    startSession(developerReady)
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(750) }
-                finally { busy = false;my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress","idle") }
-            }
+            startInstall()
         } else checkRuntime()
+    }
+
+    /** Install Ubuntu once; reports measured stages to the installer screen and the Dynamic Island. */
+    private fun startInstall() {
+        if (busy) return
+        val app = getApplication<Application>()
+        busy = true
+        status = "Installing"
+        installIssue = ""
+        // Foreground lease: the installation continues while the app is in the background.
+        AksaraRuntimeService.start(app)
+        val bus = my.aksara.nativeapp.feature.chat.NativeRuntimeBus
+        bus.publish("cortex.ubuntu.progress","idle")
+        bus.publish("cortex.agent.ubuntu","installing")
+        val tracker = CortexInstallTracker(android.os.SystemClock::elapsedRealtime, CortexPreviewRuntime.isBasic(app))
+        install = tracker.view()
+        detail = "Cortex Initialization · Installing"
+        var published = ""
+        fun publish() {
+            val view = tracker.view()
+            install = view
+            // The Island shows the current stage's measured percent, or no number when it cannot be measured.
+            val value = view.fraction?.takeIf { view.current in setOf(CortexInstallStage.DOWNLOAD, CortexInstallStage.EXTRACT) }?.let { (it * 100).toInt().coerceIn(0, 100).toString() } ?: "idle"
+            if (value != published) { published = value; bus.publish("cortex.ubuntu.progress", value) }
+        }
+        val ticker = viewModelScope.launch { while (true) { delay(1000); install = tracker.view() } }
+        runtimeJob = viewModelScope.launch {
+            try {
+                val developerReady = runInterruptible(Dispatchers.IO) {
+                    CortexPreviewRuntime.install(app) { update -> tracker.update(update); viewModelScope.launch { if (status == "Installing") publish() } }
+                }
+                // Interruptible: Cancel stops the Doctor child process instead of waiting for its timeout.
+                val doctor = runInterruptible(Dispatchers.IO) {
+                    try { CortexPreviewRuntime.quickDoctor(app) }
+                    catch (e: InterruptedException) { throw e }
+                    catch (e: Exception) { CortexDoctorReport(-1, emptyList()) }
+                }
+                // The installation is recorded complete only after a Doctor check that ran to its end. Otherwise it
+                // stays incomplete: no session starts, and Retry resumes from configuration without extracting again.
+                check(doctor.completed) { "Doctor verification did not complete (exit ${doctor.exit}). Retry continues from configuration; Ubuntu is not extracted again." }
+                tracker.update(CortexInstallUpdate(CortexInstallStage.PREPARE)); publish()
+                // Completion and the first session are one step, so a late Cancel cannot leave a recorded-complete
+                // installation behind an error message.
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.IO) { CortexPreviewRuntime.completeInstall(app) }
+                    startSession(developerReady)
+                }
+                tracker.finish()
+                // A new installation that fails functional verification is usable for repair but never reported healthy.
+                if (!doctor.healthy) {
+                    val problems = doctor.problems.joinToString(", ") { it.label }
+                    installIssue = if (doctor.entries.isEmpty()) "Doctor verification did not complete (exit ${doctor.exit}). Run aksara-doctor --quick."
+                        else "Doctor found issues: $problems. Run aksara-doctor --quick for details."
+                    detail = "Ubuntu installed · not verified healthy. $installIssue"
+                }
+            } catch (e: CancellationException) {
+                tracker.fail()
+                // A cancelled install stays recorded as incomplete: it is never treated as installed, and Retry continues it.
+                val phase = withContext(NonCancellable + Dispatchers.IO) { runCatching { CortexPreviewRuntime.installPhase(app) }.getOrNull() }
+                status = "Error"
+                installIssue = interruptedInstallNotice(phase, cancelled = true)
+                detail = installIssue
+                throw e
+            }
+            catch (e: Exception) { tracker.fail(); status = "Error"; installIssue = e.message.orEmpty().take(400); detail = e.message.orEmpty().take(750) }
+            finally {
+                ticker.cancel()
+                install = tracker.view()
+                busy = false
+                bus.publish("cortex.ubuntu.progress","idle")
+                // The foreground lease was taken for the installation; without a session it is released, not left behind.
+                if (sessions.values.none { it.isRunning } && nativeAgents.activeSlots().isEmpty()) AksaraRuntimeService.releaseIfIdle()
+                val summary = tracker.summary()
+                withContext(NonCancellable + Dispatchers.IO) { CortexDiagnosticJournal(File(app.filesDir,"cortex-diagnostics"),"installer").append(summary) }
+            }
+        }
+    }
+
+    private fun interruptedInstallNotice(phase: CortexInstallTransaction.Phase?, cancelled: Boolean): String {
+        val what = if (cancelled) "Installation cancelled." else "The previous installation did not finish."
+        return when (phase) {
+            CortexInstallTransaction.Phase.FINALIZE -> "$what Ubuntu was extracted but not yet configured and verified; it is not used. Installing continues from configuration without extracting again."
+            CortexInstallTransaction.Phase.EXTRACT -> "$what Extraction did not finish; the incomplete Ubuntu is not used. Installing extracts it again."
+            else -> "$what The incomplete Ubuntu is not used. Installing continues it."
+        }
+    }
+
+    /** Stop a running installation at its next interruptible point. */
+    fun cancelInstall() { if (status == "Installing") runtimeJob?.cancel() }
+
+    /** Retry after a failed installation; a complete rootfs is not extracted again. */
+    fun retryInstall() { if (!busy && status == "Error" && install?.failed == true) { status = "Setup"; startInstall() } }
+
+    var maintenanceNotice by mutableStateOf("")
+        private set
+
+    fun cleanInstallerCache() {
+        if (busy) return
+        viewModelScope.launch {
+            val freed = withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.cleanInstallerCache(getApplication()) }.getOrDefault(0L) }
+            maintenanceNotice = "Installer cache cleaned · " + CortexInstallMaintenance.gib(freed) + " freed"
+        }
+    }
+
+    /** Explicitly confirmed by the user: stops every session and agent, then removes Ubuntu and its home. */
+    fun uninstallUbuntu() {
+        if (busy) return
+        busy = true
+        status = "Checking"
+        runtimeJob = viewModelScope.launch {
+            try {
+                nativeAgents.cancelAll()
+                sessions.values.toList().forEach { it.finishIfRunning() }
+                sessions.clear()
+                publishSessions()
+                withContext(Dispatchers.IO) { CortexPreviewRuntime.uninstall(getApplication()) }
+                install = null
+                installIssue = ""
+                maintenanceNotice = "Ubuntu removed"
+                status = "Setup"
+                detail = "Cortex Initialization · Awaiting Consent"
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { status = "Error"; detail = e.message.orEmpty().take(750) }
+            finally { busy = false }
+        }
     }
 
     private suspend fun startSession(developerReady: Boolean) {
@@ -619,7 +742,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         sessions[CortexSlot.MAIN] = next
         if(selectedSlot==CortexSlot.MAIN) terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         status = "Ready"
-        initializationStage = 4
         developerOverlayReady = developerReady
         readySince = android.os.SystemClock.elapsedRealtime()
         refreshAgents()
@@ -642,7 +764,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
             else intArrayOf(0xFF969FA9.toInt(),0xFFF1A5A1.toInt(),0xFF87D6AD.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFD6DEE8.toInt(),0xFFAEB9C7.toInt(),0xFFF1A5A1.toInt(),0xFF9ED8B5.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFF4F7FB.toInt())
         palette.copyInto(colors)
-        colors[256]=if(light)0xFF211E1B.toInt() else 0xFFF4F7FB.toInt() // default foreground
+        colors[256]=if(light)0xFF211E1B.toInt() else 0xFFFFFFFF.toInt() // default foreground: solid white over the wallpaper
         colors[257]=if(light)0xFFF5F1EB.toInt() else 0xFF101010.toInt() // inverse-video/default background
         colors[258]=colors[256] // cursor follows the readable terminal foreground
         // Keep the existing transparent terminal host and PTY unchanged.
@@ -896,8 +1018,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
         WorkspaceIslandSlot(true)
-        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,role=LiquidGlassRole.Bubble,border=Color.Transparent,bubbleTint=AksaraUnifiedGlass.assistantBubble) {
-        Column(Modifier.fillMaxSize().padding(8.dp)) {
+        // Clean Workspace: the terminal and agent output sit directly on the shared wallpaper (same treatment and
+        // dimming as Main Chat), with Main Chat's horizontal content inset. No panel, border, tint or shadow.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().padding(horizontal=13.dp,vertical=4.dp)) {
             if((project==null && !mainSelected && vm.raw(selectedSlot)) || hasProjectTerminal) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     if(project==null && !mainSelected && vm.raw(selectedSlot)) {
@@ -931,18 +1055,20 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 val terminalTheme=AksaraThemeState.theme
                 val taskSlot=if(project==null&&mainSelected)vm.lastTaskSlot else null
-                if(taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+vm.nativeAgents.state(taskSlot).workspace;dialog="Storage"},onMessageMenu={selectedMessage=it;dialog="Message Actions"})
+                // One workspace: while a task runs or has a reply, its output takes most of the height and the
+                // live Terminal keeps a strip below; otherwise the Terminal fills the surface.
+                val taskState=taskSlot?.let{vm.nativeAgents.state(it)}
+                val taskWeight=if(taskSlot!=null&&(vm.nativeAgents.isBusy(taskSlot)||taskState?.answer?.isNotEmpty()==true||taskState?.pending!=null))2.2f else 1f
+                if(taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm,Modifier.weight(taskWeight).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+vm.nativeAgents.state(taskSlot).workspace;dialog="Storage"},onMessageMenu={selectedMessage=it;dialog="Message Actions"})
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
-                    setTypeface(ctx.resources.getFont(my.aksara.nativeapp.R.font.jetbrains_mono_regular))
+                    CortexTerminalStyle.apply(this,terminalTheme)
                     isFocusable=true; isFocusableInTouchMode=true
                     vm.attach(this)
-                } }, update={ terminalTheme.let{_->vm.attach(it)} }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
+                } }, update={ CortexTerminalStyle.applyShadow(it,terminalTheme); vm.attach(it) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    if(vm.status in setOf("Setup","Installing")) {
-                        CortexInitialization(vm.status,vm.initializationStage,vm.progress,Modifier.weight(1f),onAgree={vm.submit("agree")})
+                    if(vm.status in setOf("Setup","Installing")||vm.install?.failed==true) {
+                        CortexInitialization(vm.status,vm.install,vm.installIssue,Modifier.weight(1f),onAgree={vm.submit("agree")},onRetry={vm.retryInstall()},onCancel={vm.cancelInstall()})
                     } else {
                         Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
                         Text(vm.detail,color=uiTextColor(pale),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
@@ -974,10 +1100,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             Text(when(hold){
                 CortexPreviewViewModel.ComposerHold.TASK_RUNNING->uiLabel("A task is still running. Your instruction was kept, not sent to the shell; send it when the task finishes.","Tugasan masih berjalan. Arahan anda disimpan, tidak dihantar ke shell; hantar selepas tugasan selesai.")
                 CortexPreviewViewModel.ComposerHold.AGENT_NOT_READY->uiLabel("The engineering agent is not ready. Your instruction was kept, not sent to the shell.","Agen kejuruteraan belum sedia. Arahan anda disimpan, tidak dihantar ke shell.")
+                CortexPreviewViewModel.ComposerHold.DIRECTORY_UNAVAILABLE->vm.directoryIssue?.let{CortexWorkingDirectory.explain(it,uiLabel("en","ms")=="en")}.orEmpty()
             },color=uiAccent(),fontSize=11.sp)
         }
         if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Cortex HUB.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Cortex HUB."),color=uiAccent(),fontSize=11.sp)
-        else if(!projectTerminalVisible) CortexCommandBar(
+        else if(!projectTerminalVisible&&(project!=null||vm.session!=null||vm.status=="Ready")) CortexCommandBar(
             value=input,
             enabled=if(project!=null)vm.ssh.canReview(selectedSlot,input,vm.automaticEngineering,vm::sshReady) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
             placeholder=if(project!=null) project.name else if(mainSelected) uiLabel("Command, or describe a task…","Arahan, atau terangkan tugasan…") else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Describe Your Task…" else "Agent Command…",
@@ -1182,8 +1309,20 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Doctor" -> if(vm.status=="Setup")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
                     CortexDoctorPanel(vm.status,command={command(it)},recheck={openRuntimeSetup()})
+                    // Doctor 3.0 functional verification runs in the Terminal so its output stays visible.
+                    CortexModalAction(uiLabel("Functional Check (Quick)","Semakan Fungsi (Pantas)"),"activity"){command("aksara-doctor --quick")}
+                    CortexModalAction(uiLabel("Functional Check (Full)","Semakan Fungsi (Penuh)"),"activity"){command("aksara-doctor --full")}
+                    CortexModalAction(uiLabel("Clean Installer Cache","Bersihkan Cache Pemasang"),"trash"){vm.cleanInstallerCache()}
+                    CortexModalAction(uiLabel("Uninstall Ubuntu","Nyahpasang Ubuntu"),"trash"){dialog="Uninstall Ubuntu"}
+                    if(vm.maintenanceNotice.isNotBlank())Text(vm.maintenanceNotice,color=uiTextColor(muted),fontSize=11.sp)
                     CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
                     CortexModalAction("Runtime Event Journal","journal"){dialog="Runtime Event Journal"}
+                }
+                // Explicit, separate confirmation; nothing is removed from the Doctor screen itself.
+                "Uninstall Ubuntu" -> {
+                    Text(uiLabel("This stops every Terminal and agent and permanently deletes Ubuntu, including its home directory and workspaces. Shared storage shortcuts are removed as links; the files they point to are not deleted.","Ini menghentikan semua Terminal dan agent serta memadam Ubuntu secara kekal, termasuk direktori home dan ruang kerjanya. Pintasan storan kongsi dipadam sebagai pautan; fail yang ditunjuk tidak dipadam."),color=uiTextColor(pale),fontSize=12.sp)
+                    CortexModalAction(uiLabel("Uninstall permanently","Nyahpasang secara kekal"),"trash"){dialog="";vm.uninstallUbuntu()}
+                    CortexModalAction(uiLabel("Keep Ubuntu","Kekalkan Ubuntu"),"close"){dialog="Doctor"}
                 }
                 "Self-Diagnostic" -> {
                     AksaraSelfDiagnostic(null)
@@ -1745,42 +1884,62 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 }
 
 @Composable
-private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier,onAgree:()->Unit) {
-    val installing=status=="Installing"
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text(uiLabel("Your Engineering Workspace","Ruang Kerja Kejuruteraan Anda"),color=uiTextColor(pale),fontSize=16.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
-        Text(uiLabel("A native Ubuntu 26.04 ARM64 environment powered by Aksara Cortex, running directly on Android through the Native ELF Loader without root access or PRoot.","Persekitaran Ubuntu 26.04 ARM64 natif oleh Aksara Cortex, berjalan terus pada Android melalui Native ELF Loader tanpa akses root atau PRoot."),color=uiTextColor(pale),fontSize=13.sp)
-        for (label in listOf(uiLabel("Native ELF Execution","Pelaksanaan ELF Natif"),uiLabel("Integrated Developer Toolchain","Peralatan Pembangunan Bersepadu"),uiLabel("OpenCode & Hermes Agents","Ejen OpenCode & Hermes"),uiLabel("Intelligent Coding & Automation","Pengekodan Pintar & Automasi"),uiLabel("Local & Remote Workspaces","Ruang Kerja Tempatan & Jauh"),uiLabel("Persistent Storage","Storan Kekal"),uiLabel("Background Execution","Pelaksanaan Latar"),uiLabel("Android System Integration","Integrasi Sistem Android")) ) {
-            Text("• $label",color=uiTextColor(pale),fontSize=12.sp)
+private fun CortexInitialization(status:String,install:CortexInstallTracker.View?,issue:String,modifier:Modifier=Modifier,onAgree:()->Unit,onRetry:()->Unit,onCancel:()->Unit) {
+    val context=LocalContext.current
+    val english=uiLabel("en","ms")=="en"
+    val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Text("Cortex",color=uiTextColor(pale),fontFamily=FluidityTypography.heading,fontSize=18.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
+        Text("Ubuntu 26.04 ARM64 · Native ELF Loader",color=uiTextColor(muted),fontSize=12.sp)
+        if(install==null) {
+            if(issue.isNotBlank())Text(issue,color=uiTextColor(muted),fontSize=12.sp)
+            if(notice.isNotBlank())Text(notice,color=uiTextColor(muted),fontSize=12.sp)
+            CortexModalAction(uiLabel("Install Ubuntu","Pasang Ubuntu"),"download",onAgree)
+            return@Column
         }
         HorizontalDivider(color=glassEdge)
-        val context=LocalContext.current
-        val basic=remember(context){CortexPreviewRuntime.isBasic(context)}
-        val english=uiLabel("en","ms")=="en"
-        val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
-        Text(uiLabel("Installation","Pemasangan"),color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
-        if(basic) AksaraText(uiLabel("Base RootFS","RootFS Asas"),size=12f,color=uiTextColor(muted))
-        else CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),uiLabel("Bundled","Disertakan"))
-        if(installing) {
-            val steps=listOf(uiLabel("Ubuntu RootFS","Ubuntu RootFS"),uiLabel("Filesystem Configuration","Konfigurasi Sistem Fail"),uiLabel("Runtime Integrity Verification","Pengesahan Integriti Runtime"))
-            steps.forEachIndexed { i,label ->
-                val n=i+1
-                CortexStatusLine(label,uiStatusLabel(when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"}))
+        val labels=mapOf(
+            CortexInstallStage.DOWNLOAD to uiLabel("Downloading Ubuntu","Memuat turun Ubuntu"),
+            CortexInstallStage.EXTRACT to uiLabel("Extracting filesystem","Mengekstrak sistem fail"),
+            CortexInstallStage.CONFIGURE to uiLabel("Configuring environment","Mengkonfigurasi persekitaran"),
+            CortexInstallStage.VERIFY to uiLabel("Verifying runtime","Mengesahkan runtime"),
+            CortexInstallStage.PREPARE to uiLabel("Preparing workspace","Menyediakan ruang kerja"))
+        install.stages.forEach{stage->
+            val value=when(stage.status){
+                CortexInstallTracker.Status.PENDING->"Pending"
+                CortexInstallTracker.Status.RUNNING->"Running"
+                CortexInstallTracker.Status.COMPLETED->"Completed"
+                CortexInstallTracker.Status.FAILED->"Failed"
+                CortexInstallTracker.Status.BUNDLED->"Completed"
             }
-            if(stage==1) {
-                LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
-                CortexStatusLine(if(basic) uiLabel("Download / RootFS Extraction","Muat turun / Ekstrak RootFS") else uiLabel("RootFS Extraction","Ekstrak RootFS"),"$progress%")
-            } else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
-        } else {
-            Text(notice,color=uiTextColor(pale),fontSize=12.sp)
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(uiStatusLabel("Awaiting Consent"),color=uiTextColor(muted),fontSize=12.sp,maxLines=1)
-            }
-            CortexModalAction(uiLabel("Agree & Install","Setuju dan pasang"),"download",onAgree)
+            val shown=uiStatusLabel(value)+if(stage.status==CortexInstallTracker.Status.BUNDLED)" · "+uiLabel("bundled","disertakan") else ""
+            CortexStatusLine(labels.getValue(stage.stage),shown,if(stage.status==CortexInstallTracker.Status.FAILED)AksaraSemanticColour.error else if(stage.status==CortexInstallTracker.Status.RUNNING)uiAccent() else muted)
+        }
+        if(!install.failed&&!install.finished){
+            // Measured progress only: the current stage's own fraction, otherwise an indeterminate indicator.
+            val fraction=install.fraction
+            if(fraction!=null)LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+            else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+            val facts=listOfNotNull(
+                install.bytesDone?.let{done->install.bytesTotal?.let{total->cortexBytes(done)+" / "+cortexBytes(total)}?:cortexBytes(done)},
+                install.bytesPerSecond?.let{cortexBytes(it)+"/s"},
+                cortexElapsedLabel(install.elapsedMs)+" "+uiLabel("elapsed","berlalu"),
+                install.etaMs?.let{"≈ "+cortexElapsedLabel(it)+" "+uiLabel("left in this stage (estimate)","lagi bagi peringkat ini (anggaran)")})
+            Text(facts.joinToString(" · "),color=uiTextColor(muted),fontSize=11.sp)
+            if(status=="Installing")CortexModalAction(uiLabel("Cancel installation","Batalkan pemasangan"),"close",onCancel)
+        }
+        if(install.failed){
+            if(issue.isNotBlank())Text(issue,color=AksaraSemanticColour.error,fontSize=12.sp)
+            if(status=="Error")CortexModalAction(uiLabel("Retry","Cuba semula"),"refresh",onRetry)
         }
     }
 }
 
+private fun cortexBytes(bytes:Long):String=when{
+    bytes>=1L shl 30->String.format(java.util.Locale.US,"%.2f GiB",bytes/1073741824.0)
+    bytes>=1L shl 20->String.format(java.util.Locale.US,"%.1f MiB",bytes/1048576.0)
+    else->String.format(java.util.Locale.US,"%d KiB",bytes/1024)
+}
 
 @Composable
 private fun CortexRuntimeRequired(runtime:String,onRuntimeSetup:()->Unit){

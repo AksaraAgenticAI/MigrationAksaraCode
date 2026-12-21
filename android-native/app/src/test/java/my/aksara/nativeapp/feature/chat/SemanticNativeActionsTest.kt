@@ -91,6 +91,38 @@ class SemanticNativeActionsTest {
         assertEquals(3,next.getJSONArray("nativeResults").length())
     }
 
+    @Test fun interruptedContinuationKeepsPartialTextAndExecutedResultsWithoutFalseCompletion() {
+        val run=ActionTurnRun()
+        run.record(call("g1",read("today.github")),receipt("today.github"),false)
+        val handoff=ChatEvent.Done("","aksara_local",emptyList(),researchStatus="native_action_pending")
+        val done=run.interrupted("Aku semak repo GitHub kau.","Repo ini ada",handoff)
+        assertTrue(done.partial)
+        assertNull(done.actionTurn)
+        assertNull(done.nativeAction)
+        assertTrue(done.reply.startsWith("Aku semak repo GitHub kau.\n\nRepo ini ada"))
+        assertTrue(done.reply.contains(ActionTurnRun.INTERRUPTED_RESULTS))
+        assertTrue(done.reply.endsWith("data for today.github"))
+        assertEquals(listOf("today.github"),done.toolsUsed)
+        assertNotEquals("native_action_pending",done.researchStatus)
+        // Nothing executed: the partial text stays, marked incomplete, with no invented result block.
+        val empty=ActionTurnRun().interrupted("","Separa",handoff)
+        assertEquals("Separa",empty.reply)
+        assertTrue(empty.partial)
+    }
+
+    @Test fun aStepOfOnlyRepeatedCallsNeedsNoFurtherProviderRoundTrip() {
+        val run=ActionTurnRun()
+        val btc=NativeActionDirective("today.crypto","BTC","groq","model")
+        val first=run.record(call("c1",btc),receipt("today.crypto"),false)
+        assertFalse(ActionTurnRun.onlyRepeats(listOf(first)))
+        val again=run.record(call("c2",btc),run.prior(btc)!!.result,true)
+        assertTrue(ActionTurnRun.onlyRepeats(listOf(again)))
+        // A repeat beside new work still returns the new result.
+        val eth=run.record(call("c3",btc.copy(prompt="ETH")),receipt("today.crypto"),false)
+        assertFalse(ActionTurnRun.onlyRepeats(listOf(again,eth)))
+        assertFalse(ActionTurnRun.onlyRepeats(emptyList()))
+    }
+
     @Test fun duplicateCallsAreNeverExecutedTwiceButDifferentArgumentsAre() {
         val run=ActionTurnRun()
         val btc=NativeActionDirective("today.crypto","BTC","groq","model")

@@ -45,20 +45,56 @@ internal object CortexArtifacts {
     data class Snapshot(val entries:Map<String,CortexPreviewRuntime.StorageEntry>,val partial:Boolean)
     suspend fun snapshot(context:Context,workspace:String):Snapshot = withContext(Dispatchers.IO) {
         require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(workspace))
+        walk("aksara-agent-workspace/"+workspace){CortexPreviewRuntime.listStorage(context,it)}
+    }
+    /**
+     * Observe the directory a task actually ran in. Inside Ubuntu Home the Storage-relative walk is used (entries
+     * open in Storage); elsewhere (for example /tmp) the same bounds apply and entries are labelled by guest path.
+     */
+    suspend fun snapshot(context:Context,folder:File):Snapshot = withContext(Dispatchers.IO) {
+        val home=CortexPreviewRuntime.home(context).canonicalFile
+        val dir=folder.canonicalFile
+        val workspaceBase=CortexAgentRuntime.workspace(context).canonicalFile
+        if(dir.parentFile==workspaceBase)return@withContext snapshot(context,dir.name)
+        if(dir.path.startsWith(home.path+"/"))return@withContext walk(dir.path.removePrefix(home.path+"/")){CortexPreviewRuntime.listStorage(context,it)}
+        val root=CortexAgentRuntime.root(context).canonicalFile
+        val guest=CortexWorkingDirectory.guestOf(listOf(root.path),dir.path)?:error("Directory outside Ubuntu")
+        val rows=linkedMapOf<String,CortexPreviewRuntime.StorageEntry>()
+        var partial=false;var directories=0
+        fun visit(path:File,label:String,depth:Int){
+            if(depth>5||directories>=48||rows.size>=500){partial=true;return}
+            directories++
+            val children=runCatching{Files.newDirectoryStream(path.toPath()).use{it.toList()}}.getOrElse{partial=true;return}
+            for(child in children.sortedBy{it.fileName.toString()}){
+                if(rows.size>=500){partial=true;break}
+                if(Files.isSymbolicLink(child))continue
+                val name=child.fileName.toString()
+                val relative=label.trimEnd('/')+"/"+name
+                if(Files.isDirectory(child,LinkOption.NOFOLLOW_LINKS))visit(child.toFile(),relative,depth+1)
+                else if(Files.isRegularFile(child,LinkOption.NOFOLLOW_LINKS)){
+                    val f=child.toFile()
+                    rows[relative]=CortexPreviewRuntime.StorageEntry(name,relative,false,f.length(),f.lastModified())
+                }
+            }
+        }
+        visit(dir,guest,0)
+        Snapshot(rows,partial)
+    }
+    private suspend fun walk(start:String,list:suspend (String)->CortexPreviewRuntime.StorageListing):Snapshot {
         val rows=linkedMapOf<String,CortexPreviewRuntime.StorageEntry>()
         var partial=false;var directories=0
         suspend fun visit(relative:String,depth:Int){
             if(depth>5||directories>=48||rows.size>=500){partial=true;return}
             directories++
-            val listing=CortexPreviewRuntime.listStorage(context,relative)
+            val listing=list(relative)
             if(listing.truncated)partial=true
             for(entry in listing.entries){
                 if(rows.size>=500){partial=true;break}
                 if(entry.directory)visit(entry.relative,depth+1) else rows[entry.relative]=entry
             }
         }
-        visit("aksara-agent-workspace/"+workspace,0)
-        Snapshot(rows,partial)
+        visit(start,0)
+        return Snapshot(rows,partial)
     }
     fun changes(before:Snapshot,after:Snapshot):List<CortexPreviewRuntime.StorageEntry> =
         after.entries.values.filter{entry->before.entries[entry.relative]?.let{it.bytes!=entry.bytes||it.modified!=entry.modified}?:!before.partial}

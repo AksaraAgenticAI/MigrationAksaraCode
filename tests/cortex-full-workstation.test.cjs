@@ -250,7 +250,7 @@ test('dual distribution preserves one runtime and explicit consent',()=>{
   assert.match(runtime,/LinuxPayloadDownload\.fetch\(spec/);
   assert.match(runtime,/LinuxPayloadDownload\.verify\(archive, spec\)/);
   assert.match(runtime,/BootstrapManager\.installBootstrap\(context, \{ archive\.inputStream\(\) \}/);
-  assert.match(runtime,/BootstrapManager\.installBootstrapFromAssets\(context, progress\)/);
+  assert.match(runtime,/BootstrapManager\.installBootstrapFromAssets\(context\) \{ report\(CortexInstallUpdate\(CortexInstallStage\.EXTRACT/);
   assert.match(runtime,/installationMarker/);
   assert.match(screen,/text\.trim\(\)\.equals\("setuju", true\)\|\|text\.trim\(\)\.equals\("agree", true\)/);
   assert.match(screen,/val english=uiLabel\("en","ms"\)=="en"/);

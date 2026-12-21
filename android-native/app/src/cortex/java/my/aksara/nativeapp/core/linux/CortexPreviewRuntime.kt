@@ -125,64 +125,143 @@ internal object CortexPreviewRuntime {
         }.joinToString("\n")
     }
 
-    private fun requiredStorage(payload: Long, basic: Boolean): Long =
-        payload * (if (basic) 5L else 4L) + 512L * 1024 * 1024
+    private fun requiredStorage(payload: Long, basic: Boolean): Long = CortexInstallMaintenance.requiredBytes(payload, basic)
 
     private fun installationMarker(context: Context) = File(context.noBackupFilesDir, "cortex-install-pending")
+
+    private fun transaction(context: Context) =
+        CortexInstallTransaction(installationMarker(context), File(context.noBackupFilesDir, "cortex-install-incomplete"))
+
+    /** The current installation phase: NONE (complete or never started), EXTRACT or FINALIZE (extraction done). */
+    fun installPhase(context: Context): CortexInstallTransaction.Phase = transaction(context).phase
 
     fun available(context: Context) = android.os.Process.is64Bit() &&
         android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a") &&
         runner(context).isFile && (if (isBasic(context)) runCatching { downloadSpec(context); true }.getOrDefault(false)
         else BootstrapManager.findBootstrapAsset(context) == "bootstrap-arm64.tar.zst")
 
-    fun installed(context: Context) = available(context) && BootstrapManager.isBootstrapInstalled(context) &&
-        (!installationMarker(context).exists() || hasWorkstation(context))
+    fun installed(context: Context) = available(context) &&
+        transaction(context).installed(BootstrapManager.isBootstrapInstalled(context), hasWorkstation(context))
 
-    fun install(context: Context, stage: (Int) -> Unit = {}, progress: (Int) -> Unit) = synchronized(installLock) {
+    /** Free space required before extraction starts; the bundled archive size is read, never assumed. */
+    private fun storagePreflight(context: Context, manifest: org.json.JSONObject?, basic: Boolean) {
+        val payload = manifest?.getLong("payloadBytes")
+            ?: if (basic) 0L else runCatching { context.assets.openFd("bootstrap-arm64.tar.zst").use { it.length } }.getOrDefault(0L)
+        check(payload in 0..(8L * 1024 * 1024 * 1024)) { "Saiz workstation tidak sah." }
+        val required = CortexInstallMaintenance.requiredBytes(payload, basic)
+        val available = context.filesDir.usableSpace
+        check(available > required) {
+            "Ruang storan tidak mencukupi: perlu " + CortexInstallMaintenance.gib(required) + " kosong, ada " + CortexInstallMaintenance.gib(available) + "."
+        }
+    }
+
+    /**
+     * Install, or resume, the Ubuntu rootfs and report each stage as it is reached. The installation stays recorded
+     * as incomplete until [completeInstall] runs after the Doctor check, so cancelling or killing it at any stage
+     * never leaves it reported as installed. Extraction is skipped once it has finished, so a retry after a later
+     * stage resumes from configuration. Returns whether the developer overlay is complete.
+     */
+    fun install(context: Context, report: (CortexInstallUpdate) -> Unit) = synchronized(installLock) {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
-        stage(1)
-        if (!installed(context)) {
-            val basic = isBasic(context)
+        val basic = isBasic(context)
+        val transaction = transaction(context)
+        transaction.clearLegacyMarker(BootstrapManager.isBootstrapInstalled(context), hasWorkstation(context))
+        if (!installed(context) && transaction.needsExtraction(BootstrapManager.isBootstrapInstalled(context))) {
             val manifest = runCatching { workstationManifest(context) }.getOrNull()
-            val marker = installationMarker(context)
             val root = Environment.getCortexRoot(context)
             // Never extract over an existing user environment that was not created by this
             // install transaction. A failed fresh install may be retried explicitly.
-            check(!Files.isSymbolicLink(root.toPath()) && !Files.isSymbolicLink(marker.toPath()))
-            if (!marker.exists()) {
+            check(!Files.isSymbolicLink(root.toPath()))
+            if (!transaction.extractionStarted) {
                 val entries = root.listFiles().orEmpty()
                 check(entries.all { it.name in setOf("home", "tmp") && it.isDirectory &&
                     !Files.isSymbolicLink(it.toPath()) && it.listFiles()?.isEmpty() == true }) {
                     "Ubuntu sedia ada tidak lengkap. Backup diperlukan sebelum pemasangan semula."
                 }
-                check(marker.createNewFile()) { "Tidak dapat merekod pemasangan." }
             }
-            if (manifest != null) {
-                val payload = manifest.getLong("payloadBytes")
-                check(payload in 1..(8L * 1024 * 1024 * 1024)) { "Saiz workstation tidak sah." }
-                check(context.filesDir.usableSpace > requiredStorage(payload, basic)) { "Ruang storan tidak mencukupi untuk Workstation." }
-            }
+            storagePreflight(context, manifest, basic)
+            transaction.begin()
             val ok = if (basic) {
                 val spec = downloadSpec(context)
+                report(CortexInstallUpdate(CortexInstallStage.DOWNLOAD, 0f))
                 val archive = LinuxPayloadDownload.fetch(spec, File(context.noBackupFilesDir, "cortex-download")) { done, total ->
-                    progress((done * 60 / total).toInt())
+                    report(CortexInstallUpdate(CortexInstallStage.DOWNLOAD, if (total > 0) done.toFloat() / total else null, done, total.takeIf { it > 0 }))
                 }
                 check(LinuxPayloadDownload.verify(archive, spec)) { "Checksum workstation tidak sepadan." }
-                progress(60)
+                report(CortexInstallUpdate(CortexInstallStage.EXTRACT, 0f))
                 val extracted = BootstrapManager.installBootstrap(context, { archive.inputStream() },
-                    onProgress = { progress(60 + it.coerceIn(0, 100) * 40 / 100) })
+                    onProgress = { report(CortexInstallUpdate(CortexInstallStage.EXTRACT, it.coerceIn(0, 100) / 100f)) })
                 if (extracted && hasWorkstation(context)) archive.delete()
                 extracted
-            } else BootstrapManager.installBootstrapFromAssets(context, progress)
-            check(ok) { "Bootstrap Ubuntu gagal. Cuba semula." }
+            } else {
+                report(CortexInstallUpdate(CortexInstallStage.EXTRACT, 0f))
+                BootstrapManager.installBootstrapFromAssets(context) { report(CortexInstallUpdate(CortexInstallStage.EXTRACT, it.coerceIn(0, 100) / 100f)) }
+            }
+            // An extraction that was cancelled is never recorded as finished, even if upstream returned normally:
+            // its completeness cannot be proven, so the marker stays and a retry extracts again.
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Installation cancelled during extraction.")
+            check(ok && BootstrapManager.isBootstrapInstalled(context)) { "Bootstrap Ubuntu gagal. Cuba semula." }
             if (manifest != null) check(hasWorkstation(context)) { "Full Workstation payload tidak lengkap." }
-            check(marker.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." }
-        }
-        if (BootstrapManager.isBootstrapInstalled(context) && hasWorkstation(context)) installationMarker(context).delete()
-        stage(2)
+            transaction.extracted()
+        } else if (!installed(context)) transaction.resume()
+        report(CortexInstallUpdate(CortexInstallStage.CONFIGURE))
         BootstrapManager.initializeFileSystem(context)
-        stage(3)
-        verifyShell(context).also { stage(4) }
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("Installation cancelled during configuration.")
+        report(CortexInstallUpdate(CortexInstallStage.VERIFY))
+        verifyShell(context)
+    }
+
+    /** Record the installation as complete. Called only after a Doctor check that ran to its end. */
+    fun completeInstall(context: Context) = synchronized(installLock) { transaction(context).complete() }
+
+    /**
+     * Doctor 3.0 quick functional verification, run once after installation (never at app startup). Bounded,
+     * offline and isolated; the parsed report decides whether the new installation is healthy.
+     */
+    fun quickDoctor(context: Context): CortexDoctorReport {
+        val log = File.createTempFile("cortex-doctor-", ".txt", context.cacheDir)
+        var child: Process? = null
+        try {
+            val args = argv(context, "-c", "exec bash /usr/local/bin/aksara-doctor-functional quick")
+            val process = ProcessBuilder(listOf(runner(context).absolutePath) + args.drop(1))
+                .directory(home(context)).redirectErrorStream(true).redirectOutput(log).apply {
+                    environment().clear()
+                    env(context).forEach { value -> environment()[value.substringBefore('=')] = value.substringAfter('=') }
+                }.start()
+            child = process
+            val exit = if (process.waitFor(180, TimeUnit.SECONDS)) process.exitValue() else 124
+            val output = log.inputStream().use { it.readNBytes(65536).toString(Charsets.UTF_8) }
+            return CortexDoctorReport.parse(output, exit)
+        } finally {
+            child?.takeIf { it.isAlive }?.destroyForcibly()
+            log.delete()
+        }
+    }
+
+    /** Remove the installer's leftover download and temporary files; the installed rootfs is untouched. */
+    fun cleanInstallerCache(context: Context): Long {
+        if (transaction(context).phase == CortexInstallTransaction.Phase.EXTRACT) return 0L
+        val targets = listOf(File(context.noBackupFilesDir, "cortex-download")) +
+            context.cacheDir.listFiles { f -> f.name.startsWith("cortex-probe-") || f.name.startsWith("cortex-doctor-") }.orEmpty()
+        var freed = 0L
+        for (target in targets) {
+            val size = runCatching { Files.walk(target.toPath()).use { s -> s.filter { Files.isRegularFile(it, java.nio.file.LinkOption.NOFOLLOW_LINKS) }.mapToLong { Files.size(it) }.sum() } }.getOrDefault(0L)
+            if (CortexInstallMaintenance.deleteTree(target)) freed += size
+        }
+        return freed
+    }
+
+    /**
+     * Uninstall Ubuntu: removes the rootfs, its home directory included, without following any link out of it.
+     * The caller must have stopped every session and obtained explicit confirmation.
+     */
+    fun uninstall(context: Context) = synchronized(installLock) {
+        val root = Environment.getCortexRoot(context)
+        check(!Files.isSymbolicLink(root.toPath())) { "Cortex root is a link; refusing to remove it." }
+        check(CortexInstallMaintenance.deleteTree(root)) { "Sebahagian fail Ubuntu tidak dapat dipadam. Cuba semula." }
+        transaction(context).clear()
+        cleanInstallerCache(context)
+        workstationWarning = null
     }
 
     fun hasWorkstation(context:Context):Boolean =
@@ -317,7 +396,7 @@ internal object CortexPreviewRuntime {
             // Guest path: Cortex maps it inside Ubuntu and the UI consumes the queued request.
             "BROWSER=/usr/local/bin/aksara-browser",
             "AKSARA_SHARED_STORAGE=/storage/emulated/0"
-        )).toTypedArray()
+        ) + CortexToolchain.environment(Environment.getCortexRoot(context), base)).toTypedArray()
     }
 
     // Python's realpath can return /data/data on user 0 while Android Context
@@ -374,12 +453,18 @@ internal object CortexPreviewRuntime {
             check(dir.canonicalFile.parentFile == home) { "Direktori HOME tidak sah: ~/$name." }
         }
     }
+    /** A cancelled installation must stop, not be recorded as a degraded component. */
+    private fun rethrowInterrupt(error: Throwable) {
+        if (error is InterruptedException || error is java.io.InterruptedIOException || Thread.currentThread().isInterrupted)
+            throw (error as? InterruptedException ?: InterruptedException("Installation cancelled.").apply { initCause(error) })
+    }
+
     /** A bounded actual native process, never a static Ready flag. */
     @Synchronized
     fun verifyShell(context: Context): Boolean {
         // Repair both fresh and existing Ubuntu installations before the shell opens.
         val developerReady = runCatching { ensureDeveloperOverlay(context) }
-            .onFailure { android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
+            .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
             .getOrDefault(false)
         // Restore upstream runtime links after APT has populated the compiler and linker.
         val root = Environment.getCortexRoot(context)
@@ -417,6 +502,7 @@ internal object CortexPreviewRuntime {
             // The core native shell has already passed. Optional workstation failures
             // must remain visible but never lock the user out of the repair terminal.
             runCatching { verifyWorkstationIfNeeded(context) }.onFailure {
+                rethrowInterrupt(it)
                 workstationWarning = (it.message ?: "Full Workstation verification gagal").takeLast(650)
                 android.util.Log.e("AksaraCortex", "Workstation degraded; native shell remains usable", it)
             }
@@ -456,7 +542,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native")) {
+        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native", "aksara-doctor-functional", "go", "gh")) {
             val target = File(dir,name)
             // Recheck immutable content and guest-readable executable mode on every
             // preparation. Never trust a stale installation marker or a symlink.

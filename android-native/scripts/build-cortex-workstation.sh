@@ -434,6 +434,9 @@ sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-pkg "$root/us
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-capabilities "$root/usr/local/bin/aksara-capabilities"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-setup-storage "$root/usr/local/bin/aksara-setup-storage"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-native "$root/usr/local/bin/aksara-native"
+# Go: GOROOT discovery for the -trimpath distribution build under the Native ELF Loader.
+sudo install -m 755 app/src/cortex/assets/cortex-foundation/go "$root/usr/local/bin/go"
+sudo install -m 755 app/src/cortex/assets/cortex-foundation/gh "$root/usr/local/bin/gh"
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
 if sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt" 2>&1; then

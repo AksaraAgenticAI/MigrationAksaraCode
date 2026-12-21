@@ -19,8 +19,8 @@ test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () 
 test("Cortex refreshed engineering onboarding retains consent and content; quick labels use white Inter", () => {
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
-  for (const text of ["Your Engineering Workspace","Native ELF Loader without root access or PRoot","Native ELF Loader tanpa akses root atau PRoot","Native ELF Execution","Integrated Developer Toolchain","OpenCode & Hermes Agents","Local & Remote Workspaces","Persistent Storage","Background Execution","Setuju dan pasang","Awaiting Consent"]) assert.ok(s.includes(text),text);
-  assert.ok(s.includes("Agree & Install"));
+  for (const text of ["Ubuntu 26.04 ARM64 · Native ELF Loader","Install Ubuntu","Pasang Ubuntu","Downloading Ubuntu","Extracting filesystem","Configuring environment","Verifying runtime","Preparing workspace"]) assert.ok(s.includes(text),text);
+  for (const removed of ["Your Engineering Workspace","Integrated Developer Toolchain","Agree & Install"]) assert.ok(!s.includes(removed),removed);
   assert.ok(s.includes('onAgree={vm.submit("agree")}'));
   assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(500\)\)/);
@@ -86,12 +86,13 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
   assert.match(d,/nextPrayer\(data,now,uiLabel\("en","ms"\)=="en"\)/);
   assert.match(d,/prayerTimelineProgress\(data,now\)/);
 });
-test("Header lens is scoped and Code content shares the assistant message bubble material",()=>{
+test("Header lens is scoped and Code content sits on the shared wallpaper like Main Chat",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
   const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
   assert.doesNotMatch(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=\.35f/);
   assert.match(s,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
-  assert.match(c,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
+  assert.doesNotMatch(c,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
+  assert.match(c,/Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\) \{\s+Column\(Modifier\.fillMaxSize\(\)\.padding\(horizontal=13\.dp,vertical=4\.dp\)\)/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
@@ -493,8 +494,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(cortexRuntime,/private fun guestPath\(context: Context, path: String\)/);
   assert.doesNotMatch(cortexRuntime,/aksara-path\.sh|AksaraLinuxRuntime/);
   const doctor=read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor");
-  assert.match(doctor,/gh auth setup-git/);
-  assert.match(doctor,/GitHub CLI Go subprocess -> Git config/);
+  assert.match(doctor,/aksara-doctor-functional full gh/);
+  assert.match(read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor-functional"),/gh auth setup-git --hostname github\.com/);
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
 

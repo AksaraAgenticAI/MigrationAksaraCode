@@ -831,7 +831,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val activeScreen by rememberUpdatedState(screenActive)
     val holdMaySend by rememberUpdatedState(screenActive&&state.loaded&&!state.busy&&!attachmentLoading&&attachmentName.isNullOrBlank())
     fun appendSpeech(text:String){
-        draft=listOf(draft.trimEnd(),text).filter{it.isNotBlank()}.joinToString(" ").take(20000)
+        draft=ComposerDraft.append(draft,text," ")
     }
     fun commitHeld(text:String){
         if(holdMaySend&&draft.isBlank()&&editingId==null&&submit(text))return
@@ -1045,7 +1045,7 @@ const val WelcomeText = "Good to see you, curious mind."
     LaunchedEffect(externalRequest?.id) {
         val request=externalRequest?:return@LaunchedEffect
         if(request.text.isNotBlank()){
-            draft=(listOf(draft,request.text).filter{it.isNotBlank()}.joinToString("\n\n")).take(20000)
+            draft=ComposerDraft.append(draft,request.text,"\n\n")
             editingId=null
         }
         when(request.target){
@@ -1254,7 +1254,10 @@ const val WelcomeText = "Good to see you, curious mind."
                     AksaraButton(uiLabel("Cancel","Batal"),{editingId=null;draft=""},height=29.dp,size=10f)
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading &&
-                    (draft.isNotBlank() || hasAttachments) && (editingId==null || !hasAttachments)
+                    (draft.isNotBlank() || hasAttachments) && (editingId==null || !hasAttachments) && !ComposerDraft.overLimit(draft)
+                if(ComposerDraft.overLimit(draft)) AksaraText(uiLabel("Message is ${draft.length}/${ComposerDraft.MAX_CHARS} characters. Shorten it to send.",
+                    "Mesej ${draft.length}/${ComposerDraft.MAX_CHARS} aksara. Pendekkan untuk menghantar."),
+                    Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=4.dp),size=10.5f,color=AksaraSemanticColour.error)
                 val attachmentsDescription=uiLabel("Attachments","Lampiran")
                 val composerDescription=uiLabel("Write a message to Aksara","Tulis mesej untuk Aksara")
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))

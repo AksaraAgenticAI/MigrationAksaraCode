@@ -15,18 +15,17 @@ test("Cortex header is static; System Monitor entry remains in Settings",()=>{
 test("Cortex installer preserves ordered bilingual copy, consent and compact layout",()=>{
  const screen=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  const c=screen.split("private fun CortexInitialization(")[1].split("private data class CortexPackageGroup")[0];
- const expected=[
-  ["Native ELF Execution","Pelaksanaan ELF Natif"],["Integrated Developer Toolchain","Peralatan Pembangunan Bersepadu"],
-  ["OpenCode & Hermes Agents","Ejen OpenCode & Hermes"],["Intelligent Coding & Automation","Pengekodan Pintar & Automasi"],
-  ["Local & Remote Workspaces","Ruang Kerja Tempatan & Jauh"],["Persistent Storage","Storan Kekal"],
-  ["Background Execution","Pelaksanaan Latar"],["Android System Integration","Integrasi Sistem Android"]
- ];
- const list=c.split("for (label in listOf(")[1].split('Text("• $label"')[0];
- const actual=[...list.matchAll(/uiLabel\("([^"]+)","([^"]+)"\)/g)].map(m=>m.slice(1));
- assert.deepEqual(actual,expected);
- assert.ok(c.includes('CortexModalAction(uiLabel("Agree & Install","Setuju dan pasang"),"download",onAgree)'));
+ // Installer 2.0: five measured stages in order, one consent action, no marketing intro or bullet list.
+ const expected=[["Downloading Ubuntu","Memuat turun Ubuntu"],["Extracting filesystem","Mengekstrak sistem fail"],
+  ["Configuring environment","Mengkonfigurasi persekitaran"],["Verifying runtime","Mengesahkan runtime"],["Preparing workspace","Menyediakan ruang kerja"]];
+ const list=c.split("val labels=mapOf(")[1].split("install.stages.forEach")[0];
+ assert.deepEqual([...list.matchAll(/uiLabel\("([^"]+)","([^"]+)"\)/g)].map(m=>m.slice(1)),expected);
+ assert.ok(c.includes('Text("Cortex",color=uiTextColor(pale)'));
+ assert.ok(c.includes('Text("Ubuntu 26.04 ARM64 · Native ELF Loader",color=uiTextColor(muted)'));
+ assert.ok(c.includes('CortexModalAction(uiLabel("Install Ubuntu","Pasang Ubuntu"),"download",onAgree)'));
+ assert.equal((c.split("private fun cortexBytes(")[0].match(/CortexModalAction\(/g)||[]).length,3,"install, cancel and retry only");
+ assert.doesNotMatch(c,/Text\("• \$label"|Your Engineering Workspace|Agree & Install|Native ELF Execution/);
  assert.ok(screen.includes('onAgree={vm.submit("agree")}'));
- assert.ok(c.includes('Text(uiStatusLabel("Awaiting Consent"),color=uiTextColor(muted),fontSize=12.sp'));
  assert.ok(c.includes('val english=uiLabel("en","ms")=="en"'));
  assert.ok(c.includes("CortexPreviewRuntime.installationNotice(context,english)"));
  assert.ok(screen.includes('text.trim().equals("setuju", true)||text.trim().equals("agree", true)'));

@@ -28,7 +28,9 @@ internal object CortexComposerRoute {
     private val assignment=Regex("[A-Za-z_][A-Za-z0-9_]*\\+?=.*")
 
     /** [pid] is the reporting shell's `$$`, so a report left behind by a shell that is gone can be recognised. */
-    class ShellState(val idle:Boolean,val names:Set<String>,val cwd:String?=null,val pid:Int?=null)
+    class ShellState(val idle:Boolean,val names:Set<String>,val cwd:String?=null,val pid:Int?=null,
+        /** The last command's exit status and the shell's running background jobs (metadata only). */
+        val lastExit:Int?=null,val jobs:Int?=null)
 
     /** The shell's own report, or null when it has not reported (older rootfs, shell not started). */
     fun parseState(text:String):ShellState?{
@@ -36,9 +38,16 @@ internal object CortexComposerRoute {
         val idle=when(lines.removeFirstOrNull()){"idle"->true;"busy"->false;else->return null}
         val pid=lines.firstOrNull()?.takeIf{it.startsWith("pid:")}?.removePrefix("pid:")?.toIntOrNull()?.takeIf{it>0}
         if(lines.firstOrNull()?.startsWith("pid:")==true)lines.removeAt(0)
+        fun number(key:String):Int?{
+            val value=lines.firstOrNull()?.takeIf{it.startsWith(key)}?.removePrefix(key)?:return null
+            lines.removeAt(0)
+            return value.toIntOrNull()?.takeIf{it in 0..65535}
+        }
+        val lastExit=number("exit:")
+        val jobs=number("jobs:")
         val cwd=lines.firstOrNull()?.takeIf{it.startsWith("cwd:/")}?.removePrefix("cwd:")
         if(cwd!=null)lines.removeAt(0)
-        return if(idle)ShellState(true,lines.take(4096).toSet(),cwd,pid) else ShellState(false,emptySet(),pid=pid)
+        return if(idle)ShellState(true,lines.take(4096).toSet(),cwd,pid,lastExit,jobs) else ShellState(false,emptySet(),pid=pid)
     }
 
     /**

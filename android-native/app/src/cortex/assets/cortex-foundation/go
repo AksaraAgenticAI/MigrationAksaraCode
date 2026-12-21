@@ -1,0 +1,39 @@
+#!/bin/sh
+# Aksara Cortex: Go toolchain GOROOT discovery.
+# Distribution Go is built with -trimpath, so it locates GOROOT from its own executable path. Under the
+# Native ELF Loader /proc/self/exe names the loader, not Go, and every go command fails with
+# "cannot find GOROOT directory". This wrapper finds the real go on PATH, derives GOROOT from its resolved
+# location (version-independent, re-evaluated on every call so package upgrades need no change), keeps a
+# valid GOROOT the user already set, and execs the real binary. Nothing is installed or downloaded.
+self=$(readlink -f "$0" 2>/dev/null) || self=$0
+real=
+oldifs=$IFS
+IFS=:
+for dir in $PATH; do
+    [ -n "$dir" ] || continue
+    candidate=$dir/go
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+        resolved=$(readlink -f "$candidate" 2>/dev/null) || continue
+        [ "$resolved" = "$self" ] && continue
+        real=$candidate
+        break
+    fi
+done
+IFS=$oldifs
+if [ -z "$real" ]; then
+    echo "go: Go is not installed (no go executable on PATH besides the Aksara wrapper)" >&2
+    exit 127
+fi
+goroot_valid() { [ -n "$1" ] && [ -x "$1/bin/go" ] && [ -d "$1/pkg/tool" ]; }
+if ! goroot_valid "${GOROOT:-}"; then
+    resolved=$(readlink -f "$real" 2>/dev/null) || resolved=$real
+    candidate=${resolved%/bin/go}
+    if [ "$candidate" != "$resolved" ] && goroot_valid "$candidate"; then
+        GOROOT=$candidate
+        export GOROOT
+    elif goroot_valid /usr/lib/go; then
+        GOROOT=/usr/lib/go
+        export GOROOT
+    fi
+fi
+exec "$real" "$@"

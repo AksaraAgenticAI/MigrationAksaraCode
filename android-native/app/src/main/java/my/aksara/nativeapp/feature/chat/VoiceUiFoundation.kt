@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.voice.AksaraSpeechInput
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,11 +64,44 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
             AudioControl(if(speech.owner==null&&finalText.isBlank())"refresh" else "audio-confirm",if(speech.owner==null&&finalText.isBlank())uiLabel("Retry","Cuba semula") else uiLabel("Done","Selesai"),onDone,enabled=!speech.stopping,emphasized=true)
         }
         val transcript=speech.partial.ifBlank{finalText}
-        if(transcript.isNotBlank())AksaraText(transcript,size=12f,maxLines=4)
+        if(transcript.isNotBlank())LiveTranscript(transcript)
         if(speech.startingDictation)AksaraText(uiLabel("Starting microphone…","Menyediakan mikrofon…"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
         if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
         speech.error?.takeUnless{errorOnly}?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
         SpeechRecoveryControl(speech,"dictation")
+    }
+}
+
+/** Follow the newest words only while the reader is already at the end of the transcript. */
+internal object TranscriptFollow{
+    fun atBottom(value:Int,max:Int,slack:Int):Boolean=max<=0||value>=max-slack.coerceAtLeast(0)
+}
+
+/**
+ * Compact four-line viewport over the complete live transcript. New recognition scrolls into view
+ * unless the user has scrolled back to review; returning to the end resumes following. The text is
+ * never clipped, so what the user reviews is exactly what Done commits.
+ */
+@Composable internal fun LiveTranscript(text:String,size:Float=12f,lines:Int=4){
+    val scroll=rememberScrollState()
+    val density=androidx.compose.ui.platform.LocalDensity.current
+    val lineSp=size*1.6f
+    val viewport=with(density){(lineSp*lines).sp.toDp()}
+    val slack=with(density){(lineSp*.5f).sp.roundToPx()}
+    var follow by remember{mutableStateOf(true)}
+    // Only a user drag or fling changes the follow decision; content growth never does.
+    LaunchedEffect(scroll){
+        androidx.compose.runtime.snapshotFlow{scroll.isScrollInProgress to scroll.value}.collect{(moving,value)->
+            if(moving)follow=TranscriptFollow.atBottom(value,scroll.maxValue,slack)
+        }
+    }
+    LaunchedEffect(scroll){
+        androidx.compose.runtime.snapshotFlow{scroll.maxValue}.collect{max->
+            if(follow&&!scroll.isScrollInProgress&&scroll.value!=max)scroll.scrollTo(max)
+        }
+    }
+    Box(Modifier.fillMaxWidth().heightIn(max=viewport).verticalScroll(scroll)){
+        AksaraText(text,Modifier.fillMaxWidth(),size=size,line=lineSp)
     }
 }
 

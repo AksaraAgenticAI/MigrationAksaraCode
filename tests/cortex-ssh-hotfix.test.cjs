@@ -29,7 +29,8 @@ test('SSH UI reuses the existing approval and terminal owners',()=>{
  assert.match(screen,/launchAgent\(slot,operation,project=target\)/);
  assert.match(screen,/project!=null&&vm\.hasProjectTerminal\(selectedSlot,project\)/);
  assert.match(screen,/if\(sshAuthentication\)Text/);
- assert.match(screen,/else if\(!projectTerminalVisible\) CortexCommandBar/);
+ // The composer appears once the runtime is ready; the installer owns the single action before that.
+ assert.match(screen,/else if\(!projectTerminalVisible&&\(project!=null\|\|vm\.session!=null\|\|vm\.status=="Ready"\)\) CortexCommandBar/);
  assert.match(screen,/vm\.toggleProjectTerminal\(selectedSlot\)/);
  assert.match(manager,/onTerminal\(target,"connect"\)/);
  assert.match(manager,/onTerminal\(target,"shell"\)/);

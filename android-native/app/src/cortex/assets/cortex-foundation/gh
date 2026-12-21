@@ -1,0 +1,31 @@
+#!/bin/sh
+# Aksara Cortex: GitHub CLI self-path.
+# gh writes its own executable path into Git's credential helper ("!<path> auth git-credential") and into
+# other child commands. Go derives that path from /proc/self/exe, which under the Native ELF Loader names the
+# loader, so `gh auth setup-git` exits 0 yet configures a helper that cannot run gh. GH_PATH is GitHub CLI's
+# documented override for this case. This wrapper finds the real gh on PATH, points GH_PATH at this stable
+# wrapper (unless the user set a GH_PATH that is an executable file), and execs the real binary.
+self=$(readlink -f "$0" 2>/dev/null) || self=$0
+real=
+oldifs=$IFS
+IFS=:
+for dir in $PATH; do
+    [ -n "$dir" ] || continue
+    candidate=$dir/gh
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+        resolved=$(readlink -f "$candidate" 2>/dev/null) || continue
+        [ "$resolved" = "$self" ] && continue
+        real=$candidate
+        break
+    fi
+done
+IFS=$oldifs
+if [ -z "$real" ]; then
+    echo "gh: GitHub CLI is not installed (no gh executable on PATH besides the Aksara wrapper)" >&2
+    exit 127
+fi
+if [ -z "${GH_PATH:-}" ] || [ ! -f "$GH_PATH" ] || [ ! -x "$GH_PATH" ]; then
+    GH_PATH=$self
+    export GH_PATH
+fi
+exec "$real" "$@"

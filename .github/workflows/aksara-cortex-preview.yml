@@ -19,7 +19,7 @@ jobs:
   workstation:
     # Avoid spending a full ARM64 workstation build on manual dispatches
     # from branches that are not eligible for the Cortex integration job.
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/audit/master-root-integration' || startsWith(github.ref, 'refs/heads/fix/cortex-')
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/audit/master-root-integration' || startsWith(github.ref, 'refs/heads/fix/cortex-') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/clever-wright-woh4xg')
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
       - name: Fast engineering regression preflight
-        run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-v101-v170-foundation.test.cjs
+        run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-doctor-functional.test.cjs tests/cortex-v101-v170-foundation.test.cjs
       - name: Verify ARM64 source contracts
         run: |
           bash -n android-native/scripts/build-cortex-workstation.sh
@@ -38,6 +38,10 @@ jobs:
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-pkg
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-capabilities
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-setup-storage
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor-functional
+          sh -n android-native/app/src/cortex/assets/cortex-foundation/go
+          sh -n android-native/app/src/cortex/assets/cortex-foundation/gh
           node --test tests/cortex-full-workstation.test.cjs
           python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - name: Fingerprint workstation build recipe and eligible legacy cache
@@ -122,7 +126,7 @@ jobs:
           if-no-files-found: error
   cortex:
     needs: workstation
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || github.ref == 'refs/heads/fix/cortex-rust-android-target' || github.ref == 'refs/heads/fix/cortex-dual-distribution' || github.ref == 'refs/heads/audit/master-root-integration' || github.ref == 'refs/heads/fix/cortex-tar-builder-isolation' || github.ref == 'refs/heads/fix/cortex-tar-unprivileged-builder' || (github.event_name == 'push' && (github.ref == 'refs/heads/core/native-reliability-revolution' || github.ref == 'refs/heads/voice/bundled-sherpa')) || (github.event_name == 'workflow_dispatch' && (startsWith(github.ref, 'refs/heads/fix/cortex-')))
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || github.ref == 'refs/heads/fix/cortex-rust-android-target' || github.ref == 'refs/heads/fix/cortex-dual-distribution' || github.ref == 'refs/heads/audit/master-root-integration' || github.ref == 'refs/heads/fix/cortex-tar-builder-isolation' || github.ref == 'refs/heads/fix/cortex-tar-unprivileged-builder' || (github.event_name == 'push' && (github.ref == 'refs/heads/core/native-reliability-revolution' || github.ref == 'refs/heads/voice/bundled-sherpa')) || (github.event_name == 'workflow_dispatch' && (startsWith(github.ref, 'refs/heads/fix/cortex-') || github.ref == 'refs/heads/claude/clever-wright-woh4xg'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:

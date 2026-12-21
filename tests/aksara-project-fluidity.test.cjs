@@ -35,7 +35,7 @@ test("shared Markdown and code controls remain selectable",()=>{
 });
 test("agent header minimal and logs in settings, evidence remains independent",()=>{
   const a=read(cortex+"CortexNativeAgentPanel.kt");
-  assert.match(a,/Text\(providerLabel/);assert.match(a,/Adaptive Router/);
+  assert.match(a,/Text\(cortexEngineName\(slot\)/);assert.match(a,/Text\(route,/);assert.match(a,/Adaptive Router/);
   assert.doesNotMatch(a,/Agentic Coding Agent|Autonomous Intelligence Agent/);
   assert.ok(a.indexOf("if(!showSettings)return@content")<a.indexOf('"Hide Logs"'));
   assert.ok(a.indexOf("s.toolEvidence.forEach")<a.indexOf("if(!showSettings)return@content"));

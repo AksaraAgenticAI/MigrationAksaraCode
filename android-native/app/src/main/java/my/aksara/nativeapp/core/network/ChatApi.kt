@@ -489,7 +489,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         // the stream ended so a physical test can separate a gateway/function limit
                         // (before first token) from a mid-answer cut.
                         emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
-                        throw IOException("Jawapan terputus sebelum habis.")
+                        throw IOException(StreamEnd.message(firstFrame))
                     }
                     close()
                 }
@@ -499,6 +499,16 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         // expected teardown as a backend SocketException.
         awaitClose { work.cancel(); call.cancel() }
     }.flowOn(Dispatchers.IO)
+}
+/**
+ * A stream that closes without its committed `done` frame is never replayed (the gateway may already have run the
+ * model). The message states where it ended, so an upstream gateway/function limit before any text is not reported
+ * as the same failure as an answer cut mid-way.
+ */
+internal object StreamEnd{
+    fun message(afterFirstToken:Boolean):String=if(afterFirstToken)
+        "Jawapan terputus di tengah aliran. Teks separa dikekalkan."
+    else "Gateway menutup aliran sebelum token pertama; tiada jawapan diterima daripada provider."
 }
 private fun kotlinx.coroutines.CoroutineScope.launchSafely(onError: (Throwable) -> Unit, block: suspend () -> Unit) =
     launch(context = coroutineContext) {
