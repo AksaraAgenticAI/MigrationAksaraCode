@@ -51,13 +51,16 @@ class GlobalVisualPolicyTest {
         assertEquals(0f,p.shadowAlpha(.5f),.001f)
         assertEquals(0f,p.shadowAlpha(.6f),.001f)
         assertTrue(p.shadowAlpha(.9f)>0f)
-        assertTrue(p.shadowAlpha(1f,true)<=.141f)
+        assertTrue(p.shadowAlpha(1f,true)<=.221f)
+        assertTrue("readable text starts earlier", p.shadowAlpha(.5f,true)>0f)
     }
     @Test fun modalGlassTokensAreGlobalAndSeparateFromBubbleMaterial(){
         assertEquals(8f,AksaraGlassTokens.modalBlur.value,0f)
         assertEquals(20f,AksaraGlassTokens.modalWallpaperFocusBlur.value,0f)
         assertEquals(3f,AksaraGlassTokens.bubbleBlur.value,0f)
-        assertEquals(Color(0x350A1722),AksaraGlassTokens.wallpaperOpticalTint)
+        // Owner-approved post-build #754: 8% optical tint (0x14 = 20/255).
+        assertEquals(Color(0x140A1722),AksaraGlassTokens.wallpaperOpticalTint)
+        assertEquals(.08f,AksaraGlassTokens.wallpaperOpticalTint.alpha,.005f)
         assertEquals(1f,AksaraGlassTokens.wallpaperOpticalBlur.value,0f)
         assertEquals(.97f,AksaraGlassTokens.modalFlatOpacity,0f)
     }

@@ -380,7 +380,8 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(composer,/forceExpanded=composerExpanded/);
  assert.match(composer,/if\(draft\.isNotBlank\(\)\|\|hasAttachments\) ReactiveSendButton/);
  assert.doesNotMatch(composer,/ReactiveThinkingButton\(/);
- assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder,fontSize=12f\)/g)||[]).length,2);
+ // Post-build #754: the Cortex composer uses Main Chat's placeholder size (the shared 11f default).
+ assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
  assert.match(c,/adaptive=project!=null\|\|nativeSelected/);
  assert.equal((c.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);

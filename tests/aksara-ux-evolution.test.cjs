@@ -28,8 +28,7 @@ test('live wallpapers render in Compose (sampled by the Haze source) and pause w
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
   assert.match(l, /repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
   assert.match(l, /drawRect\(ShaderBrush\(shader\)\)/);
-  for (const id of ['live:the_quiet_between_tides', 'live:veil_of_clouds', 'live:behind_the_rose_wall', 'live:midnight_rain', 'live:deep_into_space'])
-    assert.ok(l.includes(`"${id}" ->`), id);
+  assert.ok(l.includes('"live:the_quiet_between_tides" -> TIDES'));
   assert.doesNotMatch(l, /purple|gold|neon/i);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
   assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\),ocean\)/);
@@ -83,7 +82,7 @@ test('the Dynamic Island keeps its existing lens output: physics is off for its 
   const f = read(main + 'core/design/AksaraFluidity.kt');
   // With physics = 0: no dispersion branch, no luminance change, no sheen, no touch => backdrop sample unchanged.
   assert.match(f, /if \(physics > 0\.5 && bevel > 0\.002\)/);
-  assert.match(f, /half\(0\.2\*physics\)/);
+  assert.match(f, /half\(0\.05\*physics\)/);
   assert.match(f, /\*physics\);/);
   assert.match(f, /setFloatUniform\("touch",next\[6\],next\[7\],if\(physics\)press else 0f\)/);
   assert.match(read(main + 'core/design/AksaraDesign.kt'), /val touchPress = if\(useShader && physics\)/);
@@ -123,17 +122,23 @@ test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps
   assert.match(l, /android\.util\.LruCache<String, android\.graphics\.Bitmap>\(40 shl 20\)/);
 });
 
-test('After the Sunset and The Last Train Home are procedural scenes registered end to end; Kyoto is not shipped as a placeholder', () => {
+test('post-build #754: only The Quiet Between Tides stays live; retired live wallpapers migrate to their static artwork', () => {
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
   const a = read(main + 'core/design/AksaraAppearance.kt');
   const c = read(main + 'feature/chat/AksaraCustomize.kt');
-  for (const [id, name, constant] of [['live:after_the_sunset', 'After the Sunset', 'SUNSET'], ['live:the_last_train_home', 'The Last Train Home', 'TRAIN']]) {
-    assert.match(l, new RegExp(`"${id}" -> ${constant}`));
-    assert.match(l, new RegExp(`private const val ${constant} = COMMON \\+ """`));
-    assert.ok(a.includes(`"${id}"`), id + ' offered');
-    assert.ok(c.includes(`"${id}" to "${name}"`), name + ' named');
-  }
-  assert.match(l, /val procedural = setOf\("live:deep_into_space", "live:after_the_sunset", "live:the_last_train_home"\)/);
+  const w = read(main + 'feature/chat/ChatWallpaper.kt');
+  assert.match(a, /internal val liveWallpaperIds=listOf\("live:the_quiet_between_tides"\)\n/);
+  assert.match(c, /private val liveWallpaperOptions=listOf\(\n    "live:the_quiet_between_tides" to "The Quiet Between Tides"\n\)/);
+  // Retired shaders, procedural scenes and their exclusive plumbing are gone, not hidden.
+  for (const gone of ['CLOUDS', 'PETALS', 'RAIN', 'SPACE', 'SUNSET', 'TRAIN']) assert.doesNotMatch(l, new RegExp(`private const val ${gone} =`), gone);
+  assert.doesNotMatch(l + w + a, /procedural|emptyArtwork|fbm\(/);
+  for (const name of ['Midnight Rain', 'Deep Into Space', 'After the Sunset', 'The Last Train Home']) assert.ok(!(l + c).includes(name), name);
+  // Static artwork (including the static versions of retired live wallpapers) stays offered.
+  for (const id of ['the_quiet_between_tides', 'veil_of_clouds', 'behind_the_rose_wall', 'moonlight_farewell'])
+    assert.ok(c.includes(`"${id}" to `), id);
+  // Saved preferences are migrated, not silently reset.
+  assert.match(a, /"live:midnight_rain" to "moonlight_farewell"/);
+  assert.match(a, /wallpaper=migratedWallpaperId\(prefs\.getString\("wallpaper"/);
   assert.doesNotMatch(l + a + c, /kyoto/i);
 });
 

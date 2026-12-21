@@ -20,18 +20,23 @@ test('dialog open auto loads; manual refresh and full inventory UI removed',()=>
   assert.match(github,/LaunchedEffect\(runtime,resume\)/);
   assert.doesNotMatch(packages,/Full Inventory|Text\("Refresh"/);
   assert.doesNotMatch(github,/Refresh Status/);
-  assert.match(doc,/mutableIntStateOf\(1\)/);
-  assert.match(doc,/CortexPanelProbe\.health\(context,runMode\)/);
-  for(const label of ['Diagnostic Mode','Run Diagnostics','Dependency Inventory','Runtime Event Journal'])assert.ok(doc.includes(label));
-  // One Run control with a Quick/Full mode replaces the separate full, network and functional buttons.
-  for(const retired of ['Run Full Diagnostics','Network Diagnostics','Functional Check','Self-Diagnostic','Clean Installer Cache','Uninstall Ubuntu'])assert.ok(!doc.includes(retired),retired);
+  // Post-build #754: Doctor runs only when asked (one run covers compilers, packages and the network).
+  assert.match(doc,/var request by remember \{ mutableIntStateOf\(0\) \}/);
+  assert.match(doc,/CortexPanelProbe\.health\(context\)/);
+  for(const label of ['Run Diagnostics','Dependency Inventory','Runtime Event Journal','Repair APT','Repair Workstation'])assert.ok(doc.includes(label),label);
+  // One Run control; the Quick/Full mode and the separate full, network and functional buttons are retired.
+  for(const retired of ['Diagnostic Mode','Quick','Full','Recover Agent Readiness','Run Full Diagnostics','Network Diagnostics','Functional Check','Self-Diagnostic','Clean Installer Cache','Uninstall Ubuntu'])assert.ok(!doc.includes(retired),retired);
   assert.ok(github.includes('Connect GitHub')&&github.includes('Trust Current Repository'));
 });
-test('quick health run avoids network and build tasks; presence is never a pass',()=>{
+test('health runs four categories of real checks, each bounded on its own; presence is never a pass',()=>{
   const health=section(doctor,'  --health)','    exit "$failed"\n    ;;');
-  const quickBranch=health.split('\n').filter(line=>/functional (fs|git|python|node)/.test(line)).map(line=>line.split('; else ')[1]||'').join('\n');
-  assert.doesNotMatch(quickBranch,/\b(pkg|c|cpp|rust|go|java|ffmpeg|npm)\b/);
-  assert.match(health,/else printf '\[NOT TESTED\] Network \(optional\): uses the internet; runs in Full mode\\n'; fi/);
+  assert.deepEqual([...health.matchAll(/^    section '?([^'\n]+?)'?$/gm)].map(m=>m[1]),['Runtime','Development','Package Management','Network']);
+  assert.deepEqual([...health.matchAll(/^    (?:else )?check '?([^'\s]+(?: [^'\s]+)*?)'? \d+ /gm)].map(m=>m[1]),['Native ELF Loader','PTY','Shell','GCC','Python','Node.js','dpkg','npm']);
+  assert.match(health,/timeout --kill-after=5s "\$limit" bash \/usr\/local\/bin\/aksara-doctor-functional full "\$@"/);
+  assert.match(health,/apt-get -o Debug::NoLocking=true -qq check/);
+  assert.match(health,/dpkg --audit/);
+  assert.match(health,/cortex_network_probe \|\| failed=1/);
+  assert.doesNotMatch(health,/cortex_agent_state|cortex_dependency_report|Agent Dependencies|mode=/);
   assert.doesNotMatch(probe,/QUICK_LOCAL|present \(not execution tested\)|\[FOUND\]/);
   assert.match(doctor,/\[MISSING\].*failed=1/);
 });

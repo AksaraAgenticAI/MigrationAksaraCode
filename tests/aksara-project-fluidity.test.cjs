@@ -23,7 +23,7 @@ test("optical shader preserves one material across IME states",()=>{
   assert.match(d,/ime -> 2.dp/);
   assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
   assert.match(d,/val wallpaperOpticalBlur = 1\.dp/);
-  assert.match(d,/val wallpaperOpticalTint get\(\) = Color\(0x350A1722\)/);
+  assert.match(d,/val wallpaperOpticalTint get\(\) = Color\(0x140A1722\)/);
   assert.doesNotMatch(d,/!useShader && optical|if\(useShader\).*Tint/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
   assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);
@@ -89,7 +89,7 @@ test("physical lens: real scene sampling, rim-only dispersion, white tilt specul
  assert.match(shader,/scene\.rgb = min\(scene\.rgb \+ half3\(sheen\)\*scene\.a, half3\(scene\.a\)\)/);
  assert.match(shader,/dot\(normal, -normalize\(light/);
  // Adaptive luminance compresses only bright regions, by at most 20%.
- assert.match(shader,/half\(0\.2\*physics\)\*smoothstep\(half\(0\.6\),half\(1\.0\),luminance\)/);
+ assert.match(shader,/half\(0\.05\*physics\)\*smoothstep\(half\(0\.6\),half\(1\.0\),luminance\)/);
  assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
@@ -159,7 +159,9 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.match(d,/val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current/);
   assert.match(d,/material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur/);
   assert.match(d,/val samplingClip=if\(material==LiquidGlassRole.Bubble\)Modifier else Modifier.clip\(shape\)/);
-  assert.match(d,/Box\(modifier\.then\(if\(elevation>0.dp\)[^\n]*\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
+  // No elevation shadow under translucent glass (post-build #754 edge audit).
+  assert.match(d,/Box\(modifier\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
+  assert.doesNotMatch(d,/Modifier\.shadow\(/);
   assert.match(s,/val chatImeTargetInsets=WindowInsets.imeAnimationTarget/);
   assert.equal((s.match(/LaunchedEffect\(list, chatImeInsets/g)||[]).length,1);
   assert.match(s,/settledImeBottom\(chatImeInsets.getBottom\(imeDensity\),chatImeTargetInsets.getBottom\(imeDensity\)\)/);

@@ -70,6 +70,21 @@ test('package lifecycle probe: tar with each compressor, dpkg-deb build/extract,
   assert.equal(result.status,0);
 });
 
+test('post-build #754: the package fixture passes under the Android app umask 077 (control directory 0755, not 0700)',{skip:!['dpkg','dpkg-deb','zstd','xz','gzip'].every(have)&&'dpkg tools missing'},()=>{
+  // Device evidence: "dpkg-deb --build (-Zzstd): exit 2: control directory has bad permissions 700". The fixture
+  // sets real package modes itself; dpkg-deb's validation is unchanged.
+  const source=read(functional);
+  assert.match(source,/chmod 0755 "\$d\/pkg" "\$d\/pkg\/DEBIAN" "\$d\/pkg\/usr" "\$d\/pkg\/usr\/bin" "\$d\/pkg\/usr\/bin\/aksara-doctor-probe"/);
+  assert.match(source,/chmod 0644 "\$d\/pkg\/DEBIAN\/control"/);
+  assert.doesNotMatch(source,/--nocheck|umask 0?22/);
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-doctor-umask-'));
+  try {
+    const result=spawnSync('bash',['-c','umask 077; exec bash "$0" full pkg',functional],{encoding:'utf8',timeout:240000,env:{...process.env,HOME:home,CORTEX_ROOT:''}});
+    assert.match(result.stdout,/\[PASS\] Package extraction \(required\)/,result.stdout+result.stderr);
+    assert.equal(result.status,0);
+  } finally { fs.rmSync(home,{recursive:true,force:true}); }
+});
+
 const userns=have('unshare')&&spawnSync('unshare',['--user','--map-user=1000','--map-group=1000','true']).status===0;
 test('root ownership: the lifecycle uses a root-owned package like Ubuntu; an unmapped owner is separated from dpkg mechanics with the full reason',{skip:(!['dpkg','dpkg-deb','zstd','xz','gzip','cc'].every(have)||!userns)&&'dpkg tools, cc or user namespaces missing'},()=>{
   const source=read(functional);
@@ -112,44 +127,68 @@ test('a crashing or ENOSYS tar is reported as a failure with the signal or errno
   } finally { fs.rmSync(fake,{recursive:true,force:true}); }
 });
 
-test('the health command emits the six Doctor categories in the order the screen shows them',()=>{
+test('the health command emits the four Doctor categories in the order the screen shows them',()=>{
   const doctor=read(path.join(foundation,'aksara-doctor'));
   const health=read(linux+'CortexDoctorHealth.kt');
   const screen=read(linux+'CortexPreviewScreen.kt');
   const sections=[...doctor.matchAll(/^    section '?([^'\n]+?)'?$/gm)].map(m=>m[1]);
   const categories=JSON.parse('['+health.match(/val CATEGORIES = listOf\(([^)]*)\)/)[1]+']');
   assert.deepEqual(sections,categories);
-  assert.deepEqual(categories,['Runtime','Developer Tools','Python Environment','Node Environment','Agent Dependencies','Network']);
-  // Network evidence is tagged; a bare "HTTP 200" line is gone.
+  assert.deepEqual(categories,['Runtime','Development','Package Management','Network']);
+  // Network evidence is tagged; HTTPS is Not Tested, not silently absent, when DNS fails.
   assert.match(doctor,/\[PASS\] HTTPS \(required\): github\.com answered HTTP %s over TLS/);
+  assert.match(doctor,/'\[FAIL\] DNS \(required\): github\.com does not resolve' '\[NOT TESTED\] HTTPS \(required\): needs DNS'/);
   assert.doesNotMatch(doctor,/printf 'HTTP %s\\n'/);
   // The screen never derives a category or a status from label words.
   assert.doesNotMatch(screen,/Limited \/ observed|checks\.groupBy|label\.contains\("python"\)/);
 });
 
-function healthCommand(functionalPath) {
+function healthCommand(functionalPath,transform=source=>source) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-health-'));
   const doctor=path.join(dir,'aksara-doctor');
-  fs.writeFileSync(doctor,read(path.join(foundation,'aksara-doctor'))
+  fs.writeFileSync(doctor,transform(read(path.join(foundation,'aksara-doctor')))
     .replaceAll('/usr/local/bin/aksara-doctor-functional',functionalPath)
     .replaceAll('/usr/local/bin/aksara-resilience',path.join(foundation,'aksara-resilience')));
   return {dir,doctor};
 }
 
-test('health: every section is closed by @end; probes that stop abnormally leave a FAIL line, never a silent pass',()=>{
+function runHealth(functionalSource,transform) {
   const fake=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-fake-functional-'));
-  const crashing=path.join(fake,'functional');
-  fs.writeFileSync(crashing,'#!/bin/bash\necho "[PASS] partial (required): ok"\nkill -SEGV $$\n',{mode:0o755});
-  const {dir,doctor}=healthCommand(crashing);
+  const functionalPath=path.join(fake,'functional');
+  fs.writeFileSync(functionalPath,functionalSource,{mode:0o755});
+  // A stub network so the test never depends on this machine's internet access.
+  const bin=path.join(fake,'bin'); fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin,'getent'),'#!/bin/sh\nexit 0\n',{mode:0o755});
+  fs.writeFileSync(path.join(bin,'curl'),'#!/bin/sh\nprintf 200\n',{mode:0o755});
+  const {dir,doctor}=healthCommand(functionalPath,transform);
   try {
-    const result=spawnSync('bash',[doctor,'--health','quick'],{encoding:'utf8',timeout:120000,env:{...process.env,HOME:dir,CORTEX_ROOT:''}});
-    const lines=result.stdout.split('\n');
-    const categories=['Runtime','Developer Tools','Python Environment','Node Environment','Agent Dependencies','Network'];
-    assert.deepEqual(lines.filter(l=>l.startsWith('@section ')).map(l=>l.slice(9)),categories);
-    assert.deepEqual(lines.filter(l=>l.startsWith('@end ')).map(l=>l.slice(5)),categories);
-    assert.match(result.stdout,/@section Runtime\n\[PASS\] partial \(required\): ok\n\[FAIL\] Doctor probes \(required\): fs process pty elf path bash stopped by signal 11 \(SEGV\) before finishing\n@end Runtime/);
-    assert.notEqual(result.status,0);
+    const started=Date.now();
+    const result=spawnSync('bash',[doctor,'--health'],{encoding:'utf8',timeout:120000,env:{...process.env,HOME:dir,CORTEX_ROOT:'',PATH:bin+':'+process.env.PATH}});
+    return {...result,ms:Date.now()-started};
   } finally { fs.rmSync(fake,{recursive:true,force:true}); fs.rmSync(dir,{recursive:true,force:true}); }
+}
+
+test('health: four closed sections; a crashing check is a FAIL of that check only and every other check still runs',()=>{
+  // The fake functional script passes every probe except the PTY probe, which crashes after printing nothing.
+  const result=runHealth('#!/bin/bash\nshift\nfor p in "$@"; do case "$p" in pty) kill -SEGV $$ ;; *) echo "[PASS] $p probe (required): ok" ;; esac; done\nexit 0\n');
+  const lines=result.stdout.split('\n');
+  const categories=['Runtime','Development','Package Management','Network'];
+  assert.deepEqual(lines.filter(l=>l.startsWith('@section ')).map(l=>l.slice(9)),categories);
+  assert.deepEqual(lines.filter(l=>l.startsWith('@end ')).map(l=>l.slice(5)),categories);
+  assert.match(result.stdout,/\[PASS\] Native ELF Loader \(required\): ok; ok\n\[FAIL\] PTY \(required\): stopped by signal 11 \(SEGV\) before finishing\n\[PASS\] Shell \(required\): ok; ok; ok\n/);
+  for(const label of ['GCC','Python','Node.js','npm'])assert.match(result.stdout,new RegExp('\\[PASS\\] '+label.replace('.','\\.')+' \\(required\\): ok'),label);
+  assert.match(result.stdout,/\[PASS\] DNS \(required\)[^\n]*\n\[PASS\] HTTPS \(required\)/);
+  assert.equal(result.status,1);
+});
+
+test('health: a hanging check is stopped at its own limit and reported, never a silent pass',{skip:!have('timeout')&&'timeout missing'},()=>{
+  // A fake functional that hangs on the GCC probe only; the test copy lowers that check's limit to 2 s.
+  assert.match(read(path.join(foundation,'aksara-doctor')),/check GCC 150 c/);
+  const result=runHealth('#!/bin/bash\nshift\nfor p in "$@"; do case "$p" in c) exec sleep 600 ;; *) echo "[PASS] $p probe (required): ok" ;; esac; done\n',
+    source=>source.replace('check GCC 150 c','check GCC 2 c'));
+  assert.match(result.stdout,/\[FAIL\] GCC \(required\): did not finish within 2 s; the check and its child processes were stopped\n\[PASS\] Python/);
+  assert.match(result.stdout,/@end Network/);
+  assert.equal(result.status,1);
 });
 
 test('the health screen and the inventory never call an unfinished or stopped run verified',()=>{
@@ -157,10 +196,11 @@ test('the health screen and the inventory never call an unfinished or stopped ru
   const screen=read(linux+'CortexPreviewScreen.kt');
   const probe=read(linux+'CortexPanelProbe.kt');
   assert.match(health,/if\(line\.startsWith\("@end "\)\)/);
-  assert.match(health,/val complete=!running&&stopped==null&&exit in 0\.\.1&&ended\.containsAll\(CATEGORIES\)/);
+  assert.match(health,/val complete=!running&&!cancelled&&stopped==null&&exit in 0\.\.1&&ended\.containsAll\(CATEGORIES\)/);
   // Completion sound only for a complete run without failures; cancel and errors replace the previous report.
   assert.match(screen,/if\(parsed\.complete&&parsed\.categories\.none\{it\.status==CortexDoctorHealth\.Status\.FAILED\}\) AksaraSound\.COMPLETE else AksaraSound\.ERROR/);
-  assert.match(screen,/catch\(e:CancellationException\)\{\n\s*record\(CortexDoctorHealth\.parse\(runMode,seen,-1,stopped="Cancelled/);
+  // Cancel is its own outcome (Cancelled), distinct from a failed or timed-out run.
+  assert.match(screen,/catch\(e:CancellationException\)\{\n(\s*\/\/[^\n]*\n)?\s*record\(CortexDoctorHealth\.parse\(seen,-1,cancelled=true\)\)/);
   assert.match(screen,/color=if\(exit==0&&problem==null&&lines\.isNotEmpty\(\)&&passed==lines\.size\) AksaraSemanticColour\.success/);
   assert.match(probe,/Timed out after \$\{limit\/1000\} s/);
 });

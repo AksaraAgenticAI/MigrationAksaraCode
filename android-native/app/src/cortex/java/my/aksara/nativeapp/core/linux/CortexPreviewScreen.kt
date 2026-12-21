@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.KeyEvent
-import android.view.InputDevice
-import android.view.KeyCharacterMap
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
@@ -39,7 +37,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import my.aksara.nativeapp.R
 import androidx.compose.animation.animateContentSize
-import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -51,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.text.KeyboardActions
@@ -114,10 +110,6 @@ private val pale get() = AksaraUnifiedGlass.primary
 private val muted get() = AksaraUnifiedGlass.secondary
 private val green get() = AksaraUnifiedGlass.ready
 private val glassEdge get() = AksaraUnifiedGlass.edge
-private val glassTint get() = if(AksaraThemeState.isLight)
-    Brush.verticalGradient(listOf(AksaraThemeState.surface,AksaraThemeState.secondarySurface))
-else Brush.verticalGradient(listOf(Color(0xFF000000),Color(0xFF101010)))
-private val terminalTint = Brush.verticalGradient(listOf(Color(0xBD0B1420), Color(0xB30A121C)))
 // Dialog surface uses shared AksaraGlassModal / DialogGradient from Main Chat.
 private val shape = RoundedCornerShape(16.dp)
 private const val MAX_CORTEX_SESSIONS = 3
@@ -263,11 +255,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.agent.ubuntu",if(value)"checking" else "idle")
         }
     private var terminal: TerminalView? = null
-    private var ctrl by mutableStateOf(false)
-    private var alt by mutableStateOf(false)
-    val extraCtrl get()=ctrl
-    val extraAlt get()=alt
-    fun resetExtraModifiers(){ctrl=false;alt=false}
+    /** Extra-key Ctrl/Alt: one-shot, consumed by the next key or character the terminal receives. */
+    private val modifiers=TerminalModifierLatch()
+    val extraCtrl get()=modifiers.ctrl
+    val extraAlt get()=modifiers.alt
+    fun resetExtraModifiers()=modifiers.release()
     fun showTerminalKeyboard() {
         val view=terminal ?: return
         view.requestFocus()
@@ -281,26 +273,16 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     fun extraKey(label:String) {
         if(session?.isRunning!=true)return
         if(label=="Keyboard"){showTerminalKeyboard();return}
-        if(label=="Ctrl"){ctrl=!ctrl;return}
-        if(label=="Alt"){alt=!alt;return}
-        val view=terminal?:return
-        val code=when(label){
-            "Esc"->KeyEvent.KEYCODE_ESCAPE;"Tab"->KeyEvent.KEYCODE_TAB
-            "Home"->KeyEvent.KEYCODE_MOVE_HOME;"End"->KeyEvent.KEYCODE_MOVE_END
-            "PgUp"->KeyEvent.KEYCODE_PAGE_UP;"PgDn"->KeyEvent.KEYCODE_PAGE_DOWN
-            "↑"->KeyEvent.KEYCODE_DPAD_UP;"↓"->KeyEvent.KEYCODE_DPAD_DOWN
-            "←"->KeyEvent.KEYCODE_DPAD_LEFT;"→"->KeyEvent.KEYCODE_DPAD_RIGHT
-            "Ins"->KeyEvent.KEYCODE_INSERT;"Del"->KeyEvent.KEYCODE_FORWARD_DEL
-            else->return
+        if(label=="Ctrl"||label=="Alt"){
+            if(label=="Ctrl")modifiers.toggleCtrl() else modifiers.toggleAlt()
+            // The modified key is typed next: it must reach the terminal, never the composer.
+            if(modifiers.engaged)showTerminalKeyboard()
+            return
         }
-        val now=android.os.SystemClock.uptimeMillis()
-        val meta=(if(ctrl)KeyEvent.META_CTRL_ON else 0) or (if(alt)KeyEvent.META_ALT_ON else 0)
-        fun event(action:Int)=KeyEvent(now,now,action,code,0,meta,
-            KeyCharacterMap.VIRTUAL_KEYBOARD,0,KeyEvent.FLAG_SOFT_KEYBOARD,InputDevice.SOURCE_KEYBOARD)
-        view.requestFocus()
-        view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))
-        view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))
-        resetExtraModifiers()
+        val view=terminal?:return
+        val code=TerminalExtraKeys.keyCode(label)?:return
+        // The latched modifiers belong to this key: taken (and released) before it is delivered.
+        TerminalExtraKeys.dispatch(view,code,modifiers.takeMeta())
     }
     // Metadata only: never persist commands, transcript, credentials or replay an agent.
     private val sessionJournal = app.getSharedPreferences("cortex_session_lifecycle", Context.MODE_PRIVATE)
@@ -771,7 +753,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val colors=emulator.mColors.mCurrentColors
         val light=theme=="light"
         val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
-            else intArrayOf(0xFF969FA9.toInt(),0xFFF1A5A1.toInt(),0xFF87D6AD.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFD6DEE8.toInt(),0xFFAEB9C7.toInt(),0xFFF1A5A1.toInt(),0xFF9ED8B5.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFF4F7FB.toInt())
+            // Wallpaper/Dark: every ANSI colour is light enough to read over a bright wallpaper with only a glyph shadow
+            // (post-build #754 audit raised the low-contrast grey, black-as-grey and green entries); hues are unchanged.
+            else intArrayOf(0xFFC2C9D2.toInt(),0xFFF7B7B3.toInt(),0xFFA3EBC4.toInt(),0xFFFFD2B8.toInt(),0xFFB9D3F6.toInt(),0xFFE0C2E4.toInt(),0xFF9BE3D6.toInt(),0xFFE6ECF2.toInt(),0xFFCAD2DC.toInt(),0xFFFFC4C0.toInt(),0xFFB8F2D2.toInt(),0xFFFFDDC8.toInt(),0xFFC9DEFA.toInt(),0xFFEAD2EE.toInt(),0xFFB2EEE4.toInt(),0xFFFFFFFF.toInt())
         palette.copyInto(colors)
         colors[256]=if(light)0xFF211E1B.toInt() else 0xFFFFFFFF.toInt() // default foreground: solid white over the wallpaper
         colors[257]=if(light)0xFFF5F1EB.toInt() else 0xFF101010.toInt() // inverse-video/default background
@@ -783,6 +767,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     fun attach(view: TerminalView) {
         if(terminal === view && view.currentSession === session){applyTerminalPalette();return}
+        // A different view or session: a latch engaged for the previous one never applies here.
+        modifiers.release()
         terminal = view
         view.setTerminalViewClient(this)
         session?.let { if (view.currentSession !== it) view.attachSession(it) }
@@ -880,14 +866,22 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun shouldUseCtrlSpaceWorkaround() = false
     override fun isTerminalViewSelected() = true
     override fun copyModeChanged(copyMode: Boolean) {}
-    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession) = false
+    // A latched extra-key modifier applies to this key only: the press is delivered once more with the modifier in
+    // its meta state, and the latch is released before TerminalView reads it again.
+    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean {
+        val view=terminal ?: return false
+        val modified=modifiers.keyDown(e) ?: return false
+        view.onKeyDown(keyCode,modified)
+        return true
+    }
     override fun onKeyUp(keyCode: Int, e: KeyEvent) = false
     override fun onLongPress(event: MotionEvent) = false
-    override fun readControlKey() = ctrl
-    override fun readAltKey() = alt
+    override fun readControlKey() = modifiers.ctrl
+    override fun readAltKey() = modifiers.alt
     override fun readShiftKey() = false
     override fun readFnKey() = false
-    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession) = false
+    // TerminalView has already applied the latched modifiers to this character.
+    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean { modifiers.onCodePoint(); return false }
     override fun onEmulatorSet() { applyTerminalPalette(); terminal?.onScreenUpdated(); publishSessions() }
     override fun logError(tag: String, message: String) { android.util.Log.e(tag,message) }
     override fun logWarn(tag: String, message: String) { android.util.Log.w(tag,message) }
@@ -1098,8 +1092,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                                 val artwork=when(key){
                                     "↑"->"up";"↓"->"down";"←"->"arrow-left";"→"->"arrow-right";"Keyboard"->"keyboard";else->null
                                 }
-                                if(artwork!=null) AksaraIcon(artwork,Modifier.size(15.dp),if(active)uiAccent() else pale)
-                                else Text(key,color=if(active)uiAccent() else pale,fontSize=10.sp,maxLines=1)
+                                if(artwork!=null) AksaraIcon(artwork,Modifier.size(16.dp),if(active)uiAccent() else pale)
+                                else AksaraText(key,size=11.5f,line=14f,weight=600,color=if(active)uiAccent() else pale,maxLines=1,softWrap=false)
                             }
                         }
                     }
@@ -1125,7 +1119,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             onPaste={clipboardItems=vm.clipboard().map { item -> item.filter { it == '\n' || it == '\t' || !Character.isISOControl(it) } }.filter(String::isNotBlank);dialog="Smart Clipboard"},
             onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput("")}else if(project==null&&mainSelected&&vm.composerNotice!=null){}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.dismissTaskView();vm.submit(value)}},
             onInterrupt={if(project!=null)vm.ssh.cancel() else vm.interrupt()},
-            canInterrupt=if(project!=null)vm.ssh.running else if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true||vm.lastTaskSlot?.let{vm.nativeAgents.isBusy(it)}==true
+            canInterrupt=if(project!=null)vm.ssh.running else if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true||vm.lastTaskSlot?.let{vm.nativeAgents.isBusy(it)}==true,
+            // Composer text is submitted as a whole line; terminal modifiers never carry over into it.
+            onFocused=vm::resetExtraModifiers
         )
     }
     }
@@ -1306,7 +1302,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(muted),fontSize=10.sp)
                         if(output.truncated)Text(uiLabel("Latest 65,536 characters","65,536 aksara terakhir"),color=uiTextColor(muted),fontSize=10.sp)
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(output.text,color=uiTextColor(pale),fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)),fontSize=11.sp)
+                            Text(output.text,color=uiTextColor(pale),fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
                         }
                         CortexModalAction("Delete Saved Output","trash") {
                             transcriptBusy=true
@@ -1458,13 +1454,14 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
 private fun CortexCommandBar(
     value:String,enabled:Boolean,placeholder:String,onValueChange:(String)->Unit,
     onPaste:()->Unit,onEnter:()->Unit,onInterrupt:()->Unit,canInterrupt:Boolean,
-    syntaxHighlight:Boolean=false,suggestion:String="",adaptive:Boolean=false
+    syntaxHighlight:Boolean=false,suggestion:String="",adaptive:Boolean=false,onFocused:()->Unit={}
 ) {
     var focused by remember { mutableStateOf(false) }
     val edge by animateColorAsState(if(focused && enabled) uiAccent().copy(alpha=.88f) else Color.Transparent,
         animationSpec=tween(140),label="Command focus")
+    // Main Chat's composer typography (16/24 Inter at the shared optical weight, adaptive contrast shadow).
+    val style=AksaraTypography.style(16f,24f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body)
     if(adaptive) {
-        val style=AksaraTypography.style(12f,18f,color=uiTextColor(pale)).copy(fontFamily=FluidityTypography.body)
         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp,max=164.dp),radius=24.dp,blur=1.dp,
             role=LiquidGlassRole.Floating,border=edge) {
             AdaptiveComposerLayout(draft=value,style=style,animate=aksaraAnimationsEnabled(),
@@ -1478,11 +1475,11 @@ private fun CortexCommandBar(
                 editor={
                     BasicTextField(value=value,onValueChange=onValueChange,enabled=enabled,
                         modifier=Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
-                            .onFocusChanged{focused=it.isFocused}.semantics{contentDescription="Agent message"},
+                            .onFocusChanged{focused=it.isFocused;if(it.isFocused)onFocused()}.semantics{contentDescription="Agent message"},
                         textStyle=style,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,cursorBrush=SolidColor(uiTextColor(pale)),
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),
                         decorationBox={inner->Box(contentAlignment=Alignment.CenterStart){
-                            if(value.isEmpty())AksaraComposerPlaceholder(placeholder,fontSize=12f)
+                            if(value.isEmpty())AksaraComposerPlaceholder(placeholder)
                             inner()
                         }})
                 },
@@ -1505,7 +1502,7 @@ private fun CortexCommandBar(
                 AksaraIcon("cortex-paste",Modifier.size(21.dp),if(enabled)uiIconAccent() else muted.copy(alpha=.45f))
             }
             BasicTextField(value=value,onValueChange=onValueChange,
-                modifier=Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused=it.isFocused },
+                modifier=Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused=it.isFocused;if(it.isFocused)onFocused() },
                 enabled=enabled,singleLine=true,
                 visualTransformation=if(syntaxHighlight) androidx.compose.ui.text.input.VisualTransformation{ source ->
                     val annotated=androidx.compose.ui.text.AnnotatedString.Builder(source)
@@ -1514,16 +1511,16 @@ private fun CortexCommandBar(
                     }
                     androidx.compose.ui.text.input.TransformedText(annotated.toAnnotatedString(),androidx.compose.ui.text.input.OffsetMapping.Identity)
                 } else androidx.compose.ui.text.input.VisualTransformation.None,
-                textStyle=LocalTextStyle.current.copy(fontSize=12.sp,color=uiTextColor(pale),fontFamily=if(syntaxHighlight) FluidityTypography.mono else FluidityTypography.body),
+                textStyle=style,
                 cursorBrush=SolidColor(uiAccent()),
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                 keyboardActions=KeyboardActions(onSend={if(enabled) onEnter()}),
                 decorationBox={inner ->
                     Box(Modifier.fillMaxSize().padding(horizontal=7.dp),contentAlignment=Alignment.CenterStart) {
-                        if(value.isEmpty()) AksaraComposerPlaceholder(placeholder,fontSize=12f)
+                        if(value.isEmpty()) AksaraComposerPlaceholder(placeholder)
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Box(Modifier.weight(1f)){inner()}
-                            if(suggestion.isNotEmpty()&&focused) Text(suggestion.removePrefix(value),color=muted.copy(alpha=.8f),fontSize=12.sp,fontFamily=FluidityTypography.mono,maxLines=1,overflow=TextOverflow.Ellipsis,
+                            if(suggestion.isNotEmpty()&&focused) Text(suggestion.removePrefix(value),style=style.copy(color=uiTextColor(muted)),maxLines=1,overflow=TextOverflow.Ellipsis,
                                 modifier=Modifier.widthIn(max=100.dp).clickable{onValueChange(suggestion)}.semantics{contentDescription="Complete command from history"})
                         }
                     }
@@ -1926,7 +1923,7 @@ private fun CortexInitialization(status:String,install:CortexInstallTracker.View
                 install.bytesPerSecond?.let{cortexBytes(it)+"/s"},
                 cortexElapsedLabel(install.elapsedMs)+" "+uiLabel("elapsed","berlalu"),
                 install.etaMs?.let{"≈ "+cortexElapsedLabel(it)+" "+uiLabel("left in this stage (estimate)","lagi bagi peringkat ini (anggaran)")})
-            Text(facts.joinToString(" · "),color=uiTextColor(muted),fontSize=11.sp)
+            Text(facts.joinToString(" · "),color=uiTextColor(muted),fontSize=12.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
             if(status=="Installing")CortexModalAction(uiLabel("Cancel installation","Batalkan pemasangan"),"close",onCancel)
         }
         if(install.failed){
@@ -2082,7 +2079,6 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSet
 /** The last health report of this process: reopening Doctor shows it instead of starting another run. */
 private object CortexDoctorMemory {
     @Volatile var report:CortexDoctorHealth.Report?=null
-    @Volatile var mode:CortexDoctorHealth.Mode=CortexDoctorHealth.Mode.QUICK
 }
 
 @Composable
@@ -2094,38 +2090,37 @@ private fun cortexHealthColour(status:CortexDoctorHealth.Status?)=when(status) {
 }
 
 /**
- * Cortex Doctor: runtime health, verification and investigation only. One health overview (six categories, each
- * opening its evidence in place) and one group of controls. Quick runs offline in seconds; Full adds compilers,
- * package extraction and the network. Maintenance lives elsewhere: installer cache in Storage, Uninstall in Ubuntu.
+ * Cortex Doctor: runtime health only. One action runs every check of the four categories (Runtime, Development,
+ * Package Management, Network); each category shows one status and opens its evidence in place. Nothing runs until
+ * the person asks, and nothing is repaired automatically: the repairs below are separate, consented utilities.
  */
 @Composable
 private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->Unit,onInventory:()->Unit,onJournal:()->Unit) {
     val context=LocalContext.current
     if(runtime!="Ready"){CortexRuntimeRequired(runtime,recheck);return}
-    var mode by remember { mutableStateOf(CortexDoctorMemory.mode) }
     var report by remember { mutableStateOf(CortexDoctorMemory.report) }
-    var request by remember { mutableIntStateOf(if(CortexDoctorMemory.report==null) 1 else 0) }
+    var request by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
     var live by remember { mutableStateOf<CortexDoctorHealth.Report?>(null) }
     var expanded by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(request) {
         if(request<=0) return@LaunchedEffect
-        val runMode=mode
         var seen=emptyList<String>()
         // Every outcome replaces the previous report: an earlier pass can never stand in for this run.
         fun record(parsed:CortexDoctorHealth.Report){report=parsed;CortexDoctorMemory.report=parsed}
         running=true;live=null
         try {
-            val result=CortexPanelProbe.health(context,runMode){lines->seen=lines;live=CortexDoctorHealth.parse(runMode,lines,0,running=true)}
-            val parsed=CortexDoctorHealth.parse(runMode,result.lines,result.exit,stopped=result.stopped)
+            val result=CortexPanelProbe.health(context){lines->seen=lines;live=CortexDoctorHealth.parse(lines,0,running=true)}
+            val parsed=CortexDoctorHealth.parse(result.lines,result.exit,stopped=result.stopped)
             record(parsed)
             // Completion sound only for a run that finished with every category's evidence and no failure.
             AksaraFeedback.play(context,if(parsed.complete&&parsed.categories.none{it.status==CortexDoctorHealth.Status.FAILED}) AksaraSound.COMPLETE else AksaraSound.ERROR)
         } catch(e:CancellationException){
-            record(CortexDoctorHealth.parse(runMode,seen,-1,stopped="Cancelled; the run and its child processes were stopped"))
+            // Cancel stops the run and its child processes (CortexPanelProbe); it is reported as Cancelled, not failed.
+            record(CortexDoctorHealth.parse(seen,-1,cancelled=true))
             throw e
         } catch(e:Exception){
-            record(CortexDoctorHealth.parse(runMode,seen,-1,stopped="Doctor could not run: "+(e.message?.take(200)?:e.javaClass.simpleName)))
+            record(CortexDoctorHealth.parse(seen,-1,stopped="Doctor could not run: "+(e.message?.take(200)?:e.javaClass.simpleName)))
             AksaraFeedback.play(context,AksaraSound.ERROR)
         } finally{running=false;live=null}
     }
@@ -2144,49 +2139,35 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
                 Row(Modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(enabled=evidence.isNotEmpty()){expanded=if(open) null else name}.padding(vertical=5.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     AksaraText(name,Modifier.weight(1f),size=13f,weight=500)
-                    AksaraText(status,size=11f,weight=550,color=if(status=="Running") AksaraUnifiedGlass.secondary else cortexHealthColour(category?.status))
+                    AksaraText(status,size=11.5f,weight=600,color=if(status=="Running") AksaraUnifiedGlass.secondary else cortexHealthColour(category?.status))
                 }
                 if(!open && category!=null && category.reason.isNotBlank() && category.status!=CortexDoctorHealth.Status.PASSED)
-                    AksaraText(category.reason,Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    AksaraText(category.reason,Modifier.padding(bottom=6.dp),size=11f,line=15f,weight=450,color=AksaraUnifiedGlass.secondary,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if(open) androidx.compose.foundation.text.selection.SelectionContainer {
                     Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                         evidence.forEach { item ->
                             Column(Modifier.fillMaxWidth()) {
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    AksaraText(item.label,Modifier.weight(1f),size=11.5f,weight=500,color=AksaraUnifiedGlass.primary)
-                                    AksaraText(item.status.label,size=10.5f,color=cortexHealthColour(item.status))
+                                    AksaraText(item.label,Modifier.weight(1f),size=12f,weight=500,color=AksaraUnifiedGlass.primary)
+                                    AksaraText(item.status.label,size=11f,weight=550,color=cortexHealthColour(item.status))
                                 }
-                                if(item.detail.isNotBlank()) AksaraText(item.detail,size=10.5f,line=14.5f,color=AksaraUnifiedGlass.secondary,family=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)))
+                                if(item.detail.isNotBlank()) AksaraText(item.detail,size=11f,line=15f,color=AksaraUnifiedGlass.secondary)
                             }
                         }
                     }
                 }
             }
         }
-        if(!running) report?.problem?.let { AksaraText("$it. Categories the run did not finish are Not Tested.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraSemanticColour.warning) }
-        if(!running) report?.let { AksaraText(if(it.mode==CortexDoctorHealth.Mode.QUICK) "Quick: offline runtime, tools and languages. Package extraction, npm, compilers and the network run in Full." else "Full: runtime, package extraction, npm, compilers and the network.",Modifier.padding(bottom=6.dp),size=10.5f,line=14.5f,color=AksaraUnifiedGlass.secondary) }
+        if(!running) report?.problem?.let { AksaraText(if(report?.cancelled==true) "Cancelled. Categories the run did not finish are Not Tested." else "$it. Categories the run did not finish are Not Tested.",
+            Modifier.padding(bottom=6.dp),size=11f,line=15f,color=if(report?.cancelled==true) AksaraUnifiedGlass.secondary else AksaraSemanticColour.warning) }
     }
     AksaraSettingsCluster {
-        Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            AksaraText("Diagnostic Mode",Modifier.weight(1f),size=13f,weight=500)
-            Box(Modifier.width(132.dp)) {
-                AksaraGlobalSelector(CortexDoctorHealth.Mode.entries.map{it.label},mode.label,enabled=!running) { choice ->
-                    val next=CortexDoctorHealth.Mode.entries.first{it.label==choice}
-                    if(next!=mode){mode=next;CortexDoctorMemory.mode=next;AksaraFeedback.play(context,AksaraSound.TOGGLE)}
-                }
-            }
-        }
         CortexDoctorControl("Run Diagnostics",if(running) "Cancel" else "Run") { if(running) request=0 else request++ }
         CortexDoctorControl("Dependency Inventory","View",onInventory)
         CortexDoctorControl("Runtime Event Journal","View",onJournal)
-        // Repairs appear only with the evidence that calls for them.
-        val evidence=report?.categories?.flatMap{it.evidence}.orEmpty()
-        val failed=evidence.filter{it.status==CortexDoctorHealth.Status.FAILED}
-        if(failed.any{it.label.contains("APT",true)||it.label.contains("Dpkg",true)||it.label=="Package extraction"})
-            CortexDoctorControl("Repair APT","Run"){command("aksara-doctor --repair-apt")}
-        if(failed.any{it.detail.contains("interrupted",true)||it.detail.contains("does not run",true)})
-            CortexDoctorControl("Recover Agent Readiness","Run"){command("aksara-doctor --recover")}
-        if(failed.isNotEmpty() && CortexPreviewRuntime.hasWorkstation(context))
+        // Repairs are separate utilities that only run after their own explicit consent prompt in the terminal.
+        CortexDoctorControl("Repair APT","Run"){command("aksara-doctor --repair-apt")}
+        if(CortexPreviewRuntime.hasWorkstation(context))
             CortexDoctorControl("Repair Workstation","Run"){command("aksara-doctor --repair-workstation")}
     }
 }
@@ -2233,7 +2214,7 @@ private fun CortexDependencyInventory() {
             Column(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 lines.forEach { item ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraText(item.label,Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.primary,family=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_regular)))
+                        AksaraText(item.label,Modifier.weight(1f),size=11.5f,weight=500,color=AksaraUnifiedGlass.primary)
                         AksaraText(item.status.label,size=10.5f,color=cortexHealthColour(item.status))
                     }
                     if(item.detail.isNotBlank()) AksaraText(item.detail,size=10.5f,color=AksaraUnifiedGlass.secondary)

@@ -11,19 +11,26 @@ import my.aksara.nativeapp.R
  * renderer paint no default background (Termux draws only cells whose background differs from the default, so
  * explicit ANSI backgrounds and full-screen applications keep theirs).
  *
- * Text uses the real JetBrains Mono NL Medium face at 11sp (no synthetic weight; ANSI bold keeps the renderer's
- * own bold handling). Over the photographic Default wallpaper a subtle dark shadow keeps white and coloured output
- * readable on light and dark areas; flat Light/Dark themes have no shadow.
+ * Owner-approved post-build #754: the grid keeps a monospace face (Main Chat's proportional Inter cannot hold fixed
+ * cells, cursor alignment or wide-character widths), optically matched to Main Chat's heavier body weight: the real
+ * JetBrains Mono NL SemiBold face (600, same 2.242 release as the bundled Regular; no synthetic weight) at 12sp.
+ * Termux measures cell width and line height from the face, so the grid, cursor and Unicode widths follow it. ANSI
+ * bold keeps the renderer's own bold handling. Over the photographic Default wallpaper a tight dark glyph shadow (no
+ * wide blur) keeps white and coloured output sharp on light and dark areas; flat Light/Dark themes have no shadow.
  */
 internal object CortexTerminalStyle {
-    const val TEXT_SP = 11f
+    const val TEXT_SP = 12f
+    /** Shadow geometry in dp: a crisp edge under each glyph rather than a soft halo. */
+    const val SHADOW_RADIUS_DP = .8f
+    const val SHADOW_OFFSET_DP = .5f
+    const val SHADOW_COLOR = 0xA6000000.toInt()
 
     fun apply(view: TerminalView, theme: String) {
         val context = view.context
         view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         view.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, context.resources.displayMetrics).toInt().coerceAtLeast(1))
         // setTextSize and setTypeface each replace the renderer, so the shadow is applied after both.
-        view.setTypeface(context.resources.getFont(R.font.jetbrains_mono_medium))
+        view.setTypeface(context.resources.getFont(R.font.jetbrains_mono_semibold))
         applyShadow(view, theme)
     }
 
@@ -33,7 +40,7 @@ internal object CortexTerminalStyle {
         if (theme == "light" || theme == "dark") paint.clearShadowLayer()
         else {
             val density = view.resources.displayMetrics.density
-            paint.setShadowLayer(1.6f * density, 0f, .5f * density, 0x8C000000.toInt())
+            paint.setShadowLayer(SHADOW_RADIUS_DP * density, 0f, SHADOW_OFFSET_DP * density, SHADOW_COLOR)
         }
         view.invalidate()
     }

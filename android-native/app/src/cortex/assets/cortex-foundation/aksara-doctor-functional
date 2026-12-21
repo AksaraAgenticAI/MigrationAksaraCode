@@ -269,7 +269,11 @@ probe_pkg() {
   done
   printf 'Package: aksara-doctor-probe\nVersion: 1.0\nArchitecture: all\nMaintainer: Aksara Doctor <doctor@aksara.invalid>\nDescription: Disposable Doctor fixture\n' > "$d/pkg/DEBIAN/control"
   printf '#!/bin/sh\nprintf AKSARA_PKG_OK\n' > "$d/pkg/usr/bin/aksara-doctor-probe"
-  chmod 755 "$d/pkg/usr/bin/aksara-doctor-probe"
+  # Explicit modes, never the caller's umask: an Android app process runs with umask 077, which makes mkdir create
+  # 0700 directories, and dpkg-deb rightly rejects a control directory outside 0755..0775. A real package tree has
+  # 0755 directories, a 0644 control file and 0755 executables, so the fixture is built that way.
+  chmod 0755 "$d/pkg" "$d/pkg/DEBIAN" "$d/pkg/usr" "$d/pkg/usr/bin" "$d/pkg/usr/bin/aksara-doctor-probe" &&
+    chmod 0644 "$d/pkg/DEBIAN/control" || { report FAIL required 'Package extraction' 'cannot set package fixture permissions'; return; }
   for z in zstd xz; do
     run "$d" 60 dpkg-deb --root-owner-group -Z"$z" --build pkg "probe-$z.deb"
     if [ "$rc" -ne 0 ]; then report FAIL required 'Package extraction' "dpkg-deb --build (-Z$z): $(why)"; return; fi
