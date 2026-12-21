@@ -345,17 +345,46 @@ test("native gateway wraps an active long answer as NDJSON without replay or a c
   backend.handler=event=>{calls++;incoming=event;return new Promise(resolve=>{release=resolve;});};
   const response=await stream(new Request(origin,{method:"POST",body:JSON.stringify({question:"Long answer",streamDeadline:1})}));
   const reader=response.body.getReader();
-  assert.equal(JSON.parse(decoder.decode((await reader.read()).value)).type,"start");
+  // Frames can be coalesced into one chunk; heartbeats are counted separately from answer frames.
+  let pending=[],pings=0;
+  const next=async()=>{while(true){if(pending.length){const f=pending.shift();if(f.type==="ping"){pings++;continue;}return f;}const chunk=await reader.read();if(chunk.done)return null;pending.push(...decoder.decode(chunk.value).split("\n").filter(Boolean).map(line=>JSON.parse(line)));}};
+  assert.equal((await next()).type,"start");
   assert.ok(incoming.streamDeadline>Date.now()+31000);
-  t.mock.timers.tick(31000);
-  incoming.onDelta("sebahagian");assert.equal(JSON.parse(decoder.decode((await reader.read()).value)).type,"delta");
+  for(let i=0;i<31;i++){t.mock.timers.tick(1000);await Promise.resolve();}
+  incoming.onDelta("sebahagian");assert.equal((await next()).type,"delta");
+  assert.ok(pings>=3,"an idle buffered stream emits heartbeats before the first token");
   t.mock.timers.tick(1000);
   release({statusCode:200,body:JSON.stringify({reply:"sebahagian akhirnya lengkap",nativeProtocol:1})});
-  assert.equal(JSON.parse(decoder.decode((await reader.read()).value)).type,"done");
-  assert.equal((await reader.read()).done,true);assert.equal(calls,1);
+  assert.equal((await next()).type,"done");
+  assert.equal(await next(),null);assert.equal(calls,1);
   const second=await stream(new Request(origin,{method:"POST",body:"{}"}));
   await second.body.cancel();
   assert.equal(incoming.signal.aborted,true);assert.equal(calls,2);
+ }finally{backend.handler=old;}
+});
+
+test("a stream that exceeds its budget ends with a terminal English error frame, never a silent close",async(t)=>{
+ const backend=require("../netlify/functions/aksara-native-chat");
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const old=backend.handler;
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:2000000});
+ const decoder=new TextDecoder(),origin="https://aksara-native-gateway.netlify.app";
+ try{
+  let calls=0,incoming;
+  backend.handler=event=>{calls++;incoming=event;return new Promise(()=>{});};
+  const response=await stream(new Request(origin,{method:"POST",body:JSON.stringify({question:"Buffered code task"})}));
+  const reader=response.body.getReader();
+  const frames=[];
+  const first=await reader.read();frames.push(...decoder.decode(first.value).split("\n").filter(Boolean).map(l=>JSON.parse(l)));
+  for(let i=0;i<60;i++){t.mock.timers.tick(1000);await Promise.resolve();}
+  while(true){const chunk=await reader.read();if(chunk.done)break;frames.push(...decoder.decode(chunk.value).split("\n").filter(Boolean).map(l=>JSON.parse(l)));}
+  const types=frames.map(f=>f.type);
+  assert.equal(types[0],"start");
+  assert.ok(types.includes("ping"));
+  const last=frames.at(-1);
+  assert.equal(last.type,"error");assert.equal(last.status,504);assert.equal(last.code,"STREAM_INTERRUPTED");
+  assert.match(last.error,/^The provider did not finish/);
+  assert.equal(incoming.signal.aborted,true);assert.equal(calls,1,"never replayed");
  }finally{backend.handler=old;}
 });
 

@@ -954,7 +954,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val engine=derivedContext.readyEngine()
                             val began=android.os.SystemClock.elapsedRealtime()
                             val semanticCorpus=state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
-                            val retrieval=engine?.let{derivedContext.retrieveReady(it,previous,semanticCorpus,question,ChatGptPlanRouting.historyBudget(question,previous.size),24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
+                            val retrieval=engine?.let{derivedContext.retrieveReady(it,ConversationTurns.answeredPairs(previous),semanticCorpus,question,ChatGptPlanRouting.historyBudget(question,previous.size),24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
                             if(retrieval!=null){
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
@@ -1359,8 +1359,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // An ordinary opening remains eligible for the same owner-selected memory
                 // context as any other chat. Only explicit isolated tasks opt out.
                 val isolatedContext = publicOnly || functionExpression!=null
+                // Only answered turns reach a provider: a failed or interrupted turn must not capture the next answer.
+                val answeredTurns = ConversationTurns.answeredPairs(previous)
                 val completed = if(isolatedContext) emptyList() else ContextPolicy.withoutSupersededPairs(
-                    NativeEpisodicMemory.cloudHistory(previous).filterNot { it.incomplete },
+                    NativeEpisodicMemory.cloudHistory(answeredTurns).filterNot { it.incomplete },
                     savedContext.learning.factStamps)
                 val window = if(savedContext.memoryEnabled&&contextReadable)ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough) else null
                 val personalContextLimits=personalRoute?.let{(access,credential)->
@@ -1380,7 +1382,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update { it.copy(responsePhase = "recall") }
                         val engine = derivedContext.readyEngine()
                         val semanticCorpus = if(engine==null)emptyList() else state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
-                        val retrieval=engine?.let{derivedContext.retrieveReady(it,previous,semanticCorpus,question,
+                        val retrieval=engine?.let{derivedContext.retrieveReady(it,answeredTurns,semanticCorpus,question,
                             personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question,completed.size),personalContextLimits?.turns ?: 24,
                             savedContext.learning.factStamps,inferenceMemoryNotes,state.value.sessionStarts,
                             budgetMs=(1500L-(android.os.SystemClock.elapsedRealtime()-foregroundRecallStarted)).coerceAtLeast(0L))}
@@ -1391,7 +1393,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 lastSemanticMatches = retrieval.semanticMatches.size,
                                 lastGraphMatches = retrieval.graphMatches.size
                             ) }
-                            inferenceHistory = retrieval.history
+                            inferenceHistory = ConversationTurns.withoutOpenQuestions(retrieval.history)
                             localSemanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(inferenceMemoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct()
                             localSemanticSkillTopics=retrieval.skillTopics
                             semanticContextEngine = engine
@@ -1677,13 +1679,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: TimeoutCancellationException) {
                 if(finishedAnswer(state.value.messages,assistant.id))return@launch
                 if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && !finishedAnswer(state.value.messages,assistant.id))savedContext=AksaraContinuousLearning.failed(savedContext,"watchdog-timeout")
-                mutable.update { it.copy(nativeTrace=it.nativeTrace?.copy(outcome="timeout"),failedRequests=it.failedRequests+1,learning=AksaraContinuousLearning.snapshot(savedContext),error="Had masa respons dicapai. Teks separa dikekalkan; guna Retry jika perlu.") }
+                mutable.update { it.copy(nativeTrace=it.nativeTrace?.copy(outcome="timeout"),failedRequests=it.failedRequests+1,learning=AksaraContinuousLearning.snapshot(savedContext),error="The response time limit was reached. Any partial text is kept; tap Retry if needed.") }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } catch (e: CancellationException) {
                 if(!finishedAnswer(state.value.messages,assistant.id)){
                     NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_STOPPED)
                 }
-                mutable.update { it.copy(nativeTrace=if(finishedAnswer(it.messages,assistant.id))it.nativeTrace else it.nativeTrace?.copy(outcome="cancelled"),error = if(finishedAnswer(it.messages,assistant.id)) null else "Penjanaan dihentikan. Teks separa dikekalkan.") }
+                mutable.update { it.copy(nativeTrace=if(finishedAnswer(it.messages,assistant.id))it.nativeTrace else it.nativeTrace?.copy(outcome="cancelled"),error = if(finishedAnswer(it.messages,assistant.id)) null else "Generation stopped. Any partial text is kept.") }
             } catch (e: Exception) {
                 if(finishedAnswer(state.value.messages,assistant.id))return@launch
                 if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && !finishedAnswer(state.value.messages,assistant.id)){
@@ -1694,8 +1696,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val recovery=ChatFailurePolicy.recovery((e as? ApiFailure)?.status)
                 mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status))}
                 val publicHint = if(!publicOnly && (e.message.orEmpty().contains("protected context",true)||e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
-                val message = (e.message ?: "Sambungan gagal. Cuba lagi.") + " " + recovery + publicHint +
-                    if(retry != null && retry > 0) " Cuba semula selepas "+retry+" saat." else ""
+                val message = (e.message ?: "The connection failed. Try again.") + " " + recovery + publicHint +
+                    if(retry != null && retry > 0) " Retry after "+retry+" seconds." else ""
                 mutable.update { it.copy(error = message) }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } finally {

@@ -3,6 +3,10 @@ import main from "./aksara-native-chat.js";
 // NDJSON separates partial text from a committed final answer.
 const ORIGIN="https://aksara-native-gateway.netlify.app";
 const MAX_BODY=5400000;
+// A buffered answer (code, function, research or JSON tasks) sends no delta until it is complete. Keep the
+// connection observably alive so no intermediary closes an idle stream before the terminal frame. Clients
+// ignore unknown frame types; a heartbeat is never treated as answer text.
+export const HEARTBEAT_MS=8000;
 export async function readNativeBody(request,limit=MAX_BODY){
  if(!request.body)return "";
  const reader=request.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
@@ -48,17 +52,24 @@ export default async function(request,cloudflareAI=null,publicEvidence="",ownedP
  if(request.signal.aborted)stop();
  const stream=new ReadableStream({
   async start(controller){
-   const emit=value=>{if(!cancelled&&!abort.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));};
+   let lastWrite=Date.now(),heartbeat=null;
+   const emit=value=>{if(!cancelled&&!abort.signal.aborted){controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));lastWrite=Date.now();}};
+   const beat=()=>{heartbeat=setTimeout(()=>{
+     if(cancelled||abort.signal.aborted)return;
+     try{if(Date.now()-lastWrite>=HEARTBEAT_MS-100)emit({type:"ping"});}catch(_){return;}
+     beat();
+   },HEARTBEAT_MS);};
    try{
     if(abort.signal.aborted)return;
     emit({type:"start",version:1});
+    beat();
     // Current Functions streaming limit is 60s. Reserve platform/serialization
     // overhead and account for request upload time; never trust a client deadline.
     const streamBudget=Math.max(1,Math.min(process.env.AKSARA_CLOUD_MIGRATION==="preview"?44000:50000,55000-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     let timeout;
     timeout=setTimeout(()=>{
-      emit({type:"error",status:504,code:"STREAM_INTERRUPTED",error:"Model ambil masa lama sangat. Mesej kau masih ada.",retryAfterSeconds:3});
+      emit({type:"error",status:504,code:"STREAM_INTERRUPTED",error:"The provider did not finish within the gateway streaming time limit. Your message is kept; tap Retry.",retryAfterSeconds:3});
       stop();
     },streamBudget);
     let response;
@@ -69,8 +80,9 @@ export default async function(request,cloudflareAI=null,publicEvidence="",ownedP
     const data=JSON.parse(response.body||"{}");
     if(response.statusCode>=400)emit({type:"error",status:response.statusCode,...data});
     else emit({type:"done",...data});
-   }catch(_){emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"Connection jawapan terputus. Cuba lagi."});}
+   }catch(_){try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
+    clearTimeout(heartbeat);
     request.signal.removeEventListener("abort",stop);
     if(!cancelled){try{controller.close();}catch(_){}}
    }

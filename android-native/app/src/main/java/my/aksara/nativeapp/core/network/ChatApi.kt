@@ -54,12 +54,12 @@ object Ndjson {
     fun parse(line: String): ChatEvent? {
         if (line.isBlank()) return null
         if (line.length > NATIVE_FRAME_MAX_BYTES) throw IOException("Bingkai respons terlalu besar.")
-        val item = try { JSONObject(line) } catch (e: Exception) { throw IOException("Aliran respons tidak lengkap.", e) }
+        val item = try { JSONObject(line) } catch (e: Exception) { throw IOException("The response stream was malformed.", e) }
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
             "stage" -> item.optString("phase").takeIf{it in setOf("semantic_intent","provider_connecting","researching")}?.let{ChatEvent.Stage(it)}
             "done" -> {
-                val reply = item.optString("reply").ifBlank { throw IOException("Jawapan pelayan kosong.") }
+                val reply = item.optString("reply").ifBlank { throw IOException("The provider returned an empty answer.") }
                 if (reply.length > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.")
                 val refs = item.optJSONArray("sources") ?: JSONArray()
                 val urls = (0 until minOf(refs.length(),40)).mapNotNull { i ->
@@ -457,8 +457,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     if (res.isSuccessful && !res.header("Content-Type").orEmpty().contains("application/x-ndjson",ignoreCase=true)) {
                         // A successful JSON response may ALREADY have run the model. Never replay it.
                         val data=runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }
-                            .getOrElse { throw IOException("Pelayan tidak memulangkan NDJSON atau JSON yang sah.") }
-                        if(data.optString("reply").isBlank())throw IOException("Pelayan memulangkan respons tanpa jawapan.")
+                            .getOrElse { throw IOException("The gateway returned an invalid response.") }
+                        if(data.optString("reply").isBlank())throw IOException("The gateway returned a response without an answer.")
                         verifyNative(data,BackendRoutes.STREAM,call.request())
                         send(Ndjson.parse(data.put("type","done").toString())!!)
                         close(); return@launchSafely
@@ -467,7 +467,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         val body = runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }.getOrDefault(JSONObject())
                         throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body))
                     }
-                    val source = res.body?.source() ?: throw IOException("Aliran respons kosong.")
+                    val source = res.body?.source() ?: throw IOException("The response stream was empty.")
                     var done = false; var chars = 0
                     while (!source.exhausted()) {
                         // readUtf8LineStrict bounds a malformed or unbounded frame.
@@ -507,8 +507,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
  */
 internal object StreamEnd{
     fun message(afterFirstToken:Boolean):String=if(afterFirstToken)
-        "Jawapan terputus di tengah aliran. Teks separa dikekalkan."
-    else "Gateway menutup aliran sebelum token pertama; tiada jawapan diterima daripada provider."
+        "The answer was interrupted mid-stream. The partial text is kept; tap Retry for a complete answer."
+    else "The gateway connection closed before the provider answered. Nothing was received; tap Retry."
 }
 private fun kotlinx.coroutines.CoroutineScope.launchSafely(onError: (Throwable) -> Unit, block: suspend () -> Unit) =
     launch(context = coroutineContext) {

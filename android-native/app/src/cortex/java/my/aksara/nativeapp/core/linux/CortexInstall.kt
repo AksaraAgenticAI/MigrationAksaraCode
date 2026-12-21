@@ -157,6 +157,20 @@ internal class CortexInstallTransaction(private val pending: File, private val i
     fun installed(bootstrapInstalled: Boolean, hasWorkstation: Boolean): Boolean =
         bootstrapInstalled && !incomplete.exists() && (!pending.exists() || hasWorkstation)
 
+    /**
+     * What the rootfs may be used for. [Access.READY] is the public runtime: sessions, agents and tools.
+     * [Access.VERIFICATION] is only the installer's own configuration, shell probe and Doctor check against a rootfs
+     * whose extraction finished and was validated but whose installation is not yet recorded complete. A rootfs that
+     * is still being extracted (or was never extracted) gives [Access.NONE].
+     */
+    enum class Access { NONE, VERIFICATION, READY }
+
+    fun access(bootstrapInstalled: Boolean, hasWorkstation: Boolean): Access = when {
+        installed(bootstrapInstalled, hasWorkstation) -> Access.READY
+        bootstrapInstalled && incomplete.exists() && !pending.exists() -> Access.VERIFICATION
+        else -> Access.NONE
+    }
+
     /** Extraction is needed while it has not finished, or when no complete rootfs exists. */
     fun needsExtraction(bootstrapInstalled: Boolean): Boolean = pending.exists() || !bootstrapInstalled
 
@@ -165,20 +179,20 @@ internal class CortexInstallTransaction(private val pending: File, private val i
 
     /** Record a new attempt. [incomplete] is written first, so a crash in between can never look like a finished extraction. */
     fun begin() {
-        check(incomplete.exists() || incomplete.createNewFile()) { "Tidak dapat merekod pemasangan." }
-        check(pending.exists() || pending.createNewFile()) { "Tidak dapat merekod pemasangan." }
+        check(incomplete.exists() || incomplete.createNewFile()) { "Cannot record the installation state." }
+        check(pending.exists() || pending.createNewFile()) { "Cannot record the installation state." }
     }
 
     /** Record an attempt that resumes after extraction (configuration, verification and Doctor still to run). */
-    fun resume() { check(incomplete.exists() || incomplete.createNewFile()) { "Tidak dapat merekod pemasangan." } }
+    fun resume() { check(incomplete.exists() || incomplete.createNewFile()) { "Cannot record the installation state." } }
 
     /** Extraction finished and was validated. The installation stays incomplete. */
-    fun extracted() { check(!pending.exists() || pending.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." } }
+    fun extracted() { check(!pending.exists() || pending.delete()) { "Cannot update the installation state." } }
 
     /** Configuration, verification and the Doctor check finished. Only valid after extraction finished. */
     fun complete() {
         check(!pending.exists()) { "Extraction has not finished." }
-        check(!incomplete.exists() || incomplete.delete()) { "Tidak dapat menyelesaikan rekod pemasangan." }
+        check(!incomplete.exists() || incomplete.delete()) { "Cannot update the installation state." }
     }
 
     /** An older version's stale extraction marker on a complete workstation rootfs. Never applies to this version's transactions. */
@@ -224,4 +238,61 @@ internal object CortexInstallMaintenance {
         payloadBytes.coerceAtLeast(0L) * (if (download) 5L else 4L) + 512L * 1024 * 1024
 
     fun gib(bytes: Long): String = String.format(java.util.Locale.US, "%.2f GiB", bytes / 1073741824.0)
+}
+
+/**
+ * The platform operations of one installation, supplied by [CortexPreviewRuntime] and by fakes in tests.
+ * Every operation that runs the guest receives the [CortexInstallTransaction.Access] it is allowed to use.
+ */
+internal interface CortexInstallSteps {
+    fun bootstrapInstalled(): Boolean
+    fun hasWorkstation(): Boolean
+    /** Refuse to extract over an environment this transaction did not create. */
+    fun checkCleanTarget()
+    fun preflight()
+    /** Download (when required) and extract the rootfs. Returns whether the extracted rootfs is complete. */
+    fun extract(report: (CortexInstallUpdate) -> Unit): Boolean
+    fun extractionMustIncludeWorkstation(): Boolean
+    fun configure()
+    /** Native shell probe; returns whether the developer overlay is complete. */
+    fun verify(access: CortexInstallTransaction.Access): Boolean
+    fun cancelled(): Boolean = Thread.currentThread().isInterrupted
+}
+
+/**
+ * Installation lifecycle: extract (once), configure and verify. The installation stays recorded incomplete until
+ * [finish] runs after a Doctor check, so the installer's own verification runs with [CortexInstallTransaction.Access.VERIFICATION]
+ * while every public caller still sees the rootfs as not installed.
+ */
+internal class CortexInstaller(private val transaction: CortexInstallTransaction, private val steps: CortexInstallSteps) {
+    fun access() = transaction.access(steps.bootstrapInstalled(), steps.hasWorkstation())
+
+    fun run(report: (CortexInstallUpdate) -> Unit): Boolean {
+        transaction.clearLegacyMarker(steps.bootstrapInstalled(), steps.hasWorkstation())
+        val ready = access() == CortexInstallTransaction.Access.READY
+        if (!ready && transaction.needsExtraction(steps.bootstrapInstalled())) {
+            if (!transaction.extractionStarted) steps.checkCleanTarget()
+            steps.preflight()
+            transaction.begin()
+            val ok = steps.extract(report)
+            // A cancelled extraction is never recorded as finished, even if it returned normally: its completeness
+            // cannot be proven, so the marker stays and a retry extracts again.
+            if (steps.cancelled()) throw InterruptedException("Installation cancelled during extraction.")
+            check(ok && steps.bootstrapInstalled()) { "Ubuntu extraction failed. Retry the installation." }
+            if (steps.extractionMustIncludeWorkstation()) check(steps.hasWorkstation()) { "The Full Workstation payload is incomplete." }
+            transaction.extracted()
+        } else if (!ready) transaction.resume()
+        report(CortexInstallUpdate(CortexInstallStage.CONFIGURE))
+        steps.configure()
+        if (steps.cancelled()) throw InterruptedException("Installation cancelled during configuration.")
+        report(CortexInstallUpdate(CortexInstallStage.VERIFY))
+        val access = access()
+        check(access != CortexInstallTransaction.Access.NONE) { "The extracted Ubuntu environment is incomplete. Retry the installation." }
+        val developerReady = steps.verify(access)
+        if (steps.cancelled()) throw InterruptedException("Installation cancelled during verification.")
+        return developerReady
+    }
+
+    /** Record the installation complete; only after a Doctor check that ran to its end. */
+    fun finish() = transaction.complete()
 }

@@ -526,7 +526,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         agentLaunchJob=viewModelScope.launch {
             try {
                 val prepared=withContext(Dispatchers.IO) {
-                    check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
+                    check(CortexPreviewRuntime.installed(app)) { "Install Ubuntu from the Main Session first." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
                         if(project!=null){
@@ -564,7 +564,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         runtimeJob = viewModelScope.launch {
             try {
                 val installed = withContext(Dispatchers.IO) {
-                    check(CortexPreviewRuntime.available(getApplication())) { "Cortex payload / ABI tidak tersedia." }
+                    check(CortexPreviewRuntime.available(getApplication())) { "The Cortex payload or ARM64 ABI is not available on this device." }
                     CortexPreviewRuntime.installed(getApplication())
                 }
                 if (installed) {
@@ -630,14 +630,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     CortexPreviewRuntime.install(app) { update -> tracker.update(update); viewModelScope.launch { if (status == "Installing") publish() } }
                 }
                 // Interruptible: Cancel stops the Doctor child process instead of waiting for its timeout.
+                // The Doctor runs against the extracted rootfs before the installation is recorded complete; the
+                // runtime grants it verification access only, never public readiness.
+                var doctorFailure: String? = null
                 val doctor = runInterruptible(Dispatchers.IO) {
                     try { CortexPreviewRuntime.quickDoctor(app) }
                     catch (e: InterruptedException) { throw e }
-                    catch (e: Exception) { CortexDoctorReport(-1, emptyList()) }
+                    catch (e: Exception) { doctorFailure = e.message?.take(240); CortexDoctorReport(-1, emptyList()) }
                 }
                 // The installation is recorded complete only after a Doctor check that ran to its end. Otherwise it
                 // stays incomplete: no session starts, and Retry resumes from configuration without extracting again.
-                check(doctor.completed) { "Doctor verification did not complete (exit ${doctor.exit}). Retry continues from configuration; Ubuntu is not extracted again." }
+                check(doctor.completed) {
+                    "Doctor verification did not complete (" + (doctorFailure ?: "exit ${doctor.exit}") + "). Retry continues from configuration; Ubuntu is not extracted again."
+                }
                 tracker.update(CortexInstallUpdate(CortexInstallStage.PREPARE)); publish()
                 // Completion and the first session are one step, so a late Cancel cannot leave a recorded-complete
                 // installation behind an error message.
@@ -1390,7 +1395,7 @@ private fun CortexStorageBrowser(
         try {
             listing=CortexPreviewRuntime.listStorage(context,folder)
         } catch(e: CancellationException) { throw e }
-        catch(e: Exception) { listing=null; error=e.message.orEmpty().ifBlank { "Storage tidak tersedia." } }
+        catch(e: Exception) { listing=null; error=e.message.orEmpty().ifBlank { "Storage unavailable." } }
         finally { loading=false }
     }
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -1407,7 +1412,7 @@ private fun CortexStorageBrowser(
         }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
-            error!=null -> Text(when(error){"Ubuntu belum dipasang."->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage tidak tersedia."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(pale),fontSize=13.sp)
+            error!=null -> Text(when(error){CortexPreviewRuntime.NOT_INSTALLED->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage unavailable."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(pale),fontSize=13.sp)
             listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(pale),fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
