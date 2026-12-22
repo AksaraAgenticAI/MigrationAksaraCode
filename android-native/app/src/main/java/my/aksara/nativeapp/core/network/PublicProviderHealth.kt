@@ -14,7 +14,7 @@ internal class PublicProviderHealth(
     restored:String?=null
 ){
     enum class Scope{PROVIDER,MODEL}
-    private class ModelState(var cooldownUntil:Long=0,var http:Int?=null,val recent:ArrayDeque<Long> = ArrayDeque())
+    private class ModelState(var cooldownUntil:Long=0,var http:Int?=null,var firstTokenMs:Double?=null,val recent:ArrayDeque<Long> = ArrayDeque())
     private class State(
         var cooldownUntil:Long=0,var http:Int?=null,var reason:String="",var checkedAt:Long=0,
         var successes:Double=0.0,var failures:Double=0.0,var firstTokenMs:Double?=null,
@@ -68,15 +68,23 @@ internal class PublicProviderHealth(
     fun success(id:String,model:String,firstTokenMs:Long)=synchronized(lock){
         val at=now();val s=state(id)
         s.successes=s.successes*DECAY+1;s.failures*=DECAY
-        s.firstTokenMs=s.firstTokenMs?.let{it*0.7+firstTokenMs*0.3}?:firstTokenMs.toDouble()
+        fun averaged(old:Double?)=old?.let{it*0.7+firstTokenMs*0.3}?:firstTokenMs.toDouble()
+        s.firstTokenMs=averaged(s.firstTokenMs)
         s.successAt=at;s.checkedAt=at;s.model=model;s.http=200;s.reason="session_inference";s.cooldownUntil=0
-        s.models[model]?.cooldownUntil=0
+        if(model.isNotEmpty())s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=0;it.firstTokenMs=averaged(it.firstTokenMs)}
+        persist()
+    }
+    /** The endpoint answered but reported that this was the last request of its current allowance. */
+    fun spent(id:String,model:String,seconds:Long)=synchronized(lock){
+        val until=now()+(seconds*1000).coerceIn(1_000L,DAY_MS);val s=state(id)
+        s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=maxOf(it.cooldownUntil,until)}
+        if(PublicProviderCatalog.providers.firstOrNull{it.id==id}?.limits?.any{it.perModel}!=true){s.http=429;s.reason="rate_limit";s.cooldownUntil=maxOf(s.cooldownUntil,until)}
         persist()
     }
     /** A definite refusal or an interrupted answer. [retryAfterSeconds] from the endpoint always wins. */
     fun failure(id:String,model:String,http:Int?,reason:String,retryAfterSeconds:Long?=null)=synchronized(lock){
         val at=now();val s=state(id)
-        val scope=scope(id,http)
+        val scope=scope(id,http,s)
         s.failedAt=at;s.checkedAt=at
         val pause=retryAfterSeconds?.let{it*1000}?:pause(id,http,s,at)
         val until=at+pause.coerceIn(1_000L,DAY_MS)
@@ -89,9 +97,11 @@ internal class PublicProviderHealth(
         if(s.models.size>MAX_MODEL_STATES)s.models.entries.sortedBy{it.value.cooldownUntil}.take(s.models.size-MAX_MODEL_STATES).map{it.key}.forEach(s.models::remove)
         persist()
     }
-    private fun scope(id:String,http:Int?):Scope=when(http){
+    private fun scope(id:String,http:Int?,s:State):Scope=when(http){
         // Payment, unknown-model and request-shape answers concern the model that was asked for.
         400,402,404,410,413,422->Scope.MODEL
+        // No account exists, so once anything has been answered an access refusal is about that model.
+        401,403->if(s.successAt>0)Scope.MODEL else Scope.PROVIDER
         429->if(PublicProviderCatalog.providers.firstOrNull{it.id==id}?.limits?.any{it.perModel}==true)Scope.MODEL else Scope.PROVIDER
         else->Scope.PROVIDER
     }
@@ -114,7 +124,7 @@ internal class PublicProviderHealth(
     }
 
     fun reliability(id:String):Double=synchronized(lock){val s=state(id);(s.successes+2)/(s.successes+s.failures+2.5)}
-    fun firstTokenMs(id:String):Double?=synchronized(lock){state(id).firstTokenMs}
+    fun firstTokenMs(id:String,model:String?=null):Double?=synchronized(lock){state(id).let{s->if(model==null)s.firstTokenMs else s.models[model]?.firstTokenMs}}
     fun lastUsed(id:String,model:String):Long=synchronized(lock){state(id).models[model]?.recent?.lastOrNull()?:0L}
     /** A completed answer on this installation is the only proof that a public route works from this network. */
     fun verified(id:String):Boolean=synchronized(lock){state(id).successAt>0}
@@ -148,7 +158,8 @@ internal class PublicProviderHealth(
             .put("ok",s.successes).put("fail",s.failures).put("ttft",s.firstTokenMs?:JSONObject.NULL)
             .put("okAt",s.successAt).put("model",s.model).put("failAt",s.failedAt).put("day",s.day).put("count",s.dayCount)
             .put("recent",JSONArray(s.recent.toList().takeLast(MAX_RECENT)))
-            .put("models",JSONObject().also{rows->s.models.forEach{(model,m)->if(m.cooldownUntil>now())rows.put(model,m.cooldownUntil)}}))}
+            .put("models",JSONObject().also{rows->s.models.forEach{(model,m)->if(m.cooldownUntil>now()||m.firstTokenMs!=null)
+                rows.put(model,JSONObject().put("until",m.cooldownUntil).put("ttft",m.firstTokenMs?:JSONObject.NULL))}}))}
         runCatching{save(out.toString())}
     }
     private fun restore(data:JSONObject){
@@ -167,7 +178,9 @@ internal class PublicProviderHealth(
             o.optJSONArray("recent")?.let{rows->for(i in 0 until rows.length())s.recent.addLast(rows.optLong(i))}
             prune(s.recent,at)
             o.optJSONObject("models")?.let{rows->rows.keys().forEach{model->
-                if(PersonalProviderCatalog.validModel(model))s.models[model]=ModelState(rows.optLong(model).coerceAtMost(at+DAY_MS))}}
+                val row=rows.optJSONObject(model)
+                if(row!=null&&PersonalProviderCatalog.validModel(model))s.models[model]=ModelState(row.optLong("until").coerceAtMost(at+DAY_MS),
+                    firstTokenMs=(row.opt("ttft") as? Number)?.toDouble())}}
         }
     }
     companion object {

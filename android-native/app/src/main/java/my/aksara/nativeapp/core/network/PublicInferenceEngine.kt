@@ -124,7 +124,8 @@ internal class PublicInferenceEngine(
             directory.models(provider).asSequence().filter{key(provider,it) !in skip&&(needs.images.isEmpty()||it.vision)}
                 .mapNotNull{model->fit(provider,model,needs)?.let{compact->Route.Direct(provider,model,compact)}}
                 .filter{health.available(provider,it.model.id)!=null}
-                .maxWithOrNull(compareBy<Route.Direct>{modelScore(it,needs)}.thenBy{-health.lastUsed(provider.id,it.model.id)})
+                .maxWithOrNull(compareBy<Route.Direct>{modelScore(it,needs)*speed(it)}.thenBy{r->provider.seeds.any{it.id==r.model.id}}
+                    .thenBy{-health.lastUsed(provider.id,it.model.id)})
         }.toList()
     private fun key(provider:PublicProviderCatalog.Provider,model:PublicProviderCatalog.Model)=provider.id+"\u0000"+model.id
 
@@ -148,12 +149,17 @@ internal class PublicInferenceEngine(
         }
         if(needs.reasoning)score*=when(model.reasoning){true->1.0;null->0.9;false->0.8}
         if(route.compact)score*=0.85
+        // Small published output allowances cut ordinary answers short.
+        model.outputTokens?.let{score*=0.5+0.5*minOf(1.0,it/ANSWER_TOKENS.toDouble())}
         score*=health.available(route.provider,model.id)?.let{0.5+0.5*it}?:0.0
         model.queued?.let{score*=1.0/(1.0+it/20.0)}
         return score
     }
-    /** Measured reliability and time to first text. An unmeasured route gets a neutral expectation. */
-    private fun measured(id:String):Double=health.reliability(id)*LATENCY_SCALE_MS/(LATENCY_SCALE_MS+(health.firstTokenMs(id)?:NEUTRAL_FIRST_TOKEN_MS))
+    private fun speed(firstTokenMs:Double)=LATENCY_SCALE_MS/(LATENCY_SCALE_MS+firstTokenMs)
+    /** Models of one endpoint differ by tens of seconds, so each is measured; an untried one is expected to be slowish. */
+    private fun speed(route:Route.Direct)=speed(health.firstTokenMs(route.provider.id,route.model.id)?:UNTRIED_FIRST_TOKEN_MS)
+    private fun measured(route:Route.Direct)=health.reliability(route.provider.id)*speed(route)
+    private fun measuredGateway()=health.reliability(PublicProviderHealth.GATEWAY)*speed(health.firstTokenMs(PublicProviderHealth.GATEWAY)?:NEUTRAL_FIRST_TOKEN_MS)
 
     /**
      * Best route first. A public endpoint leads only after it has answered from this device; until then it can
@@ -163,10 +169,10 @@ internal class PublicInferenceEngine(
         val direct=candidates(needs,skip)
         val proven=direct.filter{health.verified(it.provider.id)}
         val gateway=if(PublicProviderHealth.GATEWAY in skip)null else Route.Gateway
-        val ranked=proven.map{it to measured(it.provider.id)*modelScore(it,needs)}
+        val ranked=proven.map{it to measured(it)*modelScore(it,needs)}
         val best=ranked.maxWithOrNull(compareBy<Pair<Route.Direct,Double>>{it.second}.thenBy{-health.lastUsed(it.first.provider.id,it.first.model.id)})
-        if(gateway!=null)return if(best!=null&&best.second>measured(PublicProviderHealth.GATEWAY)*(if(gatewayPaused())0.1 else 1.0))best.first else gateway
-        return best?.first?:direct.maxByOrNull{measured(it.provider.id)*modelScore(it,needs)}
+        if(gateway!=null)return if(best!=null&&best.second>measuredGateway()*(if(gatewayPaused())0.1 else 1.0))best.first else gateway
+        return best?.first?:direct.maxByOrNull{measured(it)*modelScore(it,needs)}
     }
     private fun gatewayPaused()=health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds!=null
 
@@ -271,10 +277,14 @@ internal class PublicInferenceEngine(
         }
         val started=monotonicMs()
         var first:Long?=null
+        var spentFor:Long?=null
         try{
-            wire.stream(route.provider,request,done).collect{event->
+            wire.stream(route.provider,request){turn->spentFor=turn.spentForSeconds;done(turn)}.collect{event->
                 if(first==null&&(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty()))first=monotonicMs()-started
-                if(event is ChatEvent.Done)health.success(id,route.model.id,first?:0)
+                if(event is ChatEvent.Done){
+                    health.success(id,route.model.id,first?:0)
+                    spentFor?.let{health.spent(id,route.model.id,it)}
+                }
                 emit(event)
             }
         }catch(e:RouteRefused){
@@ -362,6 +372,7 @@ internal class PublicInferenceEngine(
         private const val COMPACT_PROMPT_CHARS=10_500
         private const val LATENCY_SCALE_MS=4_000.0
         private const val NEUTRAL_FIRST_TOKEN_MS=2_500.0
+        private const val UNTRIED_FIRST_TOKEN_MS=8_000.0
         internal const val PROBE_QUESTION="What is 7 plus 5? Reply with the number only."
         private const val PROBE_TOKENS=512
         /** Mixed Malay and English averages above three characters per token on current tokenizers. */

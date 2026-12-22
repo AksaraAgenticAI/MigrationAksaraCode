@@ -71,7 +71,7 @@ class PublicInferenceEngineTest {
         withTimeout(15_000){engine.chat(payload){gateway(failure,partial)}.collect{sink+=it}}
         sink.filterIsInstance<ChatEvent.Done>().single()
     }
-    private fun prove(vararg ids:String,firstTokenMs:Long=300)=ids.forEach{health.success(it,PublicProviderCatalog.provider(it).seeds.firstOrNull()?.id?:"served",firstTokenMs)}
+    private fun prove(vararg ids:String,firstTokenMs:Long=300)=ids.forEach{health.success(it,(catalogues[it]?.first()?:PublicProviderCatalog.provider(it).seeds.firstOrNull())?.id?:"served",firstTokenMs)}
 
     @Test fun provenFastEndpointAnswersWithoutAnyGatewayRoundTrip(){
         prove("kilo")
@@ -87,13 +87,25 @@ class PublicInferenceEngineTest {
         assertTrue(rescued.direct);assertEquals("true",rescued.nativeAudit["Fallback used"])
     }
     @Test fun measuredLatencyDecidesNotListOrder(){
+        catalogues["blockrun"]=listOf(PublicProviderCatalog.Model("open/free"))
         prove("apisfreellm",firstTokenMs=9_000);prove("blockrun",firstTokenMs=200);prove("ovhcloud",firstTokenMs=6_000)
         health.success(PublicProviderHealth.GATEWAY,"m",12_000)
-        catalogues["blockrun"]=listOf(PublicProviderCatalog.Model("open/free"))
         assertEquals("blockrun",run().provider)
         repeat(4){health.success(PublicProviderHealth.GATEWAY,"m",50)}
         repeat(9){health.success("blockrun","open/free",20_000)}
         assertEquals("The gateway is the same kind of candidate","groq",run().provider)
+    }
+    @Test fun aSlowModelDoesNotHideAFastSiblingAndSpentModelsAreSkipped(){
+        approved=setOf("ovhcloud")
+        catalogues["ovhcloud"]=listOf("slow","fast").map{PublicProviderCatalog.Model(it)}
+        health.success("ovhcloud","slow",38_000);health.success("ovhcloud","fast",600)
+        run();run()
+        val model=calls.last().body.getString("model")
+        assertEquals("fast",model)
+        answer={_,_->reply("ok").setHeader("ratelimit-remaining","0").setHeader("ratelimit-reset","842391")}
+        clock+=60_000;health.success("ovhcloud","fast",100);run();clock+=60_000;calls.clear()
+        run(failure=ApiFailure(503,"down"))
+        assertEquals(listOf("slow"),calls.map{it.body.getString("model")})
     }
     @Test fun nothingUnapprovedIsContacted(){
         approved=PublicProviderCatalog.previouslyApproved

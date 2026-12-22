@@ -31,6 +31,9 @@ class PublicProviderCatalogTest {
         assertEquals(listOf("kilo-auto/free","vendor/open:free"),ids("kilo",
             """[{"id":"kilo-auto/free"},{"id":"vendor/open:free","pricing":{"prompt":"0","completion":"0"}},
                 {"id":"vendor/trick:free","pricing":{"prompt":"0.0001","completion":"0"}},{"id":"kilo-auto/frontier"},{"id":"vendor/paid"}]"""))
+        assertEquals("The endpoint's own flag wins over the name",listOf("vendor/zero-price","kilo-auto/free"),ids("kilo",
+            """[{"id":"vendor/zero-price","isFree":true,"pricing":{"prompt":"0"}},{"id":"vendor/was:free","isFree":false},{"id":"kilo-auto/free","isFree":true}]"""))
+        assertEquals(emptyList<String>(),ids("blockrun","""[{"id":"nvidia/offline","billing_mode":"free","available":false}]"""))
         assertEquals(listOf("nvidia/open"),ids("blockrun",
             """[{"id":"nvidia/open","billing_mode":"free"},{"id":"openai/paid","billing_mode":"paid"},{"id":"no/mode"},
                 {"id":"flat/one","billing_mode":"flat"},{"id":"contradiction","billing_mode":"free","pricing":{"input":0.2}}]"""))
@@ -42,6 +45,18 @@ class PublicProviderCatalogTest {
         assertEquals(listOf("Qwen3-Coder-30B","Mistral-Small-3.2"),ids("ovhcloud",
             """[{"id":"Qwen3-Coder-30B"},{"id":"bge-m3"},{"id":"Qwen3-Embedding-8B"},{"id":"whisper-large-v3-turbo"},{"id":"Qwen3Guard-Gen-8B"},
                 {"id":"stable-diffusion-xl-base-v10"},{"id":"Mistral-Small-3.2"},{"id":"nvr-tts-en-us"},{"id":"voice","output_modalities":["audio"]}]"""))
+    }
+    @Test fun liveCatalogueShapesSeenOnDecember22AreUnderstood(){
+        assertEquals(listOf("Olala-v1.0-mini-7A1B"),ids("ovhcloud","""[{"id":"clef-flash","context_length":16384,"max_completion_tokens":0},
+            {"id":"solaria-3","context_length":0,"max_completion_tokens":0},{"id":"Olala-v1.0-mini-7A1B","context_length":32768,"max_completion_tokens":16384},
+            {"id":"Olala-v1.0-summarise","context_length":32768,"max_completion_tokens":16384},{"id":"Olala-v1.0-translate","context_length":8192,"max_completion_tokens":8192}]"""))
+        assertEquals("Function-call-only models do not hold a conversation",emptyList<String>(),ids("kilo","""[{"id":"scaledown/toolcall-fast:free","isFree":true}]"""))
+        assertEquals("Test builds and models without safety training are never picked automatically",listOf("koboldcpp/Llama-3.2-3B-Instruct"),
+            ids("ai_horde",listOf("koboldcpp/debug-Gemma","koboldcpp/Qwen-heretic-v2","koboldcpp/G4-uncensored","koboldcpp/x-Abliterated.i1","koboldcpp/Llama-3.2-3B-Instruct")
+                .joinToString(",","[","]"){"{\"id\":\"$it\",\"x_horde\":{\"workers\":1}}"}))
+        val model=PublicProviderCatalog.parse(PublicProviderCatalog.provider("blockrun"),JSONObject("""{"data":[{"id":"poolside/x","billing_mode":"free","available":true,
+            "context_length":131072,"max_output":16384,"capabilities":{"tools":true,"vision":null,"reasoning":null}}]}""")).single()
+        assertEquals(PublicProviderCatalog.Model("poolside/x",131072,16384,true,false,null),model)
     }
     @Test fun metadataIsReportedNeverGuessed(){
         val rows=PublicProviderCatalog.parse(PublicProviderCatalog.provider("kilo"),JSONObject("""{"data":[

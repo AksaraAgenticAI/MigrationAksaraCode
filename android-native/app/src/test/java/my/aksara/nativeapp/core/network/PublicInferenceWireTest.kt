@@ -76,6 +76,18 @@ class PublicInferenceWireTest {
         web.enqueue(sse("data: [DONE]\n\n"));assertEquals("An empty stream is not an answer",502,refusal{ask()}.status)
         assertEquals("Never repeated by the transport",4,web.requestCount)
     }
+    @Test fun anAnswerThatSpendsTheAllowanceSaysSo(){
+        var spent:Long?=null
+        web.enqueue(sse(delta("\n\n12"),finish).setHeader("ratelimit-remaining","0").setHeader("ratelimit-reset","600"))
+        val p=provider()
+        val events=runBlocking{wire.stream(p,wire.request(p,model,"S",turns)){t->spent=t.spentForSeconds;ChatEvent.Done(t.text,p.id,emptyList())}.toList()}
+        assertEquals(600L,spent);assertEquals("Leading blank lines are not part of an answer","12",(events.last() as ChatEvent.Done).reply)
+        web.enqueue(MockResponse().setResponseCode(429).setHeader("X-RateLimit-Remaining","0")
+            .setHeader("X-RateLimit-Reset",java.time.Instant.now().plusSeconds(3_600).toString()))
+        assertTrue("LLMFaucet publishes its reset as a date",refusal{ask()}.retryAfterSeconds!! in 3_590L..3_601L)
+        web.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After","842391"))
+        assertEquals(86_400L,refusal{ask()}.retryAfterSeconds)
+    }
     @Test fun failureAfterVisibleTextIsNotARefusal(){
         for(broken in listOf(sse(delta("Separuh"),"data: {\"error\":{\"code\":503}}\n\n"),sse(delta("Separuh")))){
             web.enqueue(broken)
@@ -126,5 +138,6 @@ class PublicInferenceWireTest {
         assertEquals(60L,wire.resetSeconds(1_800_000_060,now))
         assertEquals(60L,wire.resetSeconds(1_800_000_060_000,now))
         assertNull(wire.resetSeconds(-5,now))
+        assertEquals("Re-checked daily at most",86_400L,wire.resetSeconds(842_391,now))
     }
 }

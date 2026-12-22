@@ -66,9 +66,22 @@ class PublicProviderHealthTest {
         assertEquals("timeout",h.view("kilo").status)
         clock+=30_000
         assertEquals("degraded",h.view("kilo").status)
-        h.failure("kilo","kilo-auto/free",403,"http_403")
-        assertEquals("auth error",h.view("kilo").status)
+        h.failure("kilo","vendor/account-only",403,"http_403")
+        assertEquals("A working keyless provider: only that model is closed","degraded",h.view("kilo").status)
+        assertNull(h.available(p("kilo"),"vendor/account-only"));assertNotNull(h.available(p("kilo"),"kilo-auto/free"))
+        h.failure("blockrun","x",403,"http_403")
+        assertEquals("auth error",h.view("blockrun").status)
         assertTrue(h.reliability("kilo")<h.reliability("ovhcloud"))
+    }
+    @Test fun lastRequestOfAnAllowanceIsRememberedFromTheAnswerItself(){
+        val h=health()
+        h.success("ovhcloud","a",900);h.spent("ovhcloud","a",842_391)
+        assertNull(h.available(p("ovhcloud"),"a"));assertNotNull(h.available(p("ovhcloud"),"b"))
+        assertEquals("online",h.view("ovhcloud").status)
+        val next=health(saved)
+        assertNull(next.available(p("ovhcloud"),"a"));assertEquals(900.0,next.firstTokenMs("ovhcloud","a")!!,0.1)
+        h.success("kilo","a",900);h.spent("kilo","a",60)
+        assertEquals("rate limited",h.view("kilo").status)
     }
     @Test fun allowancesAndCooldownsSurviveRestartWithoutContent(){
         val h=health()

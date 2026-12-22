@@ -106,9 +106,9 @@ internal object PublicProviderCatalog {
         val priced=pricing!=null&&pricing.keys().asSequence().any{key->
             pricing.opt(key).let{it as? Number}?.toDouble()?.let{it!=0.0}?:(pricing.opt(key) as? String)?.toDoubleOrNull()?.let{it!=0.0}?:false}
         // OVHcloud publishes the price of its authenticated service; without an account nothing can be billed.
-        if(priced&&provider!="ovhcloud")return false
+        if(priced&&provider!="ovhcloud"||row.opt("available")==false)return false
         return when(provider){
-            "kilo"->id=="kilo-auto/free"||id.endsWith(":free")
+            "kilo"->(row.opt("isFree") as? Boolean)?:(id=="kilo-auto/free"||id.endsWith(":free"))
             "blockrun"->row.optString("billing_mode")=="free"
             "ai_horde"->(row.optJSONObject("x_horde")?.optInt("workers")?:0)>0
             else->true
@@ -116,11 +116,17 @@ internal object PublicProviderCatalog {
     }
     /** Catalogues also list embeddings, speech, image and safety classifiers, which cannot hold a conversation. */
     private fun answersText(row:JSONObject):Boolean{
+        // A catalogue that reports an output allowance of zero describes a model that writes no text.
+        if((row.opt("max_completion_tokens") as? Number)?.toInt()==0)return false
+        val words=row.optString("id").lowercase(java.util.Locale.ROOT).split(Regex("[^a-z0-9]+"))
+        // Volunteers also publish test builds and models with their safety training removed. Nobody chose those here.
+        if(words.any{it in setOf("debug","uncensored","abliterated","heretic")})return false
+        // Single-purpose models accept a chat request but translate, summarise or only emit function calls.
+        if(words.any{it in setOf("translate","translation","summarise","summarize","toolcall")})return false
         val outputs=strings(row.optJSONObject("architecture")?.optJSONArray("output_modalities")?:row.optJSONArray("output_modalities"))
         if(outputs.isNotEmpty())return "text" in outputs
         val capabilities=capabilities(row)
         if(capabilities.any{it in setOf("chat","text","completion","chat_completion","chat_completions","text_generation")})return true
-        val words=row.optString("id").lowercase(java.util.Locale.ROOT).split(Regex("[^a-z0-9]+"))
         return words.none{word->nonChat.any{word==it||it.length>4&&word.startsWith(it)}||word.endsWith("guard")||word.contains("guard")&&word.startsWith("qwen")}
     }
     private val nonChat=listOf("embed","embedding","embeddings","bge","rerank","reranker","whisper","tts","asr","stt","diffusion","sdxl","flux","image","imagen","video","audio","guard","moderation","transcribe")
@@ -134,12 +140,14 @@ internal object PublicProviderCatalog {
         val inputs=strings(row.optJSONObject("architecture")?.optJSONArray("input_modalities")?:row.optJSONArray("input_modalities"))
         val reported=parameters.isNotEmpty()||capabilities.isNotEmpty()
         val all=parameters+capabilities
+        // An explicit null in a capability table means the endpoint does not know.
+        fun unknown(key:String)=row.optJSONObject("capabilities")?.let{it.has(key)&&it.isNull(key)}==true
         return Model(id,
             contextTokens=listOf("context_length","context","context_window","max_model_len","max_context_length").firstNotNullOfOrNull{positive(row,it)}?:top?.let{positive(it,"context_length")},
             outputTokens=top?.let{positive(it,"max_completion_tokens")}?:listOf("max_completion_tokens","max_output_tokens","max_output").firstNotNullOfOrNull{positive(row,it)},
-            tools=if(reported)all.any{it in setOf("tools","tool","tool_calling","tool_calls","function_calling","functions","function_call")} else null,
+            tools=if(reported&&!unknown("tools"))all.any{it in setOf("tools","tool","tool_calling","tool_calls","function_calling","functions","function_call")} else null,
             vision="image" in inputs||capabilities.any{it in setOf("vision","image","image_input")},
-            reasoning=if(reported)all.any{it in setOf("reasoning","include_reasoning","thinking","reasoning_effort")} else null,
+            reasoning=if(reported&&!unknown("reasoning"))all.any{it in setOf("reasoning","include_reasoning","thinking","reasoning_effort")} else null,
             queued=(row.optJSONObject("x_horde")?.opt("queued") as? Number)?.toDouble()?.takeIf{it>=0}?.toInt())
     }
     private fun capabilities(row:JSONObject):Set<String> = when(val value=row.opt("capabilities")){

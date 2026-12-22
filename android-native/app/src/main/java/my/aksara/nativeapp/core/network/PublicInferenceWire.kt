@@ -52,7 +52,9 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     private val metadataClient=client.newBuilder().readTimeout(15,TimeUnit.SECONDS).callTimeout(20,TimeUnit.SECONDS).build()
 
     /** One completed turn. [text] is what the user may see. */
-    class Turn(val text:String,val model:String,val truncated:Boolean,val usage:ProviderUsage?,val tools:ProviderToolCalls)
+    class Turn(val text:String,val model:String,val truncated:Boolean,val usage:ProviderUsage?,val tools:ProviderToolCalls,
+        /** Set when the endpoint said this request used up its allowance: seconds until the next one. */
+        val spentForSeconds:Long?=null)
 
     fun request(provider:PublicProviderCatalog.Provider,model:PublicProviderCatalog.Model,system:String,turns:JSONArray,
                 images:List<PersonalInferenceWire.ImageInput> = emptyList(),actions:List<String> = emptyList(),
@@ -122,7 +124,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         val decoder=PersonalSseDecoder(PublicProviderCatalog.WIRE)
         val visible=ReasoningFilter()
         val text=StringBuilder()
-        suspend fun show(value:String){if(value.isNotEmpty()){text.append(value);emit(value)}}
+        suspend fun show(raw:String){val value=if(text.isEmpty())raw.trimStart() else raw;if(value.isNotEmpty()){text.append(value);emit(value)}}
         // Several compatible servers close with the terminal marker alone, without a finish reason.
         var closed=false
         SseEvents.read(source,{decoder.terminal||closed}){event->
@@ -135,7 +137,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         show(visible.finish())
         if(!decoder.terminal&&!decoder.finishSeen&&!closed)throw IOException(StreamEnd.message(text.isNotEmpty()))
         if(text.isBlank()&&decoder.tools.calls.isEmpty())throw RouteRefused(502,"empty_answer")
-        return Turn(text.toString(),decoder.model,decoder.truncated,decoder.usage,decoder.tools)
+        return Turn(text.toString(),decoder.model,decoder.truncated,decoder.usage,decoder.tools,spent(response))
     }
     /** Some endpoints ignore `stream` and answer with one JSON document. */
     private fun readBuffered(response:Response):Turn{
@@ -149,7 +151,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         if(text.isEmpty()&&tools.calls.isEmpty())throw RouteRefused(502,"empty_answer")
         if(text.length>SESSION_MESSAGE_MAX_CHARS)throw IOException("Local archive output limit reached")
         return Turn(text,data.optString("model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty(),
-            choice.optString("finish_reason") in setOf("length","max_tokens"),ProviderUsage.fromProvider(PublicProviderCatalog.WIRE,data),tools)
+            choice.optString("finish_reason") in setOf("length","max_tokens"),ProviderUsage.fromProvider(PublicProviderCatalog.WIRE,data),tools,spent(response))
     }
     private fun errorRefusal(row:JSONObject):RouteRefused{
         val code=row.optJSONObject("error")?.let{it.opt("status")?:it.opt("code")}?.toString()?.toIntOrNull()?.takeIf{it in 400..599}
@@ -157,11 +159,15 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     }
     private fun refusal(response:Response):RouteRefused{
         // Only the status and timing headers are used; the body may echo the request and is not kept.
-        val spent=response.header("X-RateLimit-Remaining")?.trim()=="0"
-        val retry=ChatFailurePolicy.retrySeconds(response.header("Retry-After"))
-            ?:response.header("X-RateLimit-Reset")?.takeIf{response.code==429&&spent}?.trim()?.toLongOrNull()?.let(::resetSeconds)
+        val retry=retryAfter(response)?:if(response.code==429)spent(response) else null
         return RouteRefused(response.code,if(response.code==429)"rate_limit" else "http_"+response.code,retry)
     }
+    private fun retryAfter(response:Response)=response.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf{it>0}?.coerceAtMost(MAX_WAIT_SECONDS)
+        ?:ChatFailurePolicy.retrySeconds(response.header("Retry-After"))
+    /** Both the common and the standard-draft header names are in use. */
+    private fun spent(response:Response):Long?=listOf("RateLimit","X-RateLimit").firstNotNullOfOrNull{name->
+        response.header("$name-Reset")?.takeIf{response.header("$name-Remaining")?.trim()=="0"}?.trim()?.let{value->
+            value.toLongOrNull()?:runCatching{java.time.Instant.parse(value).toEpochMilli()}.getOrNull()}?.let(::resetSeconds)}
     /** Reset headers are written as seconds to wait, epoch seconds or epoch milliseconds. */
     internal fun resetSeconds(value:Long,nowMs:Long=System.currentTimeMillis()):Long?{
         val seconds=when{
@@ -169,8 +175,9 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
             value>1_000_000_000L->value-nowMs/1000
             else->value
         }
-        return seconds.takeIf{it in 1..86_400}
+        return seconds.takeIf{it>0}?.coerceAtMost(MAX_WAIT_SECONDS)
     }
+    private companion object{const val MAX_WAIT_SECONDS=86_400L}
 
     suspend fun models(provider:PublicProviderCatalog.Provider):List<PublicProviderCatalog.Model>{
         suspend fun fetch(base:String):List<PublicProviderCatalog.Model> = suspendCancellableCoroutine{continuation->
