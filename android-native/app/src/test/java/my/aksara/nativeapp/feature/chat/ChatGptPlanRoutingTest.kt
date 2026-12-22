@@ -155,4 +155,16 @@ class ChatGptPlanRoutingTest {
         assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","groq",future,listed=true))
     }
 
+
+    @Test fun planRequestCarriesTheSameBrainAsEveryOtherRoute(){
+        val brain=my.aksara.nativeapp.core.network.AksaraBrain.parse(java.io.File("src/main/assets/aksara-brain.json").readText())
+        val question="Give me a complete overview of the Aksara architecture"
+        val developer=ChatGptPlanRouting.input(question,emptyList(),"",false,"adaptive",
+            brain=brain.identityAfterProduct(brain.select(question))).getJSONObject(0)
+        assertEquals("developer",developer.getString("role"))
+        val text=developer.getString("content")
+        assertTrue(text.startsWith(NativeIdentity.planInstruction))
+        assertTrue(text.contains("PETA AKSARA"));assertTrue(text.contains("GAMBARAN KESELURUHAN AKSARA"));assertTrue(text.contains(brain.persona))
+        assertEquals("identity is stated once",1,text.split(NativeIdentity.productInstruction).size-1)
+    }
 }

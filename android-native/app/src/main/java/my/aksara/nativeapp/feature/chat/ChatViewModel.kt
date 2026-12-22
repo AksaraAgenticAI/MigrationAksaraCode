@@ -394,7 +394,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         activeAttachment=null
         mutable.update { current ->
             val latest = groupSessions(current.archive, current.sessionStarts).maxByOrNull { it.lastAt }
-            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), nextJourney=null, resumedFromHistory = false))
+            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), resumedFromHistory = false))
         }
     } }
     fun restoreSession(startId: String) {
@@ -404,8 +404,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val selected = groupSessions(state.value.archive, state.value.sessionStarts)
             .firstOrNull { it.startId == startId } ?: return
         ambient.state.value?.let{ambient.hide(it.epoch)}
-        mutable.update { clearAnswerDiagnostics(it.copy(messages = selected.messages,
-            nextJourney = null, error = null, resumedFromHistory = true)) }
+        mutable.update { clearAnswerDiagnostics(it.copy(messages = selected.messages, error = null, resumedFromHistory = true)) }
     }
     fun clearScreen():Boolean {
         if (!state.value.loaded || state.value.busy || archiveMutation) return false
@@ -414,66 +413,35 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         journeyGeneration++
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
-            summaryStatus = "not_requested", resumedFromHistory = false, nextJourney=null,error=null)) }
+            summaryStatus = "not_requested", resumedFromHistory = false,error=null)) }
         viewModelScope.launch { my.aksara.nativeapp.core.concurrency.runCatchingCancellable { persistContext() } }
         return true
     }
     fun refreshProviders(probe:Boolean=false): Job = providerRefresh.refreshProviders(probe)
     fun selectQuote(question:String):Boolean {
         if(!state.value.loaded||state.value.busy||archiveMutation||!storageReadable)return false
-        journey(question,quoteOnly=true)
-        return true
-    }
-    fun journey(question:String) = journey(question,quoteOnly=false)
-    private fun journey(question: String,quoteOnly:Boolean) {
-        if(state.value.busy || !state.value.loaded||archiveMutation)return
         val original=state.value.messages.map{it.id}
         val generation=++journeyGeneration
         val epoch=eraseEpoch
         viewModelScope.launch {
-            val rows = try { withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW) } }
+            val rows = try { withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>()) } }
             catch(e:CancellationException){throw e}
-            catch(_:Exception){mutable.update{it.copy(error="Local Journey tidak dapat dibaca.")};return@launch}
-            val questions = rows.map { it.question }
-            if(quoteOnly){
-                val quote=rows.firstOrNull{it.group=="philosophy"&&it.question==question}?:return@launch
-                if(state.value.busy||archiveMutation||epoch!=eraseEpoch||generation!=journeyGeneration||state.value.messages.map{it.id}!=original)return@launch
-                val prior=state.value.messages
-                val message=Message(UUID.randomUUID().toString(),"assistant",quote.answer,provider="aksara_local",model="local-philosophy-quote")
-                mutable.update{it.copy(messages=prior+message,sessionStarts=if(prior.isEmpty())(it.sessionStarts+message.id).distinct() else it.sessionStarts,resumedFromHistory=false,nextJourney=null)}
-                try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
-                return@launch
-            }
-            val corrected = LocalReasoningEngine.correctionQuery(question)
-            val previousUser = state.value.messages.lastOrNull { it.role == "user" }?.text
-            val contextual = LocalReasoningEngine.contextualQuery(question, previousUser)
-            val lookupQuestion = corrected ?: contextual ?: question
-            val exact=questions.indexOfFirst{it.equals(question.trim(),ignoreCase=true)}.takeIf{it>=0}
-            val direct = exact ?: LocalJourneyMatcher.match(lookupQuestion, questions)
-            val priorAssistant = state.value.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
-            val selectedOption = if (direct == null) LocalJourneyMatcher.followUpChoice(question, priorAssistant) else null
-            val i = direct ?: selectedOption?.let { LocalJourneyMatcher.match(it, questions) }
-            val knowledge = if (i == null) runCatchingCancellable {
-                withContext(Dispatchers.IO) {
-                    val json = getApplication<Application>().assets.open(if(BuildConfig.CORTEX_PREVIEW) "cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json")
-                        .bufferedReader().use { it.readText() }
-                    LocalKnowledgeEngine.retrieve(lookupQuestion, json)
-                }
-            }.getOrNull() else null
-            if (i == null && knowledge == null) return@launch
-            val row = i?.let { rows[it] }
-            val answer = row?.answer ?: knowledge!!.answer
+            catch(_:Exception){mutable.update{it.copy(error="Words of Wisdom tidak dapat dibaca.")};return@launch}
+            val quote=rows.firstOrNull{it.group=="philosophy"&&it.question==question}?:return@launch
             if(state.value.busy||archiveMutation||epoch!=eraseEpoch||generation!=journeyGeneration||state.value.messages.map{it.id}!=original)return@launch
             val prior=state.value.messages
-            val user=Message(UUID.randomUUID().toString(),"user",row?.question ?: question)
-            val messages=prior+user+Message(UUID.randomUUID().toString(),"assistant",answer,provider="aksara_local")
-            ambient.state.value?.let{ambient.consume(it.epoch)}
-            mutable.update {it.copy(messages=messages,
-                sessionStarts=if(prior.isEmpty()) (it.sessionStarts+user.id).distinct() else it.sessionStarts,
-                resumedFromHistory=false,
-                nextJourney=i?.let { localJourneyNext(rows,it) })}
-            if(storageReadable)try{persistArchive()}catch(_:Exception){mutable.update{it.copy(error="Sesi belum berjaya disimpan.")}}
+            val message=Message(UUID.randomUUID().toString(),"assistant",quote.answer,provider="aksara_local",model="local-philosophy-quote")
+            mutable.update{it.copy(messages=prior+message,sessionStarts=if(prior.isEmpty())(it.sessionStarts+message.id).distinct() else it.sessionStarts,resumedFromHistory=false)}
+            try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
         }
+        return true
+    }
+    /** The Brain and the sections relevant to this turn, chosen the same way for every inference route. */
+    private suspend fun productKnowledge(question:String,previous:List<Message>):Pair<AksaraBrain,List<String>> {
+        val app=getApplication<Application>()
+        val brain=withContext(Dispatchers.IO){AksaraBrain.load(app)}
+        val semantic=if(!NativeResourceGovernor.allowEmbeddingWork(app))emptyList() else runCatchingCancellable{derivedContext.readyEngine()?.selectBrainSections(app,question)}.getOrNull().orEmpty()
+        return brain to withContext(Dispatchers.Default){brain.select(question,previous.lastOrNull{it.role=="user"}?.text.orEmpty(),semantic)}
     }
     fun showTaskQueueStatus(displayQuestion:String):Boolean = send("/agent queue status",displayQuestion=displayQuestion)
 
@@ -569,7 +537,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", operationStartedElapsedMs=requestAcceptedAt, executionTools=emptyMap(),
-            error = null, nextJourney = null)) }
+            error = null)) }
         sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&effective==null&&
             !routeQuestion.trimStart().startsWith("/")&&!AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion))
             SentTurnUndo(requestId,user.id,assistant.id,android.os.SystemClock.elapsedRealtime()+6_000L) else null
@@ -739,9 +707,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val promptHistory=ContextPolicy.withoutSupersededPairs(localHistory,savedContext.learning.factStamps)
                     val promptMemoryEnabled=savedContext.memoryEnabled&&contextReadable
                     var admittedNotes=""
+                    val localProduct=productKnowledge(localQuestion,localHistory).let{(brain,ids)->brain.excerpt(ids.take(1),1_300)}
                     val promptForContext:(Int)->String={ tokens->
                         if(promptMemoryEnabled)admittedNotes=LocalChatRoute.fittedNotes(notes,localPromptQuestion,tokens)
-                        LocalChatRoute.prompt(localPromptQuestion,promptHistory,notes,promptMemoryEnabled,contextTokens=tokens)
+                        LocalChatRoute.prompt(localPromptQuestion,promptHistory,notes,promptMemoryEnabled,contextTokens=tokens,product=localProduct)
                     }
                     renderer=pending.startRenderer(this)
                     checkpoint=pending.startCheckpoint(this)
@@ -977,7 +946,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         ContextPolicy.withoutSupersededPairs(previous,savedContext.learning.factStamps),
                         notes,useMemory,requestMode,
                         web=planWeb,attachments=planAttachment,model=planModel,native=planNative!=null,
-                        capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,planCapabilities)else "",
+                        capabilityFacts=ChatGptPlanRouting.capabilityFacts(planModel,planCapabilities),
+                        brain=productKnowledge(question,previous).let{(brain,ids)->brain.identityAfterProduct(ids)},
                         preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce,advertised=planCapabilities,listed=planCatalogueModel!=null)
                     val effort=ChatGptPlanRouting.effort(planModel,requestMode,question,planCapabilities)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
@@ -1449,9 +1419,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         // Keep the existing attachment path on unsupported native runtimes.
                     }
                 }
-                // Local E5 picks relevant product knowledge; never blocks or gates the request.
-                val brainKnowledgeIds=my.aksara.nativeapp.core.concurrency.runCatchingCancellable{derivedContext.readyEngine()?.selectBrainSections(getApplication<Application>(),question)}
-                    .getOrNull().orEmpty()
+                // Relevant product knowledge; never blocks or gates the request.
+                val brainKnowledgeIds=productKnowledge(question,previous).second
                 val personalMediaOffer=!publicOnly&&!localOnly&&withContext(Dispatchers.IO){
                     runCatching{PersonalProviderVault(getApplication<Application>()).personalMediaAvailable()}.getOrDefault(false)}
                 // Application-issued handles for media already in this conversation (newest first) and this turn's
@@ -2049,10 +2018,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val generation=++journeyGeneration
             val epoch=eraseEpoch
             viewModelScope.launch {
-                val rows=try{withContext(Dispatchers.IO){loadLocalJourneys(getApplication<Application>(),BuildConfig.CORTEX_PREVIEW)}}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote tidak dapat dibaca.")};return@launch}
+                val rows=try{withContext(Dispatchers.IO){loadLocalJourneys(getApplication<Application>())}}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote tidak dapat dibaca.")};return@launch}
                 val next=rows.filter{it.group=="philosophy"&&it.answer!=target.text}.randomOrNull()?:return@launch
                 if(generation!=journeyGeneration||epoch!=eraseEpoch||archiveMutation||state.value.busy||state.value.messages.lastOrNull()!=target)return@launch
-                mutable.update{it.copy(messages=it.messages.dropLast(1)+target.copy(text=next.answer),nextJourney=null)}
+                mutable.update{it.copy(messages=it.messages.dropLast(1)+target.copy(text=next.answer))}
                 try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
             }
             return true
@@ -2102,7 +2071,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         mutable.update {
             clearAnswerDiagnostics(it.copy(messages = copied,
                 sessionStarts = (it.sessionStarts + listOfNotNull(copied.firstOrNull()?.id)).distinct(),
-                resumedFromHistory = false, nextJourney = null,
+                resumedFromHistory = false,
                 summaryStatus = "not_requested", error = null))
         }
     }

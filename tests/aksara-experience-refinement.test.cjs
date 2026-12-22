@@ -55,7 +55,7 @@ test('philosophy catalog ships 300 offline Malay love quotations with verified s
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
  const vm=read(chat+'ChatViewModel.kt');
- const branch=vm.slice(vm.indexOf('if(quoteOnly){'),vm.indexOf('val corrected = LocalReasoningEngine.correctionQuery'));
+ const branch=vm.slice(vm.indexOf('fun selectQuote('),vm.indexOf('private suspend fun productKnowledge('));
  assert.match(branch,/Message\(UUID\.randomUUID\(\)\.toString\(\),"assistant",quote\.answer/);
  assert.doesNotMatch(branch,/"user"|\.send\(/);
  assert.match(branch,/sessionStarts=if\(prior\.isEmpty\(\)\)/);
@@ -175,8 +175,8 @@ test('Approved UI label removals and compact voice selectors remain enforced',()
 
 test('Quote continuation is visible for restored and newly selected quote messages without creating fake turns',()=>{
  const screen=read(chat+'AksaraScreen.kt');
- assert.match(screen,/state.messages.lastOrNull\(\)\?\.model=="local-philosophy-quote"\) "Words of Wisdom" else state.nextJourney/);
- assert.match(screen,/if\(nextJourney=="Words of Wisdom"\)open\("quote-library"\) else onJourney\(nextJourney\)/);
+ assert.match(screen,/val quoteContinuation=state\.messages\.lastOrNull\(\)\?\.model=="local-philosophy-quote"/);
+ assert.match(screen,/if\(quoteContinuation\) AksaraButton\("Words of Wisdom",\{open\("quote-library"\)\}/);
 });
 test('Settings shares a single icon column and label baseline across account, Adaptive and regular entries',()=>{
  const settings=read(chat+'AksaraCustomize.kt'),account=read(chat+'AksaraLocalAccount.kt'),adaptive=read(chat+'ReactiveControls.kt');

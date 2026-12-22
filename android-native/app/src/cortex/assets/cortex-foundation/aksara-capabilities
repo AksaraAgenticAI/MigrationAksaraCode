@@ -42,9 +42,9 @@ done
 printf '\n[Android integration]\n'
 if [ -d /storage/emulated/0 ]; then printf '[INFO] Shared storage path exists: /storage/emulated/0\n'
 else printf '[LIMITED] Shared storage path unavailable or permission not granted\n'; fi
-printf '\\n[Android native API bridge]\\n'
+printf '\n[Android native API bridge]\n'
 check 'Native API bridge' aksara-native || failed=1
-printf '%s\\n' 'Run aksara-native status, battery, storage, clipboard-get, clipboard-set, notify, open, share, notification-settings or storage-settings.'
+printf '%s\n' 'Run aksara-native status, battery, storage, clipboard-get, clipboard-set, notify, open, share, notification-settings or storage-settings.'
 printf '%s\n' 'Use aksara-workspace --help for local projects, pinned SSH, SFTP and forwarding.'
 printf '\n[Guest diagnostics]\n'
 if [ -x /usr/bin/strace ]; then printf '[FOUND] Ubuntu strace (ptrace not tested)\n'; else printf '[LIMITED] Ubuntu strace missing\n'; fi

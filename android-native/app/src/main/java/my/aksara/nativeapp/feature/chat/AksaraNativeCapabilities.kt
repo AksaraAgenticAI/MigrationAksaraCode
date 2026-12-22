@@ -239,7 +239,7 @@ internal fun AksaraExplorer() {
     }
     AksaraText(uiLabel("New folder / file name","Nama folder baharu / nama fail baharu"),size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
-        BasicTextField(name,{name=it.take(200)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.foregroundInk))
+        BasicTextField(name,{name=it.take(200)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(AksaraColors.foregroundInk))
     }
     moving?.let{source->
         AksaraText("Pindah: "+source.second+" → folder semasa",size=10f,color=AksaraColors.foregroundInk)

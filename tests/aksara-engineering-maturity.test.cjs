@@ -36,7 +36,9 @@ test("V40 uses shared Inter for UI headers and preserves literary typography and
   assert.match(read(main+"core/design/AksaraFluidity.kt"),/R\.font\.inter_variable/);
   assert.match(read(main+"feature/chat/AksaraConnectorsDialog.kt"),/AksaraDialogHeader\(/);
   assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
-  assert.match(read(main+"core/design/FluidityMarkdown.kt"),/if\(terminalOutput\)my\.aksara\.nativeapp\.R\.font\.jetbrains_mono_regular/);
+  const md=read(main+"core/design/FluidityMarkdown.kt");
+  // Prose uses the app font on every surface; monospace is for code only.
+  assert.match(md,/family=FluidityTypography\.mono/);assert.doesNotMatch(md,/terminalOutput|jetbrains_mono_regular/);
 });
 test("Nous catalog retains provenance and uses distinct local Humanistic artwork",()=>{
   const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/nous_research_mark.png"));
@@ -388,7 +390,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(c,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  assert.match(c,/enabled=enabled,singleLine=true/);
  assert.match(chat,/adaptiveMessageWidth\(displayText/);
- assert.match(agent,/adaptiveMessageWidth\(value,cap/);
+ assert.match(agent,/adaptiveMessageWidth\(value,maxWidth,30\.dp,style,minimum=minimum\)/);
  assert.match(agent,/AksaraGlassSurface\([\s\S]*?role=LiquidGlassRole\.Bubble/);
  assert.match(metrics,/messageNeedsWideLayout/);
  assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);

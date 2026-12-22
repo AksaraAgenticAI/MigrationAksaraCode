@@ -17,9 +17,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
-import io.noties.markwon.Markwon
-import io.noties.markwon.ext.tables.TablePlugin
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -51,42 +48,41 @@ private val agentEdge get()=AksaraUnifiedGlass.edge
 
 @Composable
 private fun AgentMarkdown(value:String) {
-    FluidityMarkdown(value,size=13f,line=19f,color=uiTextColor(agentText),terminalOutput=true)
+    // Main Chat's own renderer and type scale: prose in the app font, monospace only inside code.
+    FluidityMarkdown(value,size=15f,line=23.85f,color=uiTextColor(agentText))
 }
 
 /** Name of the engine that produced a reply: the real CLI, not a product alias. */
 internal fun cortexEngineName(slot:CortexSlot)=when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"opencode";CortexSlot.HERMES->"hermes"}
 
-/** Lightweight translucent bubbles over the existing blurred Cortex surface.
- * Keep user prompts selectable and engine replies in the existing Markdown renderer. */
+/** Main Chat's bubble: same type scale, padding, tints and minimum width, so a short reply never wraps per letter.
+ * The engine is named once in the panel header and in Settings, not on every reply. */
 @Composable
 internal fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
     if(value.isEmpty())return
     val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Developer") else cortexEngineName(slot)
-    val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
-        val cap=maxWidth*(if(fromUser).85f else .94f)
-        val style=AksaraTypography.style(13f,19f,optical=fromUser).copy(fontFamily=if(fromUser)FluidityTypography.body else FluidityTypography.mono)
-        val bubbleWidth=adaptiveMessageWidth(value,cap,22.dp,style)
-        Column(Modifier.align(if(fromUser)Alignment.CenterEnd else Alignment.CenterStart)
-            .widthIn(max=cap),
-            horizontalAlignment=Alignment.Start,
-            verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                if(fromUser)LocalAccountAvatar(Modifier.size(20.dp))
-                AksaraText(name,color=agentText,size=11f,weight=550,family=FluidityTypography.heading)
-            }
+        val style=aksaraResolvedTextStyle(15f,23.85f,400,agentText,tracking=-.12f)
+        val minimum=if(fromUser)singleLineIdentityWidth(name,maxWidth,aksaraResolvedTextStyle(11f,15f,550,agentText),
+            horizontalPadding=13.dp,avatar=13.dp,gap=6.dp,minimum=112.dp) else 220.dp
+        val bubbleWidth=adaptiveMessageWidth(value,maxWidth,30.dp,style,minimum=minimum)
+        Column(Modifier.align(if(fromUser)Alignment.CenterEnd else Alignment.CenterStart),
+            horizontalAlignment=Alignment.Start,verticalArrangement=Arrangement.spacedBy(3.dp)){
             AksaraGlassSurface(
-                modifier=Modifier.width(bubbleWidth).then(if(onMenu!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel=uiLabel("Message actions","Tindakan mesej"),onLongClick={onMenu(value)},onClick={}) else Modifier),
+                modifier=Modifier.width(bubbleWidth).semantics{contentDescription=name}.then(if(onMenu!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel=uiLabel("Message actions","Tindakan mesej"),onLongClick={onMenu(value)},onClick={}) else Modifier),
                 radius=22.dp,
-                shape=bubbleShape,
                 role=LiquidGlassRole.Bubble,
                 border=Color.Transparent,
                 bubbleTint=AksaraUnifiedGlass.chatBubble
             ) {
-                Box(Modifier.padding(horizontal=11.dp,vertical=8.dp)) {
-                    if(fromUser)SelectionContainer{AksaraText(value,color=agentText,size=13f,line=19f,family=FluidityTypography.body)}
-                    else AgentMarkdown(value.take(100000))
+                Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(fromUser){
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            LocalAccountAvatar(Modifier.size(13.dp))
+                            AksaraText(name,Modifier.weight(1f),color=agentText,size=11f,line=15f,weight=550,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis)
+                        }
+                        SelectionContainer{AksaraText(value,color=agentText,size=15f,line=23.85f,tracking=-.12f)}
+                    }else AgentMarkdown(value.take(100000))
                 }
             }
             if(status!=null&&status !in setOf("Completed","Verified"))
@@ -117,25 +113,59 @@ internal fun cortexElapsedLabel(ms:Long):String {
 }
 
 @Composable
-private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()->Unit) {
+private fun CortexArtifactCard(artifact:CortexArtifact,onOpen:()->Unit) {
     val context=LocalContext.current
+    val entry=artifact.entry
     val mime=CortexArtifacts.mime(entry.name)
     val kind=when {
         mime=="application/pdf" -> "PDF"
-        mime.startsWith("image/") -> "Image"
+        mime.startsWith("image/") -> uiLabel("Image","Imej")
         mime.startsWith("video/") -> "Video"
         mime.startsWith("audio/") -> "Audio"
-        CortexArtifacts.interpreter(entry.name)!=null -> "Source"
-        else -> "File"
+        CortexArtifacts.interpreter(entry.name)!=null -> uiLabel("Source","Sumber")
+        else -> uiLabel("File","Fail")
     }
-    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onOpen),radius=12.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
+    val change=when(artifact.change){
+        CortexArtifact.Change.NEW->uiLabel("New","Baharu")
+        CortexArtifact.Change.MODIFIED->uiLabel("Modified","Diubah")
+        CortexArtifact.Change.CHANGED->uiLabel("Written during this task","Ditulis semasa tugasan ini")
+    }
+    val content:@Composable ()->Unit={
         Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraIcon("file-text",Modifier.size(20.dp),agentGold)
             Column(Modifier.weight(1f)){
-                Text(entry.name,color=uiTextColor(agentText),fontSize=12.sp,maxLines=2)
-                Text(kind+" · "+android.text.format.Formatter.formatFileSize(context,entry.bytes),color=uiTextColor(agentMuted),fontSize=10.sp)
+                AksaraText(entry.name,color=uiTextColor(agentText),size=12f,maxLines=2)
+                AksaraText(change+" · "+kind+" · "+android.text.format.Formatter.formatFileSize(context,entry.bytes),color=uiTextColor(agentMuted),size=10f)
+                AksaraText(if(artifact.openable)entry.relative.substringBeforeLast('/',"").ifEmpty{"/home"} else entry.relative+" · "+uiLabel("outside Storage","di luar Storan"),color=uiTextColor(agentMuted),size=10f,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         }
+    }
+    // Storage cannot open a file outside Ubuntu Home, so it is listed without pretending to be a button.
+    AksaraGlassSurface(Modifier.fillMaxWidth().then(if(artifact.openable)Modifier.aksaraBouncyClick(onClick=onOpen) else Modifier),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){content()}
+}
+
+/** Raw evidence for one tool call: command, engine-reported exit and output, in one shared glass row. */
+@Composable
+private fun CortexEvidenceCard(record:CortexToolRecord) {
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+        Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+            AksaraText(listOfNotNull(uiLabel(record.kind.english,record.kind.malay),record.tool.takeIf{it.isNotBlank()},record.state.takeIf{it.isNotBlank()},record.exit?.let{"exit $it"}).joinToString(" · "),
+                size=11f,weight=550,color=if(record.failed)AksaraSemanticColour.warning else uiTextColor(agentText))
+            if(record.text.isNotBlank())AksaraText(record.text,color=uiTextColor(agentText),size=11f,line=16f,family=FluidityTypography.mono)
+        }
+    }
+}
+
+/** What was actually observed about a requested file; the engine finishing is a separate fact. */
+@Composable
+private fun cortexDeliverableNote(outcome:CortexTaskOutcome.Result):String? {
+    val names=outcome.formats.joinToString{it.uppercase(java.util.Locale.ROOT)}
+    return when(outcome.deliverable){
+        CortexTaskOutcome.Deliverable.NONE_REQUESTED,CortexTaskOutcome.Deliverable.OBSERVED->null
+        CortexTaskOutcome.Deliverable.EXISTING_UNCHANGED->uiLabel("$names already existed; this task did not change it.","$names sudah wujud; tugasan ini tidak mengubahnya.")
+        CortexTaskOutcome.Deliverable.NOT_OBSERVED->uiLabel("No $names file was found where the task ran.","Tiada fail $names ditemui di tempat tugasan dijalankan.")
+        CortexTaskOutcome.Deliverable.SCAN_INCOMPLETE->uiLabel("Could not confirm a $names file: the folder is too large to check fully.","Fail $names tidak dapat disahkan: folder terlalu besar untuk disemak sepenuhnya.")
+        CortexTaskOutcome.Deliverable.NO_FILE_CREATED->uiLabel("The agent only replied; no file was created.","Agent hanya membalas; tiada fail dicipta.")
     }
 }
 
@@ -153,22 +183,12 @@ internal fun AgentField(label:String,value:String,limit:Int=160,placeholder:Stri
 }
 
 @Composable
-internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,modifier:Modifier=Modifier,onArtifacts:()->Unit,onMessageMenu:(CortexMessageSelection)->Unit={}) {
+internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,modifier:Modifier=Modifier,onArtifacts:(String)->Unit,onMessageMenu:(CortexMessageSelection)->Unit={},onTerminal:(()->Unit)?=null) {
     val controller=vm.nativeAgents
     val s=controller.state(slot)
     val health=vm.slotStatus(slot)
     val busy=controller.isBusy(slot)
     val raw=vm.rawActive(slot)
-    var elapsed by remember(slot,s.startedElapsedMs){mutableLongStateOf(0L)}
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(busy,s.startedElapsedMs,lifecycle) {
-        if(busy&&s.startedElapsedMs>0L) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while(true) {
-                elapsed=(android.os.SystemClock.elapsedRealtime()-s.startedElapsedMs).coerceAtLeast(0L)
-                delay(1000)
-            }
-        }
-    }
     val usable=vm.agentUsable(slot)
     var settings by remember(slot){mutableStateOf(false)}
     var showHistory by remember(slot){mutableStateOf(false)}
@@ -184,17 +204,19 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var clearHistory by remember(slot){mutableStateOf(false)}
     var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
     var previewPosition by remember(slot){mutableStateOf<Pair<Int,Int>?>(null)}
+    // The Storage folder of the last task's project, else the named workspace.
+    val storageFolder=s.project?.folder?:"aksara-agent-workspace/"+s.workspace
     CortexSharedAgentApproval(slot,controller)
     if(s.artifactNotice&&!busy){
         my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},title={Text(uiLabel("Task Artifacts","Artifak Tugasan"),color=uiAccent())},text={
             Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())){
-                Text(uiLabel("New or changed files detected in the workspace.","Fail baharu atau berubah yang dikesan dalam workspace."),color=uiTextColor(agentMuted),fontSize=11.sp)
-                s.artifacts.forEach{entry->CortexArtifactCard(entry){controller.dismissArtifactNotice(slot);previewPosition=null;previewArtifact=entry.relative}}
+                Text(uiLabel("Files created or changed while this task ran.","Fail yang dicipta atau diubah semasa tugasan ini berjalan."),color=uiTextColor(agentMuted),fontSize=11.sp)
+                s.artifacts.forEach{entry->CortexArtifactCard(entry){controller.dismissArtifactNotice(slot);previewPosition=null;previewArtifact=entry.entry.relative}}
                 if(s.artifactPartial)Text(uiLabel("Scan limited; check Storage for other files.","Imbasan terhad; semak Storage untuk fail lain."),color=uiTextColor(agentMuted),fontSize=11.sp)
             }
-        },confirmButton={TextButton(onClick={controller.dismissArtifactNotice(slot)}){Text(uiLabel("Close","Tutup"),color=uiAccent())}},dismissButton={TextButton(onClick={controller.dismissArtifactNotice(slot);onArtifacts()}){Text(uiLabel("Storage","Storan"),color=uiAccent())}})
+        },confirmButton={TextButton(onClick={controller.dismissArtifactNotice(slot)}){Text(uiLabel("Close","Tutup"),color=uiAccent())}},dismissButton={TextButton(onClick={controller.dismissArtifactNotice(slot);onArtifacts(storageFolder)}){Text(uiLabel("Storage","Storan"),color=uiAccent())}})
     }
-    previewArtifact?.let{relative->CortexArtifactPreview(relative,vm,onClose={previewArtifact=null;previewPosition=null},onExport={previewArtifact=null;previewPosition=null;onArtifacts()},initialPosition=previewPosition,onRelated={entry,position->previewPosition=position;previewArtifact=entry.relative})}
+    previewArtifact?.let{relative->CortexArtifactPreview(relative,vm,onClose={previewArtifact=null;previewPosition=null},onExport={previewArtifact=null;previewPosition=null;onArtifacts(storageFolder)},initialPosition=previewPosition,onRelated={entry,position->previewPosition=position;previewArtifact=entry.relative})}
     val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to uiLabel("Environment Preflight","Semakan Awal Persekitaran"),"download" to uiLabel("Download & SHA256 Verification","Muat Turun & Pengesahan SHA256"),"extract" to uiLabel("Binary Extraction","Pengekstrakan Binari"),"launcher" to uiLabel("Native Launcher Verification","Pengesahan Pelancar Native"),"receipt" to uiLabel("Installation Receipt","Rekod Pemasangan"))
         else listOf("preflight" to uiLabel("Environment Preflight","Semakan Awal Persekitaran"),"source" to uiLabel("Pinned Repository","Repositori Ditetapkan"),"environment" to uiLabel("UV & Python Environment","Persekitaran UV & Python"),"compatibility" to uiLabel("Native Child Execution","Pelaksanaan Proses Anak Native"),"dependencies" to uiLabel("Python Dependencies","Kebergantungan Python"),"products" to uiLabel("Native Core & Maintenance","Teras Native & Penyelenggaraan"),"launcher" to uiLabel("Launcher Verification","Pengesahan Pelancar"),"receipt" to uiLabel("Installation Receipt","Rekod Pemasangan"))
     val completed=stages.count{s.stages[it.first]=="completed"}
@@ -213,28 +235,19 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     LaunchedEffect(busy,s.prompt){if(busy&&s.operation=="run"&&scroll.maxValue!=Int.MAX_VALUE)scroll.scrollTo(scroll.maxValue)}
     Column(modifier.padding(horizontal=6.dp,vertical=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            val lastRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}
-            // The engine that actually runs the task, then its route/model as configured. The model's own
-            // self-description in replies is never rewritten.
-            val route=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: uiLabel("Adaptive Router","Router Adaptif")
-                else s.model.ifBlank{s.provider.ifBlank{uiLabel("Engine Default","Lalai Engine")}}
-            Text(cortexEngineName(slot),color=uiAccent(),fontSize=11.sp,maxLines=1)
-            Text(route,color=uiTextColor(agentMuted),fontSize=10.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-            // While a task runs, the single lifecycle row below owns status, timer and Stop.
+            AksaraText(cortexEngineName(slot),Modifier.weight(1f),color=uiAccent(),size=11f,maxLines=1,overflow=TextOverflow.Ellipsis)
+            // While a task runs, the Dynamic Island alone owns status, timer and Stop.
             if(health!="Online"&&!busy&&!queueRunning) Text(uiStatusLabel(health),color=AksaraSemanticColour.status(health),fontSize=11.sp)
             val settingsDescription=if(showSettings)uiLabel("Close settings","Tutup tetapan") else uiLabel("Settings","Tetapan")
             if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=settingsDescription}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
+            if(onTerminal!=null&&!showSettings)TextButton(onClick=onTerminal,contentPadding=PaddingValues(horizontal=8.dp,vertical=0.dp),modifier=Modifier.height(32.dp)){Text(uiLabel("Terminal","Terminal"),color=uiAccent(),fontSize=11.sp)}
         }
-        if(busy){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Text(if(s.status=="Cancelling")uiLabel("Cancelling…","Membatalkan…") else s.liveOperation.ifBlank{uiLabel("Waiting for engine event","Menunggu peristiwa engine")},color=uiAccent(),fontSize=11.sp,modifier=Modifier.weight(1f).aksaraMotionChange(s.liveOperation),maxLines=2)
-                if(s.startedElapsedMs>0L) Text(cortexElapsedLabel(elapsed),color=uiTextColor(agentMuted),fontSize=10.sp)
-                TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text(uiLabel("Stop","Henti"),color=agentRed,fontSize=11.sp)}
-            }
-            if(s.liveDetail.isNotBlank())Text(s.liveDetail,color=uiTextColor(agentMuted),fontSize=10.sp,maxLines=2)
-            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+        if(busy&&s.operation!="install"){
+            val live=if(s.status=="Cancelling")uiLabel("Cancelling…","Membatalkan…") else uiLabel(s.liveActivity.english,s.liveActivity.malay)
+            AksaraText(live,Modifier.fillMaxWidth().aksaraMotionChange(live),color=uiTextColor(agentText),size=12f,weight=500,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
+    Box(Modifier.weight(1f).fillMaxWidth()){
+    Column(Modifier.fillMaxSize().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
         if(!controller.historyReady(slot)){Text(uiLabel("Loading agent history…","Memuatkan sejarah agent…"),color=uiTextColor(agentMuted),fontSize=11.sp);return@content}
         if(vm.status!="Ready"){
             Text(uiLabel("Initialize Ubuntu in Main Session first.","Initialize Ubuntu dalam Main Session dahulu."),color=uiTextColor(agentMuted),fontSize=12.sp);return@content
@@ -246,18 +259,27 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             return@content
         }
         s.pending?.let{request->
-            HorizontalDivider(color=agentEdge)
-            Text(when(request.operation){"install"->uiLabel("Install / Repair Agent","Pasang / Baiki Agent");"test"->uiLabel("Verify Provider Inference","Sahkan Inferens Provider");else->uiLabel("Approve Agent Execution","Luluskan Pelaksanaan Agent")},color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=15.sp)
-            Text(when(request.operation){
-                "install"->uiLabel("Install or repair the official agent and required Ubuntu dependencies. Internet and storage are required; existing profiles are preserved.","Pasang atau repair agent rasmi dan dependency Ubuntu yang diperlukan. Internet dan storage diperlukan; profil sedia ada dikekalkan.")
-                "test"->uiLabel("One real inference through the same bridge as chat, using the selected model/provider. Provider quota or charges may apply.","Satu inference sebenar melalui bridge yang sama seperti chat, dengan model/provider yang dipilih. Kuota atau caj provider mungkin digunakan.")
-                else->uiLabel("The agent uses the original provider and permission policy. It can run tools or modify files; the workspace is not an additional sandbox. Provider charges may apply. No auto-approval or bypass is added.","Agent menggunakan provider dan permission polisi asal. Ia boleh menjalankan tools atau mengubah fail; workspace bukan sandbox tambahan. Caj provider mungkin berlaku. Tiada auto-approval atau bypass ditambah.")
-            },color=uiTextColor(agentText),fontSize=12.sp)
-            if(request.prompt.isNotEmpty())Text(request.prompt.take(1800),color=uiTextColor(agentText),fontSize=12.sp)
-            if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
-            AgentButton(uiLabel("Confirm","Sahkan")){vm.confirmNative(slot)}
-            AgentButton(uiLabel("Cancel","Batal")){controller.dismiss(slot)}
-            if(s.status=="Resource Restricted") Text(uiLabel("Device memory or temperature restricts heavy work.","RAM atau suhu peranti tidak mengizinkan kerja berat."),color=agentRed,fontSize=11.sp)
+            var fullPrompt by remember(request){mutableStateOf(false)}
+            AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=4.dp),radius=22.dp,role=LiquidGlassRole.Content,border=Color.Transparent){
+                Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                    AksaraText(when(request.operation){"install"->uiLabel("Install / Repair Agent","Pasang / Baiki Agent");"test"->uiLabel("Verify Provider Inference","Sahkan Inferens Provider");else->uiLabel("Approve Execution","Luluskan Pelaksanaan")},color=uiTextColor(agentText),size=16f,weight=600)
+                    AksaraText(when(request.operation){
+                        "install"->uiLabel("Install or repair the official agent and required Ubuntu dependencies. Internet and storage are required; existing profiles are preserved.","Pasang atau repair agent rasmi dan dependency Ubuntu yang diperlukan. Internet dan storage diperlukan; profil sedia ada dikekalkan.")
+                        "test"->uiLabel("One real inference through the same bridge as chat, using the selected model/provider. Provider quota or charges may apply.","Satu inference sebenar melalui bridge yang sama seperti chat, dengan model/provider yang dipilih. Kuota atau caj provider mungkin digunakan.")
+                        else->uiLabel("The agent can run commands and change files in Ubuntu, and sends this task to your selected provider, which may charge for it. The folder it starts in is not a sandbox. Its own permission prompts still apply.","Agent boleh menjalankan arahan dan mengubah fail dalam Ubuntu, serta menghantar tugasan ini kepada provider pilihan anda yang mungkin mengenakan caj. Folder permulaannya bukan sandbox. Permintaan kebenaran agent tetap terpakai.")
+                    },color=uiTextColor(agentMuted),size=12f,line=18f)
+                    if(request.prompt.isNotEmpty()){
+                        SelectionContainer{AksaraText(request.prompt,color=uiTextColor(agentText),size=13f,line=20f,maxLines=if(fullPrompt)Int.MAX_VALUE else 3,overflow=TextOverflow.Ellipsis)}
+                        if(request.prompt.length>140||request.prompt.count{it=='\n'}>2)AksaraText(if(fullPrompt)uiLabel("Hide full prompt","Sembunyi prompt penuh") else uiLabel("Show full prompt","Papar prompt penuh"),
+                            Modifier.aksaraBouncyClick{fullPrompt=!fullPrompt}.padding(vertical=6.dp),color=uiAccent(),size=11f,weight=550)
+                    }
+                    if(request.issue.isNotBlank())AksaraText(request.issue,color=agentRed,size=11f)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        AksaraButton(uiLabel("Cancel","Batal"),{controller.dismiss(slot)},Modifier.weight(1f),height=40.dp)
+                        AksaraButton(uiLabel("Confirm","Sahkan"),{vm.confirmNative(slot)},Modifier.weight(1f),height=40.dp)
+                    }
+                }
+            }
             return@content
         }
         if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
@@ -269,12 +291,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
             Text("$completed / ${stages.size} "+uiLabel("stages","tahap"),color=uiTextColor(agentMuted),fontSize=10.sp)
         }
-        if(!busy&&s.status !in setOf("Idle","Online")){
+        if(!busy&&s.status !in setOf("Idle","Online","Completed")){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Text(uiStatusLabel(s.status),color=aksaraMotionColor(AksaraSemanticColour.status(s.status)),
                     fontSize=11.sp,modifier=Modifier.weight(1f).aksaraMotionEntrance(s.status),maxLines=2,overflow=TextOverflow.Ellipsis)
-                val metrics=listOfNotNull(s.durationMs?.let{cortexElapsedLabel(it)},s.exit?.let{"Exit $it"}).joinToString(" · ")
-                if(metrics.isNotBlank())Text(metrics,color=uiTextColor(agentMuted),fontSize=10.sp,maxLines=1)
             }
         }
         if(s.diagnostic.isNotEmpty()){
@@ -283,7 +303,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text(uiLabel("Check Cortex Doctor and Repair Agent. Existing profiles are preserved.","Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan."),color=uiTextColor(agentMuted),fontSize=11.sp)
         }
 
-        if(!busy&&!queueRunning&&slot==CortexSlot.HERMES&&s.session.isNotBlank()&&(s.diagnostic.contains("Approval",true)||s.diagnostic.contains("Input required",true)||s.toolEvidence.any{it.contains("Approval / Policy Block")})){
+        if(!busy&&!queueRunning&&slot==CortexSlot.HERMES&&s.session.isNotBlank()&&(s.diagnostic.contains("Approval",true)||s.diagnostic.contains("Input required",true)||s.toolEvidence.any{it.state=="Approval / Policy Block"})){
             AgentButton(uiLabel("Review in Hermes Session","Semak dalam Sesi Hermes")){vm.resumeHermesApproval()}
         }
 
@@ -305,23 +325,36 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(s.answer.isNotEmpty()&&s.operation in setOf("run","test")){
             CortexAgentBubble(slot,s.answer,fromUser=false,status=if(s.operation=="test")"Verification Response" else null,onMenu={menu(it,false,current,s.status)})
         }
-        if(!busy&&s.artifacts.isNotEmpty()){
-            Text(uiLabel("Task Artifacts","Artifak Tugasan")+" · "+s.artifacts.size,color=uiAccent(),fontSize=12.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
-            s.artifacts.take(3).forEach{entry->CortexArtifactCard(entry){previewPosition=null;previewArtifact=entry.relative}}
-            if(s.artifacts.size>3)TextButton(onClick={controller.showArtifactNotice(slot)}){Text(uiLabel("View All Artifacts","Lihat Semua Artifak"),color=uiAccent())}
-        }
-        if(!busy&&s.artifactPartial)Text(uiLabel("Artifact scan limited; verify files in Storage.","Imbasan artifak terhad; semak fail dalam Storan."),color=uiTextColor(agentMuted),fontSize=10.sp)
-        if(s.toolEvidence.isNotEmpty()){
-            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)uiLabel("Hide Evidence","Sembunyi Bukti") else listOfNotNull(uiLabel("Evidence","Bukti")+" · "+s.toolEvidence.size+uiLabel(" records"," rekod"),s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{"Exit $it"}).joinToString(" · "),color=uiAccent())}
-            if(showToolEvidence){
-                Text(uiLabel("Engine output · exit code shown when available.","Output engine · exit code dipaparkan apabila tersedia."),color=uiTextColor(agentMuted),fontSize=10.sp)
-                SelectionContainer {
-                    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        s.toolEvidence.forEach { record ->
-                            Text(record,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xFF101010)).padding(6.dp))
-                        }
+        if(!busy)s.outcome?.let{cortexDeliverableNote(it)}?.let{AksaraText(it,color=AksaraSemanticColour.warning,size=12f,line=17f)}
+        if(!busy)s.project?.let{project->
+            AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick{onArtifacts(project.folder)},radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+                Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    AksaraIcon("folder",Modifier.size(20.dp),agentGold)
+                    Column(Modifier.weight(1f)){
+                        AksaraText(project.folder.substringAfterLast('/'),color=uiTextColor(agentText),size=12f,weight=550,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        AksaraText((if(project.existing)uiLabel("Existing project folder","Folder projek sedia ada") else uiLabel("New project folder","Folder projek baharu"))+" · "+
+                            if(s.artifacts.isEmpty())uiLabel("no file changes seen","tiada perubahan fail dilihat") else uiLabel("${s.artifacts.size} files changed","${s.artifacts.size} fail berubah"),color=uiTextColor(agentMuted),size=10f)
                     }
                 }
+            }
+        }
+        if(!busy&&s.artifacts.isNotEmpty()){
+            AksaraText(uiLabel("Task Artifacts","Artifak Tugasan")+" · "+s.artifacts.size,color=uiAccent(),size=12f,weight=550)
+            s.artifacts.take(3).forEach{artifact->CortexArtifactCard(artifact){previewPosition=null;previewArtifact=artifact.entry.relative}}
+            if(s.artifacts.size>3)TextButton(onClick={controller.showArtifactNotice(slot)}){Text(uiLabel("View All Artifacts","Lihat Semua Artifak"),color=uiAccent())}
+        }
+        if(!busy&&s.artifactPartial&&s.toolEvidence.isNotEmpty())AksaraText(uiLabel("Large folder: the file list may be incomplete. Check Storage.","Folder besar: senarai fail mungkin tidak lengkap. Semak Storan."),color=uiTextColor(agentMuted),size=10f)
+        if(s.toolEvidence.isNotEmpty()){
+            if(busy)CortexTaskActivity.steps(s.toolEvidence).takeLast(4).forEach{(kind,count)->
+                AksaraText(uiLabel(kind.english,kind.malay)+if(count>1)" · $count" else "",color=uiTextColor(agentMuted),size=11f)
+            }
+            val reported=s.toolEvidence.count{it.failed}
+            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)uiLabel("Hide Evidence","Sembunyi Bukti") else
+                listOfNotNull(uiLabel("Evidence","Bukti")+" · "+s.toolEvidence.size+uiLabel(" tool calls"," panggilan alat"),reported.takeIf{it>0}?.let{"$it "+uiLabel("reported an error","melaporkan ralat")}).joinToString(" · "),color=uiAccent(),fontSize=11.sp)}
+            if(showToolEvidence){
+                val metrics=listOfNotNull(s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{uiLabel("engine exit $it","exit engine $it")}).joinToString(" · ")
+                if(metrics.isNotBlank())AksaraText(metrics,color=uiTextColor(agentMuted),size=10f)
+                SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(4.dp)){s.toolEvidence.forEach{record->CortexEvidenceCard(record)}}}
             }
         }
         }
@@ -379,11 +412,15 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(lastModel.isNotBlank())AgentLine(uiLabel("Model","Model"),lastModel)
         if(slot==CortexSlot.HERMES){
             AgentLine(uiLabel("Last operation","Operasi terakhir"),s.durationMs?.let(::cortexElapsedLabel) ?: uiLabel("Not reported","Tidak dilaporkan"))
-            val reportedPython=remember(s.toolEvidence){s.toolEvidence.asReversed().firstNotNullOfOrNull{Regex("""\bPython\s+(\d+\.\d+(?:\.\d+)?)\b""").find(it)?.groupValues?.get(1)}}
+            val reportedPython=remember(s.toolEvidence){s.toolEvidence.asReversed().firstNotNullOfOrNull{Regex("""\bPython\s+(\d+\.\d+(?:\.\d+)?)\b""").find(it.text)?.groupValues?.get(1)}}
             AgentLine(uiLabel("Python · reported","Python · dilaporkan"),reportedPython ?: uiLabel("Not reported","Tidak dilaporkan"))
             Text(uiLabel("Duration includes engine startup, routing, inference and tools; stage timings are not reported separately.","Tempoh merangkumi permulaan engine, routing, inferens dan tool; tempoh setiap tahap tidak dilaporkan berasingan."),color=uiTextColor(agentMuted),fontSize=10.sp)
         }
         HorizontalDivider(color=agentEdge)
+        // Accurate engine identity lives here: the CLI that runs tasks and the route it is configured to use.
+        val hermesRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}
+        AgentLine(uiLabel("Engine","Engine"),cortexEngineName(slot))
+        AgentLine(uiLabel("Route","Laluan"),if(slot==CortexSlot.HERMES)hermesRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()}?:uiLabel("Adaptive Router","Router Adaptif") else s.model.ifBlank{s.provider.ifBlank{uiLabel("Engine Default","Lalai Engine")}})
         AgentLine(uiLabel("Workspace","Ruang kerja"),s.workspace)
         if(s.session.isNotEmpty())Text(uiLabel("Session","Sesi")+": "+s.session,color=uiTextColor(agentMuted),fontSize=10.sp)
         if(providerSetup&&slot==CortexSlot.OPENCODE){
@@ -494,7 +531,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton(uiLabel("Debugger Target Test","Ujian target debugger")){controller.inspect(slot,"debugger-target")}
             AgentButton(uiLabel("Local Skill Audit","Audit Skill Tempatan")){controller.inspect(slot,"skill-audit")}
             AgentButton(uiLabel("Workspace Artifacts","Artifak Ruang Kerja")){controller.inspect(slot,"artifacts")}
-            AgentButton(uiLabel("Open Storage Manager","Buka Pengurus Storan"),action=onArtifacts)
+            AgentButton(uiLabel("Open Storage Manager","Buka Pengurus Storan")){onArtifacts(storageFolder)}
             }
             if(s.turns.isNotEmpty()){
                 TextButton(onClick={showHistory=!showHistory}){Text(if(showHistory)uiLabel("Hide Local Turns","Sembunyi Giliran Tempatan") else uiLabel("Local Turns","Giliran Tempatan")+" (${s.turns.size})",color=uiAccent())}
@@ -513,7 +550,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
         }
     }
-    if(!showSettings && scroll.maxValue != Int.MAX_VALUE && scroll.maxValue-scroll.value>160) TextButton(onClick={scrollScope.launch{scroll.scrollTo(scroll.maxValue)}}){Text(uiLabel("Jump to latest","Ke mesej terkini"),color=uiAccent(),fontSize=11.sp)}
+    // Same control as Main Chat, floating over the conversation so it never shifts the content.
+    if(!showSettings && scroll.maxValue != Int.MAX_VALUE && scroll.maxValue-scroll.value>160) AksaraButton(uiLabel("Jump to latest message","Ke mesej terkini"),{scrollScope.launch{scroll.scrollTo(scroll.maxValue)}},
+        Modifier.align(Alignment.BottomEnd).padding(6.dp),size=9.5f,height=33.dp,radius=999.dp)
+    }
     }
 }
 

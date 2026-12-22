@@ -68,7 +68,7 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
 /** One glass panel, sharing provider configuration and global thinking selection. */
 @Composable internal fun ComposerThinkingPopover(
     state:ChatState,onRefresh:()->Unit,onDismiss:()->Unit,onMode:(String)->Unit,
-    modifier:Modifier=Modifier,closing:Boolean=false,onHybridInfo:(()->Unit)?=null
+    modifier:Modifier=Modifier,closing:Boolean=false
 ){
     var expandedId by remember { mutableStateOf("") }
     fun back(){if(expandedId.isNotBlank())expandedId=AdaptiveMenuRoutes.parent(expandedId) else onDismiss()}
@@ -82,7 +82,7 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
                 }else{
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
                 }
-                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onHybridInfo=onHybridInfo,onMode=onMode)
+                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onMode=onMode)
             }
         }
     }

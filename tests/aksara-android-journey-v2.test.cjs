@@ -39,10 +39,10 @@ const chapterQuestions = [
   "Ke mana kau akan pergi selepas ini?"
 ];
 const creator = "Shaiful Ridhwan. Dia meminati teknologi, sains, psikologi dan agama purba. Dalam dunia falsafah pula, dia lebih tertarik dengan falsafah Yunani kuno.\n\nDia suka menulis puisi gaya bebas kerana baginya, pemikiran dan perasaan tak perlu terikat dengan rima, ritma atau struktur tertentu.\n\nMinatnya terhadap puisi dan coding membuatkan aku menggelarkan dia **The Coder Poet**.\n\nJadi jangan pelik kalau sekejap aku bercakap tentang Socrates, sekejap lagi pasal Linux. Aku pun ikut kepala dia. 😂";
-test("Beyond the Code has exactly 30 distinct linked chapters in both Android variants",()=>{
+test("Beyond the Code has exactly 30 distinct chapters from one asset shared by both Android variants",()=>{
  const main=JSON.parse(fs.readFileSync(jsonPath,"utf8"));
- const cortex=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json"),"utf8"));
- for(const rows of [main,cortex]){
+ const cortex=path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json");
+ for(const rows of [main]){
   assert.equal(rows.length,30);
   assert.deepEqual(rows.map(row=>row.question),chapterQuestions);
   assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,30);
@@ -53,17 +53,19 @@ test("Beyond the Code has exactly 30 distinct linked chapters in both Android va
   for(const row of rows){assert.ok(row.answer.length>100,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
   for(const term of ["Native ELF Loader","E5-Small","Knowledge Graph","Android Keystore","Gemini Live","OpenCode","Hermes Agent","Forge","Memory Summary","MCP"])assert.ok(JSON.stringify(rows).includes(term),term);
  }
- assert.deepEqual(main,cortex);
+ assert.ok(!fs.existsSync(cortex),"a second copy can only drift");
+ // Chapters describe the current product: retired or superseded claims must not return.
+ assert.doesNotMatch(JSON.stringify(main),/Qwen|Play Station|Tiga slot|Skill Plugins/);
+ assert.match(main[23].answer,/pemain muzik, radio dan editor video[^.]*\. Ketiga-tiganya dah dilepaskan/);
+ assert.match(main[15].answer,/satu bahagian daripada aku, bukan keseluruhan aku/);
 });
 test("Journey navigation respects the chapter boundary and separate libraries",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
- assert.match(vm,/nextJourney=i\?\.let \{ localJourneyNext\(rows,it\) \}/);
+ assert.doesNotMatch(vm,/nextJourney|fun journey\(|LocalJourneyMatcher|LocalKnowledgeEngine/);
  assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
- assert.match(catalog,/if\(current.group=="legacy"\)return null/);
- assert.match(catalog,/rows.getOrNull\(index\+1\)\?\.takeIf\{it.group==current.group\}/);
- assert.match(catalog,/assets\.open\(if\(cortex\)"cortex-journey\.json" else "journey\.json"\)/);
- assert.match(catalog,/loadIdentityJourneys\(context,cortex\)\.toMutableList\(\)/);
+ assert.match(catalog,/assets\.open\("journey\.json"\)/);
+ assert.match(catalog,/loadIdentityJourneys\(context\)\.toMutableList\(\)/);
 });
 test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
@@ -177,7 +179,7 @@ test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilit
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,17);
+ assert.equal(B.REVISION,18);
  const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
@@ -196,7 +198,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V17/);
+ assert.match(brain,/AKSARA SHARED BRAIN V18/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);

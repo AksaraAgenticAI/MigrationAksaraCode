@@ -111,7 +111,7 @@ import kotlinx.coroutines.*
     AksaraText(label,size=11f,color=AksaraUnifiedGlass.secondary)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row){
         BasicTextField(value,onValue,Modifier.fillMaxWidth().padding(10.dp),singleLine=true,
-            textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(uiAccent()),
+            textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(uiAccent()),
             visualTransformation=if(secret)PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions=KeyboardOptions(keyboardType=if(secret)KeyboardType.Password else KeyboardType.Text))
     }

@@ -20,6 +20,39 @@ cortex_network_probe() {
     *) printf '[FAIL] HTTPS (required): github.com answered HTTP %s\n' "$result"; return 1 ;;
   esac
 }
+# dpkg --audit (read-only): every reported problem with its package names and what resolves it. dpkg --audit exits 0
+# even when it reports problems, so its report decides.
+cortex_package_database() {
+  local audit rc
+  audit=$(LC_ALL=C timeout --kill-after=5s 60 dpkg --audit 2>&1 </dev/null); rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$audit" ]; then
+    printf '%s\n' '[PASS] Package database (required): every package record is complete (dpkg --audit)'
+    return 0
+  fi
+  case "$rc" in
+    124|137) printf '%s\n' '[FAIL] Package database (required): dpkg --audit did not finish within 60 s'; return 1 ;;
+  esac
+  printf '%s\n' "$audit" | awk -v rc="$rc" '
+    function flush(   what, fix) {
+      if (names == "") { heading = ""; return }
+      what = heading
+      sub(/^The following packages (are |have been |have |do )?/, "", what)
+      sub(/(\. |, | in the database).*/, "", what); sub(/[.:]$/, "", what)
+      if (heading ~ /--configure|triggers/) fix = "sudo dpkg --configure -a"
+      else if (heading ~ /reinstall|re-?installed|half installed|md5sums|list control/) fix = "sudo apt-get install --reinstall " again
+      result = result (result == "" ? "" : "; ") what ": " names (count > 8 ? " and " count - 8 " more" : "") (fix == "" ? "" : " (to resolve: " fix ")")
+      heading = names = again = ""; count = 0
+    }
+    /^[[:space:]]*$/ { flush(); next }
+    /^ / { count++; if (count <= 8) { names = names (names == "" ? "" : ", ") $1; again = again (again == "" ? "" : " ") $1 }; next }
+    { if (names != "") flush(); heading = heading (heading == "" ? "" : " ") $0; if (other == "") other = $0 }
+    END {
+      flush()
+      if (result == "") result = "dpkg --audit exit " rc ": " (other == "" ? "no output" : other)
+      printf "[FAIL] Package database (required): %s\n", substr(result, 1, 1200)
+    }'
+  return 1
+}
 case "${1:-}" in
   --repair-apt)
     printf '%s\n' 'Repair configures pending Ubuntu packages. No lock deletion, package removal or full upgrade.'
@@ -255,12 +288,10 @@ PY
         printf '[FAIL] APT (required): apt-get check exit %s: %s\n' "$rc" "$(printf '%s' "$out" | grep -m1 -E '^E:|error|broken|unmet' | cut -c1-240)"
       fi
     fi
-    # dpkg: no half-installed or unconfigured package (dpkg --audit), then a private package build/install/remove.
-    audit=$(timeout --kill-after=5s 60 dpkg --audit 2>&1 </dev/null); rc=$?
-    if [ "$rc" -ne 0 ] || [ -n "$audit" ]; then
-      failed=1
-      printf '[FAIL] dpkg (required): dpkg --audit reports packages that are not fully installed or configured: %s\n' "$(printf '%s' "$audit" | grep -m1 -v '^$' | cut -c1-240)"
-    else check dpkg 240 pkg; fi
+    # The package database's own records, and whether dpkg works, are separate facts: a record that needs attention
+    # never hides whether packages can be built, installed and removed, and the other way round.
+    cortex_package_database || failed=1
+    check dpkg 240 pkg
     check npm 150 npm
     section Network
     cortex_network_probe || failed=1
@@ -309,7 +340,7 @@ printf '\n=== Runtime health (read-only) ===\n'
 check ARM64 bash -c 'test "$(uname -m)" = aarch64'
 check Glibc getconf GNU_LIBC_VERSION
 check RootFS bash -c 'test -n "$CORTEX_ROOT" && test -d "$CORTEX_ROOT/usr"'
-check Dpkg bash -c 'out=$(dpkg --audit 2>&1) && test -z "$out"'
+cortex_package_database || failed=1
 check TLSClient curl --version
 check ELF bash -c 'readelf -h "$(command -v bash)" | grep -q AArch64'
 check ELFInterpreter bash -c 'readelf -l "$(command -v bash)" | grep -q interpreter'

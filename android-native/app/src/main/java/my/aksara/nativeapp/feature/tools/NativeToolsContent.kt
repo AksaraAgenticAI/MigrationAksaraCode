@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 @Composable private fun NativeInput(value:String,onValue:(String)->Unit,hint:String,max:Int=300) {
     AksaraGlassSurface(Modifier.fillMaxWidth().height(49.dp),radius=13.dp){
         BasicTextField(value,{if(it.length<=max)onValue(it)},Modifier.fillMaxSize().padding(12.dp),
-            singleLine=true,textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(AksaraColors.foregroundInk),
+            singleLine=true,textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(AksaraColors.foregroundInk),
             decorationBox={inner->Box{if(value.isBlank())AksaraText(hint,size=12f,color=AksaraColors.muted);inner()}})
     }
 }

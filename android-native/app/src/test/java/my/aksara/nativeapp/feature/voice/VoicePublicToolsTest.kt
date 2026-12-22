@@ -15,7 +15,7 @@ import org.junit.Test
 class VoicePublicToolsTest {
     @Test fun declarationsHaveStructuredParametersNotAnEmptyObject(){
         val d=VoicePublicTools.declarations()
-        assertEquals(4,d.length())
+        assertEquals(5,d.length())
         for(i in 0 until d.length()){
             val props=d.getJSONObject(i).getJSONObject("parameters").getJSONObject("properties")
             assertTrue(d.getJSONObject(i).getString("name"),props.length()>0)
@@ -68,5 +68,14 @@ class VoicePublicToolsTest {
         assertTrue(SemanticNativeActions.webAllowed(d("""{"action":"today.crypto","prompt":""}"""),false))
         assertFalse("deep_research" in SemanticNativeActions.allowedHandoffActions("cari",SemanticNativeActions.Offer(web=false)))
         assertTrue("deep_research" in SemanticNativeActions.allowedHandoffActions("cari",SemanticNativeActions.Offer(web=true)))
+    }
+
+    @Test fun productKnowledgeComesFromTheSharedBrainAndIsBounded(){
+        val brain=my.aksara.nativeapp.core.network.AksaraBrain.parse(java.io.File("src/main/assets/aksara-brain.json").readText())
+        fun ask(topic:String)=VoicePublicTools.knowledge(brain,JSONObject().put("topic",topic))
+        assertTrue(ask("Dreaming Memory")!!.contains("DREAMING MEMORY"))
+        assertTrue(ask("zzz")!!.contains("GAMBARAN KESELURUHAN AKSARA"))
+        assertTrue(ask("Cortex")!!.length<=3200)
+        assertNull(ask(" "));assertNull(VoicePublicTools.knowledge(brain,JSONObject("""{"topic":"x","memory":"y"}""")))
     }
 }

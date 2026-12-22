@@ -65,7 +65,7 @@ internal class ChatLocalEraseCoordinator(
                         // Reflect each committed deletion immediately. A later storage failure
                         // must not leave deleted conversations available to a subsequent save.
                         clearAttachment()
-                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),resumedFromHistory=false,summaryStatus="not_requested",nextJourney=null))}
+                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),resumedFromHistory=false,summaryStatus="not_requested"))}
                         savedContext=SavedConversationContext(memoryEnabled=false)
                         mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList(),goalStatus="")}
                         contextStore.save(savedContext)
@@ -81,7 +81,7 @@ internal class ChatLocalEraseCoordinator(
                             clearAnswerDiagnostics(current.copy(messages=emptyList(),archive=emptyList(),
                                 sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList(),goalStatus="",
                                 pendingDrafts=emptyList(),restoredWorkspace=null,resumedFromHistory=false,
-                                summaryStatus="not_requested",nextJourney=null,error=null))
+                                summaryStatus="not_requested",error=null))
                         }
                     }
                 }

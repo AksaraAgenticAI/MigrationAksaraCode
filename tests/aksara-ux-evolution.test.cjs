@@ -62,14 +62,21 @@ test('interaction sounds: original assets, sonification usage, no audio focus, s
   assert.match(read(main + 'core/design/AksaraMotion.kt'), /if\(!AksaraFeedback\.hapticEnabled \|\| !view\.isHapticFeedbackEnabled/);
 });
 
-test('Customize keeps the owner-approved order and adds exactly two ON/OFF rows below Wallpaper', () => {
-  const u = read(main + 'feature/chat/AksaraCustomize.kt');
-  const root = u.slice(u.indexOf('AksaraSettingsRow(AksaraCustomizeTitle("themes")'), u.indexOf('if(resetConfirm)'));
-  const order = ['AksaraCustomizeTitle("themes")', 'AksaraCustomizeTitle("language")', 'AksaraCustomizeTitle("colors")',
-    'AksaraCustomizeTitle("wallpaper")', 'uiLabel("Sound Effect"', 'uiLabel("Haptic Feedback"'].map((x) => root.indexOf(x));
+test('Sound Effect and Haptic Feedback live in Voice & Audio > Speech, in the owner-approved order', () => {
+  const customize = read(main + 'feature/chat/AksaraCustomize.kt');
+  assert.doesNotMatch(customize, /Sound Effect|Haptic Feedback|AksaraSettingsToggleRow/);
+  const settings = read(main + 'feature/chat/AksaraSettings.kt');
+  const page = settings.slice(settings.indexOf('"Voice & Audio" -> {'), settings.indexOf('"Tentang Aksara" -> {'));
+  const speech = page.slice(page.indexOf('VoiceModelsContent(state.busy){'), page.indexOf('uiLabel("Diagnostics"'));
+  const order = ['uiLabel("Microphone Mode"', 'uiLabel("Captions"', 'VoiceAudioDeviceSettings()',
+    'uiLabel("Sound Effect"', 'uiLabel("Haptic Feedback"'].map((x) => speech.indexOf(x));
   assert.ok(order.every((x, n) => x >= 0 && (n === 0 || x > order[n - 1])), JSON.stringify(order));
-  assert.equal((root.match(/AksaraSettingsToggleRow\(/g) || []).length, 2);
-  assert.match(u, /AksaraGlobalSelector\(listOf\("ON","OFF"\)/);
+  const models = read(main + 'feature/chat/VoiceModelsContent.kt');
+  const engines = ['"Sherpa ONNX Engine"', '"Android Speech Engine"', 'speechSettings()'].map((x) => models.indexOf(x));
+  assert.ok(engines.every((x, n) => x >= 0 && (n === 0 || x > engines[n - 1])));
+  // The same single-value selector as its neighbours, never a segmented ON | OFF.
+  for (const x of ['Sound Effect', 'Haptic Feedback'])
+    assert.match(speech, new RegExp(`AksaraCompactSelector\\(uiLabel\\("${x}"[^\n]*listOf\\("On","Off"\\)`));
   const a = read(main + 'core/design/AksaraAppearance.kt');
   assert.match(a, /val soundEffects:Boolean=true/);
   assert.match(a, /val hapticFeedback:Boolean=true/);

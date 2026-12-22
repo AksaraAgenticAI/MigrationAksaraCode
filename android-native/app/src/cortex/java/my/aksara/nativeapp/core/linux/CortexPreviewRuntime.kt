@@ -502,8 +502,11 @@ internal object CortexPreviewRuntime {
         val developerReady = runCatching { ensureDeveloperOverlay(context) }
             .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Development overlay failed", it) }
             .getOrDefault(false)
-        // Restore upstream runtime links after APT has populated the compiler and linker.
         val root = Environment.getCortexRoot(context)
+        // The runtime initialization above registers its own package record; complete it before anything audits dpkg.
+        runCatching { CortexPackageDatabase.completeStandIn(root) }
+            .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Package record completion failed", it) }
+        // Restore upstream runtime links after APT has populated the compiler and linker.
         BootstrapManager.ensureDynamicLinkerSymlinks(root)
         BootstrapManager.fixAbsoluteSymlinks(root)
         BootstrapManager.patchAllDynamicLinkers(root)
@@ -661,7 +664,7 @@ internal object CortexPreviewRuntime {
 
     // Keep the browser and the export action on the same policy. Never follow symlinks
     // or expose hidden application state / Git credentials through this convenience UI.
-    private fun privateStorageName(name: String): Boolean {
+    internal fun privateStorageName(name: String): Boolean {
         val n = name.lowercase(java.util.Locale.ROOT)
         return n.startsWith(".") || n in setOf("credentials","credentials.json","hosts.yml","auth.json","id_rsa","id_ed25519","secrets","secrets.json","config.yaml","config.yml","backups") ||
             n.endsWith(".pem") || n.endsWith(".key") || n.endsWith(".p12") || n.endsWith(".pfx") ||

@@ -209,6 +209,16 @@ internal fun AksaraSettings(
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
+                                    LocalAksaraAppearance.current?.let{appearance->
+                                        AksaraCompactSelector(uiLabel("Sound Effect","Kesan Bunyi"),listOf("On","Off"),if(appearance.state.soundEffects)"On" else "Off"){choice->
+                                            appearance.soundEffects(choice=="On")
+                                            AksaraFeedback.play(context,AksaraSound.TOGGLE)
+                                        }
+                                        AksaraCompactSelector(uiLabel("Haptic Feedback","Maklum Balas Haptik"),listOf("On","Off"),if(appearance.state.hapticFeedback)"On" else "Off"){choice->
+                                            appearance.hapticFeedback(choice=="On")
+                                            AksaraFeedback.play(context,AksaraSound.TOGGLE)
+                                        }
+                                    }
                                     }
                                     AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak")){expanded="Voice Diagnostics"}
                                 }

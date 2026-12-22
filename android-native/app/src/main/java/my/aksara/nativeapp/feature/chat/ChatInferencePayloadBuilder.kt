@@ -39,10 +39,8 @@ internal class ChatInferencePayloadBuilder(
         // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
         // Do not add it to persisted history, recall, summary or derived indexes.
         val ambientReply=if(!isolatedContext)acceptedAmbient else ""
-        val promptQuestion = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
-                val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(app) }
-                question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
-            } else question
+        // The user's words travel unchanged; product and Linux facts come from the selected Brain sections.
+        val promptQuestion = if(publicOnly) publicQuestion else question
         val payload = WebBrainBridge.chatPayload(
             question = promptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
@@ -121,8 +119,8 @@ internal class ChatInferencePayloadBuilder(
     
         // Location is never attached from message wording. A live weather/prayer request is a structured
         // provider proposal; without a named place the gateway asks for one instead of guessing.
-        // Semantic product-knowledge selection (local E5). Empty means the gateway/personal
-        // transport falls back to lexical retrieval; it never means "no knowledge allowed".
+        // Product-knowledge selection (AksaraBrain.select). Empty means nothing was relevant here;
+        // it is omitted, never sent as an explicit "no knowledge allowed".
         if(knowledgeIds.isNotEmpty())payload.put("knowledgeIds",JSONArray(knowledgeIds))
         return payload
     }

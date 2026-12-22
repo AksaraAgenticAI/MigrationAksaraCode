@@ -5,10 +5,20 @@
 - `node scripts/sync-aksara-brain.cjs` writes the byte-identical generated copies used at runtime:
   `gateway/netlify/functions/lib/aksara-brain.generated.json` and `android-native/app/src/main/assets/aksara-brain.json`.
   `--check` fails CI when either is stale or when changelog or test-history text is present.
-- Prompt shape: `core` is always sent. Product knowledge is sent only for the section ids selected for the request.
-  Android selects ids with the local E5 model and sends `knowledgeIds`; the gateway validates them (unknown ids are ignored,
-  at most 6, 6,000 characters). With no ids supplied the gateway falls back to a lexical (BM25) ranker. An empty list is honoured.
-- Keyword admission is never the primary mechanism and never gates a capability.
+- Prompt shape: `core` is always sent and includes a compact map of the whole product, so a question with no selected
+  section still describes all of Aksara rather than one module. Detailed sections are sent only when selected for the request
+  (at most 4 by default, 6 accepted, 6,000 characters).
+- Selection (`AksaraBrain.select`) fuses the local E5 ranking with a lexical BM25 ranking. Either is sufficient, so a cold E5
+  engine never removes knowledge. The gateway runs the same BM25 ranking when Android supplies no usable ids. An explicit empty
+  list is honoured; a list containing only unknown ids counts as no selection.
+- When the `overview` section ranks first the question is about the whole product: the overview is followed by at most one
+  section per `domain`.
+- Every section has `domain`, `title`, a bilingual `gist` used only for retrieval, and `text`, the only part sent to a model.
+- Routes: Adaptive (gateway), BYOK (`PersonalInferenceSession`), ChatGPT plan (`ChatGptPlanRouting.input`), on-device
+  (`LocalChatRoute`, one section when the window allows) and voice (core plus the `aksara_product_knowledge` function).
+- `contracts/aksara-brain-retrieval.json` holds bilingual questions with hand-written expectations and generated rankings.
+  Node and JVM tests run the same file, so Android and gateway ranking cannot drift.
+- Ranking orders reference text. It never gates a capability, and there is no second product corpus.
 
 ## Installation identity (operator-funded gateway)
 - `POST /.netlify/functions/aksara-installation` returns a signed, anonymous token. Android attaches it as `X-Aksara-Installation`.

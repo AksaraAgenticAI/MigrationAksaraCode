@@ -44,7 +44,11 @@ test('official structured streams and literal prompt transport',()=>{
 test('execution requires confirmation; native credentials are not regular model fields',()=>{
  assert.match(controller,/pending=CortexNativeRequest/);
  assert.match(controller,/val req=old.pending\?:return/);
- assert.match(panel,/Approve Agent Execution/);
+ assert.match(panel,/uiLabel\("Approve Execution","Luluskan Pelaksanaan"\)/);
+ // A request explains itself only: warnings of an earlier task are never part of its approval.
+ const approval=panel.slice(panel.indexOf('s.pending?.let{request->'),panel.indexOf('if(s.operation=="install"&&(busy'));
+ assert.doesNotMatch(approval,/s\.diagnostic|s\.status/);assert.match(approval,/request\.issue/);
+ assert.match(approval,/Show full prompt/);assert.doesNotMatch(approval,/request\.prompt\.take/);
  assert.match(panel,/vm.confirmNative\(slot\)/);
  assert.match(panel,/Configure Provider/);
  assert.match(panel,/vm.showRaw\(slot,"provider"\)/);
@@ -85,7 +89,7 @@ test('both native agents default to execution and use Malaysian Malay guidance w
  assert.match(engine,/Bahasa Melayu Malaysia/);
  assert.match(engine,/if\(test\) "Reply only with AKSARA_OK/);
  assert.match(controller,/session=if\(req.operation=="run"&&event.session.isNotEmpty\(\)\)/);
- assert.match(panel,/FluidityMarkdown\(value,size=13f/);
+ assert.match(panel,/FluidityMarkdown\(value,size=15f,line=23\.85f/);
  const renderer=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/FluidityMarkdown.kt','utf8');
  assert.match(renderer,/Markwon\.builder/);
  assert.match(renderer,/setParsedMarkdown/);
@@ -129,15 +133,17 @@ test('Hermes defaults to managed free routing, explicit personal route cannot fa
 
 test('ecosystem live status and artifact discovery use actual runtime events and filesystem observations',()=>{
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
- assert.match(controller,/val operation=when\(event.type\)/);
- assert.match(panel,/s.liveOperation.ifBlank/);
+ assert.match(controller,/"tool"->event\.record\?\.kind/);
+ assert.match(panel,/s\.liveActivity\.english/);
+ // The Dynamic Island owns the timer and Stop; the panel repeats neither.
+ assert.doesNotMatch(panel,/elapsedRealtime\(\)|uiLabel\("Stop","Henti"\)/);
  assert.doesNotMatch(panel,/CortexAgentOrbit\(slot,busy,health,[^\n]+Modifier.size\(32.dp\)\)/);
- assert.match(panel,/s.liveDetail/);
+ assert.match(panel,/CortexEvidenceCard\(record\)/);assert.doesNotMatch(panel,/0xFF101010/);
  assert.match(art,/CortexPreviewRuntime.listStorage/);
  assert.match(art,/LinkOption.NOFOLLOW_LINKS/);
  assert.match(art,/TerminalSession\(/);
  assert.match(art,/Run in Terminal/);
- assert.match(controller,/CortexArtifacts.changes\(before,after\)/);
+ assert.match(controller,/CortexArtifacts.changes\(before,after,runStartedMs\)/);
  assert.match(screen,/Open \/ Preview/);
 });
 test('Hermes uses upstream real app IDs without suppressing ownership verification',()=>{
@@ -152,7 +158,7 @@ test('Hermes uses upstream real app IDs without suppressing ownership verificati
 
 
 test('operation bar stays outside scroll and shared artifact reader is used by both surfaces',()=>{
- assert.ok(panel.indexOf('s.liveOperation.ifBlank')<panel.indexOf('verticalScroll(scroll)'));
+ assert.ok(panel.indexOf('s.liveActivity.english')<panel.indexOf('verticalScroll(scroll)'));
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
  const common='android-native/app/src/main/java/my/aksara/nativeapp/';
  const card=fs.readFileSync(common+'feature/chat/AutonomousVideoCard.kt','utf8');
@@ -166,7 +172,8 @@ test('Hermes execution policy remains an explicit owner choice with official pro
  assert.match(shell,/consent "Apply this policy to the current Hermes profile\?"/);
  assert.match(shell,/hermes config set approvals.single_query_mode "\$policy"/);
  assert.match(panel,/Hermes Execution Policy/);
- assert.match(controller,/CortexTaskEvidence.missing/);
+ assert.match(controller,/CortexTaskOutcome\.deliverable\(req\.prompt/);
+ assert.match(fs.readFileSync(root+'CortexTaskActivity.kt','utf8'),/CortexTaskEvidence\.missing\(prompt,changed\)/);
 });
 test('Main Session uses the canonical agent root path without globally changing shell identity',()=>{
  assert.match(screen,/CortexPreviewRuntime.agentArgv\(app, "--rcfile", "\/usr\/local\/bin\/aksara-signature-terminal", "-i"\), shellEnv.map/);
@@ -235,11 +242,11 @@ test('Code and Chat share owned process tracking without crossing cancellation s
 
 test('Cortex installation and consent labels follow the active locale without changing evidence',()=>{
  assert.match(panel,/uiLabel\("Environment Preflight","Semakan Awal Persekitaran"\)/);
- assert.match(panel,/uiLabel\("The agent uses the original provider and permission policy\./);
+ assert.match(panel,/uiLabel\("The agent can run commands and change files in Ubuntu, and sends this task to your selected provider, which may charge for it\./);
  assert.match(panel,/onLongClickLabel=uiLabel\("Message actions","Tindakan mesej"\)/);
  assert.match(panel,/Text\(uiStatusLabel\(status\)/);
- assert.match(panel,/workspace is not an additional sandbox/);
- assert.match(panel,/No auto-approval or bypass is added/);
+ assert.match(panel,/The folder it starts in is not a sandbox/);
+ assert.match(panel,/Its own permission prompts still apply/);
 });
 
 test('Code approval viewer consumes only accepted shared evidence and keeps rejected request records private',()=>{

@@ -537,7 +537,7 @@ const val WelcomeText = "Good to see you, curious mind."
             attachmentError = vm.state.value.error ?: "Mesej belum dihantar. Cuba lagi selepas sambungan sedia."
         }
         accepted
-    }, onJourney=vm::journey, onQuote=vm::selectQuote, onStop = vm::stop, onRefresh = { vm.refreshProviders(probe=true) }, onMode = vm::setMode,
+    }, onQuote=vm::selectQuote, onStop = vm::stop, onRefresh = { vm.refreshProviders(probe=true) }, onMode = vm::setMode,
         onExportSessions = {
             exportSelectedSessionId = null
             exportPicker.launch("aksara-sesi.json")
@@ -737,7 +737,7 @@ const val WelcomeText = "Good to see you, curious mind."
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
-    onJourney: (String)->Unit = { onSend(it); Unit }, onQuote:(String)->Boolean={false}, onMode: (String)->Unit = {}, onRestore: ()->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
+    onQuote:(String)->Boolean={false}, onMode: (String)->Unit = {}, onRestore: ()->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
     onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
@@ -1210,7 +1210,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(itemGap,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
                                     shortcuts.forEach { (title,question,artwork) ->
                                         Box(Modifier.height(37.dp)
-                                            .aksaraBouncyClick { when(title){"Words of Wisdom"->open("quote-library");"Puisi Gaya Bebas"->open("library-shortcut");"Beyond the Code"->open("beyond-the-code");else->onJourney(question)} }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
+                                            .aksaraBouncyClick { when(title){"Words of Wisdom"->open("quote-library");"Puisi Gaya Bebas"->open("library-shortcut");"Beyond the Code"->open("beyond-the-code");else->Unit} }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
                                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
                                                 AksaraIcon(artwork,Modifier.size(12.dp),AksaraUnifiedGlass.primary)
                                                 AksaraText(title,size=11.5f*fit,line=16.1f*fit,weight=500,color=AksaraColors.text,maxLines=1,softWrap=false)
@@ -1219,13 +1219,13 @@ const val WelcomeText = "Good to see you, curious mind."
                                     }
                                 }
                             }
-                            val nextJourney=if(state.messages.lastOrNull()?.model=="local-philosophy-quote") "Words of Wisdom" else state.nextJourney?.takeUnless{it=="Apa Itu Hybrid AI?"}
-                            if(state.messages.isNotEmpty() && (nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
+                            val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
+                            if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalAlignment=Alignment.CenterVertically
                             ) {
-                                if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Words of Wisdom")open("quote-library") else onJourney(nextJourney)},
+                                if(quoteContinuation) AksaraButton("Words of Wisdom",{open("quote-library")},
                                     Modifier.weight(1f),icon="arrow-right",size=11f,height=37.dp,radius=999.dp,iconSize=12.dp)
                                 else Spacer(Modifier.weight(1f))
                                 if(!autoFollow && list.canScrollForward) AksaraButton(
@@ -1354,7 +1354,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
                     BoxWithConstraints(Modifier.fillMaxSize().imePadding()){
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=(maxHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){
-                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
+                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing)
                     }
                     }
                 }

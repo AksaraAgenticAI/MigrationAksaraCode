@@ -10,10 +10,12 @@ import java.nio.file.LinkOption
  * aliases it defines, and Android checks the first word against Bash's own grammar and the guest PATH. A line the
  * shell could not start (no such command) while the shell is idle is an engineering task for the native agents.
  * Anything typed while a program runs in the terminal (editor, REPL, prompt) always goes to that program.
+ * Several lines are read the same way, by their shell structure ([CortexShellText]): a script whose every command
+ * can start runs in the shell, text whose first command cannot start is a task, and a mix of both is asked about.
  * No wording, language or keyword list is involved.
  */
 internal object CortexComposerRoute {
-    enum class Target { SHELL, TASK }
+    enum class Target { SHELL, TASK, ASK }
     const val STATE="tmp/aksara-shell-state"
     private const val MAX_STATE=64*1024L
     /** Bash reserved words and builtins (bash 5 grammar), which never live on PATH. */
@@ -89,14 +91,33 @@ internal object CortexComposerRoute {
     fun route(line:String,state:ShellState?,taskAvailable:Boolean,onPath:(String)->Boolean):Target {
         if(!taskAvailable||state==null||!state.idle)return Target.SHELL
         val trimmed=line.trim()
-        // Multi-line input, an empty Enter and anything starting with shell syntax stay shell input.
-        if(trimmed.isEmpty()||'\n' in trimmed)return Target.SHELL
+        // An empty Enter and anything starting with shell syntax stay shell input.
+        if(trimmed.isEmpty())return Target.SHELL
+        if('\n' in trimmed)return routeLines(trimmed,state,onPath)
         val word=firstWord(trimmed)
         if(word.isEmpty()||word in shellWords||word in state.names||'/' in word||'$' in word||'`' in word||
             word.startsWith("~")||word.startsWith("-")||assignment.matches(word))return Target.SHELL
         // A program name followed by text Bash cannot read as one complete line (an unterminated quote such as the
         // apostrophe in prose) would leave the shell waiting for continuation input: it is not a shell command.
         return if(onPath(word)&&complete(trimmed))Target.SHELL else Target.TASK
+    }
+
+    private fun routeLines(text:String,state:ShellState,onPath:(String)->Boolean):Target {
+        val shell=CortexShellText.read(text)
+        fun starts(raw:String):Boolean{
+            val word=raw.replace(Regex("[\\\\'\"]"),"")
+            return word in shell.functions||word in shellWords||word in state.names||word.startsWith("$")||word.startsWith("`")||
+                word.startsWith("~/")||word.startsWith("/")||word.startsWith("./")||word.startsWith("../")||
+                word.isNotEmpty()&&!word.startsWith("-")&&'/' !in word&&onPath(word)||
+                // A relative script path; prose such as "and/or" at worst leads to the question, never to execution.
+                '/' in word&&!word.startsWith("-")
+        }
+        val first=shell.commands.firstOrNull()?:return if(shell.complete)Target.SHELL else Target.ASK
+        return when{
+            !starts(first)->Target.TASK
+            shell.complete&&shell.commands.all(::starts)->Target.SHELL
+            else->Target.ASK
+        }
     }
 
     /** Bash quoting only: false when a single-line input ends inside a single or double quote or after `\`. */

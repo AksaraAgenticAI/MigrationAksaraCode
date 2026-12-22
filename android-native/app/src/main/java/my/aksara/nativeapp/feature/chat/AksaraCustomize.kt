@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -116,14 +117,9 @@ private fun wallpaperDisplayName(id:String):String =
         }
         "colors"->{
             AppearancePreview()
-            ColorEditor(uiLabel("Icon Color","Warna Ikon"),appearance.iconHex.takeIf{appearance.customIconInk}.orEmpty(),onDefault=controller::defaultIconArtwork){controller.colors(it,controller.state.accentHex,customIconInk=true)}
-            if(appearance.theme=="default") AksaraSettingsCluster {
-                Row(Modifier.fillMaxWidth().heightIn(min=43.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    AksaraText(uiLabel("Font Color","Warna Fon"),Modifier.weight(1f),size=12f,weight=600)
-                    AksaraText(uiLabel("White","Putih"),size=10.5f,color=AksaraUnifiedGlass.secondary)
-                    Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White))
-                }
-            } else ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
+            // A theme-default ink saved by an earlier build renders the same foreground as the white swatch.
+            ColorEditor(uiLabel("Icon Color","Warna Ikon"),if(appearance.customIconInk)appearance.iconHex else "F4F7FB"){controller.colors(it,controller.state.accentHex,customIconInk=true)}
+            ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
         }
         "wallpaper"->{
             AppearancePreview()
@@ -157,14 +153,6 @@ private fun wallpaperDisplayName(id:String):String =
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");"video"->uiLabel("Imported Video","Video Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
-                AksaraSettingsToggleRow(uiLabel("Sound Effect","Kesan Bunyi"),"volume",appearance.soundEffects){on->
-                    controller.soundEffects(on)
-                    if(on)AksaraFeedback.play(context,AksaraSound.TOGGLE)
-                }
-                AksaraSettingsToggleRow(uiLabel("Haptic Feedback","Maklum Balas Haptik"),"haptic",appearance.hapticFeedback){on->
-                    controller.hapticFeedback(on)
-                    AksaraFeedback.play(context,AksaraSound.TOGGLE)
-                }
             }
             if(resetConfirm) {
                 AksaraText(uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),size=12f)
@@ -173,19 +161,6 @@ private fun wallpaperDisplayName(id:String):String =
                     AksaraButton(uiLabel("Reset","Pulihkan"),{controller.reset();resetConfirm=false},Modifier.weight(1f))
                 }
             } else AksaraButton(uiLabel("Reset to Default","Pulihkan Tetapan Asal"),{resetConfirm=true},Modifier.fillMaxWidth())
-        }
-    }
-}
-/** ON/OFF on the right edge of a settings row, using the shared selector; the value applies immediately. */
-@Composable private fun AksaraSettingsToggleRow(title:String,icon:String,enabled:Boolean,onChange:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        Box(Modifier.size(20.dp),contentAlignment=Alignment.Center){AksaraIcon(icon,Modifier.size(20.dp),AksaraColors.foregroundInk)}
-        AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
-        Box(Modifier.width(108.dp)){
-            AksaraGlobalSelector(listOf("ON","OFF"),if(enabled)"ON" else "OFF"){choice->
-                if((choice=="ON")!=enabled)onChange(choice=="ON")
-            }
         }
     }
 }
@@ -247,19 +222,17 @@ private fun wallpaperDisplayName(id:String):String =
         }
     }
 }
-@Composable private fun ColorEditor(title:String,current:String,onDefault:(()->Unit)?=null,onApply:(String)->Boolean) {
+@Composable private fun ColorEditor(title:String,current:String,onApply:(String)->Boolean) {
     AksaraSettingsCluster {
         AksaraText(title,size=12f,weight=600)
-        if(onDefault!=null) AksaraButton(if(current.isEmpty())uiLabel("Theme default · Selected","Lalai tema · Dipilih") else uiLabel("Theme default","Lalai tema"),onDefault,Modifier.fillMaxWidth(),height=36.dp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             appearancePresets.forEach { preset->
                 val color=appearanceColor(preset)?:Color.White
                 Box(Modifier.size(27.dp).clip(CircleShape).background(color)
                     .border(if(current==preset)2.dp else 1.dp,AksaraThemeState.foreground.copy(alpha=.42f),CircleShape)
-                    .semantics{contentDescription="#"+preset}.aksaraBouncyClick {onApply(preset)})
+                    .semantics{contentDescription="#"+preset;selected=current==preset}.aksaraBouncyClick {onApply(preset)})
             }
         }
-
     }
 }

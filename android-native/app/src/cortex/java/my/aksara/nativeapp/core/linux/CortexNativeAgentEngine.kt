@@ -22,7 +22,9 @@ internal data class CortexProject(val name:String,val revision:String,val label:
 }
 internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null,val approval:((CortexAgentEvent)->Unit)?=null,val mode:String="build",val vaultProfile:CortexProfileInfo?=null)
 internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes",val session:String="")
-internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
+internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null,
+    /** Tool events only: the call as evidence, and the paths its structured input named. */
+    val record:CortexToolRecord?=null,val paths:List<String> = emptyList())
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
 /** A single UI-owned engineering session using the existing controller job and workspace supervisor. */
 internal class CortexInspectorSession(val projectFile:String?=null) {
@@ -170,16 +172,22 @@ internal object CortexNativeAgentEngine {
                 else -> CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
             }
             "text" -> CortexAgentEvent("text",text=clean(j.optString("text")).take(32000),session=sid)
-            "tool_use" -> CortexAgentEvent("tool",clean(j.optString("name")).take(100),session=sid,
-                detail=j.optJSONObject("input")?.optString("command").orEmpty().takeIf{it.isNotBlank()}?.let{"Command: "+redactLog(it)}.orEmpty())
+            "tool_use" -> {
+                val input=j.optJSONObject("input")
+                val command=input?.optString("command").orEmpty()
+                val tool=clean(j.optString("name")).take(100)
+                CortexAgentEvent("tool",tool,"running",sid,record=CortexToolRecord(tool,"running",redactLog(command),kind=CortexActivityKind.of(tool,command)),paths=CortexTaskActivity.paths(input))
+            }
             "tool_result" -> {
                 val raw=j.optString("output")
                 val payload=runCatching{JSONObject(raw)}.getOrNull()
                 val exit=payload?.opt("exit_code") as? Int
                 val blocked=payload?.optString("status")=="blocked"||classifyFailure(raw)=="Hermes Approval Required"
                 val failed=j.optBoolean("is_error")||blocked||exit?.let{it!=0}==true||payload?.optBoolean("success",true)==false
-                val detail=listOfNotNull(exit?.let{"Reported exit: $it"},raw.takeIf{it.isNotBlank()}?.let{redactLog(it.take(2000))+"\n"+if(it.length>2000)"Tail: "+redactLog(it.takeLast(500))else ""}).joinToString("\n")
-                CortexAgentEvent("tool_result",clean(j.optString("name")).take(100),if(blocked)"Approval / Policy Block" else if(failed)"Error" else "Returned",sid,exit,detail)
+                val output=raw.takeIf{it.isNotBlank()}?.let{redactLog(it.take(2000))+if(it.length>2000)"\nTail: "+redactLog(it.takeLast(500))else ""}.orEmpty()
+                val tool=clean(j.optString("name")).take(100)
+                val state=if(blocked)"Approval / Policy Block" else if(failed)"Error" else "Returned"
+                CortexAgentEvent("tool_result",tool,state,sid,exit,record=CortexToolRecord(tool,state,exit=exit,output=output,kind=CortexActivityKind.of(tool)))
             }
             "result" -> CortexAgentEvent("result",if(j.optBoolean("replay_gap"))"Recovered Final Result" else "Final Result",clean(j.optString("text")).take(100000),sid,(j.opt("exit_code") as? Int)?:-1,classifyFailure(j.optString("error")))
             else -> null
@@ -190,12 +198,13 @@ internal object CortexNativeAgentEngine {
             "tool_use" -> {
                 val state=part?.optJSONObject("state")
                 val st=state?.optString("status").orEmpty()
-                val command=state?.optJSONObject("input")?.optString("command").orEmpty()
+                val input=state?.optJSONObject("input")
+                val command=input?.optString("command").orEmpty()
                 val output=state?.optString("output").orEmpty()
                 val meta=state?.optJSONObject("metadata")
                 val exit=when{meta?.has("exitCode")==true->meta.optInt("exitCode",Int.MIN_VALUE);meta?.has("exit")==true->meta.optInt("exit",Int.MIN_VALUE);else->Int.MIN_VALUE}.takeUnless{it==Int.MIN_VALUE}
-                val detail=listOfNotNull(command.takeIf{it.isNotBlank()}?.let{"Command: "+redactLog(it)},exit?.let{"Reported exit: $it"},output.takeIf{it.isNotBlank()}?.let{"Output: "+redactLog(it)}).joinToString("\n")
-                CortexAgentEvent("tool",clean(part?.optString("tool").orEmpty()).take(100),clean(st).take(40),sid,exit,detail)
+                val tool=clean(part?.optString("tool").orEmpty()).take(100)
+                CortexAgentEvent("tool",tool,clean(st).take(40),sid,exit,record=CortexToolRecord(tool,clean(st).take(40),redactLog(command),exit,redactLog(output),CortexActivityKind.of(tool,command)),paths=CortexTaskActivity.paths(input))
             }
             "step_finish" -> CortexAgentEvent("step_finish",clean(part?.optString("reason").orEmpty()).take(80),session=sid)
             "error" -> CortexAgentEvent("error","Engine Error",session=sid,code=1,detail=classifyFailure(j.opt("error")?.toString().orEmpty()+" "+j.optString("message")))

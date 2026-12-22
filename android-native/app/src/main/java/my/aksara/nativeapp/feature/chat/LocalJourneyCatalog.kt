@@ -38,14 +38,8 @@ internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     }
 }
 
-internal fun localJourneyNext(rows:List<LocalJourneyEntry>,index:Int):String? {
-    val current=rows.getOrNull(index)?:return null
-    if(current.group=="legacy")return null
-    return rows.getOrNull(index+1)?.takeIf{it.group==current.group}?.question
-}
-
-internal fun loadIdentityJourneys(context:Context,cortex:Boolean):List<LocalJourneyEntry> {
-    val identity=JSONArray(context.assets.open(if(cortex)"cortex-journey.json" else "journey.json").bufferedReader().use{it.readText()})
+internal fun loadIdentityJourneys(context:Context):List<LocalJourneyEntry> {
+    val identity=JSONArray(context.assets.open("journey.json").bufferedReader().use{it.readText()})
     val entries=mutableListOf<LocalJourneyEntry>()
     for(i in 0 until identity.length()) {
         val row=identity.getJSONObject(i)
@@ -54,9 +48,9 @@ internal fun loadIdentityJourneys(context:Context,cortex:Boolean):List<LocalJour
     return entries
 }
 
-internal fun loadLocalJourneys(context:Context,cortex:Boolean):List<LocalJourneyEntry> {
+internal fun loadLocalJourneys(context:Context):List<LocalJourneyEntry> {
     fun read(name:String)=JSONArray(context.assets.open(name).bufferedReader().use{it.readText()})
-    val entries=loadIdentityJourneys(context,cortex).toMutableList()
+    val entries=loadIdentityJourneys(context).toMutableList()
     loadPhilosophyQuotes(context).forEach{quote->entries+=LocalJourneyEntry(quote.question,quote.answer,"philosophy")}
     val poems=read("karya-index.json")
     var index=0

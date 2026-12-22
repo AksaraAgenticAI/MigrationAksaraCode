@@ -151,7 +151,7 @@ const checks=[
     "Cortex unified Terminal and runtime navigation",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
-      "if(taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm",
+      "if(taskInFront&&taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm",
       "else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput(\"\")}",
       "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
@@ -160,7 +160,7 @@ const checks=[
     "OpenCode and Hermes factual progress",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt",
     [
-      "aksaraMotionChange(s.liveOperation)",
+      "aksaraMotionChange(live)",
       "aksaraMotionEntrance(s.status)",
       "aksaraMotionProgress(progress?:0f)",
       "360f*easedProgress",

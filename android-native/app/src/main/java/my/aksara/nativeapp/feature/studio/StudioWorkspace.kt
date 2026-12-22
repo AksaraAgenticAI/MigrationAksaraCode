@@ -81,7 +81,7 @@ internal fun StudioInput(value: String, onValueChange: (String) -> Unit, hint: S
         border=Color.Transparent,role=LiquidGlassRole.Row) {
         BasicTextField(value, onValueChange,
             modifier=Modifier.fillMaxSize().padding(12.dp).semantics { contentDescription=hint },
-            textStyle=AksaraTypography.style(13f, 19f),
+            textStyle=AksaraTypography.style(13f, 19f,color=uiTextColor(AksaraUnifiedGlass.primary)),
             cursorBrush=SolidColor(AksaraColors.foregroundInk),
             decorationBox={ inner ->
                 Box {

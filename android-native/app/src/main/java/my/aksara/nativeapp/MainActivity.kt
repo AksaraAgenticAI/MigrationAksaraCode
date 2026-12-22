@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
         if(openSettings) {
             runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,android.net.Uri.parse("package:"+packageName))) }
                 .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
-                .onFailure { android.widget.Toast.makeText(this,"Buka All files access melalui Tetapan Android.",android.widget.Toast.LENGTH_LONG).show() }
+                .onFailure { android.widget.Toast.makeText(this,backgroundUiLabel(this,"Allow file access for Aksara in Android Settings.","Benarkan akses fail untuk Aksara dalam Tetapan Android."),android.widget.Toast.LENGTH_LONG).show() }
         } else schedulePermissionStep()
     }
     private fun initializeStorage() {
@@ -285,12 +285,11 @@ class MainActivity : ComponentActivity() {
                         if(showStorage) AksaraNativeGlassDialog(onDismissRequest={closeStoragePrompt(false)}){
                             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                                 Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                                    AksaraText("Storage · Aksara Linux",size=18f,weight=700,color=AksaraUnifiedGlass.primary)
-                                    AksaraText("Sambungkan fail Android kepada Cortex secara automatik.",size=13f,line=19f)
-                                    AksaraText("Download, Pictures, Documents dan storan bersama tersedia selepas kau benarkan All files access dalam Tetapan Android. Main Chat dan file picker tetap berfungsi tanpa akses ini.",size=12f,line=18f)
+                                    AksaraText(uiLabel("Storage Access","Akses Storan"),size=18f,weight=700,color=AksaraUnifiedGlass.primary)
+                                    AksaraText(uiLabel("Allow Aksara to access your files.","Benarkan Aksara mengakses fail kau."),size=13f,line=19f)
                                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        AksaraButton("Kemudian",{closeStoragePrompt(false)},Modifier.weight(1f),height=42.dp)
-                                        AksaraButton("Benarkan",{closeStoragePrompt(true)},Modifier.weight(1f),height=42.dp)
+                                        AksaraButton(uiLabel("Cancel","Batal"),{closeStoragePrompt(false)},Modifier.weight(1f),height=42.dp)
+                                        AksaraButton(uiLabel("Allow","Benarkan"),{closeStoragePrompt(true)},Modifier.weight(1f),height=42.dp)
                                     }
                                 }
                             }

@@ -29,13 +29,18 @@ class PhaseOneFoundationContractTest {
         assertEquals(warning,resolveAppearanceTextColor(warning,"000000"))
         AksaraThemeState.set("default")
     }
-    @Test fun liquidGlassOrdinaryTextAlwaysRendersPureWhite() {
+    @Test fun liquidGlassOrdinaryTextIsPureWhiteByDefaultAndFollowsTheChosenFontSwatch() {
         AksaraThemeState.set("default")
         val roles=listOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraUnifiedGlass.highlightInk,
             my.aksara.nativeapp.core.design.AksaraColors.text,my.aksara.nativeapp.core.design.AksaraColors.muted,my.aksara.nativeapp.core.design.AksaraColors.foregroundInk)
-        for(role in roles) for(swatch in listOf(null,"F4F7FB","000000","79B9EF","EA8895")) {
+        for(role in roles) for(swatch in listOf(null,"F4F7FB")) {
             assertEquals(Color.White,resolveAppearanceTextColor(role,swatch))
             assertEquals(Color.White,my.aksara.nativeapp.core.design.liquidGlassOrdinaryTextInk(role))
+        }
+        for(role in roles) {
+            for(swatch in listOf("79B9EF","EA8895","EE9B58"))assertEquals(appearanceColor(swatch),resolveAppearanceTextColor(role,swatch))
+            // Black is lifted only as far as the dark glass base needs to stay readable.
+            assertTrue(my.aksara.nativeapp.core.design.AksaraVisualPolicy.contrastRatio(resolveAppearanceTextColor(role,"000000"),AksaraThemeState.background)>=4.5f)
         }
         val semantic=my.aksara.nativeapp.core.design.AksaraSemanticColour
         for(ink in listOf(semantic.success,semantic.error,semantic.warning,semantic.information,semantic.disabled,AksaraUnifiedGlass.ready)) {

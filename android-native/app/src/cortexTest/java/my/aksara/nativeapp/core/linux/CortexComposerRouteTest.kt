@@ -24,8 +24,41 @@ class CortexComposerRouteTest {
         assertEquals(CortexComposerRoute.Target.SHELL,route("print('hi')",busy))
         assertEquals(CortexComposerRoute.Target.SHELL,route("fix the bug",null))
         assertEquals(CortexComposerRoute.Target.SHELL,route("fix the bug",task=false))
-        assertEquals(CortexComposerRoute.Target.SHELL,route("fix\nthe bug"))
         assertNull(CortexComposerRoute.parseState("garbage"))
+    }
+    @Test fun severalLinesOfInstructionsAreATaskNotShellInput() {
+        for(text in listOf(
+            "Build a local analytics app.\nUse Python and SQLite.\nAdd tests.",
+            "Bina aplikasi analitik tempatan.\n\n1. Guna Python\n2. Tambah ujian; pastikan lulus",
+            "# Task\n\nRefactor the parser\n- keep the API\n- don't break callers",
+            "if the user clicks save\nshow a toast"))
+            assertEquals(text,CortexComposerRoute.Target.TASK,route(text))
+    }
+    @Test fun multilineScriptsHeredocsAndPipelinesStayInTheShell() {
+        for(text in listOf(
+            "cd src\nmake -j4\ngit status",
+            "python3 - <<'EOF'\nimport os\nprint(\"it's fine\")\nEOF",
+            "python3 - <<EOF && ls\nBuild a thing (really)\nEOF\ngit diff",
+            "#!/bin/bash\nset -e\nfor f in *.py; do\n  python3 \"\$f\" || exit 1\ndone",
+            "build() {\n  make all\n}\nbuild",
+            "A=1 \\\nmake all |\n  python3 -c 'print(1)'",
+            "files=(a b\n c)\nif [[ -f x && -d y ]]; then\n ls\nelse\n ./run.sh 2>&1 &>/dev/null\nfi",
+            "case \$x in\n a) unknown-tool;;\n *) ls;;\nesac\nls",
+            "for ((i=0;i<3;i++)); do ls; done\n(cd x && make)"))
+            assertEquals(text,CortexComposerRoute.Target.SHELL,route(text))
+    }
+    @Test fun textThatCouldBeEitherIsAskedAboutAndNeverRuns() {
+        for(text in listOf(
+            "make the report page\nIt should work offline",
+            "ls\nnot-installed-tool --x",
+            "python3 - <<EOF\nprint(1)",
+            "git status\necho \"unterminated"))
+            assertEquals(text,CortexComposerRoute.Target.ASK,route(text))
+    }
+    @Test fun multilineInputStillGoesToARunningProgram() {
+        val busy=CortexComposerRoute.parseState("busy")
+        assertEquals(CortexComposerRoute.Target.SHELL,route("Build a thing\nwith tests",busy))
+        assertEquals(CortexComposerRoute.Target.SHELL,route("Build a thing\nwith tests",null))
     }
     @Test fun shellStateCarriesWorkingDirectoryAndLocalProjectsMatchIt() {
         assertEquals("/home/cortex/app",idle?.cwd)

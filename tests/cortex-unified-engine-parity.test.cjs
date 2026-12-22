@@ -23,7 +23,11 @@ test("Terminal is the unified workspace: no selector, no Hub entries, tasks and 
   const hub=screen.slice(screen.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),screen.indexOf('"SSH" -> if(vm.status!="Ready")'));
   assert.doesNotMatch(hub,/Tasks|Terminal|Execution Environment|OpenCode|Hermes|CortexSlot\.entries/);
   assert.match(screen,/val taskSlot=if\(project==null&&mainSelected\)vm\.lastTaskSlot else null/);
-  assert.match(screen,/if\(taskSlot!=null\)CortexNativeAgentPanel\(taskSlot,vm/);
+  assert.match(screen,/if\(taskInFront&&taskSlot!=null\)CortexNativeAgentPanel\(taskSlot,vm/);
+  // An inactive terminal takes no space and shows no extra keys; its session is untouched and returns on request.
+  assert.match(screen,/extraKeys && !nativeSelected && !taskInFront/);
+  assert.match(screen,/onTerminal=vm::showTerminalView/);assert.match(screen,/CortexTaskReturn\(/);
+  assert.doesNotMatch(screen,/taskWeight/);
   assert.doesNotMatch(screen,/onTask=|private fun CortexEnvironmentButton\(|"Execution Environment"/);
   assert.match(screen,/CortexComposerRoute\.route\(line,state,true\)/);
   assert.doesNotMatch(screen,/internal fun selectSlotFromHeader|DropdownMenu/);

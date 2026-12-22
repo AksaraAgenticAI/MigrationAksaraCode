@@ -47,7 +47,7 @@ internal data class AksaraAppearance(
     val hapticFeedback:Boolean=true,
 )
 /** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
- * and preserve an explicit theme-default ink choice made after this migration. */
+ * and keep a theme-default ink saved by an earlier build until the user picks a swatch or resets. */
 internal fun restoreIconAppearance(hex:String,customInk:Boolean,whiteDefaultMigrated:Boolean):Pair<String,Boolean> =
     if(!whiteDefaultMigrated && !customInk) "F4F7FB" to true else hex to customInk
 
@@ -210,7 +210,6 @@ internal class AksaraAppearanceController(context:Context) {
         apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),customIconInk=customIconInk))
         return true
     }
-    fun defaultIconArtwork(){apply(state.copy(iconHex="F4F7FB",customIconInk=false))}
     fun wallpaper(value:String) {
         if(wallpaperSupported(value,photo,video))apply(state.copy(wallpaper=value))
     }
@@ -488,17 +487,17 @@ internal fun readableAppearanceInk(selected:Color,surface:Color,minimum:Float=4.
     return uiIconAccent()
 }
 
-/** Source role colors stay distinct for typography and icon routing; only ordinary rendered text is white. */
+/** Source role colors stay distinct for typography and icon routing; ordinary rendered text is white until a font swatch is chosen. */
 internal fun liquidGlassOrdinaryTextInk(ink:Color):Color =
     if(AksaraThemeState.isDefault && ordinaryAppearanceInk(ink)) Color.White else ink
 
 /** Resolve only ordinary text roles. Keep semantic and intentionally colored ink intact. */
 internal fun resolveAppearanceTextColor(default:Color,hex:String?,surface:Color=AksaraThemeState.background):Color {
     if(!ordinaryAppearanceInk(default))return default
-    // Liquid Glass has one font ink, independent of saved Light/Dark font swatches.
-    if(AksaraThemeState.isDefault)return liquidGlassOrdinaryTextInk(default)
     val selected=if(hex.isNullOrBlank()||hex=="F4F7FB")null else appearanceColor(hex)
     if(selected!=null)return readableAppearanceInk(selected,surface)
+    // Liquid Glass renders one ordinary font ink for every role: pure white by default.
+    if(AksaraThemeState.isDefault)return liquidGlassOrdinaryTextInk(default)
     if(AksaraThemeState.isLight)return default
     return when(default) {
         AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk -> AksaraThemeState.foreground

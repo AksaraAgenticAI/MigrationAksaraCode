@@ -139,7 +139,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           base = Path("android-native/app/src/main")
-          targets = [base / "assets/journey.json", base / "assets/aksara_local_knowledge_v2.json", base / "assets/linux/first-setup.sh", base / "assets/linux/terminal-theme.sh", base / "java/my/aksara/nativeapp/core/linux/AksaraLinuxScreen.kt", base / "java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"]
+          targets = [base / "assets/journey.json", base / "assets/linux/first-setup.sh", base / "assets/linux/terminal-theme.sh", base / "java/my/aksara/nativeapp/core/linux/AksaraLinuxScreen.kt", base / "java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"]
           for path in targets:
               text = path.read_text().lower()
               assert "alpine" not in text, str(path) + ": stale active distro reference"

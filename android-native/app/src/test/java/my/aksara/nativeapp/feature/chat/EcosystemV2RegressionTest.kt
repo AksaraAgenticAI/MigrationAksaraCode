@@ -36,12 +36,6 @@ class EcosystemV2RegressionTest {
         assertTrue(selected.sumOf{it.text.length}<=28000)
     }
 
-    @Test fun bilingualCuratedConceptsAreGrounded(){
-        val corpus="""{"schema_version":1,"entries":[{"id":"explorer","title":"pengurus fail","aliases":["file manager"],"facts":["Fakta terbatas."]}]}"""
-        assertEquals("explorer",LocalKnowledgeEngine.retrieve("pengurus file",corpus)?.id)
-        assertNull(LocalKnowledgeEngine.retrieve("ramalan saham",corpus))
-    }
-
     @Test fun researchReportNeverCallsDomainsIndependentVerification(){
         val result=ChatEvent.Done("dapatan","gemini",listOf("A" to "https://a.example/1","B" to "https://b.example/2"),evidenceLevel="search_excerpt")
         val findings=listOf(DeepResearchEngine.Finding(DeepResearchEngine.angles.first(),result))

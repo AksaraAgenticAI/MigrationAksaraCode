@@ -31,11 +31,11 @@ test("optical shader preserves one material across IME states",()=>{
 test("shared Markdown and code controls remain selectable",()=>{
   const m=read(main+"core/design/FluidityMarkdown.kt");
   for(const token of ["Dispatchers.Default","conflate()","setParsedMarkdown","horizontalScroll","CortexClipboardHistory.copy","SelectionContainer","FluidityTypography.mono"])assert.ok(m.includes(token));
-  assert.match(read(cortex+"CortexNativeAgentPanel.kt"),/FluidityMarkdown\(value,size=13f/);
+  assert.match(read(cortex+"CortexNativeAgentPanel.kt"),/FluidityMarkdown\(value,size=15f/);
 });
 test("agent header minimal and logs in settings, evidence remains independent",()=>{
   const a=read(cortex+"CortexNativeAgentPanel.kt");
-  assert.match(a,/Text\(cortexEngineName\(slot\)/);assert.match(a,/Text\(route,/);assert.match(a,/Adaptive Router/);
+  assert.match(a,/Text\(cortexEngineName\(slot\)/);assert.match(a,/AgentLine\(uiLabel\("Route","Laluan"\)/);assert.match(a,/Adaptive Router/);
   assert.doesNotMatch(a,/Agentic Coding Agent|Autonomous Intelligence Agent/);
   assert.ok(a.indexOf("if(!showSettings)return@content")<a.indexOf('"Hide Logs"'));
   assert.ok(a.indexOf("s.toolEvidence.forEach")<a.indexOf("if(!showSettings)return@content"));
@@ -172,7 +172,7 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
 
 test("welcome footer spacing preserves typography and Message preview uses owner-approved type",()=>{
  const s=read(main+"feature/chat/AksaraScreen.kt"),h=read(main+"feature/chat/AksaraSearchHub.kt");
- const footer=s.slice(s.indexOf('testTagCompat("thinking-suggestion-row")'),s.indexOf("val nextJourney="));
+ const footer=s.slice(s.indexOf('testTagCompat("thinking-suggestion-row")'),s.indexOf("val quoteContinuation="));
  assert.match(footer,/val fit=\(available\/total.coerceAtLeast\(1\)\).coerceIn\(\.35f,1f\)/);
  assert.match(footer,/\.coerceIn\(0.dp,16.dp\)/);
  assert.match(footer,/Arrangement.spacedBy\(itemGap,Alignment.CenterHorizontally\)/);

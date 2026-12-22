@@ -62,7 +62,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     return parts.ifEmpty{listOf(MarkdownSegment(source))}
 }
 
-@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,terminalOutput:Boolean=false,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var previewHtml by remember { mutableStateOf<String?>(null) }
@@ -78,7 +78,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                 // Tables render as a measured grid; the surrounding prose keeps the Markwon renderer.
                 val blocks=remember(part.text){MarkdownTable.split(part.text)}
                 blocks.forEach{block->when(block){
-                    is MarkdownTable.Block.Text->FluidityMarkdownText(block.text,size,line,resolvedColor,terminalOutput,alignEnd,onMessageLongPress)
+                    is MarkdownTable.Block.Text->FluidityMarkdownText(block.text,size,line,resolvedColor,alignEnd,onMessageLongPress)
                     is MarkdownTable.Block.Grid->MarkdownTableGrid(block.table,size,resolvedColor)
                 }}
             }
@@ -93,7 +93,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         AksaraText(part.language,size=10f,color=codeLabel,weight=500)
                         Spacer(Modifier.weight(1f))
-                        if(!terminalOutput && part.language.lowercase() in setOf("html","htm") && part.text.isNotBlank()) {
+                        if(part.language.lowercase() in setOf("html","htm") && part.text.isNotBlank()) {
                             AksaraText(uiLabel("Preview","Pratonton"),Modifier.clickable{previewHtml=part.text}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                             Spacer(Modifier.width(8.dp))
                         }
@@ -121,22 +121,14 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
 }
 
-private val TERMINAL_HEADINGS=floatArrayOf(1.22f,1.14f,1.07f,1f,1f,1f)
-
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
-@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
+@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current
     val fluidity=LocalFluidityEnabled.current
-    val renderer=remember(context,size,terminalOutput){
+    val renderer=remember(context,size){
         val builder=Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context))
-        // Agent output: headings stay close to body size so a reply does not turn into a poster.
-        if(terminalOutput)builder.usePlugin(object:io.noties.markwon.AbstractMarkwonPlugin(){
-            override fun configureTheme(theme:io.noties.markwon.core.MarkwonTheme.Builder){
-                theme.headingTextSizeMultipliers(TERMINAL_HEADINGS).headingBreakHeight(0)
-            }
-        })
-        if(!terminalOutput)builder.usePlugin(MarkwonInlineParserPlugin.create())
+        builder.usePlugin(MarkwonInlineParserPlugin.create())
             .usePlugin(JLatexMathPlugin.create(size*context.resources.displayMetrics.scaledDensity){latex->latex.inlinesEnabled(true)})
         builder.build()
     }
@@ -144,13 +136,13 @@ private val TERMINAL_HEADINGS=floatArrayOf(1.22f,1.14f,1.07f,1f,1f,1f)
     var parsed by remember(renderer){mutableStateOf<Spanned?>(null)}
     LaunchedEffect(renderer){
         snapshotFlow{latest.value}.conflate().collect { source ->
-            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(normalizeSafeInlineMarkdown(if(terminalOutput)source else normalizeChatMath(source)))}.getOrNull()}
+            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(normalizeSafeInlineMarkdown(normalizeChatMath(source)))}.getOrNull()}
         }
     }
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
-        typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
-        if(!terminalOutput)fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
+        typeface=ctx.resources.getFont(if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
+        fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
         paint.isSubpixelText=true
         includeFontPadding=false
         setPadding(0,0,0,0)
@@ -159,10 +151,10 @@ private val TERMINAL_HEADINGS=floatArrayOf(1.22f,1.14f,1.07f,1f,1f,1f)
     }},update={view->
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
-        if(!terminalOutput)view.letterSpacing=AksaraVisualPolicy.trackingSp(size)/size
+        view.letterSpacing=AksaraVisualPolicy.trackingSp(size)/size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
         if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())
-        val shadow=AksaraTypography.adaptiveShadow(color,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault&&!terminalOutput)
+        val shadow=AksaraTypography.adaptiveShadow(color,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
         if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
         val height=(line*view.resources.displayMetrics.scaledDensity).toInt()
         if(view.lineHeight!=height)view.setLineHeight(height)
