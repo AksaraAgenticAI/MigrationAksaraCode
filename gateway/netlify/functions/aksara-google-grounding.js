@@ -5,8 +5,20 @@ const {safeResearchQuery}=require("./aksara-public-query");
  * free-tier Google Search allowance; do not silently route this tool to 3.x.
  * No history, notes, attachments or account data leave through this path. */
 const {requestControl}=require("./lib/aksara-transport");
-const {sourceList,modelText}=require("./antara-intelligence");
 const MODEL="gemini-2.5-flash-lite";
+function sourceList(candidate){
+  const chunks=candidate&&candidate.groundingMetadata&&candidate.groundingMetadata.groundingChunks;
+  if(!Array.isArray(chunks))return [];
+  const seen=new Set();
+  return chunks.map(x=>x&&x.web||{}).filter(w=>{
+    if(typeof w.uri!=="string"||!/^https?:\/\//i.test(w.uri)||w.uri.length>1800||seen.has(w.uri))return false;
+    seen.add(w.uri);return true;
+  }).slice(0,8).map(w=>({title:(typeof w.title==="string"&&w.title.trim().slice(0,140))||"Sumber",url:w.uri}));
+}
+function modelText(candidate){
+  const parts=candidate&&candidate.content&&candidate.content.parts||[];
+  return parts.filter(p=>p&&typeof p.text==="string"&&!p.thought).map(p=>p.text).join("\n").trim();
+}
 function eligible(intent={},env=Credentials.env()){
  const q=String(intent.question||"").trim();
  return env.AKSARA_GOOGLE_SEARCH_GROUNDING!=="false"&&env.AKSARA_DISABLE_TOOLS!=="true"&&

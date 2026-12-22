@@ -91,7 +91,6 @@ async function readDetailed(value,options={}){
  if(page.extract.length<30)return {reason:"insufficient_text",http:r.http,url:r.url,redirects:r.redirects};
  return {page,http:r.http,url:r.url,redirects:r.redirects};
 }
-async function readPage(value,options={}){return (await readDetailed(value,options)).page||null;}
 function robotsMatch(pattern,path){
  const end=pattern.endsWith("$");
  if(end)pattern=pattern.slice(0,-1);
@@ -198,4 +197,4 @@ function reportText(report){
  lines.push("Skop: teks HTTPS awam, bukan render JavaScript atau audit seluruh website.");
  return lines.join("\n");
 }
-module.exports={read,readPage,readDetailed,fetchPublic,extract,publicIp,safeTarget,parseSitemap,robotsPolicy,reportText};
+module.exports={read,readDetailed,fetchPublic,extract,publicIp,safeTarget,parseSitemap,robotsPolicy,reportText};
