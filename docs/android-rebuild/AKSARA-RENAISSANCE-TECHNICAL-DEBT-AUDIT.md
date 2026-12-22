@@ -132,13 +132,13 @@ No leak was found by source review. Sensors, network callbacks and receivers eac
 | UI-02 | P3 | Observed | A raw `Dialog` in `CameraVisionDialog.kt:1104`, outside the shared modal engine | Confirm the reason or migrate | S / M | UI audit; device | One modal engine |
 | UI-03 | P3 | Observed | Conversations cannot be pinned, renamed or selected in bulk, although they are described as existing | Decide whether to build them; the Brain now says they do not exist | – | – | No false expectation |
 | TEST-01 | P2 | Measured | 3,486 of 5,240 JavaScript assertions match source text. They fail on harmless refactors and pass on broken behaviour | Replace when touched; prefer JVM behaviour tests | M / L | Mutation spot checks | Fewer false failures |
-| TEST-02 | P2 | Source-confirmed | Some tests keep unused code alive (section 5) | Delete test and code together | S / L | Compile | Tests describe the product |
+| TEST-02 | P2 | Source-confirmed | Some tests keep unused code alive (section 4.2) | Delete test and code together | S / L | Compile | Tests describe the product |
 | DOC-01 | P2 | Measured | 131 of 160 documents under `docs/` are linked from nowhere; `CURRENT_CHECKPOINT.md` describes 8 November and another repository; `ARCHITECTURE.md`, `FEATURE_INVENTORY.md` and `TESTING.md` describe the first prototype | Keep the five living documents; move the rest to `docs/archive/` with a dated index | S / L | Link check | Readers find current facts |
 | DOC-02 | P3 | Measured | 31 references in 12 documents name files that no longer exist | Fix or archive | S / L | Path check | – |
 
 ## 4. Dead code
 
-Method: a Kotlin identifier scan over every source set, cross-checked with R8 reachability (`-printusage`) on the default variant. File names alone mislead: `AksaraObservatory.kt` and `CodeEngineWebRuntime.kt` looked unused until their composables were traced, and both are live. R8 alone is not sufficient either: it reports `McpPluginsDialog` as unused, but the Cortex variant calls it.
+Method: a Kotlin identifier scan over every source set, cross-checked with R8 reachability (`-printusage`) on the default variant. Every name listed in 4.1 and 4.2 was then searched again individually in production source. File names alone mislead: `AksaraObservatory.kt` and `CodeEngineWebRuntime.kt` looked unused until their composables were traced, and both are live. R8 alone is not sufficient either: it reports `McpPluginsDialog` as unused, but the Cortex variant calls it.
 
 ### 4.1 Confirmed unused (no caller in any variant)
 
@@ -173,7 +173,7 @@ Method: a Kotlin identifier scan over every source set, cross-checked with R8 re
 | Provider names (PROV-01) | 3, plus the Brain | Different spellings on screen and in answers | `ProviderIdentity` | S / L |
 | Event-stream parsing (PROV-02) | 4 | A fix reaches one route | `SseEvents` | M / M |
 | Provider id lists | `ProviderConnectionStatus`, `AdaptiveCredentialProviders`, `ProviderTelemetry`, `ChatApi`, gateway mesh | A new provider needs five edits | `ProviderConnectionStatus.expected` on Android, mesh on the gateway, with a contract test between them | S / L |
-| Super-resolution | Real-ESRGAN x4plus (NCNN, 31 MB), General x4v3 (4.6 MB), a 10-class ONNX model (0.2 MB) | Three engines for one task, each with a caller | Owner decision after a quality comparison | M / M |
+| Super-resolution | Real-ESRGAN x4plus (NCNN, 31 MB), General x4v3 (4.6 MB), the small `super-resolution-10.onnx` (0.2 MB) | Three engines for one task, each with a caller | Owner decision after a quality comparison | M / M |
 | Translation | ML Kit and `translate-kit` with bundled Malay models | **Not duplication**: ML Kit has no offline Malay quality equivalent here; it serves the other languages | – | – |
 | Lexical ranking in JavaScript and Kotlin | 2 | **Intended**: gateway and device must agree without a network call; a shared fixture enforces it | Contract | – |
 
