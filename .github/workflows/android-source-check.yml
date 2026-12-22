@@ -213,7 +213,8 @@ jobs:
   # The Cortex application is the default build. No signing secret is available or needed here.
   android-compile:
     needs: scope
-    if: needs.scope.outputs.build == 'true'
+    # A skipped required check counts as passed, so a failed scope decision must build, not skip.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.build != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -281,6 +282,8 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace :app:assembleRelease
           python3 ci/sign_release_apk.py check app/build/outputs/apk/release/app-release-unsigned.apk --version-code 1
+          python3 ci/check_e5_apk_assets.py app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 ci/check_e5_tokenizer_alignment.py app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Test release signing and update acceptance with throwaway keys
         run: python3 -m unittest android-native/ci/test_sign_release_apk.py
       - name: Verify retired Voice renderer is absent from assembled APK

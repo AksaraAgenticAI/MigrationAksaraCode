@@ -392,6 +392,9 @@ test('every pull request validates the Cortex application without signing secret
   assert.match(compile,/:app:assembleRelease/);
   assert.match(compile,/sign_release_apk\.py check/);
   assert.match(compile,/test_sign_release_apk\.py/);
+  assert.match(compile,/check_e5_tokenizer_alignment\.py/);
+  // GitHub counts a skipped required check as passed: only an explicit prose-only decision may skip.
+  assert.match(compile,/if: \$\{\{ !cancelled\(\) && [^\n]*needs\.scope\.outputs\.build != 'false' \}\}/);
   assert.doesNotMatch(source,/secrets\./);
   assert.doesNotMatch(source,/enableCortexPreview=false/);
 });
