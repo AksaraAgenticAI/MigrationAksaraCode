@@ -204,7 +204,8 @@ jobs:
         id: changes
         run: |
           set -euo pipefail
-          if git diff --name-only HEAD^1 HEAD | grep -qvE '^([^/]+|(docs|forge|gateway)/.+)\.md$'; then
+          # Not "grep -q": it stops reading early, git then dies of SIGPIPE, and pipefail would report "no match".
+          if git diff --name-only HEAD^1 HEAD | grep -vE '^([^/]+|(docs|forge|gateway)/.+)\.md$' > "$RUNNER_TEMP/application-changes"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
@@ -421,6 +422,7 @@ jobs:
 
       - name: Verify default APK includes runtime and the pinned catalog, without weights
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/local-generative-evidence"
           python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --enabled | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
       - name: Compile, test and package explicit runtime-disabled adapter
@@ -432,6 +434,7 @@ jobs:
       - name: Verify explicitly disabled APK contains no native runtime
         if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
         run: |
+          set -euo pipefail
           python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --disabled | tee "$RUNNER_TEMP/local-generative-evidence/disabled-apk.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -1,5 +1,5 @@
 name: Aksara Cortex Release
-run-name: Cortex APK · ${{ github.ref_name }} · ${{ github.run_number }}
+run-name: ${{ inputs.action || 'Build and verify' }} · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
     branches: [main]
@@ -8,19 +8,61 @@ on:
       - 'tests/**'
       - '.github/workflows/aksara-cortex-preview.yml'
   workflow_dispatch:
+    inputs:
+      action:
+        description: What to do with the finished build
+        type: choice
+        default: Build and verify only
+        options:
+          - Build and verify only
+          - Publish release
+      certificate:
+        description: Certificate for a build that is not published
+        type: choice
+        default: QA certificate
+        options:
+          - QA certificate
+          - Release certificate
 # Single online APK distribution; the workstation is a separate verified payload.
+# A push to main builds and verifies. Only "Publish release", chosen by hand on main, publishes.
 # Pull requests are covered by android-source-check.yml, which never sees a signing secret.
 # Do not rename this file: versionCode grows with its run number.
 permissions:
   contents: read
   attestations: read
 concurrency:
-  group: cortex-release-${{ github.ref_name }}
-  cancel-in-progress: true
+  # A later push replaces an older push, never a build or publication the owner asked for.
+  group: cortex-release-${{ github.ref_name }}-${{ inputs.action || 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
+  # Refuse an impossible request in seconds, before the long build.
+  request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Release certificate and publication are only possible on main
+        if: github.ref != 'refs/heads/main' && (inputs.action == 'Publish release' || inputs.certificate == 'Release certificate')
+        run: |
+          echo "::error::Choose the main branch, or build with the QA certificate and without publishing."
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Require complete release signing
+        if: github.ref == 'refs/heads/main' && (inputs.action == 'Publish release' || inputs.certificate == 'Release certificate')
+        env:
+          CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
+          CORTEX_KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
+          CORTEX_KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
+          CORTEX_KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
+          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
+        run: python3 android-native/ci/sign_release_apk.py configuration
+      - name: Require the matching deployed gateway
+        if: inputs.action == 'Publish release'
+        env:
+          AKSARA_REQUIRE_NATIVE_REVISION: "5"
+        run: node scripts/verify-native-gateway.cjs --contract-only
+
   workstation:
-    # Avoid spending a full ARM64 workstation build on other manual dispatches.
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/fix/cortex-')
+    needs: request
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -128,12 +170,13 @@ jobs:
           if-no-files-found: error
   cortex:
     needs: workstation
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/fix/cortex-')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       AKSARA_CI_COMPILER_REPOSITORY: /tmp/aksara-compiler-repository
       AKSARA_PREVIEW_HEAD_SHA: ${{ github.sha }}
+      # A build that is never published must download its workstation from a release that already is.
+      PRIVATE_BUILD: ${{ inputs.action == 'Build and verify only' }}
     outputs:
       version-code: ${{ steps.version.outputs.code }}
     steps:
@@ -147,7 +190,7 @@ jobs:
         continue-on-error: true
         env:
           AKSARA_REQUIRE_NATIVE_REVISION: "5"
-        run: node scripts/verify-native-gateway.cjs
+        run: node scripts/verify-native-gateway.cjs --contract-only
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -260,9 +303,15 @@ jobs:
           name: Cortex-Full-Workstation-ARM64
           path: workstation-payload
       - name: Prepare verified online workstation delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(cat workstation-payload/WORKSTATION-RUN-SOURCE.txt)" = "$GITHUB_SHA"
+          if [[ "$PRIVATE_BUILD" == true ]]; then
+            python3 android-native/ci/stage_online_workstation.py published workstation-payload android-native/app/build/generated/cortex/assets
+            exit 0
+          fi
           python3 android-native/ci/stage_online_workstation.py release workstation-payload \
             android-native/app/build/generated/cortex/assets "aksara-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - name: Build pinned Sherpa and stage verified built-in speech
@@ -279,7 +328,7 @@ jobs:
           # Two digits hold the attempt, so attempt 100 would collide with the next run.
           (( GITHUB_RUN_ATTEMPT < 100 )) || { echo "::error::Too many attempts; start a new run."; exit 1; }
           echo "code=$((10000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_OUTPUT"
-      # Unsigned on purpose: only the release-apk job, on main, ever receives the signing key.
+      # Unsigned on purpose: only the sign-apk job, on main, ever receives the signing key.
       - name: Build the unsigned release APK and run unit tests
         working-directory: android-native
         env:
@@ -327,12 +376,21 @@ jobs:
           python3 android-native/ci/prepare_bundled_speech.py verify "$apk" > delivery/speech-apk.txt
           python3 android-native/ci/verify_camera_accelerators.py "$apk" --payload-only > delivery/camera-payload-verification.txt
           cp "$apk" delivery/Aksara-unsigned.apk
-          python3 android-native/ci/verify_dual_distribution.py --release-tag "$apk" workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json "$GITHUB_SHA" "$GITHUB_RUN_ID"
+          payload=(workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json)
+          if [[ "$PRIVATE_BUILD" == true ]]; then
+            workstation_tag="$(python3 android-native/ci/verify_dual_distribution.py --published-tag "$apk" "${payload[@]}")"
+            # The proof that a phone can install Cortex: the whole archive, without credentials, from the URL inside this APK.
+            python3 android-native/ci/verify_dual_distribution.py --download "$apk" | tee delivery/WORKSTATION-DOWNLOAD.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            workstation_tag="$(python3 android-native/ci/verify_dual_distribution.py --release-tag "$apk" "${payload[@]}" "$GITHUB_SHA" "$GITHUB_RUN_ID")"
+            echo "Downloadable only after this exact build is published: $workstation_tag" > delivery/WORKSTATION-DOWNLOAD.txt
+          fi
           python3 android-native/ci/inventory_release_payload.py \
             --apk "$apk" \
             --archive workstation-payload/bootstrap-arm64.tar.zst \
             --package-manifest workstation-payload/ubuntu-packages.tsv \
             --require-workstation-manifest --collect-rootfs-copyright --allow-external-workstation \
+            --workstation-tag "$workstation_tag" \
             --source-commit "$GITHUB_SHA" \
             --output delivery
           python3 android-native/ci/review_ubuntu_source_evidence.py --evidence delivery --output delivery/ubuntu-source-evidence-triage.json
@@ -347,55 +405,77 @@ jobs:
             mkdir -p "$dest"
             cp -a "android-native/$component/build/test-results/testReleaseUnitTest/." "$dest/"
           done
-          (cd delivery && sha256sum -- *.apk APK-METADATA.txt SOURCE-COMMIT.txt local-generative-apk.json camera-payload-verification.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt > SHA256SUMS)
+          (cd delivery && sha256sum -- *.apk WORKSTATION-DOWNLOAD.txt APK-METADATA.txt SOURCE-COMMIT.txt local-generative-apk.json camera-payload-verification.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Aksara-Release-Unsigned
           path: delivery/
           compression-level: 0
+          retention-days: 7
           if-no-files-found: error
 
-  release-apk:
+  # Installable proof of the application for the owner's phone. Needs no secret and publishes nothing.
+  qa-apk:
     needs: cortex
-    if: github.ref == 'refs/heads/main'
+    if: inputs.action == 'Build and verify only' && inputs.certificate == 'QA certificate'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           ref: ${{ github.sha }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-      # Fails here, before anything is published, while signing is absent or incomplete.
-      - name: Require complete release signing
-        env:
-          CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
-          CORTEX_KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
-          CORTEX_KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
-          CORTEX_KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
-          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
-        run: python3 android-native/ci/sign_release_apk.py configuration
-      - name: Verify deployed gateway contract before publication
-        env:
-          AKSARA_REQUIRE_NATIVE_REVISION: "5"
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if node scripts/verify-native-gateway.cjs --contract-only; then exit 0; fi
-            if [[ "$attempt" -lt 5 ]]; then sleep 20; fi
-          done
-          echo "::error::Deploy the matching Native Gateway before releasing the APK and workstation."
-          exit 1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: Aksara-Release-Unsigned
           path: delivery
+      - name: Sign with a certificate made for this build only
+        env:
+          AKSARA_VERSION_CODE: ${{ needs.cortex.outputs.version-code }}
+        run: |
+          set -euo pipefail
+          (cd delivery && sha256sum -c SHA256SUMS)
+          mkdir qa
+          python3 android-native/ci/sign_release_apk.py qa delivery/Aksara-unsigned.apk qa/Aksara-QA-arm64.apk --version-code "$AKSARA_VERSION_CODE"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs qa/Aksara-QA-arm64.apk > qa/APK-SIGNATURE.txt
+          grep -q 'OU=Not for release' qa/APK-SIGNATURE.txt
+          cp delivery/{WORKSTATION-DOWNLOAD.txt,APK-METADATA.txt,SOURCE-COMMIT.txt} qa/
+          cat > qa/INSTALL.txt <<TEXT
+          Aksara private test build, version code $AKSARA_VERSION_CODE, source $GITHUB_SHA.
+
+          1. Uninstall any earlier test build of Aksara (io.renaissance). Android refuses to replace it, because
+             every test build has its own certificate. Uninstalling erases that installation's data.
+          2. Install Aksara-QA-arm64.apk on an ARM64 phone with Android 12 or newer.
+          3. Open Cortex and agree to the workstation download, about 1.8 GB. It comes from the public release
+             named in WORKSTATION-DOWNLOAD.txt and is accepted only when its SHA-256 matches this APK.
+
+          Not a release. Uninstall it before installing the first official Aksara release.
+          TEXT
+          (cd qa && sha256sum -- * > SHA256SUMS.txt)
+          cat qa/INSTALL.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Aksara-QA-ARM64
+          path: qa/
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+  # The only job that receives the signing key. It cannot write to the repository.
+  sign-apk:
+    needs: cortex
+    if: github.ref == 'refs/heads/main' && (inputs.action == 'Publish release' || inputs.certificate == 'Release certificate')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: Cortex-Full-Workstation-ARM64
-          path: workstation-payload
+          name: Aksara-Release-Unsigned
+          path: delivery
       - name: Sign and verify the release APK
         env:
           CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
@@ -410,6 +490,52 @@ jobs:
           python3 android-native/ci/sign_release_apk.py sign delivery/Aksara-unsigned.apk delivery/Aksara-Basic-arm64.apk --version-code "$AKSARA_VERSION_CODE"
           rm delivery/Aksara-unsigned.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs delivery/Aksara-Basic-arm64.apk > delivery/APK-SIGNATURE.txt
+          rm delivery/SHA256SUMS
+          (cd delivery && sha256sum -- Aksara-Basic-arm64.apk APK-SIGNATURE.txt APK-METADATA.txt WORKSTATION-DOWNLOAD.txt > SHA256SUMS.txt)
+          echo "Signed with the release certificate: Aksara $AKSARA_VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Aksara-Release-Signed
+          path: delivery/
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+  release-apk:
+    needs: [cortex, sign-apk]
+    if: github.ref == 'refs/heads/main' && inputs.action == 'Publish release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify deployed gateway contract before publication
+        env:
+          AKSARA_REQUIRE_NATIVE_REVISION: "5"
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if node scripts/verify-native-gateway.cjs --contract-only; then exit 0; fi
+            if [[ "$attempt" -lt 5 ]]; then sleep 20; fi
+          done
+          echo "::error::Deploy the matching Native Gateway before releasing the APK and workstation."
+          exit 1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Aksara-Release-Signed
+          path: delivery
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Cortex-Full-Workstation-ARM64
+          path: workstation-payload
+      - name: Verify the finished APK again
+        env:
+          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
+          AKSARA_VERSION_CODE: ${{ needs.cortex.outputs.version-code }}
+        run: python3 android-native/ci/sign_release_apk.py verify delivery/Aksara-Basic-arm64.apk --version-code "$AKSARA_VERSION_CODE"
       - name: Publish the signed APK and its workstation
         env:
           GH_TOKEN: ${{ github.token }}
@@ -432,7 +558,7 @@ jobs:
             test -s "delivery/$file" && test "$(stat -c %s "delivery/$file")" -lt 2147483648 || { echo "::error::Invalid GitHub release asset: $file"; exit 1; }
             publish+=("delivery/$file")
           done
-          notes="$distribution Built from $GITHUB_SHA. Physical-device execution and full distribution-license audit remain pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source ."
+          notes="$distribution Built from $GITHUB_SHA. Checked automatically; this workflow does not run it on a phone. The full distribution-license audit remains pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source ."
           # Draft first: never expose Basic before its exact payload is downloadable.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
             # Only resume a draft for this exact commit. Never mutate a

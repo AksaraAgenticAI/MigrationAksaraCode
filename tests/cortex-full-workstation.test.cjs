@@ -364,25 +364,49 @@ test('tar build dependencies cannot replace GNU coreutils in the delivered root'
   assert.match(build,/CORTEX_TAR_COMPAT_OK/);
 });
 
-test('the workstation is sealed with tar evidence and only main can publish',()=>{
-  const release=wf.slice(wf.indexOf('  release-apk:')).split('runs-on:')[0];
-  assert.match(release,/if: github\.ref == 'refs\/heads\/main'$/m);
+const jobs=Object.fromEntries(wf.slice(wf.indexOf('\njobs:\n')).split(/\n(?=  [a-z-]+:\n)/).slice(1).map(job=>[job.trim().split(':')[0],job]));
+test('the workstation is sealed with tar evidence and only an explicit request on main can publish',()=>{
   assert.match(build,/final-tar-compatibility-smoke\.txt/);
   assert.match(wf,/final-tar-compatibility-smoke\.txt > WORKSTATION-SHA256SUMS/);
+  assert.deepEqual(Object.keys(jobs),['request','workstation','cortex','qa-apk','sign-apk','release-apk']);
+  assert.match(jobs['release-apk'],/^    if: github\.ref == 'refs\/heads\/main' && inputs\.action == 'Publish release'$/m);
+  for(const [name,job] of Object.entries(jobs)){
+    assert.equal(/contents: write/.test(job),name==='release-apk',name+' may write to the repository only to publish');
+    assert.equal(/gh release (create|upload|edit)/.test(job),name==='release-apk',name);
+  }
+  // Building and testing privately is the default, so a hurried click publishes nothing.
+  assert.match(wf,/action:\n[^\n]*\n        type: choice\n        default: Build and verify only\n/);
+  assert.match(wf,/certificate:\n[^\n]*\n        type: choice\n        default: QA certificate\n/);
 });
 
-test('signing secrets reach only the release job, and nothing is published without them',()=>{
-  const [builds,release]=wf.split('\n  release-apk:');
-  for(const secret of ['CORTEX_KEYSTORE_B64','CORTEX_KEYSTORE_PASSWORD','CORTEX_KEY_ALIAS','CORTEX_KEY_PASSWORD']){
-    assert.ok(!builds.includes(secret),secret);
-    assert.ok(release.includes('${{ secrets.'+secret+' }}'),secret);
-  }
-  const order=['sign_release_apk.py configuration','sign_release_apk.py sign','gh release create'].map(step=>release.indexOf(step));
-  assert.ok(order[0]>0&&order[0]<order[1]&&order[1]<order[2],String(order));
-  const publish=release.slice(release.indexOf('name: Publish the signed APK'));
-  assert.doesNotMatch(publish,/secrets\.CORTEX|Aksara-unsigned/);
-  assert.match(builds,/:app:assembleRelease /);
-  assert.doesNotMatch(wf,/app-debug\.apk|assembleDebug|Preview/);
+test('the signing key reaches only main, and the job that signs cannot publish',()=>{
+  const secrets=['CORTEX_KEYSTORE_B64','CORTEX_KEYSTORE_PASSWORD','CORTEX_KEY_ALIAS','CORTEX_KEY_PASSWORD'];
+  for(const [name,job] of Object.entries(jobs))for(const secret of secrets)
+    assert.equal(job.includes('${{ secrets.'+secret+' }}'),['request','sign-apk'].includes(name),name+' '+secret);
+  assert.match(jobs['sign-apk'],/^    if: github\.ref == 'refs\/heads\/main' && \(/m);
+  const configuration=jobs.request.slice(jobs.request.indexOf('name: Require complete release signing'));
+  assert.match(configuration,/^        if: github\.ref == 'refs\/heads\/main' && \(/m);
+  assert.match(jobs['sign-apk'],/sign_release_apk\.py sign/);
+  assert.match(jobs['release-apk'],/needs: \[cortex, sign-apk\]/);
+  const publication=['verify-native-gateway.cjs --contract-only','sign_release_apk.py verify','gh release create'].map(step=>jobs['release-apk'].indexOf(step));
+  assert.ok(publication[0]>0&&publication[0]<publication[1]&&publication[1]<publication[2],String(publication));
+  assert.doesNotMatch(jobs['release-apk'],/Aksara-unsigned/);
+  assert.match(jobs.cortex,/:app:assembleRelease /);
+  assert.doesNotMatch(wf,/app-debug\.apk|assembleDebug|Preview|aksaraMinify/);
+});
+
+test('a private build is installable, cannot be mistaken for a release and can obtain its workstation',()=>{
+  const qa=jobs['qa-apk'];
+  assert.match(qa,/if: inputs\.action == 'Build and verify only' && inputs\.certificate == 'QA certificate'/);
+  assert.match(qa,/sign_release_apk\.py qa/);
+  assert.match(qa,/OU=Not for release/);
+  assert.match(qa,/upload-artifact@/);
+  assert.match(jobs.cortex,/stage_online_workstation\.py published/);
+  assert.match(jobs.cortex,/verify_dual_distribution\.py --download "\$apk"/);
+  // The application accepts exactly the release names the build can bind to; the hash is what it trusts.
+  assert.match(stage,/PUBLISHED_TAG = re\.compile\(r"\(\?:aksara\|cortex-qa\)-\[a-f0-9\]\{40\}-\[0-9\]\+-\[0-9\]\+"\)/);
+  assert.match(runtime,/releases\/download\/\(\?:aksara\|cortex-qa\)-\[a-f0-9\]\{40\}-\[0-9\]\+-\[0-9\]\+\/bootstrap-arm64/);
+  assert.match(runtime,/check\(LinuxPayloadDownload\.verify\(archive, spec\)\)/);
 });
 
 test('every pull request validates the Cortex application without signing secrets',()=>{

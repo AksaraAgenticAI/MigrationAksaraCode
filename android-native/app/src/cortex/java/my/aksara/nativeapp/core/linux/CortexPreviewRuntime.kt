@@ -97,7 +97,8 @@ internal object CortexPreviewRuntime {
 
     private fun downloadSpec(context: Context): LinuxPayloadDownload.Manifest {
         val url = downloadDescriptor(context).getString("url")
-        require(Regex("https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/aksara-[a-f0-9]{40}-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst").matches(url)) { "Invalid workstation download source." }
+        // cortex-qa: releases made before the permanent identity still carry the current workstation. The hash below decides.
+        require(Regex("https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/(?:aksara|cortex-qa)-[a-f0-9]{40}-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst").matches(url)) { "Invalid workstation download source." }
         val manifest = workstationManifest(context)
         require(manifest.getString("profile") == "full-workstation" && manifest.getString("architecture") == "arm64")
         return LinuxPayloadDownload.Manifest(url, manifest.getString("payloadSha256"), manifest.getLong("payloadBytes"))
