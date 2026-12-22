@@ -3,6 +3,8 @@
 
 check: prove an unsigned release build has the production identity. Needs no secret.
 sign:  sign it with the owner's PKCS12 key, then verify the finished file.
+verify: confirm a finished APK carries the release certificate and identity. Needs no secret.
+qa:    sign it with a key made for this one build and thrown away, for private testing.
 
 Signing reads its material from the environment, and only the apksigner process that signs
 receives the passwords. Any missing, partial or wrong configuration stops the release;
@@ -14,6 +16,7 @@ import binascii
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import signal
 import subprocess
@@ -51,14 +54,39 @@ def signing_configuration(environment=os.environ):
     if missing:
         raise ReleaseError("Release signing is not configured. Missing: " + ", ".join(missing)
                            + ". See docs/RELEASE_SIGNING.md")
-    fingerprint = re.sub(r"[:\s]", "", environment[CERTIFICATE]).lower()
-    if not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
-        raise ReleaseError(f"{CERTIFICATE} is not a SHA-256 certificate fingerprint")
+    fingerprint = certificate(environment)
     try:
         keystore = base64.b64decode(re.sub(r"\s", "", environment["CORTEX_KEYSTORE_B64"]), validate=True)
     except (binascii.Error, ValueError):
         raise ReleaseError("CORTEX_KEYSTORE_B64 is not valid Base64") from None
     return keystore, fingerprint
+
+
+def throwaway_key(directory, subject):
+    """A signing configuration nobody keeps: the password never leaves this process."""
+    password, store = secrets.token_hex(16), Path(directory, secrets.token_hex(8) + ".p12")
+    environment = {**os.environ, "THROWAWAY": password}
+    subprocess.run(["keytool", "-genkeypair", "-storetype", "PKCS12", "-keystore", store, "-alias", "throwaway",
+                    "-keyalg", "RSA", "-keysize", "2048", "-sigalg", "SHA256withRSA", "-validity", "3650",
+                    "-dname", subject, "-storepass:env", "THROWAWAY"], env=environment, check=True, capture_output=True)
+    listing = subprocess.run(["keytool", "-list", "-v", "-keystore", store, "-storepass:env", "THROWAWAY"],
+                             env=environment, check=True, capture_output=True, text=True).stdout
+    material = base64.encodebytes(store.read_bytes()).decode()
+    store.unlink()
+    return dict(zip((*SECRETS, CERTIFICATE), (material, password, "throwaway", password,
+                                              re.search(r"SHA256: ([A-F0-9:]{95})", listing)[1])))
+
+
+def sign_for_qa(source, output, version_code):
+    if any(os.environ.get(name) for name in SECRETS):
+        raise ReleaseError("A private test build must not be given the release key")
+    with tempfile.TemporaryDirectory(prefix="aksara-release-") as temporary:
+        os.environ.update(throwaway_key(temporary, "CN=Aksara QA, OU=Not for release"))
+        try:
+            sign(source, output, version_code)
+        finally:
+            for name in (*SECRETS, CERTIFICATE):
+                del os.environ[name]
 
 
 def verify_identity(apk, version_code):
@@ -96,6 +124,13 @@ def verify_signature(apk, fingerprint):
         raise ReleaseError("The Android debug certificate cannot sign a release")
     if not re.search(r"^Verified using v[23] scheme .*: true$", result.stdout, re.M):
         raise ReleaseError("APK Signature Scheme v2 or v3 is required")
+
+
+def certificate(environment=os.environ):
+    fingerprint = re.sub(r"[:\s]", "", environment.get(CERTIFICATE, "")).lower()
+    if not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
+        raise ReleaseError(f"{CERTIFICATE} is not a SHA-256 certificate fingerprint")
+    return fingerprint
 
 
 def sign(source, output, version_code):
@@ -138,10 +173,15 @@ def main():
     modes.add_parser("configuration", help="only confirm that signing is fully configured")
     check = modes.add_parser("check")
     check.add_argument("apk", type=Path)
+    verify = modes.add_parser("verify")
+    verify.add_argument("apk", type=Path)
     signing = modes.add_parser("sign")
     signing.add_argument("apk", type=Path)
     signing.add_argument("output", type=Path)
-    for mode in (check, signing):
+    qa = modes.add_parser("qa")
+    qa.add_argument("apk", type=Path)
+    qa.add_argument("output", type=Path)
+    for mode in (check, verify, signing, qa):
         mode.add_argument("--version-code", type=int, required=True)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
@@ -150,6 +190,11 @@ def main():
             signing_configuration()
         elif args.mode == "check":
             verify_identity(args.apk, args.version_code)
+        elif args.mode == "verify":
+            verify_signature(args.apk, certificate())
+            verify_identity(args.apk, args.version_code)
+        elif args.mode == "qa":
+            sign_for_qa(args.apk, args.output, args.version_code)
         else:
             sign(args.apk, args.output, args.version_code)
     except ReleaseError as error:

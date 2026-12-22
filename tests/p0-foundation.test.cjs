@@ -93,3 +93,22 @@ test('third-party notice assets preserve Apache-2.0 and Google service-term boun
   assert.match(privacyUi, /metrik prestasi\/penggunaan/);
   assert.match(privacyUi, /imej dan hasil OCR tidak dihantar ke Google/);
 });
+
+test('production releases stay unminified and no workflow opts in', () => {
+  const gradle = read('android-native/app/build.gradle.kts');
+  assert.match(gradle, /val minifyRelease = providers\.gradleProperty\("aksaraMinify"\)\.orNull == "true"/);
+  assert.doesNotMatch(read('android-native/gradle.properties'), /aksaraMinify/);
+  assert.match(gradle, /isMinifyEnabled = minifyRelease\s+isShrinkResources = minifyRelease/);
+  for (const name of fs.readdirSync(path.join(root, '.github/workflows'))) {
+    assert.doesNotMatch(read('.github/workflows/' + name), /aksaraMinify/, name);
+  }
+});
+
+test('a check whose output is copied through a pipe still fails its step', () => {
+  for (const name of fs.readdirSync(path.join(root, '.github/workflows'))) {
+    // GitHub's default shell has no pipefail, so "check | tee file" reports the result of tee.
+    for (const step of read('.github/workflows/' + name).split(/\n +- (?=name:|run:|uses:|id:)/)) {
+      if (/\| tee /.test(step)) assert.match(step, /set -euo pipefail/, name + ': ' + step.split('\n')[0]);
+    }
+  }
+});
