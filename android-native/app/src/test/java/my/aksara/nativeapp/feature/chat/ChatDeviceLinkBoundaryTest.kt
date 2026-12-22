@@ -13,4 +13,10 @@ class ChatDeviceLinkBoundaryTest {
             assertFalse(ChatDeviceLinkCommands.recognizes(text))
         }
     }
+
+    @Test fun deviceLinkIsReportedAsUnavailableOnAGatewayWithoutIt() {
+        assertFalse(DeviceLinkOrigin.supported("https://aksara-native-gateway.netlify.app"))
+        assertFalse(DeviceLinkOrigin.supported("http://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app"))
+        assertTrue(DeviceLinkOrigin.supported("https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app"))
+    }
 }
