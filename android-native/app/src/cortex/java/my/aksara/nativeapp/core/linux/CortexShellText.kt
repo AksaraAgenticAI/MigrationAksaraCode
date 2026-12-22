@@ -6,23 +6,12 @@ package my.aksara.nativeapp.core.linux
  * reserved words, heredocs, function definitions); nothing is executed and no wording is interpreted.
  */
 internal class CortexShellText private constructor(private val text:String) {
-    /** One started command: the word in command position and the arguments Bash would hand it. */
-    class Command(val name:String){
-        val arguments=mutableListOf<String>()
-        var redirected=false
-        /**
-         * Arguments that read as running text: four or more with three plain words in a row, or a last word that closes
-         * a sentence, and no option or redirection anywhere. A command line can look like this too (a list of package
-         * names), so this is only ever a reason to ask, never to decide.
-         */
-        val sentence:Boolean get(){
-            if(redirected||arguments.any{it.startsWith("-")})return false
-            var run=0;var longest=0
-            for(argument in arguments){run=if(plain.matches(argument))run+1 else 0;longest=maxOf(longest,run)}
-            return arguments.size>=4&&longest>=3||arguments.size>=2&&closing.matches(arguments.last())
-        }
-        private companion object{val plain=Regex("[\\p{L}\\p{M}]+[,:.!?]?");val closing=Regex("[\\p{L}\\p{M}]{2,}[.!?]")}
-    }
+    /**
+     * One started command: the word in command position and the arguments Bash would hand it. [enclosed] when it stands
+     * inside a compound command (`if … fi`, `do … done`, `{ … }`) or is fed by a heredoc: grammar that closes only in
+     * a script.
+     */
+    class Command(val name:String,var enclosed:Boolean){val arguments=mutableListOf<String>()}
     val started=mutableListOf<Command>()
     val commands:List<String> get()=started.map{it.name}
     val functions=mutableSetOf<String>()
@@ -108,7 +97,7 @@ internal class CortexShellText private constructor(private val text:String) {
             when{
                 c=='\n'->{i++;heredocBodies();command=true}
                 c=='#'->lineEnd()
-                c=='&'&&text.getOrNull(i+1)=='>'||c=='<'||c=='>'->{redirect();if(!command)started.lastOrNull()?.redirected=true}
+                c=='&'&&text.getOrNull(i+1)=='>'||c=='<'||c=='>'->{val open=heredocs.size;redirect();if(!command&&heredocs.size>open)started.lastOrNull()?.enclosed=true}
                 c==';'||c=='|'||c=='&'->{while(i<text.length&&text[i] in ";|&")i++;command=true}
                 c==')'->{i++;close(")");command=false}
                 c=='('->if(!command){complete=false;skipGroup('(',')')}
@@ -143,7 +132,7 @@ internal class CortexShellText private constructor(private val text:String) {
         blanks()
         if(text.startsWith("()",i)){i+=2;functions+=word;return true}
         i=mark
-        started+=Command(word)
+        started+=Command(word,closers.any{it!=")"})
         return false
     }
     companion object { fun read(text:String)=CortexShellText(text).apply{scan()} }

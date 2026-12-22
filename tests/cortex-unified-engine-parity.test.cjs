@@ -29,7 +29,7 @@ test("Terminal is the unified workspace: no selector, no Hub entries, tasks and 
   assert.match(screen,/onTerminal=vm::showTerminalView/);assert.match(screen,/CortexTaskReturn\(/);
   assert.doesNotMatch(screen,/taskWeight/);
   assert.doesNotMatch(screen,/onTask=|private fun CortexEnvironmentButton\(|"Execution Environment"/);
-  assert.match(screen,/CortexComposerRoute\.route\(line,state,true\)/);
+  assert.match(screen,/CortexComposerRoute\.route\(line,state,true,exists\(view\)\)/);
   assert.doesNotMatch(screen,/internal fun selectSlotFromHeader|DropdownMenu/);
 });
 

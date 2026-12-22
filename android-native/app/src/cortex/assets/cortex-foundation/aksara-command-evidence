@@ -1,0 +1,68 @@
+#!/bin/bash
+# Which words of an already typed command does the program itself recognise in this directory?
+#
+# The answer comes from Bash programmable completion, the same source Tab uses: subcommands, make targets, Git refs,
+# package names, unit names. The command is never run and no word is evaluated: the caller passes plain words only.
+#
+#   aksara-command-evidence DIR { INDEXES COUNT WORD... }...
+#
+# INDEXES are the word positions to look up, comma separated. Prints "COMMAND INDEX" (both from 0) for each word
+# found. Nothing printed means "not known here", never "wrong".
+exec 3>&1 </dev/null >/dev/null 2>&1
+cd -- "${1:?}" || exit 3
+shift
+ulimit -t 5
+[[ -r /usr/share/bash-completion/bash_completion ]] || exit 4
+. /usr/share/bash-completion/bash_completion
+
+# APT completions read package names from APT's binary cache, which does not exist until `apt update` has run.
+# Installed packages are known without it.
+apt-cache() {
+    local name
+    if [[ " $* " == *" pkgnames "* ]]; then
+        for name in /var/lib/dpkg/info/"$word".list /var/lib/dpkg/info/"$word":*.list; do
+            [[ ! -e $name ]] || { printf '%s\n' "$word"; return 0; }
+        done
+    fi
+    command apt-cache "$@"
+}
+
+_aksara_function() { [[ $1 =~ \ -F\ ([^\ ]+) ]] && _aksara_fn=${BASH_REMATCH[1]}; }
+
+_aksara_known() { # INDEX WORD...
+    local index=$1; shift
+    local -a line=("$@") action
+    local word=${line[index]} name=${line[0]} spec found
+    # Ask what may follow everything before the word's last character: completions offer nothing for a finished word.
+    COMP_WORDS=("${line[@]:0:index}" "${word%?}")
+    COMP_CWORD=$index COMP_LINE="${COMP_WORDS[*]}" COMP_POINT=${#COMP_LINE} COMP_TYPE=9 COMP_KEY=9
+    COMPREPLY=()
+    if ! complete -p -- "$name"; then
+        _aksara_function "$(complete -p -D)" && "$_aksara_fn" "$name" "" ""
+    fi
+    spec=$(complete -p -- "$name") || return 1
+    if _aksara_function "$spec"; then
+        "$_aksara_fn" "$name" "${word%?}" "${line[index-1]}"
+    elif [[ $spec =~ ^complete((\ -[abcdefgjksuv]|\ -A\ [a-z]+)+)\ [^\ ]+$ ]]; then
+        read -ra action <<< "${BASH_REMATCH[1]}"
+        mapfile -t COMPREPLY < <(compgen "${action[@]}" -- "${word%?}")
+    fi
+    for found in "${COMPREPLY[@]}"; do
+        found=${found%% }
+        [[ ${found%/} == "$word" ]] && return 0
+    done
+    return 1
+}
+
+_aksara_command=0
+while (( $# > 2 )); do
+    _aksara_indexes=$1 _aksara_count=$2
+    shift 2
+    _aksara_words=("${@:1:_aksara_count}")
+    shift "$_aksara_count" || exit 2
+    for _aksara_index in ${_aksara_indexes//,/ }; do
+        _aksara_known "$_aksara_index" "${_aksara_words[@]}" && printf '%s %s\n' "$_aksara_command" "$_aksara_index" >&3
+    done
+    _aksara_command=$((_aksara_command + 1))
+done
+exit 0

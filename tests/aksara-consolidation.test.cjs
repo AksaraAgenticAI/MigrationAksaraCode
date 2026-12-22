@@ -84,6 +84,12 @@ test('Cortex routing: kernel ownership, stale busy recovery and no fall-through 
   assert.match(route, /fun effectiveState\(/);
   assert.match(route, /onPath\(word\)&&complete\(trimmed\)/);
   assert.ok(!/Regex\("[^"]*(?:fix|tolong|buat|please)/i.test(route), 'no keyword intent classifier');
+  // Intent is never inferred from how text reads: no sentence shape, word counts or closing punctuation.
+  const text = read(cortex + 'CortexShellText.kt');
+  for (const source of [route, text]) {
+    assert.ok(!/sentence|consecutive/i.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')), 'no sentence detection');
+    assert.ok(!/arguments\.size\s*(?:>|<|==)/.test(source), 'no argument-count threshold');
+  }
   const screen = read(cortex + 'CortexPreviewScreen.kt');
   assert.match(screen, /it never falls through to Bash/);
   assert.match(screen, /ComposerHold\.AGENT_NOT_READY/);

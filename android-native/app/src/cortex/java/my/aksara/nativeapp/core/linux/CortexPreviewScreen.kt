@@ -313,6 +313,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     private fun stopSession() {
+        dropInterpretation()
         nativeAgents.cancelAll()
         ssh.dismiss()
         ssh.invalidateAll()
@@ -396,25 +397,37 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         showTaskView()
         return true
     }
-    /**
-     * One input for the Terminal. A line the idle shell could not start (see [CortexComposerRoute]) is a task:
-     * it runs on the engineering agents in the environment the Terminal is in (a registered local project when
-     * the shell's working directory is inside it, otherwise Ubuntu Home). Returns false when the line is shell input.
-     * [asTask] is the user's answer when the text could be either; it still never overrides a running program.
-     */
-    internal fun routeComposer(line:String,asTask:Boolean=false):Boolean{
-        composerNotice=null
-        val terminal=session?.takeIf{selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&it.isRunning}?:return false
+    /** Who owns the Terminal at this moment, from the shell's own report and the kernel. */
+    private class ShellView(val root:java.io.File,val state:CortexComposerRoute.ShellState?,val shellPid:Int)
+    private fun shellView(terminal:TerminalSession):ShellView{
         val root=org.cortex.terminal.runtime.Environment.getCortexRoot(getApplication()).canonicalFile
         val report=CortexComposerRoute.readState(root)
         if(report?.idle==true)lastIdleShell=report
         val alive={pid:Int->java.io.File("/proc/$pid").exists()}
-        val proc=java.io.File("/proc")
-        val owns=CortexComposerRoute.shellOwnsTerminal(proc,terminal.pid,CortexComposerRoute.liveShellPid(report,lastIdleShell,terminal.pid,alive))
-        val state=CortexComposerRoute.effectiveState(report,lastIdleShell,owns,alive)
-        val target=CortexComposerRoute.route(line,state,true){CortexComposerRoute.onGuestPath(root,it)}
-        if(target==CortexComposerRoute.Target.SHELL&&!(asTask&&state?.idle==true))return false
-        if(target==CortexComposerRoute.Target.ASK&&!asTask){composerNotice=ComposerHold.SHELL_OR_TASK;return false}
+        val pid=CortexComposerRoute.liveShellPid(report,lastIdleShell,terminal.pid,alive)
+        val owns=CortexComposerRoute.shellOwnsTerminal(java.io.File("/proc"),terminal.pid,pid)
+        return ShellView(root,CortexComposerRoute.effectiveState(report,lastIdleShell,owns,alive),pid)
+    }
+    private fun composerTerminal():TerminalSession? = session?.takeIf{selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&it.isRunning}
+    /**
+     * One input for the Terminal. A line the idle shell could not start (see [CortexComposerRoute]) is a task:
+     * it runs on the engineering agents in the environment the Terminal is in (a registered local project when
+     * the shell's working directory is inside it, otherwise the shell's directory). Returns false when the line is
+     * shell input, or when it is held ([composerHeld]) because nothing here can tell yet.
+     * [asTask] is the answer when the text could be either; it still never overrides a running program.
+     */
+    internal fun routeComposer(line:String,asTask:Boolean=false):Boolean{
+        // Enter again on a line that is still being looked up does not start a second lookup.
+        if(!asTask&&interpretation?.isActive==true&&interpretedLine==line)return false
+        dropInterpretation()
+        val view=shellView(composerTerminal()?:return false)
+        val root=view.root;val state=view.state
+        val decision=CortexComposerRoute.route(line,state,true,exists(view)){CortexComposerRoute.onGuestPath(root,it)}
+        if(decision.target==CortexComposerRoute.Target.SHELL&&!(asTask&&state?.idle==true))return false
+        if(decision.target==CortexComposerRoute.Target.ASK&&!asTask){
+            if(line.trim() !in confirmedCommands)interpret(line,state?.cwd,decision)
+            return false
+        }
         if(line.length>CortexNativeAgentController.MAX_PROMPT){composerNotice=ComposerHold.TOO_LONG;return false}
         // From here the line is not something the shell can start: it never falls through to Bash.
         val local=state?.cwd?.let{cwd->ssh.profiles.firstOrNull{!it.remote&&CortexComposerRoute.within(cwd,CortexComposerRoute.localPath(it.label))}}
@@ -425,7 +438,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             return true
         }
         // The task runs in the directory the shell is actually in (kernel cwd, else the shell's own report).
-        val place=CortexWorkingDirectory.resolve(proc,CortexComposerRoute.liveShellPid(report,lastIdleShell,terminal.pid,alive),root,state?.cwd,
+        val place=CortexWorkingDirectory.resolve(java.io.File("/proc"),view.shellPid,root,state?.cwd,
             CortexAgentRuntime.rootAliases(getApplication()))
         if(place is CortexWorkingDirectory.Result.Unavailable){
             directoryIssue=place
@@ -437,6 +450,53 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         composerNotice=if(lastTaskSlot?.let{nativeAgents.isBusy(it)||nativeAgents.queueRunning(it)}==true||nativeAgents.activeSlots().isNotEmpty())
             ComposerHold.TASK_RUNNING else ComposerHold.AGENT_NOT_READY
         return false
+    }
+    private fun exists(view:ShellView):(String)->Boolean{
+        val folder by lazy{view.state?.cwd?.let{CortexWorkingDirectory.fromGuest(view.root,it,CortexAgentRuntime.rootAliases(getApplication()))} as? CortexWorkingDirectory.Result.Ready}
+        return {word->folder?.let{java.nio.file.Files.exists(java.io.File(it.host,word).toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)}==true}
+    }
+    private var interpretation:Job?=null
+    private var interpretedLine=""
+    /** The user's own "Run in Terminal" answers in this session; the same line is not asked about twice. */
+    private val confirmedCommands=LinkedHashSet<String>()
+    /** The selected AI provider is reading the held line; the user can answer first. */
+    internal var interpreting by mutableStateOf(false)
+        private set
+    /** The composer keeps its text: it is being looked up, or the notice explains why nothing ran. */
+    internal val composerHeld:Boolean get()=composerNotice!=null||interpretation?.isActive==true
+    /** Editing, answering, interrupting or closing the Terminal ends a pending interpretation. */
+    internal fun dropInterpretation(){interpretation?.cancel();interpretation=null;interpreting=false;composerNotice=null}
+    /**
+     * Settles a line local syntax cannot: first the programs named on it (their completion, no network), then one
+     * request to the selected AI provider with the choice already on screen. Without a clear answer the user decides.
+     */
+    private fun interpret(line:String,cwd:String?,decision:CortexComposerRoute.Decision){
+        val app=getApplication<Application>()
+        interpretedLine=line
+        interpretation=viewModelScope.launch{
+            val target=CortexComposerRoute.resolve(decision,
+                known={if(cwd==null)emptySet() else CortexCommandEvidence.known(app,cwd,it)},
+                held={composerNotice=ComposerHold.SHELL_OR_TASK;interpreting=CortexIntentReader.available(app,line)},
+                provider={if(interpreting&&mainDraft==line)CortexIntentReader.read(app,line,it) else null})
+            interpreting=false
+            // The text, the workspace and the shell must still be what the answer was about.
+            if(mainDraft!=line||composerTerminal()==null)return@launch
+            interpretation=null
+            when(target){
+                CortexComposerRoute.Target.SHELL->if(shellView(composerTerminal()?:return@launch).state?.idle==true)runComposerLine(line)
+                    else composerNotice=ComposerHold.SHELL_OR_TASK
+                CortexComposerRoute.Target.TASK->if(routeComposer(line,asTask=true))mainDraft="" else if(composerNotice==null)composerNotice=ComposerHold.SHELL_OR_TASK
+                CortexComposerRoute.Target.ASK->Unit
+            }
+        }
+    }
+    private fun runComposerLine(line:String){composerNotice=null;mainDraft="";showTerminalView();submit(line)}
+    /** The user's answer "Run in Terminal". */
+    internal fun confirmCommand(line:String){
+        dropInterpretation()
+        confirmedCommands+=line.trim()
+        if(confirmedCommands.size>200)confirmedCommands.remove(confirmedCommands.first())
+        runComposerLine(line)
     }
     /** Why the last composer line was kept instead of running; cleared on the next routed line. */
     internal enum class ComposerHold { TASK_RUNNING, AGENT_NOT_READY, DIRECTORY_UNAVAILABLE, SHELL_OR_TASK, TOO_LONG }
@@ -797,6 +857,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
     }
     fun interrupt() {
+        dropInterpretation()
         // Interrupt acts on what is in front: Ctrl+C in the shell, or the task (also stoppable from the Island).
         val task=lastTaskSlot?.takeIf{selectedSlot==CortexSlot.MAIN&&!terminalInFront&&nativeAgents.isBusy(it)}
         if(task!=null)nativeAgents.cancel(task)
@@ -1121,12 +1182,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexPreviewViewModel.ComposerHold.TASK_RUNNING->uiLabel("A task is still running. Your instruction was kept, not sent to the shell; send it when the task finishes.","Tugasan masih berjalan. Arahan anda disimpan, tidak dihantar ke shell; hantar selepas tugasan selesai.")
                 CortexPreviewViewModel.ComposerHold.AGENT_NOT_READY->uiLabel("The engineering agent is not ready. Your instruction was kept, not sent to the shell.","Agen kejuruteraan belum sedia. Arahan anda disimpan, tidak dihantar ke shell.")
                 CortexPreviewViewModel.ComposerHold.DIRECTORY_UNAVAILABLE->vm.directoryIssue?.let{CortexWorkingDirectory.explain(it,uiLabel("en","ms")=="en")}.orEmpty()
-                CortexPreviewViewModel.ComposerHold.SHELL_OR_TASK->uiLabel("This could be a command or a task. Nothing has run yet.","Ini mungkin command atau tugasan. Tiada apa-apa dijalankan lagi.")
+                CortexPreviewViewModel.ComposerHold.SHELL_OR_TASK->if(vm.interpreting)uiLabel("This could be a command or a task. Asking your AI provider; you can choose now.","Ini mungkin command atau tugasan. Sedang bertanya AI provider anda; anda boleh pilih sekarang.") else uiLabel("This could be a command or a task. Nothing has run yet.","Ini mungkin command atau tugasan. Tiada apa-apa dijalankan lagi.")
                 CortexPreviewViewModel.ComposerHold.TOO_LONG->uiLabel("This instruction is longer than an agent accepts. Shorten it or put the details in a file.","Arahan ini lebih panjang daripada had agent. Pendekkan atau letakkan butiran dalam fail.")
             },color=uiAccent(),fontSize=11.sp)
             if(hold==CortexPreviewViewModel.ComposerHold.SHELL_OR_TASK)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 val value=input
-                AksaraButton(uiLabel("Run in Terminal","Jalankan di Terminal"),{vm.composerNotice=null;setInput("");vm.showTerminalView();vm.submit(value)},Modifier.weight(1f),height=36.dp)
+                AksaraButton(uiLabel("Run in Terminal","Jalankan di Terminal"),{vm.confirmCommand(value)},Modifier.weight(1f),height=36.dp)
                 AksaraButton(uiLabel("Send to Agent","Hantar kepada Agent"),{if(vm.routeComposer(value,asTask=true))setInput("")},Modifier.weight(1f),height=36.dp)
             }
         }
@@ -1138,9 +1199,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             syntaxHighlight=project==null&&mainSelected,
             adaptive=project!=null||nativeSelected,
             suggestion=if(project==null&&mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",
-            onValueChange={vm.composerNotice=null;setInput(it)},
+            onValueChange={vm.dropInterpretation();setInput(it)},
             onPaste={clipboardItems=vm.clipboard().map { item -> item.filter { it == '\n' || it == '\t' || !Character.isISOControl(it) } }.filter(String::isNotBlank);dialog="Smart Clipboard"},
-            onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput("")}else if(project==null&&mainSelected&&vm.composerNotice!=null){}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.showTerminalView();vm.submit(value)}},
+            onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput("")}else if(project==null&&mainSelected&&vm.composerHeld){}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.showTerminalView();vm.submit(value)}},
             onInterrupt={if(project!=null)vm.ssh.cancel() else vm.interrupt()},
             canInterrupt=if(project!=null)vm.ssh.running else if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else if(taskInFront)vm.nativeAgents.isBusy(taskSlot!!) else vm.session?.isRunning==true,
             // Composer text is submitted as a whole line; terminal modifiers never carry over into it.
