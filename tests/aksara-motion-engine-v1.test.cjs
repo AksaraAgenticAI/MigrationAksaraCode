@@ -147,10 +147,10 @@ const checks=[
   ],
   [
     "Cortex unified Terminal and runtime navigation",
-    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
+    "Cortex workspace",
     [
       "if(taskInFront&&taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm",
-      "else if(project==null&&mainSelected&&vm.routeComposer(value)){setInput(\"\")}",
+      "else if(project==null&&mainSelected&&vm.composer.routeComposer(value)){setInput(\"\")}",
       "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
   ],
@@ -164,7 +164,7 @@ const checks=[
   ]
 ];
 for(const [name,file,needles] of checks) test(name,()=>{
-  const source=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
+  const source=file==="Cortex workspace"?require("./lib/ui-source.cjs").cortexWorkspace():fs.readFileSync(path.join(__dirname,"..",file),"utf8");
   for(const needle of needles)assert.ok(source.includes(needle),`${file}: missing ${needle}`);
 });
 

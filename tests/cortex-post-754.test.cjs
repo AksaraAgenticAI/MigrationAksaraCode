@@ -11,7 +11,7 @@ const cortex='android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/
 const foundation='android-native/app/src/cortex/assets/cortex-foundation/';
 const read=p=>fs.readFileSync(p,'utf8');
 const latch=read(main+'core/linux/TerminalModifierLatch.kt');
-const screen=read(cortex+'CortexPreviewScreen.kt');
+const screen=require("./lib/ui-source.cjs").cortexWorkspace();
 
 test('extra-key Ctrl/Alt are one-shot latches consumed where input is delivered',()=>{
   assert.match(latch,/fun onCodePoint\(\) = release\(\)/);
@@ -40,7 +40,7 @@ test('terminal modifiers never leak into the composer, and a new session starts 
 test('Doctor: four categories, one Run action, separate consented utilities, no mode selector',()=>{
   const health=read(cortex+'CortexDoctorHealth.kt');
   const probe=read(cortex+'CortexPanelProbe.kt');
-  const panel=screen.slice(screen.indexOf('private fun CortexDoctorPanel('),screen.indexOf('private fun CortexDoctorControl('));
+  const panel=require("./lib/ui-source.cjs").cortexPart('CortexDoctorPanel').split('internal fun CortexDoctorPanel(')[1].split('internal fun CortexDependencyInventory(')[0];
   assert.match(health,/val CATEGORIES = listOf\("Runtime","Development","Package Management","Network"\)/);
   assert.match(health,/PASSED\("Passed"\), FAILED\("Failed"\), LIMITED\("Limited"\), NOT_TESTED\("Not Tested"\)/);
   assert.doesNotMatch(health+probe+panel,/Mode\.QUICK|Mode\.FULL|enum class Mode|NOT_INSTALLED/);

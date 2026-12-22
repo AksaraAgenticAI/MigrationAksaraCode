@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const s=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+const s=require("./lib/ui-source.cjs").cortexWorkspace();
 const n=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraRuntimeService.kt','utf8');
 test('Cortex fixed slots use real session count',()=>{
  assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
@@ -16,7 +16,7 @@ test('Cortex fixed slots use real session count',()=>{
 test('Cortex retains native terminal and glass modal, samples real metrics',()=>{
  assert.match(s,/TerminalView\(ctx,null\)/);
  assert.match(s,/CortexTerminalStyle\.apply\(this,terminalTheme\)/);
- assert.match(s,/private fun CortexModal\(/);
+ assert.match(s,/internal fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
  assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
@@ -61,7 +61,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
 });
 
 test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
- assert.match(s,/private fun CortexCommandBar\(/);
+ assert.match(s,/internal fun CortexCommandBar\(/);
  assert.equal((s.match(/AksaraIcon\("cortex-paste",Modifier\.size\(21\.dp\)/g)||[]).length,2);
  assert.match(s,/AksaraSendGlyph\(enabled \|\| canInterrupt\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt","utf8");
@@ -79,7 +79,7 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
 });
 
 test('Enter icon has no separate circle, border or background',()=>{
- const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexModalAction('));
+ const dock=s.slice(s.indexOf('internal fun CortexCommandBar('),s.indexOf('internal fun CortexModalAction('));
  const start=dock.lastIndexOf('Box(Modifier.size(40.dp)');
  assert.ok(start>=0,'Aligned Enter control must exist');
  const enter=dock.slice(start);
@@ -116,7 +116,7 @@ test('Cortex agents use a consistent root path and OpenCode disables mouse captu
 
 test('Cortex GitHub and package panels stay concise and preserve package counts',()=>{
  assert.doesNotMatch(s,/Termux workspace:|Clone with: gh repo clone OWNER\/REPO/);
- const packages=s.slice(s.indexOf('private fun CortexPackagesPanel('),s.indexOf('private fun CortexGitHubPanel('));
+ const packages=s.slice(s.indexOf('internal fun CortexPackagesPanel('),s.indexOf('internal fun CortexGitHubPanel('));
  assert.match(s,/CortexPackageGroup\("Git & Essential"/);
  assert.match(packages,/Text\(group\.name/);
  assert.match(packages,/packageCountLabel\(count,group\.packages\.size\)/);
@@ -156,10 +156,10 @@ test('Cortex HUB owns GitHub, Packages, Doctor and Storage',()=>{
 });
 
 test('Tutorial Library replaces the command catalogue with searchable step-by-step guides',()=>{
- assert.match(s,/private fun CortexTutorialLibrary\(/);
+ assert.match(s,/internal fun CortexTutorialLibrary\(/);
  assert.match(s,/private val cortexTutorials=listOf/);
  assert.match(s,/CortexTutorial\("Git & GitHub","Connect GitHub","Beginner → Advanced"/);
- const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
+ const library=s.slice(s.indexOf('internal fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
  assert.match(library,/CortexSearchField\(query/);
  assert.match(library,/LazyColumn/);
  assert.match(library,/items\(tutorial\.steps\)/);
@@ -192,7 +192,7 @@ test('Smart Clipboard shares the same UI, pastes without sending and can clear',
 
 test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizing',()=>{
  assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
- const command=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexModalAction('));
+ const command=s.slice(s.indexOf('internal fun CortexCommandBar('),s.indexOf('internal fun CortexModalAction('));
  assert.match(command,/if\(adaptive\)[\s\S]*heightIn\(min=48\.dp,max=164\.dp\)/);
  assert.match(command,/return[\s\S]*height\(48\.dp\)/);
 });
@@ -239,7 +239,7 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
 });
 test('New Cortex UI uses Humanistic icon identities and customizable text tokens without gold accents',()=>{
  assert.match(s,/AksaraSettingsRow\("GitHub","github"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
- assert.match(s,/Text\(step\.command,color=uiTextColor\(pale\)/);
+ assert.match(s,/Text\(step\.command,color=uiTextColor\(AksaraUnifiedGlass\.primary\)/);
  assert.match(s,/TextButton\(onClick=\{CortexClipboardHistory\.copy\(context,step\.title,step\.command,persist=true\)/);
  const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
  assert.match(history,/manager\.setPrimaryClip\(clip\)/);
@@ -255,8 +255,8 @@ test('New Cortex UI uses Humanistic icon identities and customizable text tokens
 });
 
 test('Tutorial Library uses searchable scrollable cards and copyable code steps',()=>{
- const library=s.slice(s.indexOf('private fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
- const search=s.slice(s.indexOf('private fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
+ const library=s.slice(s.indexOf('internal fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
+ const search=s.slice(s.indexOf('internal fun CortexSearchField('),s.indexOf('private fun CortexThermalLabel('));
  assert.match(search,/AksaraGlobalSearchField\(/);
  assert.match(library,/CortexSearchField\(query/);
  assert.match(library,/LazyColumn/);
@@ -269,7 +269,7 @@ test('Tutorial Library uses searchable scrollable cards and copyable code steps'
  assert.doesNotMatch(s,/CortexCommandEntry|cortexCommandLibrary/);
 });
 test('Cortex command dock has no separator before the placeholder',()=>{
- const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexModalAction('));
+ const dock=s.slice(s.indexOf('internal fun CortexCommandBar('),s.indexOf('internal fun CortexModalAction('));
  assert.doesNotMatch(dock,/Modifier\.width\(1\.dp\)\.height\(21\.dp\)/);
 });
 

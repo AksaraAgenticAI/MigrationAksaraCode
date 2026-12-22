@@ -20,7 +20,7 @@ test("Aksara HUB opens the shared browser directly as item one",()=>{
 });
 
 test("Cortex HUB hides Browser without removing terminal browser capability",()=>{
- const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexPreviewScreen.kt");
+ const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  const hub=cortex.slice(cortex.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),cortex.indexOf('"Command Library" -> CortexCommandLibrary'));
  const github=hub.indexOf('AksaraSettingsRow("GitHub"');
  const browser=hub.indexOf('AksaraSettingsRow("Browser"');
@@ -59,7 +59,7 @@ test("Studio image action, temporary TTS hiding, and AI Horde settings copy are 
 test("Global Search UI is shared by Studio, Main Chat, and Cortex",()=>{
  const component=read("main/java/my/aksara/nativeapp/core/design","AksaraGlobalSearchField.kt");
  const mainChat=read("main/java/my/aksara/nativeapp/feature/chat","AksaraSearchHub.kt");
- const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexPreviewScreen.kt");
+ const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.match(component,/AksaraIcon\("search"/);
  assert.match(mainChat,/AksaraGlobalSearchField/);
  assert.match(cortex,/AksaraGlobalSearchField/);

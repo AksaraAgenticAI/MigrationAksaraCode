@@ -90,7 +90,7 @@ test('Cortex routing: kernel ownership, stale busy recovery and no fall-through 
     assert.ok(!/sentence|consecutive/i.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')), 'no sentence detection');
     assert.ok(!/arguments\.size\s*(?:>|<|==)/.test(source), 'no argument-count threshold');
   }
-  const screen = read(cortex + 'CortexPreviewScreen.kt');
+  const screen = require("./lib/ui-source.cjs").cortexWorkspace();
   assert.match(screen, /it never falls through to Bash/);
   assert.match(screen, /ComposerHold\.AGENT_NOT_READY/);
   const hook = read('android-native/app/src/cortex/assets/cortex-foundation/aksara-signature-terminal');

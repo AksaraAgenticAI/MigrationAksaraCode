@@ -50,7 +50,7 @@ test("Focus and spring motion remain global across Chat, Dashboard, Voice, Corte
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
   assert.match(read(main+"feature/today/TodayScreen.kt"),/AksaraModalFocusLayer\(scene,detailFocus/);
   assert.match(read(main+"feature/voice/VoiceScreen.kt"),/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
-  assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
+  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/AksaraModalFocusLayer\(scene,modalFocus/);
   const focus=read(main+"core/design/AksaraNativeGlassDialog.kt");
   assert.match(focus,/clearFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
   assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
@@ -76,7 +76,7 @@ test("Global UI audit runs inside existing source-check and is documented",()=>{
 test("In-app modal optics preserve wallpaper-only focus and restore flat theme scenes",()=>{
   const chat=read(main+"feature/chat/AksaraScreen.kt");
   const dashboard=read(main+"feature/today/TodayScreen.kt");
-  const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
   const voice=read(main+"feature/voice/VoiceScreen.kt");
   assert.match(chat,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
   assert.match(chat,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
@@ -92,7 +92,7 @@ test("In-app modal optics preserve wallpaper-only focus and restore flat theme s
   }
 });
 test("Camera mode rail preserves capabilities and centers the selected page",()=>{
-  const camera=read(main+"feature/chat/CameraVisionDialog.kt");
+  const camera=require("./lib/ui-source.cjs").cameraVision();
   assert.match(camera,/HorizontalPager\(state=pager/);
   assert.match(camera,/contentPadding=PaddingValues\(horizontal=\(maxWidth-pageWidth\)\/2\)/);
   assert.match(camera,/pager\.settledPage/);
@@ -111,7 +111,7 @@ test("Dashboard detail sections and tiles use borderless non-optical rows",()=>{
 });
 
 test("Camera live optical source is isolated from capture, bounded and uses shared glass",()=>{
-  const camera=read(main+"feature/chat/CameraVisionDialog.kt");
+  const camera=require("./lib/ui-source.cjs").cameraVision();
   const glass=read(main+"feature/chat/CameraLiveGlass.kt");
   assert.match(camera,/CameraLiveGlassSource\(cameraGlassFrame,cameraBackdrop,Modifier\.matchParentSize\(\)\)/);
   assert.match(camera,/LocalBackdrop provides cameraBackdrop/);
@@ -138,7 +138,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
   const hub=read(main+"feature/chat/AksaraHub.kt");
-  const camera=read(main+"feature/chat/CameraVisionDialog.kt");
+  const camera=require("./lib/ui-source.cjs").cameraVision();
   assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP"'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
   assert.match(mcp,/if \(customOpen\) Modifier\.fillMaxHeight\(\)\.verticalScroll\(rememberScrollState\(\)\) else Modifier/);

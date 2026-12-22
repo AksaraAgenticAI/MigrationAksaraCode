@@ -18,7 +18,7 @@ test("every capability cited as existing is still implemented by a file in the t
 });
 
 test("Terminal is the unified workspace: no selector, no Hub entries, tasks and environment inside it",()=>{
-  const screen=fs.readFileSync(path.join(root,kotlin+"CortexPreviewScreen.kt"),"utf8");
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.doesNotMatch(screen,/CortexEngineSelector/);
   const hub=screen.slice(screen.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),screen.indexOf('"SSH" -> if(vm.status!="Ready")'));
   assert.doesNotMatch(hub,/Tasks|Terminal|Execution Environment|OpenCode|Hermes|CortexSlot\.entries/);

@@ -310,7 +310,7 @@ class NativeGatewayContractTest {
             val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question).put("history",history).put("contextFallback",true)).getJSONObject("nativePlan")
             // Wording never changes effort or URL reading; the provider decides through the intent route.
             assertEquals("medium",plan.getString("effort"))
-            assertFalse(plan.getBoolean("url"))
+            assertFalse(plan.has("url"))
         }
     }
     @Test fun effortFollowsOwnerModeNotSearchWording(){
@@ -372,7 +372,7 @@ class NativeGatewayContractTest {
         for(q in listOf("Aku ada tiga ayat dalam puisi ini","Jawab 3 ayat","Bina contoh kod dengan URL https://example.org/","https://example.org/")){
             val p=NativeRequestPolicy.prepare(JSONObject().put("question",q)).getJSONObject("nativePlan")
             assertEquals(q,"default",p.getString("format"))
-            assertFalse(q,p.getBoolean("url"))
+            assertFalse(q,p.has("url"))
         }
     }
 
@@ -431,7 +431,7 @@ class NativeGatewayContractTest {
         assertFalse("Chat skill registry is retired",plan.has("coreSkills"))
         val scoped=NativeRequestPolicy.prepare(JSONObject(payload.toString())
             .put("question","https://example.org/"),personalTextTransport=true).getJSONObject("nativePlan")
-        assertFalse(scoped.getBoolean("url"))
+        assertFalse(scoped.has("url"))
         val blocked=JSONObject(payload.toString()).put("question","API key: fixture-secret-value")
         val defaultPolicy=NativeRequestPolicy.prepare(blocked).getJSONObject("nativePlan")
         val personalPolicy=NativeRequestPolicy.prepare(blocked,personalTextTransport=true).getJSONObject("nativePlan")

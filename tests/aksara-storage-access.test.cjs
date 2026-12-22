@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'../android-native/app/src',p),'utf8');
 const activity=read('main/java/my/aksara/nativeapp/MainActivity.kt');
-const cortex=read('cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt');
+const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
 
 test('launch never asks for file access or any runtime permission',()=>{
   assert.doesNotMatch(activity,/Storage Access|MANAGE_[A-Z_]*ALL_FILES|requestPermissions|RequestMultiplePermissions|LaunchedEffect\(Unit\)\{[^}]*request/);

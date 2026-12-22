@@ -6,7 +6,7 @@ const main=root+'main/java/my/aksara/nativeapp/';
 const cortex=root+'cortex/java/my/aksara/nativeapp/core/linux/';
 const read=p=>fs.readFileSync(p,'utf8');
 test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
- const c=read(cortex+'CortexPreviewScreen.kt');
+ const c=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.ok(c.includes('AksaraAccountEntry { dialog="Settings:Account" }'));
  for(const title of ['Keyboard','Ubuntu','OpenCode','Hermes','System Monitor'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('AksaraSettingsRow(uiLabel("About","Tentang"),"info"'));

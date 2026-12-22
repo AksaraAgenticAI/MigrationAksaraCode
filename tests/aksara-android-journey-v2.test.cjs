@@ -147,7 +147,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(voice,/var voiceDialog by remember/);
   assert.doesNotMatch(voice,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
   assert.doesNotMatch(voice,/AksaraButton\("×",\{modePicker=false\}/);
-  const cortex=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.doesNotMatch(cortex,/Interactive PTY \/ IME|CPU aplikasi Aksara sahaja/);
   // Presence without a run is Not Tested, never a pass (CortexDoctorHealth).
   assert.match(cortex,/CortexDoctorHealth\.Status\.NOT_TESTED\.label/);

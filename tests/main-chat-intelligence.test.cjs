@@ -115,9 +115,9 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.doesNotMatch(about,/AKSARA A\.I/i);
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
- const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
+ const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));
- const aboutCortex=cortex.slice(cortex.indexOf('"About Cortex" -> {'),cortex.indexOf('"Smart Clipboard" -> {'));
+ const aboutCortex=cortex.slice(cortex.indexOf('private fun CortexAbout()'),cortex.indexOf('internal fun CortexStorageBrowser('));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(aboutCortex,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
 });
@@ -252,7 +252,7 @@ test("Camera Vision dialog receives the workspace backdrop composition local",()
 });
 test("Camera Vision failures can be copied from local diagnostics without ADB",()=>{
  const diagnostics=read("feature/chat/CameraVisionDiagnostics.kt");
- const camera=read("feature/chat/CameraVisionDialog.kt");
+ const camera=require("./lib/ui-source.cjs").cameraVision();
  const activity=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/MainActivity.kt"),"utf8");
  assert.match(diagnostics,/setDefaultUncaughtExceptionHandler/);
  assert.ok(diagnostics.includes("last-crash.txt"));
@@ -289,7 +289,7 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
 });
 
 test("R24 camera owns bound use cases and requires a real stream before capture",()=>{
- const camera=read("feature/chat/CameraVisionDialog.kt");
+ const camera=require("./lib/ui-source.cjs").cameraVision();
  assert.match(camera,/repeatOnLifecycle\(Lifecycle\.State\.STARTED\)/);
  assert.doesNotMatch(camera,/\.unbindAll\(|DisposableEffect\(cameraProvider\)/);
  assert.ok(camera.includes("provider?.unbind(*owned.toTypedArray())"));

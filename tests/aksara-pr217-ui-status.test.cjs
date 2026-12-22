@@ -29,7 +29,7 @@ test("physical verification hotfix preserves data/voice boundaries",()=>{
  assert.doesNotMatch(voice.split("fun VoiceSpeechDiagnostics")[0],/SpeechModelReadiness\.query|AksaraText\(c\.tier/);
  assert.match(voice,/SpeechModelReadiness\.query\(app,"en-US"\)/);
  assert.match(read(main+"feature/chat/LocalConversationTranslation.kt"),/if\(listen.activeId=="translation"\)"stop" else "audio-play"/);
- const screen=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ const screen=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.doesNotMatch(screen,/cortexTelemetryInk|cortexTelemetryLevel/);
  assert.match(screen,/"Ubuntu 26\.04 ARM64 · Native ELF Loader"/);
 });
