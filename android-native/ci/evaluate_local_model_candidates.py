@@ -38,8 +38,6 @@ def main():
                     assert hashlib.file_digest(file,"sha256").hexdigest()==row["sha256"]
                 start=time.monotonic()
                 prompt="Jawab ringkas dalam bahasa Melayu: apakah maksud memori?"
-                if model_id.startswith("qwen"):
-                    prompt+=" /no_think"
                 with log.open("wb") as out:
                     process=subprocess.run([str(args.engine.resolve()),str(model),prompt],stdout=out,stderr=subprocess.STDOUT,timeout=600)
                 report.update({"elapsed_host_seconds":round(time.monotonic()-start,3),"exit_code":process.returncode})

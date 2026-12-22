@@ -56,6 +56,25 @@ class StageTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             stage.stage_release(self.payload, self.assets, "latest")
 
+    def published(self, **changes):
+        asset = {"name": stage.ARCHIVE, "state": "uploaded", "size": 11, "digest": "sha256:" + digest(b"workstation"), **changes}
+        return {"draft": changes.get("draft", False), "tag_name": changes.get("tag_name", "cortex-qa-" + "b" * 40 + "-7-1"), "assets": [asset]}
+
+    def test_private_build_uses_a_public_release_with_the_identical_workstation(self):
+        newer = self.published(tag_name="aksara-" + "c" * 40 + "-9-1", digest="sha256:" + "0" * 64)
+        with mock.patch.object(stage, "list_releases", return_value=[newer, self.published()]):
+            stage.stage_published(self.payload, self.assets)
+        url = json.loads((self.assets / "workstation-download.json").read_text())["url"]
+        self.assertEqual(url, stage.RELEASES + "cortex-qa-" + "b" * 40 + "-7-1/" + stage.ARCHIVE)
+
+    def test_private_build_stops_when_no_public_workstation_is_identical(self):
+        for changes in ({"digest": "sha256:" + "0" * 64}, {"digest": None}, {"size": 12}, {"state": "starter"},
+                        {"name": "other.zst"}, {"draft": True}, {"tag_name": "latest"}):
+            with mock.patch.object(stage, "list_releases", return_value=[self.published(**changes)]):
+                with self.assertRaisesRegex(SystemExit, "No public release carries this workstation"):
+                    stage.stage_published(self.payload, self.assets)
+        self.assertFalse((self.assets / "workstation-download.json").exists())
+
     def test_validation_descriptor_can_never_look_like_a_release(self):
         stage.stage_validation(self.assets)
         self.assertFalse((self.assets / stage.ARCHIVE).exists())

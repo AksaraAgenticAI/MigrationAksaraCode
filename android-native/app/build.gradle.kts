@@ -27,7 +27,7 @@ val productionApplicationId = "io.renaissance"
 // Cortex payloads are ARM64-only. x86_64 is added for UI tests on an emulator, never for distribution.
 val emulatorTestAbi = providers.gradleProperty("aksaraEmulatorAbi").orNull == "true"
 val nativeAbis = listOf("arm64-v8a") + if (emulatorTestAbi) listOf("x86_64") else emptyList()
-// Release builds stay unminified until the minified artifact passes on-device validation.
+// Owner decision: production releases are not minified. aksaraMinify is a local experiment that no workflow uses.
 // -PaksaraTestBuildType=benchmark (minified) or release runs src/deviceTest against that build.
 val deviceTestBuildType = providers.gradleProperty("aksaraTestBuildType").orNull
 require(deviceTestBuildType in setOf(null, "benchmark", "release")) { "aksaraTestBuildType must be benchmark or release" }

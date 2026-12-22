@@ -11,7 +11,6 @@ import base64
 import os
 from pathlib import Path
 import re
-import secrets
 import subprocess
 import tempfile
 
@@ -20,19 +19,6 @@ import sign_release_apk as release
 PACKAGE = release.APPLICATION_ID
 RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
 PERMISSION = "android.permission.RECORD_AUDIO"
-
-
-def key(directory, name):
-    password = secrets.token_hex(16)
-    store = directory / f"{name}.p12"
-    subprocess.run(["keytool", "-genkeypair", "-keystore", store, "-storetype", "PKCS12", "-alias", "throwaway",
-                    "-keyalg", "RSA", "-keysize", "2048", "-validity", "2", "-dname", f"CN=Throwaway {name}",
-                    "-storepass:env", "THROWAWAY"], env={**os.environ, "THROWAWAY": password}, check=True, capture_output=True)
-    listing = subprocess.run(["keytool", "-list", "-v", "-keystore", store, "-storepass:env", "THROWAWAY"],
-                             env={**os.environ, "THROWAWAY": password}, check=True, capture_output=True, text=True).stdout
-    return {"CORTEX_KEYSTORE_B64": base64.b64encode(store.read_bytes()).decode(), "CORTEX_KEYSTORE_PASSWORD": password,
-            "CORTEX_KEY_ALIAS": "throwaway", "CORTEX_KEY_PASSWORD": password,
-            "CORTEX_CERT_SHA256": re.search(r"SHA256: ([0-9A-F:]{95})", listing)[1]}
 
 
 def main():
@@ -69,14 +55,16 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="aksara-upgrade-") as temporary:
         folder = Path(temporary)
-        ours, stranger = key(folder, "owner"), key(folder, "stranger")
+        ours, stranger = (release.throwaway_key(folder, f"CN=Throwaway {name}") for name in ("owner", "stranger"))
         old, new, foreign, test = (folder / f"{name}.apk" for name in ("old", "new", "foreign", "test"))
         for identity, source, target, code in ((ours, args.old, old, args.version_code),
                                                (ours, args.new, new, args.version_code + 1),
                                                (stranger, args.new, foreign, args.version_code + 1)):
             os.environ.update(identity)
             release.sign(source, target, code)
-        subprocess.run([release.tool("apksigner"), "sign", "--ks", folder / "owner.p12", "--ks-pass", "env:THROWAWAY",
+        store = folder / "owner.p12"
+        store.write_bytes(base64.b64decode(ours["CORTEX_KEYSTORE_B64"]))
+        subprocess.run([release.tool("apksigner"), "sign", "--ks", store, "--ks-pass", "env:THROWAWAY",
                         "--out", test, args.test], env={**os.environ, "THROWAWAY": ours["CORTEX_KEYSTORE_PASSWORD"]}, check=True)
         for name in (f"{PACKAGE}.test", PACKAGE):
             adb("uninstall", name, check=False)

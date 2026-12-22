@@ -13,21 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import sign_release_apk as release
 
 SCRIPT = Path(__file__).with_name("sign_release_apk.py")
-PASSWORD = "ephemeral-test-password"
 SDK = Path(os.environ["ANDROID_HOME"])
-
-
-def keystore(folder, name, subject="CN=Aksara Ephemeral Test"):
-    path = Path(folder, name + ".p12")
-    subprocess.run(["keytool", "-genkeypair", "-storetype", "PKCS12", "-keystore", path, "-alias", "test",
-                    "-keyalg", "RSA", "-keysize", "2048", "-sigalg", "SHA256withRSA", "-validity", "2",
-                    "-dname", subject, "-storepass:env", "PASS"],
-                   env={**os.environ, "PASS": PASSWORD}, check=True, capture_output=True)
-    listing = subprocess.run(["keytool", "-list", "-v", "-keystore", path, "-storepass:env", "PASS"],
-                             env={**os.environ, "PASS": PASSWORD}, check=True, capture_output=True, text=True).stdout
-    return {"CORTEX_KEYSTORE_B64": base64.encodebytes(path.read_bytes()).decode(),
-            "CORTEX_KEYSTORE_PASSWORD": PASSWORD, "CORTEX_KEY_PASSWORD": PASSWORD, "CORTEX_KEY_ALIAS": "test",
-            "CORTEX_CERT_SHA256": re.search(r"SHA256: ([A-F0-9:]{95})", listing)[1]}
 
 
 def package(folder, name, application_id="io.renaissance", code=7, attributes=""):
@@ -53,23 +39,23 @@ class SigningTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
         cls.folder = temporary.name
-        cls.key = keystore(cls.folder, "release")
-        cls.other = keystore(cls.folder, "other", "CN=Someone Else")
-        cls.debug = keystore(cls.folder, "debug", "CN=Android Debug, O=Android, C=US")
+        cls.key = release.throwaway_key(cls.folder, "CN=Aksara Ephemeral Test")
+        cls.other = release.throwaway_key(cls.folder, "CN=Someone Else")
+        cls.debug = release.throwaway_key(cls.folder, "CN=Android Debug, O=Android, C=US")
         cls.apk = package(cls.folder, "app")
 
-    def sign(self, key, apk=None, code=7):
+    def sign(self, key, apk=None, code=7, mode="sign"):
         """Runs the real command. Returns its result, the output path and what it left in TMPDIR."""
         scratch = tempfile.TemporaryDirectory(dir=self.folder)
         self.addCleanup(scratch.cleanup)
         output = Path(self.folder, "signed.apk")
         output.write_bytes(b"stale")
         environment = {name: value for name, value in os.environ.items() if name not in release.SECRETS}
-        result = subprocess.run([sys.executable, SCRIPT, "sign", apk or self.apk, output, "--version-code", str(code)],
+        result = subprocess.run([sys.executable, SCRIPT, mode, apk or self.apk, output, "--version-code", str(code)],
                                 env={**environment, **key, "TMPDIR": scratch.name}, capture_output=True, text=True)
         leftovers = [p for p in os.listdir(scratch.name) if p.startswith("aksara-release")]
         self.assertEqual(leftovers, [], "signing material must not outlive the run")
-        for secret in (PASSWORD, self.key["CORTEX_KEYSTORE_B64"][:40]):
+        for secret in (self.key["CORTEX_KEYSTORE_PASSWORD"], self.key["CORTEX_KEYSTORE_B64"][:40]):
             self.assertNotIn(secret, result.stdout + result.stderr)
         return result, output
 
@@ -82,8 +68,11 @@ class SigningTest(unittest.TestCase):
     def test_owner_pkcs12_key_signs_and_the_final_file_verifies(self):
         result, output = self.sign(self.key)
         self.assertEqual(result.returncode, 0, result.stderr)
-        release.verify_signature(output, self.key["CORTEX_CERT_SHA256"].replace(":", "").lower())
-        release.verify_identity(output, 7)
+        # Publication checks the finished file again, knowing only the public fingerprint.
+        for fingerprint, accepted in ((self.key["CORTEX_CERT_SHA256"], True), (self.other["CORTEX_CERT_SHA256"], False), ("", False)):
+            verified = subprocess.run([sys.executable, SCRIPT, "verify", output, "--version-code", "7"],
+                                      env={**os.environ, "CORTEX_CERT_SHA256": fingerprint}, capture_output=True, text=True)
+            self.assertEqual(verified.returncode == 0, accepted, verified.stderr)
 
     def test_absent_partial_and_malformed_configuration_is_refused(self):
         self.assertRefused({}, "CORTEX_KEYSTORE_B64, CORTEX_KEYSTORE_PASSWORD")
@@ -104,11 +93,23 @@ class SigningTest(unittest.TestCase):
         self.assertRefused(self.key, "Application ID", apk=package(self.folder, "dev", "io.renaissance.dev"))
         self.assertRefused(self.key, "debuggable", apk=package(self.folder, "dbg", attributes='android:debuggable="true"'))
 
+    def test_private_build_is_signed_by_a_new_key_every_time_and_never_the_release_key(self):
+        certificates = set()
+        for _ in range(2):
+            result, output = self.sign({}, mode="qa")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            shown = release.run([release.tool("apksigner"), "verify", "--print-certs", str(output)]).stdout
+            self.assertIn("OU=Not for release", shown)
+            certificates.add(re.search(r"SHA-256 digest: ([a-f0-9]{64})", shown)[1])
+        self.assertEqual(len(certificates), 2)
+        self.assertRefused(self.key, "must not be given the release key", mode="qa")
+        self.assertRefused({}, "Application ID", mode="qa", apk=package(self.folder, "dev", "io.renaissance.dev"))
+
     def test_only_the_signing_process_receives_passwords(self):
         with mock.patch.dict(os.environ, self.key):
             shown = release.run(["env"]).stdout
         self.assertNotIn("CORTEX_KEYSTORE", shown)
-        self.assertNotIn(PASSWORD, shown)
+        self.assertNotIn(self.key["CORTEX_KEYSTORE_PASSWORD"], shown)
 
 
 if __name__ == "__main__":

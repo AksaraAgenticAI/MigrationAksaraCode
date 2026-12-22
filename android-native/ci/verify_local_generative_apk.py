@@ -66,7 +66,7 @@ def verify(path):
         assert model["sha256"] == "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
         assert model["bytes"] == 105454432 and model["license"] == "Apache-2.0"
         assert "hostAcceptance" not in catalog, "Do not inherit old model acceptance"
-        assert catalog["legacyMemory"]["id"] == "qwen35-08b", "Legacy on-disk memory compatibility changed"
+        assert "legacyMemory" not in catalog, "The retired memory model must not return"
         result = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
                   "catalog_models": [row["id"] for row in catalog["models"]],
                   "apk_sha256": hashlib.file_digest(open(path, "rb"), "sha256").hexdigest(),

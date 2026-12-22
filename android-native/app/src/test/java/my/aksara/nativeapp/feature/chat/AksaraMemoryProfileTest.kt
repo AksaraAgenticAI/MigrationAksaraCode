@@ -182,15 +182,6 @@ class AksaraMemoryProfileTest{
             """{"facts":[{"topic":"kopi","value":"tak suka kopi","evidence":"Aku tak suka kopi","kind":"preference"}]}""").contains("tak suka kopi"))
     }
 
-    @Test fun deferredResultsAreSourceBoundAndIdempotent(){
-        val proposal="""{"sources":[{"id":"u1","facts":[{"topic":"projek","value":"Orchid"}]},{"id":"other","facts":[]},{"id":"u2","facts":[]}]}"""
-        val result=AksaraMemoryProfile.deferredResults(proposal,setOf("u1","u2"))
-        assertEquals(setOf("u1","u2"),result.keys)
-        assertTrue(AksaraMemoryProfile.mergeSynthesis("","projek Orchid",result.getValue("u1")).contains("Orchid"))
-        assertTrue(AksaraMemoryProfile.recognizedProposal(result.getValue("u2")))
-        assertTrue(AksaraMemoryProfile.deferredResults("""{"sources":[{"id":"u1","facts":[]},{"id":"u1","facts":[]}]}""",setOf("u1")).isEmpty())
-    }
-
     @Test fun ordinaryInformalCaptureFallback(){
         val first=AksaraMemoryProfile.learn("","hi nama Ari duk Klang Selangor")
         assertTrue(first,first.contains("Identiti => Ari"))
