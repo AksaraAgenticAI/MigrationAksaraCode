@@ -68,6 +68,12 @@ The local semantic-retrieval feature ships `intfloat/multilingual-e5-small` and 
 
 The Android tokenizer bridge is built from the pinned Rust crate graph in `android-native/app/src/main/rust/Cargo.toml` and `Cargo.lock`. Hugging Face `tokenizers` 0.22.1 is Apache-2.0; `jni` 0.21.1 is dual MIT/Apache-2.0. The Android JNI shared library is compiled from Aksara-owned bridge code with the Android NDK and a 16 KB maximum-page-size linker flag. The jni crate's MIT copyright notice is shipped at `android-native/app/src/main/assets/licenses/jni-MIT.txt`; Apache-2.0 text is shipped separately. Transitive Rust crate licenses remain those declared by their upstream packages; the complete locked dependency graph is retained for license inventory. Canonical texts: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt), [MIT License](https://opensource.org/license/mit).
 
+### Liquid Touch fluid shaders and Gravity
+
+`LiquidShaders.kt` adapts the curl, vorticity, divergence, pressure and advection steps of [WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) (revision `a2d2929`, MIT License, Copyright (c) 2017 Pavel Dobryakov). The license text ships in the app at `assets/licenses/WebGL-Fluid-Simulation-MIT.txt`. No package is added.
+
+[Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either is included; `GravityWorld.kt` is an original implementation.
+
 ## Additional distribution inventory: separate from the 212-component Maven SBOM
 
 The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. The E5-Small model and tokenizer are build-time downloaded, checksum-pinned APK assets and must appear in the APK asset hash inventory. These remain separate release gates:
