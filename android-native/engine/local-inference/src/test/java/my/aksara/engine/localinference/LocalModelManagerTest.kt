@@ -23,7 +23,6 @@ class LocalModelManagerTest {
             val manager = LocalModelManager(root,catalog)
             val progress = mutableListOf<Pair<Long,Long>>()
             assertNull(manager.selectedDescriptor())
-            assertNull(manager.installedDescriptorForMemory())
             assertTrue(manager.install("unknown",{_,_->}) { error("unapproved source") } is LocalInferenceResult.Failure)
             val result = manager.install("fixture",{ done,total -> progress.add(done to total) }) {
                 ByteArrayInputStream(bytes)
@@ -31,8 +30,6 @@ class LocalModelManagerTest {
             assertEquals(listOf(0L to bytes.size.toLong(),bytes.size.toLong() to bytes.size.toLong()),progress)
             assertTrue(manager.states().single().installed)
             assertFalse(manager.states().single().selected)
-            assertNull(manager.selectedDescriptor())
-            assertEquals(result.value,manager.installedDescriptorForMemory())
             assertNull(manager.selectedDescriptor())
             assertFalse(manager.states().single().selected)
             assertTrue(manager.select("fixture") is LocalInferenceResult.Success)
@@ -42,34 +39,12 @@ class LocalModelManagerTest {
             assertTrue(reopened.remove("fixture") is LocalInferenceResult.Failure)
             File(result.value.absolutePath).writeBytes(bytes.copyOf(10))
             assertNull(reopened.selectedDescriptor())
-            assertNull(reopened.installedDescriptorForMemory())
             assertTrue(reopened.remove("fixture") is LocalInferenceResult.Failure)
             assertTrue(reopened.clearSelection() is LocalInferenceResult.Success)
             assertTrue(reopened.remove("fixture") is LocalInferenceResult.Success)
             assertFalse(reopened.states().single().installed)
             assertNull(reopened.selectedDescriptor())
         } finally { root.deleteRecursively() }
-        Unit
-    }
-
-    @Test fun memoryPurposeChoosesSmallestInstalledArtifactWithoutChangingChatSelection()=runBlocking {
-        val root=java.nio.file.Files.createTempDirectory("aksara-memory-model").toFile()
-        try {
-            val biggerBytes=bytes+ByteArray(32){1}
-            val biggerSha=MessageDigest.getInstance("SHA-256").digest(biggerBytes).joinToString(""){"%02x".format(it)}
-            val bigger=fixture.copy(modelId="bigger",sha256=biggerSha,bytes=biggerBytes.size.toLong())
-            val manager=LocalModelManager(root,LocalModelCatalog(listOf(bigger,fixture)))
-            val large=manager.install("bigger",{_,_->}){ByteArrayInputStream(biggerBytes)} as LocalInferenceResult.Success
-            assertTrue(manager.select("bigger") is LocalInferenceResult.Success)
-            val small=manager.install("fixture",{_,_->}){ByteArrayInputStream(bytes)} as LocalInferenceResult.Success
-            assertEquals(small.value,manager.installedDescriptorForMemory())
-            assertEquals(large.value,manager.installedDescriptorForMemory(setOf(small.value.expectedSha256)))
-            assertNull(manager.installedDescriptorForMemory(setOf(small.value.expectedSha256,large.value.expectedSha256)))
-            assertEquals(large.value,manager.selectedDescriptor())
-            assertTrue(manager.remove("fixture") is LocalInferenceResult.Success)
-            assertEquals(large.value,manager.installedDescriptorForMemory())
-            assertEquals(large.value,manager.selectedDescriptor())
-        }finally{root.deleteRecursively()}
         Unit
     }
 

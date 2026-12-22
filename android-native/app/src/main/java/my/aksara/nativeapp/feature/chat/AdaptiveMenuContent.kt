@@ -58,8 +58,7 @@ internal object AdaptiveMenuRoutes {
     }
 }
 
-internal fun dreamingDisplayStatus(memoryEnabled:Boolean,legacyMemorySelected:Boolean):String =
-    if(!memoryEnabled)"Off" else if(legacyMemorySelected)"Hybrid" else "Active"
+internal fun dreamingDisplayStatus(memoryEnabled:Boolean):String = if(memoryEnabled)"Active" else "Off"
 
 // Askesis is an explicit on-device model with no automatic download or activation.
 internal const val ON_DEVICE_MODEL_NAME="Askesis"
@@ -91,18 +90,13 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
 
 /** Five rows with one shared layout. Every value is a live runtime state. */
 @Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
-    val app=LocalContext.current.applicationContext as Application
-    var legacyMemorySelected by remember{mutableStateOf(false)}
-    LaunchedEffect(app){
-        try{legacyMemorySelected=LocalChatRuntime.legacyMemorySelected(app)}catch(e:CancellationException){throw e}catch(_:Exception){legacyMemorySelected=false}
-    }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
             val (icon,status)=when(id){
                 AdaptiveMenuRoutes.ALIBABA->"alibaba-cloud-navigation" to "Incoming"
                 AdaptiveMenuRoutes.CHATGPT->"chatgpt" to chatGptSyncStatus(ChatGptTrialOwner.status)
                 AdaptiveMenuRoutes.FREE->"free-fallback" to ProviderStatusPalette.overview(state.providerHealth)
-                AdaptiveMenuRoutes.DREAMING->"dreaming-memory" to dreamingDisplayStatus(state.memoryEnabled,legacyMemorySelected)
+                AdaptiveMenuRoutes.DREAMING->"dreaming-memory" to dreamingDisplayStatus(state.memoryEnabled)
                 else->"thinking-mode" to thinkingModeLabel(state.mode)
             }
             AdaptiveMenuRow(id,icon,status,enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}

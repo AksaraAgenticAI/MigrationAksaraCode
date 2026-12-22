@@ -21,9 +21,6 @@ MODELS = [
     ("gemma3-270m-q4", "bartowski/google_gemma-3-270m-it-GGUF",
      "350f7eb1bcb5c313bc3de82a4272d25071153a3f", "google_gemma-3-270m-it-Q4_K_M.gguf",
      "c866c9f113f2e9aa2225c5997ede437392b8fa844ba5db9e4c77e315ffe20800", 253115168),
-    ("qwen35-08b-control", "lmstudio-community/Qwen3.5-0.8B-GGUF",
-     "7925ccdc665d4efdb1034791e6b553e11128e6f8", "Qwen3.5-0.8B-Q4_K_M.gguf",
-     "f5b14da98939b60bbe1019a964eba656407e1e0b64f1fe3003ff6d650e93bfec", 527502816),
 ]
 # Exact extractive contract; acceptable topic/value pairs are declared before inference.
 # Synthetic examples only, not owner conversations or training data.
@@ -116,9 +113,8 @@ def self_test():
     assert not score("apa editor aku",[],'{"statement":"apa editor aku"}')["false_memory"]
 
 def evaluate_stages(engine,path,name):
-    mode="--memory-eval-qwen-nonthinking" if name=="qwen35-08b-control" else "--memory-eval"
     prompts=[p for _,s,_ in stages.CASES for p in stages.stage_prompts(s)]
-    proc=subprocess.run([str(engine.resolve()),mode,str(path.resolve())],
+    proc=subprocess.run([str(engine.resolve()),"--memory-eval",str(path.resolve())],
                         input=("\n".join(prompts)+"\n").encode("utf-8"),capture_output=True,timeout=1200)
     lines=[line.decode("ascii").split("\t") for line in proc.stdout.split(b"\n")
            if line.startswith((b"MEMORY_LOAD\t",b"MEMORY_CASE\t"))]
@@ -182,13 +178,11 @@ def run_model(row, engine, staged=False):
                 return report
             cases = [("zero",i,c) for i,c in enumerate(CASES)] + [("fewshot",i,c) for i,c in enumerate(CASES)] + [("fewshot-new",i,c) for i,c in enumerate(NEW_CASES)]
             batch = "\n".join(prompt(c[1],v) for v,_,c in cases)+"\n"
-            mode = "--memory-eval-qwen-nonthinking" if name=="qwen35-08b-control" else "--memory-eval"
             # Native diagnostics can contain arbitrary token bytes. Keep binary
             # pipes, decode only ASCII protocol records, then strictly validate
             # the hex-encoded generation itself (never repair invalid output).
-            proc = subprocess.run([str(engine.resolve()),mode,str(path.resolve())],
+            proc = subprocess.run([str(engine.resolve()),"--memory-eval",str(path.resolve())],
                                   input=batch.encode("utf-8"),capture_output=True,timeout=1200)
-            report["mode"]=mode
             lines = [line.decode("ascii") for line in proc.stdout.split(b"\n") if line.startswith((b"MEMORY_LOAD\t",b"MEMORY_CASE\t"))]
             load = next(line.split("\t") for line in lines if line.startswith("MEMORY_LOAD\t"))
             report["load_status"],report["load_ms"] = int(load[1]),int(load[2])

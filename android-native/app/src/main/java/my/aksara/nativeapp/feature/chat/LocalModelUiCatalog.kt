@@ -13,7 +13,6 @@ internal data class LocalModelCandidate(val id:String,val name:String,val tier:S
     val license:String,val contextTokens:Int) {
     val url:String get()="https://huggingface.co/$repository/resolve/$revision/$filename"
 }
-internal data class LocalModelCatalogSnapshot(val candidates:List<LocalModelCandidate>,val legacyMemory:LocalModelCandidate?)
 internal data class LocalModelUiRow(val candidate:LocalModelCandidate,val installed:Boolean=false,
     val selected:Boolean=false,val available:Boolean=false,val status:String="Evaluating")
 
@@ -21,7 +20,7 @@ internal data class LocalModelUiRow(val candidate:LocalModelCandidate,val instal
  * No remote catalog override or model bytes in the APK. */
 internal object LocalModelUiCatalog {
     private const val ASSET="local-model-candidates.json"
-    fun parse(raw:String):LocalModelCatalogSnapshot {
+    fun parse(raw:String):List<LocalModelCandidate> {
         val json=JSONObject(raw)
         require(json.getInt("schema")==1)
         require(json.getString("status")=="evaluation-only")
@@ -29,9 +28,7 @@ internal object LocalModelUiCatalog {
         require(models.length()==1)
         val askesis=parseCandidate(models.getJSONObject(0))
         require(askesis.id==ASKESIS_ID)
-        val legacy=json.optJSONObject("legacyMemory")?.let(::parseCandidate)
-        require(legacy==null||legacy.id=="qwen35-08b")
-        return LocalModelCatalogSnapshot(listOf(askesis),legacy)
+        return listOf(askesis)
     }
 
     const val ASKESIS_ID="askesis-135m"
@@ -57,15 +54,13 @@ internal object LocalModelUiCatalog {
 
     // Only the immutable APK manifest is cached. Selection and installed weights
     // are still read/verified by the existing model manager on every operation.
-    @Volatile private var cachedManifest: LocalModelCatalogSnapshot? = null
-    suspend fun read(context:Context):LocalModelCatalogSnapshot {
+    @Volatile private var cachedManifest: List<LocalModelCandidate>? = null
+    suspend fun read(context:Context):List<LocalModelCandidate> {
         cachedManifest?.let { return it }
         return withContext(Dispatchers.IO) {
             synchronized(this@LocalModelUiCatalog) {
                 cachedManifest ?: context.applicationContext.assets.open(ASSET).bufferedReader().use {
-                    val parsed = parse(it.readText())
-                    parsed.copy(candidates = java.util.Collections.unmodifiableList(parsed.candidates))
-                        .also { ready -> cachedManifest = ready }
+                    parse(it.readText()).also { ready -> cachedManifest = ready }
                 }
             }
         }

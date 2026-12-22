@@ -15,17 +15,5 @@
       "license": "Apache-2.0",
       "contextTokens": 2048
     }
-  ],
-  "legacyMemory": {
-    "id": "qwen35-08b",
-    "name": "Qwen 3.5 0.8B",
-    "tier": "Low End \u00b7 4\u20138 GB RAM",
-    "repo": "lmstudio-community/Qwen3.5-0.8B-GGUF",
-    "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
-    "revision": "7925ccdc665d4efdb1034791e6b553e11128e6f8",
-    "sha256": "f5b14da98939b60bbe1019a964eba656407e1e0b64f1fe3003ff6d650e93bfec",
-    "bytes": 527502816,
-    "license": "Apache-2.0",
-    "contextTokens": 2048
-  }
+  ]
 }

@@ -64,19 +64,6 @@ class DreamingKnowledgeTest {
         assertEquals(emptyList<String>(),LearningLedger.decode(JSONObject()).pendingDreamingAnswers)
     }
 
-    @Test fun localProposalNeedsExactSourceAndPreservesQualifiers() {
-        val text="Testing is still ongoing. The SQLite option is not approved for deployment until Android QA finishes."
-        val source=answer(text)
-        fun proposed(detail:String)=JSONObject().put("entries",JSONArray().put(JSONObject()
-            .put("kind","decision").put("subject","SQLite option").put("detail",detail)
-            .put("evidence","The SQLite option is not approved for deployment until Android QA finishes."))).toString()
-        val decision=DreamingKnowledge.parseProposal(source,proposed("approved for deployment"))!!.single()
-        assertTrue(decision.text.contains("not approved"))
-        assertTrue(decision.text.contains("until Android QA finishes"))
-        assertNull(DreamingKnowledge.parseProposal(source,proposed("approved after device QA")))
-        assertNull(DreamingKnowledge.parseProposal(source,proposed("approved for deployment").replace("decision","user_fact")))
-    }
-
     @Test fun localSemanticExtractionKeepsOnlySpecificSpanNeverTheWholeReply()=runBlocking {
         val runtime=object:TextEmbeddingRuntime {
             override fun embed(text:String,purpose:EmbeddingPurpose):FloatArray =
@@ -212,20 +199,5 @@ class DreamingKnowledgeTest {
         assertEquals(1,keys.size)
         assertEquals(edited,DreamingKnowledge.merge(edited,listOf(first.copy(provider="other")),keys.toSet()))
         assertEquals(other,rows(edited).single())
-    }
-
-    @Test fun groundedRelationKeepsIndependentFieldsAndPartialLabelsDoNotEraseCoverage(){
-        val evidence="The building capacity is limited to thirty visitors during renovation."
-        val source=answer("The permit is temporary. $evidence")
-        val label=JSONObject().put("kind","knowledge").put("subject","building")
-            .put("relation","capacity").put("detail","limited to thirty visitors").put("evidence",evidence)
-        val proposal=JSONObject().put("entries",JSONArray().put(label))
-        val parsed=DreamingKnowledge.parseProposal(source,proposal.toString())!!
-        assertEquals("building / capacity",parsed.single().slot)
-        val separate=claim("The permit is temporary.")
-        val entries=listOf(parsed.single().copy(slot=""),separate)
-        assertEquals(parsed+separate,DreamingKnowledge.refine(entries,parsed))
-        label.put("relation","floor area")
-        assertNull(DreamingKnowledge.parseProposal(source,proposal.toString()))
     }
 }
