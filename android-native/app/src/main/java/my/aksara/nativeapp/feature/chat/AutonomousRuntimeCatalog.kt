@@ -5,6 +5,7 @@ import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.BuildConfig
+import my.aksara.nativeapp.core.network.AdaptiveCredentialProviders
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
 import org.json.JSONObject
@@ -115,6 +116,8 @@ internal object AutonomousRuntimeCatalog {
         }
     }
     suspend fun benchmark(api:ChatApi,emit:(String,String)->Unit):String = benchmarkReport(api,emit).text
+    /** Providers the gateway serves and can report on; the rest are contacted by this device. */
+    private val gatewayProviders=ProviderConnectionStatus.expected.filter{it in AdaptiveCredentialProviders.chatIds}
     suspend fun benchmarkReport(api:ChatApi,emit:(String,String)->Unit):BenchmarkReport {
         emit("autonomous.provider.probe","running")
         val start=android.os.SystemClock.elapsedRealtime()
@@ -123,7 +126,7 @@ internal object AutonomousRuntimeCatalog {
         val rows=snapshot.providers.associateBy{it.id}
         val report=buildString{
             append("Provider probe · ").append(android.os.SystemClock.elapsedRealtime()-start).append(" ms gateway round trip\n")
-            for(id in ProviderConnectionStatus.gateway){
+            for(id in gatewayProviders){
                 val row=rows[id]
                 if(row==null){append(id).append(" · unreported\n");continue}
                 append(id).append(" · ").append(row.status)
@@ -150,7 +153,7 @@ internal object AutonomousRuntimeCatalog {
         emit("autonomous.provider.probe","returned")
         val measured=mutableListOf<String>()
         var completed=0; var partial=0; var unavailable=0
-        for(id in ProviderConnectionStatus.gateway){
+        for(id in gatewayProviders){
             currentCoroutineContext().ensureActive()
             val row=rows[id]?:continue
             if(row.status in setOf("off","offline","unconfigured","misconfigured","auth error","rate limited","cooldown","unavailable","timeout")||(row.retryAfterSeconds?:0)>0){unavailable++;measured+=id+" · "+row.status+" · benchmark skipped";continue}
@@ -167,7 +170,7 @@ internal object AutonomousRuntimeCatalog {
                 NativeRuntimeBus.publish(key,if(complete&&passed==total)"ok" else "partial",ms,true);emit(key,if(complete)"returned" else "partial")
             }else{unavailable++;measured+=id+" · benchmark tidak tersedia atau gateway belum dikemas kini";NativeRuntimeBus.publish(key,"unavailable",ms,true);emit(key,"unavailable")}
         }
-        val missing=ProviderConnectionStatus.gateway.filter{it !in rows}
+        val missing=gatewayProviders.filter{it !in rows}
         unavailable+=missing.size
         missing.forEach{measured+=it+" · tidak dilaporkan oleh gateway"}
         return BenchmarkReport(report+"\n\nExact-contract benchmark (bukan skor IQ):\n"+measured.joinToString("\n"),completed,partial,unavailable)

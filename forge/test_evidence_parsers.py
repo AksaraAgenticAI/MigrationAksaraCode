@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import unittest
 import tempfile
 import struct
@@ -16,8 +17,15 @@ bytecode = load("bytecode-summary")
 product = load("product-evidence")
 ir = load("ir-summary")
 visual = load("visual-evidence")
+mutation = load("provider-mutation")
 
 class EvidenceTests(unittest.TestCase):
+    def test_mutated_product_file_compiles_on_its_own(self):
+        """The mutation step runs only when Forge changes, so a new reference would break it unnoticed."""
+        root = Path(__file__).resolve().parent.parent
+        source = (root / mutation.SOURCE).read_text(encoding="utf-8").split("\n", 1)[1]
+        self.assertEqual(re.findall(r"my\.aksara\.nativeapp\.[\w.]+", source), [])
+
     def fixture(self):
         commit = "a" * 40
         m = {"owner": "A", "name": "foo", "descriptor": "()V"}

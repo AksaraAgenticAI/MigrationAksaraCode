@@ -5,8 +5,6 @@ object ProviderConnectionStatus {
     /** Every Free Fallback provider in display order. Display order never influences routing. */
     val expected = listOf("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm",
         "llmfaucet", "kilo", "ai_horde", "ovhcloud", "blockrun")
-    /** Providers the gateway serves and can report on; the rest are contacted by this device. */
-    val gateway = expected.filter { it in my.aksara.nativeapp.core.network.AdaptiveCredentialProviders.chatIds }
     fun state(status: String, http: Int = 0, reason: String = ""): String {
         val value = status.trim().lowercase(java.util.Locale.ROOT)
         if (reason == "cooldown" && http == 0) return "cooldown"
