@@ -22,6 +22,33 @@ Pull requests build, check and package the same unsigned release, and exercise t
 
 Do not rename or recreate `aksara-cortex-preview.yml`. GitHub counts run numbers per workflow file, so a new file would restart the version code and Android would refuse the update.
 
+## Checking the update path
+
+`android-native/ci/validate_upgrade.py` installs one build over another on an emulator, using keys it creates and discards. It expects an update signed by another key to be rejected, the next version to be accepted as the same installation with its data intact, and an older version to be rejected. An emulator result does not replace step 7 of the owner checklist, which uses the real key on a real phone.
+
+## Package size
+
+530 MB is a target, not a limit. Everything below stays in the package so that it works without a download.
+
+| ARM64 release | File | Inside the file |
+|---|---|---|
+| Before (last debug package) | 588.9 MB | debuggable, DEX 70.3 MB |
+| Release, not minified (what CI builds) | 561.9 MB | DEX 53.1 MB |
+| Release, minified (`-PaksaraMinify=true`) | 520.9 MB | DEX 12.4 MB, resources 4.9 MB |
+
+| Compressed content | MB |
+|---|---|
+| E5 embedding model | 221.0 |
+| Camera restoration models | 101.2 |
+| Native ARM64 libraries | 57.8 |
+| Speech models | 35.9 |
+| Camera accelerator model | 31.0 |
+| Offline Malay translation model | 30.6 |
+| Cortex workstation payload | 20.7 |
+| DEX, resources, fonts, OCR and the rest | about 22 |
+
+The minified build stays opt-in until it has been used on an ARM64 phone. `ci/check_jni_classes.py` compares the two packages and lists classes that native code names but minification removed; run it before turning minification on.
+
 ## Owner checklist
 
 Do this on your own computer. Nobody else needs the keystore, its Base64 text or its passwords, and they must never be pasted into a chat, an issue or a commit.

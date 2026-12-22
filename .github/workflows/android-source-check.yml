@@ -140,6 +140,7 @@ jobs:
       - run: python3 -m unittest android-native/ci/test_bootstrap_snapshot_check.py
       - run: python3 -m unittest android-native/ci/test_stage_online_workstation.py
       - run: python3 -m unittest discover -s android-native/ci -p test_verify_retired_assets_apk.py
+      - run: python3 -m unittest discover -s android-native/ci -p test_check_jni_classes.py
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node scripts/sync-aksara-brain.cjs --check
