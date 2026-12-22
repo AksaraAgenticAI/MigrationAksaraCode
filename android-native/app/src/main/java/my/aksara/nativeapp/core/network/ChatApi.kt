@@ -46,9 +46,13 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false,
+        /** Answered by a public endpoint this device asked itself: its action results return to that same conversation. */
+        val direct:Boolean=false) : ChatEvent
 }
-class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
+class ApiFailure(val status: Int, message: String, val retryAfter: String? = null,
+    /** A provider may already have worked on this request, so no other route may be asked. */
+    val accepted: Boolean = false) : IOException(message)
 internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
 object Ndjson {
     fun parse(line: String): ChatEvent? {
@@ -102,7 +106,8 @@ object Ndjson {
                 )
             }
             "error" -> throw ApiFailure(item.optInt("status", 502), item.optString("error", "Permintaan gagal."),
-                item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString())
+                item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString(),
+                accepted = item.optString("code").let{code->code=="STREAM_INTERRUPTED"||code.isBlank()&&item.optInt("status",502) !in setOf(429,503)})
             else -> null // forward-compatible heartbeat / metadata frames
         }
     }
@@ -171,7 +176,7 @@ internal fun publicEvidencePayload(question:String):JSONObject {
 }
 
 internal data class TaskInferenceRoute(val provider:String,val model:String){
-    init{require(provider in AdaptiveCredentialProviders.chatIds&&model.length<=140&&PersonalProviderCatalog.validModel(model))}
+    init{require(provider in AdaptiveCredentialProviders.taskRouteIds&&model.length<=140&&PersonalProviderCatalog.validModel(model))}
     fun encode()=JSONObject().put("provider",provider).put("model",model)
     companion object {
         fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"))
@@ -218,6 +223,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private var adaptiveVault:PersonalProviderVault?=null
     private var adaptiveDraft:PersonalProviderVault.Credential?=null
     private var taskBinding:TaskInferenceBinding?=null
+    private var publicEngine:PublicInferenceEngine?=null
     private var taskScoped=false
     internal fun withTaskInference(initial:TaskInferenceRoute?,persist:suspend (TaskInferenceRoute)->Unit):ChatApi=
         ChatApi(origin,client,nativeCore,nativeOrigin).also{
@@ -237,6 +243,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun withAdaptiveVault(context:android.content.Context):ChatApi = apply {
         adaptiveVault=PersonalProviderVault(context.applicationContext)
     }
+    /** Main Chat only: lets ordinary Adaptive turns use approved public endpoints beside the gateway. */
+    internal fun withPublicInference(engine:PublicInferenceEngine):ChatApi = apply{publicEngine=engine}
+    /** A model asked Android for public evidence. Only the isolated query travels, never the conversation. */
+    internal fun publicSearch(query:String):Flow<ChatEvent>{
+        check(nativeCore&&personalSession==null)
+        return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.adaptiveVault=adaptiveVault}.chat(publicEvidencePayload(query))
+    }
     internal fun withPersonal(session:PersonalInferenceSession):ChatApi {
         check(nativeCore){"Personal inference requires Native Core."}
         return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.personalSession=session}
@@ -255,6 +268,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun canSharePublicResearchTopic(topic:String):Boolean =
         personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
     internal fun usesPersonalInference()=personalSession!=null
+    internal fun usesPublicInference()=personalSession==null&&!taskScoped&&publicEngine?.approvedIds()?.isNotEmpty()==true
     // Persist only the route fingerprint; no credentials or account identity in a checkpoint.
     internal fun autonomousRouteBinding():String {
         val personal=personalSession
@@ -433,7 +447,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }
         }}
     } ?: if(nativeCore)flow {
-        NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(payload)) }
+        val direct=publicEngine?.takeIf{!taskScoped&&adaptiveDraft==null}
+        NativeInferenceScheduler.runNetwork { emitAll(direct?.chat(payload){chatUnscheduled(payload)}?:chatUnscheduled(payload)) }
     } else chatUnscheduled(payload)).onEach{event->
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
@@ -465,7 +480,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     }
                     if (!res.isSuccessful) {
                         val body = runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }.getOrDefault(JSONObject())
-                        throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body))
+                        throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body),
+                            accepted = body.optString("code")=="STREAM_INTERRUPTED")
                     }
                     val source = res.body?.source() ?: throw IOException("The response stream was empty.")
                     var done = false; var chars = 0

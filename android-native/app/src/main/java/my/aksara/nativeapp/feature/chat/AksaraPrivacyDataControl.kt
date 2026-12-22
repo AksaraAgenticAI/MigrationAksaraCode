@@ -44,7 +44,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
                 adaptiveApproved=AdaptivePoolConsent.allowed(context)
             }
             if(!adaptiveApproved)PrivacyNote(uiLabel(AdaptivePoolConsent.OFF_EN,AdaptivePoolConsent.OFF_MS))
-        
+            PublicProviderApproval(enabled)
         }
         PrivacySection(""){
             val activity=context as? my.aksara.nativeapp.MainActivity
@@ -118,3 +118,17 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     }
 }
 @Composable private fun PrivacyNote(text:String)=AksaraText(text,size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
+
+/** The one approval for public providers contacted by this device, wherever it is shown. */
+@Composable internal fun PublicProviderApproval(enabled:Boolean){
+    val context=LocalContext.current
+    val changes by AdaptivePoolConsent.publicChanges.collectAsState()
+    val approved=remember(changes){AdaptivePoolConsent.publicAllowed(context)}
+    val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        PrivacyNote(uiLabel(AdaptivePoolConsent.PUBLIC_EN,AdaptivePoolConsent.PUBLIC_MS))
+        AksaraCompactSelector(uiLabel("Public Providers","Penyedia Awam"),listOf(on,off),if(approved)on else off,enabled=enabled){choice->
+            AdaptivePoolConsent.setPublic(context,choice==on)
+        }
+    }
+}

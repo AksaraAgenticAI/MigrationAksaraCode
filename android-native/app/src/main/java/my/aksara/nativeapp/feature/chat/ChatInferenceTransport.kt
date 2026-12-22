@@ -59,7 +59,8 @@ internal class ChatInferenceTransport(
         // Native code is the execution authority: only actions Android offered for this turn, through each
         // action's own consent path. A provider call or gateway handoff is never itself authorization.
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}.orEmpty()
-        fun admits(d:NativeActionDirective)=d.action in offered&&(nativeEligible||d.action=="media.generate")&&!semanticResolved&&!hasEpisode&&
+        // A direct model is offered the public search the gateway performs internally for its own providers.
+        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action=="web.search"&&offered.isNotEmpty())&&(nativeEligible||d.action=="media.generate")&&!semanticResolved&&!hasEpisode&&
             SemanticNativeActions.webAllowed(d,webSearchEnabled)
         suspend fun execute(directive:NativeActionDirective):ChatEvent.Done?{
             val plan=SemanticNativeActions.authorizedHandoff(directive,question)
@@ -142,7 +143,8 @@ internal class ChatInferenceTransport(
         // An ordinary direct provider stream is bounded by socket inactivity
         // and Stop, not by a second total collection timer. Buffered direct
         // sends keep their transport deadline; specialized research keeps its guard.
-        if(hasPersonalSession&&!collaborate)events.collect{deferOrConsume(it)}
+        // The same holds when a public endpoint may answer: each exchange has its own inactivity limit.
+        if(hasPersonalSession&&!collaborate||!hasPersonalSession&&api.usesPublicInference())events.collect{deferOrConsume(it)}
         else withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
             events.collect { deferOrConsume(it) }
         }
@@ -154,7 +156,7 @@ internal class ChatInferenceTransport(
         while(next!=null&&isCurrentRequest()){
             val current:ChatEvent.Done=next
             next=null
-            val gateway=!hasPersonalSession
+            val gateway=!hasPersonalSession&&!current.direct
             val turn=current.actionTurn?:current.nativeAction?.let{d->
                 NativeActionTurn(listOf(NativeActionTurn.Call("call-0",NativeActionSchema.functionName(d.action),d)),null)}
             if(turn==null){consumeEvent(current);break}
@@ -178,7 +180,7 @@ internal class ChatInferenceTransport(
                 val prior=turnRun.prior(d)
                 val result=when{
                     prior!=null->prior.result
-                    d!=null&&admits(d)&&finishedEvent==null->execute(d)
+                    d!=null&&admits(d,current.direct)&&finishedEvent==null->execute(d)
                     else->null
                 }
                 currentCoroutineContext().ensureActive()
@@ -199,6 +201,8 @@ internal class ChatInferenceTransport(
             if(repeatedOnly)turnRun.audit+=("Repeated calls" to "Identical calls reused their results; no further provider round trip")
             val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
                 repeatedOnly->null
+                // A public endpoint receives what the shared pool would: public readings, or only that an action completed.
+                current.direct->turn.resume?.takeIf{adaptiveSharingAllowed()&&step.any(AdaptiveReadback::informs)}?.let{resume->{_->resume(step.map(AdaptiveReadback::observation))}}
                 !gateway->if(turnRun.needsProvider(step,false))turn.resume else null
                 readback!=null->{_->api.chat(readback)}
                 else->null
@@ -378,6 +382,13 @@ internal object AdaptiveReadback {
         "linux.inventory","linux.probe","live.weather","live.prayer")
     /** Mirrors the gateway NATIVE_RESULTS envelope (150000 characters at 8000 per result). */
     const val MAX_RESULTS=16
+    /** The same disclosure rule for a provider that takes ordinary tool results instead of [row]. */
+    fun informs(e:ActionTurnRun.Executed)=e.result!=null&&e.call.directive?.action.let{it in reads||it=="web.search"}
+    fun observation(e:ActionTurnRun.Executed):NativeActionTurn.Observation{
+        val shared=informs(e)&&e.result?.let{!it.partial&&!NativeSensitiveInput.protectedMaterial(it.reply)}==true
+        return if(shared||e.result==null)e.observation
+            else NativeActionTurn.Observation(e.call.id,e.call.name,if(e.observation.error)"Not completed. Details stay on the device." else "Completed on the device. The result is shown to the user and is not included here.",e.observation.error)
+    }
     /** Generation prompts the provider itself wrote; returned so a stateless readback knows what completed. */
     private val promptEcho=setOf("studio.generate","media.generate")
 

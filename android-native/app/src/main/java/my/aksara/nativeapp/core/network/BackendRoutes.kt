@@ -38,6 +38,9 @@ object BackendNetworkErrors {
         }
         return false
     }
+    /** The request was certainly never delivered. A timeout is not proof of that. */
+    fun neverConnected(error: Throwable): Boolean =
+        generateSequence(error){it.cause}.take(8).any{it is UnknownHostException||it is ConnectException||it is NoRouteToHostException}
     fun translate(error: Throwable, origin: String): Throwable {
         if(error is ApiFailure || !transportFailed(error))return error
         val host=runCatching{java.net.URI(origin).host}.getOrNull()?:"production backend"
