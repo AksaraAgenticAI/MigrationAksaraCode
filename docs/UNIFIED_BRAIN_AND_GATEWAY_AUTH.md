@@ -18,7 +18,27 @@
   (`LocalChatRoute`, one section when the window allows) and voice (core plus the `aksara_product_knowledge` function).
 - `contracts/aksara-brain-retrieval.json` holds bilingual questions with hand-written expectations and generated rankings.
   Node and JVM tests run the same file, so Android and gateway ranking cannot drift.
+- One question can name several features. A term that a chosen section already covers counts for little when the next section
+  is chosen, so each named feature gets its own section within the same limits. Both rankers implement this.
+- The core states the difference between features that are easily confused, because BYOK and small context windows may receive
+  the core alone. It also tells the model to say it is unsure about an unknown Aksara feature, not to deny it.
 - Ranking orders reference text. It never gates a capability, and there is no second product corpus.
+
+### Adding, renaming or removing a feature
+Do these in the same pull request as the code:
+1. Edit the section that owns the feature in `contracts/aksara-brain.json`, or add one. Describe what the source does, not what
+   is planned. Put the words people use for it, in Malay and English, in `gist`.
+2. Add, rename or remove its row in `contracts/aksara-brain-features.json`: name, owning section, source files, and `core` when
+   the always-on map must name it. A removed feature moves to `retired.names` and is described in the `retired-features` section.
+3. Add at least two natural questions to `contracts/aksara-brain-retrieval.json` with the section you expect. Write expectations
+   by hand; `ranked` is generated.
+4. Raise `revision` and the `AKSARA SHARED BRAIN V…` marker, then run `node scripts/sync-aksara-brain.cjs`.
+5. Run `node --test tests/aksara-knowledge-sync.test.cjs` and the JVM test `AksaraBrainTest`.
+
+The test reads the provider list, AI Models rows, HUB entries, wallpapers, thinking modes, attachments and connectors from the
+source, so a change on those screens fails until the Brain follows. A feature with no such list is covered by its inventory row:
+the test fails when its source file disappears, its section stops naming it, or no question retrieves that section. It cannot
+notice a new feature inside an existing package that nobody adds to the inventory; reviewers must ask for the row.
 
 ## Installation identity (operator-funded gateway)
 - `POST /.netlify/functions/aksara-installation` returns a signed, anonymous token. Android attaches it as `X-Aksara-Installation`.

@@ -14,7 +14,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * The installed app from launch to a real answer: open Aksara, one confirmation, ask. Contacts real public
+ * The installed app from launch to a real answer: open Aksara and ask, with nothing in between. Contacts real public
  * providers with fixed synthetic questions, so it runs only with -e aksaraLive 1. Writes what happened, with
  * times, to files/evidence. An emulator run is not evidence from a physical device.
  */
@@ -37,19 +37,19 @@ class AdaptiveJourneyTest {
 
     @Test fun openAksaraAndStartChatting() {
         assumeTrue("Live journey not requested", InstrumentationRegistry.getArguments().getString("aksaraLive") == "1")
-        // Only the recorded answer to the one question is cleared: a new installation has none.
+        // Only the recorded provider approval is cleared: a new installation has none.
         context.getSharedPreferences("aksara_adaptive_pool_approval", Context.MODE_PRIVATE).edit().clear().commit()
         val launched = System.currentTimeMillis(); fun ms() = System.currentTimeMillis() - launched
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        await(By.text("Allow All 13"), 240_000); note("confirmationMs", ms()); shot("j1-confirmation")
-        device.findObject(By.text("Allow All 13")).click()
-        assertTrue("Asked once", device.wait(Until.gone(By.text("Allow All 13")), 60_000))
+        await(By.desc("Write a message to Aksara"), 240_000); note("chatReadyMs", ms())
+        assertFalse("Main Chat opens without a provider question", device.wait(Until.hasObject(By.text("Allow All 13")), 8_000) == true)
+        shot("j1-main-chat")
         val asked = System.currentTimeMillis()
         ask("Kenapa langit berwarna biru? Jawab dalam satu ayat pendek.")
         shot("j2-asked")
         val reply = await(By.textContains("cahaya"), 240_000)
         note("firstAnswerMs", System.currentTimeMillis() - asked); note("reply", reply.text.take(300)); shot("j3-answer")
-        assertFalse("Not asked again", device.hasObject(By.text("Allow All 13")))
+        assertFalse("Nor while chatting", device.hasObject(By.text("Allow All 13")))
         note("health", health().take(4_000))
     }
 }

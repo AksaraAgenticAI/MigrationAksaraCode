@@ -68,7 +68,20 @@ class AdaptivePoolUiTest {
     private fun keep(name: String, bitmap: Bitmap) = File(context.getExternalFilesDir(null), "evidence").apply { mkdirs() }
         .let { d -> File(d, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
-    @Test fun oneConfirmationDecidesForAllThirteenAndClosingItKeepsTheOriginalEight() {
+    /** Leaving the review unanswered is not an answer, and it never extends the approval. */
+    @Test fun closingTheReviewWithoutAnAnswerRecordsNothing() {
+        scene("dark") { AdaptivePoolReview(true) }
+        compose.onAllNodesWithText("Allow All 13").assertCountEquals(0)
+        compose.onNodeWithText("Adaptive uses 8 of 13 providers.").assertIsDisplayed()
+        compose.onNodeWithText("Review Provider Access").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Allow All 13").assertIsDisplayed()
+        androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).pressBack(); compose.waitForIdle()
+        compose.onAllNodesWithText("Allow All 13").assertCountEquals(0)
+        assertEquals(AdaptivePoolConsent.Decision.UNDECIDED, AdaptivePoolConsent.decision(context))
+        assertEquals(PublicProviderCatalog.previouslyApproved, approved())
+    }
+
+    @Test fun oneAnswerDecidesForAllThirteenAndCanBeWithdrawn() {
         var open by mutableStateOf(true)
         scene("dark") { AdaptivePoolReview(true); if (open) AdaptivePoolConfirmation { open = false } }
         for (id in new) compose.onAllNodesWithText(ProviderIdentity.of(id)!!.name, substring = true).onFirst().assertExists()

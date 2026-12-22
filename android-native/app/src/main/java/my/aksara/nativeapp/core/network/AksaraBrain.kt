@@ -39,18 +39,37 @@ internal class AksaraBrain private constructor(
         val terms=tokens(query).distinct()
         if(terms.isEmpty())return emptyList()
         val average=documents.sumOf{it.length}.toDouble()/documents.size
-        return documents.mapIndexedNotNull{i,d->
-            var score=0.0;var hits=0;var described=0;var rare=false
+        return cover(documents.mapIndexedNotNull{i,d->
+            val parts=LinkedHashMap<String,Double>();var score=0.0;var hits=0;var described=0;var rare=false
             for(t in terms){
                 val f=d.frequency[t]?:continue
                 val df=documentFrequency[t]?:0
                 hits++
                 if(t in d.described)described++
                 if(df<=2)rare=true
-                score+=ln(1+(documents.size-df+0.5)/(df+0.5))*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average))
+                val part=ln(1+(documents.size-df+0.5)/(df+0.5))*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average))
+                parts[t]=part;score+=part
             }
-            if(score>=MIN_SCORE&&(hits>=2||rare)||described==terms.size)i to score else null
-        }.sortedWith(compareByDescending<Pair<Int,Double>>{it.second}.thenBy{it.first}).map{sections[it.first].id}
+            if(score>=MIN_SCORE&&(hits>=2||rare)||described==terms.size)i to parts else null
+        }).map{sections[it].id}
+    }
+
+    /** One question can ask about several features. A term that a chosen section is about counts for less when the next
+     * one is chosen, so each named subject gets its own section. Mirrors gateway cover(); ties keep contract order. */
+    private fun cover(scored:List<Pair<Int,Map<String,Double>>>):List<Int>{
+        val left=scored.toMutableList();val told=HashSet<String>();val out=ArrayList<Int>()
+        while(left.isNotEmpty()){
+            var best=0;var top=-1.0
+            left.forEachIndexed{n,row->
+                var score=0.0
+                for((t,part) in row.second)score+=if(t in told)part*TOLD else part
+                if(score>top){top=score;best=n}
+            }
+            val (section,parts)=left.removeAt(best)
+            parts.keys.filterTo(told){it in documents[section].described}
+            out.add(section)
+        }
+        return out
     }
 
     /** A question about the whole app gets the overview, then at most one section per domain. */
@@ -108,6 +127,7 @@ internal class AksaraBrain private constructor(
         private const val DEFAULT_SECTIONS=4
         private const val MIN_SCORE=3.2
         private const val RANK_FUSION=10
+        private const val TOLD=0.05
         private const val OVERVIEW="overview"
         private val stop=("yang dan atau dengan untuk dalam pada dari ini itu ada adalah apa siapa mana bila macam bagaimana kenapa boleh tidak tak saya aku kau kita kami anda "+
             "sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+

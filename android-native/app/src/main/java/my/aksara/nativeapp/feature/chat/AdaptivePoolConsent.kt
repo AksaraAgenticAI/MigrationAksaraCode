@@ -40,7 +40,7 @@ internal object AdaptivePoolConsent {
     val added:Set<String> = PublicProviderCatalog.ids-PublicProviderCatalog.previouslyApproved
     enum class Decision{UNDECIDED,ORIGINAL,ALL}
     // The recipients that were on screen when the owner decided. One added later is not in either record, so it
-    // stays out and the same question is asked once more, for the whole pool.
+    // stays out until the owner approves it from Review Provider Access. Nothing asks on its own.
     private const val RECIPIENTS="adaptive_recipients_v2"
     private const val DECLINED="adaptive_recipients_declined_v2"
     // The separate switch this approval replaces. What was decided there still stands.
@@ -67,21 +67,22 @@ internal object AdaptivePoolConsent {
         return PublicInferenceEngine.shared(app,approved={direct(app,it)},sharing={allowed(app)},ratings=feedback::ratings)
     }
 
-    fun summaryEn(names:String)="Adaptive can now choose among ${ProviderConnectionStatus.expected.size} free providers. New: $names. This device contacts them directly, so they see its network address."
-    fun summaryMs(names:String)="Adaptive kini boleh memilih antara ${ProviderConnectionStatus.expected.size} penyedia percuma. Baharu: $names. Peranti ini menghubungi mereka secara terus, jadi mereka nampak alamat rangkaiannya."
-    const val SHARED_EN="Your question and the context you already share with Adaptive may go to the provider that answers. Horde and Faucet LLM are run by volunteers or other operators, so they get standalone questions only. Free Kilo routes may keep prompts."
-    const val SHARED_MS="Soalan anda dan konteks yang sudah dikongsi dengan Adaptive boleh dihantar kepada penyedia yang menjawab. Horde dan Faucet LLM dikendalikan sukarelawan atau operator lain, jadi mereka menerima soalan tunggal sahaja. Laluan percuma Kilo mungkin menyimpan prompt."
-    const val KEPT_EN="Text recognised as a password, key or identity number is not sent. Attachments and Connectors keep their own approvals. Paid models are never used."
-    const val KEPT_MS="Teks yang dikenal pasti sebagai kata laluan, kunci atau nombor pengenalan tidak dihantar. Lampiran dan Connector kekal dengan kelulusan sendiri. Model berbayar tidak sekali-kali digunakan."
+    fun summaryEn(names:String)="Adaptive can also use $names. This device contacts them directly, so they see its network address."
+    fun summaryMs(names:String)="Adaptive juga boleh menggunakan $names. Peranti ini menghubungi mereka terus, jadi mereka nampak alamat rangkaiannya."
+    const val SHARED_EN="They may receive your question and the context you share with Adaptive. Horde and Faucet LLM pass requests to volunteers or other operators, so they get standalone questions only. Kilo may keep prompts."
+    const val SHARED_MS="Mereka mungkin menerima soalan anda dan konteks yang dikongsi dengan Adaptive. Horde dan Faucet LLM menghantar permintaan kepada sukarelawan atau operator lain, jadi mereka menerima soalan tunggal sahaja. Kilo mungkin menyimpan prompt."
+    const val KEPT_EN="Recognised passwords, keys and identity numbers are not sent. Attachments and Connectors keep their own approvals. Paid models are never used."
+    const val KEPT_MS="Kata laluan, kunci dan nombor pengenalan yang dikenal pasti tidak dihantar. Lampiran dan Connector kekal dengan kelulusan sendiri. Model berbayar tidak digunakan."
 }
 
-/** The one question about Adaptive's recipients. Leaving it without an answer keeps the original providers. */
+/** The one question about Adaptive's recipients, opened only by the owner. Closing it without an answer records
+ * nothing: the original providers stay in use and the rest stay out. */
 @Composable internal fun AdaptivePoolConfirmation(onClose:()->Unit){
     val context=LocalContext.current
     fun decide(all:Boolean){AdaptivePoolConsent.decide(context,all);onClose()}
     val total=ProviderConnectionStatus.expected.size
     val names=AdaptivePoolConsent.added.sortedBy{ProviderConnectionStatus.expected.indexOf(it)}.map{ProviderIdentity.of(it)?.name?:it}
-    AksaraNativeGlassDialog(onDismissRequest={if(AdaptivePoolConsent.decision(context)==AdaptivePoolConsent.Decision.UNDECIDED)decide(false) else onClose()}){
+    AksaraNativeGlassDialog(onDismissRequest=onClose){
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 AksaraText(uiLabel("Adaptive Providers","Penyedia Adaptive"),size=16f,weight=650)
@@ -100,7 +101,7 @@ internal object AdaptivePoolConsent {
     }
 }
 
-/** Reopens the same question from a place that shows its result. */
+/** What Adaptive uses now, and the way to change it. */
 @Composable internal fun AdaptivePoolReview(enabled:Boolean){
     val context=LocalContext.current
     val changes by AdaptivePoolConsent.changes.collectAsState()

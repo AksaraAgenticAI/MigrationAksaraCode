@@ -6,6 +6,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const app="android-native/app/src/main/java/my/aksara/nativeapp/";
 const B=require("../gateway/netlify/functions/aksara-shared-brain"),G=require("../gateway/netlify/functions/aksara-native-chat"),M=require("../gateway/netlify/functions/aksara-adaptive-mesh");
 const fixture=JSON.parse(read("contracts/aksara-brain-retrieval.json")).cases;
+const inventory=JSON.parse(read("contracts/aksara-brain-features.json"));
 const section=id=>B.SECTIONS.find(s=>s.id===id);
 const systemFor=(question,extra={})=>G.systemFor(G.validate({nativeProtocol:1,question,history:[],nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"]},...extra}));
 
@@ -24,6 +25,48 @@ test("Malay, English and mixed questions retrieve the knowledge they are about",
    const counts={};for(const s of ranked){const d=section(s).domain;if(d!=="overview")counts[d]=(counts[d]||0)+1;}
    assert.ok(Object.values(counts).every(n=>n<=expect.maxPerDomain),id+" "+JSON.stringify(counts));
   }
+ }
+});
+
+test("every section can be found by a natural question and reaches the prompt",()=>{
+ const wanted=new Set();
+ for(const {id,question,expect} of fixture){
+  const need=[expect.first,...(expect.includes||[])].filter(Boolean),prompt=systemFor(question,{nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq","gemini"]}});
+  for(const s of need){wanted.add(s);assert.ok(prompt.includes(section(s).text),id+" sends "+s);}
+ }
+ assert.deepEqual(B.SECTIONS.map(s=>s.id).filter(id=>!wanted.has(id)),[],"sections without a question in aksara-brain-retrieval.json");
+});
+
+test("a question about several features carries each of them",()=>{
+ const prompt=systemFor("Terangkan identiti Aksara, siapa pembangun kau, apa itu Cortex, Liquid Touch dan Reverse Gravity.");
+ for(const fact of ["Shaiful Ridhwan membangunkan Aksara","Ubuntu","LIQUID TOUCH ialah simulasi bendalir interaktif","Reverse Gravity: selepas kira-kira dua saat"])assert.ok(prompt.includes(fact),fact);
+});
+
+test("a route that sends only the core can still tell the experience features apart",()=>{
+ const core=systemFor("Apa itu Liquid Touch dan Reverse Gravity?",{knowledgeIds:[]});
+ assert.ok(!core.includes("PENGETAHUAN PRODUK RELEVAN"));
+ assert.match(core,/Liquid Glass ialah bahan kaca antara muka; Liquid Touch ialah simulasi air pada wallpaper Main Chat apabila disentuh; Gravity menjatuhkan bubble Main Chat apabila telefon digoncang, dan Reverse Gravity menariknya balik/);
+ // Not knowing a feature is not evidence that it does not exist.
+ assert.match(core,/kata belum pasti; jangan nafikan kewujudannya atau gantikan dengan fungsi lain/);
+});
+
+test("the feature inventory matches the source, the owning section and the core",()=>{
+ const {features,retired}=inventory,has=(text,name)=>text.toLowerCase().includes(name.toLowerCase());
+ assert.equal(new Set(features.map(f=>f.name)).size,features.length,"one owner per feature");
+ for(const {name,section:id,source,core} of features){
+  assert.ok(section(id),name+": unknown section "+id);
+  assert.ok(has(section(id).text,name),id+" explains "+name);
+  if(core)assert.ok(B.CORE.includes(name),"core names "+name);
+  assert.ok(source.length,name);
+  for(const file of source)assert.ok(fs.existsSync(path.join(root,file)),name+": "+file+" is gone. Update the Brain and the inventory together.");
+ }
+ // A new feature package cannot ship without an owner in the inventory.
+ const packages=fs.readdirSync(path.join(root,app,"feature"),{withFileTypes:true}).filter(d=>d.isDirectory()).map(d=>d.name).filter(n=>!["splash","tools"].includes(n));
+ for(const name of packages)assert.ok(features.some(f=>f.source.some(s=>s.startsWith(app+"feature/"+name+"/"))),"feature/"+name+" has no entry in aksara-brain-features.json");
+ for(const name of retired.names){
+  assert.ok(has(section(retired.section).text,name),"retired: "+name);
+  assert.ok(!B.CORE.includes(name),"the core must not advertise "+name);
+  assert.ok(!features.some(f=>f.name===name),name);
  }
 });
 
@@ -73,8 +116,30 @@ test("knowledge matches the implemented product",()=>{
  const hub=[...read(app+"feature/chat/AksaraHub.kt").matchAll(/^\s+HubDestination\("([^"]+)"/gm)].map(m=>m[1]);
  assert.ok(hub.length>=4);
  for(const name of hub){assert.ok(section("aksara-hub").text.includes(name),name);assert.ok(B.CORE.includes(name),name);}
- const names={gemini:"Gemini",groq:"Groq",workers_ai:"CloudFlare",openrouter:"OpenRouter",sealion:"SEA-LION",crowllm:"CrowLLM",apisfreellm:"APIsFreeLLM",nararouter:"NaraRouter"};
- for(const id of M.CHAT_PROVIDERS){assert.ok(names[id],"describe new provider "+id);assert.ok(section("adaptive-providers").text.includes(names[id]),id);}
+ // The provider list, its order and the spelling come from the screen the owner sees.
+ const names=Object.fromEntries([...read(app+"feature/chat/ProviderIdentity.kt").matchAll(/"([a-z_]+)" to ProviderVisual\("[a-z_]+", ?"([^"]+)"/g)].map(m=>[m[1],m[2]]));
+ const listed=[...read(app+"feature/chat/ProviderConnectionStatus.kt").match(/val expected[^=]*=\s*listOf\(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(listed.length,13);
+ const spoken=listed.map(id=>names[id]);
+ assert.ok(section("adaptive-providers").text.includes("menyenaraikan "+listed.length+" provider: "+spoken.slice(0,-1).join(", ")+" dan "+spoken.at(-1)+"."),"provider list");
+ for(const id of M.CHAT_PROVIDERS)assert.ok(listed.includes(id),"describe new provider "+id);
+ assert.ok(B.CORE.includes("("+listed.length+" provider)"));
+ // How each one is reached, as labelled in Free Fallback.
+ const access=Object.fromEntries([...read(app+"core/network/PublicProviderCatalog.kt").matchAll(/^ +Provider\("([a-z_]+)",.*Access\.(IP_BASED|ANONYMOUS)/gm)].map(m=>[m[1],m[2]]));
+ assert.equal(Object.keys(access).length,6);
+ for(const [kind,label] of [[undefined,"API Key"],["IP_BASED","IP Based"],["ANONYMOUS","Anonymous"]]){
+  const described=section("provider-access").text.match(new RegExp(label+" \\(([^)]*)\\)"))[1].split(/, | dan /);
+  assert.deepEqual(described,listed.filter(id=>access[id]===kind).map(id=>names[id]),label);
+ }
+ const menu=read(app+"feature/chat/AdaptiveMenuContent.kt").replace("->ON_DEVICE_MODEL_NAME to",'->"'+read(app+"feature/chat/AdaptiveMenuContent.kt").match(/ON_DEVICE_MODEL_NAME="([^"]+)"/)[1]+'" to');
+ const rows=[...menu.match(/fun identity\([\s\S]*?\n    \}/)[0].matchAll(/->"([^"]+)" to "([^"]+)"/g)].map(m=>m[1]+" "+m[2]);
+ assert.equal(rows.length,5);
+ assert.ok(section("ai-models").text.includes("lima baris mengikut susunan ini: "+rows.slice(0,-1).join(", ")+" dan "+rows.at(-1)),rows.join(", "));
+ const modes=[...read(app+"feature/chat/NativeThinkingContent.kt").match(/fun thinkingModeLabel[^\n]*/)[0].matchAll(/"([A-Z][A-Za-z ]+)"/g)].map(m=>m[1]);
+ assert.ok(modes.length>=3);for(const mode of modes)assert.ok(section("thinking-context").text.includes(mode),mode);
+ const wallpapers=read(app+"feature/chat/AksaraCustomize.kt");
+ for(const m of wallpapers.match(/val builtInWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/to "([^"]+)"/g))assert.ok(section("customization").text.includes(m[1]),m[1]);
+ assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,1,"customization says there is one live wallpaper");
  const attachments=[...read(app+"feature/chat/AttachmentsPopover.kt").matchAll(/AttachmentMenuItem\("([^"]+)","[^"]+","[^"]+"\)/g)].map(m=>m[1]);
  assert.ok(attachments.length>=10);
  for(const name of attachments)assert.ok(all.includes(name),name);
@@ -91,7 +156,7 @@ test("knowledge matches the implemented product",()=>{
 test("retired features are described as retired and planned ones as not active",()=>{
  assert.match(section("feature-status").text,/Dibuang: Music Player, Radio dan Video Editor sudah tiada/);
  for(const s of B.SECTIONS)for(const m of s.text.matchAll(/[^.]*(?:Music Player|Video Editor)[^.]*\./g))assert.match(m[0],/dibuang|Dibuang|sudah tiada/,s.id);
- assert.match(section("feature-status").text,/Alibaba \(Cloud\) ialah entri Incoming sahaja/);
+ assert.match(section("feature-status").text,/Alibaba Cloud ialah entri Incoming sahaja/);
  assert.match(section("local-runtimes").text,/masih Evaluating/);
  assert.doesNotMatch(read("README.md"),/Music Player|Video Editor|#\d{3}|Reading Mode/);
 });

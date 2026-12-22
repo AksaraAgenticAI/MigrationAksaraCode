@@ -61,7 +61,10 @@ class WorkspaceTouchRegressionTest {
             }
             compose.onNodeWithText("Askesis").assertIsDisplayed()
             compose.onNodeWithText("E5-Small Retrieval").assertIsDisplayed()
-            compose.onNodeWithText("Hybrid Memory").assertIsDisplayed()
+            compose.onNodeWithText("Dreaming Memory").assertIsDisplayed()
+            // Exactly three rows, and Download alone says that Askesis is not installed.
+            compose.onAllNodesWithText("Hybrid Memory").assertCountEquals(0)
+            compose.onAllNodesWithText("Not Installed").assertCountEquals(0)
             compose.onAllNodes(hasText("Qwen",substring=true)).assertCountEquals(0)
             compose.onAllNodes(installedControl).assertCountEquals(0)
             assertTrue("Askesis must use the packaged legacy VectorDrawable",
