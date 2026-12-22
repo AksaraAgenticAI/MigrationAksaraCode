@@ -65,7 +65,7 @@ class ChatGptPlanProtocolTest {
         assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(delta))}.isFailure)
         assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(delta,"data: [DONE]"))}.isFailure)
         assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(delta,"""data: {"type":"response.failed"}""",complete))}.isFailure)
-        assertEquals("",ChatGptPlanProtocol.completedTurn(sequenceOf(complete)).text)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(complete))}.isFailure)
     }
     @Test fun responseRequestIsStatelessAndStreaming(){
         val payload=ChatGptPlanProtocol.request("test-model",JSONArray())
