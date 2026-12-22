@@ -21,8 +21,6 @@ function violations(file,line){
     if(!re.test(line))return false;
     if(id==="raw-dialog"){
       if(file.endsWith("/core/design/AksaraNativeGlassDialog.kt"))return false;
-      // Fullscreen camera is a capture surface, not a translucent modal.
-      if(file.endsWith("/feature/chat/CameraVisionDialog.kt")&&line.includes("usePlatformDefaultWidth = false"))return false;
     }
     return true;
   }).map(([id])=>id);

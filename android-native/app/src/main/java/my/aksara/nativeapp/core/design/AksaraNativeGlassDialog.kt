@@ -35,17 +35,22 @@ internal class AksaraModalRegistry {
     )
     internal val entries=mutableStateListOf<Entry>()
     val active:Boolean get()=entries.isNotEmpty()
+    /** A capture surface that owns the whole display is on top, so nothing may be drawn over it. */
+    val edgeToEdge:Boolean get()=entries.lastOrNull()?.properties?.value?.let{!it.decorFitsSystemWindows}==true
 }
 
 internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegistry?>{null}
 
 @Composable internal fun AksaraRegisteredModalHost(registry:AksaraModalRegistry,backdrop:HazeState,progress:Float){
-    AksaraModalFocusLayer(backdrop,progress,Modifier.fillMaxSize())
+    // An opaque full-display surface hides the wallpaper; blurring it behind the camera only costs frames.
+    if(!registry.edgeToEdge)AksaraModalFocusLayer(backdrop,progress,Modifier.fillMaxSize())
     val top=registry.entries.lastOrNull()
     registry.entries.toList().forEach{entry->
         key(entry){
             val front=entry===top
             val properties=entry.properties.value
+            // DialogProperties already names the window behaviour: false means the content lays out its own insets.
+            val insets=if(properties.decorFitsSystemWindows)Modifier.imePadding().safeDrawingPadding() else Modifier
             val focusRequester=remember{FocusRequester()}
             LaunchedEffect(front){if(front)focusRequester.requestFocus()}
             BackHandler(enabled=front){if(properties.dismissOnBackPress)entry.dismiss.value()}
@@ -54,7 +59,7 @@ internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegist
                 if(front)Box(Modifier.fillMaxSize().clickable(interactionSource=null,indication=null){
                     if(properties.dismissOnClickOutside)entry.dismiss.value()
                 })
-                BoxWithConstraints(Modifier.fillMaxSize().imePadding().safeDrawingPadding(),contentAlignment=Alignment.Center){
+                BoxWithConstraints(Modifier.fillMaxSize().then(insets),contentAlignment=Alignment.Center){
                     val width=if(properties.usePlatformDefaultWidth)Modifier.padding(horizontal=21.dp).widthIn(max=600.dp).fillMaxWidth() else Modifier.fillMaxSize()
                     CompositionLocalProvider(entry.locals.value){
                         CompositionLocalProvider(LocalBackdrop provides backdrop,LocalAksaraModalRegistry provides registry,LocalContentColor provides AksaraUnifiedGlass.primary){
@@ -96,7 +101,8 @@ internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegist
     val registry=LocalAksaraModalRegistry.current
     // A soft pop on open and a muted tap on close; Sound Effect OFF, silent mode and active capture mute both.
     val soundContext=androidx.compose.ui.platform.LocalContext.current
-    DisposableEffect(Unit){
+    // A full-display capture surface is a destination, not a dialog, and stays silent.
+    if(properties.decorFitsSystemWindows)DisposableEffect(Unit){
         AksaraFeedback.play(soundContext,AksaraSound.DIALOG_OPEN)
         onDispose{AksaraFeedback.play(soundContext,AksaraSound.DIALOG_CLOSE)}
     }

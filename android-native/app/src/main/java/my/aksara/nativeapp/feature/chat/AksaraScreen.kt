@@ -4,10 +4,8 @@ import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.AksaraPermissions
 import my.aksara.nativeapp.rememberAksaraPermission
 import my.aksara.nativeapp.core.runCatchingCancellable
-import my.aksara.nativeapp.BuildConfig
 
 import android.content.Intent
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,9 +34,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +42,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -175,10 +170,10 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri,"wt")?.use {
                         it.write(plain.toByteArray(Charsets.UTF_8))
-                    } ?: error("Fail eksport tidak boleh dibuka.")
+                    } ?: error("Export file could not be opened.")
                 }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ARCHIVE_EXPORTED)
-            } catch(e:Exception) { attachmentError="Eksport gagal: "+(e.message?:"cuba lagi") }
+            } catch(e:Exception) { attachmentError="Export failed: "+(e.message?:"try again") }
         }
     }
     val importPicker = rememberLauncherForActivityResult(
@@ -193,16 +188,16 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
                             val count=stream.read(buffer)
                             if(count<0)break
                             require(output.size()+count<=SessionTransferCodec.MAX_BYTES) {
-                                "Fail import melebihi 12 MB."
+                                "Import file exceeds 12 MB."
                             }
                             if(count>0)output.write(buffer,0,count)
                         }
                         output.toString("UTF-8")
-                    } ?: error("Fail import tidak boleh dibuka.")
+                    } ?: error("Import file could not be opened.")
                 }
                 val count=vm.importSessions(data)
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ARCHIVE_IMPORTED)
-            } catch(e:Exception) { attachmentError="Import gagal: "+(e.message?:"format tidak sah") }
+            } catch(e:Exception) { attachmentError="Import failed: "+(e.message?:"invalid format") }
         }
     }
     var pendingRemoteSelection by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -235,7 +230,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
                     for(uri in uris){
                         val details=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){AttachmentReader.inspect(context,uri)}
                         val large=AttachmentReader.needsLargeUpload(details)
-                        require(!large || remoteApproved) { "Fail memerlukan kelulusan upload." }
+                        require(!large || remoteApproved) { "This file needs upload approval." }
                         val file=if(large){
                             uploadStatus="Preparing upload"
                             uploader.upload(context,uri,details){ percent ->
@@ -261,16 +256,16 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
                     val encoded=selected.sumOf{it.media?.optString("data")?.length?:0}
                     val textSize=selected.sumOf{it.text.length}
                     require(encoded<=5_000_000 && textSize<=250_000) {
-                        "Gabungan lampiran terlalu besar. Had payload backend mesti dipatuhi."
+                        "The combined attachments are too large for one request."
                     }
                     attachments=selected
                     committed=true
                     if(cameraHandoff) cameraVisionPrompt=prompt?.takeIf { it.isNotBlank() }
                     attachmentError=null
                 }catch(_:CancellationException){
-                    attachmentError="Muat naik dibatalkan."
+                    attachmentError="Upload cancelled."
                 }catch(e:Exception){
-                    attachmentError=e.message?:"Lampiran gagal dimuat naik."
+                    attachmentError=e.message?:"Attachment could not be uploaded."
                 }finally{
                     if(!committed) {
                         // Only discard receipts acquired in this failed batch; never prior selections.
@@ -379,7 +374,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
                 navigation.navigate(chatPage)
                 if(request.uris.isNotEmpty()){
                     if(!attachmentLoading && pendingRemoteSelection.isEmpty() && attachments.size+request.uris.size<=4) pendingRemoteSelection=request.uris
-                    else attachmentError="Lampiran kongsi tidak dimuatkan; selesaikan pilihan semasa dahulu."
+                    else attachmentError="Shared attachment was not loaded; finish the current selection first."
                 }
                 chatLaunch=request.copy(uris=emptyList())
                 onNativeConsumed(request.id)
@@ -536,7 +531,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
             attachmentError = null
 
         } else {
-            attachmentError = vm.state.value.error ?: "Mesej belum dihantar. Cuba lagi selepas sambungan sedia."
+            attachmentError = vm.state.value.error ?: "Message not sent yet. Try again once connected."
         }
         accepted
     }, onQuote=vm::selectQuote, onStop = vm::stop, onRefresh = { vm.refreshProviders(probe=true) }, onMode = vm::setMode,
@@ -611,7 +606,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
                     availableAttachmentSlots=if (attachmentLoading || pendingRemoteSelection.isNotEmpty()) 0 else (4-attachments.size).coerceAtLeast(0),
                     onCaptured={ uris, prompt ->
                         if (attachmentLoading || pendingRemoteSelection.isNotEmpty() || attachments.size + uris.size > 4) {
-                            attachmentError="Selesaikan lampiran semasa dahulu."
+                            attachmentError="Finish the current attachment first."
                             false
                         } else {
                             val requiresApproval=uris.any { uri ->
@@ -644,7 +639,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
       }
     }
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
-    // One stable presentation above the registered modal stack; native Camera owns its separate window.
+    // One stable presentation above the registered modal stack; the full-display camera hides it.
     if(!cameraVisionOpen&&!islandOpen) {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
         val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
