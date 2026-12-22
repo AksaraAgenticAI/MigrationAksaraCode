@@ -830,14 +830,12 @@ internal object PersonalMediaWire {
         val audio=java.io.ByteArrayOutputStream()
         var done=false
         var received=0L
-        while(!source.exhausted()){
-            val line=source.readUtf8LineStrict(MAX_JSON)
+        val lines=SseEvents.lines(source,MAX_JSON.toInt()).onEach{line->
             received+=line.toByteArray(Charsets.UTF_8).size+1L
             require(received<=MAX_JSON){"Music stream exceeds response budget."}
-            if(!line.startsWith("data:"))continue
-            val payload=line.substringAfter("data:").trim()
-            if(payload=="[DONE]"){done=true;break}
-            if(payload.isEmpty())continue
+        }
+        for(payload in SseEvents.events(lines,MAX_JSON.toInt())){
+            if(payload.trim()=="[DONE]"){done=true;break}
             val frame=JSONObject(payload)
             require(!frame.has("error")||frame.isNull("error")){"Music stream failed."}
             val choice=frame.optJSONArray("choices")?.optJSONObject(0)?:continue

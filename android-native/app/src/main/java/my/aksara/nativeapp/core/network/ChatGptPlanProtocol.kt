@@ -155,20 +155,16 @@ internal object ChatGptPlanProtocol {
         return ToolCall(id,namespace,name,type,value)
     }
 
-    fun completedTurn(lines:Sequence<String>,onDelta:(String)->Unit={}):Turn =
-        completedTurnObserved(lines,onDelta)
     /** Only typed, provider-reported live web events; no prompt-derived progress. */
-    fun completedTurnObserved(lines:Sequence<String>,onDelta:(String)->Unit={},onActivity:(String,String)->Unit={_,_->}):Turn {
+    fun completedTurnObserved(stream:Sequence<String>,onDelta:(String)->Unit={},onActivity:(String,String)->Unit={_,_->}):Turn {
         val output=StringBuilder()
         var completed=false
         var items=JSONArray()
         var events=0
         var usage:Map<String,Int> = emptyMap()
-        for(line in lines){
-            if(!line.startsWith("data:"))continue
-            val data=line.removePrefix("data:").trim()
-            if(data=="[DONE]")break
-            require(++events<=100000&&data.length<=262144)
+        for(data in stream){
+            if(data.trim()=="[DONE]")break
+            require(++events<=100000)
             val event=JSONObject(data)
             when(event.optString("type")){
                 "response.web_search_call.searching"->onActivity("web.search","running")

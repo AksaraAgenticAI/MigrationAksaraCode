@@ -249,8 +249,8 @@ internal class StreamableMcpClient(
                 val contentType = response.header("Content-Type")?.substringBefore(';')?.trim()
                 if (contentType.equals("text/event-stream", ignoreCase = true)) {
                     require(expectedId != null) { "MCP notification unexpectedly returned an event stream." }
-                    val input = response.body?.charStream() ?: error("MCP event stream is empty.")
-                    return McpSseParser.readResponse(input, expectedId)
+                    val source = response.body?.source() ?: error("MCP event stream is empty.")
+                    return McpSseParser.readResponse(source, expectedId)
                 }
                 val body = response.body?.byteStream()?.use { input ->
                     val output = ByteArrayOutputStream()

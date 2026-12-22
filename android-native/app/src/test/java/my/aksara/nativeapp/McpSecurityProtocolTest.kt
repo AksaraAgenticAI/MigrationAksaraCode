@@ -10,6 +10,9 @@ import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
+import okio.buffer
+import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -58,17 +61,18 @@ class McpSecurityProtocolTest {
     @Test fun liveSseReturnsMatchingEventWithoutReadingUntilEof() {
         val prefix = "data: {\"jsonrpc\":\"2.0\",\"id\":8,\"result\":{}}\n\n" +
             "data: {\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"ok\":true}}\n\n"
-        val live = object : java.io.Reader() {
+        val live = object : java.io.InputStream() {
+            val bytes = prefix.toByteArray()
             var position = 0
-            override fun read(cbuf: CharArray, off: Int, len: Int): Int {
-                check(position < prefix.length) { "Must stop at the matching SSE event, not wait for EOF." }
-                val count = minOf(len, prefix.length - position)
-                prefix.toCharArray(cbuf,off,position,position+count)
-                position += count
-                return count
+            override fun read(): Int {
+                check(position < bytes.size) { "Must stop at the matching SSE event, not wait for EOF." }
+                return bytes[position++].toInt() and 0xff
             }
-            override fun close() {}
-        }
+            override fun read(target: ByteArray, off: Int, len: Int): Int {
+                target[off] = read().toByte()
+                return 1
+            }
+        }.source().buffer()
         assertTrue(McpSseParser.readResponse(live,9).getJSONObject("result").getBoolean("ok"))
     }
 
@@ -185,10 +189,10 @@ class McpSecurityProtocolTest {
 
     @Test fun sseParserJoinsDataLinesAndMatchesRequestId() {
         val body = "event: message\ndata: {\"jsonrpc\":\"2.0\",\ndata: \"id\":7,\"result\":{\"ok\":true}}\n\n"
-        val parsed = McpSseParser.response(body, 7)
+        val parsed = McpSseParser.readResponse(Buffer().writeUtf8(body), 7)
         assertTrue(parsed.getJSONObject("result").getBoolean("ok"))
         assertThrows(IllegalArgumentException::class.java) {
-            McpSseParser.response(body, 8)
+            McpSseParser.readResponse(Buffer().writeUtf8(body), 8)
         }
     }
 
