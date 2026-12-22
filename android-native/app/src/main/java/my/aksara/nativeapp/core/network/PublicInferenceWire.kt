@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
@@ -141,9 +142,10 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
                 }
                 close()
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){close(if(e is IOException)e else IOException("The provider returned an unreadable answer.",e))}
+            catch(e:Exception){ensureActive();close(if(e is IOException)e else IOException("The provider returned an unreadable answer.",e))}
         }
-        awaitClose{active.close();worker.cancel()}
+        // Stop first, then the socket: the read that this breaks is not a failure of the provider.
+        awaitClose{worker.cancel();active.close()}
     }.flowOn(Dispatchers.IO)
 
     /** Open the exchange. The alternate address is tried only when nothing was ever sent to the first one. */

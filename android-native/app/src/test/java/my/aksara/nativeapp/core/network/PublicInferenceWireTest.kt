@@ -2,11 +2,16 @@ package my.aksara.nativeapp.core.network
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -131,6 +136,22 @@ class PublicInferenceWireTest {
         withTimeout(10_000){started.await()}
         val at=System.nanoTime();job.cancelAndJoin()
         assertTrue((System.nanoTime()-at)/1_000_000<2_000)
+    }
+    /** Closing the connection makes the reader fail. That failure is a consequence of Stop, never its reported result. */
+    @Test fun stopIsNeverReportedAsABrokenConnection()=runBlocking{
+        val first=delta("mula ")
+        web.enqueue(sse(first,delta("lagi")).throttleBody(first.length.toLong(),3,TimeUnit.SECONDS))
+        val p=provider();val started=CompletableDeferred<Unit>();var reported:Throwable?=null
+        val job=launch(Dispatchers.Default){
+            try{wire.stream(p,wire.request(p,model,"S",turns)){ChatEvent.Done("",p.id,emptyList())}.collect{
+                started.complete(Unit)
+                // Showing text takes long enough for the reader to fail before the cancellation is noticed here.
+                withContext(NonCancellable){delay(700)}
+            }}catch(e:Throwable){reported=e;throw e}
+        }
+        withTimeout(10_000){started.await()}
+        job.cancelAndJoin()
+        assertTrue("Stop was reported as $reported",reported is CancellationException)
     }
     @Test fun toolCallsAndCatalogueUseTheSharedCodec()=runBlocking{
         web.enqueue(sse("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"x\",\"arguments\":\"{\\\"a\\\":\"}}]}}]}\n\n",

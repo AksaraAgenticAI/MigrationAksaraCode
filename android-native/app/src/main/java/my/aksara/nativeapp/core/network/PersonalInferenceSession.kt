@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
@@ -665,9 +666,9 @@ internal object PersonalInferenceWire{
                 }
                 close()
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){close(HybridFallbackPolicy.transport(e,providerAccepted=accepted))}
+            catch(e:Exception){ensureActive();close(HybridFallbackPolicy.transport(e,providerAccepted=accepted))}
         }
-        awaitClose{call.cancel();worker.cancel()}
+        awaitClose{worker.cancel();call.cancel()}
     }.flowOn(Dispatchers.IO)
     /** Buffered turn that may end in provider-native function calls instead of (or after) text. */
     fun parseTurn(profile:PersonalProviderVault.Profile,data:JSONObject):Triple<String,String,ProviderToolCalls>{

@@ -288,6 +288,7 @@ internal class PublicInferenceEngine(
                 emit(event)
             }
         }catch(e:IOException){
+            currentCoroutineContext().ensureActive()
             health.failure(PublicProviderHealth.GATEWAY,"",(e as? ApiFailure)?.status,if(e is ApiFailure)"http_"+e.status else "unreachable",ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter))
             throw e
         }
