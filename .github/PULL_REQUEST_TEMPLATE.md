@@ -22,7 +22,7 @@ UI impact / routes:
 Manual review evidence and untested items:
 Non-UI changes: state why this section does not apply.
 
-See [Global UI Design Contract](docs/GLOBAL_UI_DESIGN_CONTRACT.md).
+See [Global UI Design Contract](https://github.com/AksaraAgenticAI/MigrationAksaraCode/blob/main/docs/GLOBAL_UI_DESIGN_CONTRACT.md).
 
 ## Release and scope
 

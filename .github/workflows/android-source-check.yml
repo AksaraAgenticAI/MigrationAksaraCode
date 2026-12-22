@@ -114,7 +114,7 @@ jobs:
         env:
           UI_AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
-          node --test tests/global-ui-audit.test.cjs
+          node --test tests/global-ui-audit.test.cjs tests/documentation.test.cjs
           node scripts/global-ui-audit.cjs
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py

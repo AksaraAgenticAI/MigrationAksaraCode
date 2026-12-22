@@ -88,6 +88,6 @@ Balanced/8B quality/performance remain unverified. No physical-device or emulato
 execution is claimed. Native dependencies/ARM64 packaging and host inference do
 not establish those outcomes. Model quality is not certified by the timing suite.
 
-Use `owner-checklist.md`. Test Light first, then larger models only when eligible.
+Test Light first, then larger models only when eligible.
 No silent cloud fallback, automatic download or persistent conversation memory is
 introduced. Do not merge PR #321 before owner testing.
