@@ -76,7 +76,7 @@ class InferenceRecoveryTest {
         val client=OkHttpClient.Builder().socketFactory(sockets).addInterceptor{chain->
             val url=chain.request().url
             val id=PublicProviderCatalog.providers.first{it.base.toHttpUrl().host==url.host||it.alternateBase?.toHttpUrl()?.host==url.host}.id
-            val target=(elsewhere[id]?:web.url("/").toString()).removeSuffix("/")+"/"+id
+            val target=(elsewhere[id]?:address(web))+"/"+id
             (if(readTimeoutMs>0&&id==first)chain.withReadTimeout(readTimeoutMs,TimeUnit.MILLISECONDS) else chain)
                 .proceed(chain.request().newBuilder().url(target).build())
         }.build()
@@ -95,6 +95,8 @@ class InferenceRecoveryTest {
     }
     @After fun stop(){web.shutdown();gatewayServer.shutdown()}
 
+    /** By number: the name can also mean ::1, which OkHttp tries next after a broken connection and nobody answers. */
+    private fun address(server:MockWebServer)="http://127.0.0.1:"+server.port
     private fun model(id:String)=PublicProviderCatalog.Model(id,contextTokens=128_000)
     private fun sse(body:String)=MockResponse().setHeader("Content-Type","text/event-stream").setBody(body)
     private fun delta(text:String)="data: "+JSONObject().put("choices",JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text))))+"\n\n"
@@ -115,7 +117,7 @@ class InferenceRecoveryTest {
     }
     private fun realGateway(vararg responses:MockResponse):()->Flow<ChatEvent>{
         responses.forEach(gatewayServer::enqueue)
-        val api=ChatApi(gatewayServer.url("/").toString().removeSuffix("/"))
+        val api=ChatApi(address(gatewayServer))
         return {asked+="gateway";api.chat(question())}
     }
     private fun ndjson(vararg frames:String)=MockResponse().setHeader("Content-Type","application/x-ndjson").setBody(frames.joinToString("\n","","\n"))
