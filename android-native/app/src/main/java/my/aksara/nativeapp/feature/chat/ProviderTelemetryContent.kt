@@ -11,7 +11,11 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     val usage=row?.usage
     val probeUsage=probe?.usage?.takeIf{probe.http==200&&probe.reason in setOf("synthetic_inference_verified","anonymous_free_inference_verified")}
     var now by remember{mutableStateOf(System.currentTimeMillis())}
-    LaunchedEffect(row?.quotaAt){while(true){now=System.currentTimeMillis();kotlinx.coroutines.delay(1000)}}
+    // Only a quota observed in the last minute has a countdown to show.
+    LaunchedEffect(row?.quotaAt){
+        val observed=row?.quotaAt?:return@LaunchedEffect
+        do{now=System.currentTimeMillis();kotlinx.coroutines.delay(1000)}while(now-observed in 0..60000)
+    }
     val unavailable=uiLabel("Unavailable","Tidak tersedia")
     fun n(value:Long?)=value?.toString()?:unavailable
     AksaraText(uiLabel("Token Usage","Penggunaan token"),size=10f,weight=650)

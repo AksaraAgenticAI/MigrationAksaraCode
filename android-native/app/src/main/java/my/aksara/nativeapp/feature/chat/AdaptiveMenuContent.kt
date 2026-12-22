@@ -1,23 +1,17 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal object AdaptiveMenuRoutes {
@@ -140,13 +134,8 @@ internal object LocalModelOperationOwner {
     var downloadLease by mutableStateOf(0L);private set
     val progress=MutableStateFlow<Pair<Long,Long>?>(null)
     var networkWaiting by mutableStateOf(false);private set
-    private fun networkAllowed(app:Application):Boolean=runCatching{
-        val cm=app.getSystemService(android.net.ConnectivityManager::class.java)?:return@runCatching false
-        val capabilities=cm.getNetworkCapabilities(cm.activeNetwork)?:return@runCatching false
-        capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)&&!(cm.isActiveNetworkMetered&&cm.restrictBackgroundStatus==android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)
-    }.getOrDefault(false)
-    private fun publishNetwork(app:Application){
-        networkWaiting=!networkAllowed(app)
+    private fun publishNetwork(allowed:Boolean){
+        networkWaiting=!allowed
         val phase=if(networkWaiting)"waiting-network" else "downloading"
         if(NativeRuntimeBus.state.value.latest["model.operation"]?.status!=phase)NativeRuntimeBus.publish("model.operation",phase)
     }
@@ -174,20 +163,22 @@ internal object LocalModelOperationOwner {
         val next=scope.launch(start=CoroutineStart.LAZY){
             try{
                 if(action=="Download"){
-                    publishNetwork(app)
-                    while(networkWaiting){delay(750L);publishNetwork(app)}
-                    var observedNetworkLoss=false
-                    val monitor=launch{while(isActive){delay(750L);publishNetwork(app);if(networkWaiting)observedNetworkLoss=true}}
+                    val allowed=MutableStateFlow<Boolean?>(null)
+                    var networkLost=false
+                    val monitor=launch{my.aksara.nativeapp.core.network.DeviceNetwork.downloadable(app).collect{
+                        publishNetwork(it);if(!it)networkLost=true;allowed.value=it}}
                     try{
+                        allowed.first{it==true};networkLost=false
                         suspend fun attempt():String=try{block().orEmpty()}
                             catch(_:TimeoutCancellationException){"Model download timed out"}
                             catch(e:CancellationException){throw e}
                             catch(e:Exception){e.message?.take(120)?:"Model download failed"}
                         error=attempt()
                         // Retry an interrupted immutable transfer or an idempotent ML Kit pack only after network loss.
-                        if(error.isNotBlank()&&(observedNetworkLoss||!networkAllowed(app))&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))){
-                            while(!networkAllowed(app)){delay(750L);publishNetwork(app)}
-                            publishNetwork(app);error=attempt()
+                        // The transfer can notice the loss a moment before the system reports it.
+                        if(error.isNotBlank()&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))&&
+                            (networkLost||withTimeoutOrNull(2_000L){allowed.first{it!=true}}!=null)){
+                            allowed.first{it==true};error=attempt()
                         }
                     }finally{monitor.cancel()}
                 }else error=block().orEmpty()
