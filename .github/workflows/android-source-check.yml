@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   # Master repairs need the existing full Forge evidence path, even without Forge source edits.
-  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'forge/unified-intelligence-system-master' || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' || github.head_ref == 'feature/aksara-unified-execution-engine' || github.head_ref == 'fix/aksara-ui-experience-refinement' || github.head_ref == 'repair/aksara-reverse-engineering-regression-audit' }}
+  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/') }}
 jobs:
   source-check:
     runs-on: ubuntu-latest
@@ -30,23 +30,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - name: Full restriction inventory for the authorized refinement audit
-        if: github.head_ref == 'aksara/post-build-intelligence-experience'
-        id: restriction-inventory
-        run: |
-          set -euo pipefail
-          node --check scripts/audit-restrictions.cjs
-          mkdir -p "$RUNNER_TEMP/restriction-inventory"
-          node scripts/audit-restrictions.cjs > "$RUNNER_TEMP/restriction-inventory/inventory.json"
-          node -e 'const r=require(process.argv[1]); if(r.eligible!==r.scanned || r.failures.length) process.exit(1); console.log(JSON.stringify({revision:r.revision,eligible:r.eligible,scanned:r.scanned,lines:r.lines,counts:r.counts,areas:r.areas},null,2))' "$RUNNER_TEMP/restriction-inventory/inventory.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload restriction inventory (candidate evidence only)
-        if: ${{ !cancelled() && (steps.restriction-inventory.outcome == 'success' || steps.restriction-inventory.outcome == 'failure') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: aksara-restriction-inventory
-          path: ${{ runner.temp }}/restriction-inventory/inventory.json
-          retention-days: 7
-          if-no-files-found: error
       - name: Aksara Forge foundation validation
         run: |
           node --test forge/*.test.cjs
@@ -182,12 +165,6 @@ jobs:
         run: |
           npm ci --omit=dev
           npm test
-      - name: Verify dedicated gateway live release contract
-        if: github.head_ref == 'migration/dedicated-gateway-preflight'
-        env:
-          AKSARA_REQUIRE_NATIVE_REVISION: "5"
-        run: node scripts/verify-native-gateway.cjs
-
 
   scope:
     if: github.event_name == 'pull_request'
@@ -355,17 +332,6 @@ jobs:
                       target.write(chunk)
           PY
           "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_e5_onnx_runtime.py "$model" "$tokenizer"
-      - name: Evaluate bundled E5 memory intent baseline (experimental)
-        if: github.head_ref == 'forge/natural-memory-intelligence'
-        run: |
-          "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_e5_onnx_runtime.py "$RUNNER_TEMP/e5-model_O4.onnx" "$RUNNER_TEMP/e5-tokenizer.json" "$RUNNER_TEMP/e5-memory-evidence/results.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: ${{ !cancelled() && github.head_ref == 'forge/natural-memory-intelligence' }}
-        with:
-          name: aksara-e5-memory-evidence
-          path: ${{ runner.temp }}/e5-memory-evidence/
-          if-no-files-found: warn
-          retention-days: 7
       - name: Verify packaged camera accelerators and real dense depth inference
         run: |
           "$RUNNER_TEMP/e5-verify/bin/python" android-native/ci/verify_camera_accelerators.py android-native/app/build/outputs/apk/debug/app-debug.apk
@@ -419,20 +385,10 @@ jobs:
           if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
 
-      - name: Verify default APK includes runtime and the pinned catalog, without weights
+      - name: Verify the APK includes the local runtime and the pinned catalog, without weights
         run: |
           mkdir -p "$RUNNER_TEMP/local-generative-evidence"
-          python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --enabled | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
-      - name: Compile, test and package explicit runtime-disabled adapter
-        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
-        working-directory: android-native
-        run: |
-          ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=false :app:compileDebugKotlin :app:testDebugUnitTest --tests '*LocalChatRouteTest'
-          ./gradlew --no-daemon --stacktrace -PaksaraLocalGenerative=false :app:assembleDebug
-      - name: Verify explicitly disabled APK contains no native runtime
-        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
-        run: |
-          python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --disabled | tee "$RUNNER_TEMP/local-generative-evidence/disabled-apk.json"
+          python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aksara-local-generative-apk-evidence

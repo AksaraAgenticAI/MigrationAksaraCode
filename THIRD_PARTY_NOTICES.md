@@ -101,7 +101,7 @@ The Android runtime SBOM does not prove that all files shipped in every APK or d
 | Material | Required evidence before distribution | Status |
 |---|---|---|
 | Native shared libraries, JNI and prebuilt executables | Exact binary SHA-256, upstream repository/tag/commit, license and corresponding source/offer obligations | Open |
-| Kali/Ubuntu rootfs and package payloads | Package-level manifest (name/version/source/repository/license), copyright files and source availability for GPL/LGPL packages | Open |
+| Ubuntu rootfs and package payloads | Package-level manifest (name/version/source/repository/license), copyright files and source availability for GPL/LGPL packages | Open |
 | AI model weights/tokenizers | Exact model revision and hashes, model-specific license/acceptable-use terms, redistribution and commercial-use permission | E5-Small pinned + MIT notice; legal redistribution review open |
 | Fonts | Font file inventory, upstream family/version and OFL or other license text | Open |
 | Images, icons, avatars and wallpapers | Asset inventory, author/source, permission/license, trademark/brand-use restrictions and hashes | Open |
@@ -142,7 +142,7 @@ Cortex's Apache-2.0 license applies to the Cortex project, not the entire Ubuntu
 - [x] Verify the four Google Maven AAR license declarations from the resolved POM metadata and cross-check exact coordinates against independent published third-party notices.
 - [x] Add canonical Apache-2.0 text and third-party notices to Android app assets.
 - [x] Verify both notice assets are present in the CI-built APK (Android Source Checks run 47474901937, `android-compile` job).
-- [x] Generate exact APK-entry SHA-256 inventory in Android compile CI; generate APK plus Kali rootfs archive/dpkg/copyright inventory in the on-demand Kali QA workflow, bound to the source commit.
+- [x] Generate exact APK-entry SHA-256 inventory in Android compile CI.
 - [ ] Complete manual review of native/rootfs/model/font/image/archive/tool source and license evidence. The automated inventory deliberately does not claim legal clearance; Cortex Ubuntu rootfs per-file expansion remains outstanding.
 - [ ] Confirm privacy policy and store disclosures for ML Kit metrics/network behavior.
 - [ ] Obtain qualified legal review of Google service terms and distribution obligations before stable/public release.

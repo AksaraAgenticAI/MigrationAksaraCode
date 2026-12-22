@@ -27,7 +27,6 @@ See [Global UI Design Contract](docs/GLOBAL_UI_DESIGN_CONTRACT.md).
 ## Release and scope
 
 - [ ] No secrets, credentials, user data, or generated signing material are committed.
-- [ ] Kali payload workflow remains manual unless this PR explicitly changes its ownership.
 - [ ] No production/public release is implied by a QA artifact.
 - [ ] Protected/read-only user content and locked UI scope are unchanged, or the approved exception is documented.
 

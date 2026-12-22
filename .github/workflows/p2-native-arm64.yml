@@ -1,28 +1,18 @@
 name: P2 Native ARM64 Runtime Checks
 on:
-  pull_request:
-    paths:
-      - 'android-native/engine/local-inference/**'
-      - 'android-native/engine/speech-local/**'
-      - 'android-native/engine/knowledge-graph/**'
-      - 'android-native/ci/build_sherpa_onnx_android.sh'
-      - 'android-native/ci/audit_native_sources.sh'
-      - 'android-native/ci/evaluate_local_model_candidates.py'
-      - 'android-native/ci/evaluate_tiny_memory.py'
-      - 'android-native/ci/memory_stage_fixtures.py'
-      - 'android-native/app/src/main/assets/local-model-candidates.json'
-      - 'android-native/ci/audit_sherpa_build_deps.sh'
-      - 'android-native/settings.gradle.kts'
-      - '.github/workflows/p2-native-arm64.yml'
   workflow_dispatch:
+    inputs:
+      evaluate_models:
+        description: Also download the pinned local models and evaluate generation, memory and compiled sources
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: p2-native-arm64-${{ github.event.pull_request.number || github.ref }}
+  group: p2-native-arm64-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   llama-cpp-arm64:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'engineering/aksara-local-generative-intelligence' || github.head_ref == 'engineering/aksara-performance-engineering' || github.head_ref == 'forge/natural-memory-intelligence'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -56,7 +46,7 @@ jobs:
           "$RUNNER_TEMP/llama-host/aksara_llama_native_smoke"
           "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke"
       - name: Evaluate pinned Qwen fixture (test only, no model distribution)
-        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        if: inputs.evaluate_models
         timeout-minutes: 15
         run: |
           set -euo pipefail
@@ -70,7 +60,7 @@ jobs:
           "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" "$model" "Jawab ringkas: apakah maksud memori? /no_think" 2>&1 | tee android-native/build/reports/p2-native/llama/model-fixture.txt
           rm -f "$model"
       - name: Evaluate all three locked on-demand model candidates
-        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        if: inputs.evaluate_models
         timeout-minutes: 35
         run: |
           python3 android-native/ci/evaluate_local_model_candidates.py \
@@ -78,21 +68,21 @@ jobs:
             --engine "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" \
             --output "$RUNNER_TEMP/aksara-candidate-evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: ${{ !cancelled() && github.head_ref == 'engineering/aksara-local-generative-intelligence' }}
+        if: ${{ !cancelled() && inputs.evaluate_models }}
         with:
           name: aksara-local-model-candidate-evidence
           path: ${{ runner.temp }}/aksara-candidate-evidence/
           if-no-files-found: warn
           retention-days: 30
       - name: Evaluate dedicated tiny memory candidates (experimental)
-        if: github.head_ref == 'forge/natural-memory-intelligence'
+        if: inputs.evaluate_models
         timeout-minutes: 45
         run: |
           python3 android-native/ci/evaluate_tiny_memory.py --stages \
             --engine "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" \
             --output "$RUNNER_TEMP/aksara-tiny-memory-evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: ${{ !cancelled() && github.head_ref == 'forge/natural-memory-intelligence' }}
+        if: ${{ !cancelled() && inputs.evaluate_models }}
         with:
           name: aksara-tiny-memory-evidence
           path: ${{ runner.temp }}/aksara-tiny-memory-evidence/
@@ -104,7 +94,7 @@ jobs:
           LLAMA_CPP_SOURCE_DIR: ${{ github.workspace }}/.native-src/llama.cpp
         run: ./gradlew --no-daemon --stacktrace :engine:local-inference:externalNativeBuildRelease
       - name: Capture actual ARM64 compiler and header inputs
-        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        if: inputs.evaluate_models
         run: |
           set -euo pipefail
           python3 android-native/ci/local_native_source_evidence.py capture \
@@ -113,7 +103,7 @@ jobs:
             --ninja "$ANDROID_HOME/cmake/3.22.1/bin/ninja" \
             --output "$RUNNER_TEMP/llama-compiled-evidence/inputs.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+        if: inputs.evaluate_models
         with:
           name: aksara-llama-compiled-source-inputs
           path: ${{ runner.temp }}/llama-compiled-evidence/
@@ -163,7 +153,6 @@ jobs:
           retention-days: 30
 
   sherpa-onnx-arm64:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'feat/unified-microphone-dec10'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -191,7 +180,6 @@ jobs:
           retention-days: 30
 
   sherpa-build-deps-license-audit:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'feat/unified-microphone-dec10'
     needs: sherpa-onnx-arm64
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -214,7 +202,6 @@ jobs:
           retention-days: 30
 
   native-license-and-sbom-audit:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'feat/unified-microphone-dec10'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -269,7 +256,7 @@ jobs:
           retention-days: 30
 
   llama-source-license-audit:
-    if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+    if: inputs.evaluate_models
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -295,7 +282,7 @@ jobs:
           retention-days: 30
 
   llama-compiled-source-review:
-    if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
+    if: inputs.evaluate_models
     needs: [llama-cpp-arm64, llama-source-license-audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

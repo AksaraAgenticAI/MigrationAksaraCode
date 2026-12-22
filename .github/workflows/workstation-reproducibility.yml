@@ -1,12 +1,6 @@
 name: Workstation independent cold-build audit
 on:
   workflow_dispatch:
-  push:
-    branches: [audit/master-root-integration]
-    paths:
-      - '.github/workflows/workstation-reproducibility.yml'
-      - 'android-native/scripts/build-cortex-workstation.sh'
-      - 'android-native/ci/inventory_release_payload.py'
 permissions:
   contents: read
   attestations: read

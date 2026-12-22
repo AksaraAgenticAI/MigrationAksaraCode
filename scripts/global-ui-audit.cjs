@@ -3,7 +3,7 @@ const {execFileSync}=require("node:child_process");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",maxBuffer:32*1024*1024});
-const androidUi=/^android-native\/app\/src\/(?:main|cortex|noCortex)\/java\/.*\.kt$/;
+const androidUi=/^android-native\/app\/src\/(?:main|cortex)\/java\/.*\.kt$/;
 const rules=[
   ["gold-accent",/\b(?:AksaraColors\.gold|AksaraUnifiedGlass\.accent|Color\(0x(?:FF)?E6C58B\b|Color\.Yellow\b)/i],
   ["blue-indigo-accent",/\b(?:accent(?:Color)?|iconTint|iconColor|tint)\s*=\s*Color\(0x(?:FF)?(?:2196F3|3F51B5|6366F1|4F46E5|2563EB|3B82F6|1D4ED8|3730A3|4338CA|818CF8)\b/i],

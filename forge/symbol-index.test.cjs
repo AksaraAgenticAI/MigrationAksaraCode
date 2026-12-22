@@ -14,13 +14,6 @@ test("separate overload identities and retain uncertainty",()=>{
  a.equal(r.counts.calls.total,3);a.equal(r.counts.calls.oneNameCandidate,1);a.equal(r.counts.calls.multipleNameCandidates,1);a.equal(r.counts.calls.noNameCandidate,1);
  a.equal(r.uniqueNameCandidateEdges[0].from,"android-native/app/src/main/A.kt#2");a.equal(r.functions.filter(x=>x.name==="send").length,2);
 });
-test("mutually exclusive flavors are excluded from candidates",()=>{
- const r=buildIndex(parseAst(input([
- row("android-native/app/src/cortex/A.kt",[fn("caller",2)],[call("target",2,5)]),
- row("android-native/app/src/noCortex/B.kt",[fn("target",3)])
- ])));
- a.equal(r.counts.calls.noNameCandidate,1);
-});
 test("reject duplicate rows, invalid spans and unknown owner",()=>{
  const x=row("android-native/app/src/main/A.kt",[fn("a",2)]);
  a.throws(()=>parseAst(input([x,x])),/invalid AST row/);
@@ -33,16 +26,15 @@ test("rank by measured function span without calling it complexity",()=>{
  a.equal(r.hotspots.largestFunctions[0].name,"b");
 });
 
-test("test map links referenced wildcard imports without claiming resolution or including conflicting flavors",()=>{
+test("test map links referenced wildcard imports without claiming resolution",()=>{
  const {mapTests}=require("./test-map.cjs");
  const obj=(name)=>({name,kind:"KtObjectDeclaration"});
- const paths=["android-native/app/src/main/A.kt","android-native/app/src/main/B.kt","android-native/app/src/noCortex/C.kt","android-native/app/src/cortex/D.kt","android-native/app/src/main/E.kt"];
+ const paths=["android-native/app/src/main/A.kt","android-native/app/src/main/B.kt","android-native/app/src/cortex/D.kt","android-native/app/src/main/E.kt"];
  const ast={header,rows:[
   {path:paths[0],package:"alpha",declarations:[obj("Target")]},
   {path:paths[1],package:"beta",declarations:[obj("Target")]},
   {path:paths[2],package:"alpha",declarations:[obj("Variant")]},
-  {path:paths[3],package:"alpha",declarations:[obj("Variant")]},
-  {path:paths[4],package:"alpha",declarations:[obj("Unused")]}
+  {path:paths[3],package:"alpha",declarations:[obj("Unused")]}
  ]};
  const t=(name,content)=>({path:"android-native/app/src/cortexTest/"+name+".kt",content});
  const result=mapTests(ast,[
@@ -52,7 +44,7 @@ test("test map links referenced wildcard imports without claiming resolution or 
   {path:"gateway/tests/fixture.test.cjs",content:"require('node:test')"}
  ]);
  const one=result.tests.find(x=>x.path.endsWith("/OneTest.kt"));
- a.deepEqual(one.candidates.map(x=>x.source),[paths[3],paths[0]].sort((x,y)=>x.localeCompare(y)));
+ a.deepEqual(one.candidates.map(x=>x.source),[paths[2],paths[0]].sort((x,y)=>x.localeCompare(y)));
  a.ok(one.candidates.every(x=>x.reasons.includes("wildcard-import-name-candidate")));
  const both=result.tests.find(x=>x.path.endsWith("/BothTest.kt"));
  a.equal(both.candidates.length,0);a.ok(both.ambiguous.some(x=>x.kind==="wildcard-import"&&x.name==="Target"));

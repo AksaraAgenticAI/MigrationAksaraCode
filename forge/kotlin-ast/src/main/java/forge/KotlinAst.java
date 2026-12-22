@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.psi.*;
 
 public final class KotlinAst {
     private static final Pattern SOURCE = Pattern.compile(
-        "android-native/(?:app|engine/[^/]+)/src/(?:main|cortex|noCortex)/.*\\.kt");
+        "android-native/(?:app|engine/[^/]+)/src/(?:main|cortex)/.*\\.kt");
     private static String quote(String s) {
         StringBuilder b = new StringBuilder("\"");
         for (int i=0;i<s.length();i++) {

@@ -57,7 +57,7 @@ function audit(){
   const commit=git("rev-parse","HEAD").trim(),entries=parseTree(git("ls-tree","-r","-l","-z",commit));
   const {violations}=require("../scripts/global-ui-audit.cjs");
   const uiPatternCandidates=[];
-  for(const e of entries.filter(e=>/^android-native\/app\/src\/(?:main|cortex|noCortex)\/java\/.*\.kt$/.test(e.path))){
+  for(const e of entries.filter(e=>/^android-native\/app\/src\/(?:main|cortex)\/java\/.*\.kt$/.test(e.path))){
     const content=git("cat-file","blob",e.sha);
     content.split("\n").forEach((line,i)=>{for(const rule of violations(e.path,line))uiPatternCandidates.push({path:e.path,line:i+1,rule});});
   }
