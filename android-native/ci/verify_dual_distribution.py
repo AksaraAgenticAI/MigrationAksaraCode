@@ -57,7 +57,7 @@ def release_tag(basic_path, archive_path, manifest_path, source_sha, run_id):
         manifest_bytes = basic.read(MANIFEST)
     prefix = "https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/"
     match = re.fullmatch(re.escape(prefix) +
-        r"(cortex-qa-" + source_sha + "-" + run_id + r"-[0-9]+)/bootstrap-arm64[.]tar[.]zst", url)
+        r"(aksara-" + source_sha + "-" + run_id + r"-[0-9]+)/bootstrap-arm64[.]tar[.]zst", url)
     assert match, "Basic APK release URL does not belong to this source and run"
     assert Path(manifest_path).read_bytes() == manifest_bytes, "Release manifest differs from Basic APK"
     manifest = json.loads(manifest_bytes)

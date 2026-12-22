@@ -41,7 +41,7 @@ class DistributionTest(unittest.TestCase):
     def test_release_retry_uses_embedded_build_attempt_and_exact_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             sha="a"*40
-            tag="cortex-qa-"+sha+"-123-1"
+            tag="aksara-"+sha+"-123-1"
             full,basic=self.make(directory,tag=tag)
             archive=Path(directory)/"bootstrap-arm64.tar.zst"
             manifest=Path(directory)/"workstation-manifest.json"

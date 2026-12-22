@@ -3,7 +3,7 @@ set -euo pipefail
 out=docs/android-rebuild/visual-comparison
 mkdir -p "$out/android" "$out/performance"
 finish_evidence() {
-  adb pull /sdcard/Android/data/my.aksara.nativeapp/files/visual/. "$out/android/" >/dev/null 2>&1 || true
+  adb pull /sdcard/Android/data/io.renaissance.dev/files/visual/. "$out/android/" >/dev/null 2>&1 || true
   adb logcat -d -b crash > "$out/performance/crashes.txt" || true
   adb logcat -d -s AndroidRuntime SQLiteLog > "$out/performance/runtime-errors.txt" || true
 }
@@ -16,41 +16,41 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb install -r android-native/build-artifact/outputs/apk/debug/app-debug.apk
 adb install -r android-native/build-artifact/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 failures=0
-adb shell am instrument -w -r -e class my.aksara.nativeapp.VisualHostLifecycleTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/visual-host-lifecycle-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.VisualHostLifecycleTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/visual-host-lifecycle-tests.txt" || failures=$((failures+1))
 cat "$out/android/visual-host-lifecycle-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/visual-host-lifecycle-tests.txt"; then failures=$((failures+1)); fi
-adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeEngineTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/native-engine-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeEngineTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/native-engine-tests.txt" || failures=$((failures+1))
 cat "$out/android/native-engine-tests.txt"
-adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeSessionPersistenceTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/session-persistence-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeSessionPersistenceTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/session-persistence-tests.txt" || failures=$((failures+1))
 cat "$out/android/session-persistence-tests.txt"
-adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeLibraryAssetsTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/library-assets-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeLibraryAssetsTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/library-assets-tests.txt" || failures=$((failures+1))
 cat "$out/android/library-assets-tests.txt"
-adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeBackendNetworkTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/live-backend-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeBackendNetworkTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/live-backend-tests.txt" || failures=$((failures+1))
 cat "$out/android/live-backend-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/live-backend-tests.txt"; then failures=$((failures+1)); fi
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/library-assets-tests.txt"; then failures=$((failures+1)); fi
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/session-persistence-tests.txt"; then failures=$((failures+1)); fi
-adb shell am instrument -w -r -e class my.aksara.nativeapp.AttributionAndLiteUiTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/attribution-lite-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.AttributionAndLiteUiTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/attribution-lite-tests.txt" || failures=$((failures+1))
 cat "$out/android/attribution-lite-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/attribution-lite-tests.txt"; then failures=$((failures+1)); fi
-adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeCodeWebViewTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/browser-code-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeCodeWebViewTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/browser-code-tests.txt" || failures=$((failures+1))
 cat "$out/android/browser-code-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/browser-code-tests.txt"; then failures=$((failures+1)); fi
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/native-engine-tests.txt"; then failures=$((failures+1)); fi
-adb shell am instrument -w -r -e class my.aksara.nativeapp.StudioV2UiTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/studio-ui-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.StudioV2UiTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/studio-ui-tests.txt" || failures=$((failures+1))
 cat "$out/android/studio-ui-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/studio-ui-tests.txt"; then failures=$((failures+1)); fi
-adb shell am instrument -w -r -e class my.aksara.nativeapp.StudioHistoryAndroidTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/studio-history-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.StudioHistoryAndroidTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/studio-history-tests.txt" || failures=$((failures+1))
 cat "$out/android/studio-history-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/studio-history-tests.txt"; then failures=$((failures+1)); fi
-adb shell am instrument -w -r -e class my.aksara.nativeapp.PortalLayoutTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/hub-layout-tests.txt" || failures=$((failures+1))
+adb shell am instrument -w -r -e class my.aksara.nativeapp.PortalLayoutTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/hub-layout-tests.txt" || failures=$((failures+1))
 cat "$out/android/hub-layout-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/hub-layout-tests.txt"; then failures=$((failures+1)); fi
-adb pull /sdcard/Android/data/my.aksara.nativeapp/files/game-canvas.png "$out/android/" || true
-adb pull /sdcard/Android/data/my.aksara.nativeapp/files/game-auto-touch.png "$out/android/" || true
-adb pull /sdcard/Android/data/my.aksara.nativeapp/files/game-canvas-touch.png "$out/android/" || true
+adb pull /sdcard/Android/data/io.renaissance.dev/files/game-canvas.png "$out/android/" || true
+adb pull /sdcard/Android/data/io.renaissance.dev/files/game-auto-touch.png "$out/android/" || true
+adb pull /sdcard/Android/data/io.renaissance.dev/files/game-canvas-touch.png "$out/android/" || true
 for spec in 640x360 844x390 1080x486 1280x800; do
-  adb pull "/sdcard/Android/data/my.aksara.nativeapp/files/game-matrix-$spec.png" "$out/android/" || true
+  adb pull "/sdcard/Android/data/io.renaissance.dev/files/game-matrix-$spec.png" "$out/android/" || true
 done
 adb logcat -d -s AksaraGame > "$out/android/game-logcat.txt"
 cat "$out/android/game-logcat.txt"
@@ -68,20 +68,20 @@ for spec in '360 800' '390 844' '393 852' '412 915'; do
   read -r width height <<< "$spec"
   adb shell wm size "${width}x${height}"
   adb shell wm density 160
-  adb shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/test-${width}.txt" || failures=$((failures+1))
+  adb shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/test-${width}.txt" || failures=$((failures+1))
   cat "$out/android/test-${width}.txt"
   if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/test-${width}.txt"; then failures=$((failures+1)); fi
-  adb pull /sdcard/Android/data/my.aksara.nativeapp/files/visual/. "$out/android/"
+  adb pull /sdcard/Android/data/io.renaissance.dev/files/visual/. "$out/android/"
 done
 adb shell wm size 390x844
-adb shell am force-stop my.aksara.nativeapp
-adb shell am start -W -n my.aksara.nativeapp/.MainActivity > "$out/performance/cold-start.txt"
+adb shell am force-stop io.renaissance.dev
+adb shell am start -W -n io.renaissance.dev/my.aksara.nativeapp.MainActivity > "$out/performance/cold-start.txt"
 sleep 3
-adb shell dumpsys meminfo my.aksara.nativeapp > "$out/performance/meminfo.txt"
-adb shell dumpsys package my.aksara.nativeapp > "$out/performance/package.txt"
-apk_path=$(adb shell pm path my.aksara.nativeapp | head -1 | tr -d "\r" | cut -d: -f2)
+adb shell dumpsys meminfo io.renaissance.dev > "$out/performance/meminfo.txt"
+adb shell dumpsys package io.renaissance.dev > "$out/performance/package.txt"
+apk_path=$(adb shell pm path io.renaissance.dev | head -1 | tr -d "\r" | cut -d: -f2)
 code_dir=${apk_path%/*}
-adb shell run-as my.aksara.nativeapp du -sk "$code_dir" . > "$out/performance/installed-size.txt"
+adb shell run-as io.renaissance.dev du -sk "$code_dir" . > "$out/performance/installed-size.txt"
 adb logcat -d -b crash > "$out/performance/crashes.txt"
 stat -c %s android-native/build-artifact/outputs/apk/debug/app-debug.apk > "$out/performance/apk-bytes.txt"
 # Instrumentation is the functional emulator gate. The pixel-level Web/Native

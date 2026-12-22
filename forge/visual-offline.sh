@@ -64,13 +64,13 @@ a shell settings put global window_animation_scale 0
 a shell settings put global transition_animation_scale 0
 a shell settings put global animator_duration_scale 0
 a shell settings put secure immersive_mode_confirmations confirmed
-remote=/sdcard/Android/data/my.aksara.nativeapp/files/visual
+remote=/sdcard/Android/data/io.renaissance.dev/files/visual
 for spec in '360 800' '390 844' '393 852' '412 915'; do
   read -r width height <<< "$spec"
   wait_transport
   a shell wm size "${width}x${height}"
   a shell rm -rf "$remote"
-  if ! a shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/test-$width.txt" 2>&1; then
+  if ! a shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/test-$width.txt" 2>&1; then
     cat "$out/test-$width.txt" >&2
     exit 1
   fi

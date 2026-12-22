@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val PACKAGE = "my.aksara.nativeapp"
+private const val PACKAGE = "io.renaissance.benchmark"
 
 @LargeTest
 @RunWith(AndroidJUnit4::class)

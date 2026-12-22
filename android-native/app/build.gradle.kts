@@ -12,7 +12,6 @@ plugins {
     id("org.mozilla.rust-android-gradle.rust-android") version "0.9.6"
 }
 // Studio V3 is Cloud-only.
-// Linux preview is an isolated debug APK. Production remains targetSdk 35.
 // Standalone Android: reject legacy website rollback explicitly.
 require(providers.gradleProperty("aksaraDedicatedGateway").orNull?.toBooleanStrict() != false) { "Aksara requires its dedicated gateway." }
 require(providers.gradleProperty("aksaraNativeCore").orNull?.toBooleanStrict() != false) { "Aksara requires Native Core." }
@@ -21,11 +20,13 @@ fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\"
 // Public OAuth client identifiers only. Never include a client secret in the APK.
 val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId").orElse(providers.environmentVariable("AKSARA_GITHUB_MCP_CLIENT_ID")).getOrElse("")
 val connectorGoogleClientId = providers.gradleProperty("connectorGoogleClientId").orElse(providers.environmentVariable("AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID")).getOrElse("")
-val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
+// Cortex (Ubuntu ARM64) is the application. The Kali/PRoot build is a legacy opt-out:
+// -PenableCortexPreview=false.
+val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull?.toBooleanStrict() ?: true
 // Runtime included by default; model weights remain explicitly downloaded by the user.
 val enableLocalGenerative = providers.gradleProperty("aksaraLocalGenerative").orNull != "false"
-val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull == "true"
-require(!cortexBasic || enableCortexPreview) { "Basic distribution requires Cortex" }
+// The distributed application downloads the workstation; false embeds the archive in the APK.
+val cortexBasic = enableCortexPreview && (providers.gradleProperty("aksaraCortexBasic").orNull?.toBooleanStrict() ?: true)
 val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
 // Compatibility research only; Android target 36 enforces W^X app-data execution.
 // This probe is NOT a supported Linux delivery until on-device PRoot exec is solved.
@@ -34,15 +35,16 @@ require(!enableCortexPreview || !enableLinuxPreview) { "Cortex and legacy PRoot 
 require(!enableLinuxModernProbe || enableLinuxPreview) {
     "Modern Linux compatibility probe must be isolated from production build"
 }
-// PR preview APKs use a SHA-scoped package ID to avoid colliding with an installed
-// Android app signed by a different, ephemeral CI debug keystore.
-// The normal merged/development app retains its original applicationId.
-val stableCortex = enableCortexPreview && providers.gradleProperty("aksaraStableCortex").orNull == "true"
-val aksaraPreviewSuffix = providers.gradleProperty("aksaraPreviewSuffix").orNull
-require(!stableCortex || aksaraPreviewSuffix == null) { "Stable Cortex cannot use a preview suffix" }
-require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{8}$").matches(aksaraPreviewSuffix)) {
-    "Invalid AKSARA preview package suffix"
-}
+// One permanent production identity. Development builds install beside it and can never replace it.
+val productionApplicationId = "io.renaissance"
+// Cortex payloads are ARM64-only. x86_64 is added for UI tests on an emulator, never for distribution.
+val emulatorTestAbi = providers.gradleProperty("aksaraEmulatorAbi").orNull == "true"
+val nativeAbis = if ((enableCortexPreview || enableLinuxPreview) && !emulatorTestAbi) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
+// Release builds stay unminified until the minified artifact passes on-device validation.
+// -PaksaraTestBuildType=benchmark (minified) or release runs src/deviceTest against that build.
+val deviceTestBuildType = providers.gradleProperty("aksaraTestBuildType").orNull
+require(deviceTestBuildType in setOf(null, "benchmark", "release")) { "aksaraTestBuildType must be benchmark or release" }
+val minifyRelease = providers.gradleProperty("aksaraMinify").orNull == "true"
 // Local, checked-in owner-approved artwork; no favicon download or runtime network dependency.
 val humanisticArtworkArchive = rootProject.file("artwork/humanistic-android-resources.zip")
 val humanisticArtworkOutput = layout.buildDirectory.dir("generated/humanisticArtwork/res")
@@ -286,9 +288,9 @@ android {
     compileSdk = 36
     defaultConfig {
         if (enableLinuxPreview || enableCortexPreview) {
-            ndk { abiFilters.add("arm64-v8a") }
+            ndk { abiFilters.addAll(nativeAbis) }
         }
-        applicationId = "my.aksara.nativeapp"
+        applicationId = productionApplicationId
         minSdk = 31
         // SDK 28 is required by the *unmerged, sideload-only* rootless
         // Linux preview to exec package binaries from app-private storage.
@@ -298,7 +300,7 @@ android {
             enableLinuxPreview -> 28
             else -> 35
         }
-        versionCode = if (stableCortex) (providers.environmentVariable("AKSARA_CORTEX_VERSION_CODE").orNull?.toIntOrNull() ?: error("Stable Cortex version code required")) else 5
+        versionCode = 5 // Development builds only; a release must supply its own (see onVariants).
         versionName = if (enableCortexPreview) "Aksara-Beta-Cortex-Engine" else "Aksara-Beta-Kali-Linux"
         buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
         buildConfigField("String", "BUILD_RUN_NUMBER", quotedBuildConfig(providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }.orEmpty()))
@@ -315,24 +317,31 @@ android {
         buildConfigField("String", "SOURCE_COMMIT_SHA", "\"$sourceSha\"")
     }
     buildTypes {
+        getByName("debug") { applicationIdSuffix = ".dev" }
+        // Packaged unsigned. The trusted release workflow signs it, or publishes nothing.
+        getByName("release") {
+            isDebuggable = false
+            isMinifyEnabled = minifyRelease
+            isShrinkResources = minifyRelease
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
         create("benchmark") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".benchmark"
             signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = false
             // Capture ART profiles before R8 obfuscates benchmark classes.
             isMinifyEnabled = providers.gradleProperty("aksaraGenerateBaseline").orNull != "true"
             isShrinkResources = isMinifyEnabled
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (deviceTestBuildType != null) proguardFile("proguard-test-rules.pro")
         }
-        getByName("debug") {
-            if (stableCortex) {
-                applicationIdSuffix = ".cortex"
-            } else if (aksaraPreviewSuffix != null) {
-                applicationIdSuffix = aksaraPreviewSuffix
-                versionNameSuffix = "-" + aksaraPreviewSuffix.removePrefix(".").replace('.', '-')
-            }
-        }
+    }
+    sourceSets.getByName("androidTest").java.srcDir("src/deviceTest/java")
+    if (deviceTestBuildType != null) {
+        testBuildType = deviceTestBuildType
+        // The other instrumented tests need the debug-only host activity.
+        sourceSets.getByName("androidTest").java.setSrcDirs(listOf("src/deviceTest/java"))
+        sourceSets.getByName("androidTest").kotlin.setSrcDirs(listOf("src/deviceTest/java"))
     }
     sourceSets.getByName("main").res.srcDir(humanisticArtworkOutput)
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
@@ -352,14 +361,8 @@ android {
         }
     }
     if (enableCortexPreview) {
-        sourceSets.getByName("debug").manifest.srcFile("src/cortex/AndroidManifest.xml")
         sourceSets.getByName("main").assets.srcDir("src/cortex/assets")
         sourceSets.getByName("test").java.srcDir("src/cortexTest/java")
-        val bootstrap = file("build/generated/cortex/assets/bootstrap-arm64.tar.zst")
-        val download = file("build/generated/cortex/assets/workstation-download.json")
-        require(if (cortexBasic) !bootstrap.exists() && download.isFile else bootstrap.isFile && !download.exists()) {
-            "Prepare the correct Cortex distribution payload before building"
-        }
         androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -374,11 +377,31 @@ android {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
+if (enableCortexPreview) {
+    val verifyCortexPayload = tasks.register("verifyCortexPayload") {
+        val assets = file("build/generated/cortex/assets")
+        val online = cortexBasic
+        doLast {
+            val embedded = assets.resolve("bootstrap-arm64.tar.zst").isFile
+            val descriptor = assets.resolve("workstation-download.json").isFile
+            check(if (online) descriptor && !embedded else embedded && !descriptor) {
+                "Cortex payload is not prepared. Run: bash android-native/ci/prepare_cortex_online.sh"
+            }
+        }
+    }
+    tasks.named("preBuild").configure { dependsOn(verifyCortexPayload) }
+}
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val releaseVersionCode = providers.environmentVariable("AKSARA_VERSION_CODE").map { value ->
+        requireNotNull(value.toIntOrNull()?.takeIf { it > 0 }) { "AKSARA_VERSION_CODE must be a positive integer" }
+    }.orElse(providers.provider { error("A release build needs AKSARA_VERSION_CODE") })
+    variant.outputs.forEach { it.versionCode.set(releaseVersionCode) }
+}
 val prepareCameraRaw = tasks.register<Exec>("prepareCameraRaw") {
     val script = rootProject.file("tools/build_camera_raw.py")
     val bridge = project.file("src/main/jni/camera/CameraRawBridge.cpp")
     val ndk = androidComponents.sdkComponents.ndkDirectory
-    val abis = if (enableCortexPreview || enableLinuxPreview) "arm64-v8a" else "arm64-v8a,x86_64"
+    val abis = nativeAbis.joinToString(",")
     inputs.files(script, bridge)
     inputs.property("abiList", abis)
     inputs.property("libRawVersion", "0.21.5")
@@ -395,7 +418,7 @@ val prepareCameraAccelerators = tasks.register<Exec>("prepareCameraAccelerators"
     val script = rootProject.file("tools/build_camera_accelerators.py")
     val sources = project.file("src/main/jni/camera_accelerator")
     val ndk = androidComponents.sdkComponents.ndkDirectory
-    val abis = if (enableCortexPreview || enableLinuxPreview) "arm64-v8a" else "arm64-v8a,x86_64"
+    val abis = nativeAbis.joinToString(",")
     inputs.file(script)
     inputs.dir(sources)
     inputs.property("abis", abis)
@@ -415,7 +438,7 @@ cargo {
     module = "src/main/rust"
     libname = "aksara_hf_tokenizer"
     prebuiltToolchains = true
-    targets = listOf("arm64")
+    targets = if (emulatorTestAbi) listOf("arm64", "x86_64") else listOf("arm64")
     profile = "release"
 }
 
@@ -423,7 +446,8 @@ cargo {
 // to Android application compilation in this project configuration. Ensure JNI is
 // built before Java/Kotlin compile so the generated ARM64 .so is merged into APK.
 tasks.whenTaskAdded {
-    if (name == "javaPreCompileDebug" || name == "javaPreCompileRelease") {
+    // The merge must also wait, or it packages whatever an earlier build left behind.
+    if (name.matches(Regex("(javaPreCompile|merge)(Debug|Release|Benchmark)(JniLibFolders)?"))) {
         dependsOn("cargoBuild")
     }
 }

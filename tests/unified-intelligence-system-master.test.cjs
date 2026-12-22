@@ -47,29 +47,20 @@ test('Chat preserves intent through shared execution, memory and connector owner
   assert.doesNotMatch(screen, /pluginContext=guide/);
 });
 
-test('combined QA skips only emulator execution and uploads one verified isolated APK', () => {
-  const compile = workflow.slice(workflow.indexOf('name: Compile Android app and run JVM unit tests'), workflow.indexOf('name: Verify retired Voice renderer'));
-  assert.match(compile, /AKSARA_COMBINED_QA.*FORGE_IR_ENABLED/);
+test('Forge evidence builds run on the x86_64 emulator without changing the distributed ABI', () => {
+  const compile = workflow.slice(workflow.indexOf('name: Compile the Cortex application and run JVM unit tests'), workflow.indexOf('name: Verify retired Voice renderer'));
   assert.match(compile, /assembleDebugAndroidTest/);
-  assert.doesNotMatch(compile, /aksaraPreviewSuffix/);
   assert.match(compile, /:app:testDebugUnitTest/);
   assert.match(compile, /:app:assembleDebug/);
+  const forge = compile.slice(compile.indexOf('"$FORGE_IR_ENABLED" == true'), compile.indexOf(' fi\n'));
+  assert.match(forge, /-PaksaraEmulatorAbi=true/);
+  assert.equal(workflow.split('aksaraEmulatorAbi').length, 2);
   const setupVisual = workflow.indexOf('name: Prepare disposable Forge API 35 x86_64 emulator');
   const visual = workflow.indexOf('name: Run isolated Forge visual and device verification');
   const visualUpload = workflow.indexOf('name: Upload Forge visual evidence and failure diagnostics');
   assert.ok(setupVisual >= 0 && setupVisual < visual && visual < visualUpload);
-  const scopedGuard = "if: env.AKSARA_COMBINED_QA != 'true' && steps.forge-ir.outputs.enabled == 'true'";
-  assert.ok(workflow.slice(setupVisual, visual).includes(scopedGuard));
-  assert.ok(workflow.slice(visual, visualUpload).includes(scopedGuard));
-  assert.match(workflow, /Android emulator execution excluded for this draft/);
-  const packageQa = workflow.indexOf('name: Assemble isolated combined QA APK after existing gates');
-  const upload = workflow.indexOf('name: Upload single combined Aksara QA APK');
-  assert.ok(visual >= 0 && visual < packageQa && packageQa < upload);
-  const packaging = workflow.slice(packageQa, upload);
-  assert.match(packaging, /aksaraPreviewSuffix/);
-  assert.match(packaging, /verify_local_generative_apk\.py/);
-  assert.match(packaging, /test "\$application_id" = "my\.aksara\.nativeapp\$suffix"/);
-  assert.match(workflow.slice(upload), /aksara-combined-qa\/Aksara-Combined-QA\.apk/);
+  for (const step of [workflow.slice(setupVisual, visual), workflow.slice(visual, visualUpload)])
+    assert.match(step, /if: steps\.forge-ir\.outputs\.enabled == 'true'/);
 });
 
 test('ordinary opening chat keeps opted-in Dreaming context without a greeting filter', () => {

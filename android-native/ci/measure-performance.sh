@@ -2,7 +2,7 @@
 set -euo pipefail
 out=${1:?Output directory}
 mkdir -p "$out"
-package=my.aksara.nativeapp
+package=io.renaissance.dev
 component=$package/.MainActivity
 adb shell getprop > "$out/device-properties.txt"
 adb shell dumpsys display > "$out/display.txt"
@@ -61,7 +61,7 @@ for repetition in 1 2 3; do
   adb shell top -b -n 10 -d 1 > "$out/streaming-cpu-$repetition.txt" &
   cpu_sampler=$!
   adb shell am instrument -w -r -e class my.aksara.nativeapp.PerformanceFixtureTest \
-    my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$result"
+    io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$result"
   wait "$cpu_sampler"
   cat "$result"
   grep -Eq '^OK \([0-9]+ tests?\)' "$result"
@@ -80,8 +80,7 @@ for mode in ('cold', 'warm', 'hot'):
         if 'Status: ok' not in text:
             raise SystemExit(f'{mode}-{i}: launch did not succeed')
         activity = re.search(r'^Activity: (\S+)', text, re.M)
-        if ((activity and activity.group(1) not in ('my.aksara.nativeapp/.MainActivity',
-                                                     'my.aksara.nativeapp/my.aksara.nativeapp.MainActivity'))
+        if ((activity and activity.group(1) != 'io.renaissance.dev/my.aksara.nativeapp.MainActivity')
                 or (not activity and mode != 'hot')):
             raise SystemExit(f'{mode}-{i}: unexpected or missing target activity')
         value = re.search(r'^TotalTime: (\d+)', text, re.M)

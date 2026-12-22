@@ -77,7 +77,7 @@ suite_failed=0
 for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest; do
   wait_transport
   if timeout 240 adb -s emulator-5554 shell am instrument -w -r \
-    -e class "my.aksara.nativeapp.$suite" my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
+    -e class "my.aksara.nativeapp.$suite" io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
     && grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"; then
     printf 'PASS %s\n' "$suite"
   else
@@ -93,7 +93,7 @@ a pull "$recording" "$out/workspace-ui-motion.mp4"
 test -s "$out/workspace-ui-motion.mp4"
 mkdir -p "$out/askesis"
 for theme in light dark; do
-  remote="/sdcard/Android/data/my.aksara.nativeapp/files/askesis-ui-evidence/askesis-$theme.png"
+  remote="/sdcard/Android/data/io.renaissance.dev/files/askesis-ui-evidence/askesis-$theme.png"
   if a shell test -f "$remote"; then a pull "$remote" "$out/askesis/askesis-$theme.png"; fi
 done
 # Preserve independent suite diagnostics and captures, but never package an APK

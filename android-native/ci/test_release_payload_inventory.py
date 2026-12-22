@@ -234,12 +234,12 @@ class InventoryTests(unittest.TestCase):
                   '--source-commit','a'*40,'--output',str(root/'out')]
             with zipfile.ZipFile(apk,'w') as z:
                 z.writestr('assets/workstation-manifest.json',json.dumps(manifest))
-                z.writestr('assets/workstation-download.json',json.dumps({'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-'+'b'*40+'-1-1/bootstrap-arm64.tar.zst'}))
+                z.writestr('assets/workstation-download.json',json.dumps({'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/aksara-'+'b'*40+'-1-1/bootstrap-arm64.tar.zst'}))
             with patch.object(sys,'argv',args), self.assertRaisesRegex(SystemExit,'descriptor source mismatch'):
                 mod.main()
             with zipfile.ZipFile(apk,'w') as z:
                 z.writestr('assets/workstation-manifest.json',json.dumps(manifest))
-                z.writestr('assets/workstation-download.json',json.dumps({'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-'+'a'*40+'-1-1/bootstrap-arm64.tar.zst'}))
+                z.writestr('assets/workstation-download.json',json.dumps({'url':'https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/aksara-'+'a'*40+'-1-1/bootstrap-arm64.tar.zst'}))
             # Correct descriptor must proceed to the full archive/override provenance check.
             with patch.object(sys,'argv',args), patch.object(mod,'verify_workstation_overrides',side_effect=SystemExit('provenance reached')) as verify, self.assertRaisesRegex(SystemExit,'provenance reached'):
                 mod.main()

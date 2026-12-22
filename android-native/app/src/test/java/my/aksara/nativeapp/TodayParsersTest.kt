@@ -27,6 +27,10 @@ class TodayParsersTest {
         assertEquals("Belum disahkan",check())
         apk.put("size",1024)
         assertEquals("Lulus",check())
+        release.put("tag_name","aksara-$sha-123-1")
+        assertEquals("Lulus",check())
+        release.put("tag_name","aksara-other-123-1")
+        assertEquals("Belum disahkan",check())
     }
 
 

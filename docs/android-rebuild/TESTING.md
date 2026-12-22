@@ -2,14 +2,21 @@
 
 Use JDK 17, Android SDK 35 and the checked-in Gradle 8.13 wrapper with its SHA-256 verification.
 
+The default build is Cortex. Prepare its pinned runtime once per checkout; this needs an authenticated GitHub CLI.
+
 ```sh
+bash android-native/ci/prepare_cortex_online.sh
 cd android-native
 ./gradlew testDebugUnitTest :engine:runtime:testDebugUnitTest assembleDebug assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n my.aksara.nativeapp/.MainActivity
+adb shell am start -n io.renaissance.dev/my.aksara.nativeapp.MainActivity
 ```
 
-The debug application ID is `my.aksara.nativeapp`. Android 12/API 31 or newer is required. This is a new application ID; it does not overwrite an old APK's data. A different debug signing certificate across independent build environments may require uninstalling the previous debug installation; export any needed session before doing so.
+Android 12/API 31 or newer on ARM64 is required. The development application ID is `io.renaissance.dev`; it installs beside the public `io.renaissance` and never replaces it. A local build cannot download the Cortex workstation: only a published release carries a real download descriptor.
+
+- `-PaksaraEmulatorAbi=true` adds x86_64 so that UI tests run on an emulator. Cortex itself is ARM64 only.
+- `-PaksaraEmulatorAbi=true -PaksaraTestBuildType=benchmark :app:connectedBenchmarkAndroidTest` runs `ReflectiveLibrariesTest` against the minified application.
+- `AKSARA_VERSION_CODE=1 ./gradlew :app:assembleRelease` packages the unsigned release; add `-PaksaraMinify=true` for the minified one. Signing is described in [Release signing](../RELEASE_SIGNING.md).
 
 Practical acceptance checklist:
 

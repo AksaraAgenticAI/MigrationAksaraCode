@@ -381,7 +381,7 @@ def main():
                     if embedded or 'assets/workstation-download.json' not in z.namelist():
                         raise SystemExit('Basic APK must use an external workstation descriptor')
                     descriptor=json.loads(z.read('assets/workstation-download.json'))
-                    pattern=r'https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-'+a.source_commit+r'-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst'
+                    pattern=r'https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/aksara-'+a.source_commit+r'-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst'
                     if not re.fullmatch(pattern,descriptor.get('url','')):
                         raise SystemExit('Basic workstation descriptor source mismatch')
                 elif not embedded or embedded['sha256']!=inputs[-1]['sha256'] or embedded['bytes']!=inputs[-1]['bytes']:
