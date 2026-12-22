@@ -38,7 +38,6 @@ test("Aksara reuses the current Live Voice session with Malay-English code-switc
  assert.match(voice,/Sokong Bahasa Melayu Malaysia dan English/);
  assert.match(voice,/pengguna code-switch/);
  assert.match(voice,/val policy=identity\+"\\n"\+voiceStyleInstruction\(\)/);
- assert.match(voice,/VoicePersonalities=listOf\("Aksara"\)/);
  assert.match(voice,/val lock="Ikut bahasa pengguna pada setiap giliran/);
  assert.match(voice,/LaunchedEffect\(client,policy\)\{client\.updateIdentity\(policy\)\}/);
  assert.match(voice,/context\.checkSelfPermission\(Manifest\.permission\.RECORD_AUDIO\)/);

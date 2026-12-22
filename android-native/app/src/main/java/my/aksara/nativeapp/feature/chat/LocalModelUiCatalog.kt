@@ -13,9 +13,6 @@ internal data class LocalModelCandidate(val id:String,val name:String,val tier:S
     val repository:String,val filename:String,val revision:String,val sha256:String,val bytes:Long,
     val license:String,val contextTokens:Int) {
     val url:String get()="https://huggingface.co/$repository/resolve/$revision/$filename"
-    val sizeLabel:String get()=if(bytes>=1_000_000_000L)
-        String.format(Locale.ROOT,"%.2f GB",bytes/1_000_000_000.0)
-        else String.format(Locale.ROOT,"%.0f MB",bytes/1_000_000.0)
 }
 internal data class LocalModelCatalogSnapshot(val candidates:List<LocalModelCandidate>,val legacyMemory:LocalModelCandidate?)
 internal data class LocalModelUiRow(val candidate:LocalModelCandidate,val installed:Boolean=false,

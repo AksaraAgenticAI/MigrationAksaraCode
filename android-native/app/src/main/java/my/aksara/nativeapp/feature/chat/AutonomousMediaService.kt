@@ -14,7 +14,6 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.MainActivity
-import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.BuildConfig
 import java.io.File
@@ -30,9 +29,7 @@ internal object AutonomousVideo {
         val scene:AutonomousScene.Plan=AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara"),val fps:Int=24,val backgroundArtifactId:String?=null)
     private val request=Regex("""^(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|bina|create|generate|render|animasikan)\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:video|animasi|animation)\s+.+$""",RegexOption.IGNORE_CASE)
     fun matches(text:String):Boolean=text.length<=4000&&!text.contains('\n')&&request.matches(text.trim())
-    val resolutions=listOf("720p","1080p")
     val frameRates=listOf(24,30)
-    val ratios=listOf("16:9","9:16")
     fun validDimensions(width:Int,height:Int)=(width to height) in setOf(1280 to 720,1920 to 1080,720 to 1280,1080 to 1920)
     fun valid(s:Spec)=s.seconds in 1..300&&s.fps in frameRates&&validDimensions(s.width,s.height)
     fun requireSupportedProfile(text:String){
@@ -86,8 +83,8 @@ internal object AutonomousVideo {
         require(UUID.fromString(id).toString()==id)
         require(valid(spec)){"Spesifikasi video tidak sah."}
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mencukupi atau bateri/thermal tidak sesuai."}
-        require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))){"Linux runtime belum dipasang."}
-        val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
+        require(CortexAgentRuntime.installed(context)){"Linux runtime belum dipasang."}
+        val root=CortexAgentRuntime.root(context)
         require(File(root,"usr/bin/ffmpeg").exists()){"FFmpeg belum dipasang."}
         val base=File(context.filesDir,"autonomous-artifacts")
         require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
@@ -111,21 +108,12 @@ internal object AutonomousVideo {
             val renderer=AutonomousScene.Renderer(spec.scene,spec.width,spec.height,spec.seconds,background)
             val frames=spec.seconds*fps
             progress("autonomous.prepare","returned")
-            val l2s=File(root,".l2s")
-            if(!BuildConfig.CORTEX_PREVIEW){require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()));Os.chmod(l2s.absolutePath,0x1c0)}
-            val prefix=if(BuildConfig.CORTEX_PREVIEW) emptyList() else listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,
-                "-b","/dev","-b","/proc","-b","/sys","-b",folder.absolutePath+":/workspace","-w","/workspace")
             val command=listOf("/usr/bin/ffmpeg","-nostdin","-hide_banner","-loglevel","error","-protocol_whitelist","file,pipe",
                 "-f","rawvideo","-pixel_format","rgba","-video_size","${spec.width}x${spec.height}","-framerate",fps.toString(),"-i","pipe:0",
                 "-vf","format=yuv420p","-an","-c:v","libx264","-preset","ultrafast","-crf","23","-threads","2",
                 "-movflags","+faststart","-frames:v",frames.toString(),"-fs",MAX_BYTES.toString(),"output.mp4")
             progress("autonomous.render","running")
-            val builder=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,folder,command) else ProcessBuilder(prefix+command).directory(folder)).redirectErrorStream(true).redirectOutput(log)
-            if(!BuildConfig.CORTEX_PREVIEW) builder.environment().apply{
-                clear();put("HOME","/root");put("PATH","/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");put("LANG","C.UTF-8")
-                put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_NO_SECCOMP","1");put("PROOT_TMP_DIR",context.cacheDir.absolutePath)
-                put("PROOT_L2S_DIR",l2s.absolutePath);put("TMPDIR","/tmp")
-            }
+            val builder=CortexAgentRuntime.builder(context,folder,command).redirectErrorStream(true).redirectOutput(log)
             val running=try{AutonomousProcessSupervisor.track(builder.start(),"FFmpeg")}catch(e:java.io.IOException){throw AutonomousRenderException("FFmpeg tidak dapat dimulakan.",e)};process=running
             coroutineScope {
                 val writer=async(Dispatchers.IO) {
@@ -347,7 +335,7 @@ class AutonomousMediaService:Service(){
             System.currentTimeMillis()-(AksaraMonotonicClock.nowMillis()-started).coerceAtLeast(0L)
         }
         return UnifiedNotificationEngine.build(this,if(terminal)RESULTS else CHANNEL,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
-            "Aksara Autonomous",text,identity=if(BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+            "Aksara Autonomous",text,identity=UnifiedNotificationEngine.Identity.CORTEX,
             kind=if(terminal)UnifiedNotificationEngine.Kind.RESULT else UnifiedNotificationEngine.Kind.PROGRESS,
             indeterminate=indeterminate,ongoing=!terminal,autoCancel=terminal,open=open,actions=actions,subText=subText,
             immediate=!terminal,startedAtWallTimeMillis=startedAtWall)
@@ -446,7 +434,7 @@ class AutonomousMediaService:Service(){
                     channels()
                     val open=PendingIntent.getActivity(this,requestedId.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",requestedId),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     runCatching{UnifiedNotificationEngine.notify(this,requestedId.hashCode(),UnifiedNotificationEngine.build(this,RESULTS,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
-                        "Aksara Autonomous","Tugasan terganggu. Buka Aksara untuk sambung checkpoint.",identity=if(BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+                        "Aksara Autonomous","Tugasan terganggu. Buka Aksara untuk sambung checkpoint.",identity=UnifiedNotificationEngine.Identity.CORTEX,
                         kind=UnifiedNotificationEngine.Kind.RECOVERY,open=open))}
                 }
                 stopSelf();return START_NOT_STICKY

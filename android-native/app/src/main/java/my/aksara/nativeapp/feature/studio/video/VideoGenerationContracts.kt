@@ -14,7 +14,6 @@ import java.util.Locale
 internal object VideoOutputPolicy {
     const val MAX_WIDTH = 720
     const val MAX_HEIGHT = 1280
-    const val ASPECT_LABEL = "9:16"
     /** Encoders round to even/16-pixel blocks; accept small rounding but never landscape or square output. */
     private const val ASPECT_TOLERANCE = 0.02
 
@@ -57,9 +56,6 @@ internal data class VideoProviderCapabilities(
     /** A provider is compatible only if it can deliver locked portrait output and at least one mode/duration. */
     val compatible: Boolean get() = supportsPortraitNineSixteen && modes.isNotEmpty() && durationsSeconds.any { it > 0 } &&
         maxPromptChars > 0 && maxWidth > 0 && maxHeight > 0
-    /** Output actually requested from this provider: never larger than the policy or the provider limit. */
-    val outputWidth: Int get() = minOf(maxWidth, VideoOutputPolicy.MAX_WIDTH)
-    val outputHeight: Int get() = minOf(maxHeight, VideoOutputPolicy.MAX_HEIGHT)
 }
 
 internal data class VideoGenerationRequest(

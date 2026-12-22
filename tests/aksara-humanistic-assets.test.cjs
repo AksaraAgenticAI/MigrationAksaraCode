@@ -132,7 +132,7 @@ test("every literal product icon and direct generated drawable resolves across t
       return entry.isDirectory()?walk(p):[p];
     });
   }
-  for(const scope of ["main","cortex","noCortex"]){
+  for(const scope of ["main","cortex"]){
     const dir=path.join(root,"android-native/app/src",scope);
     for(const file of walk(dir).filter(x=>/\.(kt|java|xml)$/.test(x))){
       const s=fs.readFileSync(file,"utf8");
@@ -153,10 +153,6 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
   assert.doesNotMatch(studio,/AksaraText\(template\.symbol/);
   const overlay=read(p+"feature/chat/AksaraOverlay.kt");
   assert.match(overlay,/uiLabel\("Stop","Henti"\)[^\n]*icon="stop"/);
-  const legacy=read(p+"core/linux/AksaraLinuxScreen.kt");
-  assert.match(legacy,/R\.drawable\.humanistic_linux/);
-  assert.match(legacy,/AksaraIcon\("attachment-plus"/);
-  assert.doesNotMatch(legacy,/AksaraText\("\+"/);
   const html=read("android-native/app/src/main/assets/aksara-code-engine.html");
   const web=read(p+"feature/tools/CodeEngineWebRuntime.kt");
   for(const token of ["LOGO","BACK","PLAY","STOP"]){
@@ -214,7 +210,6 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
   const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
   const screen=read(c+"CortexPreviewScreen.kt");
   assert.equal((screen.match(/AksaraIcon\("cortex-paste",Modifier\.size\(21\.dp\)/g)||[]).length,2);
-  assert.ok(screen.includes('AksaraIcon("system-monitor",Modifier.fillMaxSize(.46f)'));
   assert.ok(read(c+"CortexSshManager.kt").includes('AksaraSettingsRow("SSH","ssh"'));
   assert.ok(read(c+"CortexProfiles.kt").includes('AksaraSettingsRow("Free Tier","free-fallback"'));
   assert.ok(read(p+"feature/chat/VoiceModelsContent.kt").includes('uiLabel("Download"'));
@@ -225,7 +220,7 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
 
 
 test("authored resources remain intact and white is the default swatch after migration",()=>{
-  const slice=registry.slice(registry.indexOf("private val inkArtworkIds"),registry.indexOf("fun isInkArtwork"));
+  const slice=registry.slice(registry.indexOf("private val inkArtworkIds"),registry.indexOf("fun inkArtworkResources"));
   const actual=[...slice.matchAll(/"([^"]+)"/g)].map(x=>x[1]).sort();
   const expected=Object.entries(manifest.assets).filter(([,v])=>v.category==="ink").map(([id])=>id).sort();
   assert.deepEqual(actual,expected);
@@ -255,8 +250,6 @@ test("post-install Cortex profiles and camera actions use existing artwork owner
   assert.ok(camera.includes("LocalAksaraColorCustomization provides false"));
   assert.ok(camera.includes('CameraControl("camera-switch"'));
   assert.ok(!camera.includes("Icon(painterResource(icon)"));
-  const tutorial=read(p+"feature/today/TutorialIcons.kt");
-  assert.ok(tutorial.includes('AksaraIcon(artwork,modifier,color,directAsset=true)'));
   assert.ok(read(p+"feature/chat/AttachmentsPopover.kt").includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)'));
   const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
   for(const id of ["alibaba-cloud-navigation","chatgpt","free-fallback","dreaming-memory","thinking-mode"]) assert.ok(adaptive.includes(`"${id}" to `),id);

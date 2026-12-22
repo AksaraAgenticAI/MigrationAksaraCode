@@ -9,7 +9,7 @@ test("current product facts exclude retired applications and keep media and sour
  const hub=fs.readFileSync(chat+"AksaraHub.kt","utf8");for(const title of ["Browser","Literature","Generate Image","Generate Video"])assert.ok(hub.includes('HubDestination("'+title+'"'));
 });
 test("release workflows do not build or ship the retired engine",()=>{
- for(const p of ["aksara-cortex-preview.yml","aksara-kali-on-demand.yml","android-source-check.yml","cortex-hermes-preflight.yml"])assert.doesNotMatch(fs.readFileSync(".github/workflows/"+p,"utf8"),/stockfish|engine:chess|game-tests/i);
+ for(const p of ["aksara-cortex-preview.yml","android-source-check.yml","cortex-hermes-preflight.yml"])assert.doesNotMatch(fs.readFileSync(".github/workflows/"+p,"utf8"),/stockfish|engine:chess|game-tests/i);
 });
 
 test("tracked tree and executable delivery surfaces cannot retain retired gaming components",()=>{
@@ -22,6 +22,6 @@ test("tracked tree and executable delivery surfaces cannot retain retired gaming
  const leftovers=files.stdout.split("\0").filter(p=>p&&retiredPath.test(p));
  assert.deepEqual(leftovers,[],"Retired game source, assets, models or binaries remain tracked");
  const markers="stockfish|chesslib|engine:chess|ChessActivity|GameActivity|ExploreGameIcon|game-hub|Play Station|Cahaya vs Gelap|phaser[.]min[.]js|chess-native|chess-audio|game-tests|chess-runtime[.]sh";
- const scan=git(["grep","-I","-n","-i","-E",markers,"--","android-native/app/src/main","android-native/app/src/cortex","android-native/app/src/kali","android-native/app/build.gradle.kts","android-native/settings.gradle.kts","android-native/ci","android-native/tools","android-native/visual-tests",".github/workflows","gateway/netlify/functions","forge/forge.cjs","forge/test-map.cjs","THIRD_PARTY_NOTICES.md","README.md"]);
+ const scan=git(["grep","-I","-n","-i","-E",markers,"--","android-native/app/src/main","android-native/app/src/cortex","android-native/app/build.gradle.kts","android-native/settings.gradle.kts","android-native/ci","android-native/tools",".github/workflows","gateway/netlify/functions","forge/forge.cjs","forge/test-map.cjs","THIRD_PARTY_NOTICES.md","README.md"]);
  assert.equal(scan.status,1,scan.status===0?scan.stdout:scan.stderr||String(scan.error||"git grep failed"));
 });

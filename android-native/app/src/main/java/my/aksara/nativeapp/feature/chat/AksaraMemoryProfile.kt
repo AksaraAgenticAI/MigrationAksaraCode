@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-
 import java.util.Locale
 import org.json.JSONObject
 
@@ -172,7 +171,6 @@ internal object AksaraMemoryProfile {
     // attribute that merely mentions problem-solving or error handling.
     private val ephemeralObject=Regex("""^(?:soalan|pertanyaan|masalah|error|problem|question)(?:\s|$)""",RegexOption.IGNORE_CASE)
     private val requestValue=Regex("""^(?:nak|mahu|hendak|akan|perlu|boleh|kata|cakap|berkata|menyebut|said|says|told|want|need|will|would|should|can|must)\b""",RegexOption.IGNORE_CASE)
-    private val ownerMention=Regex("""\b(?:aku|saya|my|i|mine)\b""",RegexOption.IGNORE_CASE)
     /** Classification is metadata, not capture admission. Unknown changes remain unknown. */
     internal fun revisionKind(text:String):String=when {
         correctionPrefix.containsMatchIn(text.trim())->"correction"
@@ -614,7 +612,6 @@ internal object AksaraMemoryProfile {
             }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic)
         }.distinct()
     }
-    internal fun matchesFactTopic(text:String,topic:String):Boolean = factTopics(text).any{NativeMemoryIntegrity.topicKey(it)==NativeMemoryIntegrity.topicKey(topic)}
     fun learn(notes:String,question:String,allowNatural:Boolean=true):String {
         val raw=question.trim().trimEnd('.','!')
         if(isManagementRequest(raw))return notes
@@ -702,7 +699,7 @@ internal object AksaraMemoryProfile {
             val key=fact+(if(personal)"Projek peribadi" else "Projek utama")+" => "
             val saved=NativeMemoryIntegrity.consolidate(notes).lines().lastOrNull{
                 it.startsWith(key,true)
-            }?.takeIf{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.blocksMemory(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+            }?.takeIf{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.blocksMemory(it)}
             if(saved!=null&&saved.substringAfter(" => ").isNotBlank())
                 return "Daripada nota memori tersimpan:\n\n"+saved.removePrefix(fact).replace(" => ",": ")
             return null
@@ -723,7 +720,7 @@ internal object AksaraMemoryProfile {
             val target=ContextPolicy.conceptTokens(query)
             if(target.isNotEmpty()){
                 val matches=NativeMemoryIntegrity.consolidate(notes).lines().filter{
-                    it.startsWith(fact)&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.blocksMemory(it)&&!LinuxMigrationContext.obsoleteNote(it)
+                    it.startsWith(fact)&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.blocksMemory(it)
                 }.map{line->line to ContextPolicy.conceptTokens(line.removePrefix(fact)).count{it in target}}
                     .filter{it.second>=minOf(2,target.size)&&it.second*2>=target.size}
                     .sortedByDescending{it.second}
@@ -735,7 +732,7 @@ internal object AksaraMemoryProfile {
         if(!isExplicitRecall(question))return null
         if(!enabled)return "Memori tidak tersedia."
         val safeNotes=NativeMemoryIntegrity.consolidate(notes).lines()
-            .filter{NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||isLocalWebsiteNote(it))&&!LinuxMigrationContext.obsoleteNote(it)}
+            .filter{NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||isLocalWebsiteNote(it))}
             .joinToString("\n")
         val profile=ownerSummarySections(safeNotes).filter{it.title!="Kemahiran Aksara"}
         if(profile.isEmpty())return "Belum ada maklumat profil tersimpan dalam memori."

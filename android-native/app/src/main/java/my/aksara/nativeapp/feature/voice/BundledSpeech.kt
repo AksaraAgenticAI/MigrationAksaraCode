@@ -87,11 +87,6 @@ internal object BundledSpeech {
         warm = null; warmPath = null
     }
 
-    /** Drop the warm session now, for example under memory pressure. */
-    fun evictWarm() {
-        housekeeping.launch { GlobalModelExecution.runSpeech { closeWarm() } }
-    }
-
     suspend fun <T> decode(app: Context, block: suspend (SherpaOnnxNative.Session) -> T): T {
         val path = model(app)
         return GlobalModelExecution.runSpeech {

@@ -69,7 +69,6 @@ test('Ambient greeting remains route-independent and never writes session or mem
  assert.ok(a.includes('if(main&&finishing&&!changingConfigurations&&taskRoot)opened=false'));
  assert.ok(a.includes('override fun onActivityStopped(activity:Activity){}'));
  assert.ok(a.includes('if(epoch<=latestEpoch)return'));
- assert.ok(a.includes('fun freezeRevealed():AmbientOpening'));
  assert.ok(a.includes('if(islandMutable.value==expected&&expected.remaining(now)==0L)islandMutable.value=null'));
  assert.ok(s.includes('LaunchedEffect(ambientPresentation)'));
  assert.ok(s.includes('vm.ambient.expireIsland(event)'));

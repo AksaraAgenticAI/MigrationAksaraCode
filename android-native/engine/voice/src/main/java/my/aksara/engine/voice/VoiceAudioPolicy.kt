@@ -9,8 +9,6 @@ import kotlin.math.sqrt
  * confidence or proof of speech language/content.
  */
 object VoiceAudioPolicy {
-    const val MIC_RATE_HZ=16_000
-    const val PLAYBACK_RATE_HZ=24_000
 
     /** 20-60ms at 16 kHz PCM16 mono, versus the old fixed 100ms capture frame. */
     fun captureBytes(routeType:Int?):Int = when(routeType){

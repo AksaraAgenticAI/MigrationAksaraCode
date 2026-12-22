@@ -83,12 +83,12 @@ import my.aksara.nativeapp.feature.tools.*
             onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")},onSessions={onNavigate("memory-session-manager")},onConnectors={onNavigate("connectors")},onClearMemory=onClearMemory)
         return
     }
-    if(kind=="explorer" && my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
+    if(kind=="explorer") {
         my.aksara.nativeapp.core.linux.CortexSharedWorkspace(onClose,onAttachWorkspace)
         return
     }
-    if(kind in setOf("explorer","monitor","research","media","linux-observe","studio-observe")){
-        AksaraUtilityPage(kind,state,onBack={onNavigate(if(kind in setOf("explorer","monitor","research"))"settings" else "portal")},onClose=onClose,onNavigate=onNavigate)
+    if(kind in setOf("monitor","research","media","linux-observe","studio-observe")){
+        AksaraUtilityPage(kind,state,onBack={onNavigate(if(kind in setOf("monitor","research"))"settings" else "portal")},onClose=onClose,onNavigate=onNavigate)
         return
     }
     val margins=aksaraDeviceMargins()
@@ -370,21 +370,6 @@ import my.aksara.nativeapp.feature.tools.*
         })
     }
 }
-@Composable private fun MenuRow(name:String,status:String,height:Dp=49.dp,icon:String?=null,onClick:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(height).clickable(onClick=onClick),radius=13.dp) {
-        Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-            if(icon!=null) {
-                AksaraIcon(icon,Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                Spacer(Modifier.width(8.dp))
-            }
-            AksaraText(name,Modifier.weight(1f),size=12f,weight=600)
-            if(status.isNotBlank()){
-                val tone=ProviderStatusPalette.color(status)
-                AksaraText(uiStatusLabel(status),size=10.5f,line=14f,color=tone,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End)
-            }
-        }
-    }
-}
 @Composable private fun FeatureRow(name:String,desc:String,icon:String,height:Dp=72.dp,motionIndex:Int=-1,animateMotion:Boolean=true,onClick:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().height(height).then(if(motionIndex>=0)Modifier.aksaraMotionEntrance(name,enabled=animateMotion,delayMillis=motionIndex*AksaraMotionTokens.staggerMs) else Modifier).aksaraBouncyClick(onClick=onClick),radius=14.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal=11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -419,7 +404,6 @@ import my.aksara.nativeapp.feature.tools.*
     Spacer(Modifier.height(8.dp));AksaraButton(uiLabel("Enter","Masuk"),{run("shell",command)},Modifier.fillMaxWidth())
 }
 @Composable private fun <T> rememberSaveableCompat(calculation:()->T):T = remember(calculation=calculation)
-
 
 /** Fast, spring-style entrance scoped to the Adaptive AI overview only. */
 @Composable

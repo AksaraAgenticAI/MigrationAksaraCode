@@ -185,7 +185,6 @@ internal class PublicProviderHealth(
         note(id,model){check=result.score;checkedAt=now()}
     }
     fun checkedAt(id:String,model:String):Long?=synchronized(lock){states[id]?.models?.get(model)?.evidence?.takeIf{it.check!=null}?.checkedAt}
-    fun checkScore(id:String,model:String):Double?=synchronized(lock){states[id]?.models?.get(model)?.evidence?.check}
     fun seesImages(id:String,model:String):Boolean=synchronized(lock){(states[id]?.models?.get(model)?.imagesAt?:0)>0}
 
     /**

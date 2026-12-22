@@ -158,7 +158,7 @@ internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english
                         "autonomous.prepare"->uiLabel("Autonomous · scene preparation","Autonomous · sediakan scene")
                         "autonomous.render"->"Linux · FFmpeg rendering"
                         "autonomous.verify"->uiLabel("Autonomous · verify MP4","Autonomous · sahkan MP4")
-                        "linux.inventory"->uiLabel("Linux · inventory","Kali Linux · inventori")
+                        "linux.inventory"->uiLabel("Linux · inventory","Linux · inventori")
                         "linux.probe"->uiLabel("Linux · binary diagnostics","Linux · diagnostik binari")
                         "native_web_read"->uiLabel("Read web page","Baca laman web")
                         "native_web_crawl"->uiLabel("Crawl web pages","Teroka halaman web")
@@ -209,14 +209,3 @@ internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english
     }
 }
 
-/** Vote for the latest completed cloud response only, using the existing local metadata store. */
-@Composable internal fun LiveExecutionFeedback(state:ChatState){
-    val trace=state.nativeTrace?:return
-    if(state.busy||trace.outcome!="done"||trace.requestId.isBlank()||trace.model.isBlank()||trace.provider !in ProviderConnectionStatus.expected)return
-    val context=LocalContext.current
-    val feedback=remember(context){NativeQualityFeedback(context)}
-    var selected by remember(trace.requestId){mutableStateOf(feedback.rows().firstOrNull{it.id==trace.requestId.take(64)}?.good)}
-    AksaraGlobalSelector(listOf("Berguna","Perlu baiki"),when(selected){true->"Berguna";false->"Perlu baiki";null->""}){choice->
-        selected=feedback.record(trace,choice=="Berguna").firstOrNull{it.id==trace.requestId.take(64)}?.good
-    }
-}

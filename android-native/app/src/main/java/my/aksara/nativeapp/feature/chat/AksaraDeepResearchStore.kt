@@ -98,7 +98,7 @@ internal object ResearchNotifications {
         UnifiedNotificationEngine.ensureChannel(context,CHANNEL,"Aksara Deep Research",NotificationManager.IMPORTANCE_LOW)
         val pending=PendingIntent.getActivity(context,336,NativeEntry.intent(context,"settings"),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification=UnifiedNotificationEngine.build(context,CHANNEL,R.drawable.aksara_icon_transparent,
-            "Aksara Deep Research",text,identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+            "Aksara Deep Research",text,identity=UnifiedNotificationEngine.Identity.CORTEX,
             kind=if(ongoing)UnifiedNotificationEngine.Kind.PROGRESS else UnifiedNotificationEngine.Kind.RESULT,
             progress=progress,indeterminate=ongoing&&progress==null,ongoing=ongoing,autoCancel=!ongoing,open=pending)
         UnifiedNotificationEngine.notify(context,ID,notification)

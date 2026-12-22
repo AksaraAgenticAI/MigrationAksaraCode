@@ -67,7 +67,7 @@ internal class ChatLocalEraseCoordinator(
                         clearAttachment()
                         mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),resumedFromHistory=false,summaryStatus="not_requested"))}
                         savedContext=SavedConversationContext(memoryEnabled=false)
-                        mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList(),goalStatus="")}
+                        mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList())}
                         contextStore.save(savedContext)
                         pendingStore.save(emptyList())
                         mutable.update{it.copy(pendingDrafts=emptyList())}
@@ -79,7 +79,7 @@ internal class ChatLocalEraseCoordinator(
                         clearAttachment()
                         mutable.update { current ->
                             clearAnswerDiagnostics(current.copy(messages=emptyList(),archive=emptyList(),
-                                sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList(),goalStatus="",
+                                sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList(),
                                 pendingDrafts=emptyList(),restoredWorkspace=null,resumedFromHistory=false,
                                 summaryStatus="not_requested",error=null))
                         }

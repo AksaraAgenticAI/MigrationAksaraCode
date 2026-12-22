@@ -73,7 +73,6 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
     }.getOrElse { iso.take(19) }
 }
 private fun formatNumber(num:Double):String=String.format(Locale.US,"%.1f",num)
-private fun shortWeatherTime(s:String)=s.takeLast(5)
 /** Show only one detail at a time; network requests are launched in the selected window. */
 @Composable internal fun TodayDetailWindow(
     kind:String,onClose:()->Unit,clock:java.time.ZonedDateTime,

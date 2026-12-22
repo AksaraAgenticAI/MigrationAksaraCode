@@ -26,8 +26,7 @@ internal object LinuxRuntimeIdentity {
         val version = fields["VERSION_ID"].orEmpty().filterNot { it.isISOControl() }.take(80)
         val name = fields["NAME"].orEmpty().filterNot { it.isISOControl() }.take(80).ifBlank { id }
         val manager = when (id) {
-            "kali", "debian", "ubuntu" -> "APT/DPKG"
-            "alpine" -> "APK"
+            "debian", "ubuntu" -> "APT/DPKG"
             else -> "unknown"
         }
         return Identity(id, version, name, manager)
@@ -37,17 +36,6 @@ internal object LinuxRuntimeIdentity {
         return when (identity.packageManager) {
             "APT/DPKG" -> safeGuestFile(root, "var/lib/dpkg/status", 32L * 1024 * 1024)
                 ?.useLines { parseDpkg(it) }
-            "APK" -> safeGuestFile(root, "lib/apk/db/installed", 32L * 1024 * 1024)
-                ?.useLines { lines ->
-                    val result = mutableMapOf<String,String>()
-                    var name = ""
-                    lines.forEach { line -> when {
-                        line.startsWith("P:") -> name = line.substring(2)
-                        line.startsWith("V:") && name.isNotBlank() -> result[name] = line.substring(2)
-                        line.isBlank() -> name = ""
-                    } }
-                    result
-                }
             else -> null
         }
     }

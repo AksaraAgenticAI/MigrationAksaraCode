@@ -165,11 +165,10 @@ internal object AutonomousWorkspace {
         artifact
     }.getOrNull()
     fun capabilities(context:Context):String {
-        val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
-        val installed=if(cortex)my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context) else my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.installed(context)
+        val installed=my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context)
         return buildString{
             append("Aksara Unified Execution Engine · existing Autonomous Workspace\nNative image resize: /agent resize image: 1024 px (one local JPEG/PNG/WebP; no Cortex or model inference required). Native image rotation: /agent rotate image by 90 degrees (90/180/270; source dimensions at most 2048 px each; PNG output). Native image crop: /agent crop image: 0,0,512,512 (x,y,width,height in decoded source pixels; source <=2048 each side). Local extracted-document export: /agent export attached text as pdf (or docx/txt); text only, no layout fidelity or full-document extraction claim. Local media: /agent mute video (H.264 MP4); /agent extract audio as m4a (AAC MP4/M4A); /agent trim audio from 5 to 10 seconds (AAC sample-boundary M4A, no re-encoding). One local attachment, <=3.6 MB, <=10 minutes. Remux only. Runtime acceptance pending.\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4 and project bundles.\n")
-            append(if(cortex)"Cortex Ubuntu: " else "Kali: ").append(if(installed)"installed" else "not installed").append("\n")
+            append("Cortex Ubuntu: ").append(if(installed)"installed" else "not installed").append("\n")
             append(AutonomousRuntimeCatalog.inventory(context)).append("\n")
             append("Project execution: software, code tests, media processing, data and other supported deliverables. Actual tools, provider and permissions determine availability.\n")
             append("Explicit paid media, matching BYOK/Hybrid credential required; no automatic fallback or replay: /agent run premiumimage: MODEL SIZE QUALITY: prompt; /agent run premiumedit: MODEL SIZE QUALITY: prompt (one image); /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt; /agent run premiumanimate: same video parameters (one image); /agent run recovervideo: LOCAL_TASK_UUID (read-only recovery when a receipt exists). Reference attachment is sent only to the selected provider. Provider entitlement and real response remain unverified.\n")
@@ -211,17 +210,6 @@ internal object AutonomousWorkspace {
                 receipts.optJSONObject(step.id)?.let{row->row.optBoolean("fullEvidence",true)&&receipt(context,row)!=null}==true
             }
     }.getOrDefault(false)
-    /** Read-only local checkpoint evidence for Your Day; no task is admitted or restarted. */
-    fun hasRecoverableProgress(context:Context):Boolean {
-        if(AutonomousMediaService.activeId()!=null)return false
-        return root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}
-            .sortedByDescending{it.lastModified()}.take(20).any{folder->runCatching{
-                val saved=read(File(folder,"project.json"))
-                val plan=decode(saved.getJSONObject("plan").toString())
-                val receipts=saved.getJSONObject("receipts").length()
-                restartSafe(plan,saved.optString("state"))&&receipts in 1 until plan.steps.size
-            }.getOrDefault(false)}
-    }
     fun knowledge(context:Context):String {
         val projects=root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}.sortedByDescending{it.lastModified()}.take(20)
         val rows=projects.mapNotNull{f->runCatching{

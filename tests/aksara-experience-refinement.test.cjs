@@ -72,7 +72,6 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  assert.match(voice,/AksaraButton\("Aksara"/);
  assert.match(voice,/AksaraGlobalSelector\(VoiceSpokenLanguages\.map\{spokenLanguageLabels\.getValue\(it\)\},spokenLanguageLabels\.getValue\(restoreVoiceSpokenLanguage\(spokenLanguage\)\),vertical=true\)/);
  const voiceOwner=read(chat+"../voice/VoiceContent.kt");
- assert.match(voiceOwner,/VoicePersonalities=listOf\("Aksara"\)/);
  assert.match(voiceOwner,/VoiceSpokenLanguages=listOf\("auto","ms-MY","en"\)/);
  assert.match(voiceOwner,/voiceSpokenLanguageInstruction\(spokenLanguage\)/);
  assert.match(voiceOwner,/putString\("spoken_language",next\)/);
@@ -84,7 +83,6 @@ test('specialized selectors share selection styles and retain disabled options',
  assert.match(selector,/optionEnabled\(label\)/);
  assert.match(selector,/aksaraGlobalSelectionRow/);
  assert.match(read('java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt'),/optionEnabled=\{model=="klein"\|\|it=="1:1"\}/);
- assert.match(read('java/my/aksara/nativeapp/feature/today/TutorialTools.kt'),/AksaraGlobalSelector\(options,selected/);
  assert.match(read('java/my/aksara/nativeapp/feature/tools/NativeToolsContent.kt'),/AksaraGlobalSelector\(tabs.map/);
  const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt','utf8');
  assert.match(cortex,/AksaraGlobalSelector\(choices,selected,vertical=true\)/);
@@ -114,7 +112,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
  assert.doesNotMatch(component,/placeholder:|height: Dp/);
- for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','chat/AksaraOverlay.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TutorialScreen.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+ for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','chat/AksaraOverlay.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');

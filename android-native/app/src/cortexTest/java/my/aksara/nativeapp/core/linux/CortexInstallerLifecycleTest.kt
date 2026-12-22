@@ -49,7 +49,7 @@ class CortexInstallerLifecycleTest {
         override fun cancelled() = cancelAt != null && cancelAt == stage
         /** The public gate used by shell()/sessions. */
         fun publicSessionAllowed() = tx().access(bootstrap, workstation) == CortexInstallTransaction.Access.READY
-        /** The installer's Doctor gate (CortexPreviewRuntime.canVerify). */
+        /** The installer's Doctor gate. */
         fun doctorAllowed() = tx().access(bootstrap, workstation) != CortexInstallTransaction.Access.NONE
     }
 

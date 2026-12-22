@@ -141,8 +141,6 @@ class SessionStore(context: Context) {
         val recovered = if (checkpoint == null) loaded.messages else loaded.messages.map { m -> if (checkpoint.appliesTo(m)) m.copy(text = checkpoint.text) else m }
         SessionSnapshot(recovered, loaded.starts, loaded.damagedSessions)
     }
-    /** Session list straight from the encrypted manifest; no message is read or decrypted. */
-    suspend fun sessionIndex(): List<SessionInfo> = withContext(Dispatchers.IO) { archive.index() }
     /** One session's messages, decrypted on demand. */
     suspend fun loadSession(startId: String): List<Message>? = withContext(Dispatchers.IO) { archive.loadSession(startId) }
     /** Only sessions whose messages changed are rewritten; see [SegmentedArchive]. */

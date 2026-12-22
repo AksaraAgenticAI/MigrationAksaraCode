@@ -36,9 +36,7 @@ internal object AdaptiveMenuRoutes {
     fun isByokDetail(id:String)=id.startsWith(BYOK_DETAIL)
     fun byokProvider(id:String)=id.removePrefix(BYOK_DETAIL)
     private const val HYBRID_DETAIL="hybrid-provider:"
-    fun hybridDetail(id:String)=HYBRID_DETAIL+id
     fun isHybridDetail(id:String)=id.startsWith(HYBRID_DETAIL)
-    fun hybridProvider(id:String)=id.removePrefix(HYBRID_DETAIL)
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     const val DREAMING="adaptive-dreaming"
@@ -64,10 +62,6 @@ internal object AdaptiveMenuRoutes {
         FREE->"Aksara Free Fallback"
         else->if(isByokDetail(id))my.aksara.nativeapp.core.network.PersonalProviderCatalog.providers.firstOrNull{it.id==byokProvider(id)}?.name?:"AI Models" else if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
     }
-}
-
-@Composable internal fun AdaptiveAsset(drawable:Int,modifier:Modifier=Modifier.size(ProviderListIconSize)){
-    Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
 }
 
 internal fun dreamingDisplayStatus(memoryEnabled:Boolean,legacyMemorySelected:Boolean):String =

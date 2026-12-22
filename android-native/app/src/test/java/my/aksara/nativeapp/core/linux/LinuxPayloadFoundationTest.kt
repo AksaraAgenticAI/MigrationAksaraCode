@@ -6,24 +6,15 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-class KaliMigrationFoundationTest {
+class LinuxPayloadFoundationTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun bundleReadinessIdentifiesMissingParts() {
-        assertNull(AksaraLinuxRuntime.bundleProblem(true, true, true, true))
-        val missing = AksaraLinuxRuntime.bundleProblem(true, false, false, false)!!
-        assertTrue(missing.contains("libaksara_proot.so"))
-        assertTrue(missing.contains("libaksara_proot_loader.so"))
-        assertTrue(missing.contains("manifest Kali"))
-        assertTrue(AksaraLinuxRuntime.bundleProblem(false, true, true, true)!!.contains("ARM64 ABI"))
-    }
-
-    @Test fun detectsKaliFromGuestNotHost() {
+    @Test fun detectsDistroFromGuestNotHost() {
         val root = temp.newFolder()
         File(root, "usr/lib").mkdirs()
-        File(root, "usr/lib/os-release").writeText("ID=kali\nNAME=\"Kali GNU/Linux\"\nVERSION_ID=\"2026.3\"\n")
+        File(root, "usr/lib/os-release").writeText("ID=ubuntu\nNAME=\"Ubuntu\"\nVERSION_ID=\"26.04\"\n")
         val identity = LinuxRuntimeIdentity.detect(root)!!
-        assertEquals("kali", identity.id)
+        assertEquals("ubuntu", identity.id)
         assertEquals("APT/DPKG", identity.packageManager)
     }
 

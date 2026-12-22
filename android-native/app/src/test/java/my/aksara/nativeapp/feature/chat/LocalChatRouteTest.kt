@@ -180,9 +180,8 @@ class LocalChatRouteTest {
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PRIMARY))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_FALLBACK))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PROVIDERS))
-        val hybrid=AdaptiveMenuRoutes.hybridDetail("openai")
+        val hybrid="hybrid-provider:openai"
         assertTrue(AdaptiveMenuRoutes.isHybrid(hybrid))
-        assertEquals("openai",AdaptiveMenuRoutes.hybridProvider(hybrid))
         assertEquals(AdaptiveMenuRoutes.HYBRID_PROVIDERS,AdaptiveMenuRoutes.parent(hybrid))
         assertNull(AdaptiveMenuRoutes.title("opencode"))
     }

@@ -317,7 +317,6 @@ internal class ChatContextMaintenance(
     ) {
         // Review is separate from the answer: no replacement of a successful reply.
         val contextAtStart=savedContext
-        val archiveAtStart=mutable.value.archive
         val prepared=withContext(Dispatchers.Default) {
             val audit=AksaraReflection.audit(question,finished)
             val candidate=AksaraReflection.record(contextAtStart,audit)

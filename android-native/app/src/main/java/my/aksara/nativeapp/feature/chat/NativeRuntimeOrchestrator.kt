@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SavedConversationContext
-import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.BuildConfig
 import java.io.File
@@ -134,23 +133,19 @@ internal object NativeLinuxProbe {
         "ffmpeg" to listOf("/usr/bin/ffmpeg","-version"),"tmux" to listOf("/usr/bin/tmux","-V"))
     fun supported(name:String)=name in commands
     suspend fun run(context:Context,name:String):String=withContext(Dispatchers.IO){
-        val cortex=BuildConfig.CORTEX_PREVIEW
-        require(if(cortex)CortexAgentRuntime.installed(context)else AksaraLinuxRuntime.installed(context)){
+        requireCortexAgentRuntime.installed(context){
             "Runtime Linux aktif belum dipasang/disahkan"
         }
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mengizinkan diagnostik"}
         val command=requireNotNull(commands[name])
-        val root=if(cortex)CortexAgentRuntime.root(context)else AksaraLinuxRuntime.rootfs(context)
+        val root=CortexAgentRuntime.root(context)
         val guest=File(root,command.first().removePrefix("/"))
         require(guest.exists()||java.nio.file.Files.isSymbolicLink(guest.toPath())){"Binari tidak ditemui"}
         val output=File.createTempFile("native-probe-",".txt",context.cacheDir)
         var process:Process?=null
         val started=SystemClock.elapsedRealtime()
         try {
-            val builder=if(cortex)CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),command)
-                else ProcessBuilder(listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","-r",root.absolutePath,"-w","/")+command).apply{
-                    environment().apply{clear();put("PATH","/usr/bin:/bin");put("HOME","/root");put("LANG","C");put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_TMP_DIR",context.cacheDir.absolutePath);put("PROOT_NO_SECCOMP","1")}
-                }
+            val builder=CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),command)
             process=builder.redirectErrorStream(true).redirectOutput(output).start()
             val p=checkNotNull(process)
             p.outputStream.close()

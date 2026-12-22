@@ -209,19 +209,6 @@ test('workstation preflight is separate from core update and fails on broken exe
 });
 
 
-test('AI Models leaves agent health to Cortex and never the legacy Kali rootfs',()=>{
- const provider=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt','utf8');
- assert.doesNotMatch(provider,/CortexAgentRuntime|BuildConfig\.CORTEX_PREVIEW/);
- assert.doesNotMatch(provider,/CORTEX · AGENT RUNTIME|KALI · AGENT RUNTIME/);
- assert.doesNotMatch(provider,/hermesPhase|CortexAgentRuntime\.home\(context\)/);
- assert.doesNotMatch(provider,/onOpenLinux|AksaraButton\(if\(active\)/);
- assert.doesNotMatch(provider,/AksaraLinuxRuntime\.requestAgent/);
- const overlay=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt','utf8');
- assert.doesNotMatch(overlay,/onOpenLinux=|onNavigate\("launch-"\+id\)/);
- const chat=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt','utf8');
- assert.match(chat,/else if\(BuildConfig\.CORTEX_PREVIEW\)[\s\S]*workspaceNavigation\?\.linux\(slot\)/);
- assert.match(chat,/AksaraLinuxRuntime\.requestAgent\(slot\)/);
-});
 
 test('Code and Main Chat use one terminal evidence reader with separate approval policy',()=>{
  assert.match(engine,/AutonomousOpenCodeProgress\(/);

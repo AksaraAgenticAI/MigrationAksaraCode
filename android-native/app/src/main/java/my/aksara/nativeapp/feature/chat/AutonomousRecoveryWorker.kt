@@ -40,7 +40,7 @@ class AutonomousRecoveryWorker(context:Context,params:WorkerParameters):Coroutin
         val hint=AutonomousMediaService.resumeHint(context,id)
         val text=if(state=="recovered")"Hasil pemulihan tersedia. Buka Aksara untuk akses artifak." else if(hint!=null)"Tugasan terganggu. Buka Aksara untuk sambung checkpoint." else "Tugasan terganggu. Semak hasil atau status sebelum mengulang."
         UnifiedNotificationEngine.notify(context,id.hashCode(),UnifiedNotificationEngine.build(context,CHANNEL,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
-            "Aksara Autonomous · Recovery",text,identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+            "Aksara Autonomous · Recovery",text,identity=UnifiedNotificationEngine.Identity.CORTEX,
             kind=UnifiedNotificationEngine.Kind.RECOVERY,open=open))
         return Result.success()
     }

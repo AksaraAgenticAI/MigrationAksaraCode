@@ -118,8 +118,6 @@ internal enum class CortexSlot(val label:String,val icon:String,val purpose:Stri
     OPENCODE("OpenCode","opencode","Agentic coding · Debugging · Project development"),
     HERMES("Hermes Agent","hermes-agent","Autonomous tasks · Tools · Workflow");
 
-    // Navigation alias only. Terminal/session identity remains "Main Session".
-    val navigationLabel:String get()=if(this==MAIN)"Ubuntu" else label
 }
 
 private object CortexSessionOwner {
@@ -357,22 +355,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
     }
 
-    // Automatic is a route choice, not a new agent, session store or execution owner.
-    internal fun selectAutomaticEngineering(){
-        if(ssh.taskLocked||status!="Ready")return
-        if(ssh.selected!=null){
-            val slot=CortexSlot.entries.firstOrNull{it!=CortexSlot.MAIN&&!rawActive(it)}?:return
-            selectSlot(slot)
-            automaticEngineering=true
-            return
-        }
-        val candidate=selectedSlot.takeIf{it!=CortexSlot.MAIN&&!raw(it)}
-            ?:listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).firstOrNull{!raw(it)&&readyForNativeRun(it)}
-            ?:listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).firstOrNull{!raw(it)}
-            ?:return
-        selectSlot(candidate)
-        automaticEngineering=true
-    }
     /** The engineering agent whose task is shown inside the Terminal workspace. Tasks run on the same
      * native agent state as before; the Terminal never changes slot to host them. */
     internal var lastTaskSlot by mutableStateOf<CortexSlot?>(null)
@@ -988,7 +970,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     LaunchedEffect(vm.status){if(vm.status!="Ready"&&vm.selectedSlot!=CortexSlot.MAIN)vm.selectSlot(CortexSlot.MAIN)}
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
-    val nativeState=vm.nativeAgents.state(selectedSlot)
     val project=vm.ssh.selected
     // Registered projects (local ones are registered in the Terminal with aksara-workspace) once Ubuntu is ready.
     LaunchedEffect(vm.status){if(vm.status=="Ready")vm.ssh.refresh()}
@@ -1081,7 +1062,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val localScene=remember { HazeState() }
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
     val margins = aksaraDeviceMargins()
-    val stateColor by animateColorAsState(AksaraSemanticColour.status(vm.status), animationSpec=tween(160),label="Cortex status")
     val imeDensity=androidx.compose.ui.platform.LocalDensity.current
     val imeInsets=WindowInsets.ime
     val imeOpen by remember(imeInsets,imeDensity){derivedStateOf{imeInsets.getBottom(imeDensity)>0}}
@@ -1629,46 +1609,6 @@ private fun CortexCommandBar(
 }
 
 @Composable
-private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier, enabled:Boolean=true, highlight:Boolean=false, onClick:()->Unit) {
-    AksaraGlassSurface(modifier.aksaraBouncyClick(enabled=enabled,onClick=onClick),radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,
-        border=Color.Transparent) {
-        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
-            if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) uiTextColor(pale) else if(enabled) uiAccent() else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
-        }
-    }
-}
-
-@Composable
-private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
-    val color=AksaraSemanticColour.status(health)
-    val phase=remember { mutableFloatStateOf(0f) }
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val motion=aksaraAnimationsEnabled() && CortexAnimationAllowed()
-    val pulsing=health in setOf("Active","Installing","Checking","Setup","Error","Degraded","Interrupted","Failed")
-    LaunchedEffect(health,animate,motion,lifecycle) {
-        phase.floatValue=0f
-        if(pulsing&&animate&&motion) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while(true) {
-                phase.floatValue=(phase.floatValue+.25f)%(2f*Math.PI.toFloat())
-                delay(32)
-            }
-        }
-    }
-    Box(Modifier.size(16.dp).semantics { contentDescription=slot.label+": "+health },contentAlignment=Alignment.Center) {
-        if(pulsing&&animate&&motion) Canvas(Modifier.matchParentSize()) {
-            val intensity=.12f+.16f*(.5f+.5f*sin(phase.floatValue))
-            drawCircle(color.copy(alpha=intensity),radius=size.minDimension*.5f)
-        }
-        Canvas(Modifier.size(13.dp)) {
-            drawCircle(color.copy(alpha=.16f),radius=size.minDimension*.45f)
-            drawCircle(color,radius=size.minDimension*.42f,style=Stroke(1.dp.toPx()))
-            drawCircle(color,radius=size.minDimension*.18f)
-        }
-    }
-}
-
-@Composable
 private fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=false,content:@Composable ColumnScope.()->Unit) {
     val preferred = if(runtimeEmpty) androidx.compose.ui.unit.Dp.Unspecified else when(title) {
         "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
@@ -1709,7 +1649,6 @@ private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
         }
     }
 }
-
 
 internal data class CortexTutorialStep(val title:String,val explanation:String,val command:String="",val expected:String="")
 internal data class CortexTutorial(val category:String,val title:String,val level:String,val introduction:String,val steps:List<CortexTutorialStep>)
@@ -1907,7 +1846,6 @@ private fun CortexMeter(label:String,value:Float?) {
     if(value!=null) LinearProgressIndicator(progress={value},modifier=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f),drawStopIndicator={})
 }
 
-
 @Composable
 private fun CortexStatusLine(label:String,value:String,color:Color=pale) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1929,47 +1867,6 @@ private fun CortexSearchField(value:String,onChange:(String)->Unit) {
 
 private fun CortexThermalLabel(context:Context):String = when(context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus) {
     0 -> "Normal"; 1 -> "Light"; 2 -> "Moderate"; 3 -> "Severe"; 4 -> "Critical"; 5 -> "Emergency"; 6 -> "Shutdown"; else -> "Unknown"
-}
-
-@Composable
-private fun CortexAnimationAllowed():Boolean {
-    val context=LocalContext.current
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    var allowed by remember { mutableStateOf(false) }
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            NativeResourceGovernor.observeExtraWork(context).collect { allowed=it }
-        }
-    }
-    return allowed
-}
-
-@Composable
-private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,animate:Boolean=true) {
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val allowed=CortexAnimationAllowed() && aksaraAnimationsEnabled()
-    var phase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(lifecycle,status,animate,allowed) {
-        if(animate && allowed && status in setOf("Ready","Checking","Installing")) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while(true) { phase=(phase+8f)%360f; delay(40) }
-        }
-    }
-    Box(modifier.semantics { contentDescription="Cortex Orbit · $status" },contentAlignment=Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r=size.minDimension*.45f
-            drawCircle(accent.copy(alpha=.12f),r,style=Stroke(1.dp.toPx()))
-            for (tilt in listOf(45f,-45f)) {
-                rotate(tilt+phase,center) {
-                    val top=Offset(center.x-r,center.y-r*.48f)
-                    val oval=Size(r*2,r*.96f)
-                    drawOval(accent.copy(alpha=.10f),top,oval,style=Stroke(4.dp.toPx()))
-                    drawOval(accent.copy(alpha=.8f),top,oval,style=Stroke(1.dp.toPx()))
-                    drawCircle(accent,2.2.dp.toPx(),Offset(center.x+r,center.y))
-                }
-            }
-        }
-        AksaraIcon("system-monitor",Modifier.fillMaxSize(.46f),uiIconAccent())
-    }
 }
 
 @Composable
@@ -2315,7 +2212,6 @@ private fun CortexDependencyInventory() {
     }
     if(!running) CortexDoctorControl("Dependency Inventory","Run Again"){request++}
 }
-
 
 /** Refresh local inventory on foreground return, including Android permission screens. */
 @Composable

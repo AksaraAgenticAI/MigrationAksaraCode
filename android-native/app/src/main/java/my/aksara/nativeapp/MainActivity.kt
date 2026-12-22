@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=!vaultLocked.value&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     }
     private fun initializeStorage() {
-        if (!BuildConfig.CORTEX_PREVIEW || !android.os.Environment.isExternalStorageManager()) return
+        if (!android.os.Environment.isExternalStorageManager()) return
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { runCatching { AksaraSharedStorage.initialize(applicationContext) }.onFailure { android.util.Log.w("AksaraStorage","Initialization failed",it) } }
         }
@@ -93,7 +93,6 @@ class MainActivity : ComponentActivity() {
         vaultEnabled.value=enabled
         refreshCapturePolicy()
     }
-    internal fun vaultActive()=vaultEnabled.value
     internal fun setVaultEnabled(next:Boolean){
         if(next==vaultEnabled.value||vaultAuthentication.value||vaultLocked.value)return
         authenticateVault {
@@ -102,7 +101,6 @@ class MainActivity : ComponentActivity() {
             vaultStatus.value=""
         }
     }
-    internal fun toggleVault()=setVaultEnabled(!vaultEnabled.value)
     internal fun lockVault(){if(vaultEnabled.value){
         chatReady=false
         my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;setVaultLocked(true);vaultStatus.value=""
@@ -201,7 +199,7 @@ class MainActivity : ComponentActivity() {
                     withFrameNanos{}
                     delay(650L)
                     chatReady=true
-                    if (BuildConfig.CORTEX_PREVIEW) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this@MainActivity)
+                    my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this@MainActivity)
                     refreshForeground()
                 }
             }
@@ -214,7 +212,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume(){super.onResume();initializeStorage();refreshForeground();if(chatReady && !vaultLocked.value && BuildConfig.CORTEX_PREVIEW) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
+    override fun onResume(){super.onResume();initializeStorage();refreshForeground();if(chatReady && !vaultLocked.value) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
     override fun onPause(){my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;super.onPause()}
     override fun onStop() {
         backgroundAt=android.os.SystemClock.elapsedRealtime()

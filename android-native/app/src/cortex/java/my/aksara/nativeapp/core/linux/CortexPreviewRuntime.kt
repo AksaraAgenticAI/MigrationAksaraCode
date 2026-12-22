@@ -16,7 +16,6 @@ import java.util.concurrent.TimeUnit
 internal object CortexPreviewRuntime {
     const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
-    const val doctorCommand = "bash /usr/local/bin/aksara-doctor"
     const val credentialCommand = "PATH=/usr/local/bin:/usr/bin:/bin gh auth setup-git --hostname github.com --force"
     const val trustCommand = "repo=\$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\\n' 'Not inside a Git repository. Open ~/projects, then clone with gh repo clone OWNER/REPO.'; exit 2; }; git config --global --add safe.directory \"\$repo\" && git -C \"\$repo\" status"
     private val installLock = Any()
@@ -81,7 +80,6 @@ internal object CortexPreviewRuntime {
             temp.delete()
         }
     }
-
 
     fun home(context: Context): File = Environment.getHomeDir(context)
     fun runner(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libcortex-exec.so")
@@ -227,9 +225,6 @@ internal object CortexPreviewRuntime {
 
     /** Record the installation as complete. Called only after a Doctor check that ran to its end. */
     fun completeInstall(context: Context) = synchronized(installLock) { transaction(context).complete() }
-
-    /** The installer's Doctor check may run only on a READY rootfs or the extracted rootfs awaiting verification. */
-    fun canVerify(context: Context) = access(context) != CortexInstallTransaction.Access.NONE
 
     /**
      * Doctor 3.0 quick functional verification, run once after installation (never at app startup). Bounded,

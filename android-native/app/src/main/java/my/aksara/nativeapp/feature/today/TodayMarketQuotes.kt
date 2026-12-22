@@ -27,8 +27,6 @@ internal object TodayMarketIds {
         "AAVE" to "aave", "NEAR" to "near", "ALGO" to "algorand",
         "HBAR" to "hedera-hashgraph", "GRT" to "the-graph"
     )
-    // SC's older MATIC determination must not be silently attached to migrated POL.
-    const val unsupportedLegacy="MATIC"
     fun parse(raw:String):Map<String,TodayMarketQuote> {
         val root=JSONObject(raw)
         val result=linkedMapOf<String,TodayMarketQuote>()

@@ -24,7 +24,6 @@ import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
 import kotlinx.coroutines.delay
 
-internal val VoicePersonalities=listOf("Aksara")
 internal val VoiceSpokenLanguages=listOf("auto","ms-MY","en")
 internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "ms-MY"
 internal fun voiceSpokenLanguageInstruction(language:String):String = when(restoreVoiceSpokenLanguage(language)) {

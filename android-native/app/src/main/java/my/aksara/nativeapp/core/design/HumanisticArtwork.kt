@@ -472,7 +472,6 @@ internal object HumanisticArtwork {
         "shield", "sun", "toolchain", "track-muted", "trash", "undo",
         "unlock", "up", "upload", "utilities", "video", "waveform", "zoom-in", "zoom-out"
     )
-    fun isInkArtwork(id:String):Boolean = iconAssetId(id) in inkArtworkIds || id=="tutorial-chat"
     /** Direct asset IDs, without alias resolution, for packaged artwork validation. */
     fun inkArtworkResources(): Map<String, Int> = inkArtworkIds.associateWith { assets.getValue(it) }
     // Only real identity marks are exempt from the ordinary UI icon swatch.
@@ -492,7 +491,6 @@ internal object HumanisticArtwork {
     fun tintedAsset(id: String): Int? = inkMasks[id] ?: asset(id)
     private fun iconAssetId(id: String): String = iconAssets[id] ?: id
     fun icon(id: String): Int? = asset(iconAssetId(id))
-    fun tintedIcon(id: String): Int? = tintedAsset(iconAssetId(id))
     fun usesAuthoredColor(id: String,directAsset:Boolean=false): Boolean =
         (if(directAsset) id else iconAssetId(id)) in protectedIdentityIds
     fun hasPaintedArtwork(id:String,directAsset:Boolean=false):Boolean =

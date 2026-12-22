@@ -342,7 +342,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
         mutable.update { it.copy(memoryEnabled = enabled, memoryNotes = savedContext.memoryNotes,
-            personalGoals=if(enabled)savedContext.personalGoals else emptyList(),goalStatus="",
+            personalGoals=if(enabled)savedContext.personalGoals else emptyList(),
             learning=AksaraContinuousLearning.snapshot(savedContext),
             summaryStatus=if(beforeMemoryEdit.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus) }
         viewModelScope.launch {
@@ -359,42 +359,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext = beforeMemoryEdit
                     mutable.update { it.copy(memoryEnabled = beforeMemoryEdit.memoryEnabled,
                         memoryNotes = beforeMemoryEdit.memoryNotes,
-                        personalGoals=if(beforeMemoryEdit.memoryEnabled)beforeMemoryEdit.personalGoals else emptyList(),goalStatus="",
+                        personalGoals=if(beforeMemoryEdit.memoryEnabled)beforeMemoryEdit.personalGoals else emptyList(),
                         learning = AksaraContinuousLearning.snapshot(beforeMemoryEdit),
                         summaryStatus = beforeSummaryStatus,
                         error = "Gagal menyimpan nota memori. Cuba lagi.") }
                 }
             }
-        }
-    }
-    internal fun savePersonalGoal(draft:PersonalGoalDraft) = mutatePersonalGoals("saved") { goals ->
-        PersonalGoals.save(goals,draft,System.currentTimeMillis())
-    }
-    internal fun deletePersonalGoal(id:String) = mutatePersonalGoals("deleted") { goals -> PersonalGoals.delete(goals,id) }
-    private fun mutatePersonalGoals(success:String,change:(List<PersonalGoal>)->List<PersonalGoal>) {
-        if(!state.value.loaded||state.value.busy||requestJob?.isActive==true||archiveMutation||!contextReadable||!storageReadable||!savedContext.memoryEnabled){
-            mutable.update{it.copy(goalStatus="unavailable")};return
-        }
-        archiveMutation=true
-        mutable.update{it.copy(goalStatus="saving")}
-        viewModelScope.launch {
-            try {
-                withContext(NonCancellable) {
-                    contextMutex.withLock {
-                        val before=savedContext
-                        check(contextReadable&&before.memoryEnabled)
-                        val goals=change(before.personalGoals)
-                        val next=before.copy(personalGoals=goals)
-                        contextStore.save(next)
-                        // Publish only after AtomicFile has committed the encrypted record.
-                        savedContext=next
-                        mutable.update{it.copy(personalGoals=goals,goalStatus=success)}
-                    }
-                }
-            } catch(e:CancellationException){throw e}
-            catch(_:IllegalArgumentException){mutable.update{it.copy(goalStatus="invalid")}}
-            catch(_:Exception){mutable.update{it.copy(goalStatus="failed")}}
-            finally{archiveMutation=false}
         }
     }
     private fun clearAnswerDiagnostics(value: ChatState) = value.copy(
@@ -1097,7 +1067,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 // Explicit tutorial requests are read-only and resolved before native tools or cloud routing.
-                val tutorialAnswer=if(nativeEligible)my.aksara.nativeapp.feature.today.TutorialIntelligence.answer(routeQuestion)else null
+                val tutorialAnswer=if(nativeEligible)my.aksara.nativeapp.feature.today.TutorialIntelligence.answer(routeQuestion,
+                    my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),"en","ms")=="en")else null
                 if(tutorialAnswer!=null){
                     val model="tutorial-registry-"+my.aksara.nativeapp.feature.today.TutorialRegistry.VERSION.lowercase(java.util.Locale.ROOT)
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=tutorialAnswer,incomplete=false,provider="aksara_local",model=model)else it},lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}

@@ -110,7 +110,6 @@ internal fun publishedApkStatus(root:JSONObject,sha:String,ci:String):String {
 private fun todayPullRequestNumber(message:String):Int?=Regex("^Merge pull request #([0-9]+)(?:\\s|$)")
     .find(message)?.groupValues?.get(1)?.toIntOrNull()?.takeIf{it>0}
 
-
 internal object TodayParsers {
     fun weather(text:String):TodayWeather {
         val root=JSONObject(text)
@@ -409,18 +408,6 @@ internal class TodayRepository(context:Context) {
                 || it.startsWith("prayer-v3:") || it.startsWith("prayer-zone:")
         }
         prefs.edit().apply { keys.forEach { remove(it) } }.apply()
-    }
-
-    /** Called only after explicit disclosure consent. No coordinate or alert response cache here. */
-    suspend fun officialWarnings(context:Context):List<OfficialWeatherWarning> = withContext(Dispatchers.IO){
-        val fix=requireNotNull(todayLocation(context))
-        fun authorized()=hasTodayLocationPermission(context)&&System.currentTimeMillis()-fix.time in 0L..600_000L&&
-            fix.hasAccuracy()&&fix.accuracy in 1f..4900f
-        require(authorized())
-        val point=String.format(Locale.US,"%.3f,%.3f",fix.latitude,fix.longitude)
-        val payload=request("https://api.weather.gov/alerts/active?point="+point)
-        require(authorized())
-        OfficialWeatherWarning.parse(payload,fix.latitude,fix.longitude,fix.accuracy.toDouble()+90,java.time.Instant.now())
     }
 
     suspend fun weather(location:Location,force:Boolean=false):TodayFeed<TodayWeather> {

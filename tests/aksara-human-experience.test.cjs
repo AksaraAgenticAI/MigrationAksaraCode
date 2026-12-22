@@ -137,7 +137,7 @@ test("every build variant uses the one Android speech implementation",()=>{
  assert.match(input,/VoiceCaptureOwner.lease.release\(this\)/);
  assert.match(input,/object SpeechRestartPolicy/);
  const src=path.join(__dirname,"../android-native/app/src");
- for(const variant of ["cortex","noCortex","debug","release"]){
+ for(const variant of ["cortex","debug","release"]){
    assert.ok(!fs.existsSync(path.join(src,variant,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt")));
  }
 });

@@ -2,7 +2,6 @@ package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.design.plainMessagePreview
 import my.aksara.nativeapp.core.design.messageNeedsWideLayout
-import my.aksara.nativeapp.feature.chat.WelcomeText
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -19,8 +18,5 @@ class PhaseTwoInteractionContractTest {
         assertTrue(messageNeedsWideLayout("| A | B |"))
         assertTrue(messageNeedsWideLayout("![photo](image)"))
         assertTrue(messageNeedsWideLayout("x".repeat(513)))
-    }
-    @Test fun welcomeRetainsFourOriginalLines() {
-        assertEquals("Good to see you, curious mind.",WelcomeText)
     }
 }

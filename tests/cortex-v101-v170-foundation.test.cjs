@@ -50,9 +50,7 @@ test('Cortex header is clean: no selector, no resource indicators, no tabs',()=>
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
   assert.match(screen,/AksaraSettingsRow\("GitHub","github"/);
-  assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
-  assert.match(screen,/pulsing&&animate&&motion/);
 });
 test('Hermes automatic profile migration uses private atomic files and no manual keys',()=>{
   const free=read(root+'assets/cortex-foundation/aksara_hermes_auto_free.py');
@@ -67,7 +65,6 @@ test('elapsed duration comes from monotonic task clock; cards use observed artif
   assert.match(controller,/durationMs=\(android.os.SystemClock.elapsedRealtime\(\)-started\)/);
   assert.match(panel,/s.artifacts.take\(3\)/);
   assert.match(panel,/previewArtifact=entry.relative/);
-  assert.match(panel,/lifecycle.repeatOnLifecycle\(Lifecycle.State.RESUMED\)/);
 });
 
 test('Hermes has no manual provider catalog; OpenCode credentials stay independent',()=>{
@@ -112,7 +109,6 @@ test('simple settings and storage icon keep advanced functionality opt-in',()=>{
  assert.match(panel,/Change Model \(Optional\)/);
  assert.match(panel,/Advanced Settings/);
  assert.match(screen,/AksaraSettingsRow\("Storage","storage"/);
- assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
  assert.doesNotMatch(screen,/private fun CortexFolderIcon/);
 });
 test('native queue persists before admission and never replays an interrupted task',()=>{
@@ -216,7 +212,6 @@ test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves
   assert.match(engine,/val supervised=if\(kind=="engineering"\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py"\)\+command/);
   for(const token of ['"gopls", ["serve"]','"rust-analyzer", []','"typescript-language-server", ["--stdio"]','"pyright-langserver", ["--stdio"]','"--interpreter=mi2"','1-gdb-version','1^done','MI version response verified'])assert.ok(inspection.includes(token),token);
   assert.match(engine,/kind=="engineering"\)45000/);
-  assert.match(screen,/AksaraSemanticColour\.status\(health\)/);
   assert.match(panel,/AksaraSemanticColour\.status\(s\.status\)/);
 });
 

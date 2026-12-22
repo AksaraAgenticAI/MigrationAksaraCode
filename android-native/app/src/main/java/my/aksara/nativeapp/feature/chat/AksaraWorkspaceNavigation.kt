@@ -105,7 +105,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 internal data class WorkspaceActivity(
     val label:String,
     val status:String,
-    val identity:UnifiedNotificationEngine.Identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+    val identity:UnifiedNotificationEngine.Identity=UnifiedNotificationEngine.Identity.CORTEX,
     val progress:UnifiedNotificationEngine.Progress?=null,
     val startedAtElapsedMs:Long?=null,
     val compactDownloadStatus:String?=null
@@ -187,7 +187,7 @@ internal fun chatOperationStatus(chat:ChatState,english:Boolean):String =
         ?:ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Processing request" else "Memproses permintaan"}
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false,approvalPending:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",chatOperationStatus(chat,english),if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs))
+    if(chat.busy) add(WorkspaceActivity("Chat",chatOperationStatus(chat,english),UnifiedNotificationEngine.Identity.CORTEX,startedAtElapsedMs=chat.operationStartedElapsedMs))
     if(!chat.busy&&chat.memoryEnabled&&runtime.latest["dreaming.memory"]?.status=="running"){
         add(WorkspaceActivity("Dreaming Memory",ChatResponseLifecycle.label("dreaming_memory",english)))
     }
@@ -329,8 +329,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
-    val canRetry=allowInteraction&&retry!=null&&retryId!=null&&recovery!=null&&
-        ChatBranching.questionForRegeneration(recovery.messages,retryId)!=null
     val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","Cortex")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
     val activityVisibility=remember{MutableTransitionState(false)}
@@ -428,8 +426,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     }
 }
-
-
 
 /** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
 @Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit){

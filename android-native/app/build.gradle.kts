@@ -20,26 +20,13 @@ fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\"
 // Public OAuth client identifiers only. Never include a client secret in the APK.
 val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId").orElse(providers.environmentVariable("AKSARA_GITHUB_MCP_CLIENT_ID")).getOrElse("")
 val connectorGoogleClientId = providers.gradleProperty("connectorGoogleClientId").orElse(providers.environmentVariable("AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID")).getOrElse("")
-// Cortex (Ubuntu ARM64) is the application. The Kali/PRoot build is a legacy opt-out:
-// -PenableCortexPreview=false.
-val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull?.toBooleanStrict() ?: true
-// Runtime included by default; model weights remain explicitly downloaded by the user.
-val enableLocalGenerative = providers.gradleProperty("aksaraLocalGenerative").orNull != "false"
 // The distributed application downloads the workstation; false embeds the archive in the APK.
-val cortexBasic = enableCortexPreview && (providers.gradleProperty("aksaraCortexBasic").orNull?.toBooleanStrict() ?: true)
-val enableLinuxPreview = providers.gradleProperty("enableLinuxPreview").orNull == "true"
-// Compatibility research only; Android target 36 enforces W^X app-data execution.
-// This probe is NOT a supported Linux delivery until on-device PRoot exec is solved.
-val enableLinuxModernProbe = providers.gradleProperty("enableLinuxModernProbe").orNull == "true"
-require(!enableCortexPreview || !enableLinuxPreview) { "Cortex and legacy PRoot preview are mutually exclusive" }
-require(!enableLinuxModernProbe || enableLinuxPreview) {
-    "Modern Linux compatibility probe must be isolated from production build"
-}
+val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull?.toBooleanStrict() ?: true
 // One permanent production identity. Development builds install beside it and can never replace it.
 val productionApplicationId = "io.renaissance"
 // Cortex payloads are ARM64-only. x86_64 is added for UI tests on an emulator, never for distribution.
 val emulatorTestAbi = providers.gradleProperty("aksaraEmulatorAbi").orNull == "true"
-val nativeAbis = if ((enableCortexPreview || enableLinuxPreview) && !emulatorTestAbi) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
+val nativeAbis = listOf("arm64-v8a") + if (emulatorTestAbi) listOf("x86_64") else emptyList()
 // Release builds stay unminified until the minified artifact passes on-device validation.
 // -PaksaraTestBuildType=benchmark (minified) or release runs src/deviceTest against that build.
 val deviceTestBuildType = providers.gradleProperty("aksaraTestBuildType").orNull
@@ -287,22 +274,12 @@ android {
     namespace = "my.aksara.nativeapp"
     compileSdk = 36
     defaultConfig {
-        if (enableLinuxPreview || enableCortexPreview) {
-            ndk { abiFilters.addAll(nativeAbis) }
-        }
+        ndk { abiFilters.addAll(nativeAbis) }
         applicationId = productionApplicationId
         minSdk = 31
-        // SDK 28 is required by the *unmerged, sideload-only* rootless
-        // Linux preview to exec package binaries from app-private storage.
-        // Do not use this configuration for production/Play Store releases.
-        targetSdk = when {
-            enableLinuxModernProbe -> 36
-            enableLinuxPreview -> 28
-            else -> 35
-        }
+        targetSdk = 35
         versionCode = 5 // Development builds only; a release must supply its own (see onVariants).
-        versionName = if (enableCortexPreview) "Aksara-Beta-Cortex-Engine" else "Aksara-Beta-Kali-Linux"
-        buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
+        versionName = "Aksara-Beta-Cortex-Engine"
         buildConfigField("String", "BUILD_RUN_NUMBER", quotedBuildConfig(providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }.orEmpty()))
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
         buildConfigField("String", "GOOGLE_MCP_ANDROID_CLIENT_ID", quotedBuildConfig(connectorGoogleClientId))
@@ -352,19 +329,16 @@ android {
     sourceSets.getByName("main").jniLibs.srcDir(cameraAcceleratorJni)
     sourceSets.getByName("main").assets.srcDir(cameraAcceleratorAssets)
     sourceSets.getByName("main").apply {
-        java.srcDir(if (enableCortexPreview) "src/cortex/java" else "src/noCortex/java")
-        java.srcDir(if (enableLocalGenerative) "src/localGenerative/java" else "src/noLocalGenerative/java")
-        if (enableCortexPreview) {
-            java.srcDir("build/generated/cortex/java")
-            assets.srcDir("build/generated/cortex/assets")
-            jniLibs.srcDir("build/generated/cortex/jniLibs")
-        }
+        java.srcDir("src/cortex/java")
+        java.srcDir("src/localGenerative/java")
+        assets.srcDir("src/cortex/assets")
+        // Prepared by ci/prepare_cortex_online.sh.
+        java.srcDir("build/generated/cortex/java")
+        assets.srcDir("build/generated/cortex/assets")
+        jniLibs.srcDir("build/generated/cortex/jniLibs")
     }
-    if (enableCortexPreview) {
-        sourceSets.getByName("main").assets.srcDir("src/cortex/assets")
-        sourceSets.getByName("test").java.srcDir("src/cortexTest/java")
-        androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
-    }
+    sourceSets.getByName("test").java.srcDir("src/cortexTest/java")
+    androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { isCoreLibraryDesugaringEnabled = true; sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -373,24 +347,22 @@ android {
         jniLibs.useLegacyPackaging = true
         // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
         jniLibs.pickFirsts += setOf("**/libtermux.so")
-        jniLibs.keepDebugSymbols += setOf("**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
+        jniLibs.keepDebugSymbols += setOf("**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
-if (enableCortexPreview) {
-    val verifyCortexPayload = tasks.register("verifyCortexPayload") {
-        val assets = file("build/generated/cortex/assets")
-        val online = cortexBasic
-        doLast {
-            val embedded = assets.resolve("bootstrap-arm64.tar.zst").isFile
-            val descriptor = assets.resolve("workstation-download.json").isFile
-            check(if (online) descriptor && !embedded else embedded && !descriptor) {
-                "Cortex payload is not prepared. Run: bash android-native/ci/prepare_cortex_online.sh"
-            }
+val verifyCortexPayload = tasks.register("verifyCortexPayload") {
+    val assets = file("build/generated/cortex/assets")
+    val online = cortexBasic
+    doLast {
+        val embedded = assets.resolve("bootstrap-arm64.tar.zst").isFile
+        val descriptor = assets.resolve("workstation-download.json").isFile
+        check(if (online) descriptor && !embedded else embedded && !descriptor) {
+            "Cortex payload is not prepared. Run: bash android-native/ci/prepare_cortex_online.sh"
         }
     }
-    tasks.named("preBuild").configure { dependsOn(verifyCortexPayload) }
 }
+tasks.named("preBuild").configure { dependsOn(verifyCortexPayload) }
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
     val releaseVersionCode = providers.environmentVariable("AKSARA_VERSION_CODE").map { value ->
         requireNotNull(value.toIntOrNull()?.takeIf { it > 0 }) { "AKSARA_VERSION_CODE must be a positive integer" }
@@ -454,7 +426,6 @@ tasks.whenTaskAdded {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    implementation("androidx.webkit:webkit:1.12.1")
     // Bundled Latin-script OCR; no dynamic model download required.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:translate:17.0.3")
@@ -464,7 +435,7 @@ dependencies {
     implementation(project(":engine:runtime"))
     implementation(project(":engine:knowledge-graph"))
     implementation(project(":engine:speech-local"))
-    if (enableLocalGenerative) implementation(project(":engine:local-inference"))
+    implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
     val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
     implementation(composeBom); androidTestImplementation(composeBom)
@@ -481,7 +452,6 @@ dependencies {
     implementation("com.google.ar:core:1.51.0")
     implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.animation:animation")
@@ -495,7 +465,7 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
     // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.
     // The linker enforces 16 KB ELF page alignment; tokenizer.json stays in app-private storage.
-    // Shared native media stack: one ExoPlayer engine for music/video and Transformer for local edits.
+    // Media3 Transformer and effects for local edits.
     val media3Version = "1.11.1"
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")

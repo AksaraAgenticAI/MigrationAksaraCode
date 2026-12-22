@@ -14,7 +14,6 @@ object VoiceAudioRoute {
     private val wireless = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
         AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID)
 
-    fun accessory(type: Int): Boolean = type in wired || type in wireless
     fun wireless(type: Int): Boolean = type in wireless
 
     fun chooseType(available: List<Int>, current: Int?): Int? {

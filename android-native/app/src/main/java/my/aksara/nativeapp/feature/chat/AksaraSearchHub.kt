@@ -59,11 +59,9 @@ internal fun AksaraSearchHub(
     val terms = query.trim()
     val commands=remember {
         buildList {
-            if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
-                add(Triple("Launch Ubuntu","terminal","launch-ubuntu"))
-                add(Triple("Launch OpenCode","code","launch-opencode"))
-                add(Triple("Launch Hermes","brain","launch-hermes"))
-            } else add(Triple("Launch Linux","terminal","linux-page"))
+            add(Triple("Launch Ubuntu","terminal","launch-ubuntu"))
+            add(Triple("Launch OpenCode","code","launch-opencode"))
+            add(Triple("Launch Hermes","brain","launch-hermes"))
             add(Triple("Generate Image","image","studio"))
             add(Triple("Generate Video","generate-video","studio-video"))
             add(Triple("Literature","book","literary-notice"))

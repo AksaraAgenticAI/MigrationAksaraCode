@@ -67,63 +67,6 @@ internal object TodayMapConfig {
 }
 
 /**
- * Snapshot rather than a second live MapView, so TODAY's 40% cube stays light.
- * No request happens until location has been granted and its page becomes active.
- */
-@Composable internal fun TodayMiniMap(
-    location:Location?,city:String?,active:Boolean,retryNonce:Int,modifier:Modifier,onClick:()->Unit
-) {
-    val context=LocalContext.current
-    var bitmap by remember(location?.latitude,location?.longitude,retryNonce) { mutableStateOf<Bitmap?>(null) }
-    var failed by remember(location?.latitude,location?.longitude,retryNonce) { mutableStateOf(false) }
-    DisposableEffect(location?.latitude,location?.longitude,active,retryNonce) {
-        if(!active || location==null) return@DisposableEffect onDispose {}
-        val snap=runCatching {
-            MapLibre.getInstance(context.applicationContext)
-            MapSnapshotter(context.applicationContext,
-                MapSnapshotter.Options(320,320)
-                    .withStyleBuilder(Style.Builder().fromUri(TodayMapConfig.style))
-                    .withCameraPosition(CameraPosition.Builder()
-                        .target(LatLng(location.latitude,location.longitude))
-                        .zoom(12.5).build())
-            )
-        }.getOrNull()
-        var disposed=false
-        if(snap==null) failed=true
-        else snap.start(
-            { result -> if(!disposed) bitmap=result.bitmap },
-            { _ -> if(!disposed) failed=true }
-        )
-        onDispose {
-            disposed=true
-            snap?.cancel()
-        }
-    }
-    Box(modifier.clip(RoundedCornerShape(16.dp))
-        .semantics { contentDescription="Buka peta lokasi" }.clickable(onClick=onClick)) {
-        if(bitmap!=null)Image(bitmap!!.asImageBitmap(),contentDescription="Pratonton peta setempat",
-            modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        else Box(Modifier.fillMaxSize().background(Color(0xB4D5D9DA)),
-            contentAlignment=Alignment.Center) {
-            AksaraText(when {
-                location==null->"Benarkan lokasi"
-                failed->"Peta belum tersedia"
-                else->"Memuat peta…"
-            },size=10.5f,color=Color(0xFFE5C388))
-        }
-        if(location!=null)AksaraIcon("location",
-            Modifier.align(Alignment.Center).size(29.dp),Color(0xFFE5C388))
-        Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-            .background(Color(0xA9324149)).padding(horizontal=6.dp,vertical=5.dp)) {
-            Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                AksaraText(city ?: uiLabel("Current location","Lokasi semasa"),size=10f,weight=650)
-                AksaraText(TodayMapConfig.credits,size=7.5f,color=Color(0xFFD2DCEB))
-            }
-        }
-    }
-}
-
-/**
  * Full interactive native map. A click picks a destination; route guidance is
  * explicitly delegated to an installed browser/map app, not claimed in-app.
  */

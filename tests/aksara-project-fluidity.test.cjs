@@ -138,7 +138,6 @@ test("glass optics are independent of optional motion resource pressure",()=>{
   assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.doesNotMatch(s,/LocalWorkspaceOpticsReady provides[^\n]*renderBudget/);
   assert.match(s,/observeExtraWork\(context\)\.collect/);
-  assert.match(c,/observeExtraWork\(context\)\.collect/);
   assert.doesNotMatch(c,/delay\(2500\)/);
   for(const token of ["ACTION_BATTERY_CHANGED","ACTION_POWER_SAVE_MODE_CHANGED","addThermalStatusListener","registerComponentCallbacks","awaitClose","unregisterReceiver","removeThermalStatusListener","unregisterComponentCallbacks","distinctUntilChanged()"])assert.ok(g.includes(token),token);
   assert.match(g,/heavyWorkBatteryWarning\(context\)/);

@@ -42,7 +42,6 @@ import my.aksara.nativeapp.core.design.*
 private val agentGold get()=AksaraUnifiedGlass.primary
 private val agentText get()=AksaraUnifiedGlass.primary
 private val agentMuted get()=AksaraUnifiedGlass.secondary
-private val agentGreen get()=AksaraUnifiedGlass.ready
 private val agentRed get()=AksaraSemanticColour.error
 private val agentEdge get()=AksaraUnifiedGlass.edge
 
@@ -557,7 +556,6 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     }
 }
 
-
 @Composable
 private fun CortexQueuePanel(queue:CortexNativeQueue?,available:Boolean,routeMatches:Boolean,onStart:(String?)->Boolean,onDiscard:()->Unit){
     var input by remember{mutableStateOf("")}
@@ -583,40 +581,6 @@ private fun CortexQueuePanel(queue:CortexNativeQueue?,available:Boolean,routeMat
         }else AgentButton(uiLabel("Discard Queue","Buang Giliran")){discard=true}
     }
     if(error)Text(uiLabel("Queue could not start. Check task count and runtime.","Queue tidak boleh dimulakan. Semak jumlah tugasan dan runtime."),color=agentRed,fontSize=11.sp)
-}
-
-/** Visual activity only; arc uses actual completed installer stages when available. */
-@Composable
-private fun CortexAgentOrbit(slot:CortexSlot,busy:Boolean,health:String,progress:Float?,modifier:Modifier=Modifier) {
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val context=LocalContext.current
-    var phase by remember { mutableFloatStateOf(0f) }
-    var allowed by remember { mutableStateOf(false) }
-    LaunchedEffect(lifecycle,busy) {
-        if(busy&&aksaraAnimationsEnabled())lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var sample=0
-            while(true) {
-                if(sample++%50==0)allowed=withContext(Dispatchers.IO){NativeResourceGovernor.allowExtraWork(context)}
-                if(allowed)phase=(phase+8f)%360f
-                delay(40)
-            }
-        }
-    }
-    val easedProgress=aksaraMotionProgress(progress?:0f)
-    val accent=AksaraSemanticColour.status(health)
-    Box(modifier,contentAlignment=Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()){
-            val r=size.minDimension*.43f
-            drawCircle(accent.copy(alpha=.18f),r,style=Stroke(1.dp.toPx()))
-            drawCircle(accent.copy(alpha=.08f),r,style=Stroke(5.dp.toPx()))
-            if(progress!=null)drawArc(accent,-90f,360f*easedProgress,false,Offset(center.x-r,center.y-r),Size(r*2,r*2),style=Stroke(2.dp.toPx()))
-            for(angle in listOf(45f,-45f)) rotate(angle+if(busy&&allowed)phase else 0f,center){
-                drawOval(accent.copy(alpha=.65f),Offset(center.x-r,center.y-r*.48f),Size(r*2,r*.96f),style=Stroke(1.dp.toPx()))
-                drawCircle(accent,2.dp.toPx(),Offset(center.x+r,center.y))
-            }
-        }
-        AksaraIcon(slot.icon,Modifier.size(25.dp),agentGold)
-    }
 }
 
 // This chooser never changes the main composer, its provider or its queue.

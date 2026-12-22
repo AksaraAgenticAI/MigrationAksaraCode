@@ -74,9 +74,4 @@ class TodayV3ReliabilityTest {
         assertTrue(TodayRefreshCoordinator.needsLocation(null,10L,11L,true))
     }
 
-    @Test fun locationPermissionRationaleNeverAppearsWhenAlreadyGranted() {
-        assertFalse(shouldShowTodayLocationIntro(true,true,false))
-        assertTrue(shouldShowTodayLocationIntro(true,false,false))
-        assertFalse(shouldShowTodayLocationIntro(false,false,false))
-    }
 }

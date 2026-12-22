@@ -47,10 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import my.aksara.nativeapp.core.design.*
 
-private val controlBrush get() = GlassGradient
-private val controlEdge get()=AksaraThemeState.edge.copy(alpha=.42f)
-private val brightEdge get()=AksaraThemeState.edge.copy(alpha=.78f)
-
 /** Keep the existing API for previews and other callers. */
 @Composable internal fun ReactiveThinkingButton(processing:Boolean,mode:String,onClick:()->Unit) =
     ReactiveThinkingButton(processing,mode,44.dp,onClick)
@@ -101,33 +97,6 @@ internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () ->
     AksaraIcon("send",modifier.size(21.dp),if(enabled)uiIconAccent() else AksaraSemanticColour.disabled)
 }
 
-@Composable
-internal fun ReactiveVoiceChip(status: VoiceLinkState, compact: Boolean, motionVisible: Boolean = true, onClick: () -> Unit) {
-    AksaraGlassSurface(
-        Modifier.width(if(compact) 82.328.dp else 93.484.dp)
-            .height(AksaraGlassTokens.capsuleHeight)
-            .aksaraBouncyClick(onClick=onClick).semantics {
-                contentDescription = "Voice Chat"
-                stateDescription = status.description
-                testTag = "voice-status-chip"
-            },
-        radius=AksaraGlassTokens.capsuleRadius,
-        blur=1.dp,role=LiquidGlassRole.Floating
-    ) {
-        Row(
-            Modifier.align(Alignment.Center),
-            horizontalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 5.dp),
-            verticalAlignment=Alignment.CenterVertically
-        ) {
-            // Only the waveform changes tone; the capsule and its label stay neutral.
-            ReactiveVoiceWave(status, Modifier.size(if(compact) 15.dp else 17.dp), motionVisible)
-            AksaraText("Voice Chat",size=if(compact) 9f else 10f,
-                line=13f,weight=500,color=AksaraColors.text)
-        }
-    }
-}
-
-
 /** Draw-phase animation only: no per-frame layout or chat recomposition. */
 @Composable
 internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
@@ -139,65 +108,6 @@ internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
         animationSpec = infiniteRepeatable(tween(duration, easing = LinearEasing)),
         label = "icon-phase"
     )
-}
-
-@Composable
-private fun ReactiveVoiceWave(status: VoiceLinkState, modifier: Modifier, motionVisible: Boolean) {
-    val animated = motionVisible && status in setOf(VoiceLinkState.LIVE,VoiceLinkState.CONNECTING)
-    val duration = when(status) {
-        VoiceLinkState.LIVE -> 800
-        VoiceLinkState.CONNECTING -> 1200
-        else -> 2600
-    }
-    val phase = iconPhase(animated, duration)
-    // Live and error are semantic; idle and connecting use the chosen icon color.
-    val ink=if(status==VoiceLinkState.IDLE || status==VoiceLinkState.CONNECTING) uiIconAccent() else status.tone
-    val amplitude = when(status) {
-        VoiceLinkState.LIVE -> .30f
-        VoiceLinkState.CONNECTING -> .20f
-        VoiceLinkState.IDLE -> .12f
-        VoiceLinkState.ERROR -> 0f
-    }
-    Canvas(modifier) {
-        val heights = listOf(.20f, .48f, .76f, .48f, .20f)
-        heights.forEachIndexed { index, base ->
-            val wave = kotlin.math.sin((phase.value * 2 * Math.PI + index * .85)).toFloat()
-            val half = size.height * base * (1f + amplitude * wave) / 2f
-            val x = size.width * (.13f + index * .185f)
-            drawLine(ink, Offset(x, center.y - half), Offset(x, center.y + half),
-                strokeWidth = size.width * .063f, cap = StrokeCap.Round)
-        }
-    }
-}
-
-@Composable
-internal fun ReactiveAdaptiveIcon(
-    active: Boolean, motionVisible: Boolean, modifier: Modifier = Modifier.size(15.dp)
-) {
-    val phase = iconPhase(motionVisible && active, 800)
-    val gold = uiIconAccent()
-    Canvas(modifier) {
-        val unit = size.minDimension
-        val p = phase.value
-        val beat = (.5 + .5 * kotlin.math.sin(p * 2 * Math.PI)).toFloat()
-        val rx = unit * .42f
-        val ry = unit * .17f
-        for (i in 0 until 3) {
-            val tilt = i * 60f - 60f
-            rotate(tilt, center) {
-                drawOval(gold.copy(alpha=if(active) .82f else .62f),
-                    topLeft=Offset(center.x-rx,center.y-ry),
-                    size=Size(rx*2,ry*2),style=Stroke(width=unit*.038f))
-                val a = (p + i / 3f) * 2 * Math.PI
-                val dot = Offset(center.x+rx*kotlin.math.cos(a).toFloat(),
-                    center.y+ry*kotlin.math.sin(a).toFloat())
-                drawCircle(gold.copy(alpha=if(active) .40f else .20f),unit*.10f,dot)
-                drawCircle(gold,unit*.051f,dot)
-            }
-        }
-        drawCircle(gold.copy(alpha=(if(active) .30f else .16f)+beat*.10f),unit*.18f,center)
-        drawCircle(gold,unit*(.082f+.012f*beat),center)
-    }
 }
 
 /** V39: Voice remains a real permission/session entry, without a second glass capsule. */

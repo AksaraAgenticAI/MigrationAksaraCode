@@ -109,7 +109,6 @@ test('Cortex GitHub CLI build avoids Android-seccomp-blocked Go executable looku
  assert.match(build,/gh auth setup-git --hostname github\.com --force/);
  assert.match(build,/credential\.https:\/\/github\.com\.helper/);
  assert.match(workflow,/actions\/setup-go@[a-f0-9]{40} # v5/);
- assert.match(workflow,/android-native\/tools\/cortex-gh-safeexec/);
 });
 
 test('Cortex stages the patched GitHub CLI into upgraded rootfs installs',()=>{

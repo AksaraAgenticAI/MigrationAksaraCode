@@ -10,10 +10,6 @@ internal object StudioRules {
     val cloudModels = setOf("klein", "schnell", "ovh", "horde")
     val cloudQualities = setOf("fast", "balanced", "detail")
     val cloudRatios = setOf("1:1", "4:5", "9:16", "16:9", "3:2")
-    val presets = listOf("none" to "Ikut prompt", "sastera" to "Sastera",
-        "langit" to "Langit", "falsafah" to "Falsafah", "cinta" to "Cinta",
-        "futuristik" to "Futuristik", "realistic" to "Realistik",
-        "illustration" to "Ilustrasi", "minimal" to "Minimal", "fantasy" to "Fantasi")
     fun prompt(value: String): String {
         val clean = value.trim()
         require(clean.length in 4..MAX_PROMPT) { "Prompt mesti 4 hingga 1200 aksara." }
@@ -46,10 +42,5 @@ internal object StudioRules {
         require(model == "klein" || (ratio == "1:1" && seed == null)) {
             "Schnell, OVH dan Horde hanya menyokong 1:1 tanpa seed."
         }
-    }
-    fun lightEnhance(prompt: String): String {
-        val clean = prompt.trim()
-        if (clean.length > 850) return clean
-        return clean + "\n\nClear subject, coherent composition, natural depth, consistent lighting and accurate details. Preserve the original intent."
     }
 }

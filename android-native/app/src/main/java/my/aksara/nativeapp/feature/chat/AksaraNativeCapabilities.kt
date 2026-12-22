@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import java.io.File
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import java.nio.file.Files
 import java.util.Locale
 
@@ -145,7 +146,7 @@ internal object WorkspaceOperations {
 @Composable
 internal fun AksaraExplorer() {
     val context = LocalContext.current
-    val root = remember(context) { File(context.filesDir, "linux-workspace") }
+    val root = remember(context) { File(CortexAgentRuntime.home(context), "aksara-agent-workspace") }
     val scope=rememberCoroutineScope()
     var parts by remember { mutableStateOf(emptyList<String>()) }
     var revision by remember { mutableIntStateOf(0) }
@@ -423,18 +424,6 @@ internal fun AksaraSystemMonitor(state:ChatState) {
                 AksaraText(label,size=10f,color=AksaraColors.muted)
                 AksaraText(value,size=11f,line=15f)
             }
-    }
-    val sessions by my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.collectAsState()
-    AksaraText(uiLabel("Linux PTY · app-owned sessions","Linux PTY · sesi milik aplikasi"),size=12f,weight=650,color=AksaraSemanticColour.primary)
-    if(sessions.isEmpty())AksaraText(uiLabel("No sessions registered; Monitor does not start Linux.","Tiada sesi didaftarkan; Monitor tidak memulakan Linux."),size=10f,color=AksaraColors.muted)
-    var confirmPid by remember{mutableIntStateOf(0)}
-    sessions.forEach{session->
-        AksaraText(session.name+" · PID "+(if(session.pid>0)session.pid.toString() else "belum mula")+
-            " · "+(if(session.ended)"Tamat (exit "+(session.exitCode?.toString()?:"?")+")" else if(session.running)"Aktif" else "Belum aktif"),size=11f,line=15f)
-        if(session.running&&session.pid>0)AksaraButton(if(confirmPid==session.pid)uiLabel("Confirm stop session","Sahkan hentikan sesi") else uiLabel("Stop PTY","Hentikan PTY"),{
-            if(confirmPid!=session.pid)confirmPid=session.pid
-            else {my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.stop(session.pid);confirmPid=0}
-        },Modifier.fillMaxWidth(),height=32.dp,size=10f)
     }
     var exits by remember{mutableStateOf(emptyList<String>())}
     LaunchedEffect(context){

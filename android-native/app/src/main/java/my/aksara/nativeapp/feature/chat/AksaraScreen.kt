@@ -56,7 +56,6 @@ import io.noties.markwon.ext.tables.TablePlugin
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.NativeLaunch
 import my.aksara.nativeapp.feature.today.TodayScreen
-import my.aksara.nativeapp.core.linux.AksaraLinuxScreen
 import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.storage.Message
@@ -90,7 +89,6 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
     "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","connectors","connection","thinking","quote-library","gutenberg"
 )
 
-const val WelcomeText = "Good to see you, curious mind."
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
@@ -516,9 +514,7 @@ const val WelcomeText = "Good to see you, curious mind."
       Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=1f) else Modifier).aksaraModalForeground(islandFocusVisible&&!flatTheme)) {
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
-        if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
-            my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
-        } else AksaraLinuxScreen(onBack={ navigation.chat() },onDialogVisibilityChange={ linuxDialogVisible=it })
+        my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
       } else {
         AksaraScreen(workspaceChatState, onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
@@ -1035,17 +1031,8 @@ const val WelcomeText = "Good to see you, curious mind."
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
-            val slot=value.removePrefix("launch-")
-            if(slot=="ubuntu"){
-                workspaceNavigation?.linux("ubuntu") ?: onOpenLinux()
-            }else if(BuildConfig.CORTEX_PREVIEW){
-                // CortexPreviewScreen consumes requestedSlot and selects its native agent panel.
-                workspaceNavigation?.linux(slot) ?: onOpenLinux()
-            }else{
-                // Legacy Kali screen consumes the explicit AksaraLinuxRuntime request.
-                my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.requestAgent(slot)
-                workspaceNavigation?.linux() ?: onOpenLinux()
-            }
+            // CortexPreviewScreen consumes requestedSlot and selects its native agent panel.
+            workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
             return
         }
         if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();listen.stop();listeningMode=false}
@@ -1575,15 +1562,6 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                 }
             }
         }
-    }
-}
-/** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
-@Composable private fun AksaraBrandAvatar() {
-    val shape=CircleShape
-    Box(Modifier.size(13.dp).clip(shape)) {
-        Image(painter=painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
-            contentDescription=uiLabel("Aksara circular avatar","Avatar bulat Aksara"),modifier=Modifier.fillMaxSize(),
-            contentScale=ContentScale.FillBounds)
     }
 }
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {

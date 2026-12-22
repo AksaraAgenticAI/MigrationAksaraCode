@@ -69,7 +69,7 @@ internal object NativeLearningQuality {
         val topic=body.substringBefore("=>").trim()
         val target=body.substringAfter("=>","").trim()
         val skill=s.learning.skills.firstOrNull{it.topic.equals(topic,true)&&!it.retired&&(it.negative<2||it.positive>=it.negative)}?:return null
-        if(LinuxMigrationContext.obsoleteNote(skill.topic+" "+skill.lesson)||target.length !in 2..80||!safeLesson(skill.topic,skill.lesson)||!safeLesson(target,"uji prosedur")||NativeSemanticRetrieval.blocksMemory("$topic $target "+skill.lesson))return null
+        if(target.length !in 2..80||!safeLesson(skill.topic,skill.lesson)||!safeLesson(target,"uji prosedur")||NativeSemanticRetrieval.blocksMemory("$topic $target "+skill.lesson))return null
         return Transfer(skill.topic,skill.lesson,target)
     }
     fun transferPayload(t:Transfer):org.json.JSONObject=org.json.JSONObject()
