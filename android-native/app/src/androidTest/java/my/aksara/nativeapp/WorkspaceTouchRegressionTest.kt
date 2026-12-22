@@ -43,7 +43,7 @@ class WorkspaceTouchRegressionTest {
         var expanded by mutableStateOf("")
         var chatBusy by mutableStateOf(false)
         val download=hasText("Download") or hasText("Muat turun")
-        val installedControl=hasText("Active") or hasText("Disable") or hasText("Aktif") or hasText("Nyahaktif")
+        val installedControl=hasText("Manage") or hasText("Urus")
         val originalTheme=compose.runOnUiThread { AksaraThemeState.theme }
         try {
             compose.runOnUiThread { AksaraThemeState.set("light") }
@@ -55,11 +55,13 @@ class WorkspaceTouchRegressionTest {
                     }
                 }
             }
-            compose.onNodeWithText("On-Device LLM",useUnmergedTree=true).performTouchInput{click()}
+            compose.onNodeWithText("Askesis",useUnmergedTree=true).performTouchInput{click()}
             compose.waitUntil(timeoutMillis=10_000){
                 compose.onAllNodes(download).fetchSemanticsNodes().size==1
             }
             compose.onNodeWithText("Askesis").assertIsDisplayed()
+            compose.onNodeWithText("E5-Small Retrieval").assertIsDisplayed()
+            compose.onNodeWithText("Hybrid Memory").assertIsDisplayed()
             compose.onAllNodes(hasText("Qwen",substring=true)).assertCountEquals(0)
             compose.onAllNodes(installedControl).assertCountEquals(0)
             assertTrue("Askesis must use the packaged legacy VectorDrawable",
@@ -75,8 +77,10 @@ class WorkspaceTouchRegressionTest {
             compose.runOnUiThread { chatBusy=true }
             compose.onNode(download).assertIsNotEnabled()
             compose.runOnUiThread { chatBusy=false; expanded="" }
-            compose.onNodeWithText("On-Device LLM",useUnmergedTree=true).assertIsDisplayed()
-            compose.onNodeWithText("Askesis").assertDoesNotExist()
+            for(name in listOf("Alibaba","ChatGPT","Aksara","Askesis"))
+                compose.onNodeWithText(name,useUnmergedTree=true).assertIsDisplayed()
+            for(retired in listOf("On-Device LLM","Agentic","E5-Small Retrieval"))
+                compose.onNodeWithText(retired,useUnmergedTree=true).assertDoesNotExist()
         }finally{
             compose.runOnUiThread { AksaraThemeState.set(originalTheme) }
         }

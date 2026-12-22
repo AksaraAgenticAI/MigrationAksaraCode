@@ -435,7 +435,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh/);
  assert.doesNotMatch(thinking,/AdaptiveEntryRow|onNavigate\("connection"\)/);
  assert.doesNotMatch(p,/AdaptiveNeuralOverview\(state,/);
- assert.match(p,/providerDisplayOrder\.forEach/);
+ assert.match(p,/ProviderConnectionStatus\.expected\.forEach/);
  const action=s.slice(s.indexOf('val actions=if(showActions) buildList'),s.indexOf('if(ai&&onRetry!=null)')+30);
  assert.ok(action.includes('MessageContextAction')&&action.includes('onListen')&&action.includes('onCopy'));
  assert.doesNotMatch(action,/MessageContextAction\("Branch"/);
@@ -452,7 +452,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
 });
 
 
-test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH refinements",()=>{
+test("Post-install dashboard, provider directory, notification glass and Linux Git PATH refinements",()=>{
   const today=read(main+"feature/today/TodayScreen.kt");
   assert.ok(!today.includes("Aksara Tutorial"));
   assert.ok(!today.includes("Aksara AI Tutorial"));
@@ -461,24 +461,9 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.ok(!today.includes('detailWindow=="tutorial"'));
 
   const provider=read(main+"feature/chat/ProviderHealthContent.kt");
-  const agenticStart=provider.indexOf('else if(expandedId=="opencode")');
-  const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
-  assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
-  const agentic=provider.slice(agenticStart,agenticEnd);
-  assert.match(agentic,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
-  assert.doesNotMatch(agentic,/humanistic_opencode|humanistic_hermes_agent/);
-  assert.match(agentic,/AksaraText\(name/);
-  assert.match(agentic,/"Installed"/);
-  assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
-  assert.doesNotMatch(agentic,/AksaraColors.gold|AksaraColors.foregroundInk|accent.copy/);
-  assert.equal((agentic.match(/AksaraGlassSurface\(/g)||[]).length,1);
-  assert.match(agentic,/agentNames\.forEach/);
-  assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);
-  assert.match(agentic,/evidence=="Degraded" -> "Installed · Degraded"/);
-  assert.match(agentic,/evidence=="Installed \(last inference passed\)" -> "Verified"/);
-  assert.match(agentic,/val statusColor=aiModelStatusInk\(evidence\)/);
-  assert.match(agentic,/heightIn\(min=47\.dp\)/);
-  assert.doesNotMatch(agentic,/heightIn\(min=52\.dp\)|padding\(horizontal=13\.dp,vertical=9\.dp\)/);
+  // The AI Models directory no longer duplicates Cortex agent status; the agents keep their Cortex owner.
+  assert.doesNotMatch(provider,/opencode|hermes|Agentic/i);
+  assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/HERMES\("Hermes Agent","hermes-agent"/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");

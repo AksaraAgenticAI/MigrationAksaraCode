@@ -25,8 +25,12 @@ internal val humanisticProviderArtwork = mapOf(
     "sealion" to "sealion",
     "crowllm" to "crowllm",
     "apisfreellm" to "apisfreellm",
-    "kilo" to "kilo-gateway",
+    "kilo" to "kilo",
     "ai_horde" to "ai-horde",
+    "ovhcloud" to "ovhcloud",
+    // Neutral symbol, not a logo: no official monochrome vector is bundled for these. See THIRD_PARTY_NOTICES.md.
+    "llmfaucet" to "globe",
+    "blockrun" to "globe",
     "nararouter" to "nararouter",
     "nvidia" to "nvidia",
     "zai" to "zai",

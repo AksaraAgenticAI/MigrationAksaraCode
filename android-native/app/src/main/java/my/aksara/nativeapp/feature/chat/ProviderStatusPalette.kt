@@ -16,10 +16,18 @@ internal object ProviderStatusPalette {
         "private", "terhad", "privasi" -> privateStatus
         "online", "connected" -> online
         "ready" -> ready
-        "rate limited", "cooldown", "timeout" -> waiting
+        "rate limited", "cooldown", "timeout", "approval required" -> waiting
         "offline", "error", "misconfigured", "auth error", "backend unreachable" -> offline
         "degraded", "unavailable", "off", "checking", "verified", "installed" -> AksaraSemanticColour.status(status)
         else -> unknown
+    }
+
+    /** One line for the menu: how many providers can answer now, from current evidence. */
+    fun overview(health: ProviderHealthSnapshot?): String {
+        if (health == null) return "Unverified"
+        val usable = health.providers.count { it.id in ProviderConnectionStatus.expected &&
+            ProviderConnectionStatus.state(it.status, it.http ?: 0, it.reason) in setOf("online", "ready") }
+        return "$usable ready"
     }
 
     fun summary(providers: List<Pair<String, String>>): String {

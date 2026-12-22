@@ -36,7 +36,7 @@ check("one root wallpaper outside destination state", chat.index('ChatWallpaper(
 check("bounded custom bitmap only when selected", "if(!custom)" in appearance and "inSampleSize=sample" in appearance)
 check("no optical render-effect layer in fallback", "val opticalLayer=if(useShader)" in design and ".then(opticalLayer).hazeEffect" in design)
 overview = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveMenuContent.kt")
-check("agent filesystem polling scoped to agent details", 'rememberAgentHealth(expandedId=="opencode")' in provider and 'if(!enabled)return@LaunchedEffect' in provider and provider.index('if(!poll)break') < provider.index('kotlinx.coroutines.delay(5000)') and 'rememberAgentHealth(true,poll=false)' in overview)
+check("AI Models never polls the agent filesystem", all(word not in provider + overview for word in ("rememberAgentHealth", "CortexAgentRuntime", "kotlinx.coroutines.delay(5000)")))
 check("bounded composer layout probe", "AnnotatedString(draft.take(4096))" in composer and "currentDraft.value" in composer)
 check("Listen cleanup and bounded initialization", "withTimeout(15_000L)" in listen and "abandonAudioFocusRequest" in listen and "it.shutdown()" in listen)
 print("AKSARA preservation contracts: all passed.")

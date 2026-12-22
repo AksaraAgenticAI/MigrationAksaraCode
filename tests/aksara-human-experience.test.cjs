@@ -74,12 +74,14 @@ test("one app-owned capture feeds the Android recogniser; endpoints restart reco
  assert.match(ui,/speech.error\?\.takeUnless\{errorOnly\}/);
 });
 
-test("Askesis download percentage is not rendered a second time in the model sheet",()=>{
+test("Askesis download progress has one owner and one label in the model sheet",()=>{
  const menu=read("feature/chat/AdaptiveMenuContent.kt");
- const sheet=menu.slice(menu.indexOf("fun LocalModelCatalogContent"),menu.indexOf("fun AdaptiveQualifier"));
+ const sheet=menu.slice(menu.indexOf("fun AskesisMemoryContent"),menu.indexOf("fun AdaptiveQualifier"));
  assert.match(sheet,/LocalChatRuntime\.download\(app,id,owner::report\)/);
  assert.match(sheet,/owner\.error/);
- assert.doesNotMatch(sheet,/owner\.progress|progress\.first/);
+ assert.equal((sheet.match(/owner\.progress/g)||[]).length,1);
+ assert.match(sheet,/askesisDisplayStatus\(model,if\(working\)owner\.operation else "",progress,owner\.networkWaiting\)/);
+ assert.match(sheet,/owner\.cancel\(\)/);
  const island=read("feature/chat/AksaraWorkspaceNavigation.kt");
  assert.ok(island.includes('Askesis · $percent%'));
  assert.match(island,/cancellations\.stop\(display\.label\)/);

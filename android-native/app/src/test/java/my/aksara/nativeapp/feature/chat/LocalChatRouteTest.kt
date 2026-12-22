@@ -20,13 +20,27 @@ class LocalChatRouteTest {
         assertFalse(valid(sha="f".repeat(63)))
     }
 
-    @Test fun askesisIsEvaluatingAndDreamingDisplayUnchanged(){
+    @Test fun askesisAndDreamingReportIndependentStates(){
         assertEquals("Askesis",ON_DEVICE_MODEL_NAME)
-        assertEquals("Evaluating",ON_DEVICE_MODEL_STATUS)
         assertEquals("askesis-135m",LocalModelUiCatalog.ASKESIS_ID)
         assertEquals("Active",dreamingDisplayStatus(true,false))
         assertEquals("Hybrid",dreamingDisplayStatus(true,true))
         assertEquals("Off",dreamingDisplayStatus(false,true))
+        // Memory activity never makes the generative model look present, or the reverse.
+        val candidate=LocalModelUiCatalog.parse(java.io.File("src/main/assets/local-model-candidates.json").readText()).candidates.single()
+        fun row(installed:Boolean,selected:Boolean=false,available:Boolean=true)=LocalModelUiRow(candidate,installed,selected,available)
+        assertEquals("Checking",askesisDisplayStatus(null))
+        assertEquals("Not Installed",askesisDisplayStatus(row(false)))
+        assertEquals("Installed",askesisDisplayStatus(row(true)))
+        assertEquals("Active",askesisDisplayStatus(row(true,true)))
+        assertEquals("Unavailable",askesisDisplayStatus(row(false,available=false)))
+        assertEquals("Downloading",askesisDisplayStatus(row(false),"Download"))
+        assertEquals("Downloading 42%",askesisDisplayStatus(row(false),"Download",42L to 100L))
+        assertEquals("Waiting for network",askesisDisplayStatus(row(false),"Download",42L to 100L,true))
+        assertEquals("Validating",askesisDisplayStatus(row(true),"Activating"))
+        assertEquals("Unavailable",e5DisplayStatus(false,true))
+        assertEquals("Installed",e5DisplayStatus(true,true))
+        assertEquals("On Demand",e5DisplayStatus(true,false))
     }
 
     @Test fun explicitLocalCommandDoesNotDependOnConnectivityOrSelection(){
@@ -143,12 +157,12 @@ class LocalChatRouteTest {
     }
 
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
-        assertEquals(listOf(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.ALIBABA,AdaptiveMenuRoutes.AGENTIC,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.DREAMING),
+        assertEquals(listOf(AdaptiveMenuRoutes.ALIBABA,AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.DREAMING,AdaptiveMenuRoutes.THINKING),
             AdaptiveMenuRoutes.groups)
-        assertEquals(listOf("ChatGPT Codex","Alibaba Cloud","Agentic Cortex Engine","Aksara Free Fallback","On-Device LLM","Aksara Dreaming Memory"),
-            AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
-        assertEquals(listOf("ChatGPT" to "Codex","Alibaba" to "Cloud","Agentic" to "Cortex Engine","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Aksara" to "Dreaming Memory"),
+        assertEquals(listOf("Alibaba" to "Cloud","ChatGPT" to "Codex","Aksara" to "Free Fallback","Askesis" to "Dreaming Memory","Thinking Mode" to "Routing"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
+        assertEquals(listOf("Alibaba Cloud","ChatGPT Codex","Aksara Free Fallback","Askesis Dreaming Memory","Thinking Mode"),
+            AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
         assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))
         val detail=AdaptiveMenuRoutes.freeDetail("gemini")

@@ -58,7 +58,8 @@ test("every client route uses the shared Brain and leaves the user's words uncha
  assert.match(vm,/brain=productKnowledge\(question,previous\)/,"ChatGPT plan");
  assert.match(vm,/val brainKnowledgeIds=productKnowledge\(question,previous\)\.second/,"Adaptive and BYOK");
  assert.match(vm,/product=localProduct/,"on-device");
- assert.match(read(app+"core/network/PersonalInferenceSession.kt"),/brain\.identity\(prepared\.optJSONArray\("knowledgeIds"\)/);
+ assert.match(read(app+"core/network/NativePromptAssembler.kt"),/brain\.identity\([\s\S]{0,80}prepared\.optJSONArray\("knowledgeIds"\)/);
+ for(const route of ["PersonalInferenceSession.kt","PublicInferenceEngine.kt"])assert.match(read(app+"core/network/"+route),/NativePromptAssembler\.system\(/,route);
  assert.match(read(app+"feature/voice/VoiceContent.kt"),/AksaraBrain\.load\(context\)\.core/);
  assert.match(builder,/val promptQuestion = if\(publicOnly\) publicQuestion else question\n/);
  // Wording must not decide whether product knowledge or capabilities are supplied.

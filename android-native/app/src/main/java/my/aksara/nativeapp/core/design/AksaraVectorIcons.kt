@@ -250,6 +250,8 @@ internal object AksaraVectorIcons {
         // Askesis reuses the original Qwen logo geometry; the shared renderer applies the current ink.
         "askesis" to R.drawable.adaptive_qwen,
         "alibaba-cloud-navigation" to R.drawable.ic_alibaba_cloud_navigation,
+        "kilo" to R.drawable.ic_provider_kilo,
+        "ovhcloud" to R.drawable.ic_provider_ovhcloud,
         "paste" to R.drawable.aksara_cortex_paste,
         "fusion-core" to R.drawable.ic_fusion_core,
         "voice-notes" to R.drawable.ic_voice_notes_signature,

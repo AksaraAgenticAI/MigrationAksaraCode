@@ -17,8 +17,8 @@ test("scoped UI fixes preserve connector registrations and global typography",()
  assert.match(catalog,/offeredGoogleEntries get\(\) = googleEntries.filterNot/);
  for(const id of ["drive","tasks","chat","contacts"])assert.match(catalog,new RegExp("connector-"+id));
  assert.match(read(main+"feature/chat/AksaraConnectorsDialog.kt"),/offeredGoogleEntries.forEach/);
- assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/weight=AksaraTypeRole.STATUS.weight,color=statusColour/);
- assert.match(read(main+"feature/chat/PersonalProviderContent.kt"),/color=aiModelStatusInk\(thinkingModeLabel\(state.mode\)\)/);
+ assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk\(status\)/);
+ assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/"thinking-mode" to thinkingModeLabel\(state.mode\)/);
 });
 
 test("physical verification hotfix preserves data/voice boundaries",()=>{

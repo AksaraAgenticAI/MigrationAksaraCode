@@ -74,6 +74,17 @@ The Android tokenizer bridge is built from the pinned Rust crate graph in `andro
 
 [Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either is included; `GravityWorld.kt` is an original implementation.
 
+## Free Fallback provider marks
+
+Local, monochrome vectors only; nothing is loaded remotely. Names and marks belong to their owners and are used solely to identify the service.
+
+| Provider | Asset | Source and license |
+|---|---|---|
+| Kilo | res/drawable/ic_provider_kilo.xml | Path copied unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), icon "kilocode" |
+| OVHcloud | res/drawable/ic_provider_ovhcloud.xml | Path copied unmodified from simple-icons 16.41.0 (CC0-1.0), icon "ovh"; upstream cites ovh.com/ca/en/newsroom |
+| LLMFaucet, BlockRun | Shared "globe" symbol | No official monochrome vector was available, so a neutral symbol is shown instead of an invented logo |
+| APIsFreeLLM, AI Horde, CrowLLM | Existing Aksara-drawn symbols | Unchanged; these are Aksara illustrations, not official marks |
+
 ## Additional distribution inventory: separate from the 212-component Maven SBOM
 
 The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. The E5-Small model and tokenizer are build-time downloaded, checksum-pinned APK assets and must appear in the APK asset hash inventory. These remain separate release gates:

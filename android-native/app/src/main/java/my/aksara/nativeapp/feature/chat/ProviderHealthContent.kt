@@ -7,32 +7,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
-import my.aksara.nativeapp.core.linux.CortexAgentRuntime
-import my.aksara.nativeapp.BuildConfig
-import my.aksara.nativeapp.R
-import java.io.File
 import my.aksara.nativeapp.core.design.*
 
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
     state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
-    expandedId:String,onExpandedChange:(String)->Unit,showRefresh:Boolean=true,showAgentic:Boolean=true
+    expandedId:String,onExpandedChange:(String)->Unit,showRefresh:Boolean=true
 ){
     val context=LocalContext.current
-    val agentNames=listOf("Hermes Agent","OpenCode")
-    val (opencodeEvidence,hermesEvidence)=rememberAgentHealth(expandedId=="opencode")
-    val agenticReadyCount=listOf(opencodeEvidence,hermesEvidence).count{it in setOf("Installed","Verified","Installed (last inference passed)")}
-    val agenticStatus=when {
-        agenticReadyCount==2 -> "Installed"
-        agenticReadyCount==1 -> "Partially Ready · 1/2"
-        opencodeEvidence=="Checking" || hermesEvidence=="Checking" -> "Not checked"
-        opencodeEvidence=="Interrupted" || hermesEvidence=="Interrupted" -> "Install interrupted"
-        opencodeEvidence=="Setup Required" || hermesEvidence=="Setup Required" -> "Setup required"
-        opencodeEvidence=="Not Installed" && hermesEvidence=="Not Installed" -> "Not installed"
-        else -> "Status unavailable"
-    }
-    val agenticStatusColor=aiModelStatusInk(when{agenticReadyCount==2->"Installed";agenticReadyCount==1->"Partial";else->agenticStatus})
     val snapshot=state.providerHealth
     val vault=remember(context){my.aksara.nativeapp.core.network.PersonalProviderVault(context)}
     var credentialRevisions by remember{mutableStateOf<Map<String,String>?>(null)}
@@ -55,43 +37,9 @@ import my.aksara.nativeapp.core.design.*
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
-            // Visual order is independent of adaptive routing.
-            val providerDisplayOrder=ProviderConnectionStatus.expected
-            providerDisplayOrder.forEach { id ->
+            // One continuous list. Display order is independent of adaptive routing.
+            ProviderConnectionStatus.expected.forEach { id ->
                 ProviderOverviewCard(id,label(id),normalizedStatus(id),state,Modifier.fillMaxWidth(),onClick={onExpandedChange(id)})
-            }
-            if(showAgentic) Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange("opencode")}.padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                AksaraIcon("hermes-agent",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                AksaraText("Agentic Cortex Engine",Modifier.weight(1f),size=13f,weight=550)
-                AksaraText(uiStatusLabel(agenticStatus),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(agenticStatusColor),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-            }
-        }else if(expandedId=="opencode"){
-            agentNames.forEach { name ->
-                val id=if(name=="OpenCode")"opencode" else "hermes"
-                val evidence=if(id=="hermes")hermesEvidence else opencodeEvidence
-                val installed=evidence in setOf("Installed","Verified","Installed (last inference passed)")
-                val status=when {
-                    evidence=="Checking" -> "Checking…"
-                    evidence=="Interrupted" -> "Install interrupted"
-                    evidence=="Setup Required" -> "Setup required"
-                    evidence=="Degraded" -> "Installed · Degraded"
-                    evidence=="Installed (last inference passed)" -> "Verified"
-                    evidence=="Unknown" -> "Status unavailable"
-                    else -> evidence.takeIf { it=="Verified" || it=="Installed" } ?: "Not installed"
-                }
-                val statusColor=aiModelStatusInk(evidence)
-                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp){
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min=47.dp).padding(horizontal=13.dp),
-                        verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(11.dp)
-                    ){
-                        AksaraIcon(if(id=="opencode")"opencode" else "hermes-agent",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                        AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)
-                        AksaraText(uiStatusLabel(status),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=statusColor,textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                    }
-                }
             }
         }else{
             val detail=currentDetail(expandedId)
@@ -99,13 +47,15 @@ import my.aksara.nativeapp.core.design.*
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 ProviderBrandIcon(expandedId,Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary,navigationInk=true)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
-                AksaraText(providerHealthLabel(expandedId,normalized),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(normalized)))
+                AksaraText(providerHealthLabel(normalized),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(normalized)))
             }
             if(expandedId in my.aksara.nativeapp.core.network.AdaptiveCredentialProviders.ids) {
                 key(expandedId){AdaptiveFallbackCredentialContent(expandedId,state.busy||state.providerRefreshing){
                     credentialRevisions=null;credentialChange++;onRefresh()
                 }}
             }
+            if(expandedId in my.aksara.nativeapp.core.network.PublicProviderCatalog.ids&&
+                expandedId !in my.aksara.nativeapp.core.network.PublicProviderCatalog.previouslyApproved)PublicProviderApproval(!state.busy)
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     val summary=healthSummary(detail,normalized)
@@ -168,18 +118,25 @@ private fun ProviderOverviewCard(
     Row(modifier.heightIn(min=44.dp).aksaraBouncyClick(onClick=onClick).padding(horizontal=4.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         AdaptiveProviderGlyph(id,normalized,state.providerRefreshing,state.lastProvider,state.busy,Modifier.size(ProviderListIconSize))
-        AksaraText(label,Modifier.weight(1f),size=13f,line=16f,weight=550)
-        AksaraText(providerHealthLabel(id,normalized),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(normalized)))
+        Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            AksaraText(label,size=13f,line=16f,weight=550,maxLines=1)
+            AksaraText(providerAccessLabel(id),size=10f,line=13f,color=AksaraColors.muted,maxLines=1,softWrap=false)
+        }
+        AksaraText(providerHealthLabel(normalized),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(normalized)))
     }
 }
 
 internal fun capabilityLabel(id:String):String=when(id){
     "textToSpeech"->"Text-to-Speech";"imageToImage"->"Image-to-Image";"inpainting"->"Inpainting";"speechToText"->"Speech-to-Text";"imageGeneration"->"Image Generation";"chat"->"Chat";"reasoning"->"Reasoning";"urlContext"->"URL Context";"googleSearch"->"Google Search";"codeExecution"->"Code Execution";"structuredOutput"->"Structured Output";"multimodal"->"Vision / Media";"embeddings"->"Embeddings";"functionCalling"->"Function Calling";"browserSearch"->"Browser Search";"rerank"->"Reranking";"webFetch"->"Web Fetch";"paidSearch"->"Paid Search";"nativeRead"->"Native Web Read";"nativeCrawl"->"Native Crawl";"calculator"->"Calculator";"workersRest"->"Workers REST";else->id
 }
-@Composable private fun providerHealthLabel(id:String,value:String):String {
-    val status=uiStatusLabel(healthLabel(value))
-    return if(id=="ai_horde") status+uiLabel(" for Generate Image"," untuk Jana Imej") else status
-}
+@Composable private fun providerHealthLabel(value:String):String=uiStatusLabel(healthLabel(value))
+/** How Aksara reaches the provider: with a key, by network address, or as an anonymous public caller. */
+internal fun providerAccessLabel(id:String):String=
+    when(my.aksara.nativeapp.core.network.PublicProviderCatalog.providers.firstOrNull{it.id==id}?.access){
+        null->"API Key"
+        my.aksara.nativeapp.core.network.PublicProviderCatalog.Access.IP_BASED->"IP Based"
+        my.aksara.nativeapp.core.network.PublicProviderCatalog.Access.ANONYMOUS->"Anonymous"
+    }
 private fun healthLabel(value:String):String=when(value.lowercase()){
     "online","connected"->"Online"
     "ready"->"Ready"
@@ -189,6 +146,7 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
     "auth error"->"Auth Error"
     "cooldown"->"Cooldown"
     "timeout"->"Timeout"
+    "approval required"->"Approval Required"
     "degraded"->"Degraded"
     else->"Unverified"
 }
@@ -202,6 +160,13 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
     "probe_empty_output"->uiLabel("Provider returned no response text","Provider tidak memulangkan teks jawapan")
     "probe_transport_error"->uiLabel("Provider endpoint connection failed","Sambungan ke endpoint provider gagal")
     "metadata_inconclusive"->uiLabel("Metadata unverified","Metadata belum disahkan")
+    "session_inference"->uiLabel("Answered from this device","Menjawab daripada peranti ini")
+    "unreachable"->uiLabel("Could not be reached","Tidak dapat dihubungi")
+    "interrupted"->uiLabel("Last answer was interrupted","Jawapan terakhir terputus")
+    "empty_answer"->uiLabel("Returned no answer text","Tidak memulangkan teks jawapan")
+    "provider_error"->uiLabel("Reported an internal error","Melaporkan ralat dalaman")
+    "timeout"->uiLabel("Did not answer in time","Tidak menjawab dalam masa")
+    PublicProviderStatus.APPROVAL_REQUIRED->""
     "probe_rate_limit","rate_limit"->uiLabel("Provider rate limit","Had permintaan provider")
     "recent_inference_failure"->uiLabel("Last actual inference failed","Inferens sebenar terakhir gagal")
     "probe_auth_rejected"->uiLabel("API key rejected (401)","API key ditolak (401)")
@@ -213,55 +178,11 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
     val evidence=listOfNotNull(detail?.http?.let{"HTTP $it"},detail?.latencyMs?.takeIf{detail?.http!=null}?.let{"$it ms"}).joinToString(" · ")
     if(evidence.isNotBlank())return evidence
     return when(status.lowercase()){
+        PublicProviderStatus.APPROVAL_REQUIRED->uiLabel("Not contacted until you approve","Tidak dihubungi sehingga anda luluskan")
         "ready"->uiLabel("Configured · inference not tested","Dikonfigurasi · belum diuji")
         "timeout"->uiLabel("Probe timed out","Probe tamat masa")
         "cooldown"->uiLabel("Cooldown · check deferred","Cooldown · semakan ditangguh")
         "unverified"->uiLabel("Probe unverified","Probe belum disahkan")
         else->uiLabel("HTTP unverified","HTTP belum disahkan")
     }
-}
-
-/** Same agent evidence source for overview and detail, with no extra inference. */
-@Composable internal fun rememberAgentHealth(enabled:Boolean,poll:Boolean=true):Pair<String,String>{
-    val context=LocalContext.current
-    var opencodeEvidence by remember(context){mutableStateOf("Checking")}
-    var hermesEvidence by remember(context){mutableStateOf("Checking")}
-    LaunchedEffect(context,enabled,poll){
-        if(!enabled)return@LaunchedEffect
-        while(true){
-            val health=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                if(BuildConfig.CORTEX_PREVIEW){
-                    mapOf(
-                        "opencode" to runCatching{CortexAgentRuntime.health(context,"opencode")}.getOrDefault("Unknown"),
-                        "hermes" to runCatching{CortexAgentRuntime.health(context,"hermes")}.getOrDefault("Unknown")
-                    )
-                }else{
-                    runCatching{
-                        val root=AksaraLinuxRuntime.rootfs(context)
-                        if(!AksaraLinuxRuntime.installed(context)) mapOf("opencode" to "Not Installed","hermes" to "Not Installed")
-                        else{
-                            val stateDir=File(root,"root/.local/state/aksara-agents")
-                            val opencode=File(root,"usr/local/bin/opencode").isFile||File(root,"root/.local/bin/opencode").isFile
-                            val hermes= listOf("root/.local/bin/hermes","usr/local/bin/hermes").any{relative->val launcher=File(root,relative);launcher.isFile||java.nio.file.Files.isSymbolicLink(launcher.toPath())}
-                            val codeState=when{File(stateDir,"install-pending-opencode").isFile->"Interrupted";opencode->"Installed";else->"Not Installed"}
-                            val hermesState=when{
-                                File(stateDir,"install-pending-hermes").isFile->"Interrupted"
-                                !hermes->"Not Installed"
-                                File(stateDir,"setup-pending-hermes").isFile||!File(root,"root/.hermes/config.yaml").isFile->"Setup Required"
-                                File(stateDir,"ready-hermes").isFile->"Verified"
-                                else->"Installed"
-                            }
-                            mapOf("opencode" to codeState,"hermes" to hermesState)
-                        }
-                    }.getOrDefault(mapOf("opencode" to "Unknown","hermes" to "Unknown"))
-                }
-            }
-            opencodeEvidence=health["opencode"]?: "Unknown"
-            hermesEvidence=health["hermes"]?: "Unknown"
-            if(!poll)break
-            kotlinx.coroutines.delay(5000)
-        }
-    }
-
-    return opencodeEvidence to hermesEvidence
 }

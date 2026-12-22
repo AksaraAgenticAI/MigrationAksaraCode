@@ -209,9 +209,9 @@ test('workstation preflight is separate from core update and fails on broken exe
 });
 
 
-test('Adaptive Agentic AI reads health from the active Cortex runtime instead of the legacy Kali rootfs',()=>{
+test('AI Models leaves agent health to Cortex and never the legacy Kali rootfs',()=>{
  const provider=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt','utf8');
- assert.match(provider,/if\(BuildConfig\.CORTEX_PREVIEW\)[\s\S]*CortexAgentRuntime\.health\(context,"opencode"\)[\s\S]*CortexAgentRuntime\.health\(context,"hermes"\)/);
+ assert.doesNotMatch(provider,/CortexAgentRuntime|BuildConfig\.CORTEX_PREVIEW/);
  assert.doesNotMatch(provider,/CORTEX · AGENT RUNTIME|KALI · AGENT RUNTIME/);
  assert.doesNotMatch(provider,/hermesPhase|CortexAgentRuntime\.home\(context\)/);
  assert.doesNotMatch(provider,/onOpenLinux|AksaraButton\(if\(active\)/);
