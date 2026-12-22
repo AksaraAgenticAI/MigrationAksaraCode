@@ -453,6 +453,17 @@ jobs:
           TEXT
           (cd qa && sha256sum -- * > SHA256SUMS.txt)
           cat qa/INSTALL.txt >> "$GITHUB_STEP_SUMMARY"
+          # The same facts in the log, so a build can be checked without downloading it.
+          cat qa/SHA256SUMS.txt qa/WORKSTATION-DOWNLOAD.txt qa/APK-SIGNATURE.txt
+          head -n 1 qa/APK-METADATA.txt
+          python3 - qa/Aksara-QA-arm64.apk <<'PY'
+          import os, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              print("APK bytes:", os.path.getsize(sys.argv[1]))
+              for entry in apk.infolist():
+                  if entry.filename.startswith("lib/") or entry.file_size >= 3_000_000:
+                      print(entry.file_size, entry.filename)
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Aksara-QA-ARM64

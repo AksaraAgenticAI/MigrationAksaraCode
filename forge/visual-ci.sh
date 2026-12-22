@@ -103,6 +103,7 @@ for suite in "${suites[@]}"; do
   else
     echo "::error::Android instrumentation failed: $suite"
     grep -E '^(Error in |There (was|were) |Tests run:|INSTRUMENTATION_STATUS: stack=)' "$out/$suite.txt" | head -15 || true
+    timeout 15 adb -s emulator-5554 logcat -d -t 2000 -s TestRunner AksaraChatTiming AndroidRuntime | tail -40 || true
     suite_failed=1
   fi
 done

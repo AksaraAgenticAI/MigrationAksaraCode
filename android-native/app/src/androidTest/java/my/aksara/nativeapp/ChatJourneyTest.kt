@@ -57,6 +57,7 @@ class ChatJourneyTest {
     private val marker="ujian"+java.lang.Long.toString(System.currentTimeMillis(),36)
     private lateinit var server:ScriptedInferenceServer
     private lateinit var health:PublicProviderHealth
+    private var clock:()->Long={System.currentTimeMillis()}
     private lateinit var vm:ChatViewModel
     private lateinit var screen:ActivityScenario<VisualTestActivity>
     private val first="kilo";private val second="blockrun"
@@ -75,7 +76,7 @@ class ChatJourneyTest {
     /** Opens the app with [direct] providers proven and leading, or with the gateway alone. */
     private fun open(direct:Boolean=true){
         val client=server.client{host->PublicProviderCatalog.providers.firstOrNull{it.base.toHttpUrl().host==host||it.alternateBase?.toHttpUrl()?.host==host}?.id?:ScriptedInferenceServer.GATEWAY}
-        health=PublicProviderHealth()
+        health=PublicProviderHealth({clock()})
         val ids=if(direct)listOf(first,second) else emptyList()
         val wire=PublicInferenceWire(client)
         val directory=PublicModelDirectory({p->listOf(PublicProviderCatalog.Model("scripted/"+p.id,contextTokens=128_000))},CoroutineScope(Dispatchers.IO))
@@ -83,7 +84,8 @@ class ChatJourneyTest {
         runBlocking{ids.forEach{directory.refresh(PublicProviderCatalog.provider(it))}}
         // Already marked, so the app does not send its own question sheet while a test is running.
         ids.forEach{health.checked(it,"scripted/$it",PublicModelCheck.Result(1.0,true,emptyList()))}
-        repeat(12){health.success(first,"scripted/$first",100);health.success(second,"scripted/$second",900);health.success(PublicProviderHealth.GATEWAY,"m",60_000)}
+        // Background answers are measured too, in seconds on a slow device. The gaps are wide enough that they never change the order.
+        repeat(12){health.success(first,"scripted/$first",100);health.success(second,"scripted/$second",60_000);health.success(PublicProviderHealth.GATEWAY,"m",1_200_000)}
         instrumentation.runOnMainSync{vm=ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}
         state("saved sessions are read"){it.loaded}
         instrumentation.runOnMainSync{assertTrue(vm.clearScreen())}
@@ -124,8 +126,23 @@ class ChatJourneyTest {
     private fun ask(text:String){
         see(composer).click()
         see(By.clazz("android.widget.EditText")).text="$text $marker"
-        see(By.desc("Hantar soalan")).click()
+        val send=By.desc("Hantar soalan")
+        see(send)
+        // The button appears while the keyboard still moves the composer. As a person would, tap it once it stands still,
+        // and tap again if that missed. A question that went out twice would fail the counts below.
+        val deadline=SystemClock.uptimeMillis()+60_000
+        while(vm.state.value.messages.none{it.role=="user"&&it.text=="$text $marker"}){
+            assertTrue("Not sent: "+situation(),SystemClock.uptimeMillis()<deadline)
+            runCatching{
+                val button=device.findObject(send)?:return@runCatching
+                val place=button.visibleBounds
+                SystemClock.sleep(300)
+                if(device.findObject(send)?.visibleBounds==place)button.click()
+            }
+            SystemClock.sleep(1_000)
+        }
     }
+    private fun situation()=vm.state.value.let{"busy=${it.busy}, error=${it.error}, asked=${server.asked}, "+it.messages.map{m->m.role+": "+m.text}}
     private fun answered(text:String)=state("the answer \"$text\""){!it.busy&&it.messages.lastOrNull()?.let{m->m.role=="assistant"&&!m.incomplete&&m.text==text}==true}.messages
     private fun List<Message>.questions()=filter{it.role=="user"}
     /** The Dynamic Island offers Retry for whatever ended the last answer, with or without visible text. */
@@ -192,7 +209,10 @@ class ChatJourneyTest {
     @Test fun aConnectionLostAfterSendingIsNotRepeatedUntilTheOwnerRetries(){
         open()
         ask("Kenapa daun hijau")
-        server.next().drop()
+        val lost=server.next()
+        // The provider now rests for seconds. A slow device may need longer than that to reach Retry.
+        val moment=System.currentTimeMillis();clock={moment}
+        lost.drop()
         val failed=state("the turn ends"){!it.busy}
         assertEquals("It may still be running at the provider",listOf(first),server.asked.toList())
         assertTrue(failed.messages.last().incomplete);assertEquals(1,failed.messages.questions().size)
