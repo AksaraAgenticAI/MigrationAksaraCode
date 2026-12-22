@@ -69,8 +69,8 @@ internal object AdaptivePoolConsent {
 
     fun summaryEn(names:String)="Adaptive can also use $names. This device contacts them directly, so they see its network address."
     fun summaryMs(names:String)="Adaptive juga boleh menggunakan $names. Peranti ini menghubungi mereka terus, jadi mereka nampak alamat rangkaiannya."
-    const val SHARED_EN="They may receive your question and the context you share with Adaptive. Horde and Faucet LLM pass requests to other operators, so they get standalone questions only. Kilo may keep prompts."
-    const val SHARED_MS="Mereka mungkin menerima soalan anda dan konteks yang dikongsi dengan Adaptive. Horde dan Faucet LLM menghantar permintaan kepada operator lain, jadi mereka menerima soalan tunggal sahaja. Kilo mungkin menyimpan prompt."
+    const val SHARED_EN="They may receive your question and the context you share with Adaptive. Horde and Faucet LLM pass requests to volunteers or other operators, so they get standalone questions only. Kilo may keep prompts."
+    const val SHARED_MS="Mereka mungkin menerima soalan anda dan konteks yang dikongsi dengan Adaptive. Horde dan Faucet LLM menghantar permintaan kepada sukarelawan atau operator lain, jadi mereka menerima soalan tunggal sahaja. Kilo mungkin menyimpan prompt."
     const val KEPT_EN="Recognised passwords, keys and identity numbers are not sent. Attachments and Connectors keep their own approvals. Paid models are never used."
     const val KEPT_MS="Kata laluan, kunci dan nombor pengenalan yang dikenal pasti tidak dihantar. Lampiran dan Connector kekal dengan kelulusan sendiri. Model berbayar tidak digunakan."
 }

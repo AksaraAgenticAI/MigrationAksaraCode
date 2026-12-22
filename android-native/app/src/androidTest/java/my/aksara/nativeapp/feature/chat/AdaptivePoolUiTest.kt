@@ -75,7 +75,7 @@ class AdaptivePoolUiTest {
         compose.onNodeWithText("Adaptive uses 8 of 13 providers.").assertIsDisplayed()
         compose.onNodeWithText("Review Provider Access").performClick(); compose.waitForIdle()
         compose.onNodeWithText("Allow All 13").assertIsDisplayed()
-        androidx.test.espresso.Espresso.pressBack(); compose.waitForIdle()
+        androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).pressBack(); compose.waitForIdle()
         compose.onAllNodesWithText("Allow All 13").assertCountEquals(0)
         assertEquals(AdaptivePoolConsent.Decision.UNDECIDED, AdaptivePoolConsent.decision(context))
         assertEquals(PublicProviderCatalog.previouslyApproved, approved())
