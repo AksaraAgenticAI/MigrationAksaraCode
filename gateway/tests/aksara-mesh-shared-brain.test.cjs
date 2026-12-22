@@ -12,10 +12,10 @@ test("Horde Studio submits an explicit job and returns a signed receipt without 
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
- assert.equal(B.REVISION,18);
+ assert.equal(B.REVISION,19);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
- for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(ALL.includes(value),value);
+ for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","APIsFreeLLM","Kilo","SEA-LION","CrowLLM"])assert.ok(ALL.includes(value),value);
  assert.match(ALL,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
  // Chat Skill Plugins/registry were retired; Skills and generic MCP live in Cortex.
  for(const gone of ["Aksara Intelligence V9","100 core playbook","Skill (dahulu Skill Plugins)"])assert.ok(!ALL.includes(gone),gone);
@@ -44,7 +44,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
 
 test("current merged knowledge distinguishes connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(ALL.includes(value),value);assert.match(ALL,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
 
-test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(ALL,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(ALL,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","Dreaming E5","Agentic (Cortex Engine)","Context Sharing"])assert.ok(ALL.includes(fact),fact);});
+test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(ALL,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(ALL,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","Dreaming E5","Askesis (Dreaming Memory)","Context Sharing"])assert.ok(ALL.includes(fact),fact);});
 
 test("the same product identity leads system context without matching the user's wording",()=>{
  const fs=require("node:fs"),path=require("node:path");

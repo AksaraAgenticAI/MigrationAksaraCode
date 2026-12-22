@@ -239,6 +239,7 @@
    },
    "ranked": [
     "cortex-agents",
+    "ai-models",
     "linux-agent",
     "aksara-overview"
    ]
@@ -265,8 +266,8 @@
     ]
    },
    "ranked": [
-    "feature-status",
-    "local-runtimes"
+    "local-runtimes",
+    "feature-status"
    ]
   },
   {

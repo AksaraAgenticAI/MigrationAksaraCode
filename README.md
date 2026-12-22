@@ -44,7 +44,9 @@ Generate Video needs a compatible video provider; without one it cannot produce 
 
 **Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key or connect ChatGPT Codex. Available tools depend on the selected model and account.
 
-**Aksara Free Fallback** supports Gemini, Groq, Cloudflare Workers AI, OpenRouter, SEA-LION, CrowLLM, APIsFreeLLM and NaraRouter. The available models vary by provider.
+**Aksara Free Fallback** has 13 providers. NaraRouter, OpenRouter, Groq, Gemini, SEA-LION, Cloudflare Workers AI and CrowLLM are served by the Aksara Native Gateway. APIsFreeLLM, LLMFaucet, Kilo, AI Horde, OVHcloud and BlockRun are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
+
+The five newer public providers stay off until you turn on **Public Providers** in AI Provider Privacy. LLMFaucet forwards requests to other services and AI Horde runs on volunteer computers, so both receive only the current question, never history, memory or documents.
 
 **On-device inference** runs locally with an installed model. Askesis is available for evaluation. Start a message with `/local` to keep that request on the device, even if the local model is unavailable.
 
