@@ -12,6 +12,7 @@ import java.nio.file.LinkOption
  * Anything typed while a program runs in the terminal (editor, REPL, prompt) always goes to that program.
  * Several lines are read the same way, by their shell structure ([CortexShellText]): a script whose every command
  * can start runs in the shell, text whose first command cannot start is a task, and a mix of both is asked about.
+ * A command that can start but whose arguments read as a sentence is asked about too, on one line or several.
  * No wording, language or keyword list is involved.
  */
 internal object CortexComposerRoute {
@@ -96,11 +97,17 @@ internal object CortexComposerRoute {
         if('\n' in trimmed)return routeLines(trimmed,state,onPath)
         val word=firstWord(trimmed)
         if(word.isEmpty()||word in shellWords||word in state.names||'/' in word||'$' in word||'`' in word||
-            word.startsWith("~")||word.startsWith("-")||assignment.matches(word))return Target.SHELL
+            word.startsWith("~")||word.startsWith("-")||assignment.matches(word))
+            return if(word in shellWords&&sentence(CortexShellText.read(trimmed),state))Target.ASK else Target.SHELL
         // A program name followed by text Bash cannot read as one complete line (an unterminated quote such as the
         // apostrophe in prose) would leave the shell waiting for continuation input: it is not a shell command.
-        return if(onPath(word)&&complete(trimmed))Target.SHELL else Target.TASK
+        return if(onPath(word)&&complete(trimmed)){if(sentence(CortexShellText.read(trimmed),state))Target.ASK else Target.SHELL}
+            else Target.TASK
     }
+    /** `echo` and `printf` take running text by design, and what the user defined takes what the user gives it. */
+    private fun sentence(shell:CortexShellText,state:ShellState):Boolean =
+        shell.started.any{it.sentence&&it.name !in printing&&it.name !in state.names&&it.name !in shell.functions}
+    private val printing=setOf("echo","printf")
 
     private fun routeLines(text:String,state:ShellState,onPath:(String)->Boolean):Target {
         val shell=CortexShellText.read(text)
@@ -115,7 +122,7 @@ internal object CortexComposerRoute {
         val first=shell.commands.firstOrNull()?:return if(shell.complete)Target.SHELL else Target.ASK
         return when{
             !starts(first)->Target.TASK
-            shell.complete&&shell.commands.all(::starts)->Target.SHELL
+            shell.complete&&shell.commands.all(::starts)&&!sentence(shell,state)->Target.SHELL
             else->Target.ASK
         }
     }

@@ -183,24 +183,24 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
 });
 
-test("The Quiet Between Tides is the default and retired wallpapers stay removed",()=>{
+test("The Art of Returning is the default and retired wallpapers stay removed",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="the_quiet_between_tides"/);
- assert.match(appearance,/prefs\.getString\("wallpaper","the_quiet_between_tides"\)/);
- assert.match(appearance,/\?:"the_quiet_between_tides"/);
+ assert.match(appearance,/wallpaper:String="the_art_of_returning"/);
+ assert.match(appearance,/prefs\.getString\("wallpaper","the_art_of_returning"\)/);
+ assert.match(appearance,/\?:"the_art_of_returning"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
- assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"the_quiet_between_tides" to "The Quiet Between Tides"/);
+ assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"the_art_of_returning" to "The Art of Returning"/);
  assert.match(customize,/"veil_of_clouds" to "Veil of Clouds"/);
  assert.doesNotMatch(appearance,/the_opened_heavens|whisper_over_a_cup/);
  assert.doesNotMatch(customize,/The Opened Heavens|the_opened_heavens|Whisper over a Cup|whisper_over_a_cup/);
  const wallpaper=read("feature/chat/ChatWallpaper.kt");
- assert.match(wallpaper,/else -> R.drawable.the_quiet_between_tides/);
+ assert.match(wallpaper,/else -> R.drawable.the_art_of_returning/);
  assert.doesNotMatch(wallpaper,/the_opened_heavens|where_the_ocean_breathes/);
  assert.doesNotMatch(appearance,/where_the_ocean_breathes/);
  assert.doesNotMatch(customize,/where_the_ocean_breathes|Where the Ocean Breathes/);
  assert.match(appearance,/prefs.getString\("wallpaper",null\)!=state.wallpaper/);
- assert.ok(fs.existsSync(path.join(__dirname,"../android-native/app/src/main/res/drawable-nodpi/the_quiet_between_tides.jpg")));
+ assert.ok(fs.existsSync(path.join(__dirname,"../android-native/app/src/main/res/drawable-nodpi/the_art_of_returning.jpg")));
  assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/app/src/main/res/drawable-nodpi/where_the_ocean_breathes.jpg")));
  assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow|Where Shadow Meets Light|where_shadow_meets_light/);
  assert.doesNotMatch(appearance,/"twilight_butterfly_meadow"/);

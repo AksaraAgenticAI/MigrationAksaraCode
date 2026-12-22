@@ -83,8 +83,8 @@ test("knowledge matches the implemented product",()=>{
  const entries=[...catalog.matchAll(/Entry\("(connector-[a-z]+)","([^"]+)"/g)];
  assert.equal(entries.length,13);
  for(const [,id,name] of entries)assert.ok((hidden.has(id)?withheld:offered).includes(name),name);
- assert.match(section("customization").text,/lalai ialah The Quiet Between Tides/);
- assert.match(read(app+"core/design/AksaraAppearance.kt"),/val wallpaper:String="the_quiet_between_tides"/);
+ assert.match(section("customization").text,/lalai ialah The Art of Returning/);
+ assert.match(read(app+"core/design/AksaraAppearance.kt"),/val wallpaper:String="the_art_of_returning"/);
 });
 
 test("retired features are described as retired and planned ones as not active",()=>{

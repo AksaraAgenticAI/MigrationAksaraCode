@@ -39,7 +39,7 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="the_quiet_between_tides",
+    val wallpaper:String="the_art_of_returning",
     val revision:Long=0L,
     val customIconInk:Boolean=true,
     /** Interaction sounds and in-app haptics; both default ON and are independent. */
@@ -98,25 +98,28 @@ internal fun migratedAppearanceHex(raw:String?):String {
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 internal val builtInWallpaperIds=setOf(
-    "the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "the_art_of_returning","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
     "the_apothecarys_rose","the_creation_of_cat"
 )
 /** Live wallpapers rendered in real time over their packaged artwork. Owner decision (post-build #754): only this one. */
-internal val liveWallpaperIds=listOf("live:the_quiet_between_tides")
+internal val liveWallpaperIds=listOf("live:the_art_of_returning")
 /**
- * Live wallpapers retired after build #754, mapped to the static artwork the user keeps seeing (the static versions
- * remain offered); the generated scenes had no artwork of their own and return to the default.
+ * Retired wallpapers. The Quiet Between Tides became The Art of Returning, static or live as it was selected. Live
+ * wallpapers retired after build #754 map to the static artwork the user keeps seeing (the static versions remain
+ * offered); the generated scenes had no artwork of their own and return to the default.
  */
-private val retiredLiveWallpapers=mapOf(
+private val retiredWallpapers=mapOf(
+    "the_quiet_between_tides" to "the_art_of_returning",
+    "live:the_quiet_between_tides" to "live:the_art_of_returning",
     "live:veil_of_clouds" to "veil_of_clouds",
     "live:behind_the_rose_wall" to "behind_the_rose_wall",
     "live:midnight_rain" to "moonlight_farewell",
-    "live:deep_into_space" to "the_quiet_between_tides",
-    "live:after_the_sunset" to "the_quiet_between_tides",
-    "live:the_last_train_home" to "the_quiet_between_tides"
+    "live:deep_into_space" to "the_art_of_returning",
+    "live:after_the_sunset" to "the_art_of_returning",
+    "live:the_last_train_home" to "the_art_of_returning"
 )
-/** A saved wallpaper id after retirement: a removed live wallpaper becomes its static artwork, anything else is kept. */
-internal fun migratedWallpaperId(id:String?):String? = id?.let{retiredLiveWallpapers[it]?:it}
+/** A saved wallpaper id after retirement: a removed wallpaper becomes its replacement, anything else is kept. */
+internal fun migratedWallpaperId(id:String?):String? = id?.let{retiredWallpapers[it]?:it}
 /** The packaged static artwork behind a live wallpaper; static ids map to themselves. */
 internal fun liveWallpaperBase(id:String):String = id.removePrefix("live:")
 /** Real-time shader wallpapers need RuntimeShader (Android 13+); they are not offered below that. */
@@ -139,10 +142,10 @@ internal class AksaraAppearanceController(context:Context) {
             "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
             "the_apothecarys_rose"->my.aksara.nativeapp.R.drawable.the_apothecarys_rose
             "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
-            "the_quiet_between_tides"->my.aksara.nativeapp.R.drawable.the_quiet_between_tides
+            "the_art_of_returning"->my.aksara.nativeapp.R.drawable.the_art_of_returning
             "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
             "behind_the_rose_wall"->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
-            else->my.aksara.nativeapp.R.drawable.the_quiet_between_tides
+            else->my.aksara.nativeapp.R.drawable.the_art_of_returning
         }
         fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
             else if(id=="video")BitmapFactory.decodeFile(videoPoster.absolutePath,options)
@@ -176,7 +179,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=migratedWallpaperId(prefs.getString("wallpaper","the_quiet_between_tides"))?.takeIf{wallpaperSupported(it,photo,video)}?:"the_quiet_between_tides",
+        wallpaper=migratedWallpaperId(prefs.getString("wallpaper","the_art_of_returning"))?.takeIf{wallpaperSupported(it,photo,video)}?:"the_art_of_returning",
         customIconInk=iconPreference.second,
         soundEffects=prefs.getBoolean("sound_effects",true),
         hapticFeedback=prefs.getBoolean("haptic_feedback",true),
@@ -185,7 +188,7 @@ internal class AksaraAppearanceController(context:Context) {
     init {
         if(!whiteDefaultMigrated) prefs.edit().putBoolean("icon_default_white_v1",true)
             .putString("icon",state.iconHex).putBoolean("custom_icon_ink",state.customIconInk).apply()
-        // Persist the resolved wallpaper when a retired live wallpaper (its static artwork) or a missing one (the default) is restored.
+        // Persist the resolved wallpaper when a retired wallpaper (its replacement) or a missing one (the default) is restored.
         // Existing supported selections and valid imported photos remain untouched.
         if(prefs.getString("wallpaper",null)!=state.wallpaper)
             prefs.edit().putString("wallpaper",state.wallpaper).apply()

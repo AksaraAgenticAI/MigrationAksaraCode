@@ -35,3 +35,14 @@
 
 - `STUDIO_HASH_SALT` (required for Studio image/enhance quota; at least 16 characters, random, not a provider credential). Studio quota no longer falls back to `CLOUDFLARE_API_TOKEN`; without the salt the quota reservation fails closed with HTTP 503. **Deployment:** set it in the Netlify site environment before deploying this version. Changing or first setting it starts a fresh daily allowance for every installation once (counters are keyed by the salted hash).
 - `ALLOWED_ORIGIN` is now also the default for the OpenRouter attribution `HTTP-Referer` and the BilikAntara research `User-Agent`; there is no personal domain in code. `OPENROUTER_REFERER` still overrides the referer.
+
+## Release order for a new Brain revision
+
+The release job on `main` compares the live gateway's `identityRevision` with `REVISION` in this repository and stops when they differ.
+
+1. Merge. Netlify builds the production gateway from `main` (base directory `gateway`) when that directory changed.
+2. Wait until the production deploy of the merge commit is Published. A deploy preview or branch deploy does not count.
+3. Run `AKSARA_REQUIRE_NATIVE_REVISION=5 node scripts/verify-native-gateway.cjs --contract-only` on the merged commit; it checks the revision without calling a provider. Without `--contract-only` it also sends two synthetic requests that use provider quota.
+4. Let the release job run. If it stopped at "Verify deployed gateway contract before publication", re-run that job after step 3 passes; never edit the check.
+
+An older APK keeps working against a newer gateway: section ids the gateway no longer has are ignored and it ranks the sections itself. To roll back, republish the previous production deploy in Netlify; a release then stays blocked until the revisions match again.

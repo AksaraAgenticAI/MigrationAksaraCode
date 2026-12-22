@@ -55,6 +55,25 @@ class CortexComposerRouteTest {
             "git status\necho \"unterminated"))
             assertEquals(text,CortexComposerRoute.Target.ASK,route(text))
     }
+    @Test fun proseWhoseEveryLineStartsWithACommandIsAskedAboutAndNeverRuns() {
+        for(text in listOf(
+            "make a simple todo app in python",
+            "read the spec and list the gaps",
+            "test the login flow with bad input",
+            "make the button blue.",
+            "make a dashboard for monthly sales\ntest it",
+            "git add support for tags to the parser\nmake sure nothing breaks"))
+            assertEquals(text,CortexComposerRoute.Target.ASK,route(text))
+    }
+    @Test fun ordinaryCommandsWithPlainArgumentsStillRunAtOnce() {
+        for(text in listOf(
+            "git pull origin main","git checkout main","make clean all","ls -l alpha beta gamma delta",
+            "echo hello to the whole world","myfn deploy the new build now","git add a.kt b.kt c.kt d.kt",
+            "git log main > changes to review later","make all; git status; ls src",
+            "for f in alpha beta gamma delta; do git add \"\$f\"; done","[[ -f x ]] && make all",
+            "git pull origin main\nmake test\ngit status","echo starting the build right now\nmake all"))
+            assertEquals(text,CortexComposerRoute.Target.SHELL,route(text))
+    }
     @Test fun multilineInputStillGoesToARunningProgram() {
         val busy=CortexComposerRoute.parseState("busy")
         assertEquals(CortexComposerRoute.Target.SHELL,route("Build a thing\nwith tests",busy))

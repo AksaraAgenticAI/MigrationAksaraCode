@@ -1121,7 +1121,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexPreviewViewModel.ComposerHold.TASK_RUNNING->uiLabel("A task is still running. Your instruction was kept, not sent to the shell; send it when the task finishes.","Tugasan masih berjalan. Arahan anda disimpan, tidak dihantar ke shell; hantar selepas tugasan selesai.")
                 CortexPreviewViewModel.ComposerHold.AGENT_NOT_READY->uiLabel("The engineering agent is not ready. Your instruction was kept, not sent to the shell.","Agen kejuruteraan belum sedia. Arahan anda disimpan, tidak dihantar ke shell.")
                 CortexPreviewViewModel.ComposerHold.DIRECTORY_UNAVAILABLE->vm.directoryIssue?.let{CortexWorkingDirectory.explain(it,uiLabel("en","ms")=="en")}.orEmpty()
-                CortexPreviewViewModel.ComposerHold.SHELL_OR_TASK->uiLabel("These lines could be a script or instructions. Nothing has run yet.","Baris ini mungkin skrip atau arahan tugasan. Tiada apa-apa dijalankan lagi.")
+                CortexPreviewViewModel.ComposerHold.SHELL_OR_TASK->uiLabel("This could be a command or a task. Nothing has run yet.","Ini mungkin command atau tugasan. Tiada apa-apa dijalankan lagi.")
                 CortexPreviewViewModel.ComposerHold.TOO_LONG->uiLabel("This instruction is longer than an agent accepts. Shorten it or put the details in a file.","Arahan ini lebih panjang daripada had agent. Pendekkan atau letakkan butiran dalam fail.")
             },color=uiAccent(),fontSize=11.sp)
             if(hold==CortexPreviewViewModel.ComposerHold.SHELL_OR_TASK)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
