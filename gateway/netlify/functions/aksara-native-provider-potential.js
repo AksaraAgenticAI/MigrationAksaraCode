@@ -58,11 +58,9 @@ function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}
   ],
   shared:{nativeRead:f.researchEnabled&&f.toolExecutionEnabled,nativeCrawl:f.researchEnabled&&f.toolExecutionEnabled,calculator:f.toolExecutionEnabled,geminiSlots:slots,workersRest:Cloudflare.readiness(env).enabled,freeModelCount:freeModels.length,primaryModel:model}};
 }
+// Granted only by the model's validated `code.execute` proposal, never by the wording of the message.
 function wantsCode(r){
- if(r?.semanticWeb)return r.codeExecutionRequested===true&&r.purpose==="chat"&&!r.url&&!r.search&&!r.media?.length&&!r.files?.length&&!r.doc;
- return r?.purpose==="chat"&&!r.url&&!r.search&&r.format!=="json"&&!r.media?.length&&!r.files?.length&&!r.doc&&
- !/\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|anda|please|tolong)\s+)?(?:jalankan|run|execute|laksanakan|uji|test)\b/i.test(r.q||"")&&!/^(?:(?:tolong|please|cuba|can you|could you|boleh kau)\s+)*(?:cara|bagaimana|macam mana|how|apa|what|terangkan|explain|tutorial|panduan|guide|contoh|example|describe|huraikan)\b/i.test(r.q||"")&&
- (/^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau|saya mahu)\s+)*(?:jalankan|run|execute|laksanakan|uji|test)\b.{0,45}\b(?:python|kod|code|script|skrip|program)\b/i.test(r.q||"")||/^(?:(?:tolong|please|cuba|can you|could you|boleh kau)\s+)*(?:tulis|bina|buat|write|create|build|generate)\b.{0,100}\b(?:python|kod|code|script|skrip|program)\b.{0,120}\b(?:dan|and|then|kemudian)\s+(?:jalankan|execute|run|uji|test)\b/i.test(r.q||""));
+ return r?.codeExecutionRequested===true&&r.purpose==="chat"&&!r.url&&!r.search&&!r.media?.length&&!r.files?.length&&!r.doc;
 }
 function geminiTools(r,research,flags,env=Credentials.env()){
  if(!flags.toolExecutionEnabled)return [];

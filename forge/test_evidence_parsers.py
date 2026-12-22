@@ -20,11 +20,14 @@ visual = load("visual-evidence")
 mutation = load("provider-mutation")
 
 class EvidenceTests(unittest.TestCase):
-    def test_mutated_product_file_compiles_on_its_own(self):
+    def test_mutated_product_file_compiles_with_its_collaborators_only(self):
         """The mutation step runs only when Forge changes, so a new reference would break it unnoticed."""
         root = Path(__file__).resolve().parent.parent
-        source = (root / mutation.SOURCE).read_text(encoding="utf-8").split("\n", 1)[1]
-        self.assertEqual(re.findall(r"my\.aksara\.nativeapp\.[\w.]+", source), [])
+        provided = {"my.aksara.nativeapp.core.network." + Path(path).stem for path in mutation.COLLABORATORS}
+        for path in [mutation.SOURCE, *mutation.COLLABORATORS]:
+            source = (root / path).read_text(encoding="utf-8").split("\n", 1)[1]
+            used = set(re.findall(r"my\.aksara\.nativeapp\.[a-z.]+\.[A-Z]\w+", source))
+            self.assertEqual(used - provided, set(), path)
 
     def fixture(self):
         commit = "a" * 40

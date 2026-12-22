@@ -63,8 +63,11 @@ class PublicProviderHealthTest {
         clock+=16*60_000
         assertEquals("ready",h.view("kilo").status)
         h.failure("kilo","kilo-auto/free",null,"timeout")
+        assertEquals("One silent model is not the endpoint","degraded",h.view("kilo").status)
+        assertNull(h.available(p("kilo"),"kilo-auto/free"));assertNotNull(h.available(p("kilo"),"other:free"))
+        h.failure("kilo","other:free",null,"timeout")
         assertEquals("timeout",h.view("kilo").status)
-        clock+=30_000
+        clock+=130_000
         assertEquals("degraded",h.view("kilo").status)
         h.failure("kilo","vendor/account-only",403,"http_403")
         assertEquals("A working keyless provider: only that model is closed","degraded",h.view("kilo").status)

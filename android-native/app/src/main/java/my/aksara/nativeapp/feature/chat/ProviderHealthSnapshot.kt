@@ -77,8 +77,8 @@ internal fun ProviderHealthSnapshot.withRetainedChatEvidence(prior:ProviderHealt
 }
 
 internal object ProviderHealthParser {
-    private val names = mapOf("gemini" to "Gemini", "groq" to "Groq",
-        "workers_ai" to "CloudFlare", "openrouter" to "OpenRouter", "sealion" to "SeaLion", "crowllm" to "Crow-LLM", "apisfreellm" to "ApisFree-LLM", "nararouter" to "NaraRouter")
+    /** The providers the Native Gateway may report on. */
+    private val names = my.aksara.nativeapp.core.network.AdaptiveProviders.all.filter { it.gatewayOrder != null }.associate { it.id to it.name }
     private fun JSONObject?.string(name:String,limit:Int=140):String =
         this?.optString(name).orEmpty().takeIf { it != "null" }?.take(limit).orEmpty()
     private fun JSONObject?.number(name:String,max:Long):Long? {

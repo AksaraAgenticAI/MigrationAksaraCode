@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 
 SOURCE = "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderConnectionStatus.kt"
+# Product files the mutated one reads. Each is compiled unchanged and needs nothing else from the app.
+COLLABORATORS = ["android-native/app/src/main/java/my/aksara/nativeapp/core/network/AdaptiveProviders.kt"]
 MUTANTS = {
     "ignore-http-429": ("http == 429", "false"),
     "ignore-auth-http": ("http in setOf(401,403)", "false"),
@@ -46,16 +48,20 @@ def variants(source):
             raise ValueError("Mutation anchor missing or ambiguous: " + name)
         yield name, source.replace(before, after, 1)
 
-def execute(source, compiler_cp, directory):
+def execute(source, collaborators, compiler_cp, directory):
     directory.mkdir()
     product = directory / "ProviderConnectionStatus.kt"
     harness = directory / "ForgeMutationHarness.kt"
     product.write_text(source, encoding="utf-8")
     harness.write_text(HARNESS, encoding="utf-8")
+    siblings = []
+    for name, text in collaborators.items():
+        siblings.append(directory / name)
+        siblings[-1].write_text(text, encoding="utf-8")
     classes = directory / "classes"
     subprocess.run(["java", "-cp", compiler_cp, "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
                     "-no-stdlib", "-no-reflect", "-classpath", compiler_cp, "-jvm-target", "17",
-                    "-d", str(classes), str(product), str(harness)], check=True, timeout=120)
+                    "-d", str(classes), str(product), str(harness), *map(str, siblings)], check=True, timeout=120)
     run = subprocess.run(["java", "-cp", str(classes) + os.pathsep + compiler_cp,
                           "my.aksara.nativeapp.feature.chat.ForgeMutationHarnessKt"],
                          capture_output=True, text=True, timeout=30)
@@ -76,10 +82,12 @@ def main():
     repo = Path(__file__).resolve().parent.parent
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     raw = subprocess.check_output(["git", "show", f"{commit}:{SOURCE}"], cwd=repo)
+    collaborators = {Path(path).name: subprocess.check_output(["git", "show", f"{commit}:{path}"], cwd=repo, text=True)
+                     for path in COLLABORATORS}
     rows = []
     with tempfile.TemporaryDirectory(prefix="forge-mutation-") as temp:
         for name, source in variants(raw.decode("utf-8")):
-            status, failed = execute(source, cp, Path(temp) / name)
+            status, failed = execute(source, collaborators, cp, Path(temp) / name)
             rows.append({"id": name, "status": status if name == "baseline" else
                          ("killed" if status == "behavior-failed" else "survived"), "failedCases": failed})
             if name == "baseline" and status != "passed":

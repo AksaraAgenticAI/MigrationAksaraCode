@@ -16,10 +16,10 @@ function observationPartition(rows){
  while(retained.size>MAX_PARTITIONS)retained.delete(retained.keys().next().value);
  return entry.states;
 }
-const names=Object.freeze({gemini:"GEMINI_API_KEY",groq:"GROQ_API_KEY",workers_ai:"CLOUDFLARE_WORKERS_AI_TOKEN",openrouter:"OPENROUTER_API_KEY",sealion:"SEALION_API_KEY",crowllm:"CROWLLM_API_KEY",nararouter:"NARA_API_KEY"});
+const names=Object.freeze(Object.fromEntries(require("./aksara-providers.generated.json").filter(p=>p.credential).map(p=>[p.id,p.credential])));
 const validKey=value=>typeof value==="string"&&/^[\x21-\x7e]{8,4096}$/.test(value);
 function parse(rows){
- if(!rows||typeof rows!=="object"||Array.isArray(rows)||Object.keys(rows).length>7)throw Error("Invalid credentials");
+ if(!rows||typeof rows!=="object"||Array.isArray(rows)||Object.keys(rows).length>Object.keys(names).length)throw Error("Invalid credentials");
  const overrides=Object.create(null);
  for(const [id,row] of Object.entries(rows)){
   if(!Object.hasOwn(names,id)||!row||typeof row!=="object"||Array.isArray(row)||

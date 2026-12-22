@@ -246,6 +246,8 @@ jobs:
         run: node scripts/sync-android-voice-brain.cjs --check
       - name: Verify canonical Aksara Brain copies
         run: node scripts/sync-aksara-brain.cjs --check
+      - name: Verify provider identity copies
+        run: node scripts/sync-aksara-providers.cjs --check
       - name: Check offline knowledge and preservation contracts
         run: |
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents

@@ -148,7 +148,7 @@ internal class PersonalProviderVault(context:Context) {
         // Only explicit command grammar pins a turn to the personal route; natural media requests are typed
         // proposals executed through mediaRoute() after inference, whichever route reasoned.
         val explicitMedia=PersonalMediaRequest.explicitCommand(question)
-        if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high"&&plan.optString("depth")!="deep")return@synchronized null
+        if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high")return@synchronized null
         a to credential
     }
     /** Discover alternate media models for the active account only.
