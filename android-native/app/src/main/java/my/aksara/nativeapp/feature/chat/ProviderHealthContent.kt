@@ -54,13 +54,13 @@ import my.aksara.nativeapp.core.design.*
                     credentialRevisions=null;credentialChange++;onRefresh()
                 }}
             }
-            if(expandedId in my.aksara.nativeapp.core.network.PublicProviderCatalog.ids&&
-                expandedId !in my.aksara.nativeapp.core.network.PublicProviderCatalog.previouslyApproved)PublicProviderApproval(!state.busy)
+            if(expandedId in AdaptivePoolConsent.added)AdaptivePoolReview(!state.busy)
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     val summary=healthSummary(detail,normalized)
                     AksaraText(summary,size=12f,line=16f,weight=650,color=aksaraMotionColor(aiModelStatusInk(normalized)))
                     if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
+                    detail?.models?.let{(open,total)->AksaraText(uiLabel("$open of $total models available","$open daripada $total model tersedia"),size=10f,line=14f,color=AksaraColors.muted)}
                     if(detail!=null)ProviderTelemetryContent(expandedId,detail.connectionProbe)
                     val reason=detail?.reason.orEmpty()
                     val reasonText=when(reason){"native_gateway_configured"->uiLabel("Configured · inference not tested","Dikonfigurasi · belum diuji");"synthetic_inference_verified"->uiLabel("Inference probe passed","Ujian inferens berjaya");"model_metadata_verified"->uiLabel("API connection verified · inference not tested","Sambungan API disahkan · inferens belum diuji");"metadata_rate_limit"->uiLabel("Google metadata API rate limit","Had API metadata Google");"recent_reply","session_inference"->uiLabel("Actual inference succeeded","Inferens sebenar berjaya");"cooldown"->uiLabel("Provider cooldown","Cooldown provider");"not_configured"->uiLabel("Not configured","Belum dikonfigurasi");else->healthReason(reason).ifBlank{backend?:uiLabel("Unverified","Belum disahkan")}}

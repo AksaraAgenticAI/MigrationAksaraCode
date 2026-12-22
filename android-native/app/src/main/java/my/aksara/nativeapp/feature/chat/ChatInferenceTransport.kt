@@ -202,7 +202,8 @@ internal class ChatInferenceTransport(
             val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
                 repeatedOnly->null
                 // A public endpoint receives what the shared pool would: public readings, or only that an action completed.
-                current.direct->turn.resume?.takeIf{adaptiveSharingAllowed()&&step.any(AdaptiveReadback::informs)}?.let{resume->{_->resume(step.map(AdaptiveReadback::observation))}}
+                current.direct->PublicProviderCatalog.standaloneOnly(current.provider).let{standalone->
+                    turn.resume?.takeIf{adaptiveSharingAllowed()&&step.any{AdaptiveReadback.informs(it,standalone)}}?.let{resume->{_->resume(step.map{AdaptiveReadback.observation(it,standalone)})}}}
                 !gateway->if(turnRun.needsProvider(step,false))turn.resume else null
                 readback!=null->{_->api.chat(readback)}
                 else->null
@@ -382,12 +383,16 @@ internal object AdaptiveReadback {
         "linux.inventory","linux.probe","live.weather","live.prayer")
     /** Mirrors the gateway NATIVE_RESULTS envelope (150000 characters at 8000 per result). */
     const val MAX_RESULTS=16
-    /** The same disclosure rule for a provider that takes ordinary tool results instead of [row]. */
-    fun informs(e:ActionTurnRun.Executed)=e.result!=null&&e.call.directive?.action.let{it in reads||it=="web.search"}
-    fun observation(e:ActionTurnRun.Executed):NativeActionTurn.Observation{
-        val shared=informs(e)&&e.result?.let{!it.partial&&!NativeSensitiveInput.protectedMaterial(it.reply)}==true
-        return if(shared||e.result==null)e.observation
-            else NativeActionTurn.Observation(e.call.id,e.call.name,if(e.observation.error)"Not completed. Details stay on the device." else "Completed on the device. The result is shown to the user and is not included here.",e.observation.error)
+    /**
+     * The same disclosure rule for a provider that takes ordinary tool results instead of [row]. A provider
+     * limited to [standalone] questions is told published facts only: a reading of this device, its workspace or
+     * its connections would be the private context it was never approved for.
+     */
+    fun informs(e:ActionTurnRun.Executed,standalone:Boolean=false)=e.result!=null&&e.call.directive?.action.let{it in reads||it=="web.search"}&&
+        (!standalone||ActionDisclosure.published(e.call.directive))
+    fun observation(e:ActionTurnRun.Executed,standalone:Boolean=false):NativeActionTurn.Observation{
+        val shared=informs(e,standalone)&&e.result?.let{!it.partial&&!NativeSensitiveInput.protectedMaterial(it.reply)}==true
+        return if(shared||e.result==null)e.observation else ActionDisclosure.withheld(e.observation)
     }
     /** Generation prompts the provider itself wrote; returned so a stateless readback knows what completed. */
     private val promptEcho=setOf("studio.generate","media.generate")

@@ -14,12 +14,28 @@ internal class PublicProviderHealth(
     restored:String?=null
 ){
     enum class Scope{PROVIDER,MODEL}
-    private class ModelState(var cooldownUntil:Long=0,var http:Int?=null,var firstTokenMs:Double?=null,var failedAt:Long=0,val recent:ArrayDeque<Long> = ArrayDeque())
+    /** What this device saw a model do. Counts fade, so a model that improves or declines is judged on recent answers. */
+    private class Evidence(var whole:Double=0.0,var broken:Double=0.0,var validCalls:Double=0.0,var invalidCalls:Double=0.0,
+        var validShape:Double=0.0,var invalidShape:Double=0.0,var check:Double?=null,var checkedAt:Long=0){
+        fun json():JSONObject=JSONObject().put("w",whole).put("b",broken).put("vc",validCalls).put("ic",invalidCalls)
+            .put("vs",validShape).put("is",invalidShape).also{o->check?.let{o.put("check",it).put("at",checkedAt).put("edition",PublicModelCheck.EDITION)}}
+        val empty get()=whole+broken+validCalls+invalidCalls+validShape+invalidShape==0.0&&check==null
+        companion object{
+            fun of(o:JSONObject,at:Long)=Evidence(count(o,"w"),count(o,"b"),count(o,"vc"),count(o,"ic"),count(o,"vs"),count(o,"is")).also{e->
+                if(o.optInt("edition")==PublicModelCheck.EDITION&&o.has("check")){e.check=o.optDouble("check",0.0).coerceIn(0.0,1.0);e.checkedAt=o.optLong("at").coerceAtMost(at)}}
+            private fun count(o:JSONObject,key:String)=o.optDouble(key,0.0).takeIf{it.isFinite()}?.coerceIn(0.0,100.0)?:0.0
+        }
+    }
+    private class ModelState(var cooldownUntil:Long=0,var http:Int?=null,var firstTokenMs:Double?=null,var failedAt:Long=0,val recent:ArrayDeque<Long> = ArrayDeque(),
+        /** Images can be refused while text works, so that pause is separate. */
+        var imagesUntil:Long=0,var imagesAt:Long=0,var evidence:Evidence=Evidence(),
+        /** The current pause is a wait the endpoint confirmed, so it may outlast a day. */
+        var confirmed:Boolean=false)
     private class State(
         var cooldownUntil:Long=0,var http:Int?=null,var reason:String="",var checkedAt:Long=0,
         var successes:Double=0.0,var failures:Double=0.0,var firstTokenMs:Double?=null,
         var successAt:Long=0,var model:String="",var failedAt:Long=0,var usedAt:Long=0,
-        var day:Long=0,var dayCount:Int=0,var active:Int=0,
+        var day:Long=0,var dayCount:Int=0,var active:Int=0,var confirmed:Boolean=false,
         val recent:ArrayDeque<Long> = ArrayDeque(),val models:HashMap<String,ModelState> = HashMap()
     )
     data class View(
@@ -47,10 +63,20 @@ internal class PublicProviderHealth(
         return share.coerceIn(0.0,1.0)
     }
     /** Null when this model cannot be asked now (cooldown, spent allowance or its concurrency is in use). */
-    fun available(provider:PublicProviderCatalog.Provider,model:String):Double? = synchronized(lock){
+    fun available(provider:PublicProviderCatalog.Provider,model:String,images:Boolean=false):Double? = synchronized(lock){
+        if(state(provider.id).active>=provider.concurrency)null else open(provider,model,images)
+    }
+    /** The same, whether or not a request is in flight: what the allowance and the pauses leave. */
+    fun open(provider:PublicProviderCatalog.Provider,model:String,images:Boolean=false):Double? = synchronized(lock){
         val at=now();val s=state(provider.id)
-        if(s.cooldownUntil>at||(s.models[model]?.cooldownUntil?:0)>at||s.active>=provider.concurrency)return null
+        val m=s.models[model]
+        if(s.cooldownUntil>at||(m?.cooldownUntil?:0)>at||images&&(m?.imagesUntil?:0)>at)return null
         headroom(provider,model,at).takeIf{it>0.0}
+    }
+    /** When the first paused model of an endpoint opens again; null when none is paused. */
+    fun opensIn(id:String,models:Collection<String>):Long? = synchronized(lock){
+        val at=now();val s=state(id)
+        models.mapNotNull{m->maxOf(s.cooldownUntil,s.models[m]?.cooldownUntil?:0).takeIf{it>at}}.minOrNull()?.let{(it-at+999)/1000}
     }
     /** Atomically take one request from the allowance. The caller must [release] it. */
     fun acquire(provider:PublicProviderCatalog.Provider,model:String):Boolean=synchronized(lock){
@@ -65,36 +91,43 @@ internal class PublicProviderHealth(
     }
     fun release(id:String)=synchronized(lock){val s=state(id);s.active=(s.active-1).coerceAtLeast(0)}
 
-    fun success(id:String,model:String,firstTokenMs:Long)=synchronized(lock){
+    fun success(id:String,model:String,firstTokenMs:Long,images:Boolean=false)=synchronized(lock){
         val at=now();val s=state(id)
         s.successes=s.successes*DECAY+1;s.failures*=DECAY
         fun averaged(old:Double?)=old?.let{it*0.7+firstTokenMs*0.3}?:firstTokenMs.toDouble()
         s.firstTokenMs=averaged(s.firstTokenMs)
         s.successAt=at;s.checkedAt=at;s.model=model;s.http=200;s.reason="session_inference";s.cooldownUntil=0
-        if(model.isNotEmpty())s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=0;it.firstTokenMs=averaged(it.firstTokenMs)}
+        if(model.isNotEmpty())s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=0;it.firstTokenMs=averaged(it.firstTokenMs);if(images){it.imagesUntil=0;it.imagesAt=at}}
         persist()
     }
     /** The endpoint answered but reported that this was the last request of its current allowance. */
-    fun spent(id:String,model:String,seconds:Long)=synchronized(lock){
-        val until=now()+(seconds*1000).coerceIn(1_000L,DAY_MS);val s=state(id)
-        s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=maxOf(it.cooldownUntil,until)}
-        if(PublicProviderCatalog.providers.firstOrNull{it.id==id}?.limits?.any{it.perModel}!=true){s.http=429;s.reason="rate_limit";s.cooldownUntil=maxOf(s.cooldownUntil,until)}
+    fun spent(id:String,model:String,seconds:Long,confirmed:Boolean=false)=synchronized(lock){
+        val until=now()+wait(seconds,confirmed);val s=state(id)
+        s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=maxOf(it.cooldownUntil,until);it.confirmed=confirmed}
+        if(PublicProviderCatalog.providers.firstOrNull{it.id==id}?.limits?.any{it.perModel}!=true){s.http=429;s.reason="rate_limit";s.cooldownUntil=maxOf(s.cooldownUntil,until);s.confirmed=confirmed}
         persist()
     }
-    /** A definite refusal or an interrupted answer. [retryAfterSeconds] from the endpoint always wins. */
-    fun failure(id:String,model:String,http:Int?,reason:String,retryAfterSeconds:Long?=null)=synchronized(lock){
+    /** A long wait is kept in full when the endpoint confirmed it, and shortened to a day when it may be a mistake. */
+    private fun wait(seconds:Long,confirmed:Boolean)=(seconds.coerceAtMost(QuotaReset.LONGEST_SECONDS)*1000).coerceIn(1_000L,if(confirmed)LONGEST_MS else DAY_MS)
+    /** A definite refusal or an interrupted answer. A wait stated by the endpoint always wins. */
+    fun failure(id:String,model:String,http:Int?,reason:String,retryAfterSeconds:Long?=null,confirmed:Boolean=false,modelOnly:Boolean=false,images:Boolean=false)=synchronized(lock){
         val at=now();val s=state(id)
-        val scope=scope(id,model,http,s)
+        if(images&&(http in IMAGE_REFUSALS||(http?:0)>=500)){
+            // The picture was refused, or its screening was down. Text answers of the same model are unaffected.
+            s.models.getOrPut(model){ModelState()}.let{it.imagesUntil=maxOf(it.imagesUntil,at+(retryAfterSeconds?.let{r->wait(r,false)}
+                ?:if((http?:0)>=500)10*MINUTE_MS else 6*HOUR_MS))}
+            persist();return
+        }
+        val scope=if(modelOnly)Scope.MODEL else scope(id,model,http,s)
         s.failedAt=at;s.checkedAt=at
-        val pause=retryAfterSeconds?.let{it*1000}?:pause(id,http,s,at)
-        val until=at+pause.coerceIn(1_000L,DAY_MS)
+        val until=at+(retryAfterSeconds?.let{wait(it,confirmed)}?:pause(id,http,s,at).coerceIn(1_000L,DAY_MS))
         val m=s.models.getOrPut(model){ModelState()}
-        m.cooldownUntil=maxOf(m.cooldownUntil,until);m.http=http;m.failedAt=at
+        m.cooldownUntil=maxOf(m.cooldownUntil,until);m.confirmed=confirmed;m.http=http;m.failedAt=at
         if(scope==Scope.PROVIDER){
             s.failures=s.failures*DECAY+1;s.successes*=DECAY
-            s.http=http;s.reason=reason;s.model=model;s.cooldownUntil=maxOf(s.cooldownUntil,until)
+            s.http=http;s.reason=reason;s.model=model;s.cooldownUntil=maxOf(s.cooldownUntil,until);s.confirmed=confirmed
         }
-        if(s.models.size>MAX_MODEL_STATES)s.models.entries.sortedBy{it.value.cooldownUntil}.take(s.models.size-MAX_MODEL_STATES).map{it.key}.forEach(s.models::remove)
+        if(s.models.size>MAX_MODEL_STATES)s.models.entries.sortedBy{(_,m)->maxOf(m.cooldownUntil,m.evidence.checkedAt,m.recent.lastOrNull()?:0L)}.take(s.models.size-MAX_MODEL_STATES).map{it.key}.forEach(s.models::remove)
         persist()
     }
     private fun scope(id:String,model:String,http:Int?,s:State):Scope=when(http){
@@ -123,6 +156,51 @@ internal class PublicProviderHealth(
             }
         }
         else->(30_000L*(1+s.failures.toInt())).coerceAtMost(10*MINUTE_MS)
+    }
+
+    /**
+     * The network this device uses changed. Only pauses that came from failing to connect end here: an allowance
+     * or an access decision belongs to the endpoint, and moving to another network is no reason to ask it again.
+     */
+    fun networkChanged()=synchronized(lock){
+        val at=now()
+        states.values.forEach{s->
+            if(s.http==null&&s.cooldownUntil>at)s.cooldownUntil=0
+            s.models.values.forEach{m->if(m.http==null&&m.cooldownUntil>at&&m.failedAt>0)m.cooldownUntil=0}
+        }
+        persist()
+    }
+
+    private inline fun note(id:String,model:String,change:Evidence.()->Unit)=synchronized(lock){
+        state(id).models.getOrPut(model){ModelState()}.evidence.change();persist()
+    }
+    /** Whether an answer was complete. Cut off and empty answers count against the model that gave them. */
+    fun completed(id:String,model:String,whole:Boolean)=note(id,model){this.whole=this.whole*FADE+(if(whole)1 else 0);broken=broken*FADE+(if(whole)0 else 1)}
+    /** Whether proposed actions matched what Android offered. */
+    fun proposed(id:String,model:String,valid:Boolean)=note(id,model){validCalls=validCalls*FADE+(if(valid)1 else 0);invalidCalls=invalidCalls*FADE+(if(valid)0 else 1)}
+    /** Whether a reply that had to be JSON was JSON. */
+    fun shaped(id:String,model:String,valid:Boolean)=note(id,model){validShape=validShape*FADE+(if(valid)1 else 0);invalidShape=invalidShape*FADE+(if(valid)0 else 1)}
+    fun checked(id:String,model:String,result:PublicModelCheck.Result){
+        shaped(id,model,result.structured)
+        note(id,model){check=result.score;checkedAt=now()}
+    }
+    fun checkedAt(id:String,model:String):Long?=synchronized(lock){states[id]?.models?.get(model)?.evidence?.takeIf{it.check!=null}?.checkedAt}
+    fun checkScore(id:String,model:String):Double?=synchronized(lock){states[id]?.models?.get(model)?.evidence?.check}
+    fun seesImages(id:String,model:String):Boolean=synchronized(lock){(states[id]?.models?.get(model)?.imagesAt?:0)>0}
+
+    /**
+     * How far answers of this model can be relied on, 0..1, from what was observed here only. A model nobody has
+     * checked is [UNCHECKED]: a perfect sheet raises it slightly, wrong answers lower it steeply, because passing
+     * simple questions proves competence while failing them proves the lack of it.
+     */
+    fun quality(id:String,model:String,actions:Boolean=false,structured:Boolean=false):Double=synchronized(lock){
+        val e=states[id]?.models?.get(model)?.evidence?:return UNCHECKED
+        fun share(good:Double,bad:Double,prior:Double)=(good+prior)/(good+bad+prior)
+        var value=e.check?.let{BEST_CHECKED*Math.pow(it,1.5)}?:UNCHECKED
+        value*=share(e.whole,e.broken,4.0)
+        if(actions)value*=share(e.validCalls,e.invalidCalls,2.0)
+        if(structured)value*=share(e.validShape,e.invalidShape,2.0)
+        return value.coerceIn(0.02,1.0)
     }
 
     fun reliability(id:String):Double=synchronized(lock){val s=state(id);(s.successes+2)/(s.successes+s.failures+2.5)}
@@ -156,12 +234,14 @@ internal class PublicProviderHealth(
     private fun persist(){
         val out=JSONObject()
         states.forEach{(id,s)->out.put(id,JSONObject()
-            .put("until",s.cooldownUntil).put("http",s.http?:JSONObject.NULL).put("reason",s.reason).put("checked",s.checkedAt)
+            .put("until",s.cooldownUntil).put("confirmed",s.confirmed).put("http",s.http?:JSONObject.NULL).put("reason",s.reason).put("checked",s.checkedAt)
             .put("ok",s.successes).put("fail",s.failures).put("ttft",s.firstTokenMs?:JSONObject.NULL)
             .put("okAt",s.successAt).put("model",s.model).put("failAt",s.failedAt).put("day",s.day).put("count",s.dayCount)
             .put("recent",JSONArray(s.recent.toList().takeLast(MAX_RECENT)))
-            .put("models",JSONObject().also{rows->s.models.forEach{(model,m)->if(m.cooldownUntil>now()||m.firstTokenMs!=null)
-                rows.put(model,JSONObject().put("until",m.cooldownUntil).put("ttft",m.firstTokenMs?:JSONObject.NULL))}}))}
+            .put("models",JSONObject().also{rows->s.models.forEach{(model,m)->
+                if(maxOf(m.cooldownUntil,m.imagesUntil)>now()||m.firstTokenMs!=null||m.imagesAt>0||!m.evidence.empty)
+                rows.put(model,JSONObject().put("until",m.cooldownUntil).put("confirmed",m.confirmed).put("http",m.http?:JSONObject.NULL).put("failAt",m.failedAt).put("ttft",m.firstTokenMs?:JSONObject.NULL)
+                    .put("imagesUntil",m.imagesUntil).put("imagesAt",m.imagesAt).put("evidence",m.evidence.json()))}}))}
         runCatching{save(out.toString())}
     }
     private fun restore(data:JSONObject){
@@ -170,8 +250,10 @@ internal class PublicProviderHealth(
             if(id!=GATEWAY&&id !in PublicProviderCatalog.ids)return@forEach
             val o=data.optJSONObject(id)?:return@forEach
             val s=state(id)
-            // A clock that moved backwards must not freeze a provider beyond one day.
-            s.cooldownUntil=o.optLong("until").coerceAtMost(at+DAY_MS);s.http=(o.opt("http") as? Number)?.toInt()
+            // A clock that moved backwards must not freeze a provider beyond one day, unless the endpoint confirmed a longer wait.
+            fun longest(row:JSONObject)=at+if(row.optBoolean("confirmed"))LONGEST_MS else DAY_MS
+            s.confirmed=o.optBoolean("confirmed")
+            s.cooldownUntil=o.optLong("until").coerceAtMost(longest(o));s.http=(o.opt("http") as? Number)?.toInt()
             s.reason=o.optString("reason").take(40);s.checkedAt=o.optLong("checked").coerceAtMost(at)
             s.successes=o.optDouble("ok",0.0);s.failures=o.optDouble("fail",0.0);s.firstTokenMs=(o.opt("ttft") as? Number)?.toDouble()
             s.successAt=o.optLong("okAt").coerceAtMost(at);s.failedAt=o.optLong("failAt").coerceAtMost(at)
@@ -181,8 +263,10 @@ internal class PublicProviderHealth(
             prune(s.recent,at)
             o.optJSONObject("models")?.let{rows->rows.keys().forEach{model->
                 val row=rows.optJSONObject(model)
-                if(row!=null&&PersonalProviderCatalog.validModel(model))s.models[model]=ModelState(row.optLong("until").coerceAtMost(at+DAY_MS),
-                    firstTokenMs=(row.opt("ttft") as? Number)?.toDouble())}}
+                if(row!=null&&PersonalProviderCatalog.validModel(model))s.models[model]=ModelState(row.optLong("until").coerceAtMost(longest(row)),
+                    (row.opt("http") as? Number)?.toInt(),(row.opt("ttft") as? Number)?.toDouble(),row.optLong("failAt").coerceAtMost(at),
+                    imagesUntil=row.optLong("imagesUntil").coerceAtMost(at+DAY_MS),imagesAt=row.optLong("imagesAt").coerceAtMost(at),
+                    evidence=row.optJSONObject("evidence")?.let{Evidence.of(it,at)}?:Evidence(),confirmed=row.optBoolean("confirmed"))}}
         }
     }
     companion object {
@@ -191,9 +275,14 @@ internal class PublicProviderHealth(
         private const val MINUTE_MS=60_000L
         private const val HOUR_MS=60*MINUTE_MS
         private const val DAY_MS=24*HOUR_MS
+        private const val LONGEST_MS=QuotaReset.LONGEST_SECONDS*1000
+        private val IMAGE_REFUSALS=setOf(400,415,422)
         private const val HISTORY_MS=HOUR_MS
         private const val ONLINE_MS=15*MINUTE_MS
         private const val DECAY=0.85
+        private const val FADE=0.95
+        internal const val UNCHECKED=0.8
+        private const val BEST_CHECKED=0.9
         private const val MAX_RECENT=120
         private const val MAX_MODEL_STATES=80
     }

@@ -106,4 +106,50 @@ class PublicProviderHealthTest {
         assertNotNull("A clock moved backwards cannot block a provider for longer than a day",moved.available(p("kilo"),"kilo-auto/free"))
         health("not json")
     }
+    @Test fun aConfirmedLongWaitIsKeptAndAnUnconfirmedOneIsCheckedAgainNextDay(){
+        val h=health()
+        h.failure("ovhcloud","year",429,"rate_limit",842_391,confirmed=true)
+        h.failure("ovhcloud","odd",429,"rate_limit",842_391)
+        clock+=2*86_400_000L
+        for(x in listOf(h,health(saved))){assertNull(x.available(p("ovhcloud"),"year"));assertNotNull(x.available(p("ovhcloud"),"odd"))}
+        clock+=8*86_400_000L
+        assertNotNull("The new window opens on its own",health(saved).available(p("ovhcloud"),"year"))
+    }
+    @Test fun anotherNetworkEndsConnectionFailuresButNeverAnAllowance(){
+        val h=health()
+        h.failure("apisfreellm","free-ai",null,"unreachable");h.failure("kilo","kilo-auto/free",429,"rate_limit",3_600);h.failure("blockrun","x",403,"http_403")
+        h.networkChanged()
+        assertNotNull(h.available(p("apisfreellm"),"free-ai"))
+        assertNull(h.available(p("kilo"),"kilo-auto/free"));assertNull(h.available(p("blockrun"),"x"))
+    }
+    @Test fun aRefusedPictureDoesNotStopTextAnswersOfTheSameModel(){
+        val h=health();h.success("kilo","sees:free",500)
+        h.failure("kilo","sees:free",503,"http_503",images=true)
+        assertNull(h.available(p("kilo"),"sees:free",images=true));assertNotNull(h.available(p("kilo"),"sees:free"))
+        assertEquals("online",h.view("kilo").status)
+        clock+=10*60_000L
+        assertNotNull(health(saved).available(p("kilo"),"sees:free",images=true))
+        assertFalse(h.seesImages("kilo","sees:free"));h.success("kilo","sees:free",500,images=true);assertTrue(health(saved).seesImages("kilo","sees:free"))
+    }
+    @Test fun qualityComesFromObservedAnswersOnly(){
+        val h=health()
+        assertEquals("Nobody checked it: neither praised nor blamed",PublicProviderHealth.UNCHECKED,h.quality("kilo","new"),0.0)
+        h.checked("kilo","able",PublicModelCheck.Result(1.0,true,emptyList()))
+        h.checked("kilo","weak",PublicModelCheck.Result(0.5,false,listOf("a","b","c","d")))
+        assertTrue(h.quality("kilo","able")>h.quality("kilo","new"));assertTrue(h.quality("kilo","weak")<h.quality("kilo","new")/2)
+        assertTrue("Asked for JSON, it matters that it was none",h.quality("kilo","weak",structured=true)<h.quality("kilo","weak"))
+        repeat(6){h.completed("kilo","cut",false)};assertTrue(h.quality("kilo","cut")<0.5)
+        repeat(40){h.completed("kilo","cut",true)};assertTrue("It recovered",h.quality("kilo","cut")>0.7)
+        repeat(4){h.proposed("kilo","calls",false)}
+        assertTrue(h.quality("kilo","calls",actions=true)<0.4);assertEquals("Only where actions are offered",h.quality("kilo","new"),h.quality("kilo","calls"),0.001)
+        assertEquals("Evidence survives a restart",h.quality("kilo","weak"),health(saved).quality("kilo","weak"),0.001)
+    }
+    @Test fun theQuestionSheetIsMarkedOnTheDevice(){
+        val right="""{"a":34,"b":"Kumar","c":"Jumaat","d":10,"e":"ara","f":"perpustakaan","g":"no","h":[12,14,16]}"""
+        PublicModelCheck.mark(right).let{assertEquals(1.0,it.score,0.0);assertTrue(it.structured)}
+        PublicModelCheck.mark("```json\n$right\n```").let{assertEquals(1.0,it.score,0.0);assertTrue(it.structured)}
+        PublicModelCheck.mark("Sure! Here it is: $right Hope that helps").let{assertEquals(1.0,it.score,0.0);assertFalse("Extra text breaks a program that reads it",it.structured)}
+        PublicModelCheck.mark(right.replace("34","29").replace("Kumar","Siti")).let{assertEquals(listOf("a","b"),it.missed);assertEquals(0.75,it.score,0.0)}
+        for(bad in listOf("","I cannot","{broken","[]"))assertEquals(0.0,PublicModelCheck.mark(bad).score,0.0)
+    }
 }

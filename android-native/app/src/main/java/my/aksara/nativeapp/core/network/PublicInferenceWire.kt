@@ -27,8 +27,50 @@ import org.json.JSONTokener
  * A route definitely produced nothing: it was unreachable, refused the request, or reported failure before any
  * text. Only this failure may be answered by another route. Everything else is uncertain and is never replayed.
  */
-internal class RouteRefused(val status:Int?,val reason:String,val retryAfterSeconds:Long?=null):IOException(
+internal open class RouteRefused(val status:Int?,val reason:String,val retryAfterSeconds:Long?=null,
+    /** The wait was stated twice, or belongs to a named window that is used up; otherwise it may be a malformed header. */
+    val confirmedWait:Boolean=false,
+    /** The endpoint relayed a refusal that concerns the requested model only. */
+    val modelOnly:Boolean=false):IOException(
     if(status==null)"The route could not be reached." else "The route refused the request (HTTP $status).")
+
+/** How long an endpoint asks a caller to wait, read from the header forms in use. */
+internal object QuotaReset{
+    class Wait(val seconds:Long,val confirmed:Boolean)
+    /** Waits longer than this need confirmation. */
+    const val DAY_SECONDS=86_400L
+    /** A calendar-year window is the longest one seen; anything beyond it is not a wait. */
+    const val LONGEST_SECONDS=367L*DAY_SECONDS
+    private const val AGREEMENT_SECONDS=120L
+    private val windows=mapOf("Minute" to 60L,"Hour" to 3_600L,"Day" to DAY_SECONDS,"Month" to 31L*DAY_SECONDS,"Year" to 366L*DAY_SECONDS)
+
+    /** Seconds to wait, epoch seconds, epoch milliseconds, an ISO instant or an HTTP date. Null when it is none of them. */
+    fun seconds(raw:String?,nowMs:Long=System.currentTimeMillis()):Long?{
+        val value=raw?.trim()?.takeIf{it.isNotEmpty()&&it.length<=64}?:return null
+        val number=value.toDoubleOrNull()?.takeIf{it.isFinite()}
+        val until=if(number!=null)when{
+            number>100_000_000_000.0->number.toLong()
+            number>1_000_000_000.0->number.toLong()*1000
+            else->return kotlin.math.ceil(number).toLong().takeIf{it in 1..LONGEST_SECONDS}
+        }else runCatching{java.time.OffsetDateTime.parse(value).toInstant().toEpochMilli()}.getOrNull()
+            ?:runCatching{java.time.ZonedDateTime.parse(value,java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()}.getOrNull()
+            ?:return null
+        return ((until-nowMs+999)/1000).takeIf{it in 1..LONGEST_SECONDS}
+    }
+    /** The wait a used-up allowance or a 429 states. [refused] also believes a reset without a remaining count. */
+    fun read(header:(String)->String?,refused:Boolean,nowMs:Long=System.currentTimeMillis()):Wait?{
+        val after=if(refused)seconds(header("Retry-After"),nowMs) else null
+        // `RateLimit: "policy";r=0;t=30` and `RateLimit: limit=1, remaining=0, reset=30` are drafts of one field.
+        val combined=header("RateLimit")?.take(200)?.split(',',';')?.map{it.trim()}?.mapNotNull{part->part.split('=').takeIf{it.size==2}?.let{it[0].trim() to it[1].trim()}}?.toMap().orEmpty()
+        val reset=listOf("RateLimit","X-RateLimit").firstNotNullOfOrNull{name->
+            seconds(header("$name-Reset"),nowMs)?.takeIf{header("$name-Remaining")?.trim().let{it=="0"||it==null&&refused}}}
+            ?:combined.takeIf{(it["r"]?:it["remaining"])=="0"}?.let{seconds(it["t"]?:it["reset"],nowMs)}
+        val wait=after?:reset?:return null
+        val named=windows.any{(name,length)->length>=wait&&listOf("RateLimit","X-RateLimit").any{header("$it-Remaining-$name")?.trim()=="0"}}
+        val confirmed=named||after!=null&&reset!=null&&kotlin.math.abs(after-reset)<=AGREEMENT_SECONDS
+        return Wait(if(confirmed)wait else wait.coerceAtMost(DAY_SECONDS),confirmed)
+    }
+}
 
 /** Android-to-public-endpoint HTTP for the OpenAI-compatible chat protocol. */
 internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
@@ -54,7 +96,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     /** One completed turn. [text] is what the user may see. */
     class Turn(val text:String,val model:String,val truncated:Boolean,val usage:ProviderUsage?,val tools:ProviderToolCalls,
         /** Set when the endpoint said this request used up its allowance: seconds until the next one. */
-        val spentForSeconds:Long?=null)
+        val spentFor:QuotaReset.Wait?=null)
 
     fun request(provider:PublicProviderCatalog.Provider,model:PublicProviderCatalog.Model,system:String,turns:JSONArray,
                 images:List<PersonalInferenceWire.ImageInput> = emptyList(),actions:List<String> = emptyList(),
@@ -155,29 +197,22 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     }
     private fun errorRefusal(row:JSONObject):RouteRefused{
         val code=row.optJSONObject("error")?.let{it.opt("status")?:it.opt("code")}?.toString()?.toIntOrNull()?.takeIf{it in 400..599}
-        return RouteRefused(code?:502,"provider_error",ChatFailurePolicy.retrySeconds(row.optJSONObject("error")?.opt("retry_after")?.toString()))
+        return RouteRefused(code?:502,"provider_error",QuotaReset.seconds(row.optJSONObject("error")?.opt("retry_after")?.toString())?.coerceAtMost(QuotaReset.DAY_SECONDS),
+            modelOnly=modelOnly(row))
     }
     private fun refusal(response:Response):RouteRefused{
-        // Only the status and timing headers are used; the body may echo the request and is not kept.
-        val retry=retryAfter(response)?:if(response.code==429)spent(response) else null
-        return RouteRefused(response.code,if(response.code==429)"rate_limit" else "http_"+response.code,retry)
+        val wait=QuotaReset.read({response.header(it)},refused=true)
+        // Only the classification is read from the body, which may echo the request and is not kept.
+        val relayed=runCatching{modelOnly(JSONObject(response.body?.boundedText(MAX_REFUSAL_CHARS).orEmpty()))}.getOrDefault(false)
+        return RouteRefused(response.code,if(response.code==429)"rate_limit" else "http_"+response.code,wait?.seconds,wait?.confirmed==true,relayed)
     }
-    private fun retryAfter(response:Response)=response.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf{it>0}?.coerceAtMost(MAX_WAIT_SECONDS)
-        ?:ChatFailurePolicy.retrySeconds(response.header("Retry-After"))
-    /** Both the common and the standard-draft header names are in use. */
-    private fun spent(response:Response):Long?=listOf("RateLimit","X-RateLimit").firstNotNullOfOrNull{name->
-        response.header("$name-Reset")?.takeIf{response.header("$name-Remaining")?.trim()=="0"}?.trim()?.let{value->
-            value.toLongOrNull()?:runCatching{java.time.Instant.parse(value).toEpochMilli()}.getOrNull()}?.let(::resetSeconds)}
-    /** Reset headers are written as seconds to wait, epoch seconds or epoch milliseconds. */
-    internal fun resetSeconds(value:Long,nowMs:Long=System.currentTimeMillis()):Long?{
-        val seconds=when{
-            value>100_000_000_000L->(value-nowMs+999)/1000
-            value>1_000_000_000L->value-nowMs/1000
-            else->value
-        }
-        return seconds.takeIf{it>0}?.coerceAtMost(MAX_WAIT_SECONDS)
+    /** An endpoint in front of many upstreams names the one that refused, or says that this free model is full. */
+    private fun modelOnly(row:JSONObject):Boolean{
+        val error=row.optJSONObject("error")?:return false
+        return error.optJSONObject("metadata")?.optString("provider_name").orEmpty().isNotBlank()||error.optString("code").startsWith("FREE_MODEL")
     }
-    private companion object{const val MAX_WAIT_SECONDS=86_400L}
+    private fun spent(response:Response)=QuotaReset.read({response.header(it)},refused=false)
+    private companion object{const val MAX_REFUSAL_CHARS=16_000}
 
     suspend fun models(provider:PublicProviderCatalog.Provider):List<PublicProviderCatalog.Model>{
         suspend fun fetch(base:String):List<PublicProviderCatalog.Model> = suspendCancellableCoroutine{continuation->

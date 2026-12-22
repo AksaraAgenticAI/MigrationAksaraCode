@@ -46,7 +46,9 @@ Generate Video needs a compatible video provider; without one it cannot produce 
 
 **Aksara Free Fallback** has 13 providers. NaraRouter, OpenRouter, Groq, Gemini, SEA-LION, Cloudflare Workers AI and CrowLLM are served by the Aksara Native Gateway. APIsFreeLLM, LLMFaucet, Kilo, AI Horde, OVHcloud and BlockRun are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
 
-The five newer public providers stay off until you turn on **Public Providers** in AI Provider Privacy. LLMFaucet forwards requests to other services and AI Horde runs on volunteer computers, so both receive only the current question, never history, memory or documents.
+All 13 belong to Adaptive under one approval. If you approved the original eight providers, Aksara asks once, in Main Chat, whether the five newer ones may join; keeping the original eight is always possible, and **Review Provider Access** in AI Provider Privacy changes the answer later. LLMFaucet forwards requests to other services and AI Horde runs on volunteer computers, so both receive only a standalone question: never history, memory or documents, and never the result of an action that read this device or your workspace.
+
+Adaptive weighs observed speed against observed quality: finished answers, valid actions, valid structured replies, your ratings and a fixed synthetic question sheet. Thinking modes shift that balance. A provider that is out of allowance or unreachable is left alone until it may be asked again, then returns by itself.
 
 **On-device inference** runs locally with an installed model. Askesis is available for evaluation. Start a message with `/local` to keep that request on the device, even if the local model is unavailable.
 

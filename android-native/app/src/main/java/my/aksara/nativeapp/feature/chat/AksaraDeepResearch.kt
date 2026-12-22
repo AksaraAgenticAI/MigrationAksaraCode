@@ -10,11 +10,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
+import my.aksara.nativeapp.core.network.NativeActionTurn
 
 /** Bounded research tasks, executed through the existing backend, not a second provider router. */
 internal object DeepResearchEngine {
@@ -24,14 +26,41 @@ internal object DeepResearchEngine {
         val payload=WebBrainBridge.chatPayload(question,emptyList(),"gelap","",false,"",emptyList())
         if(synthesis)payload.put("nativeSynthesis",true)
         require(!synthesis||!publicEvidence){"Research synthesis must stay on the selected inference route."}
-        val result=api.withTaskInferencePayload(payload){request->
+        suspend fun answer(events:Flow<ChatEvent>):ChatEvent.Done{
             var done:ChatEvent.Done?=null
-            val responses=if(publicEvidence&&api.usesPersonalInference())api.publicEvidenceChat(question)else api.chat(request)
-            responses.collect { if(it is ChatEvent.Done) done=it }
-            checkNotNull(done){"Backend tidak memberikan laporan lengkap."}
+            events.collect { if(it is ChatEvent.Done) done=it }
+            return checkNotNull(done){"Backend tidak memberikan laporan lengkap."}
+        }
+        val result=api.withTaskInferencePayload(payload){request->
+            searched(api,answer(if(publicEvidence&&api.usesPersonalInference())api.publicEvidenceChat(question)else api.chat(request)),::answer)
         }
         check(result.nativeAction==null){"Gateway memulangkan arahan modul, bukan dapatan kajian."}
         return result
+    }
+    /**
+     * The gateway searches inside one request. A model this device asks directly requests the search instead, and
+     * gets the same public evidence back; the sources stay attached to the answer it writes from them.
+     */
+    private suspend fun searched(api:ChatApi,first:ChatEvent.Done,answer:suspend (Flow<ChatEvent>)->ChatEvent.Done):ChatEvent.Done{
+        if(!first.direct)return first
+        var current=first
+        val evidence=mutableListOf<ChatEvent.Done>()
+        while(true){
+            val turn=current.actionTurn?:break
+            val resume=checkNotNull(turn.resume){"Had langkah carian dicapai."}
+            val observations=turn.calls.map{call->
+                val query=call.directive?.takeIf{it.action=="web.search"}?.prompt
+                val found=query?.let{try{answer(api.publicSearch(it))}catch(e:CancellationException){throw e}catch(_:Exception){null}}
+                found?.let{evidence+=it}
+                NativeActionTurn.Observation(call.id,call.name,found?.let{f->f.reply.take(8000)+f.sources.joinToString("\n","\n\n"){it.second}}?:"Not executed: no public evidence is available for this query.",found==null)
+            }
+            current=answer(resume(observations))
+        }
+        if(evidence.isEmpty())return current
+        return current.copy(sources=(current.sources+evidence.flatMap{it.sources}).distinctBy{it.second},
+            evidenceLinks=(current.evidenceLinks+evidence.flatMap{it.evidenceLinks}).distinct(),
+            toolsUsed=(current.toolsUsed+evidence.flatMap{it.toolsUsed}).distinct(),
+            evidenceLevel=evidence.firstOrNull{it.sources.isNotEmpty()}?.evidenceLevel?:current.evidenceLevel)
     }
     /** One public evidence pass, then one selected personal synthesis. No personal
      * response is ever sent back to the gateway. No new router or tool executor. */
@@ -138,7 +167,9 @@ internal object DeepResearchEngine {
 internal fun AksaraDeepResearch() {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
+    // Evidence comes from the gateway, which searches and reports its sources. Writing it up is ordinary inference.
     val api=remember{ChatApi(BuildConfig.API_ORIGIN)}
+    val synthesisApi=remember(context){ChatApi(BuildConfig.API_ORIGIN).withPublicInference(AdaptivePoolConsent.engine(context))}
     val checkpoint=remember(context){ResearchCheckpoint(context)}
     var topic by remember{mutableStateOf("")}
     var activeTopic by remember{mutableStateOf("")}
@@ -221,7 +252,7 @@ internal fun AksaraDeepResearch() {
                     status="Menyusun sintesis daripada hasil yang diterima"
                     try {
                         val evidence=findings.joinToString("\n\n"){f->f.angle+"\n"+f.answer.reply.take(6500)+"\n"+f.answer.sources.joinToString("\n"){it.second}}.take(24000)
-                        summary=withTimeout(150_000){DeepResearchEngine.query(api,
+                        summary=withTimeout(150_000){DeepResearchEngine.query(synthesisApi,
                             "Sintesis dapatan berikut untuk topik "+input+". Nyatakan konflik, kekurangan bukti dan kesimpulan. Jangan tambah fakta/pautan yang tidak disokong. Dapatan:\n"+evidence,synthesis=true)}
                     }catch(e:CancellationException){if(e is TimeoutCancellationException)failures=failures+"Sintesis: timeout" else throw e}
                     catch(e:Exception){failures=failures+"Sintesis: permintaan gagal"}

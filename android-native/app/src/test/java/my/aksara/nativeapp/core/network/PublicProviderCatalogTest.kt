@@ -33,7 +33,8 @@ class PublicProviderCatalogTest {
                 {"id":"vendor/trick:free","pricing":{"prompt":"0.0001","completion":"0"}},{"id":"kilo-auto/frontier"},{"id":"vendor/paid"}]"""))
         assertEquals("The endpoint's own flag wins over the name",listOf("vendor/zero-price","kilo-auto/free"),ids("kilo",
             """[{"id":"vendor/zero-price","isFree":true,"pricing":{"prompt":"0"}},{"id":"vendor/was:free","isFree":false},{"id":"kilo-auto/free","isFree":true}]"""))
-        assertEquals(emptyList<String>(),ids("blockrun","""[{"id":"nvidia/offline","billing_mode":"free","available":false}]"""))
+        assertEquals("BlockRun reports a full model this way for minutes; it is asked last, not forgotten",listOf("nvidia/full"),ids("blockrun","""[{"id":"nvidia/full","billing_mode":"free","available":false}]"""))
+        assertEquals(emptyList<String>(),ids("kilo","""[{"id":"vendor/x:free","available":false}]"""))
         assertEquals(listOf("nvidia/open"),ids("blockrun",
             """[{"id":"nvidia/open","billing_mode":"free"},{"id":"openai/paid","billing_mode":"paid"},{"id":"no/mode"},
                 {"id":"flat/one","billing_mode":"flat"},{"id":"contradiction","billing_mode":"free","pricing":{"input":0.2}}]"""))

@@ -169,6 +169,13 @@ class SemanticNativeActionsTest {
         val secret=run.record(call("s",read("web.search")),receipt("web.search").copy(reply="password: Sintetik#12345"),false)
         assertFalse(AdaptiveReadback.observation(secret).content.contains("Sintetik"))
         assertTrue(AdaptiveReadback.observation(run.record(call("r",null),null,false)).error)
+        // A provider limited to standalone questions: readings of this device are private context to it.
+        for(name in AdaptiveReadback.reads-setOf("today.crypto","live.weather","live.prayer")){
+            val reading=run.record(call("d-$name",read(name)),receipt(name),false)
+            assertTrue(name,AdaptiveReadback.informs(reading));assertFalse(name,AdaptiveReadback.informs(reading,standalone=true))
+            assertFalse(name,AdaptiveReadback.observation(reading,standalone=true).content.contains("data for"))
+        }
+        assertTrue(AdaptiveReadback.informs(public,standalone=true))
     }
 
     @Test fun readbackIsBoundedByTheGatewayEnvelopeNotByActionType() {

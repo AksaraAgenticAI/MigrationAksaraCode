@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
@@ -23,7 +26,7 @@ import java.util.UUID
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val ambient=AmbientController(app)
-    private val publicInference = PublicInferenceEngine.shared(app){AdaptivePoolConsent.direct(app,it)}
+    private val publicInference = AdaptivePoolConsent.engine(app)
     private val api = ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(publicInference)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
@@ -223,9 +226,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshProviders()
         viewModelScope.launch {
-            // First run and every change of approval: read due catalogues and check providers never tried here.
-            AdaptivePoolConsent.publicChanges.collectLatest{
-                publicInference.prepare()
+            // First run, every change of approval and every new network: read due catalogues and prove providers
+            // that have no answer yet. Each result is shown as it arrives.
+            merge(AdaptivePoolConsent.changes.map{},DeviceNetwork.changes(app).onEach{publicInference.networkChanged()}).collectLatest{
+                providerRefresh.publishDirect()
+                publicInference.prepare{providerRefresh.publishDirect()}
                 providerRefresh.publishDirect()
             }
         }
@@ -1748,7 +1753,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         return attempt{
             val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalPool",true))
-            result.optString("reply").takeIf{result.optString("provider") in NativeRequestPolicy.memoryProposalProviders}
+            result.optString("reply").takeIf{result.optBoolean("direct")||result.optString("provider") in NativeRequestPolicy.memoryProposalProviders}
         }
     }
     private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false,val savedEntries:List<String> = emptyList())

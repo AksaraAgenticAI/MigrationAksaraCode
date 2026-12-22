@@ -20,12 +20,20 @@ internal class PublicProviderStatus(private val engine:PublicInferenceEngine,pri
     override fun rows()=PublicProviderCatalog.providers.map{p->
         if(!approved(p.id))return@map ProviderHealthDetail(p.id,p.name,APPROVAL_REQUIRED,"",null,null,APPROVAL_REQUIRED,emptyList())
         val v=engine.health.view(p.id)
-        ProviderHealthDetail(p.id,p.name,v.status,engine.currentModel(p.id),v.http,v.firstTokenMs,v.reason,emptyList(),v.retryAfterSeconds,
+        val capacity=engine.capacity(p.id)
+        // An endpoint that answered can still have no model left to ask: each one has its own allowance.
+        val spent=capacity.models>0&&capacity.available==0&&v.status in setOf("online","ready","degraded")
+        ProviderHealthDetail(p.id,p.name,if(spent)"rate limited" else v.status,engine.currentModel(p.id),v.http,v.firstTokenMs,if(spent)"rate_limit" else v.reason,emptyList(),
+            v.retryAfterSeconds?:capacity.opensInSeconds.takeIf{spent},models=(capacity.available to capacity.models).takeIf{capacity.models>0},
             lastInference=v.verifiedAt?.let{ProviderCheckEvidence(200,v.firstTokenMs,it,"session_inference",null,v.model)})
     }
     override fun capabilities()=PublicProviderCatalog.providers.map{p->
         val v=engine.health.view(p.id)
-        ProviderCapabilityGroup(p.id,listOf(ProviderCapabilityDetail("chat",true,approved(p.id),"direct_public_endpoint",v.verifiedAt!=null,v.model.takeIf{v.verifiedAt!=null}.orEmpty(),v.verifiedAt)),engine.modelCount(p.id))
+        val capacity=engine.capacity(p.id)
+        ProviderCapabilityGroup(p.id,listOfNotNull(
+            ProviderCapabilityDetail("chat",true,approved(p.id),"direct_public_endpoint",v.verifiedAt!=null,v.model.takeIf{v.verifiedAt!=null}.orEmpty(),v.verifiedAt),
+            // Listed as reading images is a claim; an answered image is the proof.
+            if(capacity.vision==0)null else ProviderCapabilityDetail("vision",true,approved(p.id),"direct_public_endpoint",capacity.visionProven!=null,capacity.visionProven.orEmpty())),engine.modelCount(p.id))
     }
     override suspend fun probe(target:String):Unit=coroutineScope{
         PublicProviderCatalog.providers.filter{approved(it.id)&&(target.isBlank()||it.id==target)}

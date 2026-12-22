@@ -77,16 +77,27 @@ class PublicInferenceWireTest {
         assertEquals("Never repeated by the transport",4,web.requestCount)
     }
     @Test fun anAnswerThatSpendsTheAllowanceSaysSo(){
-        var spent:Long?=null
+        var spent:QuotaReset.Wait?=null
         web.enqueue(sse(delta("\n\n12"),finish).setHeader("ratelimit-remaining","0").setHeader("ratelimit-reset","600"))
         val p=provider()
-        val events=runBlocking{wire.stream(p,wire.request(p,model,"S",turns)){t->spent=t.spentForSeconds;ChatEvent.Done(t.text,p.id,emptyList())}.toList()}
-        assertEquals(600L,spent);assertEquals("Leading blank lines are not part of an answer","12",(events.last() as ChatEvent.Done).reply)
+        val events=runBlocking{wire.stream(p,wire.request(p,model,"S",turns)){t->spent=t.spentFor;ChatEvent.Done(t.text,p.id,emptyList())}.toList()}
+        assertEquals(600L,spent!!.seconds);assertEquals("Leading blank lines are not part of an answer","12",(events.last() as ChatEvent.Done).reply)
         web.enqueue(MockResponse().setResponseCode(429).setHeader("X-RateLimit-Remaining","0")
             .setHeader("X-RateLimit-Reset",java.time.Instant.now().plusSeconds(3_600).toString()))
         assertTrue("LLMFaucet publishes its reset as a date",refusal{ask()}.retryAfterSeconds!! in 3_590L..3_601L)
         web.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After","842391"))
-        assertEquals(86_400L,refusal{ask()}.retryAfterSeconds)
+        refusal{ask()}.let{assertEquals("One long header alone may be a mistake",86_400L,it.retryAfterSeconds);assertFalse(it.confirmedWait)}
+        // As OVHcloud answered: a calendar-year window of one request, used up, with nine days left.
+        web.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After","842391").setHeader("ratelimit-reset","842391").setHeader("ratelimit-remaining","0")
+            .setHeader("x-ratelimit-limit-year","1").setHeader("x-ratelimit-remaining-year","0"))
+        refusal{ask()}.let{assertEquals(842_391L,it.retryAfterSeconds);assertTrue(it.confirmedWait)}
+    }
+    @Test fun aRefusalOfOneModelIsToldApartFromTheEndpointsOwn(){
+        fun answered(body:String)=refusal{web.enqueue(MockResponse().setResponseCode(429).setBody(body));ask()}.modelOnly
+        assertTrue(answered("""{"error":{"message":"Provider returned error","code":429,"metadata":{"provider_name":"Upstream"}}}"""))
+        assertTrue(answered("""{"error":{"code":"FREE_MODEL_FAILED","type":"rate_limit_error"}}"""))
+        assertFalse(answered("""{"error":{"code":"PROMOTION_MODEL_LIMIT_REACHED"}}"""))
+        assertFalse(answered("not json"))
     }
     @Test fun failureAfterVisibleTextIsNotARefusal(){
         for(broken in listOf(sse(delta("Separuh"),"data: {\"error\":{\"code\":503}}\n\n"),sse(delta("Separuh")))){
@@ -134,10 +145,18 @@ class PublicInferenceWireTest {
     }
     @Test fun resetHeadersAreReadInEveryPublishedForm(){
         val now=1_800_000_000_000L
-        assertEquals(30L,wire.resetSeconds(30,now))
-        assertEquals(60L,wire.resetSeconds(1_800_000_060,now))
-        assertEquals(60L,wire.resetSeconds(1_800_000_060_000,now))
-        assertNull(wire.resetSeconds(-5,now))
-        assertEquals("Re-checked daily at most",86_400L,wire.resetSeconds(842_391,now))
+        for(form in listOf("60"," 60 ","59.2","1800000060","1800000060000","2027-01-15T08:01:00Z","2027-01-15T16:01:00+08:00","Fri, 15 Jan 2027 08:01:00 GMT"))
+            assertEquals(form,60L,QuotaReset.seconds(form,now))
+        for(form in listOf(null,"","-5","0","soon","NaN","99999999","1700000000","2020-01-01T00:00:00Z","9".repeat(80)))assertNull(form,QuotaReset.seconds(form,now))
+        fun read(refused:Boolean,vararg headers:Pair<String,String>)=headers.toMap().let{h->QuotaReset.read({h[it]},refused,now)}
+        assertEquals(30L,read(true,"Retry-After" to "30")!!.seconds)
+        assertNull("Allowance left: nothing to wait for",read(false,"RateLimit-Remaining" to "3","RateLimit-Reset" to "30"))
+        assertNull("A success does not carry a wait by itself",read(false,"RateLimit-Reset" to "30"))
+        assertEquals(30L,read(false,"RateLimit" to "limit=1, remaining=0, reset=30")!!.seconds)
+        assertEquals(30L,read(false,"RateLimit" to "\"minute\";r=0;t=30")!!.seconds)
+        // Daily and hourly windows.
+        read(true,"X-RateLimit-Remaining-Hour" to "0","Retry-After" to "3000")!!.let{assertEquals(3_000L,it.seconds);assertTrue(it.confirmed)}
+        read(true,"X-RateLimit-Remaining-Hour" to "0","Retry-After" to "200000")!!.let{assertEquals("Longer than the window that is used up",86_400L,it.seconds);assertFalse(it.confirmed)}
+        read(true,"Retry-After" to "200000","X-RateLimit-Remaining" to "0","X-RateLimit-Reset" to "1800200000")!!.let{assertEquals(200_000L,it.seconds);assertTrue("Two forms agree",it.confirmed)}
     }
 }

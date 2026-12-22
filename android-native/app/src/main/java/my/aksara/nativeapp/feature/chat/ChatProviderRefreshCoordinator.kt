@@ -65,17 +65,19 @@ internal class ChatProviderRefreshCoordinator(
         var directCheck: Job? = null
         try {
             val started=nowMs()
-            // Direct providers are checked from this device; the gateway is asked only about its own.
-            directCheck=if(probe&&direct!=null&&(target.isBlank()||target in direct.ids))launch{direct.probe(target)} else null
+            // Direct providers are checked from this device; the gateway is asked only about its own. Neither waits
+            // for the other: each result is shown when it arrives.
+            directCheck=if(probe&&direct!=null&&(target.isBlank()||target in direct.ids))launch{
+                direct.probe(target)
+                if(providerRefreshGate.isCurrent(requestId))publishDirect(target)
+            } else null
             if(target.isNotBlank()&&direct!=null&&target in direct.ids){
                 directCheck?.join()
-                if(providerRefreshGate.isCurrent(requestId))publishDirect(target)
                 return@launch
             }
             val response = withTimeout(if(probe) 26_000L else 20_000L){
                 if(target.isNotBlank())requireNotNull(fetchTargetHealth)(target) else fetchHealth(probe)
             }
-            directCheck?.join()
             val healthMs=nowMs()-started
             val parsed = withContext(Dispatchers.Default) {
                 val capabilities = P3Intelligence.inventory(response)
@@ -116,6 +118,8 @@ internal class ChatProviderRefreshCoordinator(
                 providers = resolvedStatuses, providerDetails = details,
                 capabilities = capabilities, modelRegistry = modelRegistry,
                 providerHealth = resolvedHealth.withRetainedChatEvidence(current.providerHealth,wallNow), healthRoundTripMs=healthMs) }
+            // Refreshing ends when both sides have reported.
+            directCheck?.join()
         } catch (e: Exception) {
             if ((e !is CancellationException || e is TimeoutCancellationException) && providerRefreshGate.isCurrent(requestId)) mutable.update {
                 val reason = if(e is TimeoutCancellationException) "Backend error: health timeout" else if (e.message?.startsWith("Backend unreachable") == true) "Backend unreachable"
@@ -127,7 +131,6 @@ internal class ChatProviderRefreshCoordinator(
             }
             if(e !is CancellationException || e is TimeoutCancellationException){
                 directCheck?.join()
-                if(providerRefreshGate.isCurrent(requestId))publishDirect()
             }
         } finally {
             if(providerRefreshGate.isCurrent(requestId)) mutable.update { it.copy(providerRefreshing=false) }

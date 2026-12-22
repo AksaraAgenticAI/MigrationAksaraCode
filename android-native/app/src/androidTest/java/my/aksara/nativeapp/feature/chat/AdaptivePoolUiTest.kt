@@ -1,0 +1,102 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import java.io.File
+import my.aksara.nativeapp.VisualTestActivity
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.network.PublicProviderCatalog
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+/** The one approval for Adaptive's recipients and the thirteen provider rows, on a real device. Fixtures only: no provider is contacted. */
+class AdaptivePoolUiTest {
+    @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
+    private val context: Context get() = compose.activity.applicationContext
+    private val store get() = context.getSharedPreferences("aksara_adaptive_pool_approval", Context.MODE_PRIVATE)
+    private lateinit var kept: Map<String, *>
+    private lateinit var theme: String
+    private val new = AdaptivePoolConsent.added
+
+    @Before fun remember() { kept = store.all; theme = AksaraThemeState.theme; store.edit().clear().commit() }
+    @After fun restore() {
+        store.edit().clear().apply { kept.forEach { (k, v) -> when (v) { is Boolean -> putBoolean(k, v); is Set<*> -> putStringSet(k, v.map { it.toString() }.toSet()) } } }.commit()
+        compose.runOnUiThread { AksaraThemeState.set(theme) }
+    }
+    private fun approved() = PublicProviderCatalog.ids.filter { AdaptivePoolConsent.direct(context, it) }.toSet()
+
+    @Test fun earlierApprovalsStandAndAreNeverExtendedSilently() {
+        assertEquals(5, new.size)
+        assertEquals(AdaptivePoolConsent.Decision.UNDECIDED, AdaptivePoolConsent.decision(context))
+        assertEquals("Only the provider the original approval named", PublicProviderCatalog.previouslyApproved, approved())
+        store.edit().putBoolean("ordinary_chat_pool_v1", true).commit()
+        assertEquals("Approving the original pool is not an approval of new recipients", PublicProviderCatalog.previouslyApproved, approved())
+        store.edit().putBoolean("direct_public_pool_v1", true).commit()
+        assertEquals("The former switch was an approval of all five", AdaptivePoolConsent.Decision.ALL, AdaptivePoolConsent.decision(context))
+        assertEquals(PublicProviderCatalog.ids, approved())
+        store.edit().putBoolean("direct_public_pool_v1", false).commit()
+        assertEquals("Switched off is an answer: not asked again", AdaptivePoolConsent.Decision.ORIGINAL, AdaptivePoolConsent.decision(context))
+        store.edit().remove("direct_public_pool_v1").putStringSet("adaptive_recipients_v2", new.drop(1).toSet()).commit()
+        assertEquals("A recipient that was never shown needs its own answer", AdaptivePoolConsent.Decision.UNDECIDED, AdaptivePoolConsent.decision(context))
+        assertFalse(new.first() in approved())
+    }
+
+    private fun scene(name: String, content: @Composable () -> Unit) {
+        compose.runOnUiThread { AksaraThemeState.set(name) }
+        compose.setContent {
+            val haze = remember { HazeState() }
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze), ocean = true)
+            CompositionLocalProvider(LocalBackdrop provides haze) { Box(Modifier.fillMaxSize().padding(12.dp)) { content() } }
+        }
+        compose.waitForIdle()
+    }
+    private fun keep(name: String, bitmap: Bitmap) = File(context.getExternalFilesDir(null), "evidence").apply { mkdirs() }
+        .let { d -> File(d, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+
+    @Test fun oneConfirmationDecidesForAllThirteenAndClosingItKeepsTheOriginalEight() {
+        var open by mutableStateOf(true)
+        scene("dark") { AdaptivePoolReview(true); if (open) AdaptivePoolConfirmation { open = false } }
+        for (id in new) compose.onNodeWithText(ProviderIdentity.of(id)!!.name, substring = true).assertExists()
+        compose.onNodeWithText("Allow All 13").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals(PublicProviderCatalog.ids, approved()); assertFalse(open)
+        compose.onNodeWithText("Adaptive uses 13 of 13 providers.").assertIsDisplayed()
+        compose.onNodeWithText("Review Provider Access").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Keep Original 8").performClick(); compose.waitForIdle()
+        assertEquals(PublicProviderCatalog.previouslyApproved, approved())
+        assertEquals(AdaptivePoolConsent.Decision.ORIGINAL, AdaptivePoolConsent.decision(context))
+        compose.onNodeWithText("Adaptive uses 8 of 13 providers.").assertIsDisplayed()
+    }
+
+    @Test fun everyProviderRowShowsItsMarkLabelAndStatusInEveryTheme() {
+        val names = ProviderConnectionStatus.expected.map { ProviderIdentity.of(it)!!.name }
+        assertEquals(13, names.size)
+        scene("default") { AksaraGlassSurface(Modifier.fillMaxWidth().testTag("list"), radius = 28.dp, role = LiquidGlassRole.Modal) {
+                Column(Modifier.padding(14.dp).verticalScroll(rememberScrollState())) { ProviderHealthContent(ChatState(loaded = true), {}, expandedId = "", onExpandedChange = {}) } } }
+        for (look in listOf("light", "dark", "default")) {
+            compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
+            for ((i, name) in names.withIndex()) {
+                val row = compose.onNodeWithText(name).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val access = compose.onAllNodesWithText(providerAccessLabel(ProviderConnectionStatus.expected[i])).fetchSemanticsNodes().map { it.boundsInRoot }
+                assertTrue("$look $name: inline label", access.any { it.left >= row.right && kotlin.math.abs(it.center.y - row.center.y) < 12f })
+            }
+            compose.onNodeWithText(names.first()).performScrollTo(); compose.waitForIdle()
+            keep("providers-$look", compose.onNodeWithTag("list").captureToImage().asAndroidBitmap())
+        }
+    }
+}

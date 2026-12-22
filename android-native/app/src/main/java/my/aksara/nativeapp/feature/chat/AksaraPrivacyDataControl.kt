@@ -38,13 +38,15 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
             if(details)PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
             val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
             // Owner-default ON, with explicit OFF always respected.
-            PrivacyNote(uiLabel(AdaptivePoolConsent.NOTICE_EN,AdaptivePoolConsent.NOTICE_MS))
+            val poolChanges by AdaptivePoolConsent.changes.collectAsState()
+            val fullPool=remember(poolChanges){AdaptivePoolConsent.decision(context)==AdaptivePoolConsent.Decision.ALL}
+            PrivacyNote(uiLabel(AdaptivePoolConsent.noticeEn(fullPool),AdaptivePoolConsent.noticeMs(fullPool)))
             AksaraCompactSelector(uiLabel("Context Sharing","Perkongsian Konteks"),listOf(on,off),if(adaptiveApproved)on else off,enabled=enabled){choice->
                 policyError=!AdaptivePoolConsent.set(context,choice==on)
                 adaptiveApproved=AdaptivePoolConsent.allowed(context)
             }
             if(!adaptiveApproved)PrivacyNote(uiLabel(AdaptivePoolConsent.OFF_EN,AdaptivePoolConsent.OFF_MS))
-            PublicProviderApproval(enabled)
+            AdaptivePoolReview(enabled)
         }
         PrivacySection(""){
             val activity=context as? my.aksara.nativeapp.MainActivity
@@ -118,17 +120,3 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     }
 }
 @Composable private fun PrivacyNote(text:String)=AksaraText(text,size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
-
-/** The one approval for public providers contacted by this device, wherever it is shown. */
-@Composable internal fun PublicProviderApproval(enabled:Boolean){
-    val context=LocalContext.current
-    val changes by AdaptivePoolConsent.publicChanges.collectAsState()
-    val approved=remember(changes){AdaptivePoolConsent.publicAllowed(context)}
-    val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        PrivacyNote(uiLabel(AdaptivePoolConsent.PUBLIC_EN,AdaptivePoolConsent.PUBLIC_MS))
-        AksaraCompactSelector(uiLabel("Public Providers","Penyedia Awam"),listOf(on,off),if(approved)on else off,enabled=enabled){choice->
-            AdaptivePoolConsent.setPublic(context,choice==on)
-        }
-    }
-}
