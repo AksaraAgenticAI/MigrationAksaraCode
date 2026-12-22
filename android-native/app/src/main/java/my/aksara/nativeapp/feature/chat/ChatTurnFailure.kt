@@ -1,0 +1,22 @@
+package my.aksara.nativeapp.feature.chat
+
+import my.aksara.nativeapp.core.network.ApiFailure
+import my.aksara.nativeapp.core.network.ChatFailurePolicy
+
+/** What the user reads when a turn ends without a finished answer. */
+internal object ChatTurnFailure {
+    const val TIMED_OUT = "The response time limit was reached. Any partial text is kept; tap Retry if needed."
+    const val STOPPED = "Generation stopped. Any partial text is kept."
+    private const val PUBLIC_HINT = " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi."
+
+    /** [mayAskPublicly]: nothing was answered yet and the turn is an ordinary question without a file. */
+    fun message(error: Exception, mayAskPublicly: Boolean): String {
+        val api = error as? ApiFailure
+        val text = error.message.orEmpty()
+        val refusedContext = text.contains("protected context", true) || text.contains("Gemini sahaja", true)
+        val retry = ChatFailurePolicy.retrySeconds(api?.retryAfter)
+        return (error.message ?: "The connection failed. Try again.") + " " + ChatFailurePolicy.recovery(api?.status) +
+            (if (mayAskPublicly && refusedContext) PUBLIC_HINT else "") +
+            if (retry != null && retry > 0) " Retry after $retry seconds." else ""
+    }
+}

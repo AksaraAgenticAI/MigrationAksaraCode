@@ -28,7 +28,7 @@ internal class ChatInferenceTransport(
         api: ChatApi, nativeBridge: AksaraNativeSystemBridge, payload: JSONObject,
         question: String, publicQuestion: String, publicOnly: Boolean,
         hasPersonalSession: Boolean, effective: ActiveAttachment?, documentText: String,
-        nativeEligible: Boolean, semanticResolved: Boolean,
+        nativeEligible: Boolean,
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
         inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
@@ -60,7 +60,7 @@ internal class ChatInferenceTransport(
         // action's own consent path. A provider call or gateway handoff is never itself authorization.
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}.orEmpty()
         // A direct model is offered the public search the gateway performs internally for its own providers.
-        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action=="web.search"&&offered.isNotEmpty())&&(nativeEligible||d.action=="media.generate")&&!semanticResolved&&!hasEpisode&&
+        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action=="web.search"&&offered.isNotEmpty())&&(nativeEligible||d.action=="media.generate")&&!hasEpisode&&
             SemanticNativeActions.webAllowed(d,webSearchEnabled)
         suspend fun execute(directive:NativeActionDirective):ChatEvent.Done?{
             val plan=SemanticNativeActions.authorizedHandoff(directive,question)

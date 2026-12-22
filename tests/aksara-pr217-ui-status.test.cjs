@@ -43,7 +43,7 @@ test("Live Execution uses shared clock and real owner scheduling, not synthetic 
  assert.match(island,/workspaceElapsedTimer\(display.startedAtElapsedMs,active,clockNow\)/);
  assert.doesNotMatch(card,/Strategy:|Effort:/);
  assert.match(live,/"", "idle"->null/);
- assert.match(owner,/pendingOwnerSynthesis!=null&&activeRequestId==requestId.*dreamingExecutionStatus="queued"/);
+ assert.match(owner,/capture\.synthesis!=null&&turn\.isCurrent.*dreamingExecutionStatus="queued"/);
  assert.match(owner,/contextMaintenance\.prepareDeferredMemory\(archive,/);
  assert.match(owner,/if\(state\.value\.busy\|\|archiveMutation\|\|requestJob\?\.isActive==true\)return@launch/);
  assert.doesNotMatch(owner,/contextMaintenance\.synthesizeOwnerFact\(synthesisInput/);

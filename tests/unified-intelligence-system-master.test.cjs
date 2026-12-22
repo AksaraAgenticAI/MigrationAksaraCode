@@ -29,16 +29,17 @@ test('the Master evidence ledger contains each of the 35 locked domains exactly 
 
 test('Chat preserves intent through shared execution, memory and connector owners', () => {
   const chat = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt', 'utf8');
-  assert.match(chat, /val routeQuestion = question/);
-  assert.match(chat, /AutonomousCore\.isRequest\(routeQuestion\)/);
-  assert.match(chat, /AutonomousTaskQueue\.isControl\(routeQuestion\)/);
+  assert.match(chat, /val question=rawQuestion\n/);
+  assert.match(chat, /AutonomousCore\.isRequest\(question\)/);
+  assert.match(chat, /AutonomousTaskQueue\.isControl\(question\)/);
   // Connectors are selected only by the provider's typed proposal; no wording-based MCP routing.
   assert.doesNotMatch(chat, /McpChatTools\.explicitRequest|McpChatTools\.registeredIntent|McpChatTools\.nativeComposition/);
-  assert.match(chat, /"connector\.use"->/);
-  assert.match(chat, /memoryQuestion=if\(localOnly\)LocalChatRoute\.question\(routeQuestion\) else routeQuestion/);
+  const actions = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatTypedActions.kt', 'utf8');
+  assert.match(actions, /"connector\.use" ->/);
+  assert.match(chat, /memoryQuestion=if\(turn\.localOnly\)LocalChatRoute\.question\(question\) else question/);
   // Natural requests reach the selected model; typed proposals execute through one validated handler.
   assert.doesNotMatch(chat, /autonomousObservation|LiveExecutionIntent|naturalCommand\(/);
-  assert.match(chat, /actionHandler=\{directive->typedAction\(directive\)\}/);
+  assert.match(chat, /actionHandler=\{typedActions\.run\(turn,offer,it\)\}/);
   const screen = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt', 'utf8');
   assert.match(screen, /fun submit\(text:String\):Boolean = currentSend\(text\)/);
   assert.doesNotMatch(screen, /SaraAssistantToggle|saraMode|Ask Sara anything/);
@@ -66,7 +67,7 @@ test('ordinary opening chat keeps opted-in Dreaming context without a greeting f
   const runtime = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt','utf8');
   const payload = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatInferencePayloadBuilder.kt','utf8');
   assert.doesNotMatch(runtime, /standaloneGreeting/);
-  assert.match(runtime, /val isolatedContext = publicOnly \|\| functionExpression!=null/);
+  assert.match(runtime, /val isolated=turn\.publicOnly\|\|route\.functionExpression!=null/);
   assert.match(payload, /memoryEnabled = savedContext\.memoryEnabled && !isolatedContext/);
   assert.match(payload, /ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
 });

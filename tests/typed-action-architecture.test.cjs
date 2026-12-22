@@ -48,10 +48,11 @@ test('gateway has no wording veto and validates typed task, media and device act
 
 test('paid media and agent tasks keep their approval owner; location leaves only on an explicit live request', () => {
   const vm = read(chat + 'ChatViewModel.kt');
-  const handler = vm.slice(vm.indexOf('suspend fun typedAction('), vm.indexOf('val payload = inferencePayload.build('));
+  const handler = read(chat + 'ChatTypedActions.kt');
   // Media still runs through the approval-owning autonomous runtime; a resolved asset reference rides along as the input.
-  assert.match(handler, /runAutonomous\(command,command,mediaApi,attachment=input\)/);
+  assert.match(handler, /autonomous\.run\(turn, api, command, eligible = true, attachment = input, mediaCommand = command\)/);
   assert.match(handler, /AksaraPermissions\.request\([^\n]*AksaraPermission\.LOCATION/);
+  assert.match(read(chat + 'ChatAutonomousTurn.kt'), /turn\.isCurrent && host\.approve\(proposal\)/);
   assert.match(handler, /publicResearchAllowed/);
-  assert.doesNotMatch(vm.slice(0, vm.indexOf('suspend fun typedAction(')), /coarseLocation/);
+  assert.doesNotMatch(vm, /coarseLocation/);
 });

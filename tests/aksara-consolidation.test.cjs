@@ -57,7 +57,7 @@ test('Chat: Skill Plugins and generic MCP are retired; official connectors and C
     assert.ok(!vm.includes(symbol), `ChatViewModel still references ${symbol}`);
   }
   // Connector execution is selected by the provider's typed action, not keyword routing.
-  assert.match(vm, /targetIds=listOf\(connector\)/);
+  assert.match(read(chat + 'ChatTypedActions.kt'), /targetIds = listOf\(connector\)/);
   const tools = read(chat + 'McpChatTools.kt');
   assert.ok(!/SKILL_GUIDANCE|inferencePolicy|namedRegistration/.test(tools), 'skill/MCP prompt injection must be gone');
   assert.match(tools, /targetIds:\s*List<String>/);

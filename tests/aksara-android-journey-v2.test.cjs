@@ -73,7 +73,7 @@ test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",(
  assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
  const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
- assert.match(vm,/inferenceTransport\.collect\(api, nativeBridge, payload/);
+ assert.match(vm,/inferenceTransport\.collect\(route\.api,route\.bridge,payload/);
  // A direct turn may stream for longer than the gateway watchdog; its sockets bound inactivity instead.
  assert.match(transport,/if\(hasPersonalSession&&!collaborate\|\|!hasPersonalSession&&api\.usesPublicInference\(\)\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
  const core=path.join(path.dirname(vmPath),"../../core/network");
@@ -263,11 +263,11 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/LocalWorkspaceAmbient\.current\?\.takeIf\{operations\.isEmpty\(\)\}/);
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
-  assert.match(vm,/val routeQuestion = question/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*routingMode=requestMode\)/);
+  assert.match(vm,/val question=rawQuestion\n/);
+  assert.match(vm,/val user=Message\(UUID\.randomUUID\(\)\.toString\(\),"user",\(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+ChatTurnAttachments\.note\(input\),\s*provider=privateModel\?\.let\{"aksara_local"\},model=privateModel,routingMode=mode\)/);
   assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
-  assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
+  assert.match(vm,/inferencePayload\.build\([\s\S]*?isolated,route\.ambientReply,context\.history/);
   assert.match(payload,/val ambientReply=if\(!isolatedContext\)acceptedAmbient else ""/);
   assert.match(payload,/ambientReply=ambientReply/);
   assert.match(vm,/ambient\.rememberReply\(user\.id,acceptedAmbient\)/);
@@ -325,7 +325,8 @@ test("owner-only defaults enable context and memory without first-use dialog or 
   assert.match(privacy,/Mode\.AUTOMATIC->uiLabel\("On","Hidup"\)/);
   assert.match(payload,/val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
   assert.match(payload,/if\(ordinaryQuestionOnly\)\{[\s\S]*?payload\.put\("memoryNotes",""\)/);
-  assert.match(vm,/semanticEnabled&&AdaptiveContextSharing\.allowed/);
+  const recall=fs.readFileSync(path.join(src,"ChatContextRecall.kt"),"utf8");
+  assert.match(recall,/!AdaptiveContextSharing\.allowed\(host\.app\)[\s\S]{0,120}return emptyList\(\)[\s\S]*NativeSemanticRetrieval\.rank\(/);
 });
 
 
@@ -333,10 +334,10 @@ test("context sharing governs cloud maintenance and device notes do not override
  const src=path.dirname(vmPath);
  const maintenance=fs.readFileSync(path.join(src,"ChatContextMaintenance.kt"),"utf8");
  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
- const vm=fs.readFileSync(vmPath,"utf8");
+ const recall=fs.readFileSync(path.join(src,"ChatContextRecall.kt"),"utf8");
  assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptiveContextSharing\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
  assert.match(maintenance,/!hasPersonalSession&&AdaptiveContextSharing\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
  assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&\s*savedContext\.memoryEnabled/);
- assert.match(vm,/question\.length in 4\.\.1000&&savedContext\.memoryEnabled/);
+ assert.match(recall,/turn\.question\.length !in 4\.\.1000 \|\| !savedContext\.memoryEnabled/);
 });

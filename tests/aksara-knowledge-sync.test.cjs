@@ -98,9 +98,9 @@ test("knowledge stays bounded: an unrelated question carries no product section"
 
 test("every client route uses the shared Brain and leaves the user's words unchanged",()=>{
  const vm=read(app+"feature/chat/ChatViewModel.kt"),builder=read(app+"feature/chat/ChatInferencePayloadBuilder.kt");
- assert.match(vm,/brain=productKnowledge\(question,previous\)/,"ChatGPT plan");
- assert.match(vm,/val brainKnowledgeIds=productKnowledge\(question,previous\)\.second/,"Adaptive and BYOK");
- assert.match(vm,/product=localProduct/,"on-device");
+ assert.match(read(app+"feature/chat/ChatGptPlanTurn.kt"),/host\.productKnowledge\(/,"ChatGPT plan");
+ assert.match(vm,/val brainKnowledgeIds=productKnowledge\(question,turn\.previous\)\.second/,"Adaptive and BYOK");
+ assert.match(read(app+"feature/chat/ChatOnDeviceTurn.kt"),/host\.productKnowledge\(/,"on-device");
  assert.match(read(app+"core/network/NativePromptAssembler.kt"),/brain\.identity\([\s\S]{0,80}prepared\.optJSONArray\("knowledgeIds"\)/);
  for(const route of ["PersonalInferenceSession.kt","PublicInferenceEngine.kt"])assert.match(read(app+"core/network/"+route),/NativePromptAssembler\.system\(/,route);
  assert.match(read(app+"feature/voice/VoiceContent.kt"),/AksaraBrain\.load\(context\)\.core/);

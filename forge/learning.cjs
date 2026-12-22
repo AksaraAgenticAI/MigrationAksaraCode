@@ -31,32 +31,34 @@ function timing(samples,reference){
 }
 function fixtures(read){
   const chat="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
-  const vm=read(chat+"ChatViewModel.kt"),screen=read(chat+"AksaraScreen.kt");
+  // One turn: its orchestration, what makes it eligible for native tools, and what a typed proposal may do.
+  const vm=["ChatViewModel.kt","ChatTurn.kt","ChatTypedActions.kt"].map(file=>read(chat+file)).join("\n"),screen=read(chat+"AksaraScreen.kt");
   const rows=read("docs/android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md").split("\n")
     .filter(x=>/^\|\s*\d+\s*\|/.test(x)).map(x=>x.split("|").slice(1,-1).map(v=>v.trim()));
   // Connector requests: the provider's typed proposal selects only a registered connector, privacy admission uses the
   // owner's words, and the dispatcher passes that exact connector (no wording/keyword route exists any more).
-  const guarded=s=>s.includes("val semanticChat=!offline&&!planSelected&&!localOnly&&!nativeDeterministic&&!publicOnly&&")&&s.includes("val semanticConnector=semanticChat&&\n                    McpChatTools.requestAdmission(routeQuestion)==McpChatTools.RequestAdmission.PROCEED")&&
-    s.includes("if(connectorCatalogue.none{it.first==connector})")&&
-    /McpChatTools\.run\(app,api,routeQuestion,[\s\S]*?targetIds=listOf\(connector\)\)/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(routeQuestion))ambientContext");
+  const guarded=s=>s.includes("val semanticChat=!offline&&!turn.planSelected&&!turn.localOnly&&turn.nativeEligible&&")&&s.includes("val nativeEligible = !publicOnly && attachment == null")&&
+    s.includes("val semanticConnector=semanticChat&&McpChatTools.requestAdmission(question)==McpChatTools.RequestAdmission.PROCEED")&&
+    s.includes("if (offer.connectors.none { it.first == connector })")&&
+    /McpChatTools\.run\(app, offer\.api, turn\.question,[\s\S]*?targetIds = listOf\(connector\)\)/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(question))ambientContext");
   const captured=s=>/LocalWorkspaceIslandOpen provides \{islandOpen=true\}/.test(s)&&
     !/LocalWorkspaceIslandOpen provides \{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);
   const dispatch=s=>
-    s.includes("NativeExecutionIntent.matches(routeQuestion)")&&s.includes("val routeQuestion = question")&&s.includes('"user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note')&&
-    ["AutonomousCore.isRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(routeQuestion)"))&&s.includes("McpChatTools.run(app,api,routeQuestion,")&&
-    s.includes("memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion")&&
-    s.includes("publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory")&&guarded(s);
+    s.includes("NativeExecutionIntent.matches(question)")&&s.includes("val question=rawQuestion\n")&&s.includes('"user",(displayQuestion?.takeIf{it.isNotBlank()}?:question)+ChatTurnAttachments.note(input)')&&
+    ["AutonomousCore.isRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(question)"))&&
+    s.includes("memoryQuestion=if(turn.localOnly)LocalChatRoute.question(question) else question")&&
+    s.includes("turn.publicQuestion,turn.publicOnly,isolated,route.ambientReply,context.history")&&guarded(s);
   const slow={environment:"synthetic",ms:31000,assertions:true};
   return {
     "EL-001":classified(rows)&&!classified(rows.map(([n,d,,a,b])=>[n,d,a,b]))&&
       !classified(rows.slice(1))&&!classified(rows.map(r=>[...r.slice(0,2),"",...r.slice(3)])),
-    "EL-002":guarded(vm)&&!guarded(vm.replaceAll("requestAdmission(routeQuestion)","requestAdmission(question)"))&&
-      !guarded(vm.replaceAll("if(connectorCatalogue.none{it.first==connector})","if(false)"))&&!guarded(vm.replaceAll("targetIds=listOf(connector)","targetIds=connectorCatalogue.map{it.first}")),
+    "EL-002":guarded(vm)&&!guarded(vm.replaceAll("requestAdmission(question)","requestAdmission(turn.publicQuestion)"))&&
+      !guarded(vm.replaceAll("if (offer.connectors.none { it.first == connector })","if (false)"))&&!guarded(vm.replaceAll("targetIds = listOf(connector)","targetIds = offer.connectors.map { it.first }")),
     "EL-003":/test-cortex-bootstrap.py.*timeout:60000/.test(read("tests/cortex-workstation.test.cjs"))&&
       timing([slow,slow],29400).review&&timing([slow],29400).passed&&!timing([{...slow,assertions:false}],29400).passed,
     "EL-004":captured(screen)&&!captured(screen.replaceAll("LocalWorkspaceIslandOpen provides {islandOpen=true}","LocalWorkspaceIslandOpen provides {LocalWorkspaceIslandOpen.current?.invoke()}")),
-    "EL-005":dispatch(vm)&&!dispatch(vm.replaceAll("val routeQuestion = question","question"))&&
-      !dispatch(vm.replaceAll("(displayQuestion?.takeIf{it.isNotBlank()}?:question)+note","routeQuestion+note"))&&!dispatch(vm.replaceAll("!publicOnly","true"))
+    "EL-005":dispatch(vm)&&!dispatch(vm.replaceAll("val question=rawQuestion\n","val question=rawQuestion.trim()\n"))&&
+      !dispatch(vm.replaceAll("(displayQuestion?.takeIf{it.isNotBlank()}?:question)+ChatTurnAttachments.note(input)","question+ChatTurnAttachments.note(input)"))&&!dispatch(vm.replaceAll("!publicOnly","true"))
   };
 }
 module.exports={ledger,consolidate,fixtures,timing,classified};

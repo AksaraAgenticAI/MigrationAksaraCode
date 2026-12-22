@@ -202,8 +202,11 @@ test("performance work preserves canonical fingerprint and avoids idle ambient p
  const ready=coordinator.slice(coordinator.indexOf("suspend fun retrieveReady("),coordinator.indexOf("suspend fun retrieve("));
  assert.match(ready,/!derivedIndexMutex\.tryLock\(\)/);
  assert.match(ready,/withTimeoutOrNull\(budgetMs\)[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint\.compute\(semanticCorpus\)\s*\{\s*ensureActive\(\)\s*\}[\s\S]*?indexedContextFingerprint!=fingerprint[\s\S]*?engine\.retrieve\(/);
- assert.match(vm,/foregroundRecallStarted/);
- assert.match(vm,/withTimeoutOrNull\(remaining\)\{NativeSemanticRetrieval\.rank/);
+ const recall=source("ChatContextRecall.kt");
+ assert.match(vm,/foregroundRecallMs/);
+ // Local retrieval and the optional cloud ranking share one time budget.
+ assert.match(recall,/budgetMs = remaining\(startedAtMs\)/);
+ assert.match(recall,/val budget = remaining\(startedAtMs\)\.coerceAtMost\(1200L\)[\s\S]*?withTimeoutOrNull\(budget\) \{ NativeSemanticRetrieval\.rank/);
  assert.match(fp,/messages.forEach \{ row ->\s*checkActive\(\)/);
  assert.match(screen,/if\(!ambientEligible\)\{snapshotFlow \{ ambientEligible \}.first \{ it \};continue\}/);
  assert.doesNotMatch(screen,/if\(!ambientEligible\)\{kotlinx.coroutines.delay\(1000L\)/);

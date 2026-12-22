@@ -1,0 +1,105 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
+import my.aksara.nativeapp.core.network.*
+import my.aksara.nativeapp.core.storage.Message
+
+/** Chooses which earlier turns, memories and document passages go with a question. Local ranking only improves the choice. */
+internal class ChatContextRecall(private val host: ChatTurnHost) {
+    /** The history and topics for one provider request. [engine] and [corpus] are set when the local index did the ranking. */
+    class Selection(
+        val history: List<Message>,
+        val factTopics: List<String> = emptyList(),
+        val skillTopics: List<String> = emptyList(),
+        val engine: UnifiedContextEngine? = null,
+        val corpus: List<Message> = emptyList(),
+    )
+
+    private val state get() = host.state
+    private val savedContext get() = host.savedContext
+
+    /** [completed] is the answer when ranking is unavailable: an unsupported device or a cold index must not break chat. */
+    suspend fun select(turn: ChatTurn, completed: List<Message>, limits: PersonalContextBudget.Limits?, startedAtMs: Long): Selection {
+        val plain = Selection(completed)
+        if (!ContextPolicy.canRankHistory(turn.question, state.value.archive.size, savedContext.memoryNotes) || !host.memoryAvailable ||
+            !NativeResourceGovernor.allowEmbeddingWork(host.app)) return plain
+        return try {
+            state.update { it.copy(responsePhase = "recall") }
+            val engine = host.derivedContext.readyEngine()
+            val corpus = if (engine == null) emptyList() else state.value.archive.filterNot { it.id == turn.user.id || it.id == turn.assistant.id }
+            val notes = savedContext.memoryNotes
+            val retrieval = engine?.let {
+                host.derivedContext.retrieveReady(it, ConversationTurns.answeredPairs(turn.previous), corpus, turn.question,
+                    limits?.chars ?: NativeMemoryIntegrity.MEMORY_BUDGET, limits?.turns ?: 24,
+                    savedContext.learning.factStamps, notes, state.value.sessionStarts, budgetMs = remaining(startedAtMs))
+            }
+            state.update { it.copy(lastRetrievalMs = SystemClock.elapsedRealtime() - startedAtMs) }
+            if (retrieval == null) return plain
+            state.update { it.copy(lastSemanticMatches = retrieval.semanticMatches.size, lastGraphMatches = retrieval.graphMatches.size) }
+            Selection(ConversationTurns.withoutOpenQuestions(retrieval.history),
+                (retrieval.memoryTopics + ContextPolicy.semanticFactTopics(notes, retrieval.semanticMatches, savedContext.learning.factStamps)).distinct(),
+                retrieval.skillTopics, engine, corpus)
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { host.derivedContext.resetEngine(); plain }
+        catch (_: LinkageError) { host.derivedContext.resetEngine(); plain }
+    }
+
+    /**
+     * Skill topics for the question: from the local index when it answered, otherwise from the optional cloud ranking,
+     * which shares the same time budget and needs the owner's context sharing.
+     */
+    suspend fun skillTopics(turn: ChatTurn, selection: Selection, api: ChatApi, mayAskCloud: Boolean, startedAtMs: Long): List<String> {
+        if (!savedContext.learning.semanticEnabled) return emptyList()
+        if (selection.engine != null) return selection.skillTopics
+        if (!mayAskCloud || turn.attachment != null || turn.question.length !in 4..1000 || !savedContext.memoryEnabled ||
+            !AdaptiveContextSharing.allowed(host.app) || !NativeResourceGovernor.allowExtraWork(host.app)) return emptyList()
+        val budget = remaining(startedAtMs).coerceAtMost(1200L)
+        if (budget <= 0) return emptyList()
+        return try { withTimeoutOrNull(budget) { NativeSemanticRetrieval.rank(api, turn.question, savedContext.learning) } ?: emptyList() }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+    }
+
+    /** The passages of the attached document that matter for the question, or the whole text when ranking is unavailable. */
+    suspend fun documentText(turn: ChatTurn): String {
+        val whole = turn.attachment?.documentText.orEmpty()
+        if (whole.isBlank() || !NativeResourceGovernor.allowEmbeddingWork(host.app)) return whole
+        return try {
+            val engine = host.derivedContext.ensureUnifiedContextEngine() ?: return whole
+            val recall = engine.retrieveDocument(turn.question, whole, turn.attachment?.documentName.orEmpty())
+            state.update { it.copy(lastDocumentRetrievalMs = recall.elapsedMs, lastDocumentChunks = recall.totalChunks, lastDocumentSelectedChunks = recall.selectedChunks) }
+            recall.text.ifBlank { whole }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { whole }
+        catch (_: LinkageError) { whole }
+    }
+
+    private fun remaining(startedAtMs: Long) = (BUDGET_MS - (SystemClock.elapsedRealtime() - startedAtMs)).coerceAtLeast(0L)
+    private companion object { const val BUDGET_MS = 1500L }
+}
+
+/** Looks up older sessions at most once per turn, before any provider or on-device session exists. */
+internal class ChatArchiveRecall(private val host: ChatTurnHost, private val turn: ChatTurn) {
+    private var found: List<NativeEpisodicMemory.Hit>? = null
+    val available = host.memoryAvailable && host.storageReadable
+
+    suspend fun hits(request: NativeEpisodicMemory.Request): List<NativeEpisodicMemory.Hit> {
+        if (!available || request.topic.isBlank()) return emptyList()
+        found?.let { return it }
+        host.state.update { it.copy(responsePhase = "recall") }
+        val snapshot = host.state.value
+        return host.derivedContext.recallArchive(snapshot.archive, snapshot.sessionStarts,
+            (turn.previous.map { it.id } + turn.user.id + turn.assistant.id).toSet(), request, host.savedContext.learning.factStamps,
+            onValidation = { active ->
+                if (turn.isCurrent) host.state.update { it.copy(responsePhase = if (active) "recall_validate" else "recall") }
+            }).also { found = it }
+    }
+
+    /** Older turns for the ChatGPT route, only on an explicit request and only what may leave the device. */
+    suspend fun shareableExcerpt(request: NativeEpisodicMemory.Request): String {
+        val hits = hits(request)
+        return if (hits.isEmpty()) "" else NativeEpisodicMemory.context(hits).takeUnless { NativeSemanticRetrieval.blocksMemory(it) }.orEmpty()
+    }
+}
