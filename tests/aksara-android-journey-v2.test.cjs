@@ -323,6 +323,12 @@ test("owner-only defaults enable context and memory without first-use dialog or 
   assert.match(consent,/getBoolean\(KEY,DEFAULT_ENABLED\)/);
   assert.doesNotMatch(vm,/AdaptivePoolConsent\.hasChoice|adaptivePool=true/);
   assert.doesNotMatch(screen,/proposal\.adaptivePool/);
+  // The approval is opened by the owner, from a provider page or AI Provider Privacy. No screen raises it.
+  const callers=fs.readdirSync(src).filter(name=>name.endsWith(".kt")&&/AdaptivePoolConfirmation\s*[({]/.test(fs.readFileSync(path.join(src,name),"utf8")));
+  assert.deepEqual(callers,["AdaptivePoolConsent.kt"]);
+  assert.match(consent,/if\(asking\)AdaptivePoolConfirmation\{asking=false\}/);
+  for(const place of ["ProviderHealthContent.kt","AksaraPrivacyDataControl.kt"])
+    assert.match(fs.readFileSync(path.join(src,place),"utf8"),/AdaptivePoolReview\(/);
   assert.match(privacy,/AksaraCompactSelector\(uiLabel\("Context Sharing","Perkongsian Konteks"\)/);
   assert.match(privacy,/Mode\.AUTOMATIC->uiLabel\("On","Hidup"\)/);
   assert.match(payload,/val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);

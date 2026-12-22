@@ -485,18 +485,6 @@ const val WelcomeText = "Good to see you, curious mind."
     val liquidTouch=remember { LiquidTouchController() }
     // Main Chat only, and only while nothing is presented over it.
     val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!cameraVisionOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
-    // The owner is asked once, where Adaptive is used, about providers their approval never named. Chat goes on
-    // with the approved ones meanwhile.
-    val poolChanges by AdaptivePoolConsent.changes.collectAsStateWithLifecycle()
-    var askingPool by remember{mutableStateOf(false)}
-    LaunchedEffect(chatExposed,state.loaded,state.busy,poolChanges){
-        if(!chatExposed||!state.loaded||state.busy)return@LaunchedEffect
-        kotlinx.coroutines.delay(600)
-        askingPool=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-            AdaptivePoolConsent.allowed(context)&&AdaptivePoolConsent.decision(context)==AdaptivePoolConsent.Decision.UNDECIDED&&!ChatGptTrialOwner.routeSelected&&
-                runCatching{my.aksara.nativeapp.core.network.PersonalProviderVault(context.applicationContext).access().mode=="Adaptive"}.getOrDefault(false)}
-    }
-    if(askingPool)AdaptivePoolConfirmation{askingPool=false}
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.

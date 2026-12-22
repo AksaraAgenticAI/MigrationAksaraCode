@@ -23,7 +23,7 @@ Developed by **Shaiful Ridhwan** · Android 12+ · ARM64 · Kotlin · Jetpack Co
 | Voice | Dictate messages, hold a live Voice Chat, record Voice Notes, listen to replies in Listening Mode and use Live Translation. Speech recognition uses the Android Speech Engine or the offline Sherpa ONNX Engine. |
 | Aksara HUB | Browser, Literature, Generate Image and Generate Video. |
 | Reading | Words of Wisdom, free-verse poetry, a novel and the 30 chapters of Beyond the Code, available offline. |
-| Dashboard | Clock and calendar, weather, prayer times, crypto market, GitHub activity, tutorials and home-screen widgets. |
+| Dashboard | Clock and calendar, weather, prayer times, crypto market, GitHub activity and home-screen widgets. |
 | Connectors | GitHub, Netlify, Sentry, Notion, Gmail and Google Calendar, Docs, Sheets and Slides. Actions that change data ask for approval. |
 | Code | An optional Ubuntu workstation called Cortex, with one Terminal, OpenCode, Hermes Agent and SSH workspaces. |
 
@@ -46,7 +46,7 @@ Generate Video needs a compatible video provider; without one it cannot produce 
 
 **Aksara Free Fallback** has 13 providers. NaraRouter, OpenRouter, Groq, Gemini, SEA-LION, Cloudflare Workers AI and CrowLLM are served by the Aksara Native Gateway. APIsFreeLLM, LLMFaucet, Kilo, AI Horde, OVHcloud and BlockRun are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
 
-All 13 belong to Adaptive under one approval. If you approved the original eight providers, Aksara asks once, in Main Chat, whether the five newer ones may join; keeping the original eight is always possible, and **Review Provider Access** in AI Provider Privacy changes the answer later. LLMFaucet forwards requests to other services and AI Horde runs on volunteer computers, so both receive only a standalone question: never history, memory or documents, and never the result of an action that read this device or your workspace.
+All 13 belong to Adaptive under one approval. The original eight work from the start. The five newer ones join only after you allow them with **Review Provider Access**, on their page in Free Fallback or in AI Provider Privacy, and you can withdraw that at any time. Aksara never interrupts Main Chat to ask. LLMFaucet forwards requests to other services and AI Horde runs on volunteer computers, so both receive only a standalone question: never history, memory or documents, and never the result of an action that read this device or your workspace.
 
 Adaptive weighs observed speed against observed quality: finished answers, valid actions, valid structured replies, your ratings and a fixed synthetic question sheet. Thinking modes shift that balance. A provider that is out of allowance or unreachable is left alone until it may be asked again, then returns by itself.
 
