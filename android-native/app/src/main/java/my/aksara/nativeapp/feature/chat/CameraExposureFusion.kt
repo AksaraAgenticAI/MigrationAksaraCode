@@ -13,6 +13,7 @@ import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.Point
 import org.opencv.imgproc.Imgproc
 import org.opencv.photo.Photo
 import java.io.File
@@ -56,8 +57,7 @@ internal object CameraExposureFusion {
                 finally { source.release(); bitmap.recycle() }
             }
             if (originals.any { it.size() != originals[1].size() }) return@withContext CameraFusionResult(frames[1],1)
-            val aligner = Photo.createAlignMTB(4,4,true)
-            try { aligner.process(originals,aligned) } finally { aligner.clear() }
+            align(originals,aligned)
             if (aligned.size != 3 || aligned.any { it.empty() || it.size() != aligned[1].size() })
                 return@withContext CameraFusionResult(frames[1],1)
             currentCoroutineContext().ensureActive()
@@ -76,5 +76,34 @@ internal object CameraExposureFusion {
             CameraFusionResult(frames[1],3)
         } catch (failure: Throwable) { output.delete(); throw failure }
         finally { originals.forEach { it.release() }; aligned.forEach { it.release() }; fused.release(); bytes.release(); rgba.release() }
+    }
+
+    /** AlignMTB.process() takes its result list as input in the Java binding, so it never returns the aligned
+     * frames. This is the same sequence: shift every frame onto the middle one, then keep the shared area. */
+    private fun align(frames: List<Mat>, aligned: MutableList<Mat>) {
+        val aligner = Photo.createAlignMTB(4,4,true)
+        val pivot = Mat()
+        val gray = Mat()
+        try {
+            Imgproc.cvtColor(frames[1],pivot,Imgproc.COLOR_RGB2GRAY)
+            val shifts = frames.mapIndexed { index,frame ->
+                if (index == 1) Point(0.0,0.0) else {
+                    Imgproc.cvtColor(frame,gray,Imgproc.COLOR_RGB2GRAY)
+                    aligner.calculateShift(pivot,gray)
+                }
+            }
+            val left = shifts.maxOf { it.x }.toInt().coerceAtLeast(0)
+            val top = shifts.maxOf { it.y }.toInt().coerceAtLeast(0)
+            val right = frames[1].cols() + shifts.minOf { it.x }.toInt().coerceAtMost(0)
+            val bottom = frames[1].rows() + shifts.minOf { it.y }.toInt().coerceAtMost(0)
+            if (right <= left || bottom <= top) return
+            frames.forEachIndexed { index,frame ->
+                val shifted = Mat()
+                try {
+                    aligner.shiftMat(frame,shifted,shifts[index])
+                    aligned.add(shifted.submat(top,bottom,left,right))
+                } finally { shifted.release() }
+            }
+        } finally { aligner.clear(); pivot.release(); gray.release() }
     }
 }
