@@ -25,10 +25,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-class ChatViewModel(app: Application) : AndroidViewModel(app) {
+/** The transports are parameters so that a journey through the whole app can be answered by a scripted local server. */
+class ChatViewModel internal constructor(app: Application, private val publicInference: PublicInferenceEngine, transport: ChatApi) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, AdaptiveContextSharing.engine(app), ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app))
     internal val ambient=AmbientController(app)
-    private val publicInference = AdaptiveContextSharing.engine(app)
-    private val api = ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(publicInference)
+    private val api = transport.withPublicInference(publicInference)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
     internal val mcpApproval = mcpApprovals.approval

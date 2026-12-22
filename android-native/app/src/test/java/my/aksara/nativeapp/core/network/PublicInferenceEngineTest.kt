@@ -354,7 +354,7 @@ class PublicInferenceEngineTest {
     private fun run(payload:()->JSONObject)=run(payload())
     @Test fun oneSheetPerProviderAndNoneForSmallAllowances()=runBlocking{
         catalogues["kilo"]=listOf("kilo-auto/free","a:free").map{PublicProviderCatalog.Model(it)}
-        answer={_,body->if(body.toString().contains("Answer every question"))reply("""{"a":34,"b":"Kumar","c":"Jumaat","d":10,"e":"ara","f":"perpustakaan","g":"no","h":[12,14,16]}""") else reply("12")}
+        answer={_,body->if(body.toString().contains("Answer every question"))reply("""{"a":34,"b":"Kumar","c":"Jumaat","d":10,"e":"ara","f":"perpustakaan","g":"no","h":[12,14,16],"i":"menyapu","j":"kereta"}""") else reply("12")}
         prove("ovhcloud","llmfaucet");engine.probe("kilo");calls.clear()
         assertEquals(1.0,engine.assess("kilo")!!.score,0.0);assertNull("Not again so soon",engine.assess("kilo"))
         assertNull(engine.assess("ovhcloud"));assertNull(engine.assess("llmfaucet"));assertNull("Never answered yet",engine.assess("blockrun"))

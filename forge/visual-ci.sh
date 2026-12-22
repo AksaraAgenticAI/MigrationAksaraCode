@@ -74,7 +74,7 @@ recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
 [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
 sleep 2
 suite_failed=0
-for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest; do
+for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest PortalLayoutTest ChatJourneyTest; do
   wait_transport
   if timeout 240 adb -s emulator-5554 shell am instrument -w -r \
     -e class "my.aksara.nativeapp.$suite" io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
@@ -107,7 +107,8 @@ manifest = root / "capture/visual-manifest.json"
 report = json.loads(manifest.read_text())
 assert len(report["captures"]) == 44
 suites = []
-for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "WorkspaceTouchRegressionTest"):
+for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "WorkspaceTouchRegressionTest",
+             "PortalLayoutTest", "ChatJourneyTest"):
     log = root / (name + ".txt")
     raw = log.read_bytes()
     match = re.search(rb"^OK \(([1-9][0-9]*) tests?\)", raw, re.M)

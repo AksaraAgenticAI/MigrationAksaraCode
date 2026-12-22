@@ -63,7 +63,7 @@ class PublicProviderCatalogTest {
         val rows=PublicProviderCatalog.parse(PublicProviderCatalog.provider("kilo"),JSONObject("""{"data":[
             {"id":"a:free","context_length":131072,"top_provider":{"max_completion_tokens":8192},"supported_parameters":["tools","reasoning"],"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}},
             {"id":"b:free","supported_parameters":["temperature"]},{"id":"c:free"}]}"""))
-        assertEquals(PublicProviderCatalog.Model("a:free",131072,8192,true,true,true),rows[0])
+        assertEquals(PublicProviderCatalog.Model("a:free",131072,8192,true,true,true,temperature=false),rows[0])
         assertEquals(false,rows[1].tools)
         assertNull("Unreported is unknown, not unsupported",rows[2].tools)
         assertNull(rows[2].contextTokens)

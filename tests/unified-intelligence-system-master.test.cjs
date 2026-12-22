@@ -11,7 +11,7 @@ test('the full Forge audit and offline instrumentation gates stay available', ()
     assert.match(workflow, new RegExp(`node forge/forge\\.cjs ${report}`));
   }
   assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest/);
-  assert.match(emulator, /WorkspaceTouchRegressionTest/);
+  for(const suite of ["WorkspaceTouchRegressionTest","PortalLayoutTest","ChatJourneyTest"])assert.equal(emulator.split(suite).length-1,2,suite+" runs and counts as evidence");
   assert.match(emulator, /settings put global animator_duration_scale 1/);
   assert.match(emulator, /screenrecord --time-limit 180 --bit-rate 4000000/);
   assert.match(emulator,/workspace-ui-motion\.mp4/);
