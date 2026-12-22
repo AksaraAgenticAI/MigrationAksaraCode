@@ -22,8 +22,7 @@
    "ranked": [
     "aksara-overview",
     "feature-status",
-    "forge-product",
-    "retired-features"
+    "forge-product"
    ]
   },
   {
@@ -61,6 +60,7 @@
    },
    "ranked": [
     "memory-retrieval",
+    "memory-control",
     "aksara-overview"
    ]
   },
@@ -109,6 +109,7 @@
    },
    "ranked": [
     "voice-audio",
+    "offline-use",
     "retired-features"
    ]
   },
@@ -120,8 +121,9 @@
    },
    "ranked": [
     "live-translation",
+    "offline-use",
     "customization",
-    "voice-audio"
+    "feature-status"
    ]
   },
   {
@@ -132,7 +134,7 @@
    },
    "ranked": [
     "customization",
-    "byok-adaptive",
+    "offline-use",
     "execution-local-media",
     "studio-antara"
    ]
@@ -174,8 +176,8 @@
    "ranked": [
     "byok-adaptive",
     "adaptive-providers",
-    "studio-antara",
-    "ai-models"
+    "ai-models",
+    "studio-antara"
    ]
   },
   {
@@ -244,7 +246,7 @@
     "cortex-agents",
     "ai-models",
     "linux-agent",
-    "aksara-overview"
+    "offline-use"
    ]
   },
   {
@@ -332,9 +334,8 @@
    },
    "ranked": [
     "product-history",
-    "byok-adaptive",
-    "retired-features",
-    "linux-agent"
+    "linux-agent",
+    "retired-features"
    ]
   },
   {
@@ -660,9 +661,9 @@
    },
    "ranked": [
     "adaptive-providers",
-    "web-research",
     "aksara-overview",
-    "android-ownership"
+    "android-ownership",
+    "thinking-context"
    ]
   },
   {
@@ -673,6 +674,7 @@
    },
    "ranked": [
     "adaptive-providers",
+    "offline-use",
     "ai-models",
     "provider-access"
    ]
@@ -723,8 +725,8 @@
    "ranked": [
     "askesis-memory",
     "local-runtimes",
-    "ai-models",
-    "dreaming-memory"
+    "offline-use",
+    "ai-models"
    ]
   },
   {
@@ -736,7 +738,8 @@
    "ranked": [
     "askesis-memory",
     "aksara-overview",
-    "feature-status"
+    "feature-status",
+    "local-runtimes"
    ]
   },
   {
@@ -793,9 +796,7 @@
    },
    "ranked": [
     "linux-agent",
-    "default-journey",
-    "liquid-touch",
-    "mcp-connectors"
+    "default-journey"
    ]
   },
   {
@@ -808,7 +809,7 @@
     "cortex-agents",
     "ai-models",
     "linux-agent",
-    "aksara-overview"
+    "offline-use"
    ]
   },
   {
@@ -830,7 +831,8 @@
    "ranked": [
     "mcp-connectors",
     "conversation-history",
-    "feature-status"
+    "feature-status",
+    "askesis-memory"
    ]
   },
   {
@@ -873,7 +875,8 @@
    },
    "ranked": [
     "default-journey",
-    "aksara-overview"
+    "aksara-overview",
+    "offline-use"
    ]
   },
   {
@@ -919,7 +922,6 @@
    },
    "ranked": [
     "document-intelligence",
-    "byok-adaptive",
     "execution-local-media"
    ]
   },
@@ -993,7 +995,8 @@
    "ranked": [
     "execution-editor-debugger",
     "cortex-workstation",
-    "product-history"
+    "product-history",
+    "feature-status"
    ]
   },
   {
@@ -1030,9 +1033,9 @@
    },
    "ranked": [
     "execution-paid-media",
-    "byok-adaptive",
-    "askesis-memory",
-    "provider-access"
+    "offline-use",
+    "camera-media",
+    "adaptive-providers"
    ]
   },
   {
@@ -1065,8 +1068,7 @@
     "first": "retired-features"
    },
    "ranked": [
-    "retired-features",
-    "byok-adaptive"
+    "retired-features"
    ]
   },
   {
@@ -1139,6 +1141,236 @@
     "none": true
    },
    "ranked": []
+  },
+  {
+   "id": "owner-effects-ms",
+   "question": "Apa perbezaan Liquid Glass, Liquid Touch dan Reverse Gravity? Macam mana aku nak gunakan setiap satu?",
+   "expect": {
+    "includes": [
+     "liquid-touch",
+     "reverse-gravity"
+    ]
+   },
+   "ranked": [
+    "reverse-gravity",
+    "liquid-touch",
+    "byok-adaptive",
+    "web-research"
+   ]
+  },
+  {
+   "id": "owner-providers-ms",
+   "question": "Senaraikan semua 13 provider Aksara Free Fallback dan terangkan perbezaan API Key, IP Based dan Anonymous.",
+   "expect": {
+    "includes": [
+     "adaptive-providers",
+     "provider-access"
+    ]
+   },
+   "ranked": [
+    "provider-access",
+    "adaptive-providers",
+    "aksara-overview",
+    "ai-models"
+   ]
+  },
+  {
+   "id": "owner-memory-ms",
+   "question": "Apa hubungan Askesis, Dreaming Memory, E5-Small Retrieval dan Hybrid Memory? Kalau Askesis tak dipasang, memory masih berfungsi ke?",
+   "expect": {
+    "first": "askesis-memory"
+   },
+   "ranked": [
+    "askesis-memory",
+    "memory-retrieval",
+    "offline-use",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "owner-false-premise-ms",
+   "question": "Betul ke Aksara menggunakan Kali Linux melalui PRoot dan mempunyai Music Player serta Radio terbina dalam?",
+   "expect": {
+    "includes": [
+     "product-history",
+     "camera-media"
+    ]
+   },
+   "ranked": [
+    "product-history",
+    "camera-media",
+    "memory-control",
+    "byok-adaptive"
+   ]
+  },
+  {
+   "id": "owner-offline-ms",
+   "question": "Kalau aku offline, apa yang masih boleh aku gunakan dalam Aksara? Adakah Cortex, Askesis dan Liquid Touch memerlukan internet?",
+   "expect": {
+    "first": "offline-use"
+   },
+   "ranked": [
+    "offline-use",
+    "aksara-overview",
+    "liquid-touch",
+    "feature-status"
+   ]
+  },
+  {
+   "id": "owner-shake-ms",
+   "question": "Aku sedang membaca jawapan kau sekarang. Kalau aku goncangkan telefon dan kemudian biarkan selama beberapa saat, apa yang akan berlaku kepada jawapan kau sendiri?",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "product-history",
+    "system-bridge",
+    "web-research"
+   ]
+  },
+  {
+   "id": "offline-en",
+   "question": "What still works in Aksara with no internet connection?",
+   "expect": {
+    "first": "offline-use"
+   },
+   "ranked": [
+    "offline-use",
+    "default-journey",
+    "memory-retrieval",
+    "local-runtimes"
+   ]
+  },
+  {
+   "id": "offline-download-en",
+   "question": "Which app features need a download before they work offline?",
+   "expect": {
+    "first": "offline-use"
+   },
+   "ranked": [
+    "offline-use",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "offline-flight-ms",
+   "question": "Kat dalam kapal terbang, fungsi mana yang jalan?",
+   "expect": {
+    "first": "offline-use"
+   },
+   "ranked": [
+    "offline-use",
+    "askesis-memory"
+   ]
+  },
+  {
+   "id": "offline-terminal-ms",
+   "question": "Boleh guna terminal tanpa line?",
+   "expect": {
+    "includes": [
+     "offline-use",
+     "linux-agent"
+    ]
+   },
+   "ranked": [
+    "offline-use",
+    "linux-agent",
+    "studio-antara"
+   ]
+  },
+  {
+   "id": "askesis-status-en",
+   "question": "Is Askesis finished or still being evaluated?",
+   "expect": {
+    "first": "local-runtimes"
+   },
+   "ranked": [
+    "local-runtimes"
+   ]
+  },
+  {
+   "id": "askesis-status-ms",
+   "question": "Askesis tu dah siap ke belum, dan macam mana nak pasang?",
+   "expect": {
+    "includes": [
+     "local-runtimes"
+    ]
+   },
+   "ranked": [
+    "local-runtimes",
+    "feature-status",
+    "ai-models"
+   ]
+  },
+  {
+   "id": "memory-without-askesis-en",
+   "question": "Do I need Askesis for memory to work?",
+   "expect": {
+    "includes": [
+     "askesis-memory"
+    ]
+   },
+   "ranked": [
+    "offline-use",
+    "askesis-memory",
+    "dreaming-memory",
+    "memory-retrieval"
+   ]
+  },
+  {
+   "id": "memory-roles-en",
+   "question": "Which part stores my memories and which part searches them, E5 or Askesis?",
+   "expect": {
+    "includes": [
+     "askesis-memory"
+    ]
+   },
+   "ranked": [
+    "askesis-memory"
+   ]
+  },
+  {
+   "id": "provider-states-en",
+   "question": "What is the difference between registered, ready, online and rate limited providers?",
+   "expect": {
+    "includes": [
+     "adaptive-providers"
+    ]
+   },
+   "ranked": [
+    "adaptive-providers",
+    "provider-access",
+    "android-ownership",
+    "retired-features"
+   ]
+  },
+  {
+   "id": "shake-en",
+   "question": "What happens to your reply if I shake my phone and then hold it still?",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "system-bridge"
+   ]
+  },
+  {
+   "id": "false-premise-en",
+   "question": "Is there a built-in music player, and does it run Kali?",
+   "expect": {
+    "includes": [
+     "product-history",
+     "camera-media"
+    ]
+   },
+   "ranked": [
+    "product-history",
+    "camera-media",
+    "creator-philosophy",
+    "retired-features"
+   ]
   }
  ]
 }

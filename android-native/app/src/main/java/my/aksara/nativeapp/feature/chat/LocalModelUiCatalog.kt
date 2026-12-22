@@ -15,7 +15,7 @@ internal data class LocalModelCandidate(val id:String,val name:String,val tier:S
 }
 internal data class LocalModelCatalogSnapshot(val candidates:List<LocalModelCandidate>,val legacyMemory:LocalModelCandidate?)
 internal data class LocalModelUiRow(val candidate:LocalModelCandidate,val installed:Boolean=false,
-    val selected:Boolean=false,val available:Boolean=false,val status:String="Evaluating")
+    val selected:Boolean=false,val available:Boolean=false)
 
 /** One immutable manifest shared by the UI and the exact model evaluation job.
  * No remote catalog override or model bytes in the APK. */
