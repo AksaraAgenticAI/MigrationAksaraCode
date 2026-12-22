@@ -38,7 +38,8 @@ class PublicProviderLiveTest {
         val wanted=System.getenv("AKSARA_LIVE_PUBLIC_PROVIDERS").orEmpty().split(',').map{it.trim()}.filter{it.isNotEmpty()}
         assumeTrue("Live provider check not requested",wanted.isNotEmpty())
         val selected=PublicProviderCatalog.providers.filter{"all" in wanted||it.id in wanted}
-        val chosen=cases.filter{it.quick||System.getenv("AKSARA_LIVE_CASES")=="all"}
+        val named=System.getenv("AKSARA_LIVE_CASES").orEmpty().split(',').filter{it.isNotBlank()}
+        val chosen=cases.filter{if(named.isEmpty())it.quick else "all" in named||it.name in named}
         val brain=AksaraBrain.parse(File("src/main/assets/aksara-brain.json").readText())
         val out=JSONObject()
         selected.map{provider->async(Dispatchers.IO){provider.id to check(provider,chosen,brain)}}.awaitAll().forEach{(id,row)->out.put(id,row)}
@@ -59,7 +60,7 @@ class PublicProviderLiveTest {
             if(case.image&&models.none{it.vision}){results.put(case.name,"not sent: no eligible model reads images");continue}
             val payload=JSONObject().put("question",case.question).put("contextFallback",true).put("equalProviderPool",true).put("webSearchEnabled",false)
                 .put("history",JSONArray(case.history.mapIndexed{i,t->JSONObject().put("role",if(i%2==0)"user" else "assistant").put("content",t)}))
-            if(case.image)payload.put("media",JSONArray().put(JSONObject().put("mimeType","image/png").put("data",RED_SQUARE_PNG)))
+            if(case.image)payload.put("imageFallbackConsent",true).put("media",JSONArray().put(JSONObject().put("mimeType","image/png").put("data",RED_SQUARE_PNG)))
             if(case.actions.isNotEmpty())payload.put("nativeIntentRouting",true).put("allowedNativeHandoffActions",JSONArray(case.actions))
             val before=refusals.length()
             val started=System.nanoTime();fun ms()=(System.nanoTime()-started)/1_000_000

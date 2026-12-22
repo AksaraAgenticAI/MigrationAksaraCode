@@ -14,7 +14,7 @@ internal class PublicProviderHealth(
     restored:String?=null
 ){
     enum class Scope{PROVIDER,MODEL}
-    private class ModelState(var cooldownUntil:Long=0,var http:Int?=null,var firstTokenMs:Double?=null,val recent:ArrayDeque<Long> = ArrayDeque())
+    private class ModelState(var cooldownUntil:Long=0,var http:Int?=null,var firstTokenMs:Double?=null,var failedAt:Long=0,val recent:ArrayDeque<Long> = ArrayDeque())
     private class State(
         var cooldownUntil:Long=0,var http:Int?=null,var reason:String="",var checkedAt:Long=0,
         var successes:Double=0.0,var failures:Double=0.0,var firstTokenMs:Double?=null,
@@ -84,12 +84,12 @@ internal class PublicProviderHealth(
     /** A definite refusal or an interrupted answer. [retryAfterSeconds] from the endpoint always wins. */
     fun failure(id:String,model:String,http:Int?,reason:String,retryAfterSeconds:Long?=null)=synchronized(lock){
         val at=now();val s=state(id)
-        val scope=scope(id,http,s)
+        val scope=scope(id,model,http,s)
         s.failedAt=at;s.checkedAt=at
         val pause=retryAfterSeconds?.let{it*1000}?:pause(id,http,s,at)
         val until=at+pause.coerceIn(1_000L,DAY_MS)
         val m=s.models.getOrPut(model){ModelState()}
-        m.cooldownUntil=maxOf(m.cooldownUntil,until);m.http=http
+        m.cooldownUntil=maxOf(m.cooldownUntil,until);m.http=http;m.failedAt=at
         if(scope==Scope.PROVIDER){
             s.failures=s.failures*DECAY+1;s.successes*=DECAY
             s.http=http;s.reason=reason;s.model=model;s.cooldownUntil=maxOf(s.cooldownUntil,until)
@@ -97,12 +97,14 @@ internal class PublicProviderHealth(
         if(s.models.size>MAX_MODEL_STATES)s.models.entries.sortedBy{it.value.cooldownUntil}.take(s.models.size-MAX_MODEL_STATES).map{it.key}.forEach(s.models::remove)
         persist()
     }
-    private fun scope(id:String,http:Int?,s:State):Scope=when(http){
+    private fun scope(id:String,model:String,http:Int?,s:State):Scope=when(http){
         // Payment, unknown-model and request-shape answers concern the model that was asked for.
         400,402,404,410,413,422->Scope.MODEL
         // No account exists, so once anything has been answered an access refusal is about that model.
         401,403->if(s.successAt>0)Scope.MODEL else Scope.PROVIDER
         429->if(PublicProviderCatalog.providers.firstOrNull{it.id==id}?.limits?.any{it.perModel}==true)Scope.MODEL else Scope.PROVIDER
+        // An endpoint that serves many upstreams relays the outage of one. A second one since its last answer is the endpoint's own.
+        in 500..599->if(s.successAt>0&&s.models.none{(other,m)->other!=model&&(m.http?:0)>=500&&m.failedAt>=s.successAt})Scope.MODEL else Scope.PROVIDER
         else->Scope.PROVIDER
     }
     private fun pause(id:String,http:Int?,s:State,at:Long):Long=when(http){

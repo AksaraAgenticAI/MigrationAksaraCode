@@ -83,6 +83,14 @@ class PublicProviderHealthTest {
         h.success("kilo","a",900);h.spent("kilo","a",60)
         assertEquals("rate limited",h.view("kilo").status)
     }
+    @Test fun oneUpstreamOutageDoesNotCloseAnEndpointThatJustAnswered(){
+        val h=health()
+        h.success("kilo","a",500);h.failure("kilo","b",503,"http_503")
+        assertNull(h.available(p("kilo"),"b"));assertNotNull(h.available(p("kilo"),"a"))
+        h.failure("kilo","b",503,"http_503");assertNotNull(h.available(p("kilo"),"a"))
+        h.failure("kilo","c",502,"http_502");assertNull(h.available(p("kilo"),"a"))
+        h.failure("blockrun","x",503,"http_503");assertNull("Never answered: assume the endpoint itself",h.available(p("blockrun"),"y"))
+    }
     @Test fun allowancesAndCooldownsSurviveRestartWithoutContent(){
         val h=health()
         repeat(2){h.use("ovhcloud","a")}

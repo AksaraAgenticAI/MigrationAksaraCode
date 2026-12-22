@@ -2,6 +2,7 @@
 # Ask the real public Free Fallback endpoints fixed synthetic questions through the production Android engine.
 #   scripts/verify-public-providers.sh              one question per provider
 #   scripts/verify-public-providers.sh kilo --all   every case for one provider
+#   AKSARA_LIVE_CASES=vision,tool scripts/verify-public-providers.sh kilo,blockrun   named cases only
 # Uses the free allowance of this machine's address. No key, account, history or personal data is involved.
 # Extra Gradle arguments can be passed in AKSARA_GRADLE_ARGS. This is not physical-device evidence.
 set -euo pipefail
