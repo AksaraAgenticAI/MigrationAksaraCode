@@ -31,16 +31,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 
 /**
- * Gravity: a shake lets the visible Main Chat bubbles fall, and a tap brings them home.
+ * Reverse Gravity: a shake loosens the visible Main Chat bubbles, which fall and collide on their own. When the reader
+ * leaves them alone for two seconds, or taps, they are drawn back up to exactly where they belong.
  *
  * Only presentation moves. Every bubble keeps its place in the list and its real content; while Gravity is engaged its
- * own graphics layer is translated and rotated by the simulation, so text, media, streaming and Liquid Glass are the
- * live ones, not copies. Bodies are created from the bubbles on screen at that moment and dropped on return.
+ * own graphics layer is translated, rotated and scaled by the simulation, so text, media, streaming and Liquid Glass
+ * are the live ones, not copies. Bodies are created from the bubbles on screen at that moment and dropped on return.
  * Main thread only.
  */
 @Stable internal class ChatGravityController {
@@ -49,6 +51,9 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
     /** Bubbles are away from home: they draw through a layer and the chat surface waits for the tap. */
     val engaged: Boolean get() = phase != Phase.IDLE
     val falling: Boolean get() = phase == Phase.FALLING
+    /** The surface owns touches while bubbles are displaced, but not while the chat itself has called them back. */
+    val holdsTouch: Boolean get() = engaged && !recalled
+    private var recalled = false
     /** True only while something moves. The frame loop exists exactly as long as this is true. */
     var running by mutableStateOf(false); private set
     /** Advances once per simulated frame; read only inside layer blocks, so a frame never recomposes a bubble. */
@@ -64,7 +69,9 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
     private var lastFrame = 0L
     private var pending = 0f
     private var blend = 1f
+    private var seed = 0
     val gravity = ScreenGravity()
+    val idle = GravityIdle()
     var viewport: LayoutCoordinates? = null
     var fingerDown = false
 
@@ -76,7 +83,7 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
     }
 
     /** Let the bubbles on screen fall. [pushX]/[pushY] is the screen direction of the shake (unit length). */
-    fun release(density: Float, pushX: Float, pushY: Float): Boolean {
+    fun release(density: Float, pushX: Float, pushY: Float, now: Long = android.os.SystemClock.elapsedRealtimeNanos()): Boolean {
         if (engaged) return false
         val area = viewport?.takeIf { it.isAttached } ?: return false
         this.density = density
@@ -95,27 +102,44 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
             val slot = world.add(x, y, w, h)
             if (slot < 0) continue
             bodies[slot] = node; node.slot = slot; homeX[slot] = x; homeY[slot] = y
-            // The shake itself loosens the bubbles; neighbours differ a little so they do not move as one sheet.
-            val vary = (slot * 7 % 5 - 2) / 2f
-            world.kick(slot, pushX * (KICK + vary * 30f), pushY * KICK * .6f, vary * .5f)
         }
         if (world.count == 0) return false
+        // No two shakes play out alike.
+        seed = seed * 31 + now.toInt()
+        world.launch(pushX, pushY, gravity.x, gravity.y, seed)
+        idle.begin(now)
+        recalled = false
         pending = 0f; blend = 1f; lastFrame = 0L
         phase = Phase.FALLING; running = true
         return true
     }
 
-    /** Spring every bubble home. Safe to call at any time. */
+    /** Draw every bubble back up to its place, one after another. Safe to call at any time. */
     fun restore() {
         if (phase != Phase.FALLING) return
-        home.begin(world.count)
-        for (i in 0 until world.count) {
-            home.dx[i] = world.renderX(i, blend) - homeX[i]; home.dy[i] = world.renderY(i, blend) - homeY[i]
-            home.angle[i] = world.renderAngle(i, blend)
-            home.vx[i] = world.vx[i] * .5f; home.vy[i] = world.vy[i] * .5f; home.spin[i] = world.spin[i] * .5f
-        }
+        displace()
+        for (i in 0 until world.count) home.depth[i] = world.renderX(i, blend) * gravity.x + world.renderY(i, blend) * gravity.y
+        home.begin(world.count, gravity.x, gravity.y, seed)
         lastFrame = 0L
         phase = Phase.RETURNING; running = true
+    }
+
+    /** The chat needs its bubbles back now (a new message, a reply, the keyboard, another layout): all at once. */
+    fun recall() {
+        if (!engaged || recalled) return
+        if (phase == Phase.FALLING) displace()
+        recalled = true
+        home.recall(world.count)
+        lastFrame = 0L
+        phase = Phase.RETURNING; running = true
+    }
+
+    private fun displace() {
+        for (i in 0 until world.count) {
+            home.dx[i] = world.renderX(i, blend) - homeX[i]; home.dy[i] = world.renderY(i, blend) - homeY[i]
+            home.angle[i] = world.renderAngle(i, blend); home.scale[i] = world.renderScale(i, blend)
+            home.vx[i] = world.vx[i]; home.vy[i] = world.vy[i]; home.spin[i] = world.spin[i]
+        }
     }
 
     /** Put every bubble home now, for a screen that is going away. */
@@ -123,7 +147,7 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
         if (!engaged) return
         for (i in 0 until world.count) { bodies[i]?.slot = -1; bodies[i] = null }
         world.reset(0f, 0f)
-        phase = Phase.IDLE; running = false
+        phase = Phase.IDLE; running = false; recalled = false
     }
 
     /** New gravity from the sensor; a resting pile only starts again when the phone really turned. */
@@ -139,7 +163,7 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
         if (!falling) return
         val width = area.size.width / density - 2 * SIDE_INSET
         val height = area.size.height / density - 2 * END_INSET
-        if (kotlin.math.abs(width - world.width) > 1f || kotlin.math.abs(height - world.height) > world.height * .3f) { restore(); return }
+        if (kotlin.math.abs(width - world.width) > 1f || kotlin.math.abs(height - world.height) > world.height * .3f) { recall(); return }
         if (kotlin.math.abs(height - world.height) < .1f) return
         world.resize(world.width, height)
         lastFrame = 0L; running = true
@@ -173,8 +197,8 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
         for (i in 0 until world.count) {
             val place = bodies[i]?.coordinates?.takeIf { it.isAttached } ?: continue
             val top = area.localPositionOf(place, Offset.Zero)
-            homeX[i] = top.x / density - SIDE_INSET + world.halfWidth[i]
-            homeY[i] = top.y / density - END_INSET + world.halfHeight[i]
+            homeX[i] = top.x / density - SIDE_INSET + world.homeHalfWidth[i]
+            homeY[i] = top.y / density - END_INSET + world.homeHalfHeight[i]
         }
     }
 
@@ -185,7 +209,15 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
             val place = node.coordinates?.takeIf { it.isAttached } ?: continue
             var at = place.localPositionOf(area, point)
             val slot = node.slot
-            if (falling && slot >= 0) at -= Offset((world.renderX(slot, blend) - homeX[slot]) * density, (world.renderY(slot, blend) - homeY[slot]) * density)
+            if (falling && slot >= 0) {
+                // The point as the bubble sees it: undo its shift, then its turn and its smaller size about the centre.
+                val cx = place.size.width / 2f; val cy = place.size.height / 2f
+                val px = at.x - (world.renderX(slot, blend) - homeX[slot]) * density - cx
+                val py = at.y - (world.renderY(slot, blend) - homeY[slot]) * density - cy
+                val turn = world.renderAngle(slot, blend); val c = kotlin.math.cos(turn); val s = kotlin.math.sin(turn)
+                val scale = world.renderScale(slot, blend)
+                at = Offset(cx + (c * px + s * py) / scale, cy + (c * py - s * px) / scale)
+            }
             if (at.x >= 0f && at.y >= 0f && at.x < place.size.width && at.y < place.size.height) return true
         }
         return false
@@ -200,13 +232,14 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
         val angle = if (returning) home.angle[slot] else world.renderAngle(slot, blend)
         scope.translationX = dx * density; scope.translationY = dy * density
         scope.rotationZ = angle * DEGREES
+        val scale = if (returning) home.scale[slot] else world.renderScale(slot, blend)
+        scope.scaleX = scale; scope.scaleY = scale
     }
 
     private companion object {
         /** Clearance from the viewport edge; its corners are rounded like the bubbles, so nothing is cut off. */
         const val SIDE_INSET = 4f
         const val END_INSET = 4f
-        const val KICK = 170f
         const val MAX_FRAME = 1f / 24f
         const val DEGREES = 57.29578f
     }
@@ -244,7 +277,7 @@ internal class GravityBubbleNode(private var controller: ChatGravityController) 
 
 /**
  * The chat viewport. Idle, it only notes that a finger is down (a shake is not accepted then) and never consumes.
- * Engaged, it owns the touch: the list must not scroll under displaced bubbles, and one short tap returns them.
+ * Engaged, it owns the touch: the list must not scroll under displaced bubbles, and one short tap returns them early.
  */
 internal fun Modifier.gravitySurface(controller: ChatGravityController): Modifier = this
     .onPlaced { controller.viewport = it; controller.viewportChanged() }
@@ -253,7 +286,7 @@ internal fun Modifier.gravitySurface(controller: ChatGravityController): Modifie
             try {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 controller.fingerDown = true
-                val owned = controller.engaged
+                val owned = controller.holdsTouch
                 if (owned) down.consume()
                 var tap = owned
                 while (true) {
@@ -266,7 +299,10 @@ internal fun Modifier.gravitySurface(controller: ChatGravityController): Modifie
                     if (event.changes.none { it.pressed }) break
                 }
                 if (tap) controller.restore()
-            } finally { controller.fingerDown = false }
+            } finally {
+                controller.fingerDown = false
+                controller.idle.touched(android.os.SystemClock.elapsedRealtimeNanos())
+            }
         }
     }
 
@@ -295,7 +331,11 @@ private class GravitySensor(private val context: Context, private val controller
     override fun onSensorChanged(event: SensorEvent) {
         val v = event.values
         controller.gravity.update(event.timestamp, v[0], v[1], rotation)
-        if (controller.engaged) { controller.gravityChanged(); return }
+        if (controller.engaged) {
+            if (controller.idle.update(event.timestamp, v[0], v[1], v[2])) controller.idle.touched(android.os.SystemClock.elapsedRealtimeNanos())
+            controller.gravityChanged()
+            return
+        }
         if (controller.fingerDown || scrolling()) shake.mute(event.timestamp + AFTER_TOUCH_NANOS)
         if (shake.update(event.timestamp, v[0], v[1], v[2])) {
             // The bubbles are left behind by the phone, so they move against its last push.
@@ -316,7 +356,7 @@ private class GravitySensor(private val context: Context, private val controller
 /**
  * Hosts Gravity for the Main Chat screen. [available] is false whenever the chat is not in plain reading state (another
  * surface is open, the keyboard is up, a reply is being generated, or there are no messages); becoming unavailable
- * returns the bubbles. [content] identifies the conversation as shown, so new content also returns them.
+ * recalls the bubbles. [content] identifies the conversation as shown, so new content also recalls them.
  */
 @Composable internal fun rememberChatGravity(available: Boolean, content: Any?, scrolling: () -> Boolean): ChatGravityController {
     val controller = remember { ChatGravityController() }
@@ -325,9 +365,9 @@ private class GravitySensor(private val context: Context, private val controller
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Reduced motion, battery saver and thermal limits already have one owner; a screen reader needs bubbles in place.
     val allowed = available && aksaraMotionAllowed() && !screenReaderActive(context)
-    LaunchedEffect(allowed) { if (!allowed) controller.restore() }
+    LaunchedEffect(allowed) { if (!allowed) controller.recall() }
     val shown = remember { arrayOf(content) }
-    LaunchedEffect(content) { if (shown[0] != content) { shown[0] = content; controller.restore() } }
+    LaunchedEffect(content) { if (shown[0] != content) { shown[0] = content; controller.recall() } }
     // Observed outside composition: the host is the whole chat screen, and it must not recompose as the bubbles let go.
     LaunchedEffect(allowed, density) {
         if (!allowed) return@LaunchedEffect
@@ -344,6 +384,16 @@ private class GravitySensor(private val context: Context, private val controller
         while (true) {
             snapshotFlow { controller.running }.first { it }
             while (controller.running) withFrameNanos(frame)
+        }
+    }
+    LaunchedEffect(controller) {
+        // Sleeps until the earliest moment the bubbles could be due home; each movement of the hand moves that moment.
+        snapshotFlow { controller.falling }.collectLatest { falling ->
+            while (falling) {
+                val left = controller.idle.leftNanos(android.os.SystemClock.elapsedRealtimeNanos())
+                if (left <= 0L && !controller.fingerDown) { controller.restore(); break }
+                delay((left / 1_000_000L).coerceAtLeast(200L))
+            }
         }
     }
     DisposableEffect(lifecycle) {

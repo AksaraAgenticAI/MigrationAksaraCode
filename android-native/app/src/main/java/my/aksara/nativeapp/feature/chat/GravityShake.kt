@@ -78,6 +78,64 @@ internal class ShakeDetector {
 }
 
 /**
+ * Decides when the reader has stopped playing with the fallen bubbles. Only the hand counts: a push, a shake or a real
+ * turn of the phone. Sensor noise, tremor, slow drift, a phone that lies flat or is simply held at an angle, and the
+ * pile's own motion never do, so none of them can keep the bubbles away from home.
+ */
+internal class GravityIdle {
+    private var lastNanos = 0L
+    private var gx = 0f; private var gy = 0f; private var gz = 0f
+    // The attitude the phone is judged against. It follows slowly, which is what absorbs drift.
+    private var rx = 0f; private var ry = 0f; private var rz = 0f
+    private var push = 0f; private var turning = 0f
+    /** When the reader last did something. Sensor timestamps may use another clock, so the caller reports it. */
+    var activeNanos = 0L; private set
+
+    fun begin(now: Long) { activeNanos = now; lastNanos = 0L; push = 0f; turning = 0f }
+    fun touched(now: Long) { if (now > activeNanos) activeNanos = now }
+    fun leftNanos(now: Long): Long = IDLE_NANOS - (now - activeNanos)
+
+    /** One accelerometer sample (m/s²). Returns true when it shows deliberate movement. */
+    fun update(nanos: Long, x: Float, y: Float, z: Float): Boolean {
+        if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return false
+        val dt = (nanos - lastNanos) / 1e9f
+        if (lastNanos == 0L || dt <= 0f || dt > .5f) {
+            lastNanos = nanos; gx = x; gy = y; gz = z; rx = x; ry = y; rz = z; push = 0f; turning = 0f
+            return false
+        }
+        lastNanos = nanos
+        val fast = 1f - exp(-dt / ATTITUDE_SECONDS)
+        var lx = x - gx; var ly = y - gy; var lz = z - gz
+        // One knock or a noisy sample is not a gesture, a sustained push is: strength is limited, then averaged.
+        val strength = sqrt(lx * lx + ly * ly + lz * lz)
+        if (strength > KNOCK) { val k = KNOCK / strength; lx *= k; ly *= k; lz *= k }
+        gx += lx * fast; gy += ly * fast; gz += lz * fast
+        push += (minOf(strength, KNOCK) - push) * (1f - exp(-dt / PUSH_SECONDS))
+        val slow = 1f - exp(-dt / DRIFT_SECONDS)
+        rx += (gx - rx) * slow; ry += (gy - ry) * slow; rz += (gz - rz) * slow
+        val tx = gx - rx; val ty = gy - ry; val tz = gz - rz
+        turning = if (sqrt(tx * tx + ty * ty + tz * tz) > TURN) turning + dt else 0f
+        if (turning < TURN_SECONDS && push < PUSH) return false
+        rx = gx; ry = gy; rz = gz; turning = 0f
+        return true
+    }
+
+    companion object {
+        const val IDLE_NANOS = 2_000_000_000L
+        private const val ATTITUDE_SECONDS = .15f
+        private const val DRIFT_SECONDS = 1.2f
+        private const val PUSH_SECONDS = .12f
+        /** Change of gravity's direction, m/s²: about 6 degrees within a second or so. */
+        private const val TURN = 1f
+        /** A turn lasts; the swing that a knock leaves in the filter does not. */
+        private const val TURN_SECONDS = .2f
+        private const val KNOCK = 12f
+        /** Above tremor and the sway of someone walking, below a relaxed shake. */
+        private const val PUSH = 4f
+    }
+}
+
+/**
  * Gravity along the screen plane, from the same samples: x to the right and y down as the user sees the screen,
  * 1 = standard gravity. Lightly smoothed, so a shake still pushes the bubbles while hand tremor does not.
  */

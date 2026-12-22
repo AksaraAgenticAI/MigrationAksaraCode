@@ -49,7 +49,7 @@ class GravityWorldTest {
         world.run(.15f)
         assertTrue("falls at once", world.vy[0] > 200f)
         world.run(4f)
-        assertEquals(screenHeight - 30f, world.y[0], 1.5f)
+        assertEquals("rests on its smaller visible edge", screenHeight - 24f, world.y[0], 1.5f)
         assertTrue(world.sleeping)
         assertEquals(0f, world.vy[0], 0f)
     }
@@ -75,6 +75,19 @@ class GravityWorldTest {
         assertTrue("settles", world.sleeping)
     }
 
+    @Test fun aShakenFullScreenSettlesForEveryShake() {
+        var worst = 0f
+        repeat(60) { seed ->
+            val world = chat(180f to 58f, 300f to 130f, 112f to 40f, 220f to 64f, 260f to 90f, 140f to 40f, 90f to 40f)
+            world.launch(if (seed % 2 == 0) 1f else -1f, 0f, 0f, 1f, seed)
+            // Bubbles that let go apart hit each other at speed; one step of that is about 10 dp and is gone in the next.
+            world.run(8f) { world.assertInside(); worst = max(worst, world.deepest()) }
+            assertTrue("$seed at rest ${world.deepest()}", world.deepest() < 1.5f); assertTrue("$seed settles", world.sleeping)
+        }
+        println("GravityWorld: shaken full screen, worst overlap in motion %.1f dp".format(worst))
+        assertTrue("$worst", worst < 16f)
+    }
+
     @Test fun thirtyWildSecondsStayStable() {
         val world = GravityWorld().apply { reset(screenWidth, screenHeight) }
         for (i in 0 until 14) world.add(80f + (i % 2) * 190f, 25f + i * 42f, 90f + (i * 37 % 60), 34f)
@@ -92,39 +105,40 @@ class GravityWorldTest {
         assertTrue("overlap $worst", worst < 16f)
     }
 
-    @Test fun tiltStaysSubtleAndTheFallDoesNotBounceLikeRubber() {
+    @Test fun textStaysReadableAndTheFallDoesNotBounceLikeRubber() {
         val world = chat(240f to 60f, 130f to 44f, 200f to 80f)
         world.kick(1, 200f, 0f, 3f)
         var landed = false; var rise = 0f
         world.run(5f) {
             for (i in 0 until 3) assertTrue(abs(world.angle[i]) <= GravityWorld.MAX_ANGLE + 1e-4f)
-            if (world.y[2] > screenHeight - 42f) landed = true
-            if (landed) rise = max(rise, screenHeight - 40f - world.y[2])
+            if (world.y[2] > screenHeight - 34f) landed = true
+            if (landed) rise = max(rise, screenHeight - 32f - world.y[2])
         }
         assertTrue(landed); assertTrue("rebound $rise dp", rise < 40f)
     }
 
     @Test fun everyKindOfScreenComesToRest() {
         val random = kotlin.random.Random(11)
-        val times = ArrayList<Float>(); var stuck = 0
+        val times = ArrayList<Float>(); var stuck = 0; var moving = 0f
         repeat(400) { case ->
             val world = GravityWorld().apply { reset(screenWidth, screenHeight) }
             var y = -random.nextFloat() * 60f; var i = 0
             while (y < screenHeight) {
                 val w = 70f + random.nextFloat() * 250f; val h = listOf(40f, 58f, 80f, 130f, 260f)[random.nextInt(5)]
-                val s = world.add(if (i++ % 2 == 0) screenWidth - 8f - w / 2 else 8f + w / 2, y + h / 2, w, h); y += h + 14f
-                if (s >= 0) world.kick(s, 170f + (s * 7 % 5 - 2) * 15f, 0f, (s * 7 % 5 - 2) / 4f)
+                world.add(if (i++ % 2 == 0) screenWidth - 8f - w / 2 else 8f + w / 2, y + h / 2, w, h); y += h + 14f
             }
             val lean = (case % 5 - 2) * .2f
+            world.launch(1f, 0f, lean, 1f, case)
             var steps = 0
-            while (!world.sleeping && steps < 120 * 12) { world.step(lean, 1f); steps++ }
+            while (!world.sleeping && steps < 120 * 12) { world.step(lean, 1f); steps++; moving = max(moving, world.deepest()); assertTrue(world.finite()) }
             if (!world.sleeping) stuck++
             times.add(steps * GravityWorld.STEP)
             assertTrue("overlap in case $case: ${world.deepest()}", world.deepest() < 3f)
         }
         times.sort()
         println("GravityWorld: rest after %.1f s median, %.1f s p95, %.1f s worst; still moving %d of 400".format(times[200], times[380], times.last(), stuck))
-        assertEquals(0, stuck)
+        println("GravityWorld: worst overlap in motion %.1f dp".format(moving))
+        assertEquals(0, stuck); assertTrue("overlap in motion $moving", moving < 24f)
     }
 
     @Test fun aRestingPileWakesForARealTurnButNotForNoise() {
@@ -151,7 +165,7 @@ class GravityWorldTest {
         assertEquals(-1, small)
         world.run(3f) ; world.run(2f, 0f, -1f); world.run(2f, 1f, 0f)
         assertEquals(0f, world.angle[tall], 0f)
-        assertTrue("still covers the viewport", world.y[tall] - 700f <= 2f && world.y[tall] + 700f >= screenHeight - 2f)
+        assertTrue("still covers the viewport", world.y[tall] - 560f <= 2f && world.y[tall] + 560f >= screenHeight - 2f)
     }
 
     @Test fun aLongConversationIsBoundedToWhatFitsOnScreen() {
@@ -172,23 +186,130 @@ class GravityWorldTest {
         world.resize(screenWidth, screenHeight - 48f)
         assertFalse(world.sleeping)
         world.run(4f)
-        assertEquals(screenHeight - 48f - 30f, world.y[0], 2.1f)
+        assertEquals(screenHeight - 48f - 24f, world.y[0], 2.1f)
     }
 
-    @Test fun everyBubbleReturnsExactlyHome() {
+    @Test fun everyBubbleShrinksToEightyPercentAndCollidesAtThatSize() {
+        val world = chat(200f to 60f, 260f to 90f)
+        world.launch(1f, 0f, 0f, 1f, 1)
+        var smallest = 1f; var last = 1f; var jump = 0f
+        world.run(4f) { for (i in 0 until 2) {
+            smallest = minOf(smallest, world.scale[i]); if (i == 0) { jump = max(jump, abs(world.scale[0] - last)); last = world.scale[0] }
+            assertEquals("the box is the visible box", world.homeHalfWidth[i] * world.scale[i], world.halfWidth[i], 1e-3f)
+            assertEquals(world.homeHalfHeight[i] * world.scale[i], world.halfHeight[i], 1e-3f)
+        } }
+        assertTrue("smooth, $jump a step", jump < .02f); assertTrue("soft overshoot $smallest", smallest > .77f)
+        for (i in 0 until 2) assertEquals(.8f, world.scale[i], 0f)
+        assertEquals(200f, world.homeHalfWidth[0] * 2, 0f)
+        // Stacked: the distance between the two is the distance of their smaller boxes, so no gap and no overlap shows.
+        if (abs(world.x[0] - world.x[1]) < 180f) assertEquals(24f + 36f, abs(world.y[0] - world.y[1]), 2f)
+    }
+
+    @Test fun neighboursLetGoFallAndTurnIndependently() {
+        val world = chat(220f to 62f, 220f to 62f, 220f to 62f, 220f to 62f, 220f to 62f)
+        world.launch(1f, 0f, 0f, 1f, 9)
+        world.run(.14f)
+        assertTrue("the lowest one leaves first", world.scale[4] < world.scale[0])
+        world.run(.16f)
+        val speeds = (0 until 5).map { world.vy[it] }; val turns = (0 until 5).map { world.angle[it] }
+        assertTrue("different speeds $speeds", speeds.zipWithNext().all { (a, b) -> abs(a - b) > 8f })
+        assertTrue("different angles $turns", turns.zipWithNext().all { (a, b) -> abs(a - b) > .01f } && turns.any { it > 0f } && turns.any { it < 0f })
+        val again = chat(220f to 62f, 220f to 62f, 220f to 62f, 220f to 62f, 220f to 62f)
+        again.launch(1f, 0f, 0f, 1f, 10); again.run(.3f)
+        assertTrue("another shake plays out differently", (0 until 5).any { abs(again.angle[it] - world.angle[it]) > .02f })
+    }
+
+    @Test fun aCollisionPassesMotionOnAndTurnsBothBubbles() {
+        val world = GravityWorld().apply { reset(screenWidth, screenHeight) }
+        world.add(120f, 300f, 120f, 40f); world.add(230f, 318f, 120f, 40f)
+        world.kick(0, 500f, 0f, 0f)
+        world.run(.25f, 0f, 0f)
+        assertTrue("pushed ${world.vx[1]}", world.vx[1] > 60f); assertTrue("slowed ${world.vx[0]}", world.vx[0] < 400f)
+        assertTrue("off-centre contact turns them", abs(world.spin[0]) + abs(world.spin[1]) > .05f)
+    }
+
+    @Test fun threeLongQuotationBubblesFallApartAndSettle() {
+        val random = kotlin.random.Random(21); var turned = 0f; var apart = 0f; var worst = 0f; var aligned = 0
+        repeat(400) { case ->
+            val h = List(3) { 110f + random.nextFloat() * 70f }
+            val world = chat(330f to h[0], 334f to h[1], 328f to h[2], top = random.nextFloat() * 40f)
+            val lean = (case % 5 - 2) * .08f
+            world.launch(if (case % 2 == 0) 1f else -1f, 0f, lean, 1f, case)
+            var steps = 0; var most = 0f
+            while (!world.sleeping && steps < 120 * 12) { world.step(lean, 1f); steps++; most = max(most, (0 until 3).maxOf { abs(world.angle[it]) }); worst = max(worst, world.deepest()); world.assertInside() }
+            assertTrue("case $case settles", world.sleeping); assertTrue("case $case ${world.deepest()}", world.deepest() < 2f)
+            assertTrue("order down the pile is kept", world.y[0] < world.y[1] && world.y[1] < world.y[2])
+            if (abs(world.x[0] - world.x[1]) < 10f && abs(world.x[1] - world.x[2]) < 10f) aligned++
+            turned += most; apart += abs(world.x[0] - world.x[1]) + abs(world.x[1] - world.x[2])
+        }
+        println("GravityWorld: three quotations, largest turn %.1f deg on average, neighbours %.0f dp apart, edge on edge %d of 400, worst overlap %.1f dp".format(turned / 400 * 57.3f, apart / 800, aligned, worst))
+        assertTrue("$turned", turned / 400 > .12f); assertTrue("no solid block: $apart", apart / 800 > 35f && aligned < 40)
+    }
+
+    /** A pile as [world] left it, and the return the controller would start from it. */
+    private fun returning(world: GravityWorld, homeX: FloatArray, homeY: FloatArray, seed: Int): GravityReturn {
         val home = GravityReturn()
-        home.begin(3)
-        for (i in 0 until 3) { home.dx[i] = 120f * i - 80f; home.dy[i] = 480f - i * 90f; home.angle[i] = .2f; home.vy[i] = 700f; home.spin[i] = 2f }
+        for (i in 0 until world.count) {
+            home.dx[i] = world.x[i] - homeX[i]; home.dy[i] = world.y[i] - homeY[i]; home.angle[i] = world.angle[i]; home.scale[i] = world.scale[i]
+            home.vx[i] = world.vx[i]; home.vy[i] = world.vy[i]; home.spin[i] = world.spin[i]; home.depth[i] = world.y[i]
+        }
+        home.begin(world.count, 0f, 1f, seed)
+        return home
+    }
+
+    @Test fun theBubblesAreDrawnBackOneAfterAnotherAndLandExactlyHome() {
+        val world = chat(180f to 58f, 300f to 130f, 112f to 40f, 220f to 64f, 260f to 90f)
+        val hx = world.x.copyOf(); val hy = world.y.copyOf()
+        world.launch(1f, 0f, 0f, 1f, 3); world.run(3f)
+        val home = returning(world, hx, hy, 3); val from = home.dy.copyOf(); val fromX = home.dx.copyOf()
+        val left = FloatArray(5) { -1f }; val arrived = FloatArray(5) { -1f }; val early = FloatArray(5); val late = FloatArray(5)
         var seconds = 0f; var past = 0f
-        while (home.advance(1f / 90f)) { seconds += 1f / 90f; past = max(past, -home.dy[0]); assertTrue("ends", seconds < 2f) }
-        assertTrue("$seconds", seconds in .2f..1.2f)
-        assertTrue("overshoot $past", past < 12f)
-        for (i in 0 until 3) { assertEquals(0f, home.dx[i], 0f); assertEquals(0f, home.dy[i], 0f); assertEquals(0f, home.angle[i], 0f) }
+        while (home.advance(1f / 90f)) {
+            seconds += 1f / 90f
+            for (i in 0 until 5) {
+                if (left[i] < 0f && home.dy[i] != from[i]) left[i] = seconds
+                if (left[i] >= 0f && seconds - left[i] < .1f) early[i] = max(early[i], abs(home.vy[i])) else if (left[i] >= 0f) late[i] = max(late[i], abs(home.vy[i]))
+                if (arrived[i] < 0f && home.dx[i] == 0f && home.dy[i] == 0f) arrived[i] = seconds
+                val length = max(1f, kotlin.math.hypot(fromX[i], from[i]))
+                past = max(past, -(home.dx[i] * fromX[i] + home.dy[i] * from[i]) / length)
+            }
+            assertTrue("ends", seconds < GravityReturn.MAX_SECONDS + .1f)
+        }
+        assertTrue("$seconds", seconds in .6f..1.6f)
+        assertTrue("never past its place: $past", past < 1f)
+        val starts = left.sorted().zipWithNext { a, b -> b - a }
+        assertTrue("staggered $starts", starts.all { it in .03f..0.1f })
+        for (i in 0 until 5) if (from[i] > 60f) assertTrue("gathers speed: ${early[i]} then ${late[i]}", late[i] > early[i] * 1.3f)
+        for (i in 0 until 5) { assertEquals(0f, home.dx[i], 0f); assertEquals(0f, home.dy[i], 0f); assertEquals(0f, home.angle[i], 0f); assertEquals(1f, home.scale[i], 0f) }
+    }
+
+    @Test fun aLongConversationReturnsWithinTheSameBound() {
+        val random = kotlin.random.Random(5); var longest = 0f
+        repeat(200) { case ->
+            val home = GravityReturn()
+            for (i in 0 until GravityWorld.MAX_BODIES) { home.dx[i] = random.nextFloat() * 200f - 100f; home.dy[i] = random.nextFloat() * 600f; home.angle[i] = random.nextFloat() - .5f; home.scale[i] = .8f; home.vy[i] = random.nextFloat() * 1800f - 900f; home.depth[i] = random.nextFloat() }
+            home.begin(GravityWorld.MAX_BODIES, 0f, 1f, case)
+            var seconds = 0f; while (home.advance(1f / 60f)) seconds += 1f / 60f
+            longest = max(longest, seconds)
+            for (i in 0 until GravityWorld.MAX_BODIES) { assertEquals(0f, home.dy[i], 0f); assertEquals(1f, home.scale[i], 0f) }
+        }
+        println("GravityReturn: 28 bubbles, longest %.2f s".format(longest))
+        assertTrue("$longest", longest <= GravityReturn.MAX_SECONDS)
+    }
+
+    @Test fun aRecallBringsEveryBubbleHomeTogetherAndQuickly() {
+        val home = GravityReturn()
+        for (i in 0 until 6) { home.dy[i] = 100f * i + 40f; home.angle[i] = .3f; home.scale[i] = .8f }
+        home.recall(6)
+        home.advance(1f / 60f); val first = home.dy[0]; assertTrue(first < 40f && home.dy[5] < 540f)
+        var seconds = 0f; while (home.advance(1f / 60f)) seconds += 1f / 60f
+        assertTrue("$seconds", seconds < .7f)
+        for (i in 0 until 6) { assertEquals(0f, home.dy[i], 0f); assertEquals(0f, home.angle[i], 0f); assertEquals(1f, home.scale[i], 0f) }
     }
 
     @Test fun aBrokenValueNeverBlocksTheReturn() {
-        val home = GravityReturn(); home.begin(1); home.dx[0] = Float.NaN
-        assertFalse(home.advance(.016f)); assertEquals(0f, home.dx[0], 0f)
+        val home = GravityReturn(); home.dx[0] = Float.NaN; home.begin(1, 0f, 1f, 1)
+        home.advance(.016f); assertFalse(home.advance(.016f)); assertEquals(0f, home.dx[0], 0f)
     }
 
     @Test fun aSimulatedSecondIsCheap() {
