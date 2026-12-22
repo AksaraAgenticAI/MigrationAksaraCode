@@ -135,10 +135,15 @@ function replyPrefix(text,limit){
  if(end<text.length&&end>0&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;
  return text.slice(0,end);
 }
+// Text of an OpenAI-compatible `content`: a string, or typed parts that read as one text. Reasoning parts are left out.
+function visibleContent(content){
+ if(typeof content==="string")return content;
+ return Array.isArray(content)?content.filter(p=>p?.type==="text"&&typeof p.text==="string").map(p=>p.text).join(""):"";
+}
 function finalizeReply(text,limit,partial=false,format="default"){
  if(format==="json"&&(partial||text.length>limit))throw Object.assign(new Error("Structured reply exceeds output envelope or is incomplete"),{status:502,reason:"output_limit"});
  if(text.length<=limit&&!partial)return {reply:text,partial:false};
  const marker="\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]";
  return {reply:replyPrefix(text,limit-marker.length)+marker,partial:true};
 }
-module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
+module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};

@@ -148,11 +148,11 @@ class PublicProviderHealthTest {
         assertEquals("Evidence survives a restart",h.quality("kilo","weak"),health(saved).quality("kilo","weak"),0.001)
     }
     @Test fun theQuestionSheetIsMarkedOnTheDevice(){
-        val right="""{"a":34,"b":"Kumar","c":"Jumaat","d":10,"e":"ara","f":"perpustakaan","g":"no","h":[12,14,16]}"""
+        val right="""{"a":34,"b":"Kumar","c":"Jumaat","d":10,"e":"ara","f":"perpustakaan","g":"no","h":[12,14,16],"i":"menyapu","j":"Kereta"}"""
         PublicModelCheck.mark(right).let{assertEquals(1.0,it.score,0.0);assertTrue(it.structured)}
         PublicModelCheck.mark("```json\n$right\n```").let{assertEquals(1.0,it.score,0.0);assertTrue(it.structured)}
         PublicModelCheck.mark("Sure! Here it is: $right Hope that helps").let{assertEquals(1.0,it.score,0.0);assertFalse("Extra text breaks a program that reads it",it.structured)}
-        PublicModelCheck.mark(right.replace("34","29").replace("Kumar","Siti")).let{assertEquals(listOf("a","b"),it.missed);assertEquals(0.75,it.score,0.0)}
+        PublicModelCheck.mark(right.replace("34","29").replace("Kumar","Siti")).let{assertEquals(listOf("a","b"),it.missed);assertEquals(0.8,it.score,0.0)}
         for(bad in listOf("","I cannot","{broken","[]"))assertEquals(0.0,PublicModelCheck.mark(bad).score,0.0)
     }
 }

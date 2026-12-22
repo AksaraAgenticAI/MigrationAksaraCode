@@ -47,19 +47,22 @@ internal object PublicProviderCatalog {
         /** Waiting work ahead of a new request, where the endpoint reports a queue. */
         val queued:Int?=null,
         /** The endpoint said the model was full when the list was read. That changes within minutes. */
-        val busy:Boolean=false
+        val busy:Boolean=false,
+        /** Whether the endpoint lists `temperature` among the parameters this model accepts. */
+        val temperature:Boolean?=null
     ){
         fun toJson():JSONObject=JSONObject().put("id",id).also{o->
             contextTokens?.let{o.put("context",it)};outputTokens?.let{o.put("output",it)}
             tools?.let{o.put("tools",it)};if(vision)o.put("vision",true)
             reasoning?.let{o.put("reasoning",it)};queued?.let{o.put("queued",it)};if(busy)o.put("busy",true)
+            temperature?.let{o.put("temperature",it)}
         }
         companion object {
             fun fromJson(o:JSONObject):Model?{
                 val id=o.optString("id")
                 if(!PersonalProviderCatalog.validModel(id))return null
                 return Model(id,positive(o,"context"),positive(o,"output"),flag(o,"tools"),o.optBoolean("vision"),flag(o,"reasoning"),
-                    (o.opt("queued") as? Number)?.toInt()?.takeIf{it>=0},o.optBoolean("busy"))
+                    (o.opt("queued") as? Number)?.toInt()?.takeIf{it>=0},o.optBoolean("busy"),flag(o,"temperature"))
             }
             private fun flag(o:JSONObject,key:String)=o.opt(key) as? Boolean
         }
@@ -163,7 +166,8 @@ internal object PublicProviderCatalog {
             vision="image" in inputs||capabilities.any{it in setOf("vision","image","image_input")},
             reasoning=if(reported&&!unknown("reasoning"))all.any{it in setOf("reasoning","include_reasoning","thinking","reasoning_effort")} else null,
             queued=(row.optJSONObject("x_horde")?.opt("queued") as? Number)?.toDouble()?.takeIf{it>=0}?.toInt(),
-            busy=row.opt("available")==false)
+            busy=row.opt("available")==false,
+            temperature=if(parameters.isNotEmpty())"temperature" in parameters else null)
     }
     private fun capabilities(row:JSONObject):Set<String> = when(val value=row.opt("capabilities")){
         is JSONArray->strings(value)

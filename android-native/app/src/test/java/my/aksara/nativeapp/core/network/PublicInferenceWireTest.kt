@@ -46,7 +46,7 @@ class PublicInferenceWireTest {
         assertEquals("/v1/chat/completions",sent.path)
         assertNull(sent.getHeader("Authorization"));assertNull(sent.getHeader("Cookie"))
         val body=JSONObject(sent.body.readUtf8())
-        assertEquals(setOf("model","messages","stream"),body.keys().asSequence().toSet())
+        assertEquals(setOf("model","messages","stream","temperature"),body.keys().asSequence().toSet())
         assertEquals("system",body.getJSONArray("messages").getJSONObject(0).getString("role"))
         web.enqueue(sse(delta("ok"),finish));ask(provider("ai_horde"))
         web.takeRequest().let{assertEquals("Bearer 0000000000",it.getHeader("Authorization"));assertEquals(1024,JSONObject(it.body.readUtf8()).getInt("max_tokens"))}

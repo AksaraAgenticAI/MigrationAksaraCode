@@ -1,4 +1,5 @@
 "use strict";
+const {visibleContent}=require("./lib/aksara-transport");
 // Model chooses a typed application action, never a shell command, URL or provider.
 const ACTIONS=new Set(["chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list","provider.health","deep_research","today.crypto","today.github","task.run","media.generate","connector.use","memory.manage","web.read","web.crawl","web.search","live.weather","live.prayer","code.execute","calculator.call"]);
 const TASK_MODES=["auto","pdf","docx","report","code","text","video","image","csv","json","html","xlsx","pptx","project"];
@@ -211,7 +212,8 @@ function createUnifiedStream(question){
  const openAi=new Map(),geminiCalls=[];
  const invalid=()=>{throw Object.assign(new Error("Invalid unified stream contract"),{status:502,reason:"unified_contract"});};
  const append=(current,value,limit)=>{if(value===undefined)return current;if(typeof value!=="string"||current.length+value.length>limit)invalid();return current+value;};
- const text=value=>{
+ const text=content=>{
+  const value=Array.isArray(content)?visibleContent(content):content;
   if(value===undefined||value===null||value==="")return "";
   if(typeof value!=="string"||finished)invalid();
   if(mode==="tool")return "";

@@ -108,6 +108,8 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
             }else messages.put(row)
         }
         val body=JSONObject().put("model",model.id).put("messages",messages).put("stream",true)
+        // Endpoint defaults are tuned for English. At those, small models misspell Malay and slip into other languages.
+        if(model.temperature!=false)body.put("temperature",TEMPERATURE)
         listOfNotNull(outputTokens,provider.maxOutputTokens?.let{cap->minOf(cap,model.outputTokens?:cap)}).minOrNull()?.let{body.put("max_tokens",it)}
         if(actions.isNotEmpty())PersonalToolSelection.applyActions(body,PublicProviderCatalog.WIRE,actions,assets,connectors)
         return build(provider,body)
@@ -192,7 +194,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         val choice=data.optJSONArray("choices")?.optJSONObject(0)?:throw RouteRefused(502,"empty_answer")
         val tools=ProviderToolCalls.fromResponse(PublicProviderCatalog.WIRE,data)
         val filter=ReasoningFilter()
-        val text=(filter.accept((choice.optJSONObject("message")?.opt("content") as? String).orEmpty())+filter.finish()).trim()
+        val text=(filter.accept(visibleContent(choice.optJSONObject("message")?.opt("content")))+filter.finish()).trim()
         if(text.isEmpty()&&tools.calls.isEmpty())throw RouteRefused(502,"empty_answer")
         if(text.length>SESSION_MESSAGE_MAX_CHARS)throw IOException("Local archive output limit reached")
         return Turn(text,data.optString("model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty(),
@@ -215,7 +217,11 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         return error.optJSONObject("metadata")?.optString("provider_name").orEmpty().isNotBlank()||error.optString("code").startsWith("FREE_MODEL")
     }
     private fun spent(response:Response)=QuotaReset.read({response.header(it)},refused=false)
-    private companion object{const val MAX_REFUSAL_CHARS=16_000}
+    private companion object{
+        const val MAX_REFUSAL_CHARS=16_000
+        /** The value the Native Gateway sends, so the route does not decide how carefully a model writes. */
+        const val TEMPERATURE=0.35
+    }
 
     suspend fun models(provider:PublicProviderCatalog.Provider):List<PublicProviderCatalog.Model>{
         suspend fun fetch(base:String):List<PublicProviderCatalog.Model> = suspendCancellableCoroutine{continuation->

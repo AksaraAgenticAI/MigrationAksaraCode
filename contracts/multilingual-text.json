@@ -1,0 +1,57 @@
+{
+ "purpose": "Answers whose every character must survive transport, decoding, streaming, storage and display preparation, on the gateway and on Android.",
+ "cases": [
+  {
+   "name": "natural Malay",
+   "text": "Hujan biasanya turun apabila wap air menyejuk lalu bercantum menjadi titisan yang cukup berat. Sebab itulah awan gelap selalunya mendahului ribut."
+  },
+  {
+   "name": "casual Malay",
+   "text": "Weh, benda tu biasa je. Aku rasa kau restart dulu, lepas tu baru tengok semula. Kalau tak jalan jugak, kita cuba cara lain."
+  },
+  {
+   "name": "mixed Malay and English",
+   "text": "Aku syak app tu kena kill sebab memory leak dalam ViewModel. Cuba capture heap dump, lepas tu tengok reference yang tak release."
+  },
+  {
+   "name": "English",
+   "text": "Satellites stay in orbit because they fall towards the Earth while moving forward fast enough to keep missing it."
+  },
+  {
+   "name": "translation",
+   "text": "Terjemahan: “The library opens at nine.” → “Perpustakaan dibuka pada pukul sembilan.”"
+  },
+  {
+   "name": "language switching",
+   "text": "Boleh. Sure, in English: the train leaves at 14:35. 日本語では「14時35分」です。 العربية: الساعة 14:35. Balik ke Melayu: pukul 2:35 petang."
+  },
+  {
+   "name": "Unicode punctuation",
+   "text": "“Petikan” — ‘satu’… 50 % · 3–5 hari ‹nota› № 7 ½"
+  },
+  {
+   "name": "emoji",
+   "text": "Siap 🎉 👩‍👩‍👧‍👦 👍🏽 🇲🇾 ❤️ ok"
+  },
+  {
+   "name": "combining characters",
+   "text": "é bukan é; ñ ä dan ก็ ที่ नमस्ते"
+  },
+  {
+   "name": "Markdown",
+   "text": "## Langkah\n\n1. **Buka** `Settings`\n2. Pilih _Storage_\n   - fail lama\n   - cache\n\n> Nota: jangan padam `*.db`\n\n| Nama | Saiz |\n|---|---:|\n| a_b | 1 |\n"
+  },
+  {
+   "name": "code block",
+   "text": "Cuba ini:\n\n```python\ndef f(x):\n    if x:\n\t\treturn x  # dua  ruang\n\n\n    return None\n```\n\nSiap."
+  },
+  {
+   "name": "intentional whitespace",
+   "text": "Satu\n\n\nDua  ruang tetap\n    inden empat\n\tinden tab\n  baris akhir"
+  },
+  {
+   "name": "repeated words",
+   "text": "Lama-lama, dia pun kata ya, ya, ya. Ha ha ha! Pelan pelan pelan. The that that that sentence needs. 1111 0000 ....."
+  }
+ ]
+}

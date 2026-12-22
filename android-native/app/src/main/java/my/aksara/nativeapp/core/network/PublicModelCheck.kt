@@ -4,12 +4,12 @@ import org.json.JSONObject
 
 /**
  * One fixed synthetic question sheet, marked on the device. It measures what availability cannot: whether a
- * model answers Malay, English, mixed language, arithmetic, logic and code correctly, and returns the structure
+ * model answers Malay, English, mixed language, Malay word formation, arithmetic, logic and code correctly, and returns the structure
  * it was asked for. The same sheet for every model, no judge model, and nothing of the owner's in it.
  */
 internal object PublicModelCheck{
     /** Results of another edition are not comparable and are measured again. */
-    const val EDITION=1
+    const val EDITION=2
     private class Item(val key:String,val question:String,val accepts:(Any)->Boolean)
     private fun word(vararg answers:String):(Any)->Boolean={value->
         value.toString().trim().trim('.','"','\'').lowercase(java.util.Locale.ROOT) in answers}
@@ -23,9 +23,12 @@ internal object PublicModelCheck{
         Item("f","Terjemahkan 'library' (tempat meminjam buku) ke bahasa Melayu. (satu perkataan)",word("perpustakaan")),
         Item("g","All blips are blops. Some blops are blue. Must some blips be blue? (yes or no)",word("no","false")),
         Item("h","List the three even numbers that come after 10, in ascending order. (array of numbers)"){value->
-            (value as? org.json.JSONArray)?.let{a->(0 until a.length()).map{a.optDouble(it)}}==listOf(12.0,14.0,16.0)}
+            (value as? org.json.JSONArray)?.let{a->(0 until a.length()).map{a.optDouble(it)}}==listOf(12.0,14.0,16.0)},
+        // Writing Malay, not only understanding it: a model that cannot build the word misspells it in an answer.
+        Item("i","Bina kata kerja daripada kata dasar 'sapu' dengan imbuhan meN-. (satu perkataan)",word("menyapu")),
+        Item("j","Dalam Bahasa Melayu Malaysia, apakah perkataan biasa untuk kenderaan yang dipanggil 'mobil' di Indonesia? (satu perkataan)",word("kereta"))
     )
-    val question:String="Answer every question. Return one JSON object with the keys a to h and only the answers, without explanation.\n"+
+    val question:String="Answer every question. Return one JSON object with the keys a to j and only the answers, without explanation.\n"+
         items.joinToString("\n"){it.key+". "+it.question}
 
     /** [score] is the share of correct answers; [structured] says whether the reply was the requested object. */

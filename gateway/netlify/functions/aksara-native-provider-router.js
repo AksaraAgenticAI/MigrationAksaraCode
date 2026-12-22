@@ -6,7 +6,7 @@ const Credentials=require("./lib/adaptive-credentials");
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
-const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,replyPrefix}=require("./lib/aksara-transport");
+const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,visibleContent,replyPrefix}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 // Attribution header only; deployments may override it without code changes.
 function openRouterReferer(){return String(Credentials.env().OPENROUTER_REFERER||"").trim()||String(Credentials.env().ALLOWED_ORIGIN||"").trim()||"https://aksara-native-gateway.netlify.app";}
@@ -384,7 +384,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      const choice=chunk.choices[0];
      if(unified&&finish&&choice&&(choice.delta?.content||choice.delta?.tool_calls?.length||choice.delta?.function_call||choice.delta?.refusal||choice.finish_reason&&choice.finish_reason!==finish))throw Object.assign(new Error("Unified stream data after terminal frame"),{status:502});
      if(choice?.finish_reason)finish=choice.finish_reason;
-     const delta=unified&&choice?unified.openAI(choice.delta??{}):choice?.delta?.content;
+     const delta=unified&&choice?unified.openAI(choice.delta??{}):visibleContent(choice?.delta?.content);
      if(typeof delta==="string"&&delta){
       if(full.length+delta.length>replyLimit){
        if(format==="json")throw new Error("Structured reply exceeds session envelope.");
@@ -483,7 +483,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const finalChoice=singleChoice(data);
    if(!["stop","length"].includes(finalChoice.finish_reason))throw Object.assign(new Error("Provider reply has no supported terminal reason"),{status:502,reason:"invalid_finish"});
    const reply=finalChoice.message?.content;
-   const text=typeof reply==="string"?reply:Array.isArray(reply)?reply.filter(p=>p.type==="text").map(p=>p.text).join(""):"";
+   const text=visibleContent(reply);
    if(!text.trim())throw Object.assign(new Error("Empty response"),{reason:"empty_output",finishReason:data?.choices?.[0]?.finish_reason||"",outputTokens:data?.usage?.completion_tokens});
    validateChatReply(text,data.model||body.model);
    if(format==="json"){try{JSON.parse(text);}catch(_){throw Object.assign(new Error("Invalid JSON output"),{status:502,reason:"invalid_json"});}}
