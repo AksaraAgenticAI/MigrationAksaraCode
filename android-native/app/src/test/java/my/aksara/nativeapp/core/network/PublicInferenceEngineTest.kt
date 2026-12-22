@@ -93,6 +93,26 @@ class PublicInferenceEngineTest {
         val rescued=run(failure=ApiFailure(503,"no route"))
         assertTrue(rescued.direct);assertEquals("true",rescued.nativeAudit["Fallback used"])
     }
+    @Test fun aGatewayThatNeverReceivedTheRequestIsRescuedAndOneThatDidIsNotReplayed(){
+        // The real gateway client. First the connection is made but the secure handshake fails, as behind a
+        // captive portal or a filtering network: nothing of the question was sent.
+        val server=MockWebServer().also{it.start()}
+        fun ask(api:ChatApi)=runBlocking{withTimeout(15_000){
+            val sink=mutableListOf<ChatEvent>();engine.chat(payload()){api.chat(payload())}.collect{sink+=it};sink.filterIsInstance<ChatEvent.Done>().single()}}
+        val rescued=java.net.ServerSocket(0,8,java.net.InetAddress.getLoopbackAddress()).use{closing->
+            kotlin.concurrent.thread(isDaemon=true){runCatching{while(true)closing.accept().close()}}
+            ask(ChatApi("https://localhost:${closing.localPort}"))
+        }
+        assertTrue(rescued.direct);assertEquals("true",rescued.nativeAudit["Fallback used"])
+        // Then the request arrives and the connection drops: the model may already be working on it.
+        repeat(9){health.success(PublicProviderHealth.GATEWAY,"m",1)};calls.clear()
+        server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        val received=server.requestCount
+        assertThrows(IOException::class.java){ask(ChatApi("http://${server.hostName}:${server.port}"))}
+        assertEquals("The gateway was asked",received+1,server.requestCount)
+        assertEquals("Never repeated elsewhere",0,calls.size)
+        server.shutdown()
+    }
     @Test fun measuredLatencyDecidesNotListOrder(){
         catalogues["blockrun"]=listOf(PublicProviderCatalog.Model("open/free"))
         prove("apisfreellm",firstTokenMs=9_000);prove("blockrun",firstTokenMs=200);prove("ovhcloud",firstTokenMs=6_000)

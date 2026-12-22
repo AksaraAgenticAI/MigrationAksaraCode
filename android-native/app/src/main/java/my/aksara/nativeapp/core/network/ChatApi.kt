@@ -134,7 +134,7 @@ internal fun emitChatTiming(message:String, sink:(String)->Unit={ value ->
         // Preserve the request, including status, redirect policy and cancellation.
     }
 }
-private class ChatConnectionTiming:EventListener(){
+private class ChatConnectionTiming:Dispatch.Listener(){
     private val start=System.nanoTime()
     private var dnsStart=0L;private var dnsMs=0L
     private var connectStart=0L;private var connectMs=0L
@@ -414,10 +414,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private suspend fun postRaw(path: String, payload: JSONObject): JSONObject {
         val prepared=request(path,payload)
         return kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
-        val call=client.newCall(prepared)
+        val call=client.newCall(Dispatch.track(prepared))
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object:Callback {
-            override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(e,targetOrigin(path))))}
+            override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(if(Dispatch.neverSent(call))NeverSentException(e) else e,targetOrigin(path))))}
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching {response.use { res ->
                     val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend memulangkan JSON tidak sah.",e) else JSONObject()}
@@ -460,13 +460,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race
         // with publishing its reference. The worker belongs to this flow's scope.
-        val call = client.newCall(request(BackendRoutes.STREAM, payload))
+        val call = client.newCall(Dispatch.track(request(BackendRoutes.STREAM, payload)))
         val work = launchSafely(
             onError = { close(BackendNetworkErrors.translate(it,targetOrigin(BackendRoutes.STREAM))) },
             block = {
                 val transportStarted=System.nanoTime()
                 var firstFrame=false
-                val response = call.execute()
+                val response = try { call.execute() } catch(e: IOException) { throw if(Dispatch.neverSent(call)) NeverSentException(e) else e }
                 response.use { res ->
                     if (res.code in listOf(404, 405, 501)) {
                         // An explicit unsupported route can safely fall back before inference.

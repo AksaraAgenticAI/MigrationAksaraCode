@@ -13,7 +13,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS
 import okhttp3.Call
 import okhttp3.Callback
-import okhttp3.EventListener
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -74,7 +73,6 @@ internal object QuotaReset{
 
 /** Android-to-public-endpoint HTTP for the OpenAI-compatible chat protocol. */
 internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
-    private class Dispatch{@Volatile var sent=false}
     /** The call in flight; Stop reaches whichever address is being used, including one opened after Stop. */
     private class Active{
         private var call:Call?=null
@@ -84,9 +82,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     }
     private val jsonType="application/json".toMediaType()
     private val client=base.newBuilder()
-        .eventListenerFactory{call->object:EventListener(){
-            override fun requestHeadersStart(call:Call){call.request().tag(Dispatch::class.java)?.sent=true}
-        }}
+        .eventListenerFactory{Dispatch.Listener()}
         .connectTimeout(10,TimeUnit.SECONDS).readTimeout(120,TimeUnit.SECONDS).writeTimeout(30,TimeUnit.SECONDS)
         // A healthy stream has no total deadline; inactivity and Stop bound it.
         .callTimeout(0,TimeUnit.SECONDS)
@@ -151,10 +147,9 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     /** Open the exchange. The alternate address is tried only when nothing was ever sent to the first one. */
     private fun open(provider:PublicProviderCatalog.Provider,request:Request,active:Active):Response{
         fun attempt(target:Request):Response{
-            val dispatch=Dispatch()
-            val call=client.newCall(target.newBuilder().tag(Dispatch::class.java,dispatch).build())
+            val call=client.newCall(Dispatch.track(target))
             active.set(call)
-            return try{call.execute()}catch(e:IOException){if(!dispatch.sent&&!call.isCanceled())throw RouteRefused(null,"unreachable") else throw e}
+            return try{call.execute()}catch(e:IOException){if(Dispatch.neverSent(call))throw RouteRefused(null,"unreachable") else throw e}
         }
         return try{attempt(request)}catch(e:RouteRefused){
             val alternate=provider.alternateBase?:throw e
@@ -217,11 +212,11 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     suspend fun models(provider:PublicProviderCatalog.Provider):List<PublicProviderCatalog.Model>{
         suspend fun fetch(base:String):List<PublicProviderCatalog.Model> = suspendCancellableCoroutine{continuation->
             val call=metadataClient.newCall(headers(Request.Builder().url("$base/models").header("Accept","application/json"),provider)
-                .tag(Dispatch::class.java,Dispatch()).get().build())
+                .get().build().let(Dispatch::track))
             continuation.invokeOnCancellation{call.cancel()}
             call.enqueue(object:Callback{
                 override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(
-                    if(call.request().tag(Dispatch::class.java)?.sent==false)RouteRefused(null,"unreachable") else e))}
+                    if(Dispatch.neverSent(call))RouteRefused(null,"unreachable") else e))}
                 override fun onResponse(call:Call,response:Response){
                     val result=runCatching{response.use{r->
                         if(!r.isSuccessful)throw refusal(r)

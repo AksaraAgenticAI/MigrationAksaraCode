@@ -32,6 +32,8 @@ import org.junit.Test
 class ChatGravityUiTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
     private val time = 1794117600000L
+    /** Physics advances by at most 1/24 s per drawn frame, so a software-rendered emulator needs more wall time for the same fall. */
+    private val patience = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("aksaraPatienceMs")?.toLong() ?: 60_000L
     private lateinit var gravity: ChatGravityController
     private lateinit var list: LazyListState
     private var messages by mutableStateOf(listOf<Message>())
@@ -69,7 +71,7 @@ class ChatGravityUiTest {
         gravity.release(compose.activity.resources.displayMetrics.density, 1f, 0f)
             .also { if (it && held) gravity.idle.touched(SystemClock.elapsedRealtimeNanos() + 600_000_000_000L) }
     }
-    private fun rest() { compose.waitUntil(60_000) { !gravity.running }; compose.waitForIdle() }
+    private fun rest() { compose.waitUntil(patience) { !gravity.running }; compose.waitForIdle() }
     /** Where each composed bubble is drawn, including its layer. */
     private fun drawn(): Map<String, Offset> = messages.map { it.id }.filter { compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
         .associateWith { id -> compose.onNode(hasTestTag("bubble") and hasAnyAncestor(hasTestTag(id)), useUnmergedTree = true).fetchSemanticsNode().positionInRoot }
@@ -95,9 +97,9 @@ class ChatGravityUiTest {
         val before = drawn()
         val started = SystemClock.elapsedRealtime()
         assertTrue(drop(held = false))
-        compose.waitUntil(60_000) { !gravity.falling }
+        compose.waitUntil(patience) { !gravity.falling }
         assertTrue("not before two quiet seconds", SystemClock.elapsedRealtime() - started >= 2_000)
-        compose.waitUntil(60_000) { !gravity.engaged }
+        compose.waitUntil(patience) { !gravity.engaged }
         assertFalse(gravity.running)
         assertEquals(before, drawn())
         assertEquals(0, list.firstVisibleItemIndex); assertEquals(0, list.firstVisibleItemScrollOffset)
@@ -110,7 +112,7 @@ class ChatGravityUiTest {
         val until = SystemClock.elapsedRealtime() + 5_000
         while (SystemClock.elapsedRealtime() < until) { compose.onNodeWithTag("surface").performTouchInput { swipe(center, center + Offset(120f, 0f), 200) }; assertTrue(gravity.falling) }
         val last = SystemClock.elapsedRealtime()
-        compose.waitUntil(60_000) { !gravity.falling }
+        compose.waitUntil(patience) { !gravity.falling }
         assertTrue(SystemClock.elapsedRealtime() - last >= 1_500)
         rest()
     }

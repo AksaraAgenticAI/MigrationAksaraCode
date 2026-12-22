@@ -56,7 +56,7 @@ class AdaptivePoolUiTest {
         assertFalse(new.first() in approved())
     }
 
-    private fun scene(name: String, content: @Composable () -> Unit) {
+    private fun scene(name: String, content: @Composable BoxScope.() -> Unit) {
         compose.runOnUiThread { AksaraThemeState.set(name) }
         compose.setContent {
             val haze = remember { HazeState() }
@@ -97,6 +97,30 @@ class AdaptivePoolUiTest {
             }
             compose.onNodeWithText(names.first()).performScrollTo(); compose.waitForIdle()
             keep("providers-$look", compose.onNodeWithTag("list").captureToImage().asAndroidBitmap())
+        }
+    }
+
+    /** The real selector panel over the wallpaper, page by page, in each theme. */
+    @Test fun everyAdaptivePageFitsAndReturns() {
+        scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
+            ComposerThinkingPopover(ChatState(loaded = true, memoryEnabled = true), {}, {}, {}) } }
+        val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
+        assertEquals(listOf("Alibaba" to "Cloud", "ChatGPT" to "Codex", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to "Routing"), rows)
+        for (look in listOf("light", "dark", "default")) {
+            compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
+            val tops = rows.map { (name, detail) ->
+                compose.onNodeWithText(detail).assertIsDisplayed()
+                compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            }
+            assertEquals("Owner order", tops.sorted(), tops)
+            keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
+            for ((page, expected) in listOf("Alibaba" to "Incoming", "ChatGPT" to "ChatGPT Codex", "Aksara" to "Nara Router", "Askesis" to "E5-Small Retrieval", "Thinking Mode" to "Thinking Mode")) {
+                compose.onNodeWithText(page).performClick(); compose.waitForIdle()
+                compose.onNodeWithText(expected).assertExists()
+                keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())
+                compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
+                compose.onNodeWithText("Free Fallback").assertIsDisplayed()
+            }
         }
     }
 }
