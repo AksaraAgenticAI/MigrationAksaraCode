@@ -126,6 +126,9 @@ class AdaptivePoolUiTest {
             }
             assertEquals("Owner order", tops.sorted(), tops)
             keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
+            compose.onNodeWithText("BYOK").performClick(); compose.waitForIdle()
+            keep("byok-$look", compose.onRoot().captureToImage().asAndroidBitmap())
+            compose.onNodeWithText("Adaptive").performClick(); compose.waitForIdle()
             for ((page, expected) in listOf("Alibaba" to "Incoming", "ChatGPT" to "ChatGPT Codex", "Aksara" to "Nara Router", "Askesis" to "E5-Small Retrieval", "Thinking Mode" to "Thinking Mode")) {
                 compose.onNodeWithText(page).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected).assertExists()

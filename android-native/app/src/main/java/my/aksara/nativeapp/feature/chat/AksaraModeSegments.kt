@@ -110,8 +110,8 @@ internal fun AksaraCompactSelector(label:String,labels:List<String>,selected:Str
 }
 
 @Composable
-internal fun AksaraCompactControl(text:String,enabled:Boolean=true,modifier:Modifier=Modifier.width(156.dp),onClick:()->Unit){
-    AksaraGlassSurface(modifier.height(AksaraGlassTokens.controlHeight)
+internal fun AksaraCompactControl(text:String,enabled:Boolean=true,onClick:()->Unit){
+    AksaraGlassSurface(Modifier.width(156.dp).height(AksaraGlassTokens.controlHeight)
         .aksaraBouncyClick(enabled=enabled,onClick=onClick),
         radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
         AksaraText(text,Modifier.align(Alignment.Center).padding(horizontal=8.dp),

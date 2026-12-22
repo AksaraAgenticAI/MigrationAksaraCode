@@ -254,11 +254,11 @@ internal object LocalModelOperationOwner {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AskesisStateRow("askesis",ON_DEVICE_MODEL_NAME,
             askesisDisplayStatus(model,if(working)owner.operation else "",progress,owner.networkWaiting)){
-            if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true,AskesisControl){owner.cancel()}
+            if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true){owner.cancel()}
             else if(model?.available==true){
                 val id=model.candidate.id
-                if(model.installed)AksaraCompactControl(uiLabel("Manage","Urus"),idle,AskesisControl){expanded=!expanded}
-                else AksaraCompactControl(uiLabel("Download","Muat turun"),idle,AskesisControl){
+                if(model.installed)AksaraCompactControl(uiLabel("Manage","Urus"),idle){expanded=!expanded}
+                else AksaraCompactControl(uiLabel("Download","Muat turun"),idle){
                     owner.start(app,id,"Download"){LocalChatRuntime.download(app,id,owner::report)}
                 }
             }
@@ -287,16 +287,14 @@ internal object LocalModelOperationOwner {
     }
 }
 
-/** Leaves the name and the status room on a 360 dp screen. */
-private val AskesisControl=Modifier.width(92.dp)
-
-@Composable private fun AskesisStateRow(icon:String,label:String,status:String,control:@Composable ()->Unit={}){
+@Composable private fun AskesisStateRow(icon:String,label:String,status:String,control:(@Composable ()->Unit)?=null){
     Row(Modifier.fillMaxWidth().heightIn(min=44.dp).padding(horizontal=4.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
         AksaraText(label,Modifier.weight(1f),size=13f,weight=550)
         AksaraText(uiStatusLabel(status),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-        control()
+        // Leaves the name and the status room on a 360 dp screen.
+        if(control!=null)Box(Modifier.widthIn(max=92.dp)){control()}
     }
 }
 
