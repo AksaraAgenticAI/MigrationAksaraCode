@@ -23,7 +23,7 @@
     "aksara-overview",
     "feature-status",
     "forge-product",
-    "adaptive-providers"
+    "retired-features"
    ]
   },
   {
@@ -73,8 +73,8 @@
    "ranked": [
     "dreaming-memory",
     "memory-retrieval",
-    "ai-models",
-    "aksara-overview"
+    "askesis-memory",
+    "ai-models"
    ]
   },
   {
@@ -85,7 +85,7 @@
    },
    "ranked": [
     "memory-control",
-    "privacy-data"
+    "conversation-history"
    ]
   },
   {
@@ -96,8 +96,8 @@
    },
    "ranked": [
     "voice-audio",
+    "conversation-history",
     "aksara-overview",
-    "mcp-connectors",
     "privacy-data"
    ]
   },
@@ -108,7 +108,8 @@
     "first": "voice-audio"
    },
    "ranked": [
-    "voice-audio"
+    "voice-audio",
+    "retired-features"
    ]
   },
   {
@@ -119,7 +120,8 @@
    },
    "ranked": [
     "live-translation",
-    "customization"
+    "customization",
+    "voice-audio"
    ]
   },
   {
@@ -130,9 +132,9 @@
    },
    "ranked": [
     "customization",
+    "byok-adaptive",
     "execution-local-media",
-    "studio-antara",
-    "feature-status"
+    "studio-antara"
    ]
   },
   {
@@ -143,9 +145,9 @@
    },
    "ranked": [
     "experience-design",
-    "customization",
-    "execution-lifecycle",
-    "aksara-overview"
+    "aksara-overview",
+    "liquid-touch",
+    "execution-lifecycle"
    ]
   },
   {
@@ -156,9 +158,9 @@
    },
    "ranked": [
     "byok-adaptive",
+    "provider-access",
     "execution-paid-media",
-    "ai-models",
-    "cortex-ssh-ui"
+    "ai-models"
    ]
   },
   {
@@ -172,8 +174,8 @@
    "ranked": [
     "byok-adaptive",
     "adaptive-providers",
-    "ai-models",
-    "studio-antara"
+    "studio-antara",
+    "ai-models"
    ]
   },
   {
@@ -292,6 +294,7 @@
    "ranked": [
     "camera-media",
     "product-history",
+    "retired-features",
     "feature-status"
    ]
   },
@@ -316,6 +319,7 @@
    "ranked": [
     "product-history",
     "linux-agent",
+    "conversation-history",
     "aksara-overview"
    ]
   },
@@ -327,8 +331,9 @@
    },
    "ranked": [
     "product-history",
-    "linux-agent",
-    "byok-adaptive"
+    "byok-adaptive",
+    "retired-features",
+    "linux-agent"
    ]
   },
   {
@@ -377,6 +382,758 @@
   {
    "id": "greeting",
    "question": "hello",
+   "expect": {
+    "none": true
+   },
+   "ranked": []
+  },
+  {
+   "id": "identity-builder-ms",
+   "question": "Siapa yang bangunkan Aksara?",
+   "expect": {
+    "first": "creator-philosophy"
+   },
+   "ranked": [
+    "creator-philosophy"
+   ]
+  },
+  {
+   "id": "identity-builder-casual",
+   "question": "sape buat app ni",
+   "expect": {
+    "first": "creator-philosophy"
+   },
+   "ranked": [
+    "creator-philosophy",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "identity-poet-ms",
+   "question": "Apa kaitan Aksara dengan The Coder Poet?",
+   "expect": {
+    "first": "creator-philosophy"
+   },
+   "ranked": [
+    "creator-philosophy",
+    "default-journey"
+   ]
+  },
+  {
+   "id": "identity-developer-en",
+   "question": "Who is the developer behind this app?",
+   "expect": {
+    "first": "creator-philosophy"
+   },
+   "ranked": [
+    "creator-philosophy",
+    "customization"
+   ]
+  },
+  {
+   "id": "liquid-touch-ms",
+   "question": "Apa itu Liquid Touch?",
+   "expect": {
+    "first": "liquid-touch"
+   },
+   "ranked": [
+    "liquid-touch",
+    "experience-design",
+    "aksara-overview",
+    "reverse-gravity"
+   ]
+  },
+  {
+   "id": "liquid-touch-paraphrase-ms",
+   "question": "Kenapa bila aku usap wallpaper ada kesan macam air?",
+   "expect": {
+    "first": "liquid-touch"
+   },
+   "ranked": [
+    "liquid-touch",
+    "customization",
+    "reverse-gravity",
+    "experience-design"
+   ]
+  },
+  {
+   "id": "liquid-touch-casual",
+   "question": "kesan air kat wallpaper tu apa",
+   "expect": {
+    "first": "liquid-touch"
+   },
+   "ranked": [
+    "liquid-touch",
+    "customization",
+    "reverse-gravity",
+    "experience-design"
+   ]
+  },
+  {
+   "id": "liquid-touch-en",
+   "question": "Why does the background ripple like water when I swipe it?",
+   "expect": {
+    "first": "liquid-touch"
+   },
+   "ranked": [
+    "liquid-touch",
+    "dreaming-memory"
+   ]
+  },
+  {
+   "id": "liquid-touch-vs-glass",
+   "question": "Apa beza Liquid Glass dengan Liquid Touch?",
+   "expect": {
+    "includes": [
+     "liquid-touch",
+     "experience-design"
+    ]
+   },
+   "ranked": [
+    "liquid-touch",
+    "experience-design",
+    "aksara-overview",
+    "customization"
+   ]
+  },
+  {
+   "id": "liquid-touch-code",
+   "question": "Kenapa Liquid Touch tak ada dalam Code?",
+   "expect": {
+    "first": "liquid-touch"
+   },
+   "ranked": [
+    "liquid-touch",
+    "experience-design",
+    "aksara-overview",
+    "reverse-gravity"
+   ]
+  },
+  {
+   "id": "gravity-ms",
+   "question": "Apa itu Reverse Gravity?",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "gravity-shake-en",
+   "question": "What happens when I shake my phone in Main Chat?",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "liquid-touch",
+    "linux-agent",
+    "conversation-history"
+   ]
+  },
+  {
+   "id": "gravity-shake-ms",
+   "question": "Kenapa bubble chat aku jatuh bila aku goncang telefon?",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "liquid-touch",
+    "linux-agent",
+    "experience-design"
+   ]
+  },
+  {
+   "id": "gravity-casual",
+   "question": "asal bubble chat jatuh bila goyang fon",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "customization",
+    "experience-design",
+    "liquid-touch"
+   ]
+  },
+  {
+   "id": "gravity-return-ms",
+   "question": "Kenapa bubble aku naik balik sendiri?",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "liquid-touch"
+   ]
+  },
+  {
+   "id": "gravity-paraphrase-en",
+   "question": "why do my messages fall down",
+   "expect": {
+    "first": "reverse-gravity"
+   },
+   "ranked": [
+    "reverse-gravity",
+    "conversation-history"
+   ]
+  },
+  {
+   "id": "compound-owner",
+   "question": "Terangkan identiti Aksara, siapa pembangun kau, apa itu Cortex, Liquid Touch dan Reverse Gravity.",
+   "expect": {
+    "includes": [
+     "creator-philosophy",
+     "linux-agent",
+     "liquid-touch",
+     "reverse-gravity"
+    ]
+   },
+   "ranked": [
+    "reverse-gravity",
+    "creator-philosophy",
+    "liquid-touch",
+    "linux-agent"
+   ]
+  },
+  {
+   "id": "compound-en",
+   "question": "Tell me about Liquid Touch, Dreaming Memory and Voice Notes",
+   "expect": {
+    "includes": [
+     "liquid-touch",
+     "dreaming-memory",
+     "voice-audio"
+    ]
+   },
+   "ranked": [
+    "aksara-overview",
+    "liquid-touch",
+    "voice-audio",
+    "dreaming-memory"
+   ]
+  },
+  {
+   "id": "wallpaper-default-ms",
+   "question": "Apa nama wallpaper default Aksara?",
+   "expect": {
+    "first": "customization"
+   },
+   "ranked": [
+    "customization",
+    "feature-status",
+    "retired-features"
+   ]
+  },
+  {
+   "id": "wallpaper-own-video",
+   "question": "Boleh aku guna video sendiri sebagai wallpaper?",
+   "expect": {
+    "first": "customization"
+   },
+   "ranked": [
+    "customization",
+    "byok-adaptive",
+    "feature-status",
+    "cortex-agents"
+   ]
+  },
+  {
+   "id": "providers-count-ms",
+   "question": "Berapa provider yang Aksara sokong?",
+   "expect": {
+    "first": "adaptive-providers"
+   },
+   "ranked": [
+    "adaptive-providers"
+   ]
+  },
+  {
+   "id": "providers-online-ms",
+   "question": "Adakah semua provider sentiasa online?",
+   "expect": {
+    "first": "adaptive-providers"
+   },
+   "ranked": [
+    "adaptive-providers",
+    "web-research",
+    "aksara-overview",
+    "android-ownership"
+   ]
+  },
+  {
+   "id": "providers-kilo-ms",
+   "question": "Adakah Kilo hanya boleh digunakan dalam Hermes?",
+   "expect": {
+    "first": "adaptive-providers"
+   },
+   "ranked": [
+    "adaptive-providers",
+    "ai-models",
+    "provider-access"
+   ]
+  },
+  {
+   "id": "providers-access-ms",
+   "question": "Apa beza API Key, IP Based dan Anonymous?",
+   "expect": {
+    "first": "provider-access"
+   },
+   "ranked": [
+    "provider-access",
+    "byok-adaptive",
+    "execution-paid-media",
+    "ai-models"
+   ]
+  },
+  {
+   "id": "providers-keyless-ms",
+   "question": "Macam mana Aksara boleh jawab tanpa API key peribadi?",
+   "expect": {
+    "first": "provider-access"
+   },
+   "ranked": [
+    "provider-access",
+    "byok-adaptive",
+    "execution-paid-media",
+    "ai-models"
+   ]
+  },
+  {
+   "id": "askesis-e5-ms",
+   "question": "Apa beza Askesis dengan E5?",
+   "expect": {
+    "first": "askesis-memory"
+   },
+   "ranked": [
+    "askesis-memory",
+    "provider-access"
+   ]
+  },
+  {
+   "id": "askesis-optional-mixed",
+   "question": "Kalau aku tak install Askesis, memory masih jalan ke?",
+   "expect": {
+    "first": "askesis-memory"
+   },
+   "ranked": [
+    "askesis-memory",
+    "local-runtimes",
+    "ai-models",
+    "dreaming-memory"
+   ]
+  },
+  {
+   "id": "hybrid-memory-ms",
+   "question": "Apa fungsi Hybrid Memory?",
+   "expect": {
+    "first": "askesis-memory"
+   },
+   "ranked": [
+    "askesis-memory",
+    "aksara-overview",
+    "feature-status"
+   ]
+  },
+  {
+   "id": "dreaming-ms",
+   "question": "Apa itu Dreaming Memory?",
+   "expect": {
+    "first": "dreaming-memory"
+   },
+   "ranked": [
+    "dreaming-memory",
+    "askesis-memory",
+    "ai-models",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "memory-delete-ms",
+   "question": "Macam mana nak padam memory yang salah?",
+   "expect": {
+    "first": "memory-control"
+   },
+   "ranked": [
+    "memory-control",
+    "conversation-history"
+   ]
+  },
+  {
+   "id": "cortex-os-ms",
+   "question": "Apa sistem operasi dalam Cortex?",
+   "expect": {
+    "first": "linux-agent"
+   },
+   "ranked": [
+    "linux-agent"
+   ]
+  },
+  {
+   "id": "cortex-proot-en",
+   "question": "Does Cortex use PRoot?",
+   "expect": {
+    "first": "linux-agent"
+   },
+   "ranked": [
+    "linux-agent",
+    "product-history",
+    "retired-features"
+   ]
+  },
+  {
+   "id": "cortex-chat-code-ms",
+   "question": "Kenapa ada Chat dan Code?",
+   "expect": {
+    "first": "linux-agent"
+   },
+   "ranked": [
+    "linux-agent",
+    "default-journey",
+    "liquid-touch",
+    "mcp-connectors"
+   ]
+  },
+  {
+   "id": "agents-ms",
+   "question": "Apa beza Hermes dengan OpenCode?",
+   "expect": {
+    "first": "cortex-agents"
+   },
+   "ranked": [
+    "cortex-agents",
+    "ai-models",
+    "linux-agent",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "studio-ms",
+   "question": "Apa fungsi Studio?",
+   "expect": {
+    "first": "studio-antara"
+   },
+   "ranked": [
+    "studio-antara"
+   ]
+  },
+  {
+   "id": "mcp-ms",
+   "question": "Di mana aku boleh cari Skills dan MCP?",
+   "expect": {
+    "first": "mcp-connectors"
+   },
+   "ranked": [
+    "mcp-connectors",
+    "conversation-history",
+    "feature-status"
+   ]
+  },
+  {
+   "id": "poems-ms",
+   "question": "Macam mana nak akses koleksi puisi?",
+   "expect": {
+    "first": "today-library"
+   },
+   "ranked": [
+    "today-library"
+   ]
+  },
+  {
+   "id": "history-delete-many",
+   "question": "macam mana nak delete banyak chat sekali",
+   "expect": {
+    "first": "conversation-history"
+   },
+   "ranked": [
+    "conversation-history",
+    "memory-control",
+    "customization"
+   ]
+  },
+  {
+   "id": "history-pin-en",
+   "question": "Can I pin conversations?",
+   "expect": {
+    "first": "conversation-history"
+   },
+   "ranked": [
+    "conversation-history"
+   ]
+  },
+  {
+   "id": "journey-en",
+   "question": "What is Beyond the Code?",
+   "expect": {
+    "first": "default-journey"
+   },
+   "ranked": [
+    "default-journey",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "hub-ms",
+   "question": "Apa ada dalam Aksara HUB?",
+   "expect": {
+    "first": "aksara-hub"
+   },
+   "ranked": [
+    "aksara-hub",
+    "aksara-overview",
+    "today-library"
+   ]
+  },
+  {
+   "id": "models-panel-ms",
+   "question": "Apa lima baris dalam panel AI Models?",
+   "expect": {
+    "first": "ai-models"
+   },
+   "ranked": [
+    "ai-models",
+    "dashboard-widgets",
+    "askesis-memory"
+   ]
+  },
+  {
+   "id": "research-ms",
+   "question": "Macam mana Deep Research berfungsi?",
+   "expect": {
+    "first": "web-research"
+   },
+   "ranked": [
+    "web-research",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "documents-mixed",
+   "question": "Boleh baca PDF dan guna Smart Clipboard?",
+   "expect": {
+    "first": "document-intelligence"
+   },
+   "ranked": [
+    "document-intelligence",
+    "byok-adaptive",
+    "execution-local-media"
+   ]
+  },
+  {
+   "id": "lifecycle-mixed",
+   "question": "Macam mana nak Stop atau Retry jawapan?",
+   "expect": {
+    "first": "execution-lifecycle"
+   },
+   "ranked": [
+    "execution-lifecycle",
+    "execution-cortex-receipts"
+   ]
+  },
+  {
+   "id": "privacy-en",
+   "question": "What happens to my data and privacy?",
+   "expect": {
+    "first": "privacy-data"
+   },
+   "ranked": [
+    "privacy-data",
+    "connectors-catalogue",
+    "conversation-history"
+   ]
+  },
+  {
+   "id": "ownership-ms",
+   "question": "Kalau tukar model, identiti dan arkib aku hilang ke?",
+   "expect": {
+    "includes": [
+     "android-ownership"
+    ]
+   },
+   "ranked": [
+    "android-ownership",
+    "live-translation",
+    "thinking-context",
+    "creator-philosophy"
+   ]
+  },
+  {
+   "id": "benchmark-en",
+   "question": "What does Evaluation & Benchmark measure?",
+   "expect": {
+    "first": "evaluation-benchmark"
+   },
+   "ranked": [
+    "evaluation-benchmark"
+   ]
+  },
+  {
+   "id": "ssh-mixed",
+   "question": "Boleh sambung server guna SSH dalam Cortex?",
+   "expect": {
+    "first": "cortex-ssh-ui"
+   },
+   "ranked": [
+    "cortex-ssh-ui",
+    "byok-adaptive",
+    "execution-editor-debugger",
+    "mcp-connectors"
+   ]
+  },
+  {
+   "id": "editor-en",
+   "question": "Does Cortex have a debugger and LSP editor?",
+   "expect": {
+    "first": "execution-editor-debugger"
+   },
+   "ranked": [
+    "execution-editor-debugger",
+    "cortex-workstation",
+    "product-history"
+   ]
+  },
+  {
+   "id": "receipts-mixed",
+   "question": "Apa maksud Outcome Unknown pada approval Cortex?",
+   "expect": {
+    "first": "execution-cortex-receipts"
+   },
+   "ranked": [
+    "execution-cortex-receipts",
+    "execution-paid-media",
+    "cortex-ssh-ui",
+    "cortex-agents"
+   ]
+  },
+  {
+   "id": "bridge-en",
+   "question": "What can the Native System Bridge read on my device?",
+   "expect": {
+    "first": "system-bridge"
+   },
+   "ranked": [
+    "system-bridge",
+    "voice-audio",
+    "android-ownership",
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "paid-media-ms",
+   "question": "Jana media berbayar guna BYOK perlu kelulusan ke?",
+   "expect": {
+    "first": "execution-paid-media"
+   },
+   "ranked": [
+    "execution-paid-media",
+    "byok-adaptive",
+    "askesis-memory",
+    "provider-access"
+   ]
+  },
+  {
+   "id": "local-media-mixed",
+   "question": "Boleh trim video dan convert fail secara tempatan?",
+   "expect": {
+    "first": "execution-local-media"
+   },
+   "ranked": [
+    "execution-local-media",
+    "document-intelligence",
+    "cortex-workstation",
+    "execution-paid-media"
+   ]
+  },
+  {
+   "id": "forge-en",
+   "question": "What is Aksara Forge?",
+   "expect": {
+    "first": "forge-product"
+   },
+   "ranked": [
+    "forge-product"
+   ]
+  },
+  {
+   "id": "retired-whisper-mixed",
+   "question": "Boleh guna Whisper untuk transcribe?",
+   "expect": {
+    "first": "retired-features"
+   },
+   "ranked": [
+    "retired-features",
+    "byok-adaptive"
+   ]
+  },
+  {
+   "id": "retired-sara-ms",
+   "question": "Ada tak Sara dalam Aksara?",
+   "expect": {
+    "first": "retired-features"
+   },
+   "ranked": [
+    "retired-features"
+   ]
+  },
+  {
+   "id": "retired-qwen-ms",
+   "question": "Aksara ada model Qwen ke?",
+   "expect": {
+    "first": "retired-features"
+   },
+   "ranked": [
+    "retired-features"
+   ]
+  },
+  {
+   "id": "retired-game-ms",
+   "question": "Ada game dalam Aksara?",
+   "expect": {
+    "first": "retired-features"
+   },
+   "ranked": [
+    "retired-features"
+   ]
+  },
+  {
+   "id": "retired-player-ms",
+   "question": "Apa yang ada dalam Music Player?",
+   "expect": {
+    "includes": [
+     "retired-features"
+    ]
+   },
+   "ranked": [
+    "camera-media",
+    "retired-features",
+    "product-history",
+    "feature-status"
+   ]
+  },
+  {
+   "id": "greeting-who",
+   "question": "Hai, kau siapa?",
+   "expect": {
+    "none": true
+   },
+   "ranked": []
+  },
+  {
+   "id": "history-rename-ms",
+   "question": "Boleh tukar nama perbualan tak?",
+   "expect": {
+    "first": "conversation-history"
+   },
+   "ranked": [
+    "conversation-history"
+   ]
+  },
+  {
+   "id": "unrelated-count-ms",
+   "question": "Berapa jarak bumi ke bulan?",
    "expect": {
     "none": true
    },

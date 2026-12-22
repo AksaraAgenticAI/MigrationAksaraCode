@@ -16,7 +16,7 @@ const CORE=brain.core.map(s=>s.text).join("\n");
 const PERSONA=brain.persona.join("\n");
 const MARKER="AKSARA SHARED BRAIN V"+REVISION;
 const MAX_SELECTED=6,KNOWLEDGE_BUDGET=6000;
-const OVERVIEW="overview";
+const OVERVIEW="overview",TOLD=0.05;
 
 // Unknown ids are ignored, not rejected: a newer client must not break an older gateway.
 // A selection made only of ids this revision does not know is no selection at all.
@@ -51,15 +51,29 @@ function rank(query,{limit=4,min=3.2}={}){
  if(!terms.length)return [];
  const scored=[];
  docs.forEach((d,i)=>{
-  let score=0,hits=0,rare=false,described=0;
+  let score=0,hits=0,rare=false,described=0;const parts=new Map();
   for(const t of terms){
    const f=d.tf.get(t);if(!f)continue;
    hits++;if(d.index.has(t))described++;if((df.get(t)||0)<=2)rare=true;
-   score+=idf(t)*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average));
+   const part=idf(t)*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average));
+   parts.set(t,part);score+=part;
   }
-  if(score>=min&&(hits>=2||rare)||described===terms.length)scored.push({i,score});
+  if(score>=min&&(hits>=2||rare)||described===terms.length)scored.push({i,parts});
  });
- return broaden(scored.sort((a,b)=>b.score-a.score||a.i-b.i).map(x=>SECTIONS[x.i].id),limit);
+ return broaden(cover(scored).map(i=>SECTIONS[i].id),limit);
+}
+// One question can ask about several features. A term that a chosen section is about counts for less when the
+// next one is chosen, so each named subject gets its own section instead of several sections about the first.
+function cover(scored){
+ const left=[...scored],told=new Set(),out=[];
+ while(left.length){
+  let best=0,top=-1;
+  left.forEach((row,n)=>{let score=0;for(const [t,part] of row.parts)score+=told.has(t)?part*TOLD:part;if(score>top){top=score;best=n;}});
+  const [row]=left.splice(best,1);
+  for(const t of row.parts.keys())if(docs[row.i].index.has(t))told.add(t);
+  out.push(row.i);
+ }
+ return out;
 }
 // A question whose best match is the product overview is about the whole app: after
 // the overview, take at most one section per domain instead of several from one module.
