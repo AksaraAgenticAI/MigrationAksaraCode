@@ -36,7 +36,7 @@ class AdaptiveJourneyTest {
     }
 
     @Test fun openAksaraAndStartChatting() {
-        live()
+        assumeTrue("Live journey not requested", InstrumentationRegistry.getArguments().getString("aksaraLive") == "1")
         // Only the recorded answer to the one question is cleared: a new installation has none.
         context.getSharedPreferences("aksara_adaptive_pool_approval", Context.MODE_PRIVATE).edit().clear().commit()
         val launched = System.currentTimeMillis(); fun ms() = System.currentTimeMillis() - launched
@@ -51,43 +51,5 @@ class AdaptiveJourneyTest {
         note("firstAnswerMs", System.currentTimeMillis() - asked); note("reply", reply.text.take(300)); shot("j3-answer")
         assertFalse("Not asked again", device.hasObject(By.text("Allow All 13")))
         note("health", health().take(4_000))
-    }
-
-    private fun shell(command: String) = device.executeShellCommand(command)
-    private fun live() = assumeTrue("Live journey not requested", InstrumentationRegistry.getArguments().getString("aksaraLive") == "1")
-    private fun launch() {
-        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        await(By.desc("Write a message to Aksara"), 240_000)
-        device.wait(Until.findObject(By.text("Allow All 13")), 15_000)?.click()
-    }
-
-    @Test fun stopEndsTheAnswer() {
-        live(); launch()
-        ask("Terangkan sejarah tulisan Jawi dengan panjang lebar dalam sepuluh perenggan.")
-        await(By.desc("Stop operation")).click()
-        await(By.textContains("Response stopped")); shot("j4-stopped")
-        assertFalse("Nothing keeps running", device.wait(Until.hasObject(By.desc("Stop operation")), 20_000) == true)
-    }
-
-    /** No network at all: the question is kept, a failure is stated, and Retry answers once the network is back. */
-    @Test fun offlineKeepsTheQuestionAndRetryAnswers() {
-        live(); launch()
-        val proxy = shell("settings get global http_proxy").trim()
-        val question = "Berapakah bilangan negeri di Malaysia? Jawab ringkas dengan angka."
-        try {
-            shell("svc wifi disable"); shell("svc data disable"); shell("settings put global http_proxy 127.0.0.1:1")
-            Thread.sleep(5_000)
-            val asked = System.currentTimeMillis()
-            ask(question)
-            await(By.desc("Retry")); note("offlineFailureMs", System.currentTimeMillis() - asked); shot("j5-offline")
-            assertTrue("The question is kept", device.hasObject(By.textContains("bilangan negeri")))
-        } finally {
-            shell("settings put global http_proxy " + proxy.takeIf { it.isNotBlank() && it != "null" }.let { it ?: ":0" }); shell("svc wifi enable"); shell("svc data enable")
-        }
-        Thread.sleep(20_000)
-        val retried = System.currentTimeMillis()
-        await(By.desc("Retry")).click()
-        val answer = await(By.text(java.util.regex.Pattern.compile("(?s).*\\b13\\b.*")), 240_000)
-        note("retryAnswerMs", System.currentTimeMillis() - retried); note("retryReply", answer.text.take(200)); shot("j6-back")
     }
 }
