@@ -14,7 +14,9 @@ data class ProviderHealthDetail(
     val http: Int?, val latencyMs: Long?, val reason: String,
     val slots: List<ProviderSlotHealth>,
     val retryAfterSeconds: Long? = null, val lastInference: ProviderCheckEvidence? = null,
-    val connectionProbe: ProviderCheckEvidence? = null, val credentialRevision:String="default"
+    val connectionProbe: ProviderCheckEvidence? = null, val credentialRevision:String="default",
+    /** Models that can be asked now, of those the provider lists. A provider can work while some models rest. */
+    val models:Pair<Int,Int>?=null
 )
 data class ObservedProviderRuntime(val id:String,val successes:Int,val failures:Int,val averageMs:Long?,val cooldownSeconds:Long?)
 data class ProviderCapabilityDetail(val id:String,val supported:Boolean,val configured:Boolean,val execution:String,val verified:Boolean,val verifiedModel:String="",val verifiedAt:Long?=null)

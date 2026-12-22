@@ -1,0 +1,9 @@
+<!-- BlockRun mark, geometry of the official blockrun.ai/icon.svg. Trademark of its owner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="100" android:viewportHeight="100">
+    <group android:scaleX="1" android:scaleY="1" android:translateX="2" android:translateY="0">
+        <path android:pathData="M44 20h27a14 14 0 0 1 14 14v32a14 14 0 0 1 -14 14h-27a14 14 0 0 1 -14 -14v-32a14 14 0 0 1 14 -14Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="8" android:strokeLineCap="round"/>
+        <path android:pathData="M15 35L25 35" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round"/>
+        <path android:pathData="M10 50L25 50" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round"/>
+        <path android:pathData="M15 65L25 65" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round"/>
+    </group>
+</vector>

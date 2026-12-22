@@ -204,8 +204,7 @@ test('Cortex header drops the selector; remaining chrome keeps its geometry',()=
  assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
  assert.doesNotMatch(thinking,/humanistic_hermes_agent/);
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
- assert.match(provider,/AksaraIcon\("hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
- assert.doesNotMatch(provider,/painterResource\(R\.drawable\.humanistic_hermes_agent\)/);
+ assert.doesNotMatch(provider,/hermes/i);
 });
 test('First journey prompts stand alone without glass or shadow',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");

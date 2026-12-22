@@ -8,7 +8,10 @@ import java.io.File
  * It never downloads, extracts, or loads model assets during construction or app startup.
  */
 internal object E5SmallEmbeddingRuntimeFactory {
-    fun createIfInstalled(context: Context): OnnxTextEmbeddingRuntime? {
+    /** Metadata check only. The runtime still verifies both hashes before loading. */
+    fun installed(context: Context): Boolean = files(context) != null
+
+    private fun files(context: Context): Pair<File, File>? {
         val directory = File(
             context.noBackupFilesDir,
             "aksara/embedding/e5-small/${E5SmallModelManifest.REVISION}"
@@ -18,7 +21,11 @@ internal object E5SmallEmbeddingRuntimeFactory {
         if (!model.isFile || !tokenizer.isFile) return null
         if (model.length() !in 1..E5SmallModelManifest.MODEL_MAX_BYTES) return null
         if (tokenizer.length() !in 1..E5SmallModelManifest.TOKENIZER_MAX_BYTES) return null
+        return model to tokenizer
+    }
 
+    fun createIfInstalled(context: Context): OnnxTextEmbeddingRuntime? {
+        val (model, tokenizer) = files(context) ?: return null
         val tokenizerAdapter = HfJsonEmbeddingTokenizer(tokenizer, E5SmallModelManifest.TOKENIZER_SHA256)
         return OnnxTextEmbeddingRuntime(
             modelFile = model,

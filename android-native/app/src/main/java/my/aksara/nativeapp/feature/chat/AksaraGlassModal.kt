@@ -104,7 +104,7 @@ internal fun AksaraGlassModal(
     val headingSize=if(LocalAksaraMotionLocked.current)size else 19f
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal=48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraText(title,Modifier.aksaraMotionChange(title),size=headingSize,line=headingSize*1.3f,weight=600,
+            AksaraText(title,Modifier.aksaraMotionChange(title),size=headingSize,line=headingSize*1.3f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
                 color=if(LocalAksaraMotionLocked.current)AksaraColors.text else AksaraUnifiedGlass.primary,
                 family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
         }

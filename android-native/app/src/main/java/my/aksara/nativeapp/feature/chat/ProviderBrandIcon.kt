@@ -10,7 +10,7 @@ import my.aksara.nativeapp.core.design.HumanisticAsset
 /** Standard optical size shared with MCP and Skill organization rows. */
 internal val ProviderListIconSize = 23.dp
 
-/** Custom, bundled artwork. Provider IDs and provenance are unchanged. */
+/** Bundled artwork by provider ID. Sources of the services' own marks: THIRD_PARTY_NOTICES.md. */
 internal val humanisticProviderArtwork = mapOf(
     "chatgpt_plan" to "chatgpt",
     "openai" to "chatgpt",
@@ -25,8 +25,11 @@ internal val humanisticProviderArtwork = mapOf(
     "sealion" to "sealion",
     "crowllm" to "crowllm",
     "apisfreellm" to "apisfreellm",
-    "kilo" to "kilo-gateway",
+    "kilo" to "kilo",
     "ai_horde" to "ai-horde",
+    "ovhcloud" to "ovhcloud",
+    "llmfaucet" to "llmfaucet",
+    "blockrun" to "blockrun",
     "nararouter" to "nararouter",
     "nvidia" to "nvidia",
     "zai" to "zai",

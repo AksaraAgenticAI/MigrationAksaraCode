@@ -1,0 +1,6 @@
+<!-- LLMFaucet mark, traced from the official banner in github.com/llmfaucet/llmfaucet (MIT), which publishes no vector. Trademark of its owner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="228" android:viewportHeight="228">
+    <group android:scaleX="1" android:scaleY="1" android:translateX="12" android:translateY="-28">
+        <path android:pathData="M105.00 39.50L171.00 148.25L137.00 148.25L105.00 94.75L72.50 148.25L37.75 148.25ZM33.86 162.50A71.00 71.00 0 1 0 174.14 162.50H142.98A40.50 40.50 0 1 1 65.02 162.50Z" android:fillColor="#FFFFFFFF"/>
+    </group>
+</vector>

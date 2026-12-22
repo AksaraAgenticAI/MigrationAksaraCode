@@ -25,7 +25,8 @@ test('no local phrase planner decides native tools, media or agents before infer
 test('personal routes carry typed proposals inside the reply, with no extra classification call', () => {
   const session = read(net + 'PersonalInferenceSession.kt');
   assert.doesNotMatch(session, /selectNativeAction/);
-  assert.match(session, /frame\?\.let\{append\("\\n"\)\.append\(it\.instruction\(\)\)\}/);
+  assert.match(read(net + 'NativePromptAssembler.kt'), /frame\?\.let\s*\{\s*append\("\\n"\)\.append\(it\.instruction\(\)\)\s*\}/);
+  for (const route of ['PersonalInferenceSession.kt', 'PublicInferenceEngine.kt']) assert.match(read(net + route), /NativePromptAssembler\.system\(/);
   const frame = read(net + 'NativeActionFrame.kt');
   assert.match(frame, /UUID\.randomUUID\(\)/);
   assert.match(frame, /Result\.Invalid/);

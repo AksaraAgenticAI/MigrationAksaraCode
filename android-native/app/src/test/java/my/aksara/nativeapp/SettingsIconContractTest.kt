@@ -58,18 +58,27 @@ class SettingsIconContractTest {
             assertFalse("Provider bypasses global icon ink: "+id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
         }
     }
-    @Test fun naraRouterUsesSharedHumanisticStrokeRatherThanSolidArtwork(){
-        val id=my.aksara.nativeapp.feature.chat.humanisticProviderArtwork.getValue("nararouter")
-        assertEquals("nararouter",id)
-        assertFalse(AksaraVectorIcons.drawables.containsKey(id))
-        assertEquals(listOf("M4.5 19.5V4.5L19.5 19.5V4.5M8.5 4.5L15.5 11.5"),AksaraVectorIcons.paths.getValue(id))
-        assertTrue(AksaraVectorIcons.uniqueGlyph(id))
-        assertFalse(AksaraVectorIcons.preserveIdentity(id,directAsset=true,navigationInk=true))
-        assertTrue(AksaraVectorIcons.preserveIdentity(id,directAsset=true))
-        val svg=AksaraVectorIcons.svgMarkup(id)
-        assertTrue(svg.contains("viewBox=\"0 0 24 24\""))
-        assertTrue(svg.contains("fill=\"none\""))
-        assertTrue(svg.contains("stroke-width=\"1.5\""))
+    /** Owner decision 2026-12-22: the thirteen Adaptive providers show their official geometry, in the shared ink. */
+    @Test fun adaptiveProvidersUseTheirOwnMarkInTheSharedInk(){
+        for(id in my.aksara.nativeapp.feature.chat.ProviderConnectionStatus.expected){
+            val asset=my.aksara.nativeapp.feature.chat.humanisticProviderArtwork.getValue(id)
+            assertTrue(id,AksaraVectorIcons.drawables.containsKey(asset));assertFalse("A drawn stand-in would win: "+id,AksaraVectorIcons.paths.containsKey(asset))
+            assertTrue(id,AksaraVectorIcons.uniqueGlyph(asset))
+            assertFalse(id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
+        }
+    }
+    /** SVG allows "a5 5 0 110 10"; Android reads 110 as one number and silently draws a different shape. */
+    @Test fun everyArcFlagIsSeparateSoAndroidDrawsTheOriginalShape(){
+        val number=Regex("[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?")
+        fun check(name:String,path:String)=Regex("[aA]([^a-zA-Z]*)").findAll(path).forEach{arc->
+            val n=number.findAll(arc.groupValues[1]).map{it.value}.toList()
+            assertEquals("$name: ${arc.value}",0,n.size%7)
+            n.chunked(7).forEach{assertTrue("$name: ${arc.value}",it[3] in setOf("0","1")&&it[4] in setOf("0","1"))}
+        }
+        val files=java.io.File("src/main/res").walk().filter{it.extension=="xml"&&it.parentFile.name.startsWith("drawable")}.toList()
+        assertTrue(files.any{it.name=="ic_provider_openrouter.xml"})
+        files.forEach{file->Regex("android:pathData=\"([^\"]+)\"").findAll(file.readText()).forEach{check(file.name,it.groupValues[1])}}
+        AksaraVectorIcons.paths.forEach{(name,paths)->paths.forEach{check(name,it)}}
     }
     @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry

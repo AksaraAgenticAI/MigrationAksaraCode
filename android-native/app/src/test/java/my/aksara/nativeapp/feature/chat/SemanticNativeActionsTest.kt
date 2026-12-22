@@ -155,6 +155,29 @@ class SemanticNativeActionsTest {
             assertNull(AdaptiveReadback.row(ActionTurnRun().record(call("u",read("today.github")),unsafe,false)))
     }
 
+    @Test fun publicEndpointsHearPublicReadingsAndOnlyTheOutcomeOfPrivateActions() {
+        val run=ActionTurnRun()
+        val public=run.record(call("p",read("today.crypto")),receipt("today.crypto"),false)
+        assertTrue(AdaptiveReadback.informs(public))
+        assertEquals("data for today.crypto",AdaptiveReadback.observation(public).content)
+        for(name in listOf("memory.manage","connector.use","task.run","explorer.list")){
+            val private=run.record(call(name,read(name)),receipt(name),false)
+            assertFalse(name,AdaptiveReadback.informs(private))
+            AdaptiveReadback.observation(private).let{
+                assertFalse(it.content,it.content.contains("data for"));assertEquals(name,it.id);assertFalse(it.error)}
+        }
+        val secret=run.record(call("s",read("web.search")),receipt("web.search").copy(reply="password: Sintetik#12345"),false)
+        assertFalse(AdaptiveReadback.observation(secret).content.contains("Sintetik"))
+        assertTrue(AdaptiveReadback.observation(run.record(call("r",null),null,false)).error)
+        // A provider limited to standalone questions: readings of this device are private context to it.
+        for(name in AdaptiveReadback.reads-setOf("today.crypto","live.weather","live.prayer")){
+            val reading=run.record(call("d-$name",read(name)),receipt(name),false)
+            assertTrue(name,AdaptiveReadback.informs(reading));assertFalse(name,AdaptiveReadback.informs(reading,standalone=true))
+            assertFalse(name,AdaptiveReadback.observation(reading,standalone=true).content.contains("data for"))
+        }
+        assertTrue(AdaptiveReadback.informs(public,standalone=true))
+    }
+
     @Test fun readbackIsBoundedByTheGatewayEnvelopeNotByActionType() {
         val run=ActionTurnRun()
         val first=(0 until AdaptiveReadback.MAX_RESULTS).map{run.record(call("c$it",NativeActionDirective("today.crypto","T$it","groq","m")),receipt("today.crypto"),false)}

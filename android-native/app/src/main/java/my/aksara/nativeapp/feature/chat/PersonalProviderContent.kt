@@ -82,14 +82,12 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText(uiLabel("Incoming","Akan Datang"),size=15f,weight=600)
             }
-            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy)
+            expandedId==AdaptiveMenuRoutes.DREAMING -> AskesisMemoryContent(state)
             expandedId==AdaptiveMenuRoutes.FREE -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
-                expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true,showAgentic=false)
+                expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true)
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
-                expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={},showRefresh=false,showAgentic=false)
-            expandedId==AdaptiveMenuRoutes.AGENTIC -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
-                expandedId="opencode",onExpandedChange={},showRefresh=false)
-            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(state,onExpandedChange)
+                expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={},showRefresh=false)
+            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(state,showThinking=onMode!=null,onOpen=onExpandedChange)
             tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
@@ -97,16 +95,6 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=true,
                 hybridSelection=expandedId.takeIf(AdaptiveMenuRoutes::isByokDetail)?.let(AdaptiveMenuRoutes::byokProvider).orEmpty(),
                 onHybridSelection={id->onExpandedChange(if(id.isBlank())"" else AdaptiveMenuRoutes.byokDetail(id))})}
-        }
-        if(tab=="Adaptive"&&expandedId.isBlank()&&onMode!=null){
-            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                AksaraIcon("thinking-mode",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    AksaraText(uiLabel("Thinking Mode","Mod Pemikiran"),size=13f,weight=550,maxLines=1,softWrap=false)
-                    AdaptiveQualifier(uiLabel("Routing","Laluan"))
-                }
-                AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(thinkingModeLabel(state.mode)))
-            }
         }
     }
 }

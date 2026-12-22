@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,8 @@ import org.junit.Test
 class ChatGravityUiTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
     private val time = 1794117600000L
+    /** Physics advances by at most 1/24 s per drawn frame, so a software-rendered emulator needs more wall time for the same fall. */
+    private val patience = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("aksaraPatienceMs")?.toLong() ?: 60_000L
     private lateinit var gravity: ChatGravityController
     private lateinit var list: LazyListState
     private var messages by mutableStateOf(listOf<Message>())
@@ -62,11 +65,13 @@ class ChatGravityUiTest {
         compose.waitForIdle()
     }
 
-    private fun drop(gx: Float = 0f, gy: Float = 1f): Boolean = compose.runOnUiThread {
+    /** [held]: as if a hand kept playing, so only the test itself brings the bubbles back. */
+    private fun drop(gx: Float = 0f, gy: Float = 1f, held: Boolean = true): Boolean = compose.runOnUiThread {
         repeat(300) { gravity.gravity.update(1_000_000L + it * 20_000_000L, -gx * 9.81f, gy * 9.81f, 0) }
         gravity.release(compose.activity.resources.displayMetrics.density, 1f, 0f)
+            .also { if (it && held) gravity.idle.touched(SystemClock.elapsedRealtimeNanos() + 600_000_000_000L) }
     }
-    private fun rest() { compose.waitUntil(60_000) { !gravity.running }; compose.waitForIdle() }
+    private fun rest() { compose.waitUntil(patience) { !gravity.running }; compose.waitForIdle() }
     /** Where each composed bubble is drawn, including its layer. */
     private fun drawn(): Map<String, Offset> = messages.map { it.id }.filter { compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
         .associateWith { id -> compose.onNode(hasTestTag("bubble") and hasAnyAncestor(hasTestTag(id)), useUnmergedTree = true).fetchSemanticsNode().positionInRoot }
@@ -85,6 +90,49 @@ class ChatGravityUiTest {
         assertEquals(before, drawn())
         assertEquals(order, messages.map { it.id })
         assertEquals(0, list.firstVisibleItemIndex); assertEquals(0, list.firstVisibleItemScrollOffset)
+    }
+
+    @Test fun leftAloneTheBubblesReturnByThemselvesExactlyHome() {
+        show(conversation(6))
+        val before = drawn()
+        val started = SystemClock.elapsedRealtime()
+        assertTrue(drop(held = false))
+        compose.waitUntil(patience) { !gravity.falling }
+        assertTrue("not before two quiet seconds", SystemClock.elapsedRealtime() - started >= 2_000)
+        compose.waitUntil(patience) { !gravity.engaged }
+        assertFalse(gravity.running)
+        assertEquals(before, drawn())
+        assertEquals(0, list.firstVisibleItemIndex); assertEquals(0, list.firstVisibleItemScrollOffset)
+        assertTrue("and works again", drop())
+    }
+
+    @Test fun aTouchKeepsTheBubblesDownForTwoMoreSeconds() {
+        show(conversation(4))
+        assertTrue(drop(held = false))
+        val until = SystemClock.elapsedRealtime() + 5_000
+        while (SystemClock.elapsedRealtime() < until) { compose.onNodeWithTag("surface").performTouchInput { swipe(center, center + Offset(120f, 0f), 200) }; assertTrue(gravity.falling) }
+        val last = SystemClock.elapsedRealtime()
+        compose.waitUntil(patience) { !gravity.falling }
+        assertTrue(SystemClock.elapsedRealtime() - last >= 1_500)
+        rest()
+    }
+
+    @Test fun fallenBubblesAreDrawnAtEightyPercentAndRecoverTheirSize() {
+        show(conversation(3))
+        fun width(id: String) = compose.onNode(hasTestTag("bubble") and hasAnyAncestor(hasTestTag(id)), useUnmergedTree = true).fetchSemanticsNode().let { n ->
+            val a = n.layoutInfo.coordinates.localToRoot(Offset.Zero); val b = n.layoutInfo.coordinates.localToRoot(Offset(n.size.width.toFloat(), 0f)); (b - a).getDistance() / n.size.width }
+        assertEquals(1f, width("m-1"), 1e-4f)
+        assertTrue(drop()); rest()
+        for (i in 0 until 3) assertEquals(.8f, width("m-$i"), .001f)
+        tap(); rest()
+        for (i in 0 until 3) assertEquals(1f, width("m-$i"), 1e-4f)
+    }
+
+    @Test fun threeLongQuotationsFallAndReturn() {
+        val quote = "\u201cAntara aksara dan cahaya, kita belajar bahawa pulang bukan tentang jarak, tetapi tentang sabar menunggu ombak surut.\u201d "
+        show((0 until 3).map { Message("q-$it", if (it == 1) "assistant" else "user", quote.repeat(2), time) })
+        val before = drawn()
+        repeat(3) { assertTrue(drop()); rest(); tap(); rest(); assertEquals(before, drawn()) }
     }
 
     @Test fun aLongConversationKeepsItsScrollPositionAndTakesOnlyWhatIsVisible() {

@@ -46,9 +46,13 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false,
+        /** Answered by a public endpoint this device asked itself: its action results return to that same conversation. */
+        val direct:Boolean=false) : ChatEvent
 }
-class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
+class ApiFailure(val status: Int, message: String, val retryAfter: String? = null,
+    /** A provider may already have worked on this request, so no other route may be asked. */
+    val accepted: Boolean = false) : IOException(message)
 internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
 object Ndjson {
     fun parse(line: String): ChatEvent? {
@@ -102,7 +106,8 @@ object Ndjson {
                 )
             }
             "error" -> throw ApiFailure(item.optInt("status", 502), item.optString("error", "Permintaan gagal."),
-                item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString())
+                item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString(),
+                accepted = item.optString("code").let{code->code=="STREAM_INTERRUPTED"||code.isBlank()&&item.optInt("status",502) !in setOf(429,503)})
             else -> null // forward-compatible heartbeat / metadata frames
         }
     }
@@ -129,7 +134,7 @@ internal fun emitChatTiming(message:String, sink:(String)->Unit={ value ->
         // Preserve the request, including status, redirect policy and cancellation.
     }
 }
-private class ChatConnectionTiming:EventListener(){
+private class ChatConnectionTiming:Dispatch.Listener(){
     private val start=System.nanoTime()
     private var dnsStart=0L;private var dnsMs=0L
     private var connectStart=0L;private var connectMs=0L
@@ -170,11 +175,13 @@ internal fun publicEvidencePayload(question:String):JSONObject {
         .put("contextFallback",false).put("mediaFallback",false).put("publicEvidence",true)
 }
 
-internal data class TaskInferenceRoute(val provider:String,val model:String){
-    init{require(provider in AdaptiveCredentialProviders.chatIds&&model.length<=140&&PersonalProviderCatalog.validModel(model))}
-    fun encode()=JSONObject().put("provider",provider).put("model",model)
+/** [direct]: the device asked this public endpoint itself, so only the device can continue there. */
+internal data class TaskInferenceRoute(val provider:String,val model:String,val direct:Boolean=false){
+    init{require((if(direct)provider in PublicProviderCatalog.ids&&!PublicProviderCatalog.standaloneOnly(provider) else provider in AdaptiveCredentialProviders.taskRouteIds)&&
+        model.length<=140&&PersonalProviderCatalog.validModel(model))}
+    fun encode()=JSONObject().put("provider",provider).put("model",model).also{if(direct)it.put("direct",true)}
     companion object {
-        fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"))
+        fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"),row.optBoolean("direct"))
     }
 }
 /** Serialize the first model selection and persist its identity before delivering its result. */
@@ -204,7 +211,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         val result=dispatch(request)
         if(result.provider=="aksara_local")return@withLock result
         check(result.adaptiveTaskRouteVerified){"Gateway did not verify a resumable model identity."}
-        val observed=TaskInferenceRoute(result.provider,result.model)
+        val observed=TaskInferenceRoute(result.provider,result.model,result.direct)
         val prior=selected
         if(prior==null){parent?.record(observed);persist(observed);selected=observed}
         else check(prior==observed){"Project inference model changed; result rejected."}
@@ -218,11 +225,12 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private var adaptiveVault:PersonalProviderVault?=null
     private var adaptiveDraft:PersonalProviderVault.Credential?=null
     private var taskBinding:TaskInferenceBinding?=null
+    private var publicEngine:PublicInferenceEngine?=null
     private var taskScoped=false
     internal fun withTaskInference(initial:TaskInferenceRoute?,persist:suspend (TaskInferenceRoute)->Unit):ChatApi=
         ChatApi(origin,client,nativeCore,nativeOrigin).also{
             it.personalSession=personalSession;it.adaptiveVault=adaptiveVault;it.adaptiveDraft=adaptiveDraft
-            it.taskScoped=true
+            it.taskScoped=true;it.publicEngine=publicEngine
             if(nativeCore&&personalSession==null)it.taskBinding=TaskInferenceBinding(initial,persist,taskBinding)
         }
     internal suspend fun withTaskInferencePayload(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=
@@ -236,6 +244,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
     internal fun withAdaptiveVault(context:android.content.Context):ChatApi = apply {
         adaptiveVault=PersonalProviderVault(context.applicationContext)
+    }
+    /** Lets Adaptive work use approved public endpoints beside the gateway. */
+    internal fun withPublicInference(engine:PublicInferenceEngine):ChatApi = apply{publicEngine=engine}
+    /** A model asked Android for public evidence. Only the isolated query travels, never the conversation. */
+    internal fun publicSearch(query:String):Flow<ChatEvent>{
+        check(nativeCore&&personalSession==null)
+        return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.adaptiveVault=adaptiveVault}.chat(publicEvidencePayload(query))
     }
     internal fun withPersonal(session:PersonalInferenceSession):ChatApi {
         check(nativeCore){"Personal inference requires Native Core."}
@@ -255,6 +270,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun canSharePublicResearchTopic(topic:String):Boolean =
         personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
     internal fun usesPersonalInference()=personalSession!=null
+    internal fun usesPublicInference()=personalSession==null&&!taskScoped&&publicEngine?.approvedIds()?.isNotEmpty()==true
     // Persist only the route fingerprint; no credentials or account identity in a checkpoint.
     internal fun autonomousRouteBinding():String {
         val personal=personalSession
@@ -390,16 +406,18 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }
         val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
         val maintenance=payload.optBoolean("maintenancePool")||payload.has("semanticQuery")||payload.optBoolean("memoryProposalPool")||payload.optString("memoryProposalProvider").isNotBlank()
-        return if(scheduled&&maintenance)NativeInferenceScheduler.runNetworkMaintenance{postRaw(path,payload)}
+        val direct=publicEngine?.takeIf{scheduled&&adaptiveDraft==null&&!taskScoped&&(payload.optBoolean("maintenancePool")||payload.optBoolean("memoryProposalPool"))}
+        return if(direct!=null)NativeInferenceScheduler.runNetworkMaintenance{direct.complete(payload){postRaw(path,payload)}}
+        else if(scheduled&&maintenance)NativeInferenceScheduler.runNetworkMaintenance{postRaw(path,payload)}
         else if(scheduled)NativeInferenceScheduler.runNetwork{postRaw(path,payload)}else postRaw(path,payload)
     }
     private suspend fun postRaw(path: String, payload: JSONObject): JSONObject {
         val prepared=request(path,payload)
         return kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
-        val call=client.newCall(prepared)
+        val call=client.newCall(Dispatch.track(prepared))
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object:Callback {
-            override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(e,targetOrigin(path))))}
+            override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(if(Dispatch.neverSent(call))NeverSentException(e) else e,targetOrigin(path))))}
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching {response.use { res ->
                     val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend memulangkan JSON tidak sah.",e) else JSONObject()}
@@ -433,20 +451,22 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }
         }}
     } ?: if(nativeCore)flow {
-        NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(payload)) }
+        // A task step carries its binding; anything else a task sends is not part of a resumable conversation.
+        val direct=publicEngine?.takeIf{adaptiveDraft==null&&(!taskScoped||payload.optBoolean("adaptiveTaskInference"))}
+        NativeInferenceScheduler.runNetwork { emitAll(direct?.chat(payload){chatUnscheduled(payload)}?:chatUnscheduled(payload)) }
     } else chatUnscheduled(payload)).onEach{event->
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race
         // with publishing its reference. The worker belongs to this flow's scope.
-        val call = client.newCall(request(BackendRoutes.STREAM, payload))
+        val call = client.newCall(Dispatch.track(request(BackendRoutes.STREAM, payload)))
         val work = launchSafely(
             onError = { close(BackendNetworkErrors.translate(it,targetOrigin(BackendRoutes.STREAM))) },
             block = {
                 val transportStarted=System.nanoTime()
                 var firstFrame=false
-                val response = call.execute()
+                val response = try { call.execute() } catch(e: IOException) { throw if(Dispatch.neverSent(call)) NeverSentException(e) else e }
                 response.use { res ->
                     if (res.code in listOf(404, 405, 501)) {
                         // An explicit unsupported route can safely fall back before inference.
@@ -465,7 +485,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     }
                     if (!res.isSuccessful) {
                         val body = runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }.getOrDefault(JSONObject())
-                        throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body))
+                        throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body),
+                            accepted = body.optString("code")=="STREAM_INTERRUPTED")
                     }
                     val source = res.body?.source() ?: throw IOException("The response stream was empty.")
                     var done = false; var chars = 0

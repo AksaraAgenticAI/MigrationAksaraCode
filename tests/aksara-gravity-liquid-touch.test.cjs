@@ -46,6 +46,22 @@ test('gravity stays out of the way of generation, keyboard, overlays, screen rea
   assert.match(code.ChatGravity, /while \(controller\.running\) withFrameNanos\(frame\)/);
 });
 
+test('left alone, the bubbles are drawn back by themselves without a polling loop', () => {
+  assert.match(code.GravityShake, /const val IDLE_NANOS = 2_000_000_000L/);
+  assert.match(code.ChatGravity, /snapshotFlow \{ controller\.falling \}\.collectLatest[\s\S]*?controller\.restore\(\); break/);
+  assert.match(code.ChatGravity, /if \(tap\) controller\.restore\(\)/);
+  // What the chat itself needs back at once does not wait for the drawn-back return.
+  assert.match(code.ChatGravity, /if \(!allowed\) controller\.recall\(\)/);
+  assert.match(code.ChatGravity, /shown\[0\] = content; controller\.recall\(\)/);
+});
+
+test('bubbles shrink through the layer alone and collide at the size that is shown', () => {
+  assert.match(code.GravityWorld, /const val AFLOAT_SCALE = \.8f/);
+  assert.match(code.GravityWorld, /halfWidth\[i\] = homeHalfWidth\[i\] \* scale\[i\]/);
+  assert.match(code.ChatGravity, /scope\.scaleX = scale; scope\.scaleY = scale/);
+  assert.match(code.GravityWorld, /const val MAX_SECONDS = 2f/);
+});
+
 test('the physics is a real solver: contacts, friction, restitution, fixed steps and sleeping', () => {
   for (const part of ['private fun collide(', 'private fun solveVelocity(', 'private fun solveOverlap(', 'private fun limitTilt(', 'private fun rest('])
     assert.ok(code.GravityWorld.includes(part), part);

@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
@@ -22,7 +26,8 @@ import java.util.UUID
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val ambient=AmbientController(app)
-    private val api = ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app)
+    private val publicInference = AdaptivePoolConsent.engine(app)
+    private val api = ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(publicInference)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
     internal val mcpApproval = mcpApprovals.approval
@@ -85,7 +90,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var activeAttachment: ActiveAttachment? = null
     private val providerRefresh = ChatProviderRefreshCoordinator(viewModelScope, mutable,
         fetchHealth = { probe -> api.post(BackendRoutes.CHAT, JSONObject().put("providerStatus", true).put("probe",probe)) },
-        fetchTargetHealth = { id -> api.post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true).put("probe",true).put("probeProvider",id)) })
+        fetchTargetHealth = { id -> api.post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true).put("probe",true).put("probeProvider",id)) },
+        direct = PublicProviderStatus(publicInference){AdaptivePoolConsent.direct(app,it)})
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
@@ -219,6 +225,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         refreshProviders()
+        viewModelScope.launch {
+            // First run, every change of approval and every new network: read due catalogues and prove providers
+            // that have no answer yet. Each result is shown as it arrives.
+            merge(AdaptivePoolConsent.changes.map{},DeviceNetwork.changes(app).onEach{publicInference.networkChanged()}).collectLatest{
+                providerRefresh.publishDirect()
+                publicInference.prepare{providerRefresh.publishDirect()}
+                providerRefresh.publishDirect()
+            }
+        }
     }
     fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
     private suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? = derivedContext.ensureUnifiedContextEngine()
@@ -1151,7 +1166,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 append("- ChatGPT (Codex): "+chatGptSyncStatus(ChatGptTrialOwner.status)+"; "+(if(planSelected)"selected route" else "not selected")+"; execution not tested\n")
                                 val reported=snapshot?.providers.orEmpty().map{it.id}.toSet()
                                 ProviderConnectionStatus.expected.filterNot{it in reported}.forEach{id->
-                                    append("- "+(ProviderIdentity.of(id)?.name?:id)+": Not reported by gateway\n")
+                                    append("- "+(ProviderIdentity.of(id)?.name?:id)+": No status reported\n")
                                 }
                                 val localRows=try{withTimeoutOrNull(3000L){LocalChatRuntime.models(getApplication<Application>())}}
                                     catch(e:CancellationException){throw e}catch(_:Exception){null}
@@ -1538,6 +1553,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         "web.search"->{
                             val query=d.prompt
                             if(!webSearchEnabled)local("Web Search dimatikan dalam tetapan. Tiada carian dibuat.")
+                            else if(personalSession==null)PublicSearchAction.run(this@ChatViewModel.api,query){status->
+                                if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+("web.search" to status))}
+                            }
                             else if(personalSession==null||!personalSession.publicResearchAllowed||query.isBlank()||!api.canSharePublicResearchTopic(query)||!publicEvidenceEligible(query))
                                 local("Carian awam tidak dibenarkan untuk pertanyaan ini pada laluan peribadi. Tiada data dihantar.")
                             else DeepResearchEngine.collaboratePublic(api,query){tool,status->
@@ -1735,7 +1753,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         return attempt{
             val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalPool",true))
-            result.optString("reply").takeIf{result.optString("provider") in NativeRequestPolicy.memoryProposalProviders}
+            result.optString("reply").takeIf{result.optBoolean("direct")||result.optString("provider") in NativeRequestPolicy.memoryProposalProviders}
         }
     }
     private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false,val savedEntries:List<String> = emptyList())

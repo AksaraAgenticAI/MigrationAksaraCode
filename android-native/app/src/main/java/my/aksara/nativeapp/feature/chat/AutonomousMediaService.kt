@@ -402,7 +402,7 @@ class AutonomousMediaService:Service(){
         if(existing==null&&(if(queueExists)!queue else !AutonomousWorkspace.canRecover(app,projectId)))return null
         val task=if(queue)AutonomousCore.Task(AutonomousCore.Kind.TEXT,AutonomousCore.Agent.QUEUE_RESUME,projectId) else AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,projectId)
         val work=Work(id,true,7_200_000L,CompletableDeferred(),{emit->
-            val api=my.aksara.nativeapp.core.network.ChatApi(my.aksara.nativeapp.BuildConfig.API_ORIGIN).withAdaptiveVault(app)
+            val api=my.aksara.nativeapp.core.network.ChatApi(my.aksara.nativeapp.BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(AdaptivePoolConsent.engine(app))
             existing?:if(queue)AutonomousTaskQueue.run(app,api,id,task,emit)else {withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(app,id,"output.zip")};AutonomousWorkspace.run(app,api,id,task,emit)}
         },projectId)
         if(!pending.compareAndSet(null,work))return null

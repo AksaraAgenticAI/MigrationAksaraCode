@@ -93,17 +93,10 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(report,/\.put\("title",title\)/);assert.match(report,/\.put\("description",description\)/);
 
  const provider=read("feature/chat/ProviderHealthContent.kt");
- assert.match(provider,/id=="ai_horde"/);
- assert.match(provider,/for Generate Image/);
- assert.match(provider,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
- assert.match(provider,/AksaraIcon\("hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
- assert.doesNotMatch(provider,/R\.drawable\.humanistic_hermes_agent/);
- assert.match(provider,/agenticStatus/);
- assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
+ assert.doesNotMatch(provider,/opencode|hermes/i);
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
  assert.match(termux,/android:fillColor="#FF000000"/);
  assert.match(provider,/Modifier\.size\(ProviderListIconSize\)/);
- assert.doesNotMatch(provider,/painterResource\(if\(id=="opencode"\)/);
  const brand=read("feature/chat/ProviderBrandIcon.kt");
  assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
@@ -163,15 +156,13 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(notification,/textAlign=TextAlign\.Center/);
 
  const providers=read("feature/chat/ProviderHealthContent.kt");
- assert.match(providers,/val providerDisplayOrder=ProviderConnectionStatus.expected/);
+ assert.match(providers,/ProviderConnectionStatus\.expected\.forEach/);
  assert.match(providers,/reasonText!=summary/);
  const chatBubble=read("feature/chat/AksaraScreen.kt");
  assert.match(chatBubble,/identityMinimum=if\(ai\)220\.dp else singleLineIdentityWidth\(/);
  assert.match(chatBubble,/minimum=identityMinimum/);
  assert.match(chatBubble,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(chatBubble,/MessageContextAction\("Reuse","repeat"\)/);
- assert.match(providers,/providerDisplayOrder\.forEach/);
- assert.match(providers,/AksaraText\("Agentic Cortex Engine"/);
 
  const chat=read("feature/chat/AksaraScreen.kt");
  const jumpIndex=chat.indexOf("Jump to latest message");

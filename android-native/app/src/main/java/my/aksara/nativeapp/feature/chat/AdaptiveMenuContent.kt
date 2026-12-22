@@ -26,10 +26,8 @@ internal object AdaptiveMenuRoutes {
     const val CHATGPT_DIAGNOSTICS="adaptive-chatgpt-diagnostics"
     fun isChatGpt(id:String)=id in setOf(CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS)
     const val ALIBABA="adaptive-alibaba"
-    const val LOCAL="adaptive-llm"
     const val THINKING="adaptive-thinking"
     const val FREE="adaptive-free"
-    const val AGENTIC="adaptive-agentic"
     const val HYBRID_PRIMARY="hybrid-primary"
     const val HYBRID_PROVIDERS="hybrid-providers"
     const val HYBRID_FALLBACK="hybrid-fallback"
@@ -44,8 +42,16 @@ internal object AdaptiveMenuRoutes {
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     const val DREAMING="adaptive-dreaming"
-    val groups=listOf(CHATGPT,ALIBABA,AGENTIC,FREE,LOCAL,DREAMING)
-    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Codex";ALIBABA->"Alibaba" to "Cloud";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";DREAMING->"Aksara" to "Dreaming Memory";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
+    /** Visual order only. Routing precedence is decided per request, never by this list. */
+    val groups=listOf(ALIBABA,CHATGPT,FREE,DREAMING,THINKING)
+    fun identity(id:String):Pair<String,String> = when(id){
+        ALIBABA->"Alibaba" to "Cloud"
+        CHATGPT->"ChatGPT" to "Codex"
+        FREE->"Aksara" to "Free Fallback"
+        DREAMING->ON_DEVICE_MODEL_NAME to "Dreaming Memory"
+        THINKING->"Thinking Mode" to "Routing"
+        else->requireNotNull(title(id)) to ""
+    }
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
@@ -53,11 +59,9 @@ internal object AdaptiveMenuRoutes {
     fun title(id:String):String?=when(id){
         CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Codex"
         ALIBABA->"Alibaba Cloud"
-        LOCAL->"On-Device LLM"
-        DREAMING->"Aksara Dreaming Memory"
+        DREAMING->"Askesis Dreaming Memory"
         THINKING->"Thinking Mode"
         FREE->"Aksara Free Fallback"
-        AGENTIC->"Agentic Cortex Engine"
         else->if(isByokDetail(id))my.aksara.nativeapp.core.network.PersonalProviderCatalog.providers.firstOrNull{it.id==byokProvider(id)}?.name?:"AI Models" else if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
     }
 }
@@ -69,49 +73,62 @@ internal object AdaptiveMenuRoutes {
 internal fun dreamingDisplayStatus(memoryEnabled:Boolean,legacyMemorySelected:Boolean):String =
     if(!memoryEnabled)"Off" else if(legacyMemorySelected)"Hybrid" else "Active"
 
-// Askesis remains an explicit, on-device evaluation with no automatic activation.
+// Askesis is an explicit on-device model with no automatic download or activation.
 internal const val ON_DEVICE_MODEL_NAME="Askesis"
-internal const val ON_DEVICE_MODEL_STATUS="Evaluating"
+
+/** Askesis only. Memory state must never make the generative model look installed. */
+internal fun askesisDisplayStatus(row:LocalModelUiRow?,operation:String="",progress:Pair<Long,Long>?=null,networkWaiting:Boolean=false):String = when{
+    row==null->"Checking"
+    operation=="Download"&&networkWaiting->"Waiting for network"
+    operation=="Download"->progress?.takeIf{it.second>0}?.let{"Downloading "+((it.first.toDouble()/it.second)*100).toInt().coerceIn(0,100)+"%"}?:"Downloading"
+    operation=="Activating"->"Validating"
+    operation.isNotBlank()->operation
+    !row.available->"Unavailable"
+    row.selected&&row.installed->"Active"
+    row.installed->"Installed"
+    else->"Not Installed"
+}
+
+/** E5 is the packaged retrieval model used by memory. It is independent of Askesis. */
+internal fun e5DisplayStatus(supported:Boolean,installed:Boolean):String =
+    if(!supported)"Unavailable" else if(installed)"Installed" else "On Demand"
 
 // Model directory status uses secondary typography, not a separate rainbow palette.
 internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     if(label.trim().lowercase(java.util.Locale.ROOT) in setOf("failed","error","auth error","offline","misconfigured","backend unreachable","runtime / dependency failure","timeout","rate limited","cooldown","install interrupted","interrupted","installed · degraded"))
         AksaraSemanticColour.status(label) else AksaraUnifiedGlass.secondary
 
-@Composable internal fun AdaptiveMenuContent(state:ChatState,onOpen:(String)->Unit){
+/** Five rows with one shared layout. Every value is a live runtime state. */
+@Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
     val app=LocalContext.current.applicationContext as Application
     var legacyMemorySelected by remember{mutableStateOf(false)}
     LaunchedEffect(app){
         try{legacyMemorySelected=LocalChatRuntime.legacyMemorySelected(app)}catch(e:CancellationException){throw e}catch(_:Exception){legacyMemorySelected=false}
     }
-    val agents=rememberAgentHealth(true,poll=false).toList()
-    val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
-    val verifiedFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="online"}
-    val readyFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="ready"}
-    val localStatus=ON_DEVICE_MODEL_STATUS
-    val agentStatus=when{installed==2->"Installed";installed==1->"Partially Ready · 1/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        AdaptiveMenuRoutes.groups.forEach{id->
-            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).then(if(id==AdaptiveMenuRoutes.DREAMING)Modifier else Modifier.aksaraBouncyClick{onOpen(id)}).padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                when(id){
-                    AdaptiveMenuRoutes.CHATGPT->AksaraIcon("chatgpt",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                    AdaptiveMenuRoutes.ALIBABA->AksaraIcon("alibaba-cloud-navigation",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                    AdaptiveMenuRoutes.LOCAL->AksaraIcon("on-device-llm",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                    AdaptiveMenuRoutes.FREE->AksaraIcon("free-fallback",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                    AdaptiveMenuRoutes.DREAMING->AksaraIcon("dreaming-memory",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                    else->AksaraIcon("cortex",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                }
-                val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
-                Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
-                    AdaptiveQualifier(qualifier)
-                }
-                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->chatGptSyncStatus(ChatGptTrialOwner.status);AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,legacyMemorySelected);AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
-                val statusColour=aiModelStatusInk(providerStatus)
-                AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
+            val (icon,status)=when(id){
+                AdaptiveMenuRoutes.ALIBABA->"alibaba-cloud-navigation" to "Incoming"
+                AdaptiveMenuRoutes.CHATGPT->"chatgpt" to chatGptSyncStatus(ChatGptTrialOwner.status)
+                AdaptiveMenuRoutes.FREE->"free-fallback" to ProviderStatusPalette.overview(state.providerHealth)
+                AdaptiveMenuRoutes.DREAMING->"dreaming-memory" to dreamingDisplayStatus(state.memoryEnabled,legacyMemorySelected)
+                else->"thinking-mode" to thinkingModeLabel(state.mode)
             }
+            AdaptiveMenuRow(id,icon,status,enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}
         }
+    }
+}
+
+@Composable private fun AdaptiveMenuRow(id:String,icon:String,status:String,enabled:Boolean,onOpen:()->Unit){
+    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=enabled,onClick=onOpen).padding(horizontal=4.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+        val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
+        Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
+            AdaptiveQualifier(qualifier)
+        }
+        AksaraText(uiStatusLabel(status),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status),textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
@@ -212,37 +229,48 @@ internal object LocalModelOperationOwner {
     suspend fun cancelAndJoin(){job?.cancelAndJoin()}
 }
 
-/** Research-only model directory; never pretend an evaluated artifact is installed. */
-@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean){
+/** One dialog for Askesis and Dreaming Memory. Each row reports its own runtime owner,
+ * so an absent Askesis never reads as disabled memory and active memory never reads as an installed model. */
+@Composable internal fun AskesisMemoryContent(state:ChatState){
     val app=LocalContext.current.applicationContext as Application
     val owner=LocalModelOperationOwner
     LaunchedEffect(app){owner.refresh(app)}
+    val progress by owner.progress.collectAsState()
+    var hybridMemory by remember{mutableStateOf(false)}
+    var e5Status by remember{mutableStateOf("Checking")}
+    LaunchedEffect(app,owner.workingId){
+        try{hybridMemory=LocalChatRuntime.legacyMemorySelected(app)}catch(e:CancellationException){throw e}catch(_:Exception){hybridMemory=false}
+        e5Status=withContext(Dispatchers.IO){e5DisplayStatus(android.os.Build.SUPPORTED_ABIS.any{it=="arm64-v8a"},
+            my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app))}
+    }
     val model=owner.rows.firstOrNull{it.candidate.id==LocalModelUiCatalog.ASKESIS_ID}
-    val idle=!chatBusy&&owner.workingId.isBlank()
+    val working=owner.workingId==LocalModelUiCatalog.ASKESIS_ID
+    val idle=!state.busy&&owner.workingId.isBlank()
     val active=uiLabel("Active","Aktif")
     val disable=uiLabel("Disable","Nyahaktif")
+    val remove=uiLabel("Remove","Buang")
     var expanded by remember{mutableStateOf(false)}
     LaunchedEffect(idle){if(!idle)expanded=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraIcon("askesis",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-            AksaraText(ON_DEVICE_MODEL_NAME,Modifier.weight(1f),size=13f,weight=550)
-            if(model?.available==true){
+        AskesisStateRow("askesis",ON_DEVICE_MODEL_NAME,
+            askesisDisplayStatus(model,if(working)owner.operation else "",progress,owner.networkWaiting)){
+            if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true){owner.cancel()}
+            else if(model?.available==true){
                 val id=model.candidate.id
-                if(model.installed)AksaraCompactControl(if(model.selected)active else disable,idle){expanded=!expanded}
+                if(model.installed)AksaraCompactControl(uiLabel("Manage","Urus"),idle){expanded=!expanded}
                 else AksaraCompactControl(uiLabel("Download","Muat turun"),idle){
                     owner.start(app,id,"Download"){LocalChatRuntime.download(app,id,owner::report)}
                 }
             }
         }
         if(expanded&&idle&&model?.available==true&&model.installed){
-            AksaraGlobalSelector(listOf(active,disable),if(model.selected)active else disable,vertical=true){choice->
+            // The runtime requires an explicit deactivation before files are removed.
+            AksaraGlobalSelector(listOfNotNull(active,disable,remove.takeIf{!model.selected}),if(model.selected)active else disable,vertical=true){choice->
                 expanded=false
-                if(choice==active&&!model.selected)
-                    owner.start(app,model.candidate.id,"Activating"){LocalChatRuntime.activate(app,model.candidate.id)}
-                if(choice==disable&&model.selected)
-                    owner.start(app,model.candidate.id,"Deactivating"){LocalChatRuntime.deactivate(app)}
+                val id=model.candidate.id
+                if(choice==active&&!model.selected)owner.start(app,id,"Activating"){LocalChatRuntime.activate(app,id)}
+                if(choice==disable&&model.selected)owner.start(app,id,"Deactivating"){LocalChatRuntime.deactivate(app)}
+                if(choice==remove&&!model.selected)owner.start(app,id,"Removing"){LocalChatRuntime.remove(app,id)}
             }
         }
         // Preserve fail-closed routing across upgrade until the owner explicitly
@@ -252,7 +280,21 @@ internal object LocalModelOperationOwner {
                 owner.start(app,"legacy-local","Deactivating"){LocalChatRuntime.deactivate(app)}
             },Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
         }
+        AskesisStateRow("dreaming-memory","Dreaming Memory",if(state.memoryEnabled)"Active" else "Off")
+        AskesisStateRow("memory","E5-Small Retrieval",e5Status)
+        AskesisStateRow("adaptive-routing","Hybrid Memory",if(state.memoryEnabled&&hybridMemory)"Active" else "Off")
         if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
+    }
+}
+
+@Composable private fun AskesisStateRow(icon:String,label:String,status:String,control:(@Composable ()->Unit)?=null){
+    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).padding(horizontal=4.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+        AksaraText(label,Modifier.weight(1f),size=13f,weight=550)
+        AksaraText(uiStatusLabel(status),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        // Leaves the name and the status room on a 360 dp screen.
+        if(control!=null)Box(Modifier.widthIn(max=92.dp)){control()}
     }
 }
 

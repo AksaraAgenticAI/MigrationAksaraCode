@@ -19,7 +19,17 @@ internal class GravityWorld {
     var count = 0; private set
     val x = FloatArray(MAX_BODIES); val y = FloatArray(MAX_BODIES); val angle = FloatArray(MAX_BODIES)
     val vx = FloatArray(MAX_BODIES); val vy = FloatArray(MAX_BODIES); val spin = FloatArray(MAX_BODIES)
+    /** Half of the box as it is shown and as it collides now: the size at home times [scale]. */
     val halfWidth = FloatArray(MAX_BODIES); val halfHeight = FloatArray(MAX_BODIES)
+    val homeHalfWidth = FloatArray(MAX_BODIES); val homeHalfHeight = FloatArray(MAX_BODIES)
+    val scale = FloatArray(MAX_BODIES)
+    private val scaleSpeed = FloatArray(MAX_BODIES); private val previousScale = FloatArray(MAX_BODIES)
+    // Every bubble lets go at its own moment and has its own drag; equal ones would fall as one rigid sheet.
+    private val hold = FloatArray(MAX_BODIES); private val held = BooleanArray(MAX_BODIES)
+    private val pushOffX = FloatArray(MAX_BODIES); private val pushOffY = FloatArray(MAX_BODIES); private val pushOffSpin = FloatArray(MAX_BODIES)
+    private val drag = FloatArray(MAX_BODIES)
+    /** How far this bubble may lean. Different limits keep a leaning pile from lining up into one slanted panel. */
+    private val lean = FloatArray(MAX_BODIES)
     private val previousX = FloatArray(MAX_BODIES); private val previousY = FloatArray(MAX_BODIES)
     private val previousAngle = FloatArray(MAX_BODIES)
     private val inverseMass = FloatArray(MAX_BODIES); private val inverseInertia = FloatArray(MAX_BODIES)
@@ -42,6 +52,7 @@ internal class GravityWorld {
     private var restSteps = 0
     private var awake = 0f
     private var stepIndex = 1
+    private var dt = STEP
     private var steadyGx = 0f; private var steadyGy = 0f
 
     // Contacts of the current step. B is a body, or a wall when it is >= MAX_BODIES.
@@ -82,18 +93,47 @@ internal class GravityWorld {
         x[i] = centerX; y[i] = centerY; angle[i] = 0f
         vx[i] = 0f; vy[i] = 0f; spin[i] = 0f
         halfWidth[i] = boxWidth / 2f; halfHeight[i] = boxHeight / 2f
+        homeHalfWidth[i] = halfWidth[i]; homeHalfHeight[i] = halfHeight[i]
+        scale[i] = 1f; previousScale[i] = 1f; scaleSpeed[i] = 0f; hold[i] = 0f; held[i] = false; drag[i] = 1f; lean[i] = MAX_ANGLE
         previousX[i] = centerX; previousY[i] = centerY; previousAngle[i] = 0f
         // A message too tall to tumble stays upright and only slides; its walls stay where it started (see [closeWalls]).
-        oversized[i] = boxHeight > height * OVERSIZED || boxWidth > width
+        oversized[i] = boxHeight * AFLOAT_SCALE > height * OVERSIZED || boxWidth * AFLOAT_SCALE > width
         // Bigger bubbles are heavier, within a range the solver keeps stable in a stack.
         val mass = (boxWidth * boxHeight / 10_000f).coerceIn(.4f, 6f)
         inverseMass[i] = 1f / mass
-        inverseInertia[i] = if (oversized[i]) 0f else 12f / (mass * (boxWidth * boxWidth + boxHeight * boxHeight))
+        inverseInertia[i] = if (oversized[i]) 0f else
+            12f / (mass * AFLOAT_SCALE * AFLOAT_SCALE * (boxWidth * boxWidth + boxHeight * boxHeight))
         slack[i * 4] = (halfWidth[i] - centerX).coerceAtLeast(0f)
         slack[i * 4 + 1] = (halfHeight[i] - centerY).coerceAtLeast(0f)
         slack[i * 4 + 2] = (centerX + halfWidth[i] - width).coerceAtLeast(0f)
         slack[i * 4 + 3] = (centerY + halfHeight[i] - height).coerceAtLeast(0f)
         return i
+    }
+
+    /**
+     * The shake loosens every bubble on its own: the ones lowest along gravity let go first, and each has its own hop,
+     * sideways push, spin and drag. [seed] makes every shake different and every test repeatable.
+     */
+    fun launch(pushX: Float, pushY: Float, gx: Float, gy: Float, seed: Int) {
+        var low = Float.MAX_VALUE; var high = -Float.MAX_VALUE
+        for (i in 0 until count) { val at = x[i] * gx + y[i] * gy; low = minOf(low, at); high = maxOf(high, at) }
+        for (i in 0 until count) {
+            val order = if (high - low < 1f) 0f else (high - (x[i] * gx + y[i] * gy)) / (high - low)
+            hold[i] = order * LET_GO_SPREAD + (gravityNoise(seed, i, 0) + 1f) * LET_GO_JITTER
+            drag[i] = 1f + gravityNoise(seed, i, 1) * .7f
+            lean[i] = MAX_ANGLE * (.72f + gravityNoise(seed, i, 10) * .28f)
+            val push = KICK * (1f + gravityNoise(seed, i, 2) * .45f)
+            val hop = HOP * (1f + gravityNoise(seed, i, 3) * .8f)
+            // Neighbours are thrown to opposite sides, so equally long ones do not land edge on edge as one block.
+            val aside = (if ((i + seed) and 1 == 0) 1f else -1f) * (.65f + gravityNoise(seed, i, 4) * .35f) * SCATTER
+            // A long bubble turns more slowly than a short one from the same push.
+            val turn = SPIN_KICK * gravityNoise(seed, i, 5) / (1f + homeHalfWidth[i] / 160f)
+            held[i] = true
+            pushOffX[i] = pushX * push + aside - gx * hop
+            pushOffY[i] = pushY * push * .6f - gy * hop
+            pushOffSpin[i] = if (oversized[i]) 0f else turn
+        }
+        wake()
     }
 
     fun kick(i: Int, velocityX: Float, velocityY: Float, angular: Float) {
@@ -119,22 +159,35 @@ internal class GravityWorld {
     fun renderX(i: Int, alpha: Float) = previousX[i] + (x[i] - previousX[i]) * alpha
     fun renderY(i: Int, alpha: Float) = previousY[i] + (y[i] - previousY[i]) * alpha
     fun renderAngle(i: Int, alpha: Float) = previousAngle[i] + (angle[i] - previousAngle[i]) * alpha
+    fun renderScale(i: Int, alpha: Float) = previousScale[i] + (scale[i] - previousScale[i]) * alpha
 
     /** Advance by [STEP] seconds. Gravity is in screen axes, 1 = standard gravity along the screen plane. */
     fun step(gx: Float, gy: Float) {
-        for (i in 0 until count) { previousX[i] = x[i]; previousY[i] = y[i]; previousAngle[i] = angle[i] }
+        for (i in 0 until count) { previousX[i] = x[i]; previousY[i] = y[i]; previousAngle[i] = angle[i]; previousScale[i] = scale[i] }
         if (sleeping || count == 0) return
         // While the phone is held still, a pile that keeps rocking meets more and more resistance.
         if (turned(gx, gy)) { steadyGx = gx; steadyGy = gy; awake = 0f }
         awake += STEP
+        // Two bubbles that meet at full speed would sink into each other within one step, so the short fast part of a
+        // fall is solved twice as finely. A resting or creeping pile costs one solve.
+        var quick = 0f
+        for (i in 0 until count) quick = maxOf(quick, abs(vx[i]), abs(vy[i]))
+        val parts = if (quick > QUICK) 2 else 1
+        dt = STEP / parts
+        repeat(parts) { solve(gx, gy) }
+        rest()
+    }
+
+    private fun solve(gx: Float, gy: Float) {
         val calm = (awake - CALM_AFTER).coerceAtLeast(0f) * CALMING
-        val linear = 1f / (1f + STEP * (LINEAR_DAMPING + calm))
         val angular = 1f / (1f + STEP * (ANGULAR_DAMPING + calm))
         for (i in 0 until count) {
-            vx[i] = (vx[i] + gx * GRAVITY * STEP) * linear
-            vy[i] = (vy[i] + gy * GRAVITY * STEP) * linear
+            val pull = letGo(i) * GRAVITY * dt
+            val linear = 1f / (1f + STEP * (LINEAR_DAMPING * drag[i] + calm))
+            vx[i] = (vx[i] + gx * pull) * linear
+            vy[i] = (vy[i] + gy * pull) * linear
             // A slight preference for lying flat keeps the text readable and the tilt subtle.
-            if (!oversized[i]) spin[i] = (spin[i] - angle[i] * RIGHTING * STEP) * angular
+            if (!oversized[i]) spin[i] = (spin[i] - angle[i] * RIGHTING * dt) * angular
             pushX[i] = 0f; pushY[i] = 0f; pushSpin[i] = 0f; limitSpin[i] = 0f; limitPush[i] = 0f
         }
         closeWalls()
@@ -152,7 +205,20 @@ internal class GravityWorld {
             savedN[key] = impulseN[c]; savedT[key] = impulseT[c]; savedStep[key] = stepIndex
         }
         stepIndex++
-        rest()
+    }
+
+    /** Shrinks a bubble that has let go, and returns how much of gravity it feels by now. */
+    private fun letGo(i: Int): Float {
+        if (hold[i] > -LET_GO_SECONDS) hold[i] -= dt
+        if (hold[i] > 0f) return 0f
+        if (held[i]) { held[i] = false; vx[i] += pushOffX[i]; vy[i] += pushOffY[i]; spin[i] += pushOffSpin[i] }
+        if (scale[i] != AFLOAT_SCALE || scaleSpeed[i] != 0f) {
+            scaleSpeed[i] += (-SCALE_STIFFNESS * (scale[i] - AFLOAT_SCALE) - SCALE_DAMPING * scaleSpeed[i]) * dt
+            scale[i] += scaleSpeed[i] * dt
+            if (abs(scale[i] - AFLOAT_SCALE) < .0005f && abs(scaleSpeed[i]) < .01f) { scale[i] = AFLOAT_SCALE; scaleSpeed[i] = 0f }
+            halfWidth[i] = homeHalfWidth[i] * scale[i]; halfHeight[i] = homeHalfHeight[i] * scale[i]
+        }
+        return (-hold[i] / LET_GO_SECONDS).coerceIn(0f, 1f)
     }
 
     /**
@@ -164,13 +230,14 @@ internal class GravityWorld {
         for (i in 0 until count) needed += 2f * halfHeight[i]
         val below = (needed - height).coerceAtLeast(0f)
         var kept = 0f
-        for (i in 0 until count) if (!oversized[i]) {
+        // A bubble that has not let go and shrunk yet has no room to move into.
+        for (i in 0 until count) if (!oversized[i] && !held[i]) {
             close(i * 4, 0f); close(i * 4 + 2, 0f); close(i * 4 + 3, below)
         }
         for (i in 0 until count) kept = maxOf(kept, minOf(slack[i * 4 + 3], below))
-        for (i in 0 until count) if (!oversized[i]) close(i * 4 + 1, below - kept)
+        for (i in 0 until count) if (!oversized[i] && !held[i]) close(i * 4 + 1, below - kept)
     }
-    private fun close(k: Int, keep: Float) { if (slack[k] > keep) slack[k] = (slack[k] - WALL_SPEED * STEP).coerceAtLeast(keep) }
+    private fun close(k: Int, keep: Float) { if (slack[k] > keep) slack[k] = (slack[k] - WALL_SPEED * dt).coerceAtLeast(keep) }
 
     private fun contact(a: Int, b: Int, feature: Int, face: Int, normalX: Float, normalY: Float, px: Float, py: Float, overlap: Float) {
         if (contacts >= MAX_CONTACTS) return
@@ -305,7 +372,7 @@ internal class GravityWorld {
     /** A one-sided constraint: at the tilt limit a body may turn back but not further. */
     private fun limitTilt(turn: FloatArray, applied: FloatArray) {
         for (i in 0 until count) {
-            if (abs(angle[i]) < MAX_ANGLE) continue
+            if (abs(angle[i]) < lean[i]) continue
             val side = if (angle[i] > 0f) 1f else -1f
             val old = applied[i]
             applied[i] = (old + turn[i] * side).coerceAtLeast(0f)
@@ -322,8 +389,8 @@ internal class GravityWorld {
             val limit = FRICTION * impulseN[c]
             val oldT = impulseT[c]
             impulseT[c] = (oldT - (sx * tx + sy * ty) * massT[c]).coerceIn(-limit, limit)
-            val dt = impulseT[c] - oldT
-            apply(c, dt * tx, dt * ty)
+            val di = impulseT[c] - oldT
+            apply(c, di * tx, di * ty)
             val oldN = impulseN[c]
             impulseN[c] = (oldN + (bounce[c] - normalVelocity(c, wall)) * massN[c]).coerceAtLeast(0f)
             val dn = impulseN[c] - oldN
@@ -333,7 +400,7 @@ internal class GravityWorld {
 
     private fun solveOverlap() {
         for (c in 0 until contacts) {
-            val target = ((depth[c] - SLOP) * CORRECTION / STEP).coerceIn(0f, MAX_CORRECTION_SPEED)
+            val target = ((depth[c] - SLOP) * CORRECTION / dt).coerceIn(0f, MAX_CORRECTION_SPEED)
             if (target == 0f && impulseP[c] == 0f) continue
             val a = cA[c]; val b = cB[c]; val wall = b >= MAX_BODIES
             val ax = pushX[a] - pushSpin[a] * ray[c]; val ay = pushY[a] + pushSpin[a] * rax[c]
@@ -358,11 +425,11 @@ internal class GravityWorld {
             val speed = sqrt(vx[i] * vx[i] + vy[i] * vy[i])
             if (speed > MAX_SPEED) { vx[i] *= MAX_SPEED / speed; vy[i] *= MAX_SPEED / speed }
             spin[i] = spin[i].coerceIn(-MAX_SPIN, MAX_SPIN)
-            x[i] += (vx[i] + pushX[i]) * STEP
-            y[i] += (vy[i] + pushY[i]) * STEP
-            angle[i] += (spin[i] + pushSpin[i]) * STEP
-            if (abs(angle[i]) > MAX_ANGLE) {
-                angle[i] = angle[i].coerceIn(-MAX_ANGLE, MAX_ANGLE)
+            x[i] += (vx[i] + pushX[i]) * dt
+            y[i] += (vy[i] + pushY[i]) * dt
+            angle[i] += (spin[i] + pushSpin[i]) * dt
+            if (abs(angle[i]) > lean[i]) {
+                angle[i] = angle[i].coerceIn(-lean[i], lean[i])
                 if (spin[i] * angle[i] > 0f) spin[i] = 0f
             }
             contain(i)
@@ -383,8 +450,9 @@ internal class GravityWorld {
     private fun rest() {
         if (restSteps++ == 0) { mark(); return }
         if (restSteps <= REST_STEPS) return
-        for (i in 0 until count) {
-            if (abs(x[i] - markX[i]) > REST_DISTANCE || abs(y[i] - markY[i]) > REST_DISTANCE ||
+        // A pile held still for this long has stopped for the eye; a last contact that still rocks may not keep it awake.
+        if (awake < MAX_AWAKE) for (i in 0 until count) {
+            if (hold[i] > 0f || scale[i] != AFLOAT_SCALE || abs(x[i] - markX[i]) > REST_DISTANCE || abs(y[i] - markY[i]) > REST_DISTANCE ||
                 abs(angle[i] - markAngle[i]) * halfWidth[i] > REST_DISTANCE || abs(vx[i]) + abs(vy[i]) > REST_SPEED) { restSteps = 1; mark(); return }
         }
         sleeping = true
@@ -395,25 +463,37 @@ internal class GravityWorld {
     companion object {
         const val MAX_BODIES = 28
         const val STEP = 1f / 120f
-        /** Real gravity crosses a phone screen in about 0.15 s; this scale reads as weight without a slam. */
-        const val GRAVITY = 2400f
+        /** Real gravity crosses a phone screen in about 0.15 s; at this scale a bubble has weight but the eye can follow it. */
+        const val GRAVITY = 2000f
         const val MAX_SPEED = 1800f
-        const val MAX_ANGLE = .22f
+        private const val QUICK = 500f
+        const val MAX_ANGLE = .5f
+        /** The visible size of a loosened bubble. The room this gives is what lets neighbours move independently. */
+        const val AFLOAT_SCALE = .8f
         const val OVERSIZED = .6f
         private const val SIDES = MAX_BODIES + 4
         private const val PAIR_KEYS = MAX_BODIES * SIDES * 4
         private const val MAX_CONTACTS = 512
-        private const val MAX_SPIN = 3f
+        private const val MAX_SPIN = 6f
+        private const val KICK = 60f
+        private const val HOP = 130f
+        private const val SCATTER = 230f
+        private const val SPIN_KICK = 5f
+        private const val LET_GO_SPREAD = .18f
+        private const val LET_GO_JITTER = .035f
+        private const val LET_GO_SECONDS = .07f
+        private const val SCALE_STIFFNESS = 420f
+        private const val SCALE_DAMPING = 29f // ratio of about .7: a soft, natural give
         private const val LINEAR_DAMPING = .5f
-        private const val ANGULAR_DAMPING = 2.2f
-        private const val RIGHTING = 9f
-        private const val RESTITUTION = .2f
+        private const val ANGULAR_DAMPING = 1.2f
+        private const val RIGHTING = 2f
+        private const val RESTITUTION = .22f
         private const val BOUNCE_SPEED = 90f
-        private const val FRICTION = .32f
+        private const val FRICTION = .55f
         private const val SLOP = .4f
         private const val CORRECTION = .25f
-        private const val MAX_CORRECTION_SPEED = 420f
-        private const val WALL_SPEED = 620f
+        private const val MAX_CORRECTION_SPEED = 700f
+        private const val WALL_SPEED = 380f
         private const val AXIS_MARGIN = .3f
         private const val LEAK = 2f
         private const val PACKING = 8f
@@ -424,40 +504,110 @@ internal class GravityWorld {
         private const val REST_SPEED = 60f
         private const val CALM_AFTER = 2f
         private const val CALMING = 6f
+        private const val MAX_AWAKE = 6f
         private const val WAKE_GRAVITY = .045f
     }
 }
 
-/** Critically soft springs that bring every bubble back to its own place. Offsets are dp from home. */
+/** Repeatable variation between -1 and 1 for bubble [i]; [k] selects an independent value. */
+internal fun gravityNoise(seed: Int, i: Int, k: Int): Float {
+    var h = seed * 374761393 + i * 668265263 + k * 974634777
+    h = (h xor (h ushr 13)) * 1274126177
+    return ((h xor (h ushr 16)) and 0xffff) / 32767.5f - 1f
+}
+
+/**
+ * Reverse Gravity: every bubble is drawn back to its own place as if by suction. One after another they lift off the
+ * pile, gather speed along slightly different paths, straighten, grow back to full size and settle. Offsets are dp from
+ * home. A bubble that has arrived is exactly home, and the whole return ends within [MAX_SECONDS].
+ */
 internal class GravityReturn(capacity: Int = GravityWorld.MAX_BODIES) {
-    val dx = FloatArray(capacity); val dy = FloatArray(capacity); val angle = FloatArray(capacity)
+    val dx = FloatArray(capacity); val dy = FloatArray(capacity); val angle = FloatArray(capacity); val scale = FloatArray(capacity) { 1f }
     val vx = FloatArray(capacity); val vy = FloatArray(capacity); val spin = FloatArray(capacity)
+    private val grow = FloatArray(capacity)
+    /** Position along gravity when the return begins; the top of the pile leaves first. */
+    val depth = FloatArray(capacity)
+    private val delay = FloatArray(capacity); private val pull = FloatArray(capacity)
+    private val liftX = FloatArray(capacity); private val liftY = FloatArray(capacity)
+    private val away = BooleanArray(capacity); private val started = BooleanArray(capacity)
+    private var direct = false
+    private var age = 0f
     var count = 0; private set
 
-    fun begin(bodies: Int) { count = bodies }
+    /** The drawn-back return after a tap or a pause. [gx]/[gy] is gravity on the screen. */
+    fun begin(bodies: Int, gx: Float, gy: Float, seed: Int) {
+        start(bodies, false)
+        val length = sqrt(gx * gx + gy * gy)
+        val upX = if (length < .1f) 0f else -gx / length; val upY = if (length < .1f) -1f else -gy / length
+        // Long conversations share the same total time, so the last bubble never waits long.
+        val gap = if (bodies < 2) 0f else minOf(STAGGER, MAX_STAGGER / (bodies - 1))
+        for (i in 0 until bodies) {
+            var rank = 0
+            for (j in 0 until bodies) if (depth[j] < depth[i] || depth[j] == depth[i] && j < i) rank++
+            delay[i] = (gap * (rank + gravityNoise(seed, i, 6) * .3f)).coerceAtLeast(0f)
+            pull[i] = PULL * (1f + gravityNoise(seed, i, 7) * .14f)
+            // Lift only where there is a way to go, and never beyond it; a small sidestep makes each path its own.
+            val distance = sqrt(dx[i] * dx[i] + dy[i] * dy[i])
+            val lift = LIFT * (distance / 160f).coerceAtMost(1f) * (1f + gravityNoise(seed, i, 8) * .3f)
+            val aside = ASIDE * (distance / 240f).coerceAtMost(1f) * gravityNoise(seed, i, 9)
+            liftX[i] = upX * lift - upY * aside; liftY[i] = upY * lift + upX * aside
+        }
+    }
+
+    /** Straight home at once, when the chat needs its bubbles back. */
+    fun recall(bodies: Int) { start(bodies, true) }
+
+    private fun start(bodies: Int, direct: Boolean) {
+        count = bodies; age = 0f; this.direct = direct
+        for (i in 0 until bodies) { away[i] = true; started[i] = false; delay[i] = 0f; pull[i] = PULL; grow[i] = 0f }
+    }
 
     /** Returns true while any bubble is still moving; at the end every offset is exactly zero. */
     fun advance(seconds: Float): Boolean {
         var left = seconds.coerceIn(0f, .05f)
         while (left > 0f) {
-            val dt = minOf(left, 1f / 240f); left -= dt
-            for (i in 0 until count) {
-                vx[i] += (-STIFFNESS * dx[i] - DAMPING * vx[i]) * dt; dx[i] += vx[i] * dt
-                vy[i] += (-STIFFNESS * dy[i] - DAMPING * vy[i]) * dt; dy[i] += vy[i] * dt
-                spin[i] += (-STIFFNESS * angle[i] - DAMPING * spin[i]) * dt; angle[i] += spin[i] * dt
-            }
+            val dt = minOf(left, 1f / 240f); left -= dt; age += dt
+            for (i in 0 until count) if (away[i] && age >= delay[i]) move(i, age - delay[i], dt)
         }
-        for (i in 0 until count) {
-            val near = abs(dx[i]) < .3f && abs(dy[i]) < .3f && abs(angle[i]) < .0015f
-            val slow = abs(vx[i]) < 8f && abs(vy[i]) < 8f && abs(spin[i]) < .04f
-            if (!near || !slow || !dx[i].isFinite()) { if (dx[i].isFinite() && dy[i].isFinite() && angle[i].isFinite()) return true }
-        }
-        for (i in 0 until count) { dx[i] = 0f; dy[i] = 0f; angle[i] = 0f; vx[i] = 0f; vy[i] = 0f; spin[i] = 0f }
-        return false
+        var moving = false
+        for (i in 0 until count) if (away[i]) { if (age >= MAX_SECONDS) arrive(i) else moving = true }
+        return moving
     }
 
-    private companion object {
-        const val STIFFNESS = 190f
-        const val DAMPING = 24.5f // ratio of about .89: arrives softly with no visible bounce
+    private fun move(i: Int, t: Float, dt: Float) {
+        if (!started[i] && !direct) { vx[i] = vx[i] * .3f + liftX[i]; vy[i] = vy[i] * .3f + liftY[i]; spin[i] *= .3f }
+        started[i] = true
+        // The suction builds up: hardly any pull while the bubble lifts, then more and more, and critically damped so
+        // that it arrives without passing its place.
+        val u = (t / GATHER).coerceAtMost(1f)
+        val k = if (direct) RECALL else pull[i] * u * u
+        val c = 2f * sqrt(k) + if (direct) 0f else AIR
+        vx[i] += (-k * dx[i] - c * vx[i]) * dt; dx[i] += vx[i] * dt
+        vy[i] += (-k * dy[i] - c * vy[i]) * dt; dy[i] += vy[i] * dt
+        spin[i] += (-k * angle[i] - c * spin[i]) * dt; angle[i] += spin[i] * dt
+        grow[i] += (-k * (scale[i] - 1f) - c * GROW_DAMPING * grow[i]) * dt; scale[i] += grow[i] * dt
+        val finite = (dx[i] + dy[i] + angle[i] + scale[i]).isFinite()
+        val near = abs(dx[i]) < .25f && abs(dy[i]) < .25f && abs(angle[i]) < .0015f && abs(scale[i] - 1f) < .0015f
+        val slow = abs(vx[i]) < 8f && abs(vy[i]) < 8f && abs(spin[i]) < .04f && abs(grow[i]) < .04f
+        if (!finite || near && slow) arrive(i)
+    }
+
+    private fun arrive(i: Int) {
+        dx[i] = 0f; dy[i] = 0f; angle[i] = 0f; scale[i] = 1f; vx[i] = 0f; vy[i] = 0f; spin[i] = 0f; grow[i] = 0f
+        away[i] = false
+    }
+
+    companion object {
+        /** No return takes longer than this, however long the conversation. */
+        const val MAX_SECONDS = 2f
+        private const val STAGGER = .06f
+        private const val MAX_STAGGER = .72f
+        private const val PULL = 230f
+        private const val RECALL = 420f
+        private const val GATHER = .34f
+        private const val AIR = 1.5f
+        private const val LIFT = 150f
+        private const val ASIDE = 110f
+        private const val GROW_DAMPING = .78f
     }
 }

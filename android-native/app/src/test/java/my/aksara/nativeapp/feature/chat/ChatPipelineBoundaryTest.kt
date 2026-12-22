@@ -93,6 +93,35 @@ class ChatPipelineBoundaryTest {
         assertFalse(state.value.providerRefreshing)
     }
 
+    private class DeviceRows(var status:String="unverified"):DirectProviderStatus{
+        val probes=mutableListOf<String>()
+        override val ids=setOf("apisfreellm","kilo")
+        override fun rows()=ids.map{ProviderHealthDetail(it,it,if(it=="kilo")status else "ready","m",null,null,"",emptyList())}
+        override fun capabilities()=ids.map{ProviderCapabilityGroup(it,emptyList())}
+        override suspend fun probe(target:String){probes+=target;if(target.isBlank()||target=="kilo")status="online"}
+    }
+    @Test fun deviceEvidenceReplacesGatewayClaimsAboutDirectProviders() = runTest {
+        val state=MutableStateFlow(ChatState());val device=DeviceRows()
+        val owner=ChatProviderRefreshCoordinator(this,state,{ JSONObject().put("providers",JSONArray()
+            .put(JSONObject().put("id","groq").put("status","ready").put("http",200))
+            .put(JSONObject().put("id","apisfreellm").put("status","offline").put("http",503))) },{testScheduler.currentTime},direct=device)
+        owner.refreshProviders(true).join()
+        assertEquals(listOf(""),device.probes)
+        assertEquals(mapOf("groq" to "ready","apisfreellm" to "ready","kilo" to "online"),state.value.providerHealth!!.providers.associate{it.id to it.status})
+        assertEquals("3 ready",ProviderStatusPalette.overview(state.value.providerHealth))
+    }
+    @Test fun directProbeNeverAsksTheGatewayAndSurvivesItsOutage() = runTest {
+        val state=MutableStateFlow(ChatState());val device=DeviceRows();var gateway=0
+        val owner=ChatProviderRefreshCoordinator(this,state,{ gateway++;throw java.io.IOException("Backend unreachable") },{testScheduler.currentTime},
+            fetchTargetHealth={gateway++;throw java.io.IOException("Backend unreachable")},direct=device)
+        owner.refreshTarget("kilo").join()
+        assertEquals(0,gateway);assertEquals(listOf("kilo"),device.probes)
+        assertEquals("kilo",state.value.providerHealth?.probeTarget)
+        owner.refreshProviders(true).join()
+        assertEquals("online",state.value.providerHealth!!.providers.single{it.id=="kilo"}.status)
+        assertEquals("backend",state.value.providers.first().first)
+    }
+
     @Test fun idleRendererDoesNotSampleResourcesUntilTextArrives() = runTest {
         val state = MutableStateFlow(ChatState(messages=listOf(
             Message("answer","assistant","",incomplete=true))))

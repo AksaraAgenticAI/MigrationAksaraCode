@@ -123,7 +123,7 @@ internal object AutonomousRuntimeCatalog {
         val rows=snapshot.providers.associateBy{it.id}
         val report=buildString{
             append("Provider probe · ").append(android.os.SystemClock.elapsedRealtime()-start).append(" ms gateway round trip\n")
-            for(id in ProviderConnectionStatus.expected){
+            for(id in ProviderConnectionStatus.gateway){
                 val row=rows[id]
                 if(row==null){append(id).append(" · unreported\n");continue}
                 append(id).append(" · ").append(row.status)
@@ -144,15 +144,15 @@ internal object AutonomousRuntimeCatalog {
                 }
                 append("\n")
             }
+            append("Penyedia awam (IP Based/Anonymous) disemak terus oleh peranti melalui Refresh dalam Aksara Free Fallback, bukan oleh gateway.\n")
             append("Probe ialah readiness/latency, bukan benchmark kualiti setiap model.")
         }
         emit("autonomous.provider.probe","returned")
         val measured=mutableListOf<String>()
         var completed=0; var partial=0; var unavailable=0
-        for(id in ProviderConnectionStatus.expected){
+        for(id in ProviderConnectionStatus.gateway){
             currentCoroutineContext().ensureActive()
             val row=rows[id]?:continue
-            if(id=="ai_horde"){unavailable++;measured+=id+" · image-only · text benchmark skipped";continue}
             if(row.status in setOf("off","offline","unconfigured","misconfigured","auth error","rate limited","cooldown","unavailable","timeout")||(row.retryAfterSeconds?:0)>0){unavailable++;measured+=id+" · "+row.status+" · benchmark skipped";continue}
             val key="autonomous.provider.benchmark."+id
             emit(key,"running")
@@ -167,7 +167,7 @@ internal object AutonomousRuntimeCatalog {
                 NativeRuntimeBus.publish(key,if(complete&&passed==total)"ok" else "partial",ms,true);emit(key,if(complete)"returned" else "partial")
             }else{unavailable++;measured+=id+" · benchmark tidak tersedia atau gateway belum dikemas kini";NativeRuntimeBus.publish(key,"unavailable",ms,true);emit(key,"unavailable")}
         }
-        val missing=ProviderConnectionStatus.expected.filter{it !in rows}
+        val missing=ProviderConnectionStatus.gateway.filter{it !in rows}
         unavailable+=missing.size
         missing.forEach{measured+=it+" · tidak dilaporkan oleh gateway"}
         return BenchmarkReport(report+"\n\nExact-contract benchmark (bukan skor IQ):\n"+measured.joinToString("\n"),completed,partial,unavailable)

@@ -74,7 +74,8 @@ test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",(
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
  const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
  assert.match(vm,/inferenceTransport\.collect\(api, nativeBridge, payload/);
- assert.match(transport,/if\(hasPersonalSession&&!collaborate\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
+ // A direct turn may stream for longer than the gateway watchdog; its sockets bound inactivity instead.
+ assert.match(transport,/if\(hasPersonalSession&&!collaborate\|\|!hasPersonalSession&&api\.usesPublicInference\(\)\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
  const core=path.join(path.dirname(vmPath),"../../core/network");
  const personal=fs.readFileSync(path.join(core,"PersonalInferenceSession.kt"),"utf8");
  const plan=fs.readFileSync(path.join(core,"ChatGptPlanTrial.kt"),"utf8");
@@ -97,10 +98,10 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const readUi=(file)=>fs.readFileSync(path.join(base,file),"utf8");
   const chat="main/java/my/aksara/nativeapp/feature/chat/";
   const provider=readUi(chat+"ProviderHealthContent.kt");
-  const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else if(expandedId=="opencode")')[0];
+  const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else{')[0];
   assert.doesNotMatch(overview,/AdaptiveNeuralOverview\(state,/);
   assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
-  assert.match(overview,/providerDisplayOrder\.forEach/);
+  assert.match(overview,/ProviderConnectionStatus\.expected\.forEach/);
    assert.doesNotMatch(overview,/providerDisplayOrder\.chunked\(2\)/);
   assert.doesNotMatch(overview,/"kilo"|"ai_horde"/);
   const brandIcons=readUi(chat+"ProviderBrandIcon.kt");
@@ -108,20 +109,21 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(readUi(chat+"AdaptiveProviderGlyph.kt"),/ProviderBrandIcon\(id,Modifier\.align\(Alignment\.Center\)\.size\(ProviderListIconSize\)/);
   const appGradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
   const artwork=readUi("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
-  for(const [id,asset] of Object.entries({gemini:"gemini",groq:"groq",workers_ai:"workers-ai",openrouter:"openrouter",sealion:"sealion",crowllm:"crowllm",apisfreellm:"apisfreellm",kilo:"kilo-gateway",ai_horde:"ai-horde",nararouter:"nararouter"})){
+  for(const [id,asset] of Object.entries({gemini:"gemini",groq:"groq",workers_ai:"workers-ai",openrouter:"openrouter",sealion:"sealion",crowllm:"crowllm",apisfreellm:"apisfreellm",ai_horde:"ai-horde",nararouter:"nararouter"})){
     assert.ok(brandIcons.includes('"'+id+'" to "'+asset+'"'));
     assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")));
   }
   const identity=readUi(chat+"ProviderIdentity.kt");
-  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "nararouter"\)/);
-  assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm"\)/);
+  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "Nara Router", "nararouter"\)/);
+  assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm",\s*"llmfaucet", "kilo", "ai_horde", "ovhcloud", "blockrun"\)/);
   assert.match(appGradle,/bundleHumanisticArtwork/);
   assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\)/);
   assert.doesNotMatch(appGradle,/bundleProviderFavicons/);
   assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\(/);
   assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor, navigationInk = navigationInk\)/);
 
-  assert.match(overview,/onExpandedChange\("opencode"\)/);
+  // Agent runtimes are managed in Cortex, not in the AI Models directory.
+  assert.doesNotMatch(provider,/opencode|hermes/i);
   assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
   const settings=readUi(chat+"AksaraSettings.kt");
   assert.doesNotMatch(settings,/intelligencePage|intelligenceDetail|SettingsGroup\("Aksara Intelligence"/);
@@ -179,7 +181,7 @@ test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilit
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,18);
+ assert.equal(B.REVISION,19);
  const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
@@ -198,7 +200,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V18/);
+ assert.match(brain,/AKSARA SHARED BRAIN V19/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);

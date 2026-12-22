@@ -45,10 +45,11 @@ test("model tap validates through existing owner and diagnostic does not activat
 });
 
 
-test("main AI Models and detail use honest Agentic status and shared status typography",()=>{
+test("main AI Models shows five live rows and shares status typography",()=>{
  const menu=read(chat+"AdaptiveMenuContent.kt"),health=read(chat+"ProviderHealthContent.kt"),gpt=read(chat+"ChatGptPlanContent.kt");
- assert.ok(menu.includes('installed==2->"Installed";installed==1->"Partially Ready · 1/2"'));
- assert.ok(health.includes('agenticReadyCount==2 -> "Installed"'));
+ assert.ok(menu.includes("val groups=listOf(ALIBABA,CHATGPT,FREE,DREAMING,THINKING)"));
+ for(const source of [menu,health])assert.doesNotMatch(source,/Agentic|Cortex Engine/);
+ assert.ok(menu.includes("ProviderStatusPalette.overview(state.providerHealth)"));
  assert.ok(gpt.includes('modelStatus?.let{AksaraText(it,size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight'));
 });
 test("Cortex Material progress calls specify their tracks instead of inheriting purple defaults",()=>{

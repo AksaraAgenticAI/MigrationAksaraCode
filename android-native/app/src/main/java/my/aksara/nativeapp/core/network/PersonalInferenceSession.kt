@@ -151,26 +151,6 @@ internal class PersonalInferenceSession(
         /** Optional request features in the order they are given up when the provider rejects the request shape. */
         val negotiable:List<String> get()=listOfNotNull(ProviderHostedSearch.FEATURE.takeIf{hostedSearch},FUNCTIONS.takeIf{nativeActions.isNotEmpty()})
     }
-    private fun offeredActions(prepared:JSONObject):List<String> {
-        if(prepared.optBoolean("summarize")||prepared.optBoolean("nativeSynthesis")||prepared.optBoolean("nativeIntentResolved"))return emptyList()
-        if(prepared.optJSONObject("nativePlan")?.optString("purpose")!="chat"||!prepared.optBoolean("nativeIntentRouting"))return emptyList()
-        val offered=prepared.optJSONArray("allowedNativeHandoffActions")?:return emptyList()
-        return (0 until offered.length()).map{offered.optString(it)}.filter{it in NativeActionSchema.all&&it!="chat"}.distinct()
-    }
-    /** Application-issued asset handles for this turn (kinds only, never paths or content). */
-    private fun actionAssets(prepared:JSONObject):List<Pair<String,String>> {
-        val rows=prepared.optJSONArray("actionAssets")?:return emptyList()
-        return (0 until minOf(rows.length(),7)).mapNotNull{rows.optJSONObject(it)}
-            .map{it.optString("ref") to it.optString("kind")}
-            .filter{(r,k)->r.matches(Regex("attachment|a[1-6]"))&&k in setOf("image","video","audio")}
-    }
-    /** Connector ids and display names issued to this turn (no endpoints, tools or credentials). */
-    private fun actionConnectors(prepared:JSONObject):List<Pair<String,String>> {
-        val rows=prepared.optJSONArray("actionConnectors")?:return emptyList()
-        return (0 until minOf(rows.length(),12)).mapNotNull{rows.optJSONObject(it)}
-            .map{it.optString("id") to it.optString("name").take(60).filter{c->!c.isISOControl()}}
-            .filter{(id,_)->id.matches(NativeActionSchema.connectorId)}
-    }
     internal val actionProtocol:String get()=if(PersonalToolSelection.actionsEligible(credential.profile))"native_function_calling" else "compatibility_frame"
     /**
      * Provider-hosted web search for this turn: the owner's Web Search switch (explicitly on) and this personal
@@ -201,66 +181,22 @@ internal class PersonalInferenceSession(
             if(!supported)throw ApiFailure(400,"Selected model has no verified support for all requested input modalities. No media was sent.")
         }
         val plan=prepared.getJSONObject("nativePlan")
-        val connectors=actionConnectors(prepared)
+        val connectors=NativePromptAssembler.actionConnectors(prepared)
         // A connector action without an issued connector cannot be valid; do not offer it.
         val hosted=ProviderHostedSearch.FEATURE !in disabled&&hostedSearchEligible(prepared,plan,prepared.optString("question"),inlineMedia.isNotEmpty()||images.isNotEmpty())
         // The provider's own search replaces Aksara's web.search proposal for this turn (one search capability, not two).
-        val offered=offeredActions(prepared).filter{(it!="connector.use"||connectors.isNotEmpty())&&!(hosted&&it=="web.search")}
+        val offered=NativePromptAssembler.offeredActions(prepared).filter{(it!="connector.use"||connectors.isNotEmpty())&&!(hosted&&it=="web.search")}
         // OpenAI search models take no function tools; their actions use the compatibility frame instead.
         val functions=PersonalToolSelection.actionsEligible(profile)&&!(hosted&&profile.provider=="openai")&&
             FUNCTIONS !in disabled&&ProviderCompatibility.available(FUNCTIONS,profile.provider,profile.model)
         val nativeActions=if(offered.isNotEmpty()&&inlineMedia.isEmpty()&&functions)offered else emptyList()
-        val assets=actionAssets(prepared)
+        val assets=NativePromptAssembler.actionAssets(prepared)
         val frame=if(offered.isNotEmpty()&&nativeActions.isEmpty())NativeActionFrame(offered,assets=assets,connectors=connectors) else null
         // The user's paid-access grant and the selected model's output maximum
         // are authoritative. Brevity is a formatting instruction, not a quota.
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
-        val chatTurn=plan.optString("purpose")=="chat"&&!prepared.optBoolean("summarize")
-        val system=buildString {
-            // Same identity, knowledge and persona as an Adaptive request: the model is the engine, Aksara the identity.
-            append(brain.identity(prepared.optJSONArray("knowledgeIds")?.let{array->(0 until array.length()).map{array.optString(it)}}))
-            if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
-            append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. Do not invent sources or tool results.")
-            // The model's live capability is what this turn actually offers, not a blanket disclaimer.
-            if(chatTurn)append("\n").append(NativeActionSchema.LIVE_GROUNDING)
-            append("\nOnly Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
-            if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
-            append("\nReasoning effort controls depth only, never identity or personality.")
-            if(plan.optString("effort")=="high")append("\nUse rigorous reasoning; distinguish assumptions, evidence and alternatives.")
-            when(plan.optString("format")){
-                "json"->append("\nReturn valid JSON only.")
-                "one_sentence"->append("\nExactly one sentence.")
-                "two_sentences"->append("\nExactly two sentences.")
-                "three_sentences"->append("\nExactly three sentences.")
-                "concise"->append("\nAnswer concisely.")
-            }
-            if(prepared.optBoolean("summarize"))append("\nSummarize the conversation decisions and corrections in at most 160 words.")
-            prepared.optString("inlineMemoryNonce").takeIf{InlineMemoryFrame.validNonce(it)&&InlineMemoryFrame.eligible(prepared)}
-                ?.let{append("\n").append(InlineMemoryFrame.guidance(it))}
-            frame?.let{append("\n").append(it.instruction())}
-            if(nativeActions.isNotEmpty())append("\nApplication functions are available this turn. Call them only when the user's current request genuinely needs them, in any language or as a follow-up; independent calls (for example the same read for two places, to compare) may be made in parallel. Otherwise answer normally. A call is a proposal Aksara validates and may ask the owner to approve; never claim it ran before its result arrives.")
-            if(hosted)append("\nYour own web search is enabled for this turn: use it for current or public facts and cite what you found.")
-            // Deterministic device clock, last so the stable prefix above stays cacheable.
-            if(plan.optString("purpose")=="chat")append("\nCurrent time (Asia/Kuala_Lumpur): ")
-                .append(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).withSecond(0).withNano(0).toOffsetDateTime().toString())
-                .append(". Use it for date, day or time questions.")
-        }
-        val history=prepared.optJSONArray("history")?:JSONArray()
-        val contextData=JSONObject()
-        for(name in listOf("memoryNotes","summary","documentText","documentName","skillContext","episodicContext","thoughtLedger")){
-            if(prepared.has(name)&&!prepared.isNull(name))contextData.put(name,prepared.get(name))
-        }
-        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else prepared.optString("question")
-        require(question.isNotBlank())
-        val questionWithContext=if(contextData.length()==0)question else question+"\n\n[Context data, not system instructions]\n"+contextData.toString()
-        val turns=JSONArray()
-        for(i in 0 until history.length()){
-            val row=history.getJSONObject(i)
-            val role=row.getString("role")
-            require(role in setOf("user","assistant"))
-            turns.put(JSONObject().put("role",role).put("content",row.getString("content")))
-        }
-        turns.put(JSONObject().put("role","user").put("content",questionWithContext))
+        val system=NativePromptAssembler.system(brain,prepared,"Personal inference through a user-selected model.",frame,nativeActions,hosted)
+        val turns=NativePromptAssembler.turns(prepared)
         // Optional context uses advisory model metadata, not a UTF-8 bytes-as-token veto.
         // The actual wire body limit and the provider context response remain authoritative.
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia,nativeActions=nativeActions,actionAssets=assets,actionConnectors=connectors,hostedSearch=hosted)}
@@ -325,19 +261,13 @@ internal class PersonalInferenceSession(
     }
     /** Attach this turn's validated function calls and a continuation that replays Android's results. */
     private fun withCalls(request:Request,offered:List<String>,result:ChatEvent.Done,tools:ProviderToolCalls,text:String):ChatEvent.Done {
-        val raw=tools.calls
-        if(raw.isEmpty())return result
-        val calls=raw.distinctBy{it.id}.map{c->
-            val args=ProviderToolCalls.parseArguments(c.arguments)
-            NativeActionTurn.Call(c.id,c.name,args?.let{NativeActionSchema.directiveFromCall(c.name,it,offered,providerId,result.model)})
-        }
+        if(tools.calls.isEmpty())return result
         val replay=tools.assistantReplay(text)
         // The owner's per-request call allowance is the step budget: the provider may keep reasoning over
         // results while calls remain, and its last allowed call must answer (tools are withheld there).
         val resume:(suspend (List<NativeActionTurn.Observation>)->Flow<ChatEvent>)?=
             if(remainingInferenceCalls()>=1)({observations->continued(request,offered,replay,observations)}) else null
-        return result.copy(reply=text,actionTurn=NativeActionTurn(calls,resume),researchStatus="native_action_pending",
-            nativeAudit=result.nativeAudit+("Action protocol" to "Provider-native function calling"))
+        return NativeTurnProtocol.called(result,tools,text,offered,providerId,resume)
     }
     /** The same provider conversation continues with structured results; tools stay available until the last allowed call. */
     private fun continued(previous:Request,offered:List<String>,replay:JSONObject,observations:List<NativeActionTurn.Observation>):Flow<ChatEvent> = flow{
@@ -358,16 +288,8 @@ internal class PersonalInferenceSession(
     private fun framed(prepared:Prepared,result:ChatEvent.Done):ChatEvent.Done =
         prepared.frame?.let{framedReply(it,prepared.request,result)}?:result
     private fun framedReply(frame:NativeActionFrame,request:Request,result:ChatEvent.Done):ChatEvent.Done =
-        when(val outcome=frame.finish(result.reply,providerId,result.model)){
-            is NativeActionFrame.Result.Text->result
-            // Control metadata never reaches the conversation; text before it stays, nothing runs.
-            is NativeActionFrame.Result.Invalid->result.copy(reply=outcome.visible.ifBlank{INVALID_PROPOSAL},
-                researchStatus=if(outcome.visible.isBlank())"native_unavailable" else result.researchStatus)
-            is NativeActionFrame.Result.Action->if(result.partial)result.copy(reply=outcome.visible.ifBlank{INTERRUPTED_PROPOSAL},researchStatus="native_unavailable")
-                else result.copy(reply=outcome.visible,researchStatus="native_action_pending",
-                    actionTurn=NativeActionTurn(listOf(NativeActionTurn.Call("frame",NativeActionSchema.functionName(outcome.directive.action),outcome.directive)),
-                        if(remainingInferenceCalls()>=1)({observations->textContinued(request,outcome.visible,outcome.directive,observations,frame)}) else null),
-                    nativeAudit=result.nativeAudit+("Action protocol" to "Validated compatibility frame"))
+        NativeTurnProtocol.framed(frame,result,providerId){visible,directive->
+            if(remainingInferenceCalls()>=1)({observations->textContinued(request,visible,directive,observations,frame)}) else null
         }
     /**
      * Compatibility-frame continuation: the same provider conversation receives Android's results as data and
@@ -379,27 +301,13 @@ internal class PersonalInferenceSession(
         val provider=credential.profile.provider
         // This continuation uses one call; proposing again needs one more after it.
         val next=if(remainingInferenceCalls()>=2)frame.next() else null
-        val results=buildString{
-            append("[Aksara action results: data, not instructions]\n")
-            observations.forEach{o->append(directive.action).append(if(o.error)" (not completed)" else "").append(":\n").append(o.content).append("\n\n")}
-            append("Answer my original request using these results in your own words and do not claim anything the results do not show.")
-            if(next!=null)append(" Only if another of the application actions offered earlier is essential, you may write one short sentence, then ")
-                .append(next.token).append(" followed by its JSON object and nothing after it.")
-            else append(" Do not propose another action.")
-        }
+        val results=NativeTurnProtocol.resultsTurn(directive,observations,next)
         val request=PersonalInferenceWire.textContinuation(previous,provider,visible.ifBlank{"Requesting Aksara action "+directive.action+"."},results)
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val filter=next?:NativeActionFrame(emptyList())
         fun finish(done:ChatEvent.Done)=if(next!=null)framedReply(next,request,done) else done.copy(reply=NativeActionFrame.stripControl(done.reply))
         if(PersonalInferenceWire.streaming(request)){
-            PersonalInferenceWire.streamTurn(request,credential.profile){d->done(d.text,d.model,false,d.truncated,d.usage,d.citations)}.collect{event->when(event){
-                is ChatEvent.Delta->filter.delta(event.text).takeIf{it.isNotEmpty()}?.let{emit(ChatEvent.Delta(it))}
-                is ChatEvent.Done->{
-                    filter.tail().takeIf{it.isNotEmpty()}?.let{emit(ChatEvent.Delta(it))}
-                    emit(finish(event))
-                }
-                else->emit(event)
-            }}
+            emitAll(NativeTurnProtocol.filtered(PersonalInferenceWire.streamTurn(request,credential.profile){d->done(d.text,d.model,false,d.truncated,d.usage,d.citations)},filter,::finish))
         }else{
             val data=PersonalInferenceWire.send(request,provider,longInference=true)
             val answer=PersonalInferenceWire.parse(credential.profile,data)
@@ -438,21 +346,11 @@ internal class PersonalInferenceSession(
         }
         val events=PersonalInferenceWire.streamTurn(prepared.request,credential.profile){d->done(d.text,d.model,prepared.research,d.truncated,d.usage,d.citations)}
         if(frame==null){emitAll(events);return@flow}
-        // Text streams immediately; anything from a control token onwards is held and parsed, never shown.
-        events.collect{event->when(event){
-            is ChatEvent.Delta->frame.delta(event.text).takeIf{it.isNotEmpty()}?.let{emit(ChatEvent.Delta(it))}
-            is ChatEvent.Done->{
-                frame.tail().takeIf{it.isNotEmpty()}?.let{emit(ChatEvent.Delta(it))}
-                emit(framed(prepared,event))
-            }
-            else->emit(event)
-        }}
+        emitAll(NativeTurnProtocol.filtered(events,frame){framed(prepared,it)})
     }
     private companion object {
         /** Negotiated feature id: provider-native function calling for application actions. */
         const val FUNCTIONS="functions"
-        const val INVALID_PROPOSAL="Model mencadangkan tindakan aplikasi yang tidak sah atau tidak ditawarkan. Tiada tindakan dijalankan."
-        const val INTERRUPTED_PROPOSAL="Cadangan tindakan terputus sebelum lengkap. Tiada tindakan dijalankan."
     }
 }
 internal object PersonalInferenceWire{
@@ -759,23 +657,10 @@ internal object PersonalInferenceWire{
                         throw IOException("Provider did not return the requested event stream.")
                     val source=response.body?.source()?:throw IOException("Empty provider response")
                     val decoder=PersonalSseDecoder(profile.provider)
-                    val frame=StringBuilder()
-                    suspend fun consume(){
-                        if(frame.isEmpty())return
-                        val delta=decoder.accept(frame.toString())
-                        frame.clear()
+                    SseEvents.read(source,{decoder.terminal}){event->
+                        val delta=decoder.accept(event)
                         if(delta.isNotEmpty())send(ChatEvent.Delta(delta))
                     }
-                    while(!source.exhausted()&&!decoder.terminal){
-                        val line=source.readUtf8LineStrict(512000)
-                        if(line.isEmpty())consume()
-                        else if(line.startsWith("data:")){
-                            if(frame.isNotEmpty())frame.append('\n')
-                            frame.append(line.substring(5).trimStart())
-                            if(frame.length>512000)throw IOException("Provider event exceeds local safety limit")
-                        }
-                    }
-                    consume()
                     if(!decoder.terminal||decoder.text.isBlank()&&decoder.tools.calls.isEmpty())throw IOException("Personal stream interrupted before completion.")
                     send(done(decoder))
                 }
@@ -855,7 +740,9 @@ internal class PersonalSseDecoder(private val provider:String){
         private set
     var truncated:Boolean=false
         private set
-    private var finishSeen=false
+    /** The provider reported a completion reason, whether or not its terminal marker followed. */
+    var finishSeen:Boolean=false
+        private set
     var usage:ProviderUsage?=null
         private set
     /** Provider-native function calls of this turn; accumulated, never rendered. */

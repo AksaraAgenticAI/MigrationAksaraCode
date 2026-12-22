@@ -259,7 +259,8 @@ test("post-install Cortex profiles and camera actions use existing artwork owner
   assert.ok(tutorial.includes('AksaraIcon(artwork,modifier,color,directAsset=true)'));
   assert.ok(read(p+"feature/chat/AttachmentsPopover.kt").includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)'));
   const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
-  for(const id of ["chatgpt","on-device-llm","free-fallback","dreaming-memory","cortex"]) assert.ok(adaptive.includes(`AksaraIcon("${id}",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)`),id);
+  for(const id of ["alibaba-cloud-navigation","chatgpt","free-fallback","dreaming-memory","thinking-mode"]) assert.ok(adaptive.includes(`"${id}" to `),id);
+  assert.equal((adaptive.match(/AksaraIcon\(icon,Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/g)||[]).length,2);
 });
 
 
@@ -349,7 +350,7 @@ test("owner-scoped list icons use distinct tintable vectors without losing conne
   assert.match(brand,/directAsset = true, navigationInk = true/);
   assert.match(read(p+"feature/chat/PersonalProviderContent.kt"),/navigationInk=tab=="BYOK"/);
   assert.match(read(p+"feature/chat/McpAdaptiveContent.kt"),/AksaraIcon\(artwork, modifier, directAsset = true, navigationInk = true\)/);
-  assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AksaraIcon\("askesis",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+  assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AskesisStateRow\("askesis",ON_DEVICE_MODEL_NAME/);
   for(const id of ["calendar","docs","sheets","slides","chat","tasks","notion"]){
     const xml=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
     assert.match(xml,/android:viewportWidth="24"/);
@@ -365,7 +366,7 @@ test("Askesis uses the original Qwen VectorDrawable through normal icon ink",()=
  const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
  const registry=read(p+"core/design/AksaraVectorIcons.kt");
  const drawable=read(main+"res/drawable/adaptive_qwen.xml");
- assert.ok(adaptive.includes('AksaraIcon("askesis",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)'));
+ assert.ok(adaptive.includes('AskesisStateRow("askesis",ON_DEVICE_MODEL_NAME'));
  assert.ok(adaptive.includes('ON_DEVICE_MODEL_NAME="Askesis"'));
  assert.ok(registry.includes('"askesis" to R.drawable.adaptive_qwen'));
  assert.ok(drawable.includes('<vector ')&&drawable.includes('android:viewportWidth="24"')&&drawable.includes('android:pathData='));

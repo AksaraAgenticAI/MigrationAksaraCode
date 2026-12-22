@@ -90,4 +90,46 @@ class GravityShakeTest {
         val flat = ScreenGravity().apply { repeat(200) { update(1_000_000_000L + it * 20_000_000L, .1f, .1f, 0) } }
         assertEquals(0f, flat.x, .001f); assertEquals(0f, flat.y, .001f)
     }
+
+    /** Seconds until the bubbles are due home, for a hand that does [motion] in [pose]; null when still away at the end. */
+    private fun dueAfter(seconds: Double, rate: Double = 50.0, noise: Double = .12, pose: (Double) -> Triple<Double, Double, Double> = { Triple(0.0, g * .8, g * .6) },
+                         motion: (Double) -> Triple<Double, Double, Double> = { still }): Double? {
+        val idle = GravityIdle(); val random = Random(3); idle.begin(1_000_000_000L)
+        for (i in 0 until (seconds * rate).toInt()) {
+            val t = i / rate; val now = ((1 + t) * 1e9).toLong()
+            val m = motion(t); val p = pose(t); fun n() = random.nextDouble(-noise, noise)
+            if (idle.update(now, (m.first + p.first + n()).toFloat(), (m.second + p.second + n()).toFloat(), (m.third + p.third + n()).toFloat())) idle.touched(now)
+            if (idle.leftNanos(now) <= 0) return t
+        }
+        return null
+    }
+
+    @Test fun aPhoneLeftAloneIsIdleAfterTwoSecondsInAnyPose() {
+        for (rate in listOf(5.0, 15.0, 50.0, 200.0)) for (pose in listOf(Triple(0.0, g, 0.0), Triple(0.0, 0.0, g), Triple(g * .7, g * .7, 0.0), Triple(-g * .5, g * .3, g * .8), Triple(0.0, 0.0, -g)))
+            assertEquals("$rate $pose", 2.0, dueAfter(4.0, rate, pose = { pose })!!, .21)
+    }
+
+    @Test fun noiseTremorDriftAndWalkingNeverBlockTheReturn() {
+        assertEquals("noisy sensor", 2.0, dueAfter(6.0, noise = .6)!!, .1)
+        for (hz in listOf(4.0, 8.0, 11.0)) assertEquals("tremor $hz", 2.0, dueAfter(6.0) { t -> Triple(1.2 * sin(2 * PI * hz * t), .8 * cos(2 * PI * hz * t), .5 * sin(5 * t)) }!!, .1)
+        assertEquals("sagging hand", 2.0, dueAfter(6.0, pose = { t -> val a = t * 3 * PI / 180; Triple(g * sin(a), g * cos(a), 0.0) })!!, .1)
+        assertEquals("one knock", 2.0, dueAfter(6.0) { t -> if (t in 1.0..1.03) Triple(0.0, 0.0, 25.0) else still }!!, .1)
+        assertEquals("walking", 2.0, dueAfter(8.0) { t -> Triple(.8 * sin(PI * 1.8 * t), 3.0 * sin(2 * PI * 1.8 * t), 1.2 * sin(4 * PI * 1.8 * t)) }!!, .3)
+    }
+
+    @Test fun movingThePhoneOnPurposeStartsTheTwoSecondsAgain() {
+        val turn = dueAfter(8.0, pose = { t -> val a = (t.coerceIn(1.0, 1.6) - 1.0) / .6 * PI / 4; Triple(g * sin(a), g * cos(a), 0.0) })!!
+        assertTrue("turned until 1.6 s: $turn", turn in 3.4..4.1)
+        val shake = dueAfter(8.0) { t -> if (t in .5..1.5) Triple(12 * sin(2 * PI * 3 * t), 0.0, 0.0) else still }!!
+        assertTrue("shaken until 1.5 s: $shake", shake in 3.3..4.0)
+        assertNull("steering all the time", dueAfter(12.0, pose = { t -> val a = PI / 5 * sin(2 * PI * t / 2.5); Triple(g * sin(a), g * cos(a), 0.0) }))
+        val idle = GravityIdle(); idle.begin(0); idle.touched(1_500_000_000L)
+        assertTrue("a finger counts", idle.leftNanos(2_100_000_000L) > 0); assertEquals(0, idle.leftNanos(3_500_000_000L))
+    }
+
+    @Test fun aBrokenSampleOrASensorGapDoesNotCountAsMovement() {
+        val idle = GravityIdle(); idle.begin(0)
+        assertFalse(idle.update(1, 0f, 9.8f, 0f)); assertFalse(idle.update(20_000_000, Float.NaN, 9.8f, 0f))
+        assertFalse("after a gap the pose is simply new", idle.update(3_000_000_000, 9.8f, 0f, 0f))
+    }
 }
