@@ -3,12 +3,10 @@ package my.aksara.nativeapp.feature.chat
 import android.content.Context
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
 import org.json.JSONObject
 import java.io.File
-import java.nio.file.Files
 
 /** Runtime capability metadata, not an authority to execute arbitrary commands. */
 internal object AutonomousRuntimeCatalog {

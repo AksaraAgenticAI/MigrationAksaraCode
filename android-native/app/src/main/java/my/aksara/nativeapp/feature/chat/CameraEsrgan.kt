@@ -2,12 +2,10 @@ package my.aksara.nativeapp.feature.chat
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.PowerManager
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +13,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.FloatBuffer
 import java.security.MessageDigest
 import kotlin.math.*
 
@@ -44,9 +41,9 @@ internal object CameraEsrgan {
     suspend fun process(context: Context,uri: Uri,destination: File,upscale: Boolean) = withContext(Dispatchers.Default) {
         val power = context.getSystemService(PowerManager::class.java)
         fun guard() {
-            require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+            require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
             val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-            require(!memory.lowMemory) { "Memori tidak mencukupi." }
+            require(!memory.lowMemory) { "Not enough memory." }
         }
         guard()
         val model = context.assets.open(ASSET).use { it.readBytes() }

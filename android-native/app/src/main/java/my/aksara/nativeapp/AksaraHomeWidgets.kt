@@ -70,8 +70,8 @@ class AksaraTodayWidget:AksaraHomeWidget(){
     override fun views(context:Context):RemoteViews{
         val data=AksaraWidgetSnapshot.read(context)
         return RemoteViews(context.packageName,R.layout.aksara_today_widget).apply{
-            setTextViewText(R.id.widget_weather,data.weather.ifBlank{"Cuaca · buka Today"})
-            setTextViewText(R.id.widget_prayer,data.prayer.ifBlank{"Waktu solat · buka Today"})
+            setTextViewText(R.id.widget_weather,data.weather.ifBlank{"Weather · open Today"})
+            setTextViewText(R.id.widget_prayer,data.prayer.ifBlank{"Prayer times · open Today"})
             setOnClickPendingIntent(android.R.id.background,open(context,"today",52))
         }
     }
@@ -90,7 +90,7 @@ class AksaraWeatherWidget:AksaraHomeWidget(){
         val weather=AksaraWidgetSnapshot.read(context).weather
         return RemoteViews(context.packageName,R.layout.aksara_weather_widget).apply{
             setTextViewText(R.id.widget_weather_value,weather.ifBlank{"— °C"})
-            setTextViewText(R.id.widget_weather_status,if(weather.isBlank())"Buka Today untuk kemas kini" else "Dikemas kini · cache")
+            setTextViewText(R.id.widget_weather_status,if(weather.isBlank())"Open Today to update" else "Updated · cache")
             setOnClickPendingIntent(android.R.id.background,open(context,"today",54))
         }
     }
@@ -99,8 +99,8 @@ class AksaraPrayerWidget:AksaraHomeWidget(){
     override fun views(context:Context):RemoteViews{
         val prayer=AksaraWidgetSnapshot.read(context).prayer
         return RemoteViews(context.packageName,R.layout.aksara_prayer_widget).apply{
-            setTextViewText(R.id.widget_prayer_value,prayer.ifBlank{"Jadual belum tersedia"})
-            setTextViewText(R.id.widget_prayer_status,if(prayer.isBlank())"Buka Today untuk kemas kini" else "Jadual hari ini · MYT")
+            setTextViewText(R.id.widget_prayer_value,prayer.ifBlank{"Timetable not available yet"})
+            setTextViewText(R.id.widget_prayer_status,if(prayer.isBlank())"Open Today to update" else "Today's schedule · MYT")
             setOnClickPendingIntent(android.R.id.background,open(context,"today",55))
         }
     }

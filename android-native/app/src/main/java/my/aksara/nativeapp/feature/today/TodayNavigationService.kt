@@ -92,14 +92,14 @@ class TodayNavigationService:Service(),LocationListener {
             Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
         if(!fine) {
             TodayNavigationSession.state.value=TodayNavigationState(
-                message="Izin lokasi tepat diperlukan untuk navigasi.")
+                message="Precise location permission is needed for navigation.")
             stopSelf()
             return START_NOT_STICKY
         }
         val saved=TodaySavedRoute.load(this)
         if(saved==null) {
             TodayNavigationSession.state.value=TodayNavigationState(
-                message="Simpan laluan terlebih dahulu sebelum mula.")
+                message="Save a route before starting.")
             stopSelf()
             return START_NOT_STICKY
         }
@@ -124,19 +124,19 @@ class TodayNavigationService:Service(),LocationListener {
             }
             if(!subscribed) {
                 TodayNavigationSession.state.value=TodayNavigationState(
-                    message="Hidupkan perkhidmatan lokasi untuk panduan GPS.")
+                    message="Turn on location services for GPS guidance.")
                 stopSelf()
                 return START_NOT_STICKY
             }
             TodayNavigationSession.state.value=TodayNavigationState(active=true,
-                message="Navigasi aktif • berfungsi ketika skrin terkunci",
+                message="Navigation active • works while the screen is locked",
                 voiceAvailable=voice?.isMalayReady()==true,
                 offline=saved.provider.contains("offline",ignoreCase=true))
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("today.navigation","active")
             voice?.speakMalay("Panduan navigasi dimulakan.")
         } catch(error:Exception) {
             TodayNavigationSession.state.value=TodayNavigationState(
-                message="Tidak dapat memulakan GPS: "+(error.message ?: "ralat"))
+                message="GPS could not be started: "+(error.message ?: "ralat"))
             stopSelf()
         }
         return START_NOT_STICKY
@@ -164,16 +164,16 @@ class TodayNavigationService:Service(),LocationListener {
         val destination=saved.points.last()
         val distanceToDestination=TodayNavigationMath.distanceMetres(pos,destination)
         if(distanceToDestination<35 && progress.offRouteMetres<45) {
-            voice?.speakMalay("Destinasi telah tiba.")
+            voice?.speakMalay("You have arrived.")
             TodayNavigationSession.state.value=TodayNavigationState(
-                message="Destinasi telah tiba.")
+                message="You have arrived.")
             stopSelf()
             return
         }
         val message=when {
-            offRouteCount>=3->"Tersasar daripada laluan. Mencuba laluan semula jika internet tersedia."
+            offRouteCount>=3->"Off route. Recalculating if the Internet is available."
             step!=null->TodayNavigationMath.malayVoice(step.type)
-            else->"Ikut laluan yang dipaparkan."
+            else->"Follow the displayed route."
         }
         if(offRouteCount>=3 && !rerouting && now-lastReroute>90_000L) {
             val net=getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -195,13 +195,13 @@ class TodayNavigationService:Service(),LocationListener {
                             offRouteCount=0
                             TodayNavigationSession.state.value=
                                 TodayNavigationSession.state.value.copy(
-                                    message="Laluan dikira semula.",
+                                    message="Route recalculated.",
                                     routeEpoch=System.currentTimeMillis())
                             voice?.speakMalay("Laluan telah dikira semula.")
                         }.onFailure {
                             TodayNavigationSession.state.value=
                                 TodayNavigationSession.state.value.copy(
-                                    message="Rerouting tidak tersedia. Ikut papan tanda jalan.")
+                                    message="Rerouting is unavailable. Follow the road signs.")
                         }
                         rerouting=false
                     }

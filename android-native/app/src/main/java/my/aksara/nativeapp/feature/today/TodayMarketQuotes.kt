@@ -3,7 +3,6 @@ package my.aksara.nativeapp.feature.today
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -40,7 +39,7 @@ internal object TodayMarketIds {
             val stamp=row.optLong("last_updated_at",0).takeIf { it>0L }
             result[symbol]=TodayMarketQuote(symbol,usd,change,stamp)
         }
-        require(result.isNotEmpty()) { "Tiada sebarang harga sah" }
+        require(result.isNotEmpty()) { "No valid price" }
         return result
     }
 }
@@ -65,8 +64,8 @@ internal class TodayMarketQuotes(context:Context) {
                 .header("User-Agent","AksaraAndroid/0.2 (crypto dashboard)")
                 .build()).execute().use { response ->
                 check(response.isSuccessful) { "CoinGecko HTTP "+response.code }
-                val raw=response.body?.string() ?: error("Tiada respons CoinGecko")
-                check(raw.length<100_000) { "Respons harga terlalu besar" }
+                val raw=response.body?.string() ?: error("No CoinGecko response")
+                check(raw.length<100_000) { "Price response is too large" }
                 val parsed=TodayMarketIds.parse(raw)
                 prefs.edit().putString("json",raw).putLong("at",now).apply()
                 TodayMarketResult(parsed,false,now)

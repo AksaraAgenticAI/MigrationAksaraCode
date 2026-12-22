@@ -4,7 +4,6 @@ import java.io.File
 import java.io.IOException
 import java.io.FileOutputStream
 import java.security.MessageDigest
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.util.concurrent.TimeUnit
@@ -39,7 +38,7 @@ internal object LinuxPayloadDownload {
         if (verified.exists()) require(verified.delete())
         if (partial.length() > manifest.bytes) require(partial.delete())
         val remaining = manifest.bytes - partial.length()
-        require(cache.usableSpace >= remaining + 64L * 1024 * 1024) { "Storan tidak mencukupi untuk download Linux" }
+        require(cache.usableSpace >= remaining + 64L * 1024 * 1024) { "Not enough storage for the Linux download" }
         var offset = partial.length()
         if (offset < manifest.bytes) {
             val request = Request.Builder().url(manifest.url).header("Accept-Encoding", "identity")
@@ -79,7 +78,7 @@ internal object LinuxPayloadDownload {
         if (partial.length() != manifest.bytes) throw IOException("Download incomplete; retry to resume")
         if (!verify(partial, manifest)) {
             partial.delete()
-            throw IOException("SHA-256 Linux tidak sepadan")
+            throw IOException("Linux SHA-256 does not match")
         }
         require(partial.renameTo(verified)) { "Cannot activate verified download" }
         onProgress(manifest.bytes, manifest.bytes)

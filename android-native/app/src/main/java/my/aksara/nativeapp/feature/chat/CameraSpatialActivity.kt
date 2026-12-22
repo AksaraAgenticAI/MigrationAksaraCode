@@ -101,12 +101,12 @@ class CameraSpatialActivity : Activity(), GLSurfaceView.Renderer {
     override fun onResume() {
         super.onResume()
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            status("Kebenaran kamera diperlukan"); return
+            status("Camera permission is needed"); return
         }
         try {
             if (session == null) {
                 val apk = ArCoreApk.getInstance()
-                if (apk.checkAvailability(this).isUnsupported) { status("ARCore tidak disokong"); return }
+                if (apk.checkAvailability(this).isUnsupported) { status("ARCore is not supported"); return }
                 when (apk.requestInstall(this,!installRequested)) {
                     ArCoreApk.InstallStatus.INSTALL_REQUESTED -> { installRequested = true; return }
                     ArCoreApk.InstallStatus.INSTALLED -> Unit
@@ -125,10 +125,10 @@ class CameraSpatialActivity : Activity(), GLSurfaceView.Renderer {
             resumed = true
             surface.onResume()
         } catch (failure: Exception) {
-            status("Spatial tidak tersedia")
+            status("Spatial is unavailable")
             CameraVisionDiagnostics.recordHandled(this,"ARCore session",failure)
         } catch (failure: LinkageError) {
-            status("ARCore tidak tersedia")
+            status("ARCore is unavailable")
             CameraVisionDiagnostics.recordHandled(this,"ARCore library",failure)
         }
     }
@@ -165,7 +165,7 @@ class CameraSpatialActivity : Activity(), GLSurfaceView.Renderer {
         GLES20.glDeleteShader(vertex); GLES20.glDeleteShader(fragment)
         val linked = IntArray(1)
         GLES20.glGetProgramiv(program,GLES20.GL_LINK_STATUS,linked,0)
-        if (linked[0] != GLES20.GL_TRUE) { GLES20.glDeleteProgram(program); program = 0; status("Spatial renderer gagal") }
+        if (linked[0] != GLES20.GL_TRUE) { GLES20.glDeleteProgram(program); program = 0; status("Spatial renderer failed") }
     }
     private fun shader(type: Int, source: String): Int {
         val id = GLES20.glCreateShader(type)

@@ -11,26 +11,17 @@ import android.net.Uri
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import kotlin.math.sin
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.BasicTextField
@@ -70,7 +61,6 @@ import my.aksara.nativeapp.feature.chat.WorkspaceHeaderRow
 import my.aksara.nativeapp.feature.chat.WorkspaceIslandSlot
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
-import my.aksara.nativeapp.feature.chat.AksaraModalStyle
 import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
 import my.aksara.nativeapp.feature.chat.AksaraReportIssuePage
@@ -81,9 +71,6 @@ import my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -101,7 +88,6 @@ import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.collect
 import java.io.File
 
 private val red get() = AksaraThemeState.foreground
@@ -289,7 +275,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     init {
         for (slot in CortexSlot.entries) {
             if (slot != CortexSlot.MAIN && slot.name in interruptedSlots) {
-                agentErrors[slot] = "Proses Android sebelumnya terhenti. Launch semula secara manual; tiada tugasan diulang automatik."
+                agentErrors[slot] = "The previous Android process stopped. Launch it again yourself; no task is repeated automatically."
             }
         }
         if (interruptedSlots.isNotEmpty()) {
@@ -339,7 +325,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         terminal = null
         status = "Stopped"
         readySince = 0L
-        detail = "Runtime dihentikan. Tekan Enter di Main Session untuk memulakan semula."
+        detail = "Runtime stopped. Press Enter in Main Session to start it again."
         publishSessions()
     }
 
@@ -560,7 +546,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
         val thermal = app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus
         val resourceWarning = if(info.lowMemory || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE)
-            "Android melaporkan tekanan RAM atau suhu; prestasi mungkin berkurang." else null
+            "Android reports low memory or high temperature; performance may drop." else null
         AksaraRuntimeService.start(app)
         agentLaunchJob=viewModelScope.launch {
             try {
@@ -851,7 +837,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             catch (e: CancellationException) { throw e } catch (e: Exception) { "Import failed: " + e.message.orEmpty().take(150) } }
     }
     fun exportDocument(relative: String, uri: Uri) {
-        viewModelScope.launch { detail = try { CortexPreviewRuntime.exportFile(getApplication(), relative, uri); "Export selesai." }
+        viewModelScope.launch { detail = try { CortexPreviewRuntime.exportFile(getApplication(), relative, uri); "Export completed." }
             catch (e: CancellationException) { throw e } catch (e: Exception) { "Export failed: " + e.message.orEmpty().take(150) } }
     }
     override fun onCleared() { stopSession(); AksaraRuntimeService.stopTerminal=null; super.onCleared() }

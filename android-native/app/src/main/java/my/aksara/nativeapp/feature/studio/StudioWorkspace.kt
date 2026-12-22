@@ -16,7 +16,6 @@ import kotlinx.coroutines.withContext
 import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
@@ -33,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -43,9 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -230,8 +226,8 @@ fun StudioContent() {
                 val bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver,uri)){decoder,_,_->decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE;decoder.setTargetSize(512,512)}
                 try{
                     val output=java.io.ByteArrayOutputStream()
-                    check(bitmap.compress(if(mask)Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY,if(mask)100 else 85,output)){"Gagal membaca imej."}
-                    Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP).also{require(it.length<=600000){"Imej terlalu besar."}}
+                    check(bitmap.compress(if(mask)Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY,if(mask)100 else 85,output)){"Image could not be read."}
+                    Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP).also{require(it.length<=600000){"Image is too large."}}
                 }finally{bitmap.recycle()}
             }
             if(mask)hordeMask=encoded else hordeSource=encoded

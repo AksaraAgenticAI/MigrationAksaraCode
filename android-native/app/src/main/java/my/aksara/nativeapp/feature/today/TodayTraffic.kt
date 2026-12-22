@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.today
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -53,8 +52,8 @@ internal class TodayTrafficRepository {
                 if(day!=currentDay) {currentDay=day;count=0;lastFlow=null;lastQuery=null}
                 if(now-lastAt<5*60_000L && lastFlow!=null && lastQuery==queryId)
                     return@withContext lastFlow!!
-                check(count<20) { "Had semakan trafik harian per peranti telah dicapai." }
-                check(now-lastAt>=30_000L) { "Tunggu sebelum semakan trafik seterusnya." }
+                check(count<20) { "The daily traffic check limit for this device was reached." }
+                check(now-lastAt>=30_000L) { "Wait before the next traffic check." }
                 lastAt=now
                 count++
             }
@@ -68,7 +67,7 @@ internal class TodayTrafficRepository {
                 check(resp.isSuccessful) { if(resp.code==429)"Kuota TomTom dicapai."
                     else "TomTom HTTP "+resp.code }
                 val text=resp.body?.string() ?: error("Respons trafik kosong")
-                check(text.length<100_000) { "Respons trafik terlalu besar" }
+                check(text.length<100_000) { "Traffic response is too large" }
                 val flow=TodayTrafficParser.parse(text)
                 synchronized(this@TodayTrafficRepository) {lastFlow=flow;lastQuery=queryId}
                 flow

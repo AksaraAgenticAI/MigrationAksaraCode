@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.storage.Message
 import org.json.JSONObject
-import java.util.Locale
 
 /**
  * P3 local inspection/preview only. Netlify Web Brain is authoritative for model

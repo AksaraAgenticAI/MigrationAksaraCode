@@ -99,8 +99,8 @@ internal object CameraBurstFusion {
         require(files.size in 3..5 && files.all { it.isFile && it.length() > 0 })
         val power = context.getSystemService(PowerManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        require(!memory.lowMemory) { "Memori tidak mencukupi." }
-        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+        require(!memory.lowMemory) { "Not enough memory." }
+        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
         fun decode(file: File, edge: Int?=null, max: Long=0): Frame {
             val b = if(edge!=null)CameraImagePipeline.decode(context,Uri.fromFile(file),edge,max) else CameraImagePipeline.decodeFullResolution(context,Uri.fromFile(file),bytesPerPixel=4L*(files.size+4))
             try {
@@ -139,7 +139,7 @@ internal object CameraBurstFusion {
             val scores = IntArray(blocksWide)
             for (y in 0 until full.h) {
                 currentCoroutineContext().ensureActive()
-                if (y % 128 == 0) require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                if (y % 128 == 0) require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                 if (focusStack && y % blockSize == 0) {
                     for (block in 0 until blocksWide) {
                         val x = (block*blockSize + blockSize/2).coerceAtMost(full.w-1)

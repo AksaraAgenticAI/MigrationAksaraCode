@@ -4,7 +4,6 @@ import android.location.Location
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -31,7 +30,7 @@ internal object TodayRouteParser {
             while(true) {
                 require(index<encoded.length && shift<=30) { "Bentuk laluan rosak" }
                 val code=encoded[index++].code-63
-                require(code in 0..63) { "Bentuk laluan tidak sah" }
+                require(code in 0..63) { "Route shape is invalid" }
                 value=value or ((code.toLong() and 31L) shl shift)
                 shift+=5
                 if(code<32)break
@@ -43,25 +42,25 @@ internal object TodayRouteParser {
             longitude+=nextDelta()
             val a=latitude/1e6
             val b=longitude/1e6
-            require(a in -90.0..90.0 && b in -180.0..180.0) { "Koordinat laluan tidak sah" }
+            require(a in -90.0..90.0 && b in -180.0..180.0) { "Route coordinates are invalid" }
             points+=RouteCoordinate(a,b)
-            require(points.size<50_000) { "Laluan terlalu panjang" }
+            require(points.size<50_000) { "Route is too long" }
         }
         return points
     }
 
     fun parse(text:String):TodayRoute {
         val trip=JSONObject(text).getJSONObject("trip")
-        require(trip.optInt("status",0)==0) { "Tiada laluan tersedia" }
+        require(trip.optInt("status",0)==0) { "No route available" }
         val summary=trip.getJSONObject("summary")
         val legs=trip.getJSONArray("legs")
-        require(legs.length()>0) { "Tiada segmen laluan" }
+        require(legs.length()>0) { "No route segment" }
         val points=ArrayList<RouteCoordinate>()
         val steps=ArrayList<RouteStep>()
         for(i in 0 until legs.length()) {
             val leg=legs.getJSONObject(i)
             val decoded=decodePolyline6(leg.getString("shape"))
-            require(decoded.size>=2) { "Geometri laluan tidak lengkap" }
+            require(decoded.size>=2) { "Route geometry is incomplete" }
             val offset=if(points.isEmpty())0 else points.size-1
             points.addAll(if(points.isEmpty())decoded else decoded.drop(1))
             val moves=leg.optJSONArray("maneuvers")
@@ -75,7 +74,7 @@ internal object TodayRouteParser {
         }
         val km=summary.getDouble("length")
         val seconds=summary.getInt("time")
-        require(km.isFinite() && km>0 && seconds>0) { "Jarak atau tempoh tidak sah" }
+        require(km.isFinite() && km>0 && seconds>0) { "Distance or duration is invalid" }
         return TodayRoute(points,km,seconds,steps)
     }
 }
@@ -91,7 +90,7 @@ internal class TodayRouteRepository {
     private val endpoint="https://valhalla1.openstreetmap.de/route"
     suspend fun route(from:Location,to:RouteCoordinate,costing:String="auto"):TodayRoute =
         withContext(Dispatchers.IO) {
-            require(costing in setOf("auto","pedestrian","bicycle")) { "Mod tidak disokong" }
+            require(costing in setOf("auto","pedestrian","bicycle")) { "Mode is not supported" }
             require(to.latitude in -90.0..90.0 && to.longitude in -180.0..180.0) {
                 "Destinasi tidak sah"
             }
@@ -105,8 +104,8 @@ internal class TodayRouteRepository {
                 if(lastKey==key && lastRoute!=null && now-lastRequest<120_000L) {
                     return@withContext lastRoute!!
                 }
-                check(now-lastRequest>=2_000L) { "Cuba semula selepas dua saat." }
-                check(requestsToday<50) { "Had penggunaan pelayan demonstrasi hari ini dicapai." }
+                check(now-lastRequest>=2_000L) { "Try again in two seconds." }
+                check(requestsToday<50) { "Today's limit for the demonstration server was reached." }
                 lastRequest=now
                 requestsToday++
             }
@@ -126,12 +125,12 @@ internal class TodayRouteRepository {
                 .build()
             client.newCall(request).execute().use { response ->
                 if(!response.isSuccessful)error(when(response.code) {
-                    429->"Pelayan laluan sedang mengehadkan permintaan."
-                    else->"Pelayan laluan tidak tersedia (HTTP "+response.code+")."
+                    429->"The route server is limiting requests."
+                    else->"The route server is unavailable (HTTP "+response.code+")."
                 })
-                val body=response.body ?: error("Tiada respons laluan")
+                val body=response.body ?: error("No route response")
                 val raw=body.charStream().readText()
-                check(raw.length<750_000) { "Respons laluan terlalu besar" }
+                check(raw.length<750_000) { "Route response is too large" }
                 val result=TodayRouteParser.parse(raw)
                 synchronized(this@TodayRouteRepository) { lastKey=key;lastRoute=result }
                 result.copy(costing=costing)

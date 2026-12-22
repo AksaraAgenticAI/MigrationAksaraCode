@@ -9,7 +9,7 @@ import java.io.File
 internal object TodaySavedRoute {
     private const val name="aksara_navigation_last_route.json"
     fun serialize(route:TodayRoute):String {
-        require(route.points.size in 2..25_000) { "Laluan terlalu besar" }
+        require(route.points.size in 2..25_000) { "Route is too large" }
         return JSONObject().apply {
             put("version",1)
             put("kilometres",route.kilometres)
@@ -31,11 +31,11 @@ internal object TodaySavedRoute {
         }.toString()
     }
     fun deserialize(json:String):TodayRoute {
-        require(json.length<2_500_000) { "Fail laluan terlalu besar" }
+        require(json.length<2_500_000) { "Route file is too large" }
         val root=JSONObject(json)
-        require(root.getInt("version")==1) { "Versi fail tidak disokong" }
+        require(root.getInt("version")==1) { "File version is not supported" }
         val raw=root.getJSONArray("points")
-        require(raw.length() in 2..25_000) { "Koordinat tidak lengkap" }
+        require(raw.length() in 2..25_000) { "Coordinates are incomplete" }
         val points=(0 until raw.length()).map { i ->
             val value=raw.getJSONArray(i)
             val lat=value.getDouble(0)
@@ -47,7 +47,7 @@ internal object TodaySavedRoute {
             RouteCoordinate(lat,lon)
         }
         val maneuvers=root.getJSONArray("steps")
-        require(maneuvers.length()<3000) { "Arahan terlalu banyak" }
+        require(maneuvers.length()<3000) { "Too many instructions" }
         val steps=(0 until maneuvers.length()).map { i ->
             val row=maneuvers.getJSONObject(i)
             RouteStep(row.optString("instruction").take(170),
@@ -64,7 +64,7 @@ internal object TodaySavedRoute {
         val target=File(context.filesDir,name)
         val temp=File(context.filesDir,name+".tmp")
         temp.writeText(serialize(route))
-        check(temp.renameTo(target)) { "Gagal simpan laluan" }
+        check(temp.renameTo(target)) { "Route could not be saved" }
         true
     }.getOrDefault(false)
     fun load(context:Context):TodayRoute?=runCatching {

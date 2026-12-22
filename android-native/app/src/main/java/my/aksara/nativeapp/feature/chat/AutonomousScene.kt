@@ -87,11 +87,11 @@ internal object AutonomousScene {
         })
     }
     fun decode(raw:String,allowPromo:Boolean=false):Plan {
-        require(raw.length<=100000){"Pelan scene terlalu besar."}
+        require(raw.length<=100000){"Scene plan is too large."}
         val json=JSONObject(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
         require(json.keys().asSequence().all{it in setOf("style","title","labels","values","elements")})
         val styleName=json.getString("style")
-        require(styleName!="UNSUPPORTED"){"Visual ini di luar renderer animasi tempatan. Gunakan /agent run media: jika tool media yang sesuai tersedia. Video generatif memerlukan model yang menyokongnya."}
+        require(styleName!="UNSUPPORTED"){"This visual is outside the local animation renderer. Use /agent run media: if a suitable media tool is available. Generative video needs a model that supports it."}
         val style=Style.valueOf(styleName)
         require(style!=Style.PROMO||allowPromo){"Promosi Aksara mesti diminta secara jelas."}
         val labels=json.optJSONArray("labels")?.let{a->require(a.length()<=24);List(a.length()){a.getString(it)}}?:emptyList()

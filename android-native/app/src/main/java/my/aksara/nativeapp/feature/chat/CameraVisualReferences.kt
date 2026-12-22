@@ -24,7 +24,7 @@ internal object CameraVisualReferences {
         return FileProvider.getUriForFile(context,"${context.packageName}.autonomous.files",file)
     }
     suspend fun remember(context: Context, uri: Uri) = withContext(Dispatchers.IO) {
-        require(list(context).size < MAX_REFERENCES) { "Maksimum 12 rujukan. Padam rujukan lama dahulu." }
+        require(list(context).size < MAX_REFERENCES) { "Maximum 12 references. Delete an old reference first." }
         val dir = directory(context)
         val target = File(dir,"${UUID.randomUUID()}.jpg")
         val temp = File(dir,target.name+".partial")
@@ -32,11 +32,11 @@ internal object CameraVisualReferences {
         try {
             temp.outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG,90,it)) }
             currentCoroutineContext().ensureActive()
-            check(temp.renameTo(target)) { "Rujukan gagal disimpan." }
+            check(temp.renameTo(target)) { "Reference could not be saved." }
         } finally { image.recycle(); temp.delete() }
     }
     suspend fun delete(context: Context,file: File) = withContext(Dispatchers.IO) {
         require(file.canonicalFile.parentFile == directory(context).canonicalFile && file.extension == "jpg")
-        check(!file.exists() || file.delete()) { "Rujukan gagal dipadam." }
+        check(!file.exists() || file.delete()) { "Reference could not be deleted." }
     }
 }

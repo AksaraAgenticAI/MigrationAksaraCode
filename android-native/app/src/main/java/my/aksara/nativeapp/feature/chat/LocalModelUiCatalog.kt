@@ -3,7 +3,6 @@ package my.aksara.nativeapp.feature.chat
 import android.app.Application
 import android.content.Context
 import java.io.File
-import java.util.Locale
 import my.aksara.nativeapp.core.network.PersonalProviderVault
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers

@@ -34,16 +34,16 @@ internal object AutonomousAgentBundle {
         val ext=file.extension.lowercase()
         when {
             ext in officeParts->{
-                ZipFile(file).use{z->require(z.getEntry(officeParts.getValue(ext))!=null){"Office package tidak lengkap."}}
+                ZipFile(file).use{z->require(z.getEntry(officeParts.getValue(ext))!=null){"Office package is incomplete."}}
                 return "package structure"
             }
             ext in mediaExtensions->{
                 val r=MediaMetadataRetriever()
                 try{
                     r.setDataSource(file.absolutePath)
-                    require((r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0)>0){"Media tiada durasi sah."}
+                    require((r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0)>0){"Media has no valid duration."}
                     if(ext in setOf("mp4","webm","mov")){
-                        val frame=r.getFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?:error("Video tidak boleh didekod.")
+                        val frame=r.getFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?:error("Video could not be decoded.")
                         frame.recycle()
                     }
                 }finally{r.release()}
@@ -52,7 +52,7 @@ internal object AutonomousAgentBundle {
             ext in imageExtensions->{
                 val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
                 BitmapFactory.decodeFile(file.absolutePath,opts)
-                require(opts.outWidth>0&&opts.outHeight>0){"Imej tidak sah."}
+                require(opts.outWidth>0&&opts.outHeight>0){"Image is invalid."}
                 return "image bounds"
             }
             ext=="pdf"->{require(file.inputStream().use{val b=ByteArray(5);it.read(b)==5&&String(b)=="%PDF-"});return "PDF signature"}
@@ -90,32 +90,32 @@ internal object AutonomousAgentBundle {
             current=current.resolve(part)
             require(!Files.isSymbolicLink(current)){"Deliverable symlink ditolak."}
         }
-        require(Files.isRegularFile(current,NOFOLLOW_LINKS)){"Deliverable bukan fail biasa."}
+        require(Files.isRegularFile(current,NOFOLLOW_LINKS)){"Deliverable is not a regular file."}
         return current.toFile()
     }
     suspend fun export(context:Context,id:String,workspace:File,objective:String="",reviewPassed:Boolean?=null):File {
         require(UUID.fromString(id).toString()==id)
         val root=File(workspace,"deliverables")
-        require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"Agent belum menghasilkan folder deliverables."}
+        require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"The agent has not produced a deliverables folder yet."}
         val files=mutableListOf<File>()
         fun walk(dir:File,depth:Int){
-            require(depth<=16){"Struktur projek terlalu dalam."}
+            require(depth<=16){"Project structure is nested too deeply."}
             for(f in dir.listFiles().orEmpty().sortedBy{it.name}){
                 if(Files.isSymbolicLink(f.toPath())||f.name.startsWith(".")||f.name.lowercase() in forbidden)continue
                 require(f.canonicalFile.toPath().startsWith(root.canonicalFile.toPath()))
                 if(f.isDirectory)walk(f,depth+1)
-                else if(f.isFile&&accepted(f.name)&&f.length()>0){files+=f;require(files.size<=4096){"Terlalu banyak fail."}}
+                else if(f.isFile&&accepted(f.name)&&f.length()>0){files+=f;require(files.size<=4096){"Too many files."}}
             }
         }
         walk(root,0)
-        require(files.isNotEmpty()){"Tiada deliverable yang boleh diimport."}
+        require(files.isNotEmpty()){"No deliverable can be imported."}
         val missing=requiredFormats(objective)-files.map{it.extension.lowercase()}.toSet()
-        require(missing.isEmpty()){"Deliverable diminta belum dihasilkan: "+missing.joinToString(", ")}
+        require(missing.isEmpty()){"Requested deliverables were not produced: "+missing.joinToString(", ")}
         val total=files.sumOf{it.length()}
         require(total in 1..AutonomousVideo.MAX_BYTES-4_000_000){"Saiz projek melebihi kapasiti eksport."}
         val base=File(context.filesDir,"autonomous-artifacts")
         require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
-        require(base.usableSpace>total+files.maxOf{it.length()}+4_000_000){"Storan tidak mencukupi."}
+        require(base.usableSpace>total+files.maxOf{it.length()}+4_000_000){"Not enough storage."}
         val dir=File(base,id);require(!Files.isSymbolicLink(dir.toPath())&&dir.mkdir())
         val output=File(dir,"output.zip");var success=false
         try{

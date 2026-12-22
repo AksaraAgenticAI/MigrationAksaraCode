@@ -25,8 +25,8 @@ internal object NativeLocalOcr {
     private const val MAX_EDGE=2000
     fun supports(name:String)=name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT) in setOf("jpg","jpeg","png","webp","bmp","pdf")
     suspend fun read(context:Context,file:File):String=withContext(Dispatchers.IO){
-        require(supports(file.name)){"Format OCR tidak disokong."}
-        require(Files.isRegularFile(file.toPath(),NOFOLLOW_LINKS)&&file.length() in 1L..MAX_BYTES.toLong()){"Fail OCR mesti fail biasa, maksimum 22 MiB."}
+        require(supports(file.name)){"OCR format is not supported."}
+        require(Files.isRegularFile(file.toPath(),NOFOLLOW_LINKS)&&file.length() in 1L..MAX_BYTES.toLong()){"OCR needs a regular file of at most 22 MiB."}
         val data=Files.newInputStream(file.toPath(),NOFOLLOW_LINKS).use{it.readNBytes(MAX_BYTES+1)}
         require(data.size in 1..MAX_BYTES){"Had OCR 22 MiB."}
         if(file.extension.equals("pdf",true)){
@@ -55,10 +55,10 @@ internal object NativeLocalOcr {
         }else{
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
             BitmapFactory.decodeByteArray(data,0,data.size,bounds)
-            require(bounds.outWidth in 1..16000&&bounds.outHeight in 1..16000){"Dimensi imej tidak sah."}
+            require(bounds.outWidth in 1..16000&&bounds.outHeight in 1..16000){"Image dimensions are invalid."}
             var sample=1
             while(maxOf(bounds.outWidth,bounds.outHeight)/sample>MAX_EDGE)sample*=2
-            val original=BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply{inSampleSize=sample})?:error("Imej tidak dapat dibaca.")
+            val original=BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply{inSampleSize=sample})?:error("Image could not be read.")
             val rotation=runCatching{
                 when(ExifInterface(java.io.ByteArrayInputStream(data)).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL)){
                     ExifInterface.ORIENTATION_ROTATE_90->90
@@ -78,7 +78,7 @@ internal object NativeLocalOcr {
         try{
             recognizer.process(InputImage.fromBitmap(bitmap,0)).addOnCompleteListener(Executor{it.run()}){task->
                 // ML Kit owns the bitmap until its task finishes, even if the UI is closed.
-                val result=runCatching{if(task.isSuccessful)task.result.text else throw (task.exception?:IllegalStateException("OCR gagal."))}
+                val result=runCatching{if(task.isSuccessful)task.result.text else throw (task.exception?:IllegalStateException("OCR failed."))}
                 try{recognizer.close()}finally{bitmap.recycle()}
                 if(continuation.isActive)continuation.resumeWith(result)
             }

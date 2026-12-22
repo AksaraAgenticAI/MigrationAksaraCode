@@ -2,17 +2,13 @@ package my.aksara.nativeapp.feature.library
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,7 +41,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
                     Poem(p.optInt("id"),p.getString("title"),(0 until lines.length()).map{lines.optString(it)})
                 }
             }
-        }catch(e:Exception){error=e.message?:"Arkib puisi gagal dibaca."}
+        }catch(e:Exception){error=e.message?:"The poem archive could not be read."}
     }
     Spacer(Modifier.height(8.dp))
     AksaraGlobalSearchField(
@@ -94,7 +90,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
                     Section(section.getString("title"),(0 until paragraphs.length()).map{paragraphs.getString(it)})
                 }
             }
-        }catch(e:Exception){error=e.message?:"Novel gagal dimuatkan."}
+        }catch(e:Exception){error=e.message?:"The novel could not be loaded."}
     }
     Spacer(Modifier.height(14.dp))
     AksaraText("ANTARA CAHAYA DAN GELAP",size=15f,weight=700,family=AksaraTypography.heading)

@@ -11,7 +11,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 object DocxTextExtractor {
     private const val WORD_NS="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     fun extract(document:ByteArray,maxChars:Int=100_000):String {
-        require(document.isNotEmpty()&&document.size<=3_600_000){"Saiz DOCX tidak dibenarkan."}
+        require(document.isNotEmpty()&&document.size<=3_600_000){"DOCX size is not allowed."}
         require(maxChars in 1..1_000_000)
         var wordXml:ByteArray?=null
         ZipInputStream(ByteArrayInputStream(document)).use { zip ->
@@ -20,16 +20,16 @@ object DocxTextExtractor {
             val buffer=ByteArray(8192)
             while(true){
                 val entry=zip.nextEntry?:break
-                require(++entries<=250){"Terlalu banyak bahagian dalam DOCX."}
+                require(++entries<=250){"DOCX has too many parts."}
                 val output=if(!entry.isDirectory&&entry.name=="word/document.xml")ByteArrayOutputStream()else null
                 // closeEntry() drains compressed content: bound even skipped parts.
                 while(true){
                     val n=zip.read(buffer)
                     if(n<0)break
                     expanded+=n.toLong()
-                    require(expanded<=16_000_000L){"Kandungan DOCX selepas nyahmampat terlalu besar."}
+                    require(expanded<=16_000_000L){"DOCX content is too large after decompression."}
                     if(output!=null){
-                        require(output.size()+n<=2_500_000){"Teks XML DOCX terlalu besar."}
+                        require(output.size()+n<=2_500_000){"DOCX text XML is too large."}
                         output.write(buffer,0,n)
                     }
                 }
@@ -37,7 +37,7 @@ object DocxTextExtractor {
                 zip.closeEntry()
             }
         }
-        val xml=wordXml?:throw IllegalArgumentException("DOCX tidak mengandungi word/document.xml.")
+        val xml=wordXml?:throw IllegalArgumentException("DOCX has no word/document.xml.")
         val factory=DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware=true
             isExpandEntityReferences=false
@@ -51,7 +51,7 @@ object DocxTextExtractor {
         val paragraphs=root.getElementsByTagNameNS(WORD_NS,"p")
         val answer=StringBuilder()
         fun append(node:Node,depth:Int=0){
-            require(depth<=128){"Struktur XML DOCX terlalu dalam."}
+            require(depth<=128){"DOCX XML is nested too deeply."}
             if(node.namespaceURI==WORD_NS){
                 when(node.localName){
                     "t" -> {answer.append(node.textContent);return}
@@ -71,7 +71,7 @@ object DocxTextExtractor {
             require(answer.length<=maxChars){"Teks DOCX melebihi had "+maxChars+" aksara."}
         }
         return answer.toString().trim().also {
-            require(it.isNotEmpty()){"DOCX tiada teks yang boleh dibaca."}
+            require(it.isNotEmpty()){"DOCX has no readable text."}
         }
     }
 }

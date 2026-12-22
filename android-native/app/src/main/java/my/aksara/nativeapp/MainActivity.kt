@@ -12,7 +12,6 @@ import android.os.Build
 import android.view.animation.DecelerateInterpolator
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.view.View
 import androidx.metrics.performance.JankStats
 import androidx.activity.ComponentActivity
@@ -22,19 +21,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import my.aksara.nativeapp.feature.chat.AksaraApp
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.unit.dp
-import androidx.activity.compose.BackHandler
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -111,7 +98,7 @@ class MainActivity : ComponentActivity() {
         val methods=android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
             android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if(manager==null||manager.canAuthenticate(methods)!=android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS){
-            vaultStatus.value="Biometrik atau kunci skrin peranti tidak tersedia."
+            vaultStatus.value="Biometrics or a screen lock is not available on this device."
             android.widget.Toast.makeText(this,vaultStatus.value,android.widget.Toast.LENGTH_LONG).show()
             return
         }
@@ -120,7 +107,7 @@ class MainActivity : ComponentActivity() {
         vaultAuthentication.value=true;refreshCapturePolicy()
         try{
             android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle("Aksara · Sahkan identiti").setSubtitle("Biometrik atau kunci skrin")
+                .setTitle("Aksara · Confirm your identity").setSubtitle("Biometrics or screen lock")
                 .setAllowedAuthenticators(methods).build().authenticate(signal,mainExecutor,
                     object:android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
                         override fun onAuthenticationSucceeded(result:android.hardware.biometrics.BiometricPrompt.AuthenticationResult){
@@ -132,7 +119,7 @@ class MainActivity : ComponentActivity() {
                             authentication=null;vaultAuthentication.value=false;vaultStatus.value=errString.toString().take(120);refreshCapturePolicy()
                         }
                     })
-        }catch(e:Exception){authentication=null;vaultAuthentication.value=false;vaultStatus.value="Pengesahan tidak tersedia.";refreshCapturePolicy()}
+        }catch(e:Exception){authentication=null;vaultAuthentication.value=false;vaultStatus.value="Authentication is unavailable.";refreshCapturePolicy()}
     }
     private var perfStats: JankStats? = null
     // One-shot platform splash pulse; never hold the first application frame.

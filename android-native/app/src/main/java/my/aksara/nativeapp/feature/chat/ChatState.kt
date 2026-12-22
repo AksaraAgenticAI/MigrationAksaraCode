@@ -58,7 +58,7 @@ internal object ChatResponseLifecycle {
         "provider_connecting" -> "Menghubungi provider..."
         "researching" -> "Mencari maklumat..."
         "streaming" -> "Menjana respons"
-        "dreaming_memory" -> "Dreaming Memory sedang bekerja..."
+        "dreaming_memory" -> "Dreaming Memory is working..."
         "finalizing" -> "Menyimpan perbualan"
         "reflecting" -> "Menilai pengalaman"
         else -> ""

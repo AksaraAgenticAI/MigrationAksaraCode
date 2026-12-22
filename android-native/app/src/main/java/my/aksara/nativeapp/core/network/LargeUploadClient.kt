@@ -52,14 +52,14 @@ class LargeUploadClient(
         context:Context, uri:Uri, file:UploadCandidate,
         onProgress:(Int)->Unit={}
     ):Attachment=withContext(Dispatchers.IO) {
-        require(uri.scheme=="content"&&file.sizeBytes>0){"Lampiran upload tidak sah."}
+        require(uri.scheme=="content"&&file.sizeBytes>0){"Upload attachment is invalid."}
         val start=broker(JSONObject().put("action","start")
             .put("name",file.name).put("mimeType",file.mimeType)
             .put("sizeBytes",file.sizeBytes))
         val uploadUrl=start.getString("uploadUrl")
         val parsed=URI(uploadUrl)
         require(parsed.scheme=="https"&&parsed.host=="generativelanguage.googleapis.com"&&
-            parsed.userInfo==null&&parsed.fragment==null&&(parsed.port==-1||parsed.port==443)){"URL upload Google tidak sah."}
+            parsed.userInfo==null&&parsed.fragment==null&&(parsed.port==-1||parsed.port==443)){"Google upload URL is invalid."}
         val ticket=start.getString("ticket")
         val contextJob=currentCoroutineContext()
         val body=object:RequestBody(){
@@ -67,7 +67,7 @@ class LargeUploadClient(
             override fun contentLength():Long=file.sizeBytes
             override fun writeTo(sink:BufferedSink) {
                 val stream=context.contentResolver.openInputStream(uri)
-                    ?:throw IOException("Lampiran tidak dapat dibaca semula.")
+                    ?:throw IOException("Attachment could not be read again.")
                 stream.use { input ->
                     val buffer=ByteArray(256*1024)
                     var uploaded=0L
@@ -83,7 +83,7 @@ class LargeUploadClient(
                         val percent=(uploaded*100L/file.sizeBytes).toInt()
                         if(percent!=reported){reported=percent;onProgress(percent)}
                     }
-                    if(uploaded!=file.sizeBytes)throw IOException("Lampiran tidak lengkap. Pilih semula.")
+                    if(uploaded!=file.sizeBytes)throw IOException("Attachment is incomplete. Choose it again.")
                 }
             }
         }
@@ -94,12 +94,12 @@ class LargeUploadClient(
         val response=transport.newCall(uploadRequest).awaitBoundedText(256_000)
         val json=runCatching{JSONObject(response.text)}.getOrDefault(JSONObject())
         if(!response.isSuccessful)throw IOException(
-            "Gemini gagal menerima fail (HTTP ${response.code}). Semak sebelum cuba semula.")
+            "Gemini did not accept the file (HTTP ${response.code}). Check it before trying again.")
         val uploaded=json.optJSONObject("file")
-            ?:throw IOException("Gemini tidak memulangkan metadata fail selepas upload.")
+            ?:throw IOException("Gemini returned no file metadata after the upload.")
         val fileName=uploaded.optString("name")
         require(Regex("^files/[A-Za-z0-9_-]{8,180}$").matches(fileName)){
-            "Gemini tidak memulangkan nama fail yang sah."
+            "Gemini did not return a valid file name."
         }
         repeat(35){ attempt ->
             currentCoroutineContext().ensureActive()
@@ -112,10 +112,10 @@ class LargeUploadClient(
                     onProgress(100)
                     delay(if(attempt<10)1500 else 2500)
                 }
-                else->throw IOException("Status pemprosesan Gemini tidak diketahui.")
+                else->throw IOException("Gemini processing status is unknown.")
             }
         }
-        throw IOException("Gemini masih memproses lampiran. Cuba fail lebih pendek atau muat naik semula.")
+        throw IOException("Gemini is still processing the attachment. Try a shorter file or upload it again.")
     }
 
     suspend fun delete(receipt:String)=withContext(Dispatchers.IO){

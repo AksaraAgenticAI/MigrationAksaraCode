@@ -31,13 +31,13 @@ internal class ChatSessionMutationCoordinator(
 
     /** The user explicitly exports plain JSON; never include encrypted memory or tokens. */
     fun exportSessions(startId: String? = null): String {
-        check(mutable.value.loaded && !mutable.value.busy && !archiveMutation() && storageReadable()) { "Arkib belum tersedia." }
+        check(mutable.value.loaded && !mutable.value.busy && !archiveMutation() && storageReadable()) { "The archive is not available yet." }
         val current = mutable.value
         val combined = mergeActiveSessionArchive(current.archive, current.messages, current.sessionStarts)
         if (startId == null) return SessionTransferCodec.encode(combined, current.sessionStarts)
         val selected = groupSessions(combined, current.sessionStarts)
             .firstOrNull { it.startId == startId }
-            ?: throw IllegalArgumentException("Sesi dipilih tidak lagi wujud.")
+            ?: throw IllegalArgumentException("The selected session no longer exists.")
         return SessionTransferCodec.encode(selected.messages, listOf(selected.startId))
     }
 
@@ -54,13 +54,13 @@ internal class ChatSessionMutationCoordinator(
         try {
             archiveMutex.withLock {
                 val current = mutable.value
-                check(!current.busy && storageReadable()) { "Sesi sedang digunakan." }
+                check(!current.busy && storageReadable()) { "The session is in use." }
                 val merged = mergeActiveSessionArchive(current.archive, current.messages, current.sessionStarts)
                 val plan = planSessionRemoval(merged, current.sessionStarts, startId)
                     ?: return@withLock false
                 // Clear derived records before committing deletion. On a failure the
                 // canonical archive is still intact and can rebuild the index.
-                check(contextReadable()) { "Konteks tersulit belum dapat dibaca." }
+                check(contextReadable()) { "Encrypted context could not be read yet." }
                 derivedContext.awaitPendingClear()
                 derivedContext.clearDerivedContext()
                 // The derived summary must be durable BEFORE deleting its canonical owner.
@@ -94,7 +94,7 @@ internal class ChatSessionMutationCoordinator(
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             mutable.update {
-                it.copy(error = "Sesi tidak dipadam. Arkib asal dikekalkan: " +
+                it.copy(error = "Session was not deleted. The original archive is kept: " +
                     (e.message ?: "ralat storan").take(100))
             }
             false
@@ -146,13 +146,13 @@ internal class ChatSessionMutationCoordinator(
 
     /** Validate before modifying any encrypted file; preserve original archive on failure. */
     suspend fun importSessions(content: String): Int = withContext(Dispatchers.Main.immediate) {
-        check(mutable.value.loaded && !mutable.value.busy && !archiveMutation() && storageReadable()) { "Arkib belum tersedia." }
+        check(mutable.value.loaded && !mutable.value.busy && !archiveMutation() && storageReadable()) { "The archive is not available yet." }
         setArchiveMutation(true)
         try {
         val incoming=withContext(Dispatchers.Default) { SessionTransferCodec.decode(content) }
         archiveMutex.withLock {
             val current=mutable.value
-            check(!current.busy && storageReadable()) { "Tunggu sehingga respons tamat." }
+            check(!current.busy && storageReadable()) { "Wait until the reply finishes." }
             val combined=mergeActiveSessionArchive(current.archive,current.messages,current.sessionStarts)+incoming.messages
             val starts=(current.sessionStarts+incoming.sessionStarts).distinct()
             store.save(combined,starts)

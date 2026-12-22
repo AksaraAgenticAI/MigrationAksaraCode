@@ -115,7 +115,7 @@ internal object AutonomousWorkspace {
             Step(row.getString("id"),Operation.valueOf(row.getString("operation")),row.getString("objective"),List(d.length()){d.getString(it)})
         })
     }
-    private fun uuid(id:String){require(UUID.fromString(id).toString()==id){"ID projek tidak sah."}}
+    private fun uuid(id:String){require(UUID.fromString(id).toString()==id){"Project ID is invalid."}}
     private fun root(context:Context)=File(context.filesDir,"autonomous-projects").also{require(!Files.isSymbolicLink(it.toPath())&&(it.isDirectory||it.mkdir()))}
     private fun dir(context:Context,id:String):File{uuid(id);return File(root(context),id).also{require(!Files.isSymbolicLink(it.toPath()))}}
     private fun write(file:File,obj:JSONObject){
@@ -258,13 +258,13 @@ internal object AutonomousWorkspace {
                 val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle),publicEvidence=true)}
                 findings+=DeepResearchEngine.Finding(angle,answer)
                 savedSummary=null
-                if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only","not_checked",""))failures+=angle+": bukti belum mencukupi"
+                if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only","not_checked",""))failures+=angle+": not enough evidence yet"
                 persist()
             }catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+=angle+": timeout"}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(strictOwned)throw e;failures+=angle+": gagal"}
         }
-        require(findings.isNotEmpty()){"Tiada hasil penyelidikan diterima."}
+        require(findings.isNotEmpty()){"No research results were received."}
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
         val summary=savedSummary?:try{withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}
             .also{savedSummary=it;persist()}}catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(e:Exception){if(strictOwned)throw e;failures+="Sintesis gagal";null}
@@ -312,7 +312,7 @@ internal object AutonomousWorkspace {
             catch(e:CancellationException){throw e}
             catch(e:Exception){failure=e;NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
         }
-        throw IllegalStateException("Langkah "+step.id+" gagal selepas percubaan pengesahan.",failure)
+        throw IllegalStateException("Langkah "+step.id+" failed after a verification attempt.",failure)
     }
     suspend fun run(context:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit):File {
         if(task.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM))return AutonomousHeadlessAgent.runProject(context,outputId,task,emit)
@@ -420,7 +420,7 @@ internal object AutonomousWorkspace {
             }
             for(step in plan.steps)if(step.id !in completed&&step.id !in failed)emit("autonomous.project.step."+step.id,"unavailable")
             val state=if(completed.size==plan.steps.size&&plan.steps.all{receipts.optJSONObject(it.id)?.optBoolean("fullEvidence",true)==true})"complete" else "partial"
-            require(completed.isNotEmpty()){"Semua langkah gagal. Sambung projek dengan /agent projectresume: "+projectId}
+            require(completed.isNotEmpty()){"Every step failed. Continue the project with /agent projectresume: "+projectId}
             emit("autonomous.project.bundle","running")
             val file=withContext(Dispatchers.IO){bundle(context,outputId,projectId,plan,receipts,completed,state)}
             withContext(Dispatchers.IO){save(folder,plan,receipts,state,input,route)}
@@ -442,7 +442,7 @@ internal object AutonomousWorkspace {
                 state=="partial"&&j.optString("agentReview")=="unresolved"->"Projek separa siap; review Hermes belum lulus. Semak hasil dan AKSARA-REVIEW dalam bundle: "+id
                 state=="partial"->"Projek separa siap; sambung dengan /agent projectresume: "+id
                 state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
-                state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" fail diimport. Semak README, keputusan ujian dan manifest."
+                state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."
                 else->"Semak manifest projek."
             }
         }
@@ -460,7 +460,7 @@ internal object AutonomousWorkspace {
         val dir=outputFolder(context,outputId)
         val file=File(dir,"output.zip");var success=false
         try{
-            require(dir.usableSpace>size+1_000_000){"Storan tidak mencukupi."}
+            require(dir.usableSpace>size+1_000_000){"Not enough storage."}
             ZipOutputStream(file.outputStream().buffered()).use{zip->
                 val meta=JSONObject().put("projectId",projectId).put("title",plan.title).put("state",state).put("receipts",receipts).put("steps",JSONArray(plan.steps.map{JSONObject().put("id",it.id).put("operation",it.operation.name).put("status",if(it.id !in completed)"incomplete" else if(receipts.optJSONObject(it.id)?.optBoolean("fullEvidence",true)==false)"partial-evidence" else "complete")}))
                 zip.putNextEntry(ZipEntry("manifest.json"));zip.write(meta.toString(2).toByteArray());zip.closeEntry()

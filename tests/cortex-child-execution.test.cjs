@@ -82,7 +82,7 @@ test('Aksara Browser uses shared Liquid Glass, legible address input and a float
  assert.match(browser,/imePadding\(\)/);
  assert.match(browser,/LinearProgressIndicator/);
  assert.doesNotMatch(browser,/AksaraColors\.gold|E6C58B/);
- assert.match(browser,/Halaman tak dapat dibuka/);
+ assert.match(browser,/Page could not be opened/);
  assert.match(browser,/onReceivedHttpError/);
  assert.match(browser,/onRenderProcessGone/);
  assert.match(browser,/val webBackdrop=if\(AksaraThemeState\.isLight\)AksaraThemeState\.background\.toArgb\(\) else AndroidColor\.rgb\(8, 14, 22\)/);

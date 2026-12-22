@@ -9,7 +9,6 @@ import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
-import android.system.Os
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
@@ -34,11 +33,11 @@ internal object AutonomousVideo {
     fun valid(s:Spec)=s.seconds in 1..300&&s.fps in frameRates&&validDimensions(s.width,s.height)
     fun requireSupportedProfile(text:String){
         val unsupportedResolution=Regex("""\b(?:2k|4k|8k|qhd|uhd|1440p|2160p|4320p)\b""",RegexOption.IGNORE_CASE)
-        require(!unsupportedResolution.containsMatchIn(text)){"Resolusi video: pilih 720p atau 1080p."}
+        require(!unsupportedResolution.containsMatchIn(text)){"Video resolution: choose 720p or 1080p."}
         val explicitRes=Regex("""\b(\d{3,4})p\b""",RegexOption.IGNORE_CASE).findAll(text)
-        require(explicitRes.all{it.groupValues[1] in setOf("720","1080")}){"Resolusi video: pilih 720p atau 1080p."}
+        require(explicitRes.all{it.groupValues[1] in setOf("720","1080")}){"Video resolution: choose 720p or 1080p."}
         val explicitFps=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE).findAll(text)
-        require(explicitFps.all{it.groupValues[1].toDoubleOrNull() in setOf(24.0,30.0)}){"Pilih 24 atau 30 FPS."}
+        require(explicitFps.all{it.groupValues[1].toDoubleOrNull() in setOf(24.0,30.0)}){"Choose 24 or 30 FPS."}
         require(!Regex("""\b(?:square|1:1|4:3|3:4|21:9|9:21)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)){"Nisbah video: pilih 16:9 atau 9:16."}
         require(!(Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)&&Regex("""\b(?:landscape|horizontal|16:9)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text))){"Pilih satu nisbah video."}
     }
@@ -50,14 +49,14 @@ internal object AutonomousVideo {
         val rates=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toDouble().toInt()}.distinct().toList()
         require(durations.size<=1&&heights.size<=1&&rates.size<=1){"Parameter video bercanggah."}
         val seconds=durations.firstOrNull()
-        require(seconds==null||seconds in 1..300){"Pilih durasi 1 hingga 300 saat."}
+        require(seconds==null||seconds in 1..300){"Choose a duration from 1 to 300 seconds."}
         val short=heights.firstOrNull()?:720
         val long=if(short==1080)1920 else 1280
         val portrait=Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)
         return MediaProfile(seconds,if(portrait)short else long,if(portrait)long else short,rates.firstOrNull()?:24)
     }
     fun spec(text:String):Spec {
-        require(matches(text)){"Nyatakan subjek video atau animasi."}
+        require(matches(text)){"Describe the subject of the video or animation."}
         requireSupportedProfile(text)
         val duration=Regex("""(\d{1,4})\s*(?:saat|seconds?|sec)\b""",RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toInt()?:20
         require(duration in 1..300){"Developer renderer menyokong 1 hingga 300 saat."}
@@ -81,16 +80,16 @@ internal object AutonomousVideo {
     internal const val MAX_BYTES=2L*1024*1024*1024
     suspend fun render(context:Context,id:String,spec:Spec,progress:(String,String)->Unit):File=withContext(Dispatchers.IO){
         require(UUID.fromString(id).toString()==id)
-        require(valid(spec)){"Spesifikasi video tidak sah."}
-        require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mencukupi atau bateri/thermal tidak sesuai."}
-        require(CortexAgentRuntime.installed(context)){"Linux runtime belum dipasang."}
+        require(valid(spec)){"Video specification is invalid."}
+        require(NativeResourceGovernor.allowExtraWork(context)){"Device resources are low, or battery or temperature is unsuitable."}
+        require(CortexAgentRuntime.installed(context)){"Linux runtime is not installed yet."}
         val root=CortexAgentRuntime.root(context)
-        require(File(root,"usr/bin/ffmpeg").exists()){"FFmpeg belum dipasang."}
+        require(File(root,"usr/bin/ffmpeg").exists()){"FFmpeg is not installed yet."}
         val base=File(context.filesDir,"autonomous-artifacts")
         require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
         val estimated=(spec.width.toLong()*spec.height*spec.fps*spec.seconds/24).coerceIn(64L*1024*1024,MAX_BYTES)
-        require(base.usableSpace>=estimated+128L*1024*1024){"Storan tidak mencukupi untuk profil render."}
-        val folder=File(base,id);require(folder.mkdir()){"ID tugasan sudah digunakan."}
+        require(base.usableSpace>=estimated+128L*1024*1024){"Not enough storage for this render profile."}
+        val folder=File(base,id);require(folder.mkdir()){"Task ID is already in use."}
         val output=File(folder,"output.mp4");val log=File(folder,"render.log")
         var process:Process?=null;var success=false
         var background:Bitmap?=null
@@ -98,7 +97,7 @@ internal object AutonomousVideo {
             progress("autonomous.prepare","running")
             val fps=spec.fps
             background=spec.backgroundArtifactId?.let{imageId->
-                val a=requireNotNull(AutonomousArtifacts.lookup(context,imageId)){"Imej dependency tidak tersedia."}
+                val a=requireNotNull(AutonomousArtifacts.lookup(context,imageId)){"Dependency image is unavailable."}
                 require(a.kind==AutonomousCore.Kind.IMAGE)
                 val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(a.file.absolutePath,bounds)
                 require(bounds.outWidth>0&&bounds.outHeight>0)
@@ -114,13 +113,13 @@ internal object AutonomousVideo {
                 "-movflags","+faststart","-frames:v",frames.toString(),"-fs",MAX_BYTES.toString(),"output.mp4")
             progress("autonomous.render","running")
             val builder=CortexAgentRuntime.builder(context,folder,command).redirectErrorStream(true).redirectOutput(log)
-            val running=try{AutonomousProcessSupervisor.track(builder.start(),"FFmpeg")}catch(e:java.io.IOException){throw AutonomousRenderException("FFmpeg tidak dapat dimulakan.",e)};process=running
+            val running=try{AutonomousProcessSupervisor.track(builder.start(),"FFmpeg")}catch(e:java.io.IOException){throw AutonomousRenderException("FFmpeg could not be started.",e)};process=running
             coroutineScope {
                 val writer=async(Dispatchers.IO) {
                     val bitmap=Bitmap.createBitmap(spec.width,spec.height,Bitmap.Config.ARGB_8888)
                     try {
                         val canvas=Canvas(bitmap)
-                        require(bitmap.rowBytes==spec.width*4){"Format buffer video tidak sepadan."}
+                        require(bitmap.rowBytes==spec.width*4){"Video buffer format does not match."}
                         val bytes=ByteArray(bitmap.byteCount)
                         val buffer=java.nio.ByteBuffer.wrap(bytes)
                         running.outputStream.buffered(64*1024).use { stream ->
@@ -133,7 +132,7 @@ internal object AutonomousVideo {
                             }
                         }
                     } catch(e:java.io.IOException){
-                        throw AutonomousRenderException("Sambungan frame ke FFmpeg terputus.",e)
+                        throw AutonomousRenderException("Frame connection to FFmpeg was lost.",e)
                     } finally { bitmap.recycle() }
                 }
                 try {
@@ -142,29 +141,29 @@ internal object AutonomousVideo {
                     while(running.isAlive||!writer.isCompleted){
                         ensureActive()
                         val now=SystemClock.elapsedRealtime()
-                        require(now-start<1_800_000&&log.length()<65536&&output.length()<=MAX_BYTES){"Render melebihi had masa atau saiz."}
-                        if(now-checked>=5000){checked=now;require(NativeResourceGovernor.allowExtraWork(context)){"Render dihentikan: bateri, memori atau thermal tidak sesuai."}}
+                        require(now-start<1_800_000&&log.length()<65536&&output.length()<=MAX_BYTES){"Render exceeded the time or size limit."}
+                        if(now-checked>=5000){checked=now;require(NativeResourceGovernor.allowExtraWork(context)){"Render stopped: battery, memory or temperature is unsuitable."}}
                         delay(200)
                     }
                     writer.await()
                 } catch(e:java.io.IOException){
-                    throw AutonomousRenderException("Sambungan frame ke FFmpeg terputus.",e)
+                    throw AutonomousRenderException("Frame connection to FFmpeg was lost.",e)
                 } finally {
                     // Destroy the consumer before waiting for a writer blocked on a full pipe.
                     if(running.isAlive)running.destroyForcibly()
                     writer.cancel()
                 }
             }
-            if(running.exitValue()!=0||output.length() !in 1..MAX_BYTES)throw AutonomousRenderException("FFmpeg gagal menghasilkan video.")
+            if(running.exitValue()!=0||output.length() !in 1..MAX_BYTES)throw AutonomousRenderException("FFmpeg failed to produce the video.")
             progress("autonomous.render","returned");progress("autonomous.verify","running")
             val retriever=MediaMetadataRetriever()
             try{
                 retriever.setDataSource(output.absolutePath)
                 val ms=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0
-                require(kotlin.math.abs(ms-spec.seconds*1000L)<=500){"Durasi video gagal disahkan."}
+                require(kotlin.math.abs(ms-spec.seconds*1000L)<=500){"Video duration could not be verified."}
                 require(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()==spec.width)
                 require(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()==spec.height)
-                for(time in listOf(0L,spec.seconds*500_000L)){val frame=retriever.getFrameAtTime(time,MediaMetadataRetriever.OPTION_CLOSEST)?:error("Video tidak boleh didekod.");frame.recycle()}
+                for(time in listOf(0L,spec.seconds*500_000L)){val frame=retriever.getFrameAtTime(time,MediaMetadataRetriever.OPTION_CLOSEST)?:error("Video could not be decoded.");frame.recycle()}
             }finally{retriever.release()}
             ensureActive();progress("autonomous.verify","returned")
             success=true;output
@@ -222,7 +221,7 @@ class AutonomousMediaService:Service(){
             AutonomousTaskQueue.pause(context,id,paused);return true
         }
         internal fun appendQueue(context:Context,raw:String):Int{
-            val id=pending.get()?.resumeProjectId?:error("Tiada queue aktif.")
+            val id=pending.get()?.resumeProjectId?:error("No active queue.")
             return AutonomousTaskQueue.append(context,id,raw)
         }
         @Volatile private var workContext:Context?=null
@@ -278,14 +277,14 @@ class AutonomousMediaService:Service(){
                 .sortedByDescending{p.getLong("finished:"+it.key,p.getLong("started:"+it.key,0L))}.take(30).joinToString("\n"){(id,_)->
                     val start=p.getLong("started:"+id,0L);val end=p.getLong("finished:"+id,System.currentTimeMillis())
                     id+" · "+receipt(context,id)+" · "+if(start>0)(end-start).coerceAtLeast(0).toString()+" ms" else "not started"
-                }.ifBlank{"Tiada rekod runtime."}
+                }.ifBlank{"No runtime record."}
         }
         internal suspend fun runWork(context:Context,id:String,media:Boolean,progress:(String,String)->Unit,timeoutMs:Long=2_100_000L,resumeProjectId:String?=null,execute:suspend ((String,String)->Unit)->File):File=coroutineScope{
             require(UUID.fromString(id).toString()==id)
             val app=context.applicationContext
             workContext=app
             val work=Work(id,media,timeoutMs,CompletableDeferred(),execute,resumeProjectId)
-            require(pending.compareAndSet(null,work)){"Tugasan Autonomous lain masih berjalan. Semak /agent status atau Stop."}
+            require(pending.compareAndSet(null,work)){"Another Autonomous task is still running. Check /agent status or Stop."}
             try {
                 check(prefs(app).edit().putString("resume:"+id,resumeProjectId).commit()){"Task checkpoint unavailable"}
                 check(record(app,id,"queued")){"Task was stopped or its checkpoint could not be persisted."}
@@ -341,12 +340,12 @@ class AutonomousMediaService:Service(){
             immediate=!terminal,startedAtWallTimeMillis=startedAtWall)
     }
     private fun label(step:String)=when(step){
-        "autonomous.queue.network"->"Menunggu Internet"
+        "autonomous.queue.network"->"Waiting for Internet"
         "autonomous.queue.pause"->"Queue dijeda"
         "autonomous.project.plan"->"Merancang projek"
-        "autonomous.project.bundle"->"Mengesahkan dan mengeksport projek"
+        "autonomous.project.bundle"->"Verifying and exporting the project"
         "autonomous.team.plan"->"Cortex · perancangan"
-        "autonomous.team.review"->"Cortex · semakan"
+        "autonomous.team.review"->"Cortex · review"
         "autonomous.team.repair"->"Cortex · pembaikan"
         "autonomous.research"->"Deep Research"
         "autonomous.scene"->"Merancang scene"
@@ -357,13 +356,13 @@ class AutonomousMediaService:Service(){
         "autonomous.input"->"Menyediakan lampiran"
         "autonomous.agent.response"->"Cortex · respons"
         "autonomous.agent.shell"->"Cortex · command"
-        "autonomous.agent.files"->"Cortex · fail"
+        "autonomous.agent.files"->"Cortex · files"
         "autonomous.agent.tool"->"Cortex · tool"
         "autonomous.python"->"Python Runtime"
-        "autonomous.export"->"Menjana fail"
+        "autonomous.export"->"Creating files"
         "autonomous.setup"->"Linux · pemasangan dependency"
-        "autonomous.provider.probe"->"Adaptive AI · semakan provider"
-        "studio.generate"->"Studio Antara · penjanaan imej"
+        "autonomous.provider.probe"->"Adaptive AI · checking providers"
+        "studio.generate"->"Studio Antara · generating image"
         else->if(step.startsWith("autonomous.project.step."))"Projek · "+step.substringAfterLast('.') else "Menjalankan tugasan"
     }
     /** Android may redeliver a started service intent after killing its process. Only resume a typed native checkpoint. */
@@ -401,7 +400,7 @@ class AutonomousMediaService:Service(){
         if(intent?.action in setOf(PAUSE,CONTINUE)){
             val work=current
             if(work!=null&&work.id==intent?.getStringExtra(EXTRA_ID)&&pauseQueue(intent?.action==PAUSE)){
-                UnifiedNotificationEngine.notify(this,NOTIFICATION,notification(work,if(intent?.action==PAUSE)"Pause selepas tugasan aktif" else "Meneruskan queue"))
+                UnifiedNotificationEngine.notify(this,NOTIFICATION,notification(work,if(intent?.action==PAUSE)"Pausing after the active task" else "Resuming the queue"))
             }
             return START_NOT_STICKY
         }
@@ -434,7 +433,7 @@ class AutonomousMediaService:Service(){
                     channels()
                     val open=PendingIntent.getActivity(this,requestedId.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",requestedId),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     runCatching{UnifiedNotificationEngine.notify(this,requestedId.hashCode(),UnifiedNotificationEngine.build(this,RESULTS,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
-                        "Aksara Autonomous","Tugasan terganggu. Buka Aksara untuk sambung checkpoint.",identity=UnifiedNotificationEngine.Identity.CORTEX,
+                        "Aksara Autonomous","Task interrupted. Open Aksara to continue from the checkpoint.",identity=UnifiedNotificationEngine.Identity.CORTEX,
                         kind=UnifiedNotificationEngine.Kind.RECOVERY,open=open))}
                 }
                 stopSelf();return START_NOT_STICKY
@@ -491,7 +490,7 @@ class AutonomousMediaService:Service(){
         if(wake?.isHeld==true)wake?.release()
         wake=null
         stopForeground(STOP_FOREGROUND_REMOVE)
-        val message=when(state){"complete"->"Hasil tersedia. Buka Aksara untuk semak fail.";"partial"->"Hasil separa tersedia. Sambung projek melalui checkpoint.";"cancelled"->"Tugasan dihentikan. Semak checkpoint." ;else->"Tugasan gagal atau terganggu. Semak status projek."}
+        val message=when(state){"complete"->"Result ready. Open Aksara to view the files.";"partial"->"Partial result ready. Continue the project from its checkpoint.";"cancelled"->"Task stopped. Check the checkpoint." ;else->"Task failed or was interrupted. Check the project status."}
         runCatching{UnifiedNotificationEngine.notify(this,work.id.hashCode(),notification(work,message,true))}
         current=null
         stopSelf()

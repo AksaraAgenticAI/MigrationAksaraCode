@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
 import java.io.File
@@ -25,7 +24,7 @@ import java.io.File
     var provider by remember{mutableStateOf("gemini")}
     var language by remember{mutableStateOf("ms")}
     var result by remember{mutableStateOf<StudioGateway.Speech?>(null)}
-    var message by remember{mutableStateOf("Teks sahaja dihantar kepada provider pilihan.")}
+    var message by remember{mutableStateOf("Only the text is sent to the selected provider.")}
     var job by remember{mutableStateOf<Job?>(null)}
     var busy by remember{mutableStateOf(false)}
     var playing by remember{mutableStateOf(false)}
@@ -38,8 +37,8 @@ import java.io.File
     val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")){uri->
         val bytes=result?.bytes
         if(uri!=null&&bytes!=null)scope.launch{
-            try{withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri)?.use{it.write(bytes)}?:error("Fail eksport tidak dapat dibuka.")};message="WAV disimpan."}
-            catch(e:CancellationException){throw e}catch(e:Exception){message=e.message?:"Eksport gagal."}
+            try{withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri)?.use{it.write(bytes)}?:error("Export file could not be opened.")};message="WAV saved."}
+            catch(e:CancellationException){throw e}catch(e:Exception){message=e.message?:"Export failed."}
         }
     }
     val phase=if(busy)"generating" else if(playing)"playing" else "idle"
@@ -77,7 +76,7 @@ import java.io.File
                     stop();result=null;busy=true;message="Menjana audio…"
                     job=scope.launch{
                         try{result=StudioGateway.speech(text,provider,language);message="Audio siap · "+result!!.model}
-                        catch(e:CancellationException){message="Dibatalkan.";throw e}catch(e:Exception){message=e.message?:"Audio gagal."}
+                        catch(e:CancellationException){message="Dibatalkan.";throw e}catch(e:Exception){message=e.message?:"Audio failed."}
                         finally{busy=false;job=null}
                     }
                 }},Modifier.fillMaxWidth(),height=42.dp,enabled=busy||text.isNotBlank(),contentColor=AksaraColors.foregroundInk)
@@ -90,9 +89,9 @@ import java.io.File
                             val p=MediaPlayer();player=p
                             p.setDataSource(output.absolutePath)
                             p.setOnCompletionListener{stop()}
-                            p.setOnErrorListener{_,_,_->stop();message="Audio gagal dimainkan.";true}
+                            p.setOnErrorListener{_,_,_->stop();message="Audio could not be played.";true}
                             p.prepare();p.start();playing=true
-                        }catch(e:Exception){stop();message=e.message?:"Audio gagal dimainkan."}
+                        }catch(e:Exception){stop();message=e.message?:"Audio could not be played."}
                     }},Modifier.weight(1f),enabled=result!=null&&!busy)
                     AksaraButton(uiLabel("Save WAV","Simpan WAV"),{exporter.launch("aksara-audio.wav")},Modifier.weight(1f),enabled=result!=null&&!busy)
                 }

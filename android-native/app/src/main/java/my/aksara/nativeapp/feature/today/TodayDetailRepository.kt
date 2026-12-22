@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.network.awaitBoundedText
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,7 +40,7 @@ internal object TodayDetailParsers {
         val rain=hourly.getJSONArray("precipitation_probability")
         val n=listOf(times.length(),temps.length(),apparent.length(),humidities.length(),rain.length())
             .minOrNull() ?: 0
-        require(n>0) { "Ramalan setiap jam tiada" }
+        require(n>0) { "No hourly forecast" }
         val hours=(0 until n.coerceAtMost(72)).map { i ->
             TodayForecastHour(times.getString(i),temps.getDouble(i),
                 apparent.getDouble(i),humidities.getInt(i),rain.getInt(i))
@@ -52,7 +51,7 @@ internal object TodayDetailParsers {
         val low=daily.getJSONArray("temperature_2m_min")
         val rainfall=daily.getJSONArray("precipitation_probability_max")
         val d=listOf(dates.length(),high.length(),low.length(),rainfall.length()).minOrNull() ?: 0
-        require(d>0) { "Ramalan harian tiada" }
+        require(d>0) { "No daily forecast" }
         val days=(0 until d.coerceAtMost(7)).map { i ->
             TodayForecastDay(dates.getString(i),high.getDouble(i),low.getDouble(i),rainfall.getInt(i))
         }
@@ -64,7 +63,7 @@ internal object TodayDetailParsers {
         val values=(0 until rows.length().coerceAtMost(1000)).mapNotNull { i ->
             rows.optJSONArray(i)?.optDouble(1,Double.NaN)?.takeIf { it.isFinite() && it>0.0 }
         }
-        require(values.size>=2) { "Sejarah harga BTC tidak mencukupi" }
+        require(values.size>=2) { "Not enough BTC price history" }
         val limited=values.takeLast(300)
         val step=((limited.size+47)/48).coerceAtLeast(1)
         return limited.filterIndexed { index,_ -> index%step==0 }.let { sampled ->
@@ -75,7 +74,7 @@ internal object TodayDetailParsers {
         val root=JSONObject(raw)
         val entries=root.optJSONArray("prayerTime") ?: root.optJSONArray("data")
             ?: root.optJSONObject("data")?.optJSONArray("prayerTime")
-            ?: throw IllegalArgumentException("Format jadual bulanan tidak dikenali")
+            ?: throw IllegalArgumentException("Monthly timetable format is not recognised")
         val result=mutableListOf<TodayPrayerDate>()
         for(i in 0 until entries.length()) {
             val item=entries.optJSONObject(i) ?: continue
@@ -158,7 +157,7 @@ internal class TodayDetailRepository(context:Context) {
             if (e is CancellationException) throw e
             TodayFeed(old,old!=null,at.takeIf { it>0L },
                 if(old==null)TodayFreshness.UNAVAILABLE else TodayFreshness.STALE,
-                e.message?.take(100) ?: "Sumber tidak tersedia")
+                e.message?.take(100) ?: "Source is unavailable")
         }
     }
     fun clearLocationData() {

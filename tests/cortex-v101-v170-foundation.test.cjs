@@ -94,7 +94,7 @@ test('team handoff shares workspace and unresolved review survives queue recover
  const bundle=read(chat+'AutonomousAgentBundle.kt');
  const queue=read(chat+'AutonomousTaskQueue.kt');
  assert.match(core,/teamPlan=plan.take\(12000\),workspaceOverride=shared/);
- assert.match(core,/Team builder OpenCode tidak tersedia/);
+ assert.match(core,/OpenCode team builder is unavailable/);
  assert.match(bundle,/if\(reviewPassed==false\)"partial"/);
  assert.match(queue,/entry.state=="partial"\|\|artifactPartial/);
  assert.match(controller,/place\(state\(it\),null\)==place\(old,req\)/);

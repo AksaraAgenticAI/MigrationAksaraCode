@@ -25,16 +25,16 @@ internal object AutonomousTaskQueue {
     private fun file(c:Context,id:String):File{require(valid(id));return File(folder(c),"$id.json").also{require(!Files.isSymbolicLink(it.toPath()))}}
     fun parse(input:String):List<Pair<Int,String>> {
         val lines=input.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.toList()
-        require(lines.size in 1..64){"Queue menerima 1–64 arahan, satu setiap baris."}
+        require(lines.size in 1..64){"The queue accepts 1–64 instructions, one per line."}
         return lines.map{raw->
             val priority=when{raw.startsWith("! ")->2;raw.startsWith("~ ")->0;else->1}
             val text=if(priority!=1)raw.drop(2).trim()else raw
             val command=if(AutonomousCore.isRequest(text))text else "/agent "+text
-            require(!command.substringAfter(' ',"").trimStart().startsWith("queue",true)){"Queue bersarang tidak disokong."}
+            require(!command.substringAfter(' ',"").trimStart().startsWith("queue",true)){"Nested queues are not supported."}
             require(!AutonomousCore.isStatus(command))
             val task=AutonomousCore.parse(command)
             require(task.personalMedia==null){"Premium media must be explicitly run as an individual task; automatic queue recovery is not allowed."}
-            require(task.agent !in setOf(AutonomousCore.Agent.QUEUE,AutonomousCore.Agent.QUEUE_RESUME)){"Queue bersarang tidak disokong."}
+            require(task.agent !in setOf(AutonomousCore.Agent.QUEUE,AutonomousCore.Agent.QUEUE_RESUME)){"Nested queues are not supported."}
             priority to command
         }
     }
@@ -96,7 +96,7 @@ internal object AutonomousTaskQueue {
     fun paused(c:Context,id:String)=pausePrefs(c).getBoolean(id,false)
     fun isControl(text:String):Boolean=text.trim().let{it.startsWith("/agent queue add:",true)||it.equals("/agent pause",true)||it.equals("/agent continue",true)||it.equals("/agent stop",true)||it.equals("/agent queue status",true)}
     @Synchronized fun append(c:Context,id:String,raw:String):Int{
-        val q=load(c,id);require(q.state in setOf("queued","running")){"Queue sudah tamat."}
+        val q=load(c,id);require(q.state in setOf("queued","running")){"The queue has ended."}
         val additions=parse(raw).map{(priority,command)->Entry(UUID.randomUUID().toString(),command,priority)}
         require(q.entries.size+additions.size<=64){"Kapasiti queue 64 tugasan."}
         save(c,q.copy(entries=q.entries+additions));return additions.size

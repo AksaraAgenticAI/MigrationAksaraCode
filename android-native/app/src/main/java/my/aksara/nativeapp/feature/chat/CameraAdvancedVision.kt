@@ -60,9 +60,9 @@ internal object CameraAdvancedVision {
     }
 
     suspend fun process(context: Context, uri: Uri, effect: CameraImageEffect, destination: File) = withContext(Dispatchers.Default) {
-        require(nativeReady) { "OpenCV tidak tersedia." }
+        require(nativeReady) { "OpenCV is unavailable." }
         val power = context.getSystemService(PowerManager::class.java)
-        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
         val bitmap = CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=64L)
         val rgba = Mat()
         val output = Mat()
@@ -109,7 +109,7 @@ internal object CameraAdvancedVision {
                     if (candidate != null) { corners = candidate; break }
                 } finally { curve.release(); approx.release() }
             }
-            val p = corners ?: error("Sempadan dokumen tidak dikesan.")
+            val p = corners ?: error("Document edges were not detected.")
             fun distance(a: CameraCorner, b: CameraCorner) = hypot(a.x-b.x,a.y-b.y)
             val w = max(distance(p[0],p[1]),distance(p[2],p[3])).roundToInt().coerceAtLeast(2)
             val h = max(distance(p[0],p[3]),distance(p[1],p[2])).roundToInt().coerceAtLeast(2)

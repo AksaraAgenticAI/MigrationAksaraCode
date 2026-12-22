@@ -39,7 +39,7 @@ internal class NativeThinkingBenchmark(context:Context){
             val provider=response?.optString("provider").orEmpty().take(40)
             val model=response?.optString("model").orEmpty().take(100)
             val valid=provider in ProviderConnectionStatus.expected&&model.isNotBlank()
-            val status=if(!valid)"Tidak tersedia" else if(response?.optString("reply")?.trim()==expected)"LULUS" else "GAGAL"
+            val status=if(!valid)"Unavailable" else if(response?.optString("reply")?.trim()==expected)"LULUS" else "GAGAL"
             val row=Row(BuildConfig.SOURCE_COMMIT_SHA.take(12).ifBlank{"unknown"},mode,id,provider,model,status,android.os.SystemClock.elapsedRealtime()-started)
             results.add(row)
             if(keepHistory)add(row)

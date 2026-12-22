@@ -22,7 +22,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import dev.chrisbanes.haze.HazeState
@@ -145,7 +143,7 @@ private fun AksaraBrowserScreen(
             else -> "https://$raw"
         }
         if (!isSafeWebUrl(candidate)) {
-            errorMessage = "Alamat ini bukan URL web yang sah."
+            errorMessage = "This address is not a valid web URL."
             loading = false
             return
         }
@@ -237,7 +235,7 @@ private fun AksaraBrowserScreen(
                             decorationBox = { innerTextField: @Composable () -> Unit ->
                                 Box {
                                     if (address.isBlank()) AksaraText(
-                                        "URL atau carian",
+                                        "URL or search",
                                         size = 10f,
                                         color = AksaraUnifiedGlass.muted
                                     )
@@ -251,7 +249,7 @@ private fun AksaraBrowserScreen(
                             color = AksaraUnifiedGlass.primary
                         )
                         BrowserDockAction("Pergi", "arrow-right", { loadAddress() })
-                        BrowserDockAction("Tutup browser", "close", onClose)
+                        BrowserDockAction("Close browser", "close", onClose)
                     }
                 }
                 if (loading && progress in 1..99) {
@@ -356,7 +354,7 @@ private fun AksaraBrowserScreen(
                                         error: android.net.http.SslError
                                     ) {
                                         handler.cancel()
-                                        errorMessage = "Sambungan selamat tidak dapat disahkan. Aksara Browser menyekat halaman ini."
+                                        errorMessage = "The secure connection could not be verified. Aksara Browser blocked this page."
                                         loading = false
                                         progress = 100
                                     }
@@ -369,7 +367,7 @@ private fun AksaraBrowserScreen(
                                         if (request.isForMainFrame) {
                                             errorMessage = error.description?.toString()
                                                 ?.takeIf(String::isNotBlank)
-                                                ?: "Halaman tidak dapat dicapai."
+                                                ?: "Page could not be reached."
                                             loading = false
                                             progress = 100
                                         }
@@ -381,7 +379,7 @@ private fun AksaraBrowserScreen(
                                         errorResponse: android.webkit.WebResourceResponse
                                     ) {
                                         if (request.isForMainFrame && errorResponse.statusCode >= 400) {
-                                            errorMessage = "Pelayan membalas dengan kod HTTP ${errorResponse.statusCode}."
+                                            errorMessage = "The server replied with HTTP ${errorResponse.statusCode}."
                                             loading = false
                                             progress = 100
                                         }
@@ -391,7 +389,7 @@ private fun AksaraBrowserScreen(
                                         view: WebView,
                                         detail: android.webkit.RenderProcessGoneDetail
                                     ): Boolean {
-                                        errorMessage = "Enjin halaman terhenti. Muat semula untuk mulakan sesi web baharu."
+                                        errorMessage = "The page engine stopped. Reload to start a new web session."
                                         recreateAfterRendererExit()
                                         return true
                                     }
@@ -443,13 +441,13 @@ private fun AksaraBrowserScreen(
                             ) {
                                 AksaraIcon("network", Modifier.size(32.dp), AksaraUnifiedGlass.primary)
                                 AksaraText(
-                                    "Halaman tak dapat dibuka",
+                                    "Page could not be opened",
                                     size = 17f,
                                     weight = 650,
                                     color = AksaraUnifiedGlass.primary
                                 )
                                 AksaraText(
-                                    "Semak sambungan atau alamat web, kemudian cuba sekali lagi.",
+                                    "Check the connection or address, then try again.",
                                     size = 12f,
                                     line = 18f,
                                     color = AksaraUnifiedGlass.secondary
@@ -461,7 +459,7 @@ private fun AksaraBrowserScreen(
                                     color = AksaraUnifiedGlass.muted
                                 )
                                 AksaraButton(
-                                    "Cuba Lagi",
+                                    "Try Again",
                                     onClick = {
                                         errorMessage = null
                                         if (webView == null) {
@@ -508,11 +506,11 @@ private fun AksaraBrowserScreen(
                         errorMessage = null
                         webView?.loadUrl(BROWSER_HOME_URL)
                     })
-                    BrowserDockAction("Muat semula", "refresh", {
+                    BrowserDockAction("Reload", "refresh", {
                         errorMessage = null
                         webView?.reload()
                     })
-                    BrowserDockAction("Tutup browser", "close", onClose)
+                    BrowserDockAction("Close browser", "close", onClose)
                 }
             }
         }

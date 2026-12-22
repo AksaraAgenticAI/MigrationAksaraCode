@@ -28,7 +28,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
@@ -103,12 +102,12 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     val time=at?.let {
         Instant.ofEpochMilli(it).atZone(malaysiaZone)
             .format(DateTimeFormatter.ofPattern("dd MMM, HH:mm",malay))
-    } ?: "masa tidak tersedia"
+    } ?: "time unavailable"
     return when(freshness) {
         TodayFreshness.LIVE -> "Dikemas kini "+time
         TodayFreshness.CACHED -> "Dikemas kini "+time
         TodayFreshness.STALE -> "Data lama • "+time
-        TodayFreshness.UNAVAILABLE -> "Data tidak tersedia"
+        TodayFreshness.UNAVAILABLE -> "Data unavailable"
     }
 }
 

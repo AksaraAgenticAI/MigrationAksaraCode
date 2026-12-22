@@ -93,11 +93,11 @@ internal object WorkspaceOperations {
         val buffer=ByteArray(65536)
         var total=0L
         while(true){
-            if(Thread.currentThread().isInterrupted)throw java.io.InterruptedIOException("Salinan dibatalkan")
+            if(Thread.currentThread().isInterrupted)throw java.io.InterruptedIOException("Copy cancelled")
             val count=input.read(buffer)
             if(count<0)break
             total+=count
-            require(total<=MAX_BYTES) { "Had 256 MiB setiap fail." }
+            require(total<=MAX_BYTES) { "Limit of 256 MiB per file." }
             output.write(buffer,0,count)
         }
     }
@@ -112,7 +112,7 @@ internal object WorkspaceOperations {
     fun textProfile(file:File):String {
         require(Files.isRegularFile(file.toPath(),NOFOLLOW_LINKS))
         val bytes=Files.newInputStream(file.toPath(),NOFOLLOW_LINKS).use{it.readNBytes(65536)}
-        require(bytes.none{it==0.toByte()}){"Fail binari; profil teks tidak tersedia."}
+        require(bytes.none{it==0.toByte()}){"Binary file; no text profile available."}
         val decoder=Charsets.UTF_8.newDecoder()
         val input=java.nio.ByteBuffer.wrap(bytes)
         val output=java.nio.CharBuffer.allocate(bytes.size)
@@ -169,7 +169,7 @@ internal fun AksaraExplorer() {
                 actionNotice=withContext(Dispatchers.IO){work()}
                 revision++
             } catch(e:kotlinx.coroutines.CancellationException){throw e}
-            catch(e:Exception){actionNotice="Operasi gagal: "+(e.message ?: "tidak tersedia").take(180)}
+            catch(e:Exception){actionNotice="Operation failed: "+(e.message ?: "unavailable").take(180)}
             finally {busy=false}
         }
     }
@@ -179,8 +179,8 @@ internal fun AksaraExplorer() {
             perform {
                 val display=context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use { cursor ->
                     if(cursor.moveToFirst())cursor.getString(0) else null
-                } ?: error("Nama dokumen tidak tersedia.")
-                context.contentResolver.openInputStream(uri)?.use { WorkspaceOperations.importFile(root,folder,display,it) } ?: error("Dokumen tidak dapat dibaca.")
+                } ?: error("Document name is unavailable.")
+                context.contentResolver.openInputStream(uri)?.use { WorkspaceOperations.importFile(root,folder,display,it) } ?: error("Document could not be read.")
                 "Import berjaya: "+display
             }
         }
@@ -193,7 +193,7 @@ internal fun AksaraExplorer() {
             require(f.length()<=WorkspaceOperations.MAX_BYTES)
             context.contentResolver.openOutputStream(uri,"wt")?.use { out ->
                 Files.newInputStream(f.toPath(),NOFOLLOW_LINKS).use { WorkspaceOperations.copyBounded(it,out) }
-            } ?: error("Destinasi tidak dapat ditulis.")
+            } ?: error("Destination could not be written.")
             "Eksport berjaya."
         }
     }
@@ -208,14 +208,14 @@ internal fun AksaraExplorer() {
         notice = "Membaca workspace…"
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                if (!root.exists()) error("Workspace Linux belum tersedia. Buka Aksara Linux dahulu.")
+                if (!root.exists()) error("Linux workspace is not available yet. Open Cortex first.")
                 WorkspaceExplorerPolicy.list(root, parts)
             }
         }
         result.onSuccess {
             entries = it
             notice = if (it.isEmpty()) "Folder kosong." else "${it.size} item (paparan maksimum 200)."
-        }.onFailure { notice = it.message ?: "Workspace tidak dapat dibaca." }
+        }.onFailure { notice = it.message ?: "Workspace could not be read." }
     }
     AksaraText("AKSARA EXPLORER", size=14f, weight=700, color=AksaraColors.foregroundInk)
     AksaraText("/workspace" + parts.joinToString("") { "/"+it },size=11f,line=15f)
@@ -243,20 +243,20 @@ internal fun AksaraExplorer() {
         BasicTextField(name,{name=it.take(200)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(AksaraColors.foregroundInk))
     }
     moving?.let{source->
-        AksaraText("Pindah: "+source.second+" → folder semasa",size=10f,color=AksaraColors.foregroundInk)
+        AksaraText("Move: "+source.second+" → current folder",size=10f,color=AksaraColors.foregroundInk)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Move here","Pindah ke sini"),{val folder=parts;val n=name.ifBlank{source.second};perform{
-                Files.move(WorkspaceOperations.regular(root,source.first,source.second).toPath(),WorkspaceOperations.child(root,folder,n).toPath());"Fail dipindahkan."
+                Files.move(WorkspaceOperations.regular(root,source.first,source.second).toPath(),WorkspaceOperations.child(root,folder,n).toPath());"File moved."
             };moving=null},Modifier.weight(1f),height=35.dp,enabled=!busy)
             AksaraButton(uiLabel("Cancel","Batal"),{moving=null},Modifier.weight(1f),height=35.dp,enabled=!busy)
         }
     }
     AksaraButton(uiLabel("New folder","Folder baharu"),{val folder=parts;val n=name;perform{
-        Files.createDirectory(WorkspaceOperations.child(root,folder,n).toPath());"Folder dicipta."
+        Files.createDirectory(WorkspaceOperations.child(root,folder,n).toPath());"Folder created."
     }},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy&&name.isNotBlank())
     AksaraButton(uiLabel("ZIP current folder","ZIP folder semasa"),{val folder=parts;val n=name;perform{WorkspaceArchives.zipCurrent(context,root,folder,n)}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy&&name.endsWith(".zip",true))
     if(selected.isNotBlank()){
-        AksaraText("Fail: "+selected,size=11f,color=AksaraColors.foregroundInk)
+        AksaraText("File: "+selected,size=11f,color=AksaraColors.foregroundInk)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton("Preview",{val folder=parts;val n=selected;busy=true;previewBitmap=null;scope.launch{
                 try{
@@ -266,29 +266,29 @@ internal fun AksaraExplorer() {
                         if(ext in setOf("jpg","jpeg","png","webp","gif","bmp")){
                             val opts=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
                             android.graphics.BitmapFactory.decodeFile(file.absolutePath,opts)
-                            require(opts.outWidth>0&&opts.outHeight>0){"Imej tidak sah."}
+                            require(opts.outWidth>0&&opts.outHeight>0){"Image is invalid."}
                             var sample=1
                             while(opts.outWidth/sample>1024||opts.outHeight/sample>1024)sample*=2
                             val bitmap=android.graphics.BitmapFactory.decodeFile(file.absolutePath,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})
-                                ?:error("Imej tidak boleh dibaca.")
+                                ?:error("Image could not be read.")
                             ("Imej "+opts.outWidth+" × "+opts.outHeight) to bitmap
                         }else if(ext in setOf("mp3","wav","ogg","m4a","mp4","webm","mkv","flac")){
                             val meta=android.media.MediaMetadataRetriever()
                             try{meta.setDataSource(file.absolutePath)
                                 val duration=meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                                 val frame=if(ext in setOf("mp4","webm","mkv"))runCatching{meta.getScaledFrameAtTime(0L,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,320,180)}.getOrNull() else null
-                                ("Media · "+(duration?.let{"${it/1000} saat"}?:"tempoh tidak dilaporkan")) to frame
+                                ("Media · "+(duration?.let{"${it/1000} saat"}?:"duration not reported")) to frame
                             }finally{meta.release()}
                         }else{
                             val buffer=ByteArray(16384)
                             val count=Files.newInputStream(file.toPath(),NOFOLLOW_LINKS).use{it.read(buffer)}.coerceAtLeast(0)
                             val bytes=buffer.copyOf(count)
-                            require(bytes.none{it==0.toByte()}){"Format binari; preview teks tidak tersedia."}
+                            require(bytes.none{it==0.toByte()}){"Binary format; no text preview available."}
                             String(bytes,Charsets.UTF_8) to null
                         }
                     }
                     actionNotice=result.first;previewBitmap=result.second
-                }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){actionNotice=e.message?:"Preview gagal."}
+                }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){actionNotice=e.message?:"Preview failed."}
                 finally{busy=false}
             }},Modifier.weight(1f),height=35.dp,enabled=!busy)
             AksaraButton("SHA-256",{val folder=parts;val n=selected;perform{WorkspaceOperations.inspect(WorkspaceOperations.regular(root,folder,n))}},Modifier.weight(1f),height=35.dp,enabled=!busy)
@@ -301,13 +301,13 @@ internal fun AksaraExplorer() {
         AksaraButton(uiLabel("Local text analysis","Analisis teks setempat"),{val folder=parts;val n=selected;perform{WorkspaceOperations.textProfile(WorkspaceOperations.regular(root,folder,n))}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton("Rename",{val folder=parts;val old=selected;val n=name;perform{
-                Files.move(WorkspaceOperations.regular(root,folder,old).toPath(),WorkspaceOperations.child(root,folder,n).toPath());"Nama ditukar; segar semula pilihan."
+                Files.move(WorkspaceOperations.regular(root,folder,old).toPath(),WorkspaceOperations.child(root,folder,n).toPath());"Renamed; select the file again."
             }},Modifier.weight(1f),height=35.dp,enabled=!busy&&name!=selected&&name.isNotBlank())
             AksaraButton("Copy",{val folder=parts;val old=selected;val n=name;perform{
-                Files.newInputStream(WorkspaceOperations.regular(root,folder,old).toPath(),NOFOLLOW_LINKS).use {WorkspaceOperations.importFile(root,folder,n,it)};"Salinan dicipta."
+                Files.newInputStream(WorkspaceOperations.regular(root,folder,old).toPath(),NOFOLLOW_LINKS).use {WorkspaceOperations.importFile(root,folder,n,it)};"Copy created."
             }},Modifier.weight(1f),height=35.dp,enabled=!busy&&name!=selected&&name.isNotBlank())
         }
-        AksaraButton(uiLabel("Select to move folder","Pilih untuk pindah folder"),{moving=parts to selected;actionNotice="Pilih folder destinasi dan nama fail."},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
+        AksaraButton(uiLabel("Select to move folder","Pilih untuk pindah folder"),{moving=parts to selected;actionNotice="Choose a destination folder and file name."},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
         if(selected.endsWith(".zip",true))AksaraButton(uiLabel("Extract ZIP","Ekstrak ZIP"),{val folder=parts;val n=selected;perform{WorkspaceArchives.unzip(context,root,folder,n)}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Export","Eksport"),{exportFile=parts to selected;exporter.launch(selected)},Modifier.weight(1f),height=35.dp,enabled=!busy)
@@ -315,7 +315,7 @@ internal fun AksaraExplorer() {
                 if(!confirmDelete)confirmDelete=true else {
                     val folder=parts;val n=selected
                     confirmDelete=false;selected=""
-                    perform { Files.delete(WorkspaceOperations.regular(root,folder,n).toPath());"Fail dipadam." }
+                    perform { Files.delete(WorkspaceOperations.regular(root,folder,n).toPath());"File deleted." }
                 }
             },Modifier.weight(1f),height=35.dp,enabled=!busy)
         }
@@ -344,17 +344,17 @@ internal object AksaraRuntimeSampler {
             PowerManager.THERMAL_STATUS_CRITICAL -> "Kritikal"
             PowerManager.THERMAL_STATUS_EMERGENCY -> "Kecemasan"
             PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
-            else -> "Tidak tersedia"
+            else -> "Unavailable"
         }
         val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1) ?: -1
         val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE,-1) ?: -1
         val temperature = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE) ?: Int.MIN_VALUE
-        val battery = if (level >= 0 && scale > 0) "${level * 100 / scale}%" else "Tidak tersedia"
+        val battery = if (level >= 0 && scale > 0) "${level * 100 / scale}%" else "Unavailable"
         val cm = requireNotNull(context.getSystemService(ConnectivityManager::class.java))
         val network = cm.getNetworkCapabilities(cm.activeNetwork)
         val transport = when {
-            network == null -> "Tiada rangkaian aktif"
+            network == null -> "No active network"
             network.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
             network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
             network.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Selular"
@@ -398,10 +398,10 @@ internal fun AksaraSystemMonitor(state:ChatState) {
                 it.pssKiB?.let{value->pssHistory=(pssHistory+value/1024.0).takeLast(30)}
                 previous=it
                 current=it
-                notice="Sampel OS · selang adaptif 2–5 saat semasa panel aktif"
+                notice="OS samples · adaptive 2–5 s interval while this panel is open"
             }.onFailure {
                 previous=null; current=null; cpu=null
-                notice="Sampel OS tidak tersedia."
+                notice="OS samples are unavailable."
             }
             delay(if(NativeResourceGovernor.allowExtraWork(context))2000L else 5000L)
         }
@@ -413,11 +413,11 @@ internal fun AksaraSystemMonitor(state:ChatState) {
     AksaraRuntimeGraph(uiLabel("Process PSS · MiB","PSS proses · MiB"),pssHistory,1.0)
     current?.let { sample ->
         if(sample.thermal in setOf("Teruk","Kritikal","Kecemasan","Shutdown")) AksaraText(uiLabel("Android detected thermal pressure; reduce heavy workloads.","Tekanan haba dikesan oleh Android; kurangkan kerja berat."),size=11f,color=AksaraSemanticColour.warning)
-        if(sample.network=="Tiada rangkaian aktif") AksaraText(uiLabel("No active network; cloud inference may fail.","Tiada rangkaian aktif; inferens cloud mungkin gagal."),size=11f,color=AksaraSemanticColour.warning)
+        if(sample.network=="No active network") AksaraText(uiLabel("No active network; cloud inference may fail.","Tiada rangkaian aktif; inferens cloud mungkin gagal."),size=11f,color=AksaraSemanticColour.warning)
         listOf(uiLabel("Physical RAM (OS)","RAM fizikal (OS)") to sample.memory, uiLabel("App storage","Storan app") to sample.storage,
             uiLabel("Process Java heap","Java heap proses") to sample.heap, "Thermal OS" to sample.thermal,
             uiLabel("Battery","Bateri") to sample.battery, uiLabel("Active network","Rangkaian aktif") to sample.network,
-            uiLabel("Process PSS","PSS proses") to (sample.pssKiB?.let{bytesLabel(it*1024)}?:"Tidak tersedia"),
+            uiLabel("Process PSS","PSS proses") to (sample.pssKiB?.let{bytesLabel(it*1024)}?:"Unavailable"),
             uiLabel("UID traffic since boot","Trafik UID sejak boot") to ((sample.rxBytes?.let(::bytesLabel)?:"?")+" RX / "+(sample.txBytes?.let(::bytesLabel)?:"?")+" TX"),
             uiLabel("Aksara process CPU","CPU proses Aksara") to (cpu?.let { String.format(Locale.ROOT,"%.1f%% (100%% = 1 teras)",it) } ?: uiLabel("Waiting for second sample","Menunggu sampel kedua")))
             .forEach { (label,value) ->
@@ -432,7 +432,7 @@ internal fun AksaraSystemMonitor(state:ChatState) {
                 val manager=requireNotNull(context.getSystemService(ActivityManager::class.java))
                 manager.getHistoricalProcessExitReasons(context.packageName,0,5).map{exit->
                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(exit.timestamp))+
-                        " · sebab OS "+exit.reason+" · status "+exit.status
+                        " · OS reason "+exit.reason+" · status "+exit.status
                 }
             }.getOrDefault(emptyList())
         }
@@ -441,14 +441,14 @@ internal fun AksaraSystemMonitor(state:ChatState) {
     if(exits.isEmpty())AksaraText(uiLabel("No records available.","Tiada rekod yang tersedia."),size=10f,color=AksaraColors.muted)
     else exits.forEach{AksaraText(it,size=10f,line=14f)}
     AksaraText(uiLabel("AI & diagnostics","A.I. & diagnostik"),size=12f,weight=650,color=AksaraSemanticColour.primary)
-    AksaraText("Backend health RTT: "+(state.healthRoundTripMs?.let{"$it ms"}?:"Tidak diukur"),size=11f)
-    AksaraText("Respons terakhir: "+(state.lastProvider.ifBlank{"Tidak dilaporkan"})+" · "+(state.lastModel.ifBlank{"Model tidak dilaporkan"}),size=11f)
-    AksaraText("Masa inferens (RTT): "+(state.lastRequestMs?.let{"$it ms"}?:"Tidak diukur")+" · token pertama: "+(state.lastFirstTokenMs?.let{"$it ms"}?:"Tidak diukur"),size=11f)
-    AksaraText("Permintaan sesi proses: "+state.completedRequests+" selesai / "+state.failedRequests+" gagal",size=11f)
-    AksaraText("Mesej sesi aktif: "+state.messages.size+" · Arkib tersulit: "+state.archive.size,size=11f)
-    AksaraText("Status permintaan: "+if(state.busy)"Sedang memproses" else "Tiada permintaan aktif",size=11f)
+    AksaraText("Backend health RTT: "+(state.healthRoundTripMs?.let{"$it ms"}?:"Not measured"),size=11f)
+    AksaraText("Last reply: "+(state.lastProvider.ifBlank{"Not reported"})+" · "+(state.lastModel.ifBlank{"Model not reported"}),size=11f)
+    AksaraText("Inference time (RTT): "+(state.lastRequestMs?.let{"$it ms"}?:"Not measured")+" · first token: "+(state.lastFirstTokenMs?.let{"$it ms"}?:"Not measured"),size=11f)
+    AksaraText("Requests since launch: "+state.completedRequests+" completed / "+state.failedRequests+" failed",size=11f)
+    AksaraText("Messages in this session: "+state.messages.size+" · Encrypted archive: "+state.archive.size,size=11f)
+    AksaraText("Request status: "+if(state.busy)"Processing" else "No active request",size=11f)
     val frames=my.aksara.nativeapp.AksaraPerfFrames.snapshot()
-    AksaraText(if(frames.first>0)"Debug frames: "+frames.first+" · jank "+frames.second+" · max "+(frames.third/1_000_000L)+" ms" else "JankStats: tiada trace debug diaktifkan.",size=11f)
+    AksaraText(if(frames.first>0)"Debug frames: "+frames.first+" · jank "+frames.second+" · max "+(frames.third/1_000_000L)+" ms" else "JankStats: no debug trace is enabled.",size=11f)
     AksaraText(uiLabel("CPU measures Aksara only. PTY is not a list of all guest/device processes. RTT includes network time, not pure model latency.","CPU hanya proses Aksara. Senarai PTY bukan senarai semua proses guest/telefon. RTT termasuk rangkaian, bukan latency model tulen."),size=10f,color=AksaraColors.muted)
 }
 
@@ -459,7 +459,7 @@ private fun AksaraRuntimeGraph(label:String,values:List<Double>,minScale:Double)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
         Column(Modifier.fillMaxWidth().padding(10.dp)){
             AksaraText(label,size=11f,weight=650,color=AksaraColors.foregroundInk)
-            AksaraText(if(values.isEmpty())"Menunggu sampel" else "Skala 0–"+String.format(Locale.ROOT,"%.1f",peak)+" · "+values.size+" sampel sebenar",size=10f,color=AksaraColors.muted)
+            AksaraText(if(values.isEmpty())"Waiting for samples" else "Scale 0–"+String.format(Locale.ROOT,"%.1f",peak)+" · "+values.size+" samples",size=10f,color=AksaraColors.muted)
             androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp).padding(vertical=6.dp)){
                 val spacing=size.width/29f
                 val baseline=size.height

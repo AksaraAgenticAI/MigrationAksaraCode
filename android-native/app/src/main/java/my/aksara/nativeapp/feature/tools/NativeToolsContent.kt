@@ -13,14 +13,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.engine.runtime.RuntimeClient
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatState
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.InetAddress
 import java.net.URI
@@ -54,10 +52,10 @@ import java.util.concurrent.TimeUnit
         AksaraButton(uiLabel("Calculate in sandbox","Kira dalam sandbox"),{
             val expr=topic.trim()
             if(expr.isBlank()||expr.length>85||!expr.matches(Regex("[0-9+*\\-/().\\s]+"))){
-                result="Ungkapan hanya boleh mengandungi nombor, +, -, *, / dan kurungan."
+                result="The expression may contain only numbers, +, -, *, / and brackets."
             }else scope.launch {
                 try{result=runtime.execute("javascript",expr)}
-                catch(e:Exception){result=e.message?:"Pengiraan gagal."}
+                catch(e:Exception){result=e.message?:"Calculation failed."}
             }
         },Modifier.fillMaxWidth())
     } else {
@@ -69,8 +67,8 @@ import java.util.concurrent.TimeUnit
                 if(uri?.scheme=="https"&&uri.host!=null&&uri.userInfo==null&&uri.port in listOf(-1,443)
                     &&!uri.host!!.equals("localhost",true)){
                     onAsk("Baca halaman awam ini: "+q+". Nyatakan dengan jelas sama ada URL berjaya dibaca atau hanya petikan carian.")
-                }else result="Masukkan URL HTTPS awam yang sah."
-            } else result="Masukkan topik yang ingin dicari."
+                }else result="Enter a valid public HTTPS URL."
+            } else result="Enter a topic to search."
         },Modifier.fillMaxWidth())
     }
     if(result.isNotBlank()){Spacer(Modifier.height(10.dp));AksaraText(result,size=12f,line=18f)}
@@ -97,12 +95,12 @@ import java.util.concurrent.TimeUnit
     AksaraText(uiLabel("These values are read from the phone when the panel opens, not estimated from CI.","Nilai ini diambil daripada telefon semasa panel dibuka, bukan anggaran CI."),size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(10.dp))
     listOf(
-        "RAM peranti" to if(sampled)total.toString()+" MiB" else "Memuatkan",
-        "RAM tersedia" to if(sampled)available.toString()+" MiB" else "Memuatkan",
-        "PSS proses Aksara" to if(sampled)pss.toString()+" MiB" else "Memuatkan",
-        "Mesej sesi aktif" to state.messages.size.toString(),
-        "Mesej arkib tersulit" to state.archive.size.toString(),
-        "Status permintaan" to if(state.busy)"Sedang menjawab" else "Tiada permintaan aktif"
+        "Device RAM" to if(sampled)total.toString()+" MiB" else "Loading",
+        "Available RAM" to if(sampled)available.toString()+" MiB" else "Loading",
+        "Aksara process PSS" to if(sampled)pss.toString()+" MiB" else "Loading",
+        "Messages in this session" to state.messages.size.toString(),
+        "Encrypted archive messages" to state.archive.size.toString(),
+        "Request status" to if(state.busy)"Replying" else "No active request"
     ).forEach{(name,value)->AksaraGlassSurface(Modifier.fillMaxWidth().height(43.dp),radius=12.dp){
         Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
             AksaraText(name,Modifier.weight(1f),size=11.5f)
@@ -111,13 +109,13 @@ import java.util.concurrent.TimeUnit
     };Spacer(Modifier.height(7.dp))}
     AksaraText(uiLabel("Backend intelligence contract","Kontrak kecerdasan backend"),size=12f,weight=600)
     listOf(
-        "Ringkasan sesi" to state.summaryStatus,
-        "Memori pilihan" to if(state.memoryEnabled)"Aktif" else "Dimatikan",
-        "Provider respons terakhir" to state.lastProvider.ifBlank { "Belum disahkan" },
-        "Model respons terakhir" to state.lastModel.ifBlank { "Belum disahkan" },
-        "Status penyelidikan" to state.lastResearchStatus.ifBlank { "Belum diuji" },
-        "Tahap bukti (laporan backend)" to state.lastEvidenceLevel,
-        "Tool dilaporkan digunakan" to state.lastToolsUsed.joinToString(", ").ifBlank { "Tiada yang dilaporkan" }
+        "Session summary" to state.summaryStatus,
+        "Saved memory" to if(state.memoryEnabled)"On" else "Off",
+        "Last reply provider" to state.lastProvider.ifBlank { "Not verified" },
+        "Last reply model" to state.lastModel.ifBlank { "Not verified" },
+        "Research status" to state.lastResearchStatus.ifBlank { "Not tested yet" },
+        "Evidence level (backend report)" to state.lastEvidenceLevel,
+        "Tools reported used" to state.lastToolsUsed.joinToString(", ").ifBlank { "None reported" }
     ).forEach { (name,value) ->
         AksaraText(name+": "+value,size=10.5f,color=AksaraColors.muted)
         Spacer(Modifier.height(5.dp))
@@ -132,13 +130,13 @@ private object HeaderAudit {
     private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(10,TimeUnit.SECONDS).readTimeout(12,TimeUnit.SECONDS).build()
     suspend fun inspect(text:String):String=withContext(Dispatchers.IO) {
-        val uri=try{URI(text.trim())}catch(_:Exception){throw IllegalArgumentException("URL tidak sah.")}
+        val uri=try{URI(text.trim())}catch(_:Exception){throw IllegalArgumentException("URL is invalid.")}
         require(uri.scheme.equals("https",true)&&uri.host!=null&&uri.userInfo==null&&uri.port in listOf(-1,443)){
-            "Audit hanya menerima URL HTTPS awam pada port 443."
+            "The audit accepts only public HTTPS URLs on port 443."
         }
         val host=uri.host!!
         require(host.length<=190&&!host.equals("localhost",true)&&!host.endsWith(".local",true)){
-            "Host tempatan tidak dibenarkan."
+            "Local hosts are not allowed."
         }
         require(InetAddress.getAllByName(host).all{addr->
             !addr.isAnyLocalAddress&&!addr.isLoopbackAddress&&!addr.isSiteLocalAddress&&!addr.isLinkLocalAddress&&!addr.isMulticastAddress
@@ -147,8 +145,8 @@ private object HeaderAudit {
             val headers=listOf("Strict-Transport-Security","Content-Security-Policy","X-Content-Type-Options","Referrer-Policy","X-Frame-Options")
             buildString {
                 appendLine("HTTP "+res.code+" · "+host)
-                headers.forEach{header->appendLine(header+": "+(res.header(header)?.take(160)?:"Tidak dihantar"))}
-                appendLine("Semakan pasif HEAD sahaja. Ketiadaan header bukan bukti eksploit.")
+                headers.forEach{header->appendLine(header+": "+(res.header(header)?.take(160)?:"Not sent"))}
+                appendLine("Passive HEAD check only. A missing header is not proof of an exploit.")
             }
         }
     }
@@ -157,19 +155,19 @@ private object HeaderAudit {
 @Composable fun SecurityContent(){
     val scope=rememberCoroutineScope()
     var url by rememberSaveable{mutableStateOf("")}
-    var report by remember{mutableStateOf("Belum ada ujian.")}
+    var report by remember{mutableStateOf("No test yet.")}
     var checking by remember{mutableStateOf(false)}
     Spacer(Modifier.height(14.dp))
     AksaraText(uiLabel("Security Lab · Passive audit","Security Lab · Audit pasif"),size=13f,weight=650)
     AksaraText(uiLabel("Inspect HTTPS security headers on sites you own or are authorized to test. No brute force, port scan or exploit is sent.","Semak header keselamatan HTTPS milik sendiri atau yang kau dibenarkan menguji. Tiada brute force, port scan atau eksploit dihantar."),size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(10.dp))
-    NativeInput(url,{url=it},"https://domain-yang-dibenarkan.example",1200)
+    NativeInput(url,{url=it},"https://allowed-domain.example",1200)
     Spacer(Modifier.height(9.dp))
     AksaraButton(if(checking)uiLabel("Checking…","Menyemak…") else uiLabel("Audit HTTPS headers","Audit header HTTPS"),{
         if(!checking){scope.launch{
             checking=true
             try{report=HeaderAudit.inspect(url)}
-            catch(e:Exception){report=e.message?:"Audit gagal."}
+            catch(e:Exception){report=e.message?:"Audit failed."}
             finally{checking=false}
         }}
     },Modifier.fillMaxWidth(),enabled=!checking&&url.startsWith("https://"))
@@ -193,7 +191,7 @@ private object HeaderAudit {
         AksaraGlassSurface(Modifier.fillMaxWidth().height(49.dp),radius=12.dp){
             Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
                 AksaraText(label,Modifier.weight(1f),size=11.5f)
-                AksaraText(results[id]?:"Belum diuji",size=10f,color=if(results[id]=="LULUS")Color(0xff96dbb5) else AksaraColors.muted)
+                AksaraText(results[id]?:"Not tested yet",size=10f,color=if(results[id]=="LULUS")Color(0xff96dbb5) else AksaraColors.muted)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -221,8 +219,8 @@ private object HeaderAudit {
     Spacer(Modifier.height(12.dp))
     AksaraText(uiLabel("Advanced Android engines","Enjin lanjutan Android"),size=13f,weight=650)
     listOf(
-        "Linux userland / Termux-style" to "Belum dipasang. Shell Android sandbox sedia ada boleh digunakan dalam Terminal.",
-        "Studio FLUX Cloud" to "Boleh dicapai melalui Studio native."
+        "Linux userland" to "Ubuntu ARM64 runs in Cortex.",
+        "Studio FLUX Cloud" to "Available in Studio."
     ).forEach{(name,description)->
         Spacer(Modifier.height(9.dp))
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp){

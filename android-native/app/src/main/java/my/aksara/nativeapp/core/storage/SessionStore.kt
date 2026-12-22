@@ -6,7 +6,6 @@ import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import my.aksara.nativeapp.core.network.ProviderUsage
 import java.io.File
@@ -112,7 +111,7 @@ class SessionStore(context: Context) {
     }
     private fun readEncrypted(target: AtomicFile): String {
         val bytes = target.readFully()
-        require(bytes.size > 29 && bytes[0].toInt() == 1) { "Format sesi tidak dikenali." }
+        require(bytes.size > 29 && bytes[0].toInt() == 1) { "Session format is not recognised." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 1, 12))
         return String(cipher.doFinal(bytes, 13, bytes.size - 13), Charsets.UTF_8)

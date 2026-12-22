@@ -19,7 +19,7 @@ internal object AutonomousArtifactIndex {
     }
     suspend fun copyToMessage(context:Context,sourceId:String,targetId:String):File {
         require(UUID.fromString(sourceId).toString()==sourceId&&UUID.fromString(targetId).toString()==targetId)
-        val a=requireNotNull(AutonomousArtifacts.lookup(context,sourceId)){"Artifak tidak tersedia."}
+        val a=requireNotNull(AutonomousArtifacts.lookup(context,sourceId)){"Artifact is unavailable."}
         val base=File(context.filesDir,"autonomous-artifacts")
         require(!Files.isSymbolicLink(base.toPath())&&base.usableSpace>a.file.length()+16L*1024*1024)
         val dir=File(base,targetId);require(dir.mkdir())
@@ -51,7 +51,7 @@ internal object AutonomousArtifactIndex {
         val dir=File(base,id);if(!dir.exists())return
         require(dir.isDirectory&&!Files.isSymbolicLink(dir.toPath())&&AutonomousArtifacts.lookup(context,id)==null)
         val children=dir.listFiles().orEmpty()
-        require(children.all{it.name==filename&&it.isFile&&!Files.isSymbolicLink(it.toPath())}){"Fail pemulihan tidak dikenali; gunakan ID baharu."}
+        require(children.all{it.name==filename&&it.isFile&&!Files.isSymbolicLink(it.toPath())}){"Recovery file is not recognised; use a new ID."}
         children.forEach{require(it.delete())};require(dir.delete())
     }
     fun members(file:File):List<String> = ZipFile(file).use{z->
@@ -82,7 +82,7 @@ internal object AutonomousArtifactIndex {
             val e=requireNotNull(z.getEntry(name));require(!e.isDirectory&&e.size in 1..AutonomousVideo.MAX_BYTES)
             z.getInputStream(e).use{input->val buffer=ByteArray(65536);var total=0L;val crc=java.util.zip.CRC32()
                 while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;total+=n;require(total<=e.size);crc.update(buffer,0,n);output.write(buffer,0,n)}
-                require(total==e.size&&(e.crc<0||crc.value==e.crc)){"CRC artifak tidak sepadan."}
+                require(total==e.size&&(e.crc<0||crc.value==e.crc)){"Artifact CRC does not match."}
             }
         }
     }

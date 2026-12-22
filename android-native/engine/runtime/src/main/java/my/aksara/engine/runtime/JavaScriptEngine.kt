@@ -10,7 +10,7 @@ object JavaScriptEngine {
         val deadline=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(budgetMs)
         val factory=object:ContextFactory(){
             override fun makeContext():Context = super.makeContext().apply { optimizationLevel=-1;instructionObserverThreshold=1000;languageVersion=Context.VERSION_ES6 }
-            override fun observeInstructionCount(cx:Context,count:Int){if(System.nanoTime()>deadline||Thread.currentThread().isInterrupted)throw RuntimeException("Masa pelaksanaan tamat.")}
+            override fun observeInstructionCount(cx:Context,count:Int){if(System.nanoTime()>deadline||Thread.currentThread().isInterrupted)throw RuntimeException("Execution timed out.")}
         }
         return factory.call(ContextAction { cx ->
             cx.setClassShutter {false}

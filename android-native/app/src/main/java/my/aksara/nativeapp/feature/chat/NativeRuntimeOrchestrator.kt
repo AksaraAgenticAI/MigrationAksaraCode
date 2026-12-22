@@ -10,7 +10,6 @@ import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SavedConversationContext
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
-import my.aksara.nativeapp.BuildConfig
 import java.io.File
 import java.util.Locale
 
@@ -136,11 +135,11 @@ internal object NativeLinuxProbe {
         requireCortexAgentRuntime.installed(context){
             "Runtime Linux aktif belum dipasang/disahkan"
         }
-        require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mengizinkan diagnostik"}
+        require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not allow diagnostics"}
         val command=requireNotNull(commands[name])
         val root=CortexAgentRuntime.root(context)
         val guest=File(root,command.first().removePrefix("/"))
-        require(guest.exists()||java.nio.file.Files.isSymbolicLink(guest.toPath())){"Binari tidak ditemui"}
+        require(guest.exists()||java.nio.file.Files.isSymbolicLink(guest.toPath())){"Binary not found"}
         val output=File.createTempFile("native-probe-",".txt",context.cacheDir)
         var process:Process?=null
         val started=SystemClock.elapsedRealtime()
@@ -150,7 +149,7 @@ internal object NativeLinuxProbe {
             val p=checkNotNull(process)
             p.outputStream.close()
             while(p.isAlive&&SystemClock.elapsedRealtime()-started<8000&&output.length()<65536){delay(50)}
-            if(p.isAlive||output.length()>65536){if(p.isAlive)p.destroyForcibly();error("Diagnostik melebihi had masa atau output")}
+            if(p.isAlive||output.length()>65536){if(p.isAlive)p.destroyForcibly();error("Diagnostics exceeded the time or output limit")}
             val result=output.inputStream().use{val b=ByteArray(8192);val n=it.read(b);if(n<=0)"" else String(b,0,n,Charsets.UTF_8)}
             "Exit code: "+p.exitValue()+" · "+(SystemClock.elapsedRealtime()-started)+" ms\nstdout/stderr gabungan:\n"+result
         }finally{process?.destroyForcibly();output.delete()}

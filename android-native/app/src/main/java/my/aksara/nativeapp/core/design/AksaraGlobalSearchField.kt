@@ -58,7 +58,7 @@ fun AksaraGlobalSearchField(
             if (value.isNotEmpty()) {
                 Box(
                     Modifier.size(30.dp).clickable { onValueChange("") }.semantics {
-                        this.contentDescription = "Kosongkan carian"
+                        this.contentDescription = "Clear search"
                     },
                     contentAlignment = Alignment.Center
                 ) {

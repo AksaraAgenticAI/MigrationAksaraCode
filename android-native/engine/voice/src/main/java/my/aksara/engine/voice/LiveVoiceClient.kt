@@ -7,7 +7,6 @@ import android.media.*
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.media.audiofx.AutomaticGainControl
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -31,7 +30,7 @@ data class VoiceRouteChoice(val id: Int, val name: String, val type: Int, val se
 
 data class VoiceState(
     val phase: String = "idle",
-    val message: String = "Belum connect lagi.",
+    val message: String = "Not connected yet.",
     val startedAt: Long? = null,
     val mic: Boolean = true,
     val speaker: Boolean = true,
@@ -41,8 +40,8 @@ data class VoiceState(
     val lastHeard: String = "",
     val lastSpoken: String = "",
     val transcriptWarning: String = "",
-    val microphoneDevice: String = "Belum disahkan",
-    val outputDevice: String = "Belum disahkan",
+    val microphoneDevice: String = "Not verified",
+    val outputDevice: String = "Not verified",
     val routeWarning: String = "",
     val routes: List<VoiceRouteChoice> = emptyList(),
     val selectedRouteId: Int? = null,
@@ -113,7 +112,7 @@ class LiveVoiceClient(
         if (!VoiceTranscriptionHint.rejectedBySetup(state.value.ready, transcriptionHintSent, transcriptionHintRejected, code)) return false
         transcriptionHintRejected = true
         resumptionHandle = ""
-        recover(id, "Model Live menolak petunjuk bahasa transkripsi; sambung semula tanpanya.", true)
+        recover(id, "The Live model rejected the transcription language hint; reconnecting without it.", true)
         return true
     }
     private val nativeToolJobs = mutableMapOf<String,Job>()
@@ -152,7 +151,7 @@ class LiveVoiceClient(
         if (!running.compareAndSet(false, true)) return
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             running.set(false)
-            mutable.value = mutable.value.copy(phase = "error", message = "Izin mikrofon diperlukan.", ready = false)
+            mutable.value = mutable.value.copy(phase = "error", message = "Microphone permission is needed.", ready = false)
             return
         }
         if (!supervisor.isActive) {
@@ -168,9 +167,9 @@ class LiveVoiceClient(
         recentVoiceTurns.clear()
         incomingTranscript = ""
         outgoingTranscript = ""
-        mutable.value = mutable.value.copy(phase = "connecting", message = "Menyambung Gemini Live…", startedAt = null, ready = false,
+        mutable.value = mutable.value.copy(phase = "connecting", message = "Connecting to Gemini Live…", startedAt = null, ready = false,
             lastHeard = "", lastSpoken = "", transcriptWarning = "",
-            microphoneDevice = "Belum disahkan", outputDevice = "Belum disahkan", routeWarning = "",
+            microphoneDevice = "Not verified", outputDevice = "Not verified", routeWarning = "",
             routes = emptyList(), selectedRouteId = null, talkHeld = false, micLevel = 0f,
             echoCancellation = false, noiseSuppression = false, automaticGainControl = false)
         connect()
@@ -195,7 +194,7 @@ class LiveVoiceClient(
         val id = epoch.incrementAndGet()
         mutable.value = mutable.value.copy(
             phase = if (state.value.startedAt == null) "connecting" else "reconnecting",
-            message = if (state.value.startedAt == null) "Menyambung Gemini Live…" else "Menyambung suara semula…",
+            message = if (state.value.startedAt == null) "Connecting to Gemini Live…" else "Reconnecting voice…",
             ready = false, reconnectAttempt = attempts
         )
         connectJob = scope.launch {
@@ -258,7 +257,7 @@ class LiveVoiceClient(
                             setup.put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray(declarations.toString()))))
                         }
                         if (!webSocket.send(JSONObject().put("setup", setup).toString())) {
-                            recover(id, "Gemini Live tidak menerima setup.", true)
+                            recover(id, "Gemini Live did not accept the setup.", true)
                         }
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) { consume(text, id) }
@@ -277,10 +276,10 @@ class LiveVoiceClient(
                         if (isExtended && !preferStandardModel && (status == 400 || status == 404)) {
                             preferStandardModel = true
                             resumptionHandle = ""
-                            recover(id, "Deep Thinking tidak tersedia; cuba Voice standard…", true)
+                            recover(id, "Deep Thinking is unavailable; trying standard Voice…", true)
                         } else if (status == 401 || status == 403 || status == 400) {
-                            recover(id, "Gemini Live menolak akses atau model (HTTP " + status + ").", false)
-                        } else recover(id, "Sambungan Voice terputus: " + (t.message ?: "transport"), true,
+                            recover(id, "Gemini Live refused the access or model (HTTP " + status + ").", false)
+                        } else recover(id, "Voice connection lost: " + (t.message ?: "transport"), true,
                             if (status == 429) VoiceRecoveryPolicy.retryAfterSeconds(response?.header("Retry-After"), 0L) else 0L)
                         }
                     }
@@ -293,11 +292,11 @@ class LiveVoiceClient(
                         if (unsupportedExtended) {
                             preferStandardModel = true
                             resumptionHandle = ""
-                            recover(id, "Deep Thinking tidak tersedia; cuba Voice standard…", true)
+                            recover(id, "Deep Thinking is unavailable; trying standard Voice…", true)
                         } else {
                             val staleHandle = code == 1008 && resumptionHandle.isNotBlank()
                             if (staleHandle) resumptionHandle = ""
-                            recover(id, "Gemini Live menutup sambungan (" + code + ").", code != 1008 || staleHandle)
+                            recover(id, "Gemini Live closed the connection (" + code + ").", code != 1008 || staleHandle)
                         }
                         }
                     }
@@ -307,12 +306,12 @@ class LiveVoiceClient(
                 }
                 scope.launch {
                     delay(25_000)
-                    if (active(id) && !state.value.ready) recover(id, "Gemini Live tidak mengesahkan setup.", true)
+                    if (active(id) && !state.value.ready) recover(id, "Gemini Live did not confirm the setup.", true)
                 }
             } catch (e: CancellationException) { /* invalidated token request */ }
             catch (e: TokenFailure) {
                 if (e.status in setOf(400, 401, 403, 404)) recover(id, "Token Voice ditolak (HTTP " + e.status + "): " + e.message, false)
-                else recover(id, "Token Voice gagal (HTTP " + e.status + ").", true,
+                else recover(id, "Voice token failed (HTTP " + e.status + ").", true,
                     if (e.status == 429) e.retryAfter else 0L)
             } catch (e: Exception) {
                 if (active(id)) recover(id, VoiceBackendFailure.message(e, origin), true)
@@ -333,7 +332,7 @@ class LiveVoiceClient(
                 if(code==400&&!state.value.ready&&nativeLookup!=null&&!nativeToolsRejected){
                     nativeToolsRejected=true
                     resumptionHandle=""
-                    recover(id,"Model Live menolak fungsi native; sambung semula tanpa alat.",true)
+                    recover(id,"The Live model rejected native functions; reconnecting without tools.",true)
                     return
                 }
                 recover(id, "Gemini Live: " + details.optString("message", "Ralat model."),
@@ -360,7 +359,7 @@ class LiveVoiceClient(
                             connectedAt = System.currentTimeMillis()
                             lastServerEventAt = connectedAt
                             mutable.value = mutable.value.copy(
-                                phase = "listening", message = "Aku dengar. Kau boleh cakap.",
+                                phase = "listening", message = "Listening. You can speak.",
                                 startedAt = mutable.value.startedAt ?: connectedAt, ready = true
                             )
                             startWatchdog(id)
@@ -368,7 +367,7 @@ class LiveVoiceClient(
                             if (active(id) && state.value.ready) synchronized(this@LiveVoiceClient) { attempts = 0 }
                         }
                     } catch (e: Exception) {
-                        recover(id, "Audio tidak dapat dimulakan: " + (e.message ?: "tidak diketahui"), false)
+                        recover(id, "Audio could not be started: " + (e.message ?: "unknown"), false)
                     }
                 }
                 return
@@ -439,7 +438,7 @@ class LiveVoiceClient(
                 if (thinkingSince == 0L) thinkingSince = System.currentTimeMillis()
                 mutable.update { current ->
                     if (!focusSuspended && current.phase != "speaking")
-                        current.copy(phase = "thinking", message = "Aksara sedang memproses jawapan…")
+                        current.copy(phase = "thinking", message = "Aksara is preparing the reply…")
                     else current
                 }
                 val parts = turn.optJSONArray("parts") ?: JSONArray()
@@ -473,7 +472,7 @@ class LiveVoiceClient(
                 finishPlaybackIfReady(id)
             }
         } catch (e: Exception) {
-            if (active(id)) recover(id, "Paket Gemini Live tidak dapat diproses: " + (e.message ?: ""), true)
+            if (active(id)) recover(id, "A Gemini Live packet could not be processed: " + (e.message ?: ""), true)
         }
     }
 
@@ -508,7 +507,7 @@ class LiveVoiceClient(
             .setAudioAttributes(attrs).setOnAudioFocusChangeListener { change ->
                 when(change) {
                     AudioManager.AUDIOFOCUS_LOSS ->
-                        recover(id, "Audio focus dibatalkan oleh Android.", false)
+                        recover(id, "Android ended audio focus.", false)
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if(active(id)) {
                         focusSuspended = true
@@ -516,13 +515,13 @@ class LiveVoiceClient(
                         runCatching { outputTrack?.pause(); outputTrack?.flush() }
                         socket?.send("{\"realtimeInput\":{\"audioStreamEnd\":true}}")
                         mutable.value = mutable.value.copy(phase="paused",
-                            message="Audio dijeda oleh panggilan atau aplikasi lain.",micLevel=0f,capturingAudio=false)
+                            message="Audio is paused by a call or another app.",micLevel=0f,capturingAudio=false)
                     }
                     AudioManager.AUDIOFOCUS_GAIN -> if(active(id) && focusSuspended) {
                         focusSuspended = false
                         runCatching { outputTrack?.play() }
                         mutable.value = mutable.value.copy(phase="listening",
-                            message="Audio dipulihkan. Kau boleh bercakap.")
+                            message="Audio restored. You can speak.")
                         refreshAudioRoute()
                     }
                 }
@@ -533,13 +532,13 @@ class LiveVoiceClient(
         selectCommunicationRoute()
         registerRouteMonitors(id)
         val minInput = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        check(minInput > 0) { "Format mikrofon 16 kHz tidak disokong." }
+        check(minInput > 0) { "The 16 kHz microphone format is not supported." }
         val input = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(16000)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
             .setBufferSizeInBytes(maxOf(3200, minInput * 2)).build()
         recorder = input // teardown owns even an uninitialized native handle
-        check(input.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord gagal." }
+        check(input.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord failed." }
         preferMatchedMicrophone()
         if (AcousticEchoCanceler.isAvailable()) echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
         if (NoiseSuppressor.isAvailable()) noise = runCatching { NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
@@ -551,7 +550,7 @@ class LiveVoiceClient(
         mutable.value = mutable.value.copy(echoCancellation = echo?.enabled == true,
             noiseSuppression = noise?.enabled == true, automaticGainControl = gain?.enabled == true)
         val minOutput = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        check(minOutput > 0) { "PCM 24 kHz tidak disokong." }
+        check(minOutput > 0) { "24 kHz PCM is not supported." }
         val playbackAttrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         val playback = AudioTrack.Builder().setAudioAttributes(playbackAttrs)
@@ -559,7 +558,7 @@ class LiveVoiceClient(
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
             .setBufferSizeInBytes(maxOf(4800, minOutput * 2)).setTransferMode(AudioTrack.MODE_STREAM).build()
         outputTrack = playback // teardown owns even an uninitialized native handle
-        check(playback.state == AudioTrack.STATE_INITIALIZED) { "AudioTrack gagal." }
+        check(playback.state == AudioTrack.STATE_INITIALIZED) { "AudioTrack failed." }
         playback.setVolume(if (state.value.speaker) state.value.volume else 0f)
         playback.play()
         playbackJob = scope.launch {
@@ -624,11 +623,11 @@ class LiveVoiceClient(
             while (active(id) && isActive) {
                 val frameBytes = VoiceAudioPolicy.captureBytes(runCatching { manager.communicationDevice?.type }.getOrNull())
                 if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-                    if(active(id))recover(id,"Izin mikrofon ditarik balik. Benarkan semula sebelum memulakan Voice.",false)
+                    if(active(id))recover(id,"Microphone permission was withdrawn. Allow it again before starting Voice.",false)
                     break
                 }
                 val n = try { input.read(frame, 0, frameBytes, AudioRecord.READ_BLOCKING) }
-                    catch(e:SecurityException){if(active(id))recover(id,"Izin mikrofon tidak tersedia.",false);break}
+                    catch(e:SecurityException){if(active(id))recover(id,"Microphone permission is unavailable.",false);break}
                     catch(e:Exception){if(active(id))recover(id,"Mikrofon terputus.",true);break}
                 if (n < 0) { if (active(id)) recover(id, "AudioRecord read: " + n, true); break }
                 if (n > 0 && !routeSampled) {
@@ -665,7 +664,7 @@ class LiveVoiceClient(
                         if(!active(id)||current.capturingAudio==capturing)current else current.copy(capturingAudio=capturing)
                     }
                     if (sent) rejected = 0 else if (++rejected >= 3) {
-                        recover(id, "Gemini Live tidak menerima audio mikrofon.", true)
+                        recover(id, "Gemini Live is not receiving microphone audio.", true)
                         break
                     }
                 } else if(active(id) && state.value.capturingAudio) {
@@ -685,7 +684,7 @@ class LiveVoiceClient(
                 if (active(id) && state.value.phase in setOf("thinking", "speaking") && thinkingSince > 0L &&
                     queuedPackets.get() == 0 && System.currentTimeMillis() - thinkingSince > 95_000 &&
                     System.currentTimeMillis() - lastServerEventAt > 95_000) {
-                    recover(id, "Giliran Gemini Live tidak selesai selepas sambungan senyap.", true)
+                    recover(id, "The Gemini Live turn did not finish after the connection went silent.", true)
                     break
                 }
             }
@@ -696,7 +695,7 @@ class LiveVoiceClient(
         if (!active(id)) return
         if (!retryable) { endWithError(why); return }
         val next = attempts + 1
-        if (next > 3) { endWithError("Sambungan Voice gagal dipulihkan selepas tiga cubaan. " + why); return }
+        if (next > 3) { endWithError("Voice could not be restored after three attempts. " + why); return }
         attempts = next
         val invalidated = epoch.incrementAndGet()
         tearDownTransport()
@@ -755,7 +754,7 @@ class LiveVoiceClient(
             val explicit = desiredRouteId?.let { wanted -> options.firstOrNull { it.id == wanted } }
             if(desiredRouteId != null && explicit == null){
                 desiredRouteId = null
-                routeError = "Peranti pilihan terputus; Android memilih laluan tersedia."
+                routeError = "The selected device disconnected; Android chose an available route."
             }
             val selectedType = VoiceAudioRoute.chooseType(options.map { it.type },
                 manager.communicationDevice?.type)
@@ -765,19 +764,19 @@ class LiveVoiceClient(
                     ?: options.firstOrNull { it.type == target }
             }
             if (selected != null && !manager.setCommunicationDevice(selected)) {
-                routeError = "Android menolak laluan audio pilihan. Semak sambungan earphone."
+                routeError = "Android refused the selected audio route. Check the earphone connection."
             }
             if (selectedType == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
                 val mediaOnlyBluetooth = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
                     .any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
                 if (mediaOnlyBluetooth) {
-                    routeError = "Bluetooth media tersambung, tetapi mod panggilan/mikrofon tidak tersedia."
+                    routeError = "Bluetooth media is connected, but its call or microphone mode is unavailable."
                 }
             }
         } catch (e: SecurityException) {
-            routeError = "Kebenaran Bluetooth diperlukan untuk menggunakan mikrofon earphone."
+            routeError = "Bluetooth permission is needed to use the earphone microphone."
         } catch (e: Exception) {
-            routeError = "Android gagal memilih laluan audio: " + (e.message ?: "tidak tersedia").take(75)
+            routeError = "Android could not select the audio route: " + (e.message ?: "unavailable").take(75)
         }
     }
 
@@ -800,7 +799,7 @@ class LiveVoiceClient(
     }
 
     private fun deviceLabel(device: AudioDeviceInfo?): String {
-        if (device == null) return "Belum disahkan"
+        if (device == null) return "Not verified"
         val typeLabel = VoiceAudioRoute.label(device.type)
         val name = runCatching { device.productName?.toString().orEmpty() }.getOrDefault("")
             .take(28).trim()
@@ -813,7 +812,7 @@ class LiveVoiceClient(
         val output = runCatching { outputTrack?.routedDevice }.getOrNull()
         val communication = runCatching { manager.communicationDevice }.getOrNull()
         val displayOutput = if (output != null) deviceLabel(output) else
-            communication?.let { deviceLabel(it) + " (belum disahkan)" } ?: "Belum disahkan"
+            communication?.let { deviceLabel(it) + " (not verified)" } ?: "Not verified"
         val displayInput = deviceLabel(input)
         val warning = when {
             routeError.isNotBlank() -> routeError
@@ -905,7 +904,7 @@ class LiveVoiceClient(
         runCatching { outputTrack?.pause();outputTrack?.flush();outputTrack?.play() }
         mutable.value=mutable.value.copy(
             lastHeard=corrected,lastSpoken="",phase="thinking",
-            message="Pembetulan teks dihantar. Menunggu jawapan Gemini.",
+            message="Text correction sent. Waiting for Gemini.",
             transcriptWarning="Pembetulan ialah giliran teks baharu, bukan pengubahan rakaman.")
         return true
     }
@@ -933,7 +932,7 @@ class LiveVoiceClient(
         if(!was && pressed && state.value.mic && state.value.phase=="speaking"){
             invalidatePlayback()
             runCatching { outputTrack?.pause();outputTrack?.flush();outputTrack?.play() }
-            mutable.value=state.value.copy(phase="listening",message="Kau boleh terus bercakap.")
+            mutable.value=state.value.copy(phase="listening",message="You can keep speaking.")
         }
     }
 
@@ -970,7 +969,7 @@ class LiveVoiceClient(
         mutable.value = mutable.value.copy(phase = "idle", message = "Sesi ditamatkan.",
             startedAt = null, ready = false, reconnectAttempt = 0,
             lastHeard = "", lastSpoken = "", transcriptWarning = "",
-            microphoneDevice="Belum disahkan",outputDevice="Belum disahkan",routeWarning="",
+            microphoneDevice="Not verified",outputDevice="Not verified",routeWarning="",
             routes=emptyList(),selectedRouteId=null,talkHeld=false,micLevel=0f,
             echoCancellation=false,noiseSuppression=false,automaticGainControl=false)
     }

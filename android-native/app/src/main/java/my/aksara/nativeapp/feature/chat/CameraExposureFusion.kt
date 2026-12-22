@@ -37,9 +37,9 @@ internal object CameraExposureFusion {
         require(frames.size == 3 && frames.all { it.isFile && it.length() > 0 })
         val power = context.getSystemService(PowerManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        require(!memory.lowMemory) { "Memori tidak mencukupi." }
-        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
-        check(OpenCVLoader.initLocal()) { "OpenCV tidak tersedia." }
+        require(!memory.lowMemory) { "Not enough memory." }
+        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
+        check(OpenCVLoader.initLocal()) { "OpenCV is unavailable." }
         val originals = mutableListOf<Mat>()
         val aligned = mutableListOf<Mat>()
         val fused = Mat(); val bytes = Mat(); val rgba = Mat()
@@ -61,7 +61,7 @@ internal object CameraExposureFusion {
             if (aligned.size != 3 || aligned.any { it.empty() || it.size() != aligned[1].size() })
                 return@withContext CameraFusionResult(frames[1],1)
             currentCoroutineContext().ensureActive()
-            require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+            require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
             val merger = Photo.createMergeMertens(1f,1f,1f)
             try { merger.process(aligned,fused) } finally { merger.clear() }
             check(!fused.empty())

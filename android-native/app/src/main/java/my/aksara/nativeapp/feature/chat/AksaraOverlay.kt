@@ -1,7 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.animation.ValueAnimator
-import android.os.Build
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
@@ -9,18 +7,13 @@ import android.net.Uri
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.storage.Message
@@ -174,7 +167,7 @@ import my.aksara.nativeapp.feature.tools.*
                                         context.startActivity(Intent(Intent.ACTION_VIEW,
                                             Uri.parse("https://shaifulridhwan-penulispuisigayabebas.netlify.app/")))
                                     }.onSuccess { onClose() }.onFailure {
-                                        notice="Pelayar tidak tersedia pada peranti."
+                                        notice="No browser is available on this device."
                                     }
                                 },Modifier.weight(1f),height=42.dp)
                             }
@@ -228,16 +221,16 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(14.dp))
                             Spacer(Modifier.height(14.dp))
                             val summaryText=when(state.summaryStatus) {
-                                "saved" -> "Ringkasan konteks tersimpan"
-                                "unavailable" -> "Ringkasan belum tersedia"
-                                else -> "Tiada ringkasan disahkan"
+                                "saved" -> "Context summary saved"
+                                "unavailable" -> "Summary not available yet"
+                                else -> "No verified summary"
                             }
                             val facts=listOf(
-                                "Mesej sesi semasa" to state.messages.size.toString(),
-                                "Memori peribadi" to if(state.memoryEnabled) "AKTIF (izin pengguna)" else "OFF",
-                                "Ringkasan perbualan" to summaryText,
-                                "Lampiran mesej baharu" to (selectedAttachmentNames?.take(100) ?: "Tiada dipilih"),
-                                "Data AKSARA TODAY" to "Tidak dikongsi secara automatik"
+                                "Messages in this session" to state.messages.size.toString(),
+                                "Personal memory" to if(state.memoryEnabled) "ON (with your consent)" else "OFF",
+                                "Conversation summary" to summaryText,
+                                "New message attachments" to (selectedAttachmentNames?.take(100) ?: "None selected"),
+                                "AKSARA TODAY data" to "Not shared automatically"
                             )
                             facts.forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)
@@ -333,8 +326,8 @@ import my.aksara.nativeapp.feature.tools.*
                                 search.isBlank() || session.messages.any { it.text.contains(search,ignoreCase=true) }
                             }
                             if(matches.isEmpty()) AksaraText(if(sessions.isEmpty())
-                                "Belum ada perbualan tersimpan. Mesej baharu akan disimpan secara automatik."
-                                else "Tiada sesi sepadan dengan carian.",size=12f,color=AksaraColors.muted)
+                                "No saved conversation yet. New messages are saved automatically."
+                                else "No session matches your search.",size=12f,color=AksaraColors.muted)
                             matches.forEach { session ->
                                 AksaraGlassSurface(Modifier.fillMaxWidth().clickable {
                                     onRestoreSession(session.startId);onClose()
@@ -342,7 +335,7 @@ import my.aksara.nativeapp.feature.tools.*
                                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                                         AksaraText(session.title,size=12f,weight=600)
                                         Spacer(Modifier.height(5.dp))
-                                        AksaraText(session.messages.size.toString()+" mesej · "+
+                                        AksaraText(session.messages.size.toString()+" messages · "+
                                             java.text.SimpleDateFormat("dd MMM, HH:mm",java.util.Locale("ms","MY"))
                                                 .format(java.util.Date(session.lastAt)),
                                             size=10f,color=AksaraColors.muted)
@@ -357,7 +350,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "voice" -> VoiceContent(onClose)
                         else -> {
-                            Spacer(Modifier.height(20.dp));AksaraText(when(kind){"privacy"->"Sesi disulitkan menggunakan Android Keystore. Memori pilihan tidak dihantar. Audio tidak disimpan. Tiada API key penyedia di dalam APK.";"metrics"->"Status provider datang daripada backend. Ukuran RAM dan startup terdapat dalam laporan QA CI, bukan angka anggaran.";else->"Integrasi native $kind belum lengkap. Ciri ini belum boleh dianggap berfungsi atau lulus parity."},size=13f)
+                            Spacer(Modifier.height(20.dp));AksaraText(when(kind){"privacy"->"Sessions are encrypted with Android Keystore. Saved memory is not sent. Audio is not stored. The APK contains no provider API key.";"metrics"->"Provider status comes from the backend. RAM and startup measurements are in the CI QA report, not estimates.";else->"Native integration for $kind is incomplete. This feature cannot be considered working yet."},size=13f)
                         }
                     }
                     if(notice!=null){Spacer(Modifier.height(10.dp));AksaraText(notice!!,size=11f,color=Color(0xffe7a08e))}
@@ -382,13 +375,13 @@ import my.aksara.nativeapp.feature.tools.*
 }
 @Composable private fun TerminalContent() {
     var code by rememberSaveableCompat {mutableStateOf("console.log('Aksara native');")}
-    var command by remember {mutableStateOf("")};var output by remember {mutableStateOf("Belum diuji")}
+    var command by remember {mutableStateOf("")};var output by remember {mutableStateOf("Not tested yet")}
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val runtime=remember {RuntimeClient(context)}
     var activeJob by remember {mutableStateOf<kotlinx.coroutines.Job?>(null)}
     var language by remember {mutableStateOf("javascript")}
     DisposableEffect(Unit){onDispose{activeJob?.cancel()}}
-    fun run(lang:String,text:String){if(activeJob?.isActive==true)return;output="Menjalankan $lang…";activeJob=scope.launch{try{output=runtime.execute(lang,text)}catch(e:Exception){output=e.message?:"Runtime gagal."}}}
+    fun run(lang:String,text:String){if(activeJob?.isActive==true)return;output="Menjalankan $lang…";activeJob=scope.launch{try{output=runtime.execute(lang,text)}catch(e:Exception){output=e.message?:"Runtime failed."}}}
     Spacer(Modifier.height(14.dp));AksaraText(uiLabel("Code Intelligence","Kecerdasan Kod"),size=13f,weight=600)
     Spacer(Modifier.height(8.dp));Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("javascript","sql","shell").forEach {lang-> AksaraButton(lang,{language=lang},Modifier.weight(1f),size=10f,height=32.dp)}}
     Spacer(Modifier.height(12.dp));AksaraGlassSurface(Modifier.fillMaxWidth().height(160.dp)) {

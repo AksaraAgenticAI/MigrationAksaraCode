@@ -78,10 +78,10 @@ internal class StudioHistoryStore(context: Context) {
             val temp = File(root, "$id.tmp")
             try {
                 FileOutputStream(temp).use { output ->
-                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Pengekodan imej gagal." }
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Image encoding failed." }
                     output.fd.sync()
                 }
-                check(temp.renameTo(file(id))) { "Gagal memasang imej sejarah." }
+                check(temp.renameTo(file(id))) { "History image could not be stored." }
                 persist(listOf(record) + parse())
                 my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.history","saved")
                 record

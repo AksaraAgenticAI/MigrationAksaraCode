@@ -80,7 +80,7 @@ Local, monochrome vectors only; nothing is loaded remotely. Names and marks belo
 
 | Provider | Asset | Source and license |
 |---|---|---|
-| NaraRouter | res/drawable/ic_provider_nararouter.xml | Geometry of provider_nararouter.xml, traced from the reference supplied by the app owner; the lighter blue becomes a lighter white |
+| NaraRouter | res/drawable/ic_provider_nararouter.xml | Traced from the reference supplied by the app owner; the lighter blue becomes a lighter white |
 | OpenRouter | res/drawable/ic_provider_openrouter.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "openrouter" |
 | Groq | res/drawable/ic_provider_groq.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "groq" |
 | Gemini | res/drawable/ic_provider_gemini.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "gemini" |

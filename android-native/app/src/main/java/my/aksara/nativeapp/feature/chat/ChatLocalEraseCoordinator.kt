@@ -88,7 +88,7 @@ internal class ChatLocalEraseCoordinator(
             }
             true
         } catch(e:Exception) {
-            mutable.update { it.copy(error="Padam data tidak lengkap: "+(e.message?:"periksa storan").take(120)+
+            mutable.update { it.copy(error="Data was not fully deleted: "+(e.message?:"periksa storan").take(120)+
                 ". Semak arkib dan cuba lagi.") }
             false
         } finally { setArchiveMutation(false) }

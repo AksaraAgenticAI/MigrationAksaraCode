@@ -130,7 +130,7 @@ internal object LocalChatRuntime {
         if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
             return LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
         if (!LlamaCppNative.isAvailable())
-            return LocalChatRoute.Result(error = "Runtime setempat tidak tersedia.")
+            return LocalChatRoute.Result(error = "Local runtime is unavailable.")
         return try {
             if(cleanupPending){val failed=releaseModel("retry-before-load");if(failed!=null)return LocalChatRoute.Result(error="Local model cleanup incomplete; try again.")}
             AndroidLocalInference.configure(app,chatTrial)
@@ -143,7 +143,7 @@ internal object LocalChatRuntime {
             }
             val loaded = CpuLocalInferenceEngine.loadModel(model)
             if (loaded is LocalInferenceResult.Failure)
-                return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
+                return LocalChatRoute.Result(error = "Local model failed to load: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
             android.util.Log.i("AksaraLocalMemory","loaded pssKiB="+android.os.Debug.getPss())
             val admittedContext=CpuLocalInferenceEngine.currentContextTokens()?:model.contextTokens
             val prompt=promptForContext(admittedContext)
@@ -173,10 +173,10 @@ internal object LocalChatRuntime {
                 LocalChatTelemetry.generated(output.value.promptTokens,output.value.generatedTokens,android.os.SystemClock.elapsedRealtime()-generationStarted)
             when (output) {
                 is LocalInferenceResult.Success -> LocalChatRoute.Result(answer = output.value.text)
-                is LocalInferenceResult.Failure -> LocalChatRoute.Result(error = "Inferens setempat gagal: " + output.code.name)
+                is LocalInferenceResult.Failure -> LocalChatRoute.Result(error = "Local inference failed: " + output.code.name)
             }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { LocalChatRoute.Result(error = "Runtime setempat gagal.") }
+        catch (_: Exception) { LocalChatRoute.Result(error = "Local runtime failed.") }
         finally {
             // Joining/cleanup is independent of the cancelled request.
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {

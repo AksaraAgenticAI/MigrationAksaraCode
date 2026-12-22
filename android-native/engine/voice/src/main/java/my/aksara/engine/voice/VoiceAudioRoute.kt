@@ -50,7 +50,7 @@ object VoiceAudioRoute {
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Speaker telefon"
         AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Earpiece telefon"
         AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Mic telefon"
-        else -> "Audio peranti"
+        else -> "Device audio"
     }
 
     fun mismatch(outputType: Int?, inputType: Int?): Boolean =

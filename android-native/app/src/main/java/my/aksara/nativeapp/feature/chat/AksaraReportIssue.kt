@@ -1,24 +1,19 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.BackendRoutes
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -107,7 +102,7 @@ internal fun AksaraReportIssuePage(){
                             error=""
                             scope.launch{
                                 try{result=AksaraReportClient.submit(category,title.trim(),description.trim())}
-                                catch(e:Exception){error=e.message?: "Laporan gagal dihantar."}
+                                catch(e:Exception){error=e.message?: "The report could not be sent."}
                                 finally{submitting=false}
                             }
                         },Modifier.weight(1f),height=36.dp,size=10f,enabled=!submitting)

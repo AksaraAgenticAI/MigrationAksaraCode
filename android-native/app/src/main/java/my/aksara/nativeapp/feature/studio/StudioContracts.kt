@@ -18,7 +18,7 @@ internal object StudioRules {
     fun seed(raw: String): Long? {
         if (raw.isBlank()) return null
         val number = raw.trim().toLongOrNull()
-        require(number != null && number in 0..MAX_SEED) { "Seed mesti antara 0 dan 2147483647." }
+        require(number != null && number in 0..MAX_SEED) { "Seed must be between 0 and 2147483647." }
         return number
     }
         /**
@@ -38,7 +38,7 @@ internal object StudioRules {
         return ChatSettings(chosen, r, q, note)
     }
     fun cloud(model: String, ratio: String, quality: String, seed: Long?) {
-        require(model in cloudModels && ratio in cloudRatios && quality in cloudQualities) { "Tetapan Cloud tidak sah." }
+        require(model in cloudModels && ratio in cloudRatios && quality in cloudQualities) { "Cloud settings are invalid." }
         require(model == "klein" || (ratio == "1:1" && seed == null)) {
             "Schnell, OVH dan Horde hanya menyokong 1:1 tanpa seed."
         }

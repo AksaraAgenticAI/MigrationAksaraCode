@@ -51,12 +51,12 @@ import java.security.MessageDigest
     }
     suspend fun process(context:Context,uri:Uri,effect:CameraImageEffect,output:File)=withContext(Dispatchers.Default){
         lock.withLock {
-            require(loaded){"Camera accelerator tidak tersedia."}
+            require(loaded){"Camera accelerator is unavailable."}
             val power=context.getSystemService(PowerManager::class.java)
             fun guard(){
                 val memory=ActivityManager.MemoryInfo().also{context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}
-                require(!memory.lowMemory){"Memori tidak mencukupi."}
-                require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"Peranti terlalu panas."}
+                require(!memory.lowMemory){"Not enough memory."}
+                require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"The device is too hot."}
             }
             guard()
             val vulkan=effect==CameraImageEffect.VULKAN_SR

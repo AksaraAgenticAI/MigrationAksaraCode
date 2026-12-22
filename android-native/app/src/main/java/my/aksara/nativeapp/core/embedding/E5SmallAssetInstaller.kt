@@ -71,7 +71,7 @@ internal class E5SmallAssetInstaller(context: Context) {
                 "Checksum aset E5-Small tidak sepadan."
             }
             if (destination.exists()) destination.delete()
-            check(temporary.renameTo(destination)) { "Tidak dapat memasang aset E5-Small." }
+            check(temporary.renameTo(destination)) { "Could not install the E5-Small asset." }
         } finally {
             temporary.delete()
         }

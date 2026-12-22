@@ -20,7 +20,7 @@ internal object AksaraMediaEngine {
         requireCortexAgentRuntime.installed(context){"Pasang Aksara Linux dahulu."}
         val root=CortexAgentRuntime.root(context)
         val ffmpeg=File(root,"usr/bin/ffmpeg")
-        require(ffmpeg.isFile){"FFmpeg belum tersedia dalam Linux."}
+        require(ffmpeg.isFile){"FFmpeg is not available in Linux yet."}
         val workspace=CortexAgentRuntime.workspace(context)
         require(!Files.isSymbolicLink(workspace.toPath()))
         val id="media-"+UUID.randomUUID().toString()
@@ -34,7 +34,7 @@ internal object AksaraMediaEngine {
         try{
             context.contentResolver.openInputStream(uri)?.use{source->
                 input.outputStream().use{WorkspaceOperations.copyBounded(source,it)}
-            }?:error("Media tidak boleh dibaca.")
+            }?:error("Media could not be read.")
             val arguments=mutableListOf("/usr/bin/ffmpeg","-nostdin","-hide_banner","-loglevel","error","-protocol_whitelist","file,pipe",
                 "-format_whitelist","mov,matroska,webm,mp3,wav,ogg,flac,aac","-threads","2","-i","input",
                 "-t",seconds.toString(),"-fs",WorkspaceOperations.MAX_BYTES.toString())
@@ -44,7 +44,7 @@ internal object AksaraMediaEngine {
             val builder=CortexAgentRuntime.builder(context,folder,arguments)
             val running=builder.redirectErrorStream(true).redirectOutput(log).start();process=running
             require(running.waitFor(120,TimeUnit.SECONDS)){"FFmpeg timeout."}
-            require(running.exitValue()==0&&output.isFile&&output.length() in 1..WorkspaceOperations.MAX_BYTES){"FFmpeg gagal atau format tidak disokong."}
+            require(running.exitValue()==0&&output.isFile&&output.length() in 1..WorkspaceOperations.MAX_BYTES){"FFmpeg failed or the format is not supported."}
             success=true
             Result(output,folder)
         }finally{
