@@ -89,6 +89,9 @@ internal fun askesisDisplayStatus(row:LocalModelUiRow?,operation:String="",progr
     else->"Not Installed"
 }
 
+/** The Download control already says the model is not installed; every other state is spelled out. */
+internal fun askesisRowStatus(status:String):String=if(status=="Not Installed")"" else status
+
 /** E5 is the packaged retrieval model used by memory. It is independent of Askesis. */
 internal fun e5DisplayStatus(supported:Boolean,installed:Boolean):String =
     if(!supported)"Unavailable" else if(installed)"Installed" else "On Demand"
@@ -236,10 +239,8 @@ internal object LocalModelOperationOwner {
     val owner=LocalModelOperationOwner
     LaunchedEffect(app){owner.refresh(app)}
     val progress by owner.progress.collectAsState()
-    var hybridMemory by remember{mutableStateOf(false)}
     var e5Status by remember{mutableStateOf("Checking")}
     LaunchedEffect(app,owner.workingId){
-        try{hybridMemory=LocalChatRuntime.legacyMemorySelected(app)}catch(e:CancellationException){throw e}catch(_:Exception){hybridMemory=false}
         e5Status=withContext(Dispatchers.IO){e5DisplayStatus(android.os.Build.SUPPORTED_ABIS.any{it=="arm64-v8a"},
             my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app))}
     }
@@ -253,7 +254,7 @@ internal object LocalModelOperationOwner {
     LaunchedEffect(idle){if(!idle)expanded=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AskesisStateRow("askesis",ON_DEVICE_MODEL_NAME,
-            askesisDisplayStatus(model,if(working)owner.operation else "",progress,owner.networkWaiting)){
+            askesisRowStatus(askesisDisplayStatus(model,if(working)owner.operation else "",progress,owner.networkWaiting))){
             if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true){owner.cancel()}
             else if(model?.available==true){
                 val id=model.candidate.id
@@ -282,7 +283,6 @@ internal object LocalModelOperationOwner {
         }
         AskesisStateRow("dreaming-memory","Dreaming Memory",if(state.memoryEnabled)"Active" else "Off")
         AskesisStateRow("memory","E5-Small Retrieval",e5Status)
-        AskesisStateRow("adaptive-routing","Hybrid Memory",if(state.memoryEnabled&&hybridMemory)"Active" else "Off")
         if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
     }
 }
@@ -292,7 +292,7 @@ internal object LocalModelOperationOwner {
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
         AksaraText(label,Modifier.weight(1f),size=13f,weight=550)
-        AksaraText(uiStatusLabel(status),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        if(status.isNotEmpty())AksaraText(uiStatusLabel(status),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status),textAlign=androidx.compose.ui.text.style.TextAlign.End)
         // Leaves the name and the status room on a 360 dp screen.
         if(control!=null)Box(Modifier.widthIn(max=92.dp)){control()}
     }

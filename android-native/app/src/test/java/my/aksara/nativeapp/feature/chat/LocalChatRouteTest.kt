@@ -38,6 +38,10 @@ class LocalChatRouteTest {
         assertEquals("Downloading 42%",askesisDisplayStatus(row(false),"Download",42L to 100L))
         assertEquals("Waiting for network",askesisDisplayStatus(row(false),"Download",42L to 100L,true))
         assertEquals("Validating",askesisDisplayStatus(row(true),"Activating"))
+        // Only the state the Download button already shows is left out of the row.
+        assertEquals("",askesisRowStatus(askesisDisplayStatus(row(false))))
+        for(kept in listOf("Checking","Installed","Active","Unavailable","Downloading 42%","Waiting for network","Validating"))
+            assertEquals(kept,askesisRowStatus(kept))
         assertEquals("Unavailable",e5DisplayStatus(false,true))
         assertEquals("Installed",e5DisplayStatus(true,true))
         assertEquals("On Demand",e5DisplayStatus(true,false))
