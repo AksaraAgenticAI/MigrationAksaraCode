@@ -305,14 +305,14 @@ function geminiErrorDetails(payload,header,now=Date.now()){
  return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,...(safeUpstreamReason?{upstreamReason:safeUpstreamReason}:{}),quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
 }
 function streamInterruptedText(visible){
- return visible?"Aliran provider terputus. Teks separa dikekalkan; permintaan tidak diulang."
-   :"Provider menerima permintaan, tetapi aliran terputus sebelum teks diterima. Permintaan tidak diulang.";
+ return visible?"The provider's answer was interrupted. The partial text is kept and the request is not repeated automatically."
+   :"The provider accepted the request, but the connection ended before any text arrived. It is not repeated automatically; tap Retry.";
 }
 async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadline,firstBudget=18000,fetchFn=fetch}){
  let model=r.taskRoute?.model||modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
  if(r.unifiedIntent&&(r.unifiedIntent.model!==model||!MODELS.has(model)||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED==="false"))throw fail(502,"Unified intent model contract unavailable.");
  const started=Date.now();
- let retried=false,acceptedStream=false;
+ let retried=false,acceptedStream=false,responseEnded=false,shown=false;
  const key=r.files.length?Credentials.env().GEMINI_API_KEY:slot?.apiKey;
  if(!key){const rows=Pool.snapshot(Credentials.env(),model);const quota=!r.files.length&&rows.length>0&&rows.every(x=>x.status==="offline"&&x.http===429);throw fail(quota?429:503,quota?"Semua slot Gemini sedang cooldown kuota.":"Gemini tidak tersedia.");}
  const control=requestControl(Math.max(1,Math.min(firstBudget,deadline-Date.now())),signal);
@@ -384,10 +384,11 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
     const remaining=(r.replyLimit||LEGACY_REPLY_CHARS)-reply.length;
     if(text.length>remaining){
      if(r.format==="json")throw fail(502,"Structured reply exceeds session envelope.");
-     const accepted=replyPrefix(text,remaining);reply+=accepted;if(accepted)onDelta(accepted);localOutputLimit=true;return false;
+     const accepted=replyPrefix(text,remaining);reply+=accepted;if(accepted){shown=true;onDelta(accepted);}localOutputLimit=true;return false;
     }
-    reply+=text;onDelta(text);
+    reply+=text;shown=true;onDelta(text);
    }return !candidate.finishReason;},{signal:control.signal});
+   responseEnded=true;
    if(!candidate.finishReason&&!localOutputLimit)throw fail(502,"Aliran Gemini terputus.");
    if(unified){
     if(signal?.aborted||control.signal.aborted)throw new DOMException("Stopped","AbortError");
@@ -396,7 +397,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
    }
    data={candidates:[candidate],usageMetadata};
   }else{
-   data=await response.json();candidate=data?.candidates?.[0]||{};
+   data=await response.json();responseEnded=true;candidate=data?.candidates?.[0]||{};
    if(r.unifiedIntent){
     if(data?.candidates?.length!==1)throw fail(502,"Invalid unified candidates.");
     const calls=(candidate.content?.parts||[]).filter(p=>p.functionCall).map(p=>p.functionCall);
@@ -432,7 +433,9 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
   return {reply:reply.trim(),provider:"gemini",model,data,candidate,outputBudget:outputDecision,partial:bounded.partial,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine("gemini",[firstFunctionUsage,data?.usageMetadata])}:{}),mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
  }catch(e){
   const error=control.signal.aborted&&!signal?.aborted&&!e.status?fail(504,"Gemini inference timeout"):e;
-  if(acceptedStream&&!signal?.aborted){error.code="STREAM_INTERRUPTED";error.providerAccepted=true;}
+  // The same distinction as the shared provider transport: a finished response without an answer is not an interrupted one.
+  if(acceptedStream&&!shown&&!control.signal.aborted&&(responseEnded||error.conclusive===true))error.unanswered=true;
+  else if(acceptedStream&&!signal?.aborted){error.code="STREAM_INTERRUPTED";error.providerAccepted=true;}
   if(slot&&!signal?.aborted&&(!r.unifiedIntent||[401,403,429,503].includes(error.status))&&(r.purpose==="chat"||[401,403,429].includes(error.status)))Pool.failure(slot.slot,error,{model,latencyMs:Date.now()-started});
   throw error;
  }finally{control.close();}
@@ -996,6 +999,15 @@ async function handler(event){
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
  let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
  const preAdmissionFailures=new Map();
+ // Out of time, or the provider's connection broke. The device records it; it is not shown.
+ const interruption=error=>control.signal.aborted||error?.interruption==="timeout"||error?.status===504?"timeout":"upstream";
+ // The user's Stop says nothing about a provider, and neither does running out of a short remaining window.
+ const observeFailure=(provider,error,started)=>{
+  const elapsed=Date.now()-started;
+  if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000)return;
+  recent.delete(provider);
+  Runtime.observe(provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
+ };
  if(/^izin transkripsi groq\b/i.test(r.q)){
   try{const request=Potential.audioRequest({...r,synthesis:p.nativeSynthesis===true});if(!request)throw fail(400,"Lampirkan satu fail audio yang disokong dan taip izin transkripsi groq.");return response(200,await Potential.transcribe(request,{signal:control.signal}));}catch(e){return response(e.status||502,{error:e.status?e.message:"Transkripsi tidak berjaya. Tiada provider lain dipanggil."});}finally{control.close();}
  }
@@ -1090,6 +1102,17 @@ async function handler(event){
   const configured=Router.configured(ai).map(row=>row.id);
   const candidates=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:configured.includes(id));
   unifiedOrder=Runtime.order(candidates,r.effort,Date.now(),"",r.task);
+  // Every failed attempt counts, also here: an unrecorded one would lead the next request, and a manual Retry,
+  // straight back to the provider that just failed.
+  const unifiedFailed=(provider,error)=>{
+   if(emitted&&!unifiedStreamAccepted)return;
+   const contract=error?.reason==="unified_contract";
+   if(error?.unanswered){
+    unifiedStreamAccepted=false;
+    if(!contract&&!preAdmissionFailures.has(provider))preAdmissionFailures.set(provider,{provider,status:Number(error.status)||502,phase:"unanswered",latencyMs:Date.now()-unifiedStarted});
+   }else if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,error,unifiedStarted);
+   if(!contract&&(unifiedStreamAccepted||error?.unanswered||error?.preAdmissionHttp&&!error.modelScoped))observeFailure(provider,error,unifiedStarted);
+  };
   for(const [index,provider] of unifiedOrder.entries()){
    if(control.signal.aborted||deadline-Date.now()<=15500)break;
    // Leave the existing normal route's recovery window; no changed global timeout.
@@ -1126,7 +1149,7 @@ async function handler(event){
      const result=provider==="gemini"?
       await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration(offered,Intent.safeAssets(p.actionAssets),r.connectors,!!r.observations,r.webSearchEnabled)]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
       await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
-     if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,result,unifiedStarted);
+     if(!result?.reply&&!result?.nativeAction)unifiedFailed(provider,result?.attempts?.findLast(row=>row.provider===provider)??result);
      if(!capabilityControl.signal.aborted&&result?.nativeAction){
       intentCalls=scopeCalls(result.nativeCalls||[{id:"call-0",...result.nativeAction}],offered,r.connectors);
       intentDecision=firstCall(intentCalls);
@@ -1146,7 +1169,7 @@ async function handler(event){
      }
     }
    }catch(error){
-    if(attemptedThisProvider&&!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,error,unifiedStarted);
+    if(attemptedThisProvider)unifiedFailed(provider,error);
    }
    finally{
     capabilityControl.close();
@@ -1172,7 +1195,7 @@ async function handler(event){
  // Do not replay accepted inference, even if no text was shown yet.
  if(!unifiedAnswer&&!intentDecision&&(emitted||unifiedStreamAccepted)){
   control.close();
-  return response(event.signal?.aborted?499:502,{code:"STREAM_INTERRUPTED",error:streamInterruptedText(emitted)});
+  return response(event.signal?.aborted?499:502,{code:"STREAM_INTERRUPTED",interruption:interruption(null),error:streamInterruptedText(emitted)});
  }
  if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
  const intentStarted=Date.now();
@@ -1289,8 +1312,8 @@ async function handler(event){
       if(!answer.partial)Runtime.observe(provider,true,Date.now()-started,200,Date.now(),0,{effort:r.effort,task:r.task,model:answer.model,reasoningTokens:usage?.reasoning,reasoningControlAccepted:answer.reasoningParameterSent===true,firstTokenMs:firstVisibleAt===null?undefined:Math.max(0,firstVisibleAt-started)});
      }break;}
     const failed=answer?.attempts?.filter(a=>a.provider===provider).at(-1);
-    if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"&&!failed.modelScoped){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds,{effort:r.effort,task:r.task});}}
-   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds,{effort:r.effort,task:r.task});}if(emitted||e.code==="STREAM_INTERRUPTED"||control.signal.aborted)throw e;}
+    if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(!failed.modelScoped)observeFailure(provider,failed,started);}
+   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});observeFailure(provider,e,started);if(emitted||e.code==="STREAM_INTERRUPTED"||control.signal.aborted)throw e;}
    answer=null;
   }
   if(!answer?.reply){
@@ -1313,7 +1336,7 @@ async function handler(event){
    const restricted=r.privateContext&&r.providers.length===1;
    const details=attempted.map(a=>a.provider+" HTTP "+a.status).join(", ");
    const failure=providerFailure(configured,attempted,lastStatus,Runtime);
-   return response(failure.status,{code:failure.status===429?"NATIVE_PROVIDER_RATE_LIMIT":"NATIVE_PROVIDER_UNAVAILABLE",error:(restricted?"No additional route is authorized for this protected context. ":"Tiada provider Native berjaya. ")+(details?details+". ":failure.retryAfterSeconds?"Provider sedang cooldown. ":configured.length?"Provider tidak memberikan jawapan. ":mediaAdmission?.length?"Tiada model dan adapter media serasi yang dapat disahkan. ":"Provider tidak dikonfigurasi. ")+"Web Brain tidak digunakan.",attempts:attempted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),recovery:Parity.recovery(failure.status,""),...(failure.retryAfterSeconds?{retryAfterSeconds:failure.retryAfterSeconds}:{})});
+   return response(failure.status,{code:failure.status===429?"NATIVE_PROVIDER_RATE_LIMIT":"NATIVE_PROVIDER_UNAVAILABLE",error:(restricted?"No additional route is authorized for this protected context. ":"No provider could answer. ")+(details?details+". ":failure.retryAfterSeconds?"Every provider is waiting out a limit or a recent failure. ":configured.length?"The providers gave no answer. ":mediaAdmission?.length?"No compatible media model could be verified. ":"No provider is configured. "),attempts:attempted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),recovery:Parity.recovery(failure.status,""),...(failure.retryAfterSeconds?{retryAfterSeconds:failure.retryAfterSeconds}:{})});
   }
   // Buffered text only: recover a misrouted tool request before any answer is committed.
   if(recoveryEligible&&!emitted&&!r.url&&!r.search&&deadline-Date.now()>700&&!control.signal.aborted){
@@ -1397,7 +1420,7 @@ async function handler(event){
   }));
  }catch(e){
   const interrupted=emitted||e.code==="STREAM_INTERRUPTED";
-  return response(event.signal?.aborted?499:interrupted?502:503,{code:interrupted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",error:interrupted?streamInterruptedText(emitted):"Native Gateway belum berjaya menjawab."});
+  return response(event.signal?.aborted?499:interrupted?502:503,{code:interrupted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",...(interrupted?{interruption:interruption(e)}:{}),error:interrupted?streamInterruptedText(emitted):"The gateway could not answer this request."});
  }
  finally{control.close();}
 }

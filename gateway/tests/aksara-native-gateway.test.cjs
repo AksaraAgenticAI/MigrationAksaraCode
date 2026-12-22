@@ -397,15 +397,27 @@ test("an accepted broken stream without a visible token is never submitted again
   Object.assign(process.env,{GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
     OPENROUTER_API_KEY:"fixture-openrouter",AKSARA_FREE_FALLBACKS:"true"});
   let posts=0,accepted=0,visible=0;
+  // The connection breaks after the provider accepted the request: it may still be working on it.
   global.fetch=async(_url,request)=>{
    assert.equal(request.method,"POST");posts++;
-   return new Response('data: {"error":{"code":502},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n',
+   return new Response(new ReadableStream({pull(controller){controller.error(new TypeError("terminated"));}}),
     {headers:{"content-type":"text/event-stream"}});
   };
   await assert.rejects(router.complete({system:"Fixture",history:[],question:"Synthetic scenario",
-   only:["groq","openrouter"],onDelta:()=>visible++,onAccepted:()=>accepted++,
+   only:["groq","openrouter"],onDelta:()=>visible++,onAccepted:()=>accepted++,observeRuntime:false,
    timeoutMs:900,deadline:Date.now()+3200}),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
   assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+  // A failure the provider reports itself ends its response, so the next provider is asked once.
+  posts=0;
+  global.fetch=async()=>{posts++;
+   return new Response(posts===1?'data: {"error":{"code":502},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n':
+    'data: {"model":"fixture/model:free","choices":[{"index":0,"delta":{"content":"Answered"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+    {headers:{"content-type":"text/event-stream"}});
+  };
+  const answer=await router.complete({system:"Fixture",history:[],question:"Synthetic scenario",
+   only:["groq","openrouter"],onDelta:()=>visible++,observeRuntime:false,timeoutMs:900,deadline:Date.now()+3200});
+  assert.equal(answer.reply,"Answered");assert.equal(posts,2);assert.equal(visible,1);
+  assert.deepEqual(answer.attempts.map(a=>[a.status,a.reason,a.unanswered]),[[502,"provider_error",true]]);
  }finally{global.fetch=oldFetch;for(const k of keys)if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
 });
 
@@ -417,9 +429,15 @@ test("Gemini reports accepted interruption even before visible text",async()=>{
   let accepted=0,visible=0,posts=0;
   await assert.rejects(G.gemini(r,"Fixture",r.q,[],{
    deadline:Date.now()+1000,onAccepted:()=>accepted++,onDelta:()=>visible++,
-   fetchFn:async()=>{posts++;return new Response("data: {}\n\n",{headers:{"content-type":"text/event-stream"}});}
+   fetchFn:async()=>{posts++;return new Response(new ReadableStream({pull(controller){controller.error(new TypeError("terminated"));}}),{headers:{"content-type":"text/event-stream"}});}
   }),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
   assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+  // A response that simply ended without an answer is over.
+  await assert.rejects(G.gemini(r,"Fixture",r.q,[],{
+   deadline:Date.now()+1000,onDelta:()=>visible++,
+   fetchFn:async()=>new Response("data: {}\n\n",{headers:{"content-type":"text/event-stream"}})
+  }),e=>e.unanswered===true&&e.code===undefined);
+  assert.equal(visible,0);
  }finally{if(oldKey===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=oldKey;}
 });
 
@@ -1968,7 +1986,8 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
      assert.equal(body.stream,true);assert.equal(body.tool_choice,"auto");
      if(scenario==="early")return Response.json({error:{message:"streaming tools unsupported"}},{status:400});
      if(essayCase)assert.ok(!body.tools[0].function.parameters.properties.action.enum.includes("studio.generate"));
-     if(scenario==="essay-interrupt")return unifiedSSE([frame({content:"Visible essay"})]);
+     // Cut off without a finish reason or the terminal marker.
+     if(scenario==="essay-interrupt")return new Response("data: "+JSON.stringify(frame({content:"Visible essay"}))+"\n\n",{headers:{"Content-Type":"text/event-stream"}});
      if(scenario==="action"||scenario==="misroute")return unifiedSSE([frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
      if(scenario==="late")return unifiedSSE([frame({content:"Visible"}),frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
      return unifiedSSE([frame({content:"First"}),frame({content:" second"}),frame({},"stop")]);

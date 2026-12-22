@@ -210,7 +210,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptBudget=!onDelta?bufferedTimeoutMs:timeoutMs;
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining)),signal);
-  let emitted=false,acceptedStream=false;
+  let emitted=false,acceptedStream=false,responseEnded=false;
   try{
    const headers={"Content-Type":"application/json"};
    // Anonymous free gateways must never inherit an optional/global credential.
@@ -369,7 +369,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
     let full="",finish="",model=body.model,usage=null,sent=0;
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
-    await readSSE(res.body,chunk=>{
+    const marked=await readSSE(res.body,chunk=>{
      if(typeof chunk.model==="string"&&chunk.model.trim()){
       if(unified&&(!acceptsUnifiedModel(chunk.model)||modelReported&&chunk.model!==model))throw Object.assign(new Error("Unified stream model mismatch"),{status:502,reason:"unified_contract"});
       model=chunk.model;modelReported=true;
@@ -398,20 +398,24 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      // Accept optional trailing usage within a single short terminal window.
      return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter"].includes(provider.id));
     },{signal:control.signal,afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
+    responseEnded=true;
+    // Several compatible servers close with the terminal marker alone, without a finish reason.
+    if(!finish&&marked&&full.trim())finish="stop";
     if(unified){
+     if(!modelReported&&!finish&&!full)throw Object.assign(new Error("Empty response"),{status:502,reason:"empty_output"});
      if(!modelReported&&!boundUnifiedModel)throw Object.assign(new Error("Unified stream model unverified"),{status:502,reason:"unified_contract"});
      if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
      const calls=unified.finish("openai",localOutputLimit?"length":finish);
      if(calls)return {...Intent.proposal(calls,provider.id,model),provider:provider.id,model,reply:full};
     }
-    if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
+    if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw Object.assign(new Error("Empty response"),{status:502,reason:"empty_output"});}
     validateChatReply(full,model);
     verifiedStreaming=!!finish&&modelReported&&!localOutputLimit;
     if(full.length>sent){emitted=true;onDelta(full.slice(sent));}
     data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
     if(!acceptedStream)control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
-    data=await readBoundedJson(res);
+    data=await readBoundedJson(res);responseEnded=true;
     modelReported=typeof data?.model==="string"&&!!data.model.trim();
    }
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
@@ -459,8 +463,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     firstFunctionUsage=data.usage||null;
     body.messages=[...body.messages,{role:"assistant",content:message.content||null,tool_calls:calls,...(message.reasoning_details?{reasoning_details:message.reasoning_details}:{})},{role:"tool",tool_call_id:call.id,content:JSON.stringify(result)}];
     if(["sealion","crowllm","nararouter"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
+    responseEnded=false;
     const second=await send();if(!second.ok){try{await second.body?.cancel();}catch(_){}throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});}
-    data=await readBoundedJson(second);modelReported=modelReported&&typeof data?.model==="string"&&!!data.model.trim();finalQuotaHeaders=second.headers;functionExecuted=true;
+    data=await readBoundedJson(second);responseEnded=true;modelReported=modelReported&&typeof data?.model==="string"&&!!data.model.trim();finalQuotaHeaders=second.headers;functionExecuted=true;
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
@@ -501,7 +506,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;
-   if(emitted||acceptedStream){
+   // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
+   // broke or ran out of time is different, because the request may still be running there; it is not repeated.
+   const unanswered=acceptedStream&&!emitted&&!control.signal.aborted&&(responseEnded||err.conclusive===true);
+   if(emitted||acceptedStream&&!unanswered){
     err.code="STREAM_INTERRUPTED";err.provider=provider.id;
     err.interruption=err.name==="AbortError"?"timeout":"upstream";
     err.providerAccepted=acceptedStream;
@@ -511,18 +519,20 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // Optional contract failures must not penalize an otherwise working chat
    // model. Genuine auth/quota/service failures keep the existing backoff.
    if(unifiedIntent&&![401,402,403,408,429,503].includes(status)&&!(err.preAdmissionHttp&&status>=500))
-    return {error:"unified_intent_unavailable",attempts:[{provider:provider.id,status:status||502,reason:"unified_contract"}]};
+    return {error:"unified_intent_unavailable",attempts:[{provider:provider.id,status:status||502,reason:unanswered&&err.reason||"unified_contract",...(unanswered?{unanswered:true}:{})}]};
    const quotaExhausted=status===402&&err.errorType==="free_quota_exhausted";
    const modelScoped=!!naraModel&&[400,404,422].includes(status)&&err.fieldIssue==="model";
+   // A reply that is not the requested JSON says nothing about ordinary answers of the same provider.
+   const formatOnly=format==="json"&&["invalid_json","output_limit","response_too_large"].includes(err.reason);
    if(!modelScoped)failedProviders.add(provider.id);
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=standardWait;
    if(!synthetic){
-    if(observeRuntime&&!modelScoped)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(observeRuntime&&!modelScoped&&!formatOnly)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }
-   attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
+   attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(unanswered?{unanswered:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
   }finally{control.close();}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};

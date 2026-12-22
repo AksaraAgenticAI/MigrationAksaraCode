@@ -258,6 +258,8 @@ function createUnifiedStream(question){
   /** null for a text answer; otherwise every call in provider order, at least one valid. */
   finish(wire,reason){
    if(finished)invalid();finished=true;
+   // Nothing at all, or private reasoning only: the provider gave no answer, which is not a protocol mismatch.
+   if(!mode)throw Object.assign(new Error("Empty response"),{status:502,reason:"empty_output"});
    if(mode==="tool"){
     let rows;
     if(wire==="gemini"){
@@ -277,7 +279,7 @@ function createUnifiedStream(question){
     }
     return parseUnifiedCalls(rows,question)||invalid();
    }
-   if(mode!=="text"||!(wire==="gemini"?["STOP","MAX_TOKENS"]:["stop","length"]).includes(reason))invalid();
+   if(!(wire==="gemini"?["STOP","MAX_TOKENS"]:["stop","length"]).includes(reason))invalid();
    return null;
   }
  };
