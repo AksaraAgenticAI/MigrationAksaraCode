@@ -246,12 +246,26 @@ The native loader, bootstrap and workstation recipe are pinned and verified by d
 
 ## 11. Instrumented tests
 
-| `PortalLayoutTest` case | Classification | Evidence |
-| --- | --- | --- |
-| `attachmentChoicesFitWithoutScrollingOnStandardScreen` | **Obsolete expectation** (source-confirmed) | Expects `Foto` and `Dokumen`; the default language is English, where `AttachmentsPopover` shows `Photos` and `Documents` |
-| The other failing cases | **Needs investigation** | The labels they look for exist in source, so the cause is in the fixture or the environment. An emulator run is needed to separate the two |
+Run on 22 December 2026 on an Android 13 x86_64 emulator without hardware acceleration. The app was the default-variant debug build of this branch, repackaged without its large model files and other ABIs so that it would install. It is not the published Cortex APK, and nothing here is physical-device evidence.
 
-The instrumented tests changed in this PR (`AdaptivePoolUiTest`, `WorkspaceTouchRegressionTest`, `AdaptiveJourneyTest`) compile. Whether they were executed is stated in the pull request.
+| Test | Result |
+| --- | --- |
+| `AdaptivePoolUiTest` | 6 of 6 pass |
+| `WorkspaceTouchRegressionTest`, the Askesis case only | Pass; screenshots show three rows in Light and Dark |
+| `PortalLayoutTest` | 1 of 7 passes |
+| `AdaptiveJourneyTest` and the other instrumented classes | Not run |
+
+A start with cleared data was also checked by hand: Main Chat opens with no provider question, and no approval is stored. Android's own permission prompts still appear.
+
+The six `PortalLayoutTest` failures are **obsolete expectations**. This PR changes neither the test nor the Hub, attachment or overlay sources, but the test was not run on the baseline.
+
+| Case | Cause |
+| --- | --- |
+| `literatureOpensDirectoryAndOriginalLibrary`, `literaryLibraryCanBeClosed`, `gutenbergHasDiscoverAndDownloadedWithoutNetwork`, `fourHubDestinationsRemainReachableOnShortScreen` | They call `performScrollTo()`, but the Hub has no scroll container. They stop there, so the later steps, including reaching all four rows on a short screen, remain unverified |
+| `attachmentChoicesFitWithoutScrollingOnStandardScreen` | Expects `Foto` and `Dokumen`; the default language is English, where the menu shows `Photos` and `Documents` |
+| `chatMessagesUseTextIdentityWithoutSigilAvatar` | Expects an `Aksara` label in an empty chat, which the screen does not show |
+
+Recommended with CI-03: correct these expectations, then add the class to the fixed emulator set.
 
 ## 12. Limits of this audit
 
