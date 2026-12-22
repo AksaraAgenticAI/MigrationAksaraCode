@@ -11,11 +11,11 @@ def check(name, ok):
     print(f"PASS {name}")
 
 style = read("app/src/main/res/values/styles.xml")
-splash = read("app/src/main/java/my/aksara/nativeapp/feature/splash/AksaraSplash.kt")
+activity = read("app/src/main/java/my/aksara/nativeapp/MainActivity.kt")
 chat = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt")
 today = read("app/src/main/java/my/aksara/nativeapp/feature/today/TodayScreen.kt")
 gradle = read("app/build.gradle.kts")
-check("no extra startup delay", "animateTo(1f, tween(2300" not in splash)
+check("no extra startup delay", "setKeepOnScreenCondition" not in activity and not (root / "app/src/main/java/my/aksara/nativeapp/feature/splash").exists())
 check("branded OS splash icon", "@drawable/aksara_launch_logo_inset" in style and "@drawable/aksara_launch_empty" not in style)
 check("IME on content not wallpaper", "Modifier.fillMaxSize().imePadding().safeDrawingPadding()" in chat)
 check("stable chat content type", "contentType={it.role}" in chat)
