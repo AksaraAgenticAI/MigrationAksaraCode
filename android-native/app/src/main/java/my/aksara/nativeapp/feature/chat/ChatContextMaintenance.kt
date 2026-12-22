@@ -23,7 +23,7 @@ internal class ChatContextMaintenance(
         set(value) = writeContext(value)
 
     suspend fun summarizeNative(api: ChatApi, completed: List<Message>, window: IntRange, isCurrentRequest: () -> Boolean) {
-        if(!savedContext.memoryEnabled||!AdaptivePoolConsent.allowed(app)||!isCurrentRequest())return
+        if(!savedContext.memoryEnabled||!AdaptiveContextSharing.allowed(app)||!isCurrentRequest())return
         val original=savedContext
         val segment=completed.slice(window)
         if(segment.size>=4) {
@@ -330,7 +330,7 @@ internal class ChatContextMaintenance(
         val audit=prepared.first
         var updated=prepared.second
         var proposed=false
-        if(!hasPersonalSession&&AdaptivePoolConsent.allowed(app)&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
+        if(!hasPersonalSession&&AdaptiveContextSharing.allowed(app)&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
             updated=AksaraContinuousLearning.attempted(updated)
             if(mutable.value.busy)mutable.update{it.copy(responsePhase="reflecting")}
             try {

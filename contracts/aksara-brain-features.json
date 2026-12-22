@@ -3,7 +3,7 @@
  "features":[
   {"name":"Adaptive AI","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderConnectionStatus.kt"],"core":true},
   {"name":"Aksara Free Fallback","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt"],"core":true},
-  {"name":"Review Provider Access","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptivePoolConsent.kt"]},
+  {"name":"Context Sharing","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveContextSharing.kt"]},
   {"name":"IP Based","section":"provider-access","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/network/PublicProviderCatalog.kt"]},
   {"name":"BYOK","section":"byok-adaptive","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/network/PersonalProviderVault.kt"],"core":true},
   {"name":"ChatGPT Codex","section":"byok-adaptive","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatGptPlanContent.kt"],"core":true},

@@ -54,7 +54,6 @@ import my.aksara.nativeapp.core.design.*
                     credentialRevisions=null;credentialChange++;onRefresh()
                 }}
             }
-            if(expandedId in AdaptivePoolConsent.added)AdaptivePoolReview(!state.busy)
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     val summary=healthSummary(detail,normalized)
@@ -146,7 +145,6 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
     "auth error"->"Auth Error"
     "cooldown"->"Cooldown"
     "timeout"->"Timeout"
-    "approval required"->"Approval Required"
     "degraded"->"Degraded"
     else->"Unverified"
 }
@@ -166,7 +164,6 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
     "empty_answer"->uiLabel("Returned no answer text","Tidak memulangkan teks jawapan")
     "provider_error"->uiLabel("Reported an internal error","Melaporkan ralat dalaman")
     "timeout"->uiLabel("Did not answer in time","Tidak menjawab dalam masa")
-    PublicProviderStatus.APPROVAL_REQUIRED->""
     "probe_rate_limit","rate_limit"->uiLabel("Provider rate limit","Had permintaan provider")
     "recent_inference_failure"->uiLabel("Last actual inference failed","Inferens sebenar terakhir gagal")
     "probe_auth_rejected"->uiLabel("API key rejected (401)","API key ditolak (401)")
@@ -178,7 +175,6 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
     val evidence=listOfNotNull(detail?.http?.let{"HTTP $it"},detail?.latencyMs?.takeIf{detail?.http!=null}?.let{"$it ms"}).joinToString(" · ")
     if(evidence.isNotBlank())return evidence
     return when(status.lowercase()){
-        PublicProviderStatus.APPROVAL_REQUIRED->uiLabel("Not contacted until you approve","Tidak dihubungi sehingga anda luluskan")
         "ready"->uiLabel("Configured · inference not tested","Dikonfigurasi · belum diuji")
         "timeout"->uiLabel("Probe timed out","Probe tamat masa")
         "cooldown"->uiLabel("Cooldown · check deferred","Cooldown · semakan ditangguh")

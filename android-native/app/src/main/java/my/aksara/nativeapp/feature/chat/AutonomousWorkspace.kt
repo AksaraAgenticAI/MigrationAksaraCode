@@ -179,7 +179,7 @@ internal object AutonomousWorkspace {
     fun restartSafe(plan:Plan,state:String):Boolean=state in setOf("planned","running")&&plan.steps.none{it.operation==Operation.IMAGE}
     fun canRecover(context:Context,id:String):Boolean=runCatching{
         val saved=read(File(dir(context,id),"project.json"))
-        if(!automaticRoute(saved.optString("routeBinding"))||!AdaptivePoolConsent.allowed(context))return@runCatching false
+        if(!automaticRoute(saved.optString("routeBinding"))||!AdaptiveContextSharing.allowed(context))return@runCatching false
         if(saved.optJSONObject("plan")==null)return@runCatching saved.optString("state")=="planning"
         val plan=decode(saved.getJSONObject("plan").toString())
         restartSafe(plan,saved.optString("state"))

@@ -270,7 +270,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun canSharePublicResearchTopic(topic:String):Boolean =
         personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
     internal fun usesPersonalInference()=personalSession!=null
-    internal fun usesPublicInference()=personalSession==null&&!taskScoped&&publicEngine?.approvedIds()?.isNotEmpty()==true
+    internal fun usesPublicInference()=personalSession==null&&!taskScoped&&publicEngine!=null
     // Persist only the route fingerprint; no credentials or account identity in a checkpoint.
     internal fun autonomousRouteBinding():String {
         val personal=personalSession

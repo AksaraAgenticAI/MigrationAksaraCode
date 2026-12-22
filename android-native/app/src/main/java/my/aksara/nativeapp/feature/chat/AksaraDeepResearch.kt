@@ -171,7 +171,7 @@ internal fun AksaraDeepResearch() {
     val scope=rememberCoroutineScope()
     // Evidence comes from the gateway, which searches and reports its sources. Writing it up is ordinary inference.
     val api=remember{ChatApi(BuildConfig.API_ORIGIN)}
-    val synthesisApi=remember(context){ChatApi(BuildConfig.API_ORIGIN).withPublicInference(AdaptivePoolConsent.engine(context))}
+    val synthesisApi=remember(context){ChatApi(BuildConfig.API_ORIGIN).withPublicInference(AdaptiveContextSharing.engine(context))}
     val checkpoint=remember(context){ResearchCheckpoint(context)}
     var topic by remember{mutableStateOf("")}
     var activeTopic by remember{mutableStateOf("")}

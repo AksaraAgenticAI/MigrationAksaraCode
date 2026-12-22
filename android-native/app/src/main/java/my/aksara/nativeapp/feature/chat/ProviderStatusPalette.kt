@@ -16,7 +16,7 @@ internal object ProviderStatusPalette {
         "private", "terhad", "privasi" -> privateStatus
         "online", "connected" -> online
         "ready" -> ready
-        "rate limited", "cooldown", "timeout", "approval required" -> waiting
+        "rate limited", "cooldown", "timeout" -> waiting
         "offline", "error", "misconfigured", "auth error", "backend unreachable" -> offline
         "degraded", "unavailable", "off", "checking", "verified", "installed" -> AksaraSemanticColour.status(status)
         else -> unknown

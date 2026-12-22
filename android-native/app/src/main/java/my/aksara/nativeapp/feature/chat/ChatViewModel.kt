@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -26,7 +27,7 @@ import java.util.UUID
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val ambient=AmbientController(app)
-    private val publicInference = AdaptivePoolConsent.engine(app)
+    private val publicInference = AdaptiveContextSharing.engine(app)
     private val api = ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(publicInference)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
@@ -91,7 +92,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val providerRefresh = ChatProviderRefreshCoordinator(viewModelScope, mutable,
         fetchHealth = { probe -> api.post(BackendRoutes.CHAT, JSONObject().put("providerStatus", true).put("probe",probe)) },
         fetchTargetHealth = { id -> api.post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true).put("probe",true).put("probeProvider",id)) },
-        direct = PublicProviderStatus(publicInference){AdaptivePoolConsent.direct(app,it)})
+        direct = PublicProviderStatus(publicInference))
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
@@ -226,9 +227,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshProviders()
         viewModelScope.launch {
-            // First run, every change of approval and every new network: read due catalogues and prove providers
-            // that have no answer yet. Each result is shown as it arrives.
-            merge(AdaptivePoolConsent.changes.map{},DeviceNetwork.changes(app).onEach{publicInference.networkChanged()}).collectLatest{
+            // First run and every new network: read due catalogues and prove providers that have no answer yet.
+            // Each result is shown as it arrives.
+            merge(flowOf(Unit),DeviceNetwork.changes(app).onEach{publicInference.networkChanged()}).collectLatest{
                 providerRefresh.publishDirect()
                 publicInference.prepare{providerRefresh.publishDirect()}
                 providerRefresh.publishDirect()
@@ -608,7 +609,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // attachment, recovery and scoped repository exchanges on their existing consent paths.
                 val semanticChat=!offline&&!planSelected&&!localOnly&&!nativeDeterministic&&!publicOnly&&
                     effective==null&&documentText.isBlank()&&!routeQuestion.trimStart().startsWith("/")&&
-                    AdaptivePoolConsent.allowed(getApplication<Application>())&&!NativeSemanticRetrieval.isPrivate(routeQuestion)
+                    AdaptiveContextSharing.allowed(getApplication<Application>())&&!NativeSemanticRetrieval.isPrivate(routeQuestion)
                 // Connectors are chosen only by the provider's typed `connector.use` proposal; no wording is matched.
                 val semanticConnector=semanticChat&&
                     McpChatTools.requestAdmission(routeQuestion)==McpChatTools.RequestAdmission.PROCEED
@@ -621,7 +622,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     !(semanticMemory&&AksaraMemoryProfile.isExplicitSave(memoryQuestion))&&
                         !publicOnly&&effective==null&&documentText.isBlank()&&attachmentNames.isEmpty()&&
                         (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0,
-                    providerProposal=if(!localOnly&&explicitMemorySave&&AdaptivePoolConsent.allowed(getApplication<Application>()))
+                    providerProposal=if(!localOnly&&explicitMemorySave&&AdaptiveContextSharing.allowed(getApplication<Application>()))
                         { prompt -> interpretMemoryCommand(memoryQuestion,prompt,planSelected) } else null)
                 pendingOwnerSynthesis=capture.synthesis
                 if(pendingOwnerSynthesis!=null&&activeRequestId==requestId)mutable.update{it.copy(dreamingExecutionStatus="queued")}
@@ -647,7 +648,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // renderer remains only where notes may not leave the device (local-only route, or Adaptive context off
                 // with no personal route), so recall never silently disappears behind a privacy setting, and where no
                 // validated network exists, so saved facts stay answerable offline instead of failing at the provider.
-                val notesStayLocal=localOnly||offline||!AdaptivePoolConsent.allowed(getApplication<Application>())&&
+                val notesStayLocal=localOnly||offline||!AdaptiveContextSharing.allowed(getApplication<Application>())&&
                     withContext(Dispatchers.IO){runCatching{PersonalProviderVault(getApplication<Application>()).route(routeQuestion)==null}.getOrDefault(true)}
                 val profileRecall=if(notesStayLocal&&!publicOnly&&effective==null&&documentText.isBlank())
                     AksaraMemoryProfile.recall(if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion,savedContext.memoryNotes,savedContext.memoryEnabled&&contextReadable) else null
@@ -954,7 +955,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(_:LinkageError){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                     }
                     val planInline=if(pendingOwnerSynthesis!=null&&!localOnly&&useMemory&&
-                        AdaptivePoolConsent.allowed(getApplication<Application>())&&!planWeb&&planNative==null&&
+                        AdaptiveContextSharing.allowed(getApplication<Application>())&&!planWeb&&planNative==null&&
                         planAttachment==null&&explicitPlanArchive.isBlank()&&
                         InlineMemoryFrame.eligible(JSONObject().put("question",question)))InlineMemoryFrame()else null
                     val input=ChatGptPlanRouting.input(question,
@@ -968,7 +969,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
                     val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&
-                        (previous.isEmpty()&&notes.isBlank()||AdaptivePoolConsent.allowed(getApplication<Application>()))
+                        (previous.isEmpty()&&notes.isBlank()||AdaptiveContextSharing.allowed(getApplication<Application>()))
                     if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
                     else {
                         renderer=pending.startRenderer(this)
@@ -1402,7 +1403,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val semanticTopics=if(!savedContext.learning.semanticEnabled)emptyList()
                 else if(semanticContextEngine!=null)localSemanticSkillTopics
-                else if(personalSession==null&&!isolatedContext&&question.length in 4..1000&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&AdaptivePoolConsent.allowed(getApplication<Application>())&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank()){
+                else if(personalSession==null&&!isolatedContext&&question.length in 4..1000&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&AdaptiveContextSharing.allowed(getApplication<Application>())&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank()){
                     try{
                         // Optional cloud skill-topic ranking shares the same existing
                         // retrieval budget. Never stack another full wait on E5.
@@ -1508,7 +1509,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             outcome(runAutonomous(command,command,mediaApi,attachment=input))
                         }
                         "memory.manage"->{
-                            if(personalRoute==null&&!AdaptivePoolConsent.allowed(app))return local("Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
+                            if(personalRoute==null&&!AdaptiveContextSharing.allowed(app))return local("Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
                             if(!contextReadable||!savedContext.memoryEnabled)return local("Memori dimatikan. Tiada perubahan disimpan.")
                             val old=savedContext
                             val learned=AksaraMemoryProfile.applyTypedProposal(old.memoryNotes,memoryQuestion,d.args)
@@ -1535,7 +1536,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 toolsUsed=listOf("memory."+d.args.optString("op")))
                         }
                         "connector.use"->{
-                            if(personalRoute==null&&!AdaptivePoolConsent.allowed(app))return local("Perkongsian konteks dimatikan. Tiada tindakan connector dihantar.")
+                            if(personalRoute==null&&!AdaptiveContextSharing.allowed(app))return local("Perkongsian konteks dimatikan. Tiada tindakan connector dihantar.")
                             // The proposal selects a connector; it never authorizes. The owner's original words stay the
                             // request for privacy admission, and every connector action keeps its approval card.
                             val connector=d.args.optString("connector")
@@ -1600,7 +1601,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(pendingOwnerSynthesis!=null&&!localOnly&&
                     !isolatedContext&&!publicOnly&&effective==null&&episode==null&&functionExpression==null&&
-                    AdaptivePoolConsent.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))
+                    AdaptiveContextSharing.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))
                     InlineMemoryFrame()else null
                 transportInline?.let{payload.put("inlineMemoryNonce",it.nonce)}
                 if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT (Codex)"))})}
@@ -1617,14 +1618,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     isCurrentRequest = { activeRequestId == requestId },
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
                     inlineMemory=transportInline,
-                    adaptiveSharingAllowed={AdaptivePoolConsent.allowed(getApplication<Application>())},
+                    adaptiveSharingAllowed={AdaptiveContextSharing.allowed(getApplication<Application>())},
                     actionHandler={directive->typedAction(directive)},
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){
                         { observation ->
                             val handoff=if(!observation.partial&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.chosen==planModel&&observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it in setOf("consented_image_fallback","consented_inline_media")}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
-                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,planModel,listed=planCatalogueModel!=null,selectedRouteAuthorized=effective?.sharingAuthorized==true&&AdaptivePoolConsent.allowed(getApplication<Application>()))else null
+                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,planModel,listed=planCatalogueModel!=null,selectedRouteAuthorized=effective?.sharingAuthorized==true&&AdaptiveContextSharing.allowed(getApplication<Application>()))else null
                             if(handoff==null)observation else try{
                                 mutable.update{it.copy(responsePhase="connecting")}
                                 val (model,turn)=ChatGptTrialOwner.respondTurn(handoff)
@@ -1709,7 +1710,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun interpretOwnerMemory(question:String,prompt:String,planSelected:Boolean,
         answer:Message?=null,management:Boolean=false):String? {
         val app=getApplication<Application>()
-        fun authorized()=contextReadable&&savedContext.memoryEnabled&&AdaptivePoolConsent.allowed(app)&&
+        fun authorized()=contextReadable&&savedContext.memoryEnabled&&AdaptiveContextSharing.allowed(app)&&
             !LocalChatRoute.requested(question)&&!NativeSemanticRetrieval.blocksMemory(question)
         if(!authorized()||prompt.length>32_000)return null
         fun valid(text:String?):String?=text?.takeIf{
@@ -1832,7 +1833,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try{
                 val priorNotes=savedContext.memoryNotes
                 val accepted=contextMaintenance.commitInlineOwnerFact(synthesisInput,user.at,user.id,pendingInlineProposal){
-                    activeRequestId==requestId&&contextReadable&&AdaptivePoolConsent.allowed(getApplication<Application>())
+                    activeRequestId==requestId&&contextReadable&&AdaptiveContextSharing.allowed(getApplication<Application>())
                 }
                 if(accepted&&priorNotes!=savedContext.memoryNotes)derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
             }catch(_:CancellationException){/* canonical archive cleanup still runs */}
@@ -1943,7 +1944,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // Optional source-grounded generative enrichment remains additive.
                     if(snapshot.learning.pendingMemorySources.isNotEmpty())onWork()
                     val prepared=contextMaintenance.prepareDeferredMemory(archive,
-                        providerProposal=if(AdaptivePoolConsent.allowed(getApplication<Application>())){
+                        providerProposal=if(AdaptiveContextSharing.allowed(getApplication<Application>())){
                             { question,prompt,answer -> interpretMemoryCapture(question,prompt,answer) }
                         }else null){
                         !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch

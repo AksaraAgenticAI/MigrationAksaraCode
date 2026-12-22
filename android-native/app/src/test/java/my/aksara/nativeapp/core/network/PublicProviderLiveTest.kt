@@ -55,7 +55,7 @@ class PublicProviderLiveTest {
             val wire=PublicInferenceWire(OkHttpClient())
             val health=PublicProviderHealth({System.currentTimeMillis()},{saved=it},saved)
             val engine=PublicInferenceEngine({p,notice,frame,actions,knowledge->NativePromptAssembler.system(brain,p,notice,frame,actions,knowledge=knowledge)},
-                health,PublicModelDirectory({wire.models(it)},CoroutineScope(Dispatchers.IO)),wire,{true})
+                health,PublicModelDirectory({wire.models(it)},CoroutineScope(Dispatchers.IO)),wire)
             val row=JSONObject();val ready=JSONObject()
             val started=System.nanoTime();fun ms()=(System.nanoTime()-started)/1_000_000
             val preparing=async(Dispatchers.IO){withTimeoutOrNull(40_000){engine.prepare{id->if(health.verified(id))synchronized(ready){ready.put(id,ms())}}}}
@@ -81,7 +81,7 @@ class PublicProviderLiveTest {
         val directory=PublicModelDirectory({models},CoroutineScope(Dispatchers.Unconfined)).also{it.refresh(provider)?.join()}
         val known=directory.models(provider)
         val engine=PublicInferenceEngine({p,notice,frame,actions,knowledge->NativePromptAssembler.system(brain,p,notice,frame,actions,knowledge=knowledge)},
-            health,directory,wire,{it==provider.id})
+            health,directory,wire,listOf(provider))
         val results=JSONObject()
         for(case in chosen){
             if(case.history.isNotEmpty()&&!provider.conversationContext){results.put(case.name,"not sent: standalone questions only");continue}

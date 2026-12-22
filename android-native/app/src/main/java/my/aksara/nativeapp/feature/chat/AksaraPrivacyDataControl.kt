@@ -17,7 +17,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     val scope=rememberCoroutineScope()
     var policy by remember{mutableStateOf(ConnectorSharingPolicy.read(context))}
     var fallback by remember{mutableStateOf(SpeechFallbackConsent.allowed(context))}
-    var adaptiveApproved by remember{mutableStateOf(AdaptivePoolConsent.allowed(context))}
+    var contextShared by remember{mutableStateOf(AdaptiveContextSharing.allowed(context))}
     var confirmErase by remember{mutableStateOf(false)}
     var erasing by remember{mutableStateOf(false)}
     var eraseResult by remember{mutableStateOf<Boolean?>(null)}
@@ -37,16 +37,12 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
         PrivacySection(uiLabel("AI Provider Privacy","Privasi Penyedia AI")){
             if(details)PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
             val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
-            // Owner-default ON, with explicit OFF always respected.
-            val poolChanges by AdaptivePoolConsent.changes.collectAsState()
-            val fullPool=remember(poolChanges){AdaptivePoolConsent.decision(context)==AdaptivePoolConsent.Decision.ALL}
-            PrivacyNote(uiLabel(AdaptivePoolConsent.noticeEn(fullPool),AdaptivePoolConsent.noticeMs(fullPool)))
-            AksaraCompactSelector(uiLabel("Context Sharing","Perkongsian Konteks"),listOf(on,off),if(adaptiveApproved)on else off,enabled=enabled){choice->
-                policyError=!AdaptivePoolConsent.set(context,choice==on)
-                adaptiveApproved=AdaptivePoolConsent.allowed(context)
+            AksaraCompactSelector(uiLabel("Context Sharing","Perkongsian Konteks"),listOf(on,off),if(contextShared)on else off,enabled=enabled){choice->
+                policyError=!AdaptiveContextSharing.set(context,choice==on)
+                contextShared=AdaptiveContextSharing.allowed(context)
             }
-            if(!adaptiveApproved)PrivacyNote(uiLabel(AdaptivePoolConsent.OFF_EN,AdaptivePoolConsent.OFF_MS))
-            AdaptivePoolReview(enabled)
+            PrivacyNote(if(contextShared)uiLabel("Adaptive may use selected history and memory to answer.","Adaptive boleh menggunakan sejarah dan memori terpilih untuk menjawab.")
+                else uiLabel("Adaptive receives the current question only.","Adaptive menerima soalan semasa sahaja."))
         }
         PrivacySection(""){
             val activity=context as? my.aksara.nativeapp.MainActivity

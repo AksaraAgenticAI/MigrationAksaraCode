@@ -24,36 +24,28 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** The one approval for Adaptive's recipients and the thirteen provider rows, on a real device. Fixtures only: no provider is contacted. */
-class AdaptivePoolUiTest {
+/** The thirteen provider rows and the Adaptive pages, on a real device. Fixtures only: no provider is contacted. */
+class AdaptiveProvidersUiTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
     private val context: Context get() = compose.activity.applicationContext
     private val store get() = context.getSharedPreferences("aksara_adaptive_pool_approval", Context.MODE_PRIVATE)
     private lateinit var kept: Map<String, *>
     private lateinit var theme: String
-    private val new = AdaptivePoolConsent.added
 
     @Before fun remember() { kept = store.all; theme = AksaraThemeState.theme; store.edit().clear().commit() }
     @After fun restore() {
         store.edit().clear().apply { kept.forEach { (k, v) -> when (v) { is Boolean -> putBoolean(k, v); is Set<*> -> putStringSet(k, v.map { it.toString() }.toSet()) } } }.commit()
         compose.runOnUiThread { AksaraThemeState.set(theme) }
     }
-    private fun approved() = PublicProviderCatalog.ids.filter { AdaptivePoolConsent.direct(context, it) }.toSet()
 
-    @Test fun earlierApprovalsStandAndAreNeverExtendedSilently() {
-        assertEquals(5, new.size)
-        assertEquals(AdaptivePoolConsent.Decision.UNDECIDED, AdaptivePoolConsent.decision(context))
-        assertEquals("Only the provider the original approval named", PublicProviderCatalog.previouslyApproved, approved())
-        store.edit().putBoolean("ordinary_chat_pool_v1", true).commit()
-        assertEquals("Approving the original pool is not an approval of new recipients", PublicProviderCatalog.previouslyApproved, approved())
-        store.edit().putBoolean("direct_public_pool_v1", true).commit()
-        assertEquals("The former switch was an approval of all five", AdaptivePoolConsent.Decision.ALL, AdaptivePoolConsent.decision(context))
-        assertEquals(PublicProviderCatalog.ids, approved())
-        store.edit().putBoolean("direct_public_pool_v1", false).commit()
-        assertEquals("Switched off is an answer: not asked again", AdaptivePoolConsent.Decision.ORIGINAL, AdaptivePoolConsent.decision(context))
-        store.edit().remove("direct_public_pool_v1").putStringSet("adaptive_recipients_v2", new.drop(1).toSet()).commit()
-        assertEquals("A recipient that was never shown needs its own answer", AdaptivePoolConsent.Decision.UNDECIDED, AdaptivePoolConsent.decision(context))
-        assertFalse(new.first() in approved())
+    /** What the retired 8/13 choice left behind no longer matters; the separate privacy switch still does. */
+    @Test fun aRecordedProviderChoiceIsIgnoredButContextSharingOffIsKept() {
+        assertTrue(AdaptiveContextSharing.allowed(context))
+        store.edit().putBoolean("ordinary_chat_pool_v1", false).putBoolean("direct_public_pool_v1", false)
+            .putStringSet("adaptive_recipients_declined_v2", PublicProviderCatalog.ids).commit()
+        assertFalse(AdaptiveContextSharing.allowed(context))
+        scene("dark") { Column(Modifier.verticalScroll(rememberScrollState())) { for (id in PublicProviderCatalog.ids) ProviderHealthContent(ChatState(loaded = true), {}, expandedId = id, onExpandedChange = {}) } }
+        for (text in listOf("Review Provider Access", "Allow All", "Keep Original", "Approval", "approve")) compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
     }
 
     private fun scene(name: String, content: @Composable BoxScope.() -> Unit) {
@@ -67,34 +59,6 @@ class AdaptivePoolUiTest {
     }
     private fun keep(name: String, bitmap: Bitmap) = File(context.getExternalFilesDir(null), "evidence").apply { mkdirs() }
         .let { d -> File(d, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-
-    /** Leaving the review unanswered is not an answer, and it never extends the approval. */
-    @Test fun closingTheReviewWithoutAnAnswerRecordsNothing() {
-        scene("dark") { AdaptivePoolReview(true) }
-        compose.onAllNodesWithText("Allow All 13").assertCountEquals(0)
-        compose.onNodeWithText("Adaptive uses 8 of 13 providers.").assertIsDisplayed()
-        compose.onNodeWithText("Review Provider Access").performClick(); compose.waitForIdle()
-        compose.onNodeWithText("Allow All 13").assertIsDisplayed()
-        androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).pressBack(); compose.waitForIdle()
-        compose.onAllNodesWithText("Allow All 13").assertCountEquals(0)
-        assertEquals(AdaptivePoolConsent.Decision.UNDECIDED, AdaptivePoolConsent.decision(context))
-        assertEquals(PublicProviderCatalog.previouslyApproved, approved())
-    }
-
-    @Test fun oneAnswerDecidesForAllThirteenAndCanBeWithdrawn() {
-        var open by mutableStateOf(true)
-        scene("dark") { AdaptivePoolReview(true); if (open) AdaptivePoolConfirmation { open = false } }
-        for (id in new) compose.onAllNodesWithText(ProviderIdentity.of(id)!!.name, substring = true).onFirst().assertExists()
-        compose.onNodeWithText("Allow All 13").assertIsDisplayed().performClick()
-        compose.waitForIdle()
-        assertEquals(PublicProviderCatalog.ids, approved()); assertFalse(open)
-        compose.onNodeWithText("Adaptive uses 13 of 13 providers.").assertIsDisplayed()
-        compose.onNodeWithText("Review Provider Access").performClick(); compose.waitForIdle()
-        compose.onNodeWithText("Keep Original 8").performClick(); compose.waitForIdle()
-        assertEquals(PublicProviderCatalog.previouslyApproved, approved())
-        assertEquals(AdaptivePoolConsent.Decision.ORIGINAL, AdaptivePoolConsent.decision(context))
-        compose.onNodeWithText("Adaptive uses 8 of 13 providers.").assertIsDisplayed()
-    }
 
     @Test fun everyProviderRowShowsItsMarkLabelAndStatusInEveryTheme() {
         val names = ProviderConnectionStatus.expected.map { ProviderIdentity.of(it)!!.name }

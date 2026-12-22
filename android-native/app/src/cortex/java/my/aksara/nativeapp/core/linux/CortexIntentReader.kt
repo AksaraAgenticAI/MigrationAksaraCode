@@ -14,7 +14,7 @@ import my.aksara.nativeapp.core.network.NativeInferenceScheduler
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import my.aksara.nativeapp.core.network.PersonalInferenceSession
 import my.aksara.nativeapp.core.network.PersonalProviderVault
-import my.aksara.nativeapp.feature.chat.AdaptivePoolConsent
+import my.aksara.nativeapp.feature.chat.AdaptiveContextSharing
 import my.aksara.nativeapp.feature.chat.ChatGptTrialOwner
 import my.aksara.nativeapp.feature.chat.WebBrainBridge
 import org.json.JSONArray
@@ -58,7 +58,7 @@ internal object CortexIntentReader {
     }
     fun eligible(text:String):Boolean = text.length<=MAX_TEXT&&!NativeSensitiveInput.protectedMaterial(text)
 
-    fun available(context:Context,text:String):Boolean = eligible(text)&&AdaptivePoolConsent.allowed(context)&&
+    fun available(context:Context,text:String):Boolean = eligible(text)&&AdaptiveContextSharing.allowed(context)&&
         context.getSystemService(ConnectivityManager::class.java)?.let{it.getNetworkCapabilities(it.activeNetwork)}
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
 

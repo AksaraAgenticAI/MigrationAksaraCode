@@ -181,7 +181,7 @@ test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilit
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,20);
+ assert.equal(B.REVISION,21);
  const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
@@ -200,7 +200,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V20/);
+ assert.match(brain,/AKSARA SHARED BRAIN V21/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
@@ -314,26 +314,23 @@ test("wallpaper modal restores optical material while flat themes retain current
 
 test("owner-only defaults enable context and memory without first-use dialog or vendor priority",()=>{
   const src=path.dirname(vmPath);
-  const consent=fs.readFileSync(path.join(src,"AdaptivePoolConsent.kt"),"utf8");
+  const consent=fs.readFileSync(path.join(src,"AdaptiveContextSharing.kt"),"utf8");
   const vm=fs.readFileSync(vmPath,"utf8");
   const screen=fs.readFileSync(path.join(src,"AksaraScreen.kt"),"utf8");
   const privacy=fs.readFileSync(path.join(src,"AksaraPrivacyDataControl.kt"),"utf8");
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
-  assert.match(consent,/DEFAULT_ENABLED=true/);
-  assert.match(consent,/getBoolean\(KEY,DEFAULT_ENABLED\)/);
-  assert.doesNotMatch(vm,/AdaptivePoolConsent\.hasChoice|adaptivePool=true/);
+  assert.match(consent,/getBoolean\(KEY,true\)/);
   assert.doesNotMatch(screen,/proposal\.adaptivePool/);
-  // The approval is opened by the owner, from a provider page or AI Provider Privacy. No screen raises it.
-  const callers=fs.readdirSync(src).filter(name=>name.endsWith(".kt")&&/AdaptivePoolConfirmation\s*[({]/.test(fs.readFileSync(path.join(src,name),"utf8")));
-  assert.deepEqual(callers,["AdaptivePoolConsent.kt"]);
-  assert.match(consent,/if\(asking\)AdaptivePoolConfirmation\{asking=false\}/);
-  for(const place of ["ProviderHealthContent.kt","AksaraPrivacyDataControl.kt"])
-    assert.match(fs.readFileSync(path.join(src,place),"utf8"),/AdaptivePoolReview\(/);
+  // All thirteen providers are eligible from the start. Nothing asks, records or reads a provider choice.
+  const main=path.join(__dirname,"../android-native/app/src");
+  const sources=["main","cortex"].flatMap(set=>fs.readdirSync(path.join(main,set,"java"),{recursive:true}).filter(name=>name.endsWith(".kt")).map(name=>path.join(main,set,"java",name)));
+  for(const file of sources)
+    assert.doesNotMatch(fs.readFileSync(file,"utf8"),/AdaptivePool(?:Consent|Confirmation|Review)|approvedIds|previouslyApproved|adaptive_recipients_|direct_public_pool|Review Provider Access|Allow All 13|Keep Original/,file);
   assert.match(privacy,/AksaraCompactSelector\(uiLabel\("Context Sharing","Perkongsian Konteks"\)/);
   assert.match(privacy,/Mode\.AUTOMATIC->uiLabel\("On","Hidup"\)/);
   assert.match(payload,/val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
   assert.match(payload,/if\(ordinaryQuestionOnly\)\{[\s\S]*?payload\.put\("memoryNotes",""\)/);
-  assert.match(vm,/semanticEnabled&&AdaptivePoolConsent\.allowed/);
+  assert.match(vm,/semanticEnabled&&AdaptiveContextSharing\.allowed/);
 });
 
 
@@ -342,8 +339,8 @@ test("context sharing governs cloud maintenance and device notes do not override
  const maintenance=fs.readFileSync(path.join(src,"ChatContextMaintenance.kt"),"utf8");
  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
  const vm=fs.readFileSync(vmPath,"utf8");
- assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptivePoolConsent\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
- assert.match(maintenance,/!hasPersonalSession&&AdaptivePoolConsent\.allowed\(app\)&&AksaraReflection\.eligible/);
+ assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptiveContextSharing\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
+ assert.match(maintenance,/!hasPersonalSession&&AdaptiveContextSharing\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
  assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&\s*savedContext\.memoryEnabled/);
  assert.match(vm,/question\.length in 4\.\.1000&&savedContext\.memoryEnabled/);

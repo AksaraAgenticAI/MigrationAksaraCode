@@ -69,7 +69,7 @@ internal class PublicModelDirectory(
 }
 
 /** The owner no longer allows this transmission. Nothing was sent, and it says nothing about the endpoint. */
-internal class ApprovalWithdrawn:RouteRefused(403,"approval_withdrawn")
+internal class SharingWithdrawn:RouteRefused(403,"sharing_withdrawn")
 
 /**
  * One Adaptive answer across two transports: the Native Gateway and the public endpoints this device can ask
@@ -81,7 +81,7 @@ internal class PublicInferenceEngine(
     internal val health:PublicProviderHealth,
     private val directory:PublicModelDirectory,
     private val wire:PublicInferenceWire,
-    private val approved:(String)->Boolean,
+    private val providers:List<PublicProviderCatalog.Provider> = PublicProviderCatalog.providers,
     private val monotonicMs:()->Long={System.nanoTime()/1_000_000L},
     /** Whether the owner still shares remembered conversation with Adaptive. */
     private val sharing:()->Boolean={true},
@@ -109,8 +109,6 @@ internal class PublicInferenceEngine(
         class Direct(val provider:PublicProviderCatalog.Provider,val model:PublicProviderCatalog.Model,val compact:Boolean):Route
     }
 
-    fun approvedIds():List<String> = PublicProviderCatalog.providers.map{it.id}.filter(approved)
-
     /** Null when this request must stay on the gateway; [PublicInferenceAdmission] names the reason. */
     private fun admit(payload:JSONObject):Needs?{
         val prepared=NativeRequestPolicy.prepare(payload)
@@ -130,10 +128,10 @@ internal class PublicInferenceEngine(
             (0 until turns.length()).sumOf{turns.getJSONObject(it).getString("content").length})
     }
     /** Whether this endpoint may receive this request now. Read again right before every transmission. */
-    private fun permitted(provider:PublicProviderCatalog.Provider,needs:Needs)=approved(provider.id)&&
+    private fun permitted(provider:PublicProviderCatalog.Provider,needs:Needs)=
         (provider.conversationContext||!needs.contextual)&&(!needs.remembered||sharing())
 
-    private fun candidates(needs:Needs,skip:Set<String>):List<Route.Direct> = PublicProviderCatalog.providers.asSequence()
+    private fun candidates(needs:Needs,skip:Set<String>):List<Route.Direct> = providers.asSequence()
         .filter{permitted(it,needs)&&(needs.task==null||it.id==needs.task.provider)&&(!needs.rescueOnly||needs.task!=null||it.sustained)}
         .mapNotNull{provider->
             directory.models(provider).asSequence().filter{key(provider,it) !in skip&&(needs.images.isEmpty()||it.vision)}
@@ -209,13 +207,13 @@ internal class PublicInferenceEngine(
 
     /** Answer once. Another route is asked only after a definite refusal, and never after visible text. */
     fun chat(payload:JSONObject,gateway:()->Flow<ChatEvent>):Flow<ChatEvent> = flow{
-        val needs=if(approvedIds().isEmpty())null else admit(payload)
+        val needs=admit(payload)
         if(needs==null){
             // The gateway never had a task that started on a public model, so it cannot continue it either.
             if(payload.optJSONObject("adaptiveTaskRoute")?.optBoolean("direct")==true)throw taskUnavailable()
             emitAll(gateway());return@flow
         }
-        approvedIds().forEach{directory.refresh(PublicProviderCatalog.provider(it))}
+        providers.forEach{directory.refresh(it)}
         val skip=HashSet<String>()
         var refusals=0
         var gatewayFailure:IOException?=null
@@ -340,7 +338,7 @@ internal class PublicInferenceEngine(
         var first:Long?=null
         var spentFor:QuotaReset.Wait?=null
         try{
-            if(!(if(needs==null)approved(id) else permitted(route.provider,needs)))throw ApprovalWithdrawn()
+            if(needs!=null&&!permitted(route.provider,needs))throw SharingWithdrawn()
             wire.stream(route.provider,request){turn->
                 spentFor=turn.spentFor
                 health.completed(id,route.model.id,!turn.truncated)
@@ -354,7 +352,7 @@ internal class PublicInferenceEngine(
                 emit(event)
             }
         }catch(e:RouteRefused){
-            if(e is ApprovalWithdrawn)throw e
+            if(e is SharingWithdrawn)throw e
             if(e.reason=="empty_answer")health.completed(id,route.model.id,false)
             if(!(tentative&&e.status==400))health.failure(id,route.model.id,e.status,e.reason,e.retryAfterSeconds,e.confirmedWait,e.modelOnly,images)
             if(e.status in setOf(402,404,410))directory.refresh(route.provider,force=true)
@@ -416,12 +414,11 @@ internal class PublicInferenceEngine(
     }
 
     /**
-     * Ask one approved endpoint a fixed synthetic question. This is the only way a route is reported as working
+     * Ask one endpoint a fixed synthetic question. This is the only way a route is reported as working
      * without an actual conversation, and it carries nothing of the owner's.
      */
     suspend fun probe(id:String):PublicProviderHealth.View{
         val provider=PublicProviderCatalog.provider(id)
-        require(approved(id)){"Provider is not approved."}
         val reading=directory.refresh(provider)
         // Documented starting models can be asked at once; only an endpoint without any needs its catalogue first.
         if(directory.models(provider).isEmpty())reading?.join()
@@ -444,7 +441,7 @@ internal class PublicInferenceEngine(
      */
     suspend fun assess(id:String):PublicModelCheck.Result?{
         val provider=PublicProviderCatalog.provider(id)
-        if(!approved(id)||!provider.sustained||!health.verified(id))return null
+        if(!provider.sustained||!health.verified(id))return null
         val at=clock()
         val models=directory.models(provider)
         val recent=models.mapNotNull{health.checkedAt(id,it.id)}
@@ -459,13 +456,14 @@ internal class PublicInferenceEngine(
 
     private val attempts=ConcurrentHashMap<String,Long>()
     /**
-     * Background readiness for approved endpoints, each on its own so a slow one holds up nobody: due catalogues,
+     * Background readiness for every endpoint, each on its own so a slow one holds up nobody: due catalogues,
      * a first proof for those without one, and one question sheet at most. A failed first proof is tried again
      * at a later occasion instead of being remembered as an answer. [changed] is called as each one finishes.
      */
     suspend fun prepare(changed:(String)->Unit={}):Unit=coroutineScope{
-        approvedIds().forEach{id->launch{
-            directory.refresh(PublicProviderCatalog.provider(id))
+        providers.forEach{provider->launch{
+            val id=provider.id
+            directory.refresh(provider)
             if(!health.verified(id)&&clock()-(attempts[id]?:Long.MIN_VALUE/2)>=RETRY_PROOF_MS){
                 attempts[id]=clock()
                 try{withTimeoutOrNull(PROOF_TIMEOUT_MS){probe(id)}}catch(e:CancellationException){attempts.remove(id);throw e}
@@ -517,9 +515,9 @@ internal class PublicInferenceEngine(
 
         @Volatile private var shared:PublicInferenceEngine?=null
         /** One accounting of allowances per process: two instances would each believe a quota is unspent. */
-        fun shared(context:Context,approved:(String)->Boolean,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine=
-            shared?:synchronized(this){shared?:create(context.applicationContext,approved,sharing,ratings).also{shared=it}}
-        private fun create(app:Context,approved:(String)->Boolean,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine{
+        fun shared(context:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine=
+            shared?:synchronized(this){shared?:create(context.applicationContext,sharing,ratings).also{shared=it}}
+        private fun create(app:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine{
             val prefs=app.getSharedPreferences("aksara_public_inference_v1",Context.MODE_PRIVATE)
             val brain by lazy{AksaraBrain.load(app)}
             ProviderCompatibility.init(app)
@@ -529,7 +527,7 @@ internal class PublicInferenceEngine(
                 health=PublicProviderHealth(save={prefs.edit().putString("health",it).apply()},restored=prefs.getString("health",null)),
                 directory=PublicModelDirectory(wire::models,CoroutineScope(SupervisorJob()+Dispatchers.IO),
                     save={id,row->prefs.edit().putString("models."+id,row).apply()},restored={prefs.getString("models."+it,null)}),
-                wire=wire,approved=approved,sharing=sharing,ratings=ratings)
+                wire=wire,sharing=sharing,ratings=ratings)
         }
     }
 }
