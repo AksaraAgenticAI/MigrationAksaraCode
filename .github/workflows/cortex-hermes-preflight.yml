@@ -31,6 +31,11 @@ jobs:
           python3 android-native/ci/test-cortex-hermes-auto-free.py
           python3 android-native/ci/test-cortex-hermes-bridge.py
           python3 android-native/ci/test-cortex-hermes-acceptance.py
+      # clangd is not on the runner image; without it two workspace tests would skip themselves.
+      - name: Check the tools the tests need
+        run: |
+          command -v clangd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clangd; }
+          node scripts/check-test-tools.cjs
       - name: Run native agent source and host orchestration regressions (no APK)
         run: node --test tests/cortex-agentic-v60.test.cjs tests/cortex-resilience.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-full-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-obsidian-ui.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs
       - name: Verify completion verdict against exact pinned Hermes upstream

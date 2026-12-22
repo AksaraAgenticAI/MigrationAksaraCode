@@ -69,6 +69,14 @@ cd android-native
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
+The Node tests need Node 22 and a few system tools, such as `ssh-keygen` and `clangd`. A test skips itself when its tool is missing, so check first:
+
+```sh
+node scripts/check-test-tools.cjs --android
+node --test tests/*.test.cjs forge/*.test.cjs
+(cd gateway && npm ci && npm test)
+```
+
 For the workstation build, see the [Cortex workflow](.github/workflows/aksara-cortex-preview.yml).
 
 ## Cortex

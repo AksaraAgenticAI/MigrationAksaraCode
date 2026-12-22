@@ -67,3 +67,16 @@ test('release Node regression suites are covered before merge',()=>{
  assert.ok(premerge.has('tests/workstation-maturity-v25.test.cjs'),'parity guard must execute before merge');
  assert.deepEqual([...release].filter(p=>!premerge.has(p)),[],'release-only regression suites');
 });
+
+test('a missing test tool stops CI by name instead of skipping its tests',()=>{
+ const {HOST,check}=require('../scripts/check-test-tools.cjs');
+ const absent=(command)=>(name,args,options)=>name===command?{status:null,error:{code:'ENOENT'}}:require('node:child_process').spawnSync(name,args,options);
+ const clangd=check(HOST,absent('clangd')).find(row=>row.name==='clangd');
+ assert.equal(clangd.ok,false);assert.equal(clangd.found,'not installed');assert.equal(clangd.install,'clangd');
+ // An old version is as good as none.
+ assert.equal(check([HOST[0]],()=>({status:0,stdout:'v18.20.4\n'}))[0].ok,false);
+ for(const workflow of ['android-source-check','cortex-hermes-preflight']){
+  const text=read(`.github/workflows/${workflow}.yml`);
+  assert.ok(text.indexOf('node scripts/check-test-tools.cjs')<text.indexOf('tests/cortex-v101-v170-foundation.test.cjs')&&text.includes('check-test-tools'),workflow);
+ }
+});

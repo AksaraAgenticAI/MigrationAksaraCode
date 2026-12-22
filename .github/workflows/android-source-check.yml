@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      # clangd is not on the runner image; without it two workspace tests would skip themselves.
+      - name: Check the tools the tests need
+        run: |
+          command -v clangd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clangd; }
+          node scripts/check-test-tools.cjs
       - name: Aksara Forge foundation validation
         run: |
           node --test forge/*.test.cjs
