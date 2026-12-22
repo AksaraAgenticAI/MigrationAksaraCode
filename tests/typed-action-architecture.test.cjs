@@ -39,10 +39,11 @@ test('gateway has no wording veto and validates typed task, media and device act
   assert.doesNotMatch(intent, /webDenied/);
   assert.match(intent, /"task\.run","media\.generate"/);
   assert.match(intent, /DEVICE_LOCATION_ACTIONS/);
-  const gw = read('gateway/netlify/functions/aksara-native-chat.js');
-  assert.doesNotMatch(gw, /Intent\.webDenied\(q\)/);
-  assert.match(gw, /p\.liveFact!==undefined/);
-  assert.match(gw, /Masa semasa \(Asia\/Kuala_Lumpur\)/);
+  const {validate, systemFor} = require('../gateway/netlify/functions/aksara-native-chat.js');
+  const ask = question => validate({nativeProtocol: 1, question, nativePlan: {purpose: 'chat', task: 'general', effort: 'medium', providers: ['gemini']}});
+  // Wording neither starts nor vetoes web access; the clock reaches the model as data.
+  for (const question of ['Jangan cari di web, apa itu Kotlin?', 'Cari di web tentang Kotlin']) assert.equal(ask(question).search, false);
+  assert.match(systemFor(ask('Pukul berapa sekarang?')), /Masa semasa \(Asia\/Kuala_Lumpur\)/);
 });
 
 test('paid media and agent tasks keep their approval owner; location leaves only on an explicit live request', () => {

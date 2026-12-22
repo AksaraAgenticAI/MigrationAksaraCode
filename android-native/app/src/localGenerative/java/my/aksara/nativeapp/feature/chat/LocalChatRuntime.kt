@@ -40,7 +40,7 @@ internal object LocalChatRuntime {
         val rows=modelManager(app,snapshot.candidates).states().associateBy{it.manifest.modelId}
         snapshot.candidates.map{
             val state=rows[it.id]
-            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="Evaluating")
+            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true)
         }
     }
 

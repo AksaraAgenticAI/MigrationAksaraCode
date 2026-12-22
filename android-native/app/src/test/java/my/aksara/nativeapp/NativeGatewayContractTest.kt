@@ -116,21 +116,17 @@ class NativeGatewayContractTest {
         assertTrue(plan.getBoolean("private"))
         assertFalse(plan.getBoolean("search"))
         assertTrue(plan.getBoolean("contextFallback"))
-        assertFalse(plan.getBoolean("safeContextFallback"))
         payload.put("history",org.json.JSONArray().put(JSONObject().put("role","user").put("content","OTP 123456")))
         val fullHistoryPlan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
         assertEquals(7,fullHistoryPlan.getJSONArray("providers").length())
         assertTrue(fullHistoryPlan.getBoolean("contextFallback"))
-        assertFalse(fullHistoryPlan.getBoolean("safeContextFallback"))
         payload.put("memoryNotes","nota pemilik").put("summary","ringkasan sesi").put("thoughtLedger",org.json.JSONArray().put(JSONObject().put("idea","idea pengguna")))
         val fullMemoryPlan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
         assertEquals(7,fullMemoryPlan.getJSONArray("providers").length())
         assertTrue(fullMemoryPlan.getBoolean("contextFallback"))
-        assertFalse(fullMemoryPlan.getBoolean("safeContextFallback"))
         payload.put("contextFallback",false)
         val optOut=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
         assertEquals(1,optOut.getJSONArray("providers").length())
-        assertFalse(optOut.getBoolean("safeContextFallback"))
     }
     @Test fun cameraVisionSearchKeepsImagePrivateAndUsesDedicatedGatewayFlag(){
         val image=JSONObject().put("mimeType","image/jpeg").put("data","AAAA")
@@ -156,12 +152,10 @@ class NativeGatewayContractTest {
         val base=JSONObject().put("question","kontena").put("memoryNotes","nota pemilik").put("contextFallback",true)
         val plan=NativeRequestPolicy.prepare(base).getJSONObject("nativePlan")
         assertEquals(7,plan.getJSONArray("providers").length())
-        assertFalse(plan.getBoolean("safeContextFallback"))
         assertTrue(plan.getBoolean("contextFallback"))
         for ((key,value) in listOf<Pair<String,Any>>("question" to "kata laluan aku","documentText" to "dokumen","episodicContext" to "arkib","nativeSynthesis" to true,"media" to org.json.JSONArray().put(JSONObject()),"fileUploads" to org.json.JSONArray().put(JSONObject()))){
             val blocked=NativeRequestPolicy.prepare(JSONObject(base.toString()).put(key,value)).getJSONObject("nativePlan")
             assertEquals(key,if(key=="episodicContext")NativeRequestPolicy.memoryProposalProviders.size else 1,blocked.getJSONArray("providers").length())
-            assertFalse(key,blocked.getBoolean("safeContextFallback"))
         }
     }
     @Test fun contextualLabelsDoNotMaskActualCredentialAssignments(){
@@ -215,16 +209,13 @@ class NativeGatewayContractTest {
         assertTrue(plan.getJSONArray("providers").length()>1)
         assertFalse(plan.getBoolean("search"))
     }
-    @Test fun ownerCrossReviewUsesOnlyAuthorizedOrdinaryTextScope(){
-        val input=JSONObject().put("question","Audit reka bentuk Kotlin").put("thoughtMode","gelap")
-            .put("equalProviderPool",true).put("contextFallback",true).put("memoryNotes","owner note")
-        fun plan()=NativeRequestPolicy.prepare(input).getJSONObject("nativePlan")
-        // The client never requests a second provider round trip for cross-review.
-        assertFalse(plan().getBoolean("verify"))
-        input.put("contextFallback",false).put("memoryNotes","")
-        assertFalse(plan().getBoolean("verify"))
-        input.put("contextFallback",true).put("skillContext","selected guide")
-        assertFalse(plan().getBoolean("verify"))
+    @Test fun thePlanCarriesOnlyFieldsThatCanDiffer(){
+        // The gateway reads any other field as its neutral value, so no constant is sent (see the gateway's
+        // "plan fields the client no longer sends" test).
+        val plan=NativeRequestPolicy.prepare(JSONObject().put("question","hai")).getJSONObject("nativePlan")
+        assertEquals(setOf("purpose","task","effort","visionSearch","contextAnswerMode","search","format","preferredProvider",
+            "equalProviderPool","maintenancePool","memoryProposalPool","contextFallback","reasoning","outputBudgetMode","outputBudget",
+            "private","providers"),plan.keys().asSequence().toSet())
     }
     @Test fun selectedSkillNeverTurnsAPhraseIntoSearch(){
         val p=JSONObject().put("question","Cari sumber awam: sejarah Kotlin")
@@ -479,6 +470,5 @@ class NativeGatewayContractTest {
         assertEquals("default",plan.optString("format"))
         assertEquals("low",plan.optString("effort"))
         assertFalse("Chat skill registry is retired",plan.has("coreSkills"))
-        assertEquals(false,plan.optBoolean("hypothesis"))
     }
 }

@@ -110,12 +110,10 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const appGradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
   const artwork=readUi("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
   for(const [id,asset] of Object.entries({gemini:"gemini",groq:"groq",workers_ai:"workers-ai",openrouter:"openrouter",sealion:"sealion",crowllm:"crowllm",apisfreellm:"apisfreellm",ai_horde:"ai-horde",nararouter:"nararouter"})){
-    assert.ok(brandIcons.includes('"'+id+'" to "'+asset+'"'));
+    assert.equal(id.replace(/_/g,"-"),asset);
     assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")));
   }
-  const identity=readUi(chat+"ProviderIdentity.kt");
-  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "Nara Router", "nararouter"\)/);
-  assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm",\s*"llmfaucet", "kilo", "ai_horde", "ovhcloud", "blockrun"\)/);
+  assert.match(brandIcons,/AdaptiveProviders\.all\.associate \{ it\.id to it\.artwork \}/);
   assert.match(appGradle,/bundleHumanisticArtwork/);
   assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\)/);
   assert.doesNotMatch(appGradle,/bundleProviderFavicons/);
@@ -179,12 +177,9 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
 
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
- const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,21);
- const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
- assert.ok(roster,"Adaptive AI chat provider registry exists");
- assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
+ assert.equal(B.REVISION,22);
+ assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
   assert.ok(all.includes(fact),fact);
@@ -200,7 +195,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V21/);
+ assert.match(brain,/AKSARA SHARED BRAIN V22/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);

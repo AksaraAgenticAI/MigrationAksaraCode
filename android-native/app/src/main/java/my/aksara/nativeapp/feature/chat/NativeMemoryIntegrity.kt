@@ -96,9 +96,6 @@ internal object NativeMemoryIntegrity{
         return consolidate(notes).lines().filter{line->!AksaraMemoryProfile.isProviderEvidence(line)&&eligibleNote(line)&&!NativeSemanticRetrieval.blocksMemory(line)&&!(line.startsWith(markers[0])&&(line.removePrefix(markers[0]).substringBefore(" => ").trim().lowercase(Locale.ROOT) in excluded||!NativeLearningQuality.safeLesson(line.removePrefix(markers[0]).substringBefore(" => ").trim(),line.substringAfter(" => ",""))))}.joinToString("\n")
     }
     fun eligibleNote(line:String)=!injection.containsMatchIn(line)&&!line.any{it.isISOControl()}
-    fun memoryBudget(question:String,historySize:Int):Int=when{
-        historySize<8->28_000
-        question.length>600||Regex("""\b(sambung|teruskan|tadi|debug|audit|analisis)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->28_000
-        else->20_000
-    }
+    /** Characters of history and notes offered to a route. The same for every wording of a question. */
+    const val MEMORY_BUDGET=28_000
 }

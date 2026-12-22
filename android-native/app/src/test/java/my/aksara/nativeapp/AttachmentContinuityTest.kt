@@ -9,16 +9,11 @@ class AttachmentContinuityTest {
     private fun retained(name: String, since: Long, receipts: String = "[]") =
         ActiveAttachment(listOf(name),"","","[]",receipts,since)
 
-    @Test fun relatedFollowupsReferenceTheirActualModality() {
-        assertTrue(AttachmentContinuity.references("bagi full lirik",listOf("lagu.mp3")))
-        assertTrue(AttachmentContinuity.references("Apa berlaku pada minit 2?",listOf("clip.webm")))
-        assertTrue(AttachmentContinuity.references("Terangkan 01:30",listOf("clip.webm")))
-        assertTrue(AttachmentContinuity.references("Bunyi pada saat 8?",listOf("lagu.mp3")))
-        assertFalse(AttachmentContinuity.references("Apa berlaku pada minit 2?",listOf("doc.pdf")))
-        assertTrue(AttachmentContinuity.references("Terangkan gambar itu",listOf("photo.jpg")))
-        assertTrue(AttachmentContinuity.references("Rumuskan pdf ni",listOf("doc.pdf")))
-        assertTrue(AttachmentContinuity.references("Apa kandungan fail tadi?",listOf("lain-lain.bin")))
-        assertFalse(AttachmentContinuity.references("Berapakah cuaca di Johor?",listOf("lagu.mp3")))
+    @Test fun theTurnAfterAnUploadContinuesWithItInAnyWording() {
+        for(question in listOf("bagi full lirik","Apa maksud bahagian kedua?","Why does he say that?","ringkaskan","これは何ですか"))
+            assertTrue(question,AttachmentContinuity.shouldReuse(question,listOf("lagu.mp3"),true))
+        for(question in listOf("Jawab tanpa lampiran","Jangan guna fail tadi","Answer without the file"))
+            assertFalse(question,AttachmentContinuity.shouldReuse(question,listOf("lagu.mp3"),true))
     }
     @Test fun staleAttachmentHintsDoNotPreemptOrdinaryChat() {
         val names=listOf("old.pdf")
@@ -26,8 +21,7 @@ class AttachmentContinuityTest {
         assertFalse(AttachmentContinuity.explicitReference("Apa itu fail PDF?",names))
         assertTrue(AttachmentContinuity.explicitReference("Rumuskan pdf tadi",names))
         assertTrue(AttachmentContinuity.explicitReference("Read old.pdf",names))
-        assertFalse(AttachmentContinuity.shouldReuse("Jangan guna fail tadi",names,true))
-        assertTrue(AttachmentContinuity.shouldReuse("bagi full lirik",listOf("lagu.mp3"),true))
+        assertTrue(AttachmentContinuity.explicitReference("Read OLD.PDF",names))
         assertFalse(AttachmentContinuity.shouldReuse("bagi full lirik",listOf("lagu.mp3"),false))
     }
     @Test fun rejectsExpiredGeminiReceiptsButKeepsInlineMedia() {

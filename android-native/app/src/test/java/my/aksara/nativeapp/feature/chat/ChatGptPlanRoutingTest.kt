@@ -119,6 +119,9 @@ class ChatGptPlanRoutingTest {
         assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model))
         assertNotNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
+        // Ordinary wording that happens to contain a negation is not a refusal of ChatGPT.
+        assertNotNull(ChatGptPlanRouting.delegatedAttachment("Ringkaskan video ini tanpa jargon","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Summarise it, but never use the ChatGPT route","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","my password is secret","gemini",model,selectedRouteAuthorized=true))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis","my password is secret","gemini",model))

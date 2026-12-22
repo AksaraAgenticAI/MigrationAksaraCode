@@ -23,7 +23,7 @@ Bilik Antara HTML -> Netlify/Cloudflare proxy endpoints -> netlify/functions/bil
 | Telemetry V6 | aksara-telemetry-v6.js; disabled unless AKSARA_V6_TELEMETRY=true and approved Redis | No new mobile telemetry |
 | Skills V1 | aksara-skills-v1.js; request-local eligible playbooks; AKSARA_SKILLS_ENABLED=false disables | Server only |
 | Knowledge Engine | aksara-knowledge-engine.js; public index, request-local relevant context; AKSARA_DISABLE_KNOWLEDGE disables | Server only |
-| Research Workflow | aksara-research-workflow.js; actual public research, gated | Server only, backend references passed through |
+| Research Workflow | aksara-research-workflow.js; evidence wording for research results | Server only, backend references passed through |
 | Evidence Audit | aksara-evidence-audit.js; source and executed-tool evidence categories, not factual correctness | ChatApi.kt parses evidenceProfile.level |
 | Hybrid Provider Policy | aksara-hybrid-policy.js; provider selection | Server only |
 | Model Registry | aksara-model-registry.js via provider router | Server only |

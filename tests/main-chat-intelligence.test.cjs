@@ -48,7 +48,8 @@ test("Complete response is bounded explicitly and evidence deduplicated",()=>{
  assert.ok(a.includes("toolNames,uniqueUrls.size"));
 });
 test("Explicit attachment filename retains the active attachment",()=>{
- assert.ok(read("feature/chat/AttachmentContinuity.kt").includes("text.contains(name, ignoreCase = true)"));
+ // Behaviour ("Read old.pdf" reopens the file, whatever the case) is covered by AttachmentContinuityTest.
+ assert.match(read("feature/chat/AttachmentContinuity.kt"),/names\.any \{ it\.isNotBlank\(\) && question\.contains\(it,ignoreCase=true\) \}/);
 });
 
 test("Research budgets and evidence handoff remain bounded",()=>{

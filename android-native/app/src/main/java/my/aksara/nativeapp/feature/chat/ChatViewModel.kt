@@ -229,7 +229,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // First run and every new network: read due catalogues and prove providers that have no answer yet.
             // Each result is shown as it arrives.
-            merge(flowOf(Unit),DeviceNetwork.changes(app).onEach{publicInference.networkChanged()}).collectLatest{
+            merge(flowOf(Unit),DeviceNetwork.changes(app).onEach{withContext(Dispatchers.IO){SharedHttp.networkChanged()};publicInference.networkChanged()}).collectLatest{
                 providerRefresh.publishDirect()
                 publicInference.prepare{providerRefresh.publishDirect()}
                 providerRefresh.publishDirect()
@@ -496,7 +496,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update { it.copy(error="The earlier attachment is no longer available after the session was reloaded. Upload the original file again so the AI can read it.") }
             return false
         }
-        if (usesOld && available!=null && !AttachmentContinuity.receiptValid(available,now)) {
+        val expiredAttachment = usesOld && available!=null && !AttachmentContinuity.receiptValid(available,now)
+        // Only a message that names the file needs it uploaded again; any other follow-up continues as ordinary chat.
+        if (expiredAttachment && AttachmentContinuity.explicitReference(routeQuestion,available?.names.orEmpty())) {
             activeAttachment=null
             mutable.update { it.copy(error="The Gemini Files receipt is about to expire. Upload the file again before continuing the analysis.") }
             return false
@@ -504,7 +506,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val effective = if(newAttachment) ActiveAttachment(
             names=attachmentNames,documentText=documentText,documentName=documentName,
             mediaJson=(media?:JSONArray()).toString(),receiptsJson=(uploadedFiles?:JSONArray()).toString(),
-            sinceMs=now,sharingAuthorized=attachmentSharing) else if(usesOld) available else null
+            sinceMs=now,sharingAuthorized=attachmentSharing) else if(usesOld&&!expiredAttachment) available else null
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val privateModel=if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
@@ -773,7 +775,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(calculatorExpression!=null){
                     val started=android.os.SystemClock.elapsedRealtime()
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("native_calculator" to "running"),
-                        nativeTrace=NativeRequestTrace("math","none","math","default","direct",0,0,false,false,0,
+                        nativeTrace=NativeRequestTrace("math","none","default","direct",0,0,false,false,0,
                             requestId=requestId,mode=requestMode,audit=mapOf("Transport" to "Shared Gateway calculator")))}
                     val response=try{
                         withTimeoutOrNull(15_000L){api.post(BackendRoutes.CHAT,SharedCalculatorReceipt.request(calculatorExpression))}
@@ -835,7 +837,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val requested=personalRoute?.second?.profile?.let{"byok_"+it.provider}?: "chatgpt_plan"
                     val requestedModel=personalRoute?.second?.profile?.model?:planModel
                     mutable.update{v->v.copy(responsePhase="native_tool",executionTools=mapOf("provider_function_request" to "running"),
-                        nativeTrace=NativeRequestTrace("technical","model default","math","default","direct",0,0,false,false,1,
+                        nativeTrace=NativeRequestTrace("technical","model default","default","direct",0,0,false,false,1,
                             requestId=requestId,mode=requestMode,audit=mapOf("Requested provider" to requested,"Requested model" to requestedModel)))}
                     val selection=try{
                         if(personalRoute!=null){
@@ -909,7 +911,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val engine=derivedContext.readyEngine()
                             val began=android.os.SystemClock.elapsedRealtime()
                             val semanticCorpus=state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
-                            val retrieval=engine?.let{derivedContext.retrieveReady(it,ConversationTurns.answeredPairs(previous),semanticCorpus,question,ChatGptPlanRouting.historyBudget(question,previous.size),24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
+                            val retrieval=engine?.let{derivedContext.retrieveReady(it,ConversationTurns.answeredPairs(previous),semanticCorpus,question,NativeMemoryIntegrity.MEMORY_BUDGET,24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
                             if(retrieval!=null){
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
@@ -1326,7 +1328,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext.learning.factStamps)
                 val window = if(savedContext.memoryEnabled&&contextReadable)ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough) else null
                 val personalContextLimits=personalRoute?.let{(access,credential)->
-                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length,personalSession?.brainChars?:0)
+                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.MEMORY_BUDGET,question.length+(effective?.documentText?:documentText).length,personalSession?.brainChars?:0)
                 }
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes
@@ -1343,7 +1345,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         val engine = derivedContext.readyEngine()
                         val semanticCorpus = if(engine==null)emptyList() else state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
                         val retrieval=engine?.let{derivedContext.retrieveReady(it,answeredTurns,semanticCorpus,question,
-                            personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question,completed.size),personalContextLimits?.turns ?: 24,
+                            personalContextLimits?.chars ?: NativeMemoryIntegrity.MEMORY_BUDGET,personalContextLimits?.turns ?: 24,
                             savedContext.learning.factStamps,inferenceMemoryNotes,state.value.sessionStarts,
                             budgetMs=(1500L-(android.os.SystemClock.elapsedRealtime()-foregroundRecallStarted)).coerceAtLeast(0L))}
                         mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-foregroundRecallStarted)}
@@ -1656,7 +1658,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 mutable.update { it.copy(failedRequests=it.failedRequests+1,learning=AksaraContinuousLearning.snapshot(savedContext)) }
                 val retry = ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter)
                 val recovery=ChatFailurePolicy.recovery((e as? ApiFailure)?.status)
-                mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status))}
+                mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status,failure=InferenceFailure.of(e)))}
                 val publicHint = if(!publicOnly && (e.message.orEmpty().contains("protected context",true)||e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
                 val message = (e.message ?: "The connection failed. Try again.") + " " + recovery + publicHint +
                     if(retry != null && retry > 0) " Retry after "+retry+" seconds." else ""
@@ -1814,7 +1816,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val failureClass = when (value.nativeTrace?.outcome) {
                     "timeout" -> "timeout"
                     "cancelled" -> "cancelled"
-                    "failed" -> if (value.nativeTrace.http != null) "backend" else "transport"
+                    "failed" -> when {
+                        value.nativeTrace.failure == InferenceFailure.TIMEOUT -> "timeout"
+                        value.nativeTrace.failure?.transport == true -> "transport"
+                        else -> "backend"
+                    }
                     "unavailable" -> "provider_unavailable"
                     "partial" -> "partial"
                     else -> null

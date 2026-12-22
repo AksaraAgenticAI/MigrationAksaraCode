@@ -369,7 +369,6 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "partial"->"Separa"
         "partial / unverified"->"Separa / belum disahkan"
         "degraded"->"Terganggu"
-        "evaluating"->"Dalam penilaian"
         "outcome unknown"->"Hasil tidak diketahui"
         "interrupted"->"Terganggu"
         "waiting for network"->"Menunggu rangkaian"
