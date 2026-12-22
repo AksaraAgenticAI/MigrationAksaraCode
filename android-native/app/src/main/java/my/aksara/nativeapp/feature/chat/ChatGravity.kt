@@ -31,6 +31,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 
 /**
@@ -323,22 +325,26 @@ private class GravitySensor(private val context: Context, private val controller
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Reduced motion, battery saver and thermal limits already have one owner; a screen reader needs bubbles in place.
     val allowed = available && aksaraMotionAllowed() && !screenReaderActive(context)
-    val engaged = controller.engaged
     LaunchedEffect(allowed) { if (!allowed) controller.restore() }
     val shown = remember { arrayOf(content) }
     LaunchedEffect(content) { if (shown[0] != content) { shown[0] = content; controller.restore() } }
-    LaunchedEffect(allowed, engaged, density) {
+    // Observed outside composition: the host is the whole chat screen, and it must not recompose as the bubbles let go.
+    LaunchedEffect(allowed, density) {
         if (!allowed) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val sensor = GravitySensor(context, controller, density, scrolling)
-            sensor.start(engaged)
-            try { awaitCancellation() } finally { sensor.stop() }
+            snapshotFlow { controller.engaged }.collectLatest { engaged ->
+                val sensor = GravitySensor(context, controller, density, scrolling)
+                sensor.start(engaged)
+                try { awaitCancellation() } finally { sensor.stop() }
+            }
         }
     }
-    val running = controller.running
-    LaunchedEffect(running) {
+    LaunchedEffect(controller) {
         val frame = controller::onFrame
-        while (controller.running) withFrameNanos(frame)
+        while (true) {
+            snapshotFlow { controller.running }.first { it }
+            while (controller.running) withFrameNanos(frame)
+        }
     }
     DisposableEffect(lifecycle) {
         // Off screen there is no one to tap, and no simulation may continue there.
