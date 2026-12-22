@@ -48,25 +48,15 @@ class AttributionAndLiteUiTest {
         compose.mainClock.autoAdvance = false
         var restored by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent {
-            androidx.compose.runtime.key(restored) {
-                my.aksara.nativeapp.feature.splash.AksaraLaunchGate(
-                    initialIntro = !restored, reducedMotion = false
-                ) { my.aksara.nativeapp.core.design.AksaraText("Chatbox sedia") }
-            }
+            androidx.compose.runtime.key(restored) { AksaraScreen(ChatState(loaded = true)) }
         }
-        compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
-        compose.onNodeWithText("Chatbox sedia").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
         compose.runOnIdle { restored = true }
         compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
-        compose.onNodeWithText("Chatbox sedia").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
     @Test fun systemLaunchRetainsBrandedResourcesWithoutRetiredComposeArtwork() {
-        compose.setContent { my.aksara.nativeapp.feature.splash.AksaraSplashContent() }
-        compose.onNodeWithText("AKSARA").assertDoesNotExist()
-        compose.onNodeWithText("ANTARA AKSARA DAN CODE").assertDoesNotExist()
-        compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val theme = context.resources.newTheme().apply { applyStyle(R.style.Theme_Aksara_Launch,true) }
         val color = android.util.TypedValue()
