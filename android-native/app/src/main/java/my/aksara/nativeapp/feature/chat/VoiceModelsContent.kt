@@ -81,7 +81,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         AksaraText(name,Modifier.weight(1f),size=14f,weight=600)
         val status=if(!available)uiStatusLabel("Unavailable") else if(selected)uiLabel("Selected","Dipilih") else uiLabel("Select","Pilih")
-        AksaraCompactControl(status,available&&editable&&!selected,onSelect)
+        AksaraCompactControl(status,available&&editable&&!selected,onClick=onSelect)
     }
 }
 

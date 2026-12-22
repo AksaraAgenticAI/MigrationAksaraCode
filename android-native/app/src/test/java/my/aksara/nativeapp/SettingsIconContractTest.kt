@@ -67,6 +67,19 @@ class SettingsIconContractTest {
             assertFalse(id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
         }
     }
+    /** SVG allows "a5 5 0 110 10"; Android reads 110 as one number and silently draws a different shape. */
+    @Test fun everyArcFlagIsSeparateSoAndroidDrawsTheOriginalShape(){
+        val number=Regex("[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?")
+        fun check(name:String,path:String)=Regex("[aA]([^a-zA-Z]*)").findAll(path).forEach{arc->
+            val n=number.findAll(arc.groupValues[1]).map{it.value}.toList()
+            assertEquals("$name: ${arc.value}",0,n.size%7)
+            n.chunked(7).forEach{assertTrue("$name: ${arc.value}",it[3] in setOf("0","1")&&it[4] in setOf("0","1"))}
+        }
+        val files=java.io.File("src/main/res").walk().filter{it.extension=="xml"&&it.parentFile.name.startsWith("drawable")}.toList()
+        assertTrue(files.any{it.name=="ic_provider_openrouter.xml"})
+        files.forEach{file->Regex("android:pathData=\"([^\"]+)\"").findAll(file.readText()).forEach{check(file.name,it.groupValues[1])}}
+        AksaraVectorIcons.paths.forEach{(name,paths)->paths.forEach{check(name,it)}}
+    }
     @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
         val icons=registry.moduleIcons

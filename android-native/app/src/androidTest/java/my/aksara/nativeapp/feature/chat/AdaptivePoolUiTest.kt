@@ -71,7 +71,7 @@ class AdaptivePoolUiTest {
     @Test fun oneConfirmationDecidesForAllThirteenAndClosingItKeepsTheOriginalEight() {
         var open by mutableStateOf(true)
         scene("dark") { AdaptivePoolReview(true); if (open) AdaptivePoolConfirmation { open = false } }
-        for (id in new) compose.onNodeWithText(ProviderIdentity.of(id)!!.name, substring = true).assertExists()
+        for (id in new) compose.onAllNodesWithText(ProviderIdentity.of(id)!!.name, substring = true).onFirst().assertExists()
         compose.onNodeWithText("Allow All 13").assertIsDisplayed().performClick()
         compose.waitForIdle()
         assertEquals(PublicProviderCatalog.ids, approved()); assertFalse(open)
@@ -91,12 +91,24 @@ class AdaptivePoolUiTest {
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             for ((i, name) in names.withIndex()) {
-                val row = compose.onNodeWithText(name).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-                val access = compose.onAllNodesWithText(providerAccessLabel(ProviderConnectionStatus.expected[i])).fetchSemanticsNodes().map { it.boundsInRoot }
+                val row = compose.onNodeWithText(name, useUnmergedTree = true).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val access = compose.onAllNodesWithText(providerAccessLabel(ProviderConnectionStatus.expected[i]), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
                 assertTrue("$look $name: inline label", access.any { it.left >= row.right && kotlin.math.abs(it.center.y - row.center.y) < 12f })
             }
-            compose.onNodeWithText(names.first()).performScrollTo(); compose.waitForIdle()
+            compose.onNodeWithText(names.first(), useUnmergedTree = true).performScrollTo(); compose.waitForIdle()
             keep("providers-$look", compose.onNodeWithTag("list").captureToImage().asAndroidBitmap())
+        }
+    }
+
+    /** Android draws each mark across its own box; a path it misreads leaves a fragment in one corner. */
+    @Test fun everyMarkIsDrawnWhole() {
+        for (id in ProviderConnectionStatus.expected) {
+            val asset = my.aksara.nativeapp.core.design.AksaraVectorIcons.drawables.getValue(humanisticProviderArtwork.getValue(id))
+            val size = 96; val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            context.getDrawable(asset)!!.apply { setBounds(0, 0, size, size); draw(android.graphics.Canvas(bitmap)) }
+            val inked = (0 until size).flatMap { x -> (0 until size).filter { y -> android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 60 }.map { x to it } }
+            val width = inked.maxOf { it.first } - inked.minOf { it.first }; val height = inked.maxOf { it.second } - inked.minOf { it.second }
+            assertTrue("$id covers ${width}x$height of $size", maxOf(width, height) > size * .75f && minOf(width, height) > size * .4f)
         }
     }
 

@@ -81,15 +81,15 @@ Local, monochrome vectors only; nothing is loaded remotely. Names and marks belo
 | Provider | Asset | Source and license |
 |---|---|---|
 | NaraRouter | res/drawable/ic_provider_nararouter.xml | Geometry of provider_nararouter.xml, traced from the reference supplied by the app owner; the lighter blue becomes a lighter white |
-| OpenRouter | res/drawable/ic_provider_openrouter.xml | Path unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), "openrouter" |
-| Groq | res/drawable/ic_provider_groq.xml | Path unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), "groq" |
-| Gemini | res/drawable/ic_provider_gemini.xml | Path unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), "gemini" |
+| OpenRouter | res/drawable/ic_provider_openrouter.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "openrouter" |
+| Groq | res/drawable/ic_provider_groq.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "groq" |
+| Gemini | res/drawable/ic_provider_gemini.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "gemini" |
 | SEA-LION | res/drawable/ic_provider_sealion.xml | Traced from the official SEA-LION-logo_v2-1.png on sea-lion.ai, which publishes no vector. Light areas only; the smallest islands are left out. No separate license is stated for the logo |
-| Cloudflare Workers AI | res/drawable/ic_provider_workers_ai.xml | Paths unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), "cloudflare" |
+| Cloudflare Workers AI | res/drawable/ic_provider_workers_ai.xml | Paths unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "cloudflare" |
 | CrowLLM | res/drawable/ic_provider_crowllm.xml | Paths unmodified from the official crowllm.com/favicon.svg, without its background tile |
 | APIsFreeLLM | res/drawable/ic_provider_apisfreellm.xml | Official apisfreellm.com/favicon.svg: a disc with the letter A. The file names Arial Bold; the cut-out uses the metric-compatible Liberation Sans Bold (SIL OFL 1.1) |
 | LLMFaucet | res/drawable/ic_provider_llmfaucet.xml | Traced from the official banner in github.com/llmfaucet/llmfaucet (MIT, Copyright (c) 2026 llmfaucet contributors), which publishes no vector |
-| Kilo | res/drawable/ic_provider_kilo.xml | Path unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), "kilocode", with a margin |
+| Kilo | res/drawable/ic_provider_kilo.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "kilocode", with a margin |
 | AI Horde | res/drawable/ic_provider_ai_horde.xml | Outline unmodified from github.com/Haidra-Org/haidra-assets (eb08468), haidra-logo/haidra-logo-path.svg, filled. That repository notes that its images may be trademarks of Haidra |
 | OVHcloud | res/drawable/ic_provider_ovhcloud.xml | Path unmodified from simple-icons 16.41.0 (CC0-1.0), "ovh"; upstream cites ovh.com/ca/en/newsroom |
 | BlockRun | res/drawable/ic_provider_blockrun.xml | Geometry of the official blockrun.ai/icon.svg |

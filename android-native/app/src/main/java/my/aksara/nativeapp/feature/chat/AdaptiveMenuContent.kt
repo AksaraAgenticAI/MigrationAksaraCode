@@ -254,11 +254,11 @@ internal object LocalModelOperationOwner {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AskesisStateRow("askesis",ON_DEVICE_MODEL_NAME,
             askesisDisplayStatus(model,if(working)owner.operation else "",progress,owner.networkWaiting)){
-            if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true){owner.cancel()}
+            if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true,AskesisControl){owner.cancel()}
             else if(model?.available==true){
                 val id=model.candidate.id
-                if(model.installed)AksaraCompactControl(uiLabel("Manage","Urus"),idle){expanded=!expanded}
-                else AksaraCompactControl(uiLabel("Download","Muat turun"),idle){
+                if(model.installed)AksaraCompactControl(uiLabel("Manage","Urus"),idle,AskesisControl){expanded=!expanded}
+                else AksaraCompactControl(uiLabel("Download","Muat turun"),idle,AskesisControl){
                     owner.start(app,id,"Download"){LocalChatRuntime.download(app,id,owner::report)}
                 }
             }
@@ -286,6 +286,9 @@ internal object LocalModelOperationOwner {
         if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
     }
 }
+
+/** Leaves the name and the status room on a 360 dp screen. */
+private val AskesisControl=Modifier.width(92.dp)
 
 @Composable private fun AskesisStateRow(icon:String,label:String,status:String,control:@Composable ()->Unit={}){
     Row(Modifier.fillMaxWidth().heightIn(min=44.dp).padding(horizontal=4.dp),
