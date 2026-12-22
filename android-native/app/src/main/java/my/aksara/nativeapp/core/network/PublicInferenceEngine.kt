@@ -200,8 +200,10 @@ internal class PublicInferenceEngine(
         val proven=direct.filter{health.verified(it.provider.id)}
         val ranked=proven.map{it to measured(it,needs)*modelScore(it,needs)}
         val best=ranked.maxWithOrNull(compareBy<Pair<Route.Direct,Double>>{it.second}.thenBy{-health.lastUsed(it.first.provider.id,it.first.model.id)})
-        if(gateway!=null)return if(best!=null&&best.second>measuredGateway(needs)*(if(gatewayPaused())0.1 else 1.0))best.first else gateway
-        return best?.first?:direct.maxByOrNull{measured(it,needs)*modelScore(it,needs)}
+        val paused=gatewayPaused()
+        if(best!=null&&(gateway==null||best.second>measuredGateway(needs)*(if(paused)0.1 else 1.0)))return best.first
+        // A gateway that just failed is asked again only when nothing else can take the question.
+        return gateway.takeUnless{paused}?:direct.maxByOrNull{measured(it,needs)*modelScore(it,needs)}?:gateway
     }
     private fun gatewayPaused()=health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds!=null
 
@@ -233,7 +235,9 @@ internal class PublicInferenceEngine(
                 return@flow
             }catch(e:IOException){
                 currentCoroutineContext().ensureActive()
-                if(visible||!refused(e))throw e
+                val recovers=!visible&&refused(e)
+                emitChatTiming("routeFailed="+(if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY)+" kind="+InferenceFailure.of(e)+" visible="+visible+" recovers="+recovers)
+                if(!recovers)throw e
                 last=e
                 when(route){
                     is Route.Gateway->{gatewayFailure=e;skip+=PublicProviderHealth.GATEWAY}
@@ -243,8 +247,8 @@ internal class PublicInferenceEngine(
             if(++refusals>=MAX_ROUTES)break
         }
         if(needs.task!=null)throw taskUnavailable((last as? RouteRefused)?.retryAfterSeconds)
-        throw gatewayFailure?:(last as? RouteRefused)?.let{ApiFailure(it.status?:503,"No eligible Adaptive route could answer right now. Your message is kept; tap Retry.",it.retryAfterSeconds?.toString())}
-            ?:last?:ApiFailure(503,"No eligible Adaptive route is available right now.")
+        throw gatewayFailure?:(last as? RouteRefused)?.let{RoutesExhausted(it.status?:503,"No eligible Adaptive route could answer right now. Your message is kept; tap Retry.",it.retryAfterSeconds?.toString())}
+            ?:last?:RoutesExhausted(503,"No eligible Adaptive route is available right now.")
     }
     private fun taskUnavailable(retryAfter:Long?=null)=ApiFailure(503,"The model this task started with is not available now. Progress is kept; the task can continue on the same model later.",retryAfter?.toString())
     /**
@@ -353,7 +357,7 @@ internal class PublicInferenceEngine(
             }
         }catch(e:RouteRefused){
             if(e is SharingWithdrawn)throw e
-            if(e.reason=="empty_answer")health.completed(id,route.model.id,false)
+            if(e.reason=="empty_answer"||e.reason=="malformed")health.completed(id,route.model.id,false)
             if(!(tentative&&e.status==400))health.failure(id,route.model.id,e.status,e.reason,e.retryAfterSeconds,e.confirmedWait,e.modelOnly,images)
             if(e.status in setOf(402,404,410))directory.refresh(route.provider,force=true)
             throw e

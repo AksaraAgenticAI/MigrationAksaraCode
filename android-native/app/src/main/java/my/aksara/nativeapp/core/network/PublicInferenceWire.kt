@@ -166,20 +166,28 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         var closed=false
         SseEvents.read(source,{decoder.terminal||closed}){event->
             if(event.trim()=="[DONE]"&&!decoder.finishSeen){closed=true;return@read}
-            // An explicit failure report before any text is a refusal, not an interrupted answer.
-            if(text.isEmpty()&&decoder.tools.calls.isEmpty()&&event.startsWith("{"))
-                JSONObject(event).let{row->if(row.has("error")&&!row.isNull("error"))throw errorRefusal(row)}
-            show(visible.accept(decoder.accept(event)))
+            val unseen=text.isEmpty()&&decoder.tools.calls.isEmpty()
+            show(visible.accept(try{
+                // An explicit failure report before any text is a refusal, not an interrupted answer.
+                if(unseen&&event.startsWith("{"))JSONObject(event).let{row->if(row.has("error")&&!row.isNull("error"))throw errorRefusal(row)}
+                decoder.accept(event)
+            }catch(e:Exception){
+                // A frame that cannot be read, before anything was shown, is a finished and useless answer.
+                if(unseen&&e !is RouteRefused&&(e is org.json.JSONException||e is IOException))throw RouteRefused(502,"malformed")
+                throw e
+            }))
         }
         show(visible.finish())
-        if(!decoder.terminal&&!decoder.finishSeen&&!closed)throw IOException(StreamEnd.message(text.isNotEmpty()))
+        // The response ended properly, so an endpoint that sent nothing is finished with the request. A connection that
+        // breaks fails while reading and never reaches this point.
         if(text.isBlank()&&decoder.tools.calls.isEmpty())throw RouteRefused(502,"empty_answer")
+        if(!decoder.terminal&&!decoder.finishSeen&&!closed)throw AnswerInterrupted(true)
         return Turn(text.toString(),decoder.model,decoder.truncated,decoder.usage,decoder.tools,spent(response))
     }
     /** Some endpoints ignore `stream` and answer with one JSON document. */
     private fun readBuffered(response:Response):Turn{
         val data=try{JSONObject(response.body?.boundedText(4_000_000).orEmpty())}
-            catch(e:org.json.JSONException){throw IOException("The provider returned an unreadable answer.",e)}
+            catch(_:org.json.JSONException){throw RouteRefused(502,"malformed")}
         if(data.has("error")&&!data.isNull("error"))throw errorRefusal(data)
         val choice=data.optJSONArray("choices")?.optJSONObject(0)?:throw RouteRefused(502,"empty_answer")
         val tools=ProviderToolCalls.fromResponse(PublicProviderCatalog.WIRE,data)

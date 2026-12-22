@@ -51,7 +51,7 @@ internal object PublicInferenceAdmission{
         val plan=prepared.getJSONObject("nativePlan")
         fun has(key:String)=prepared.has(key)&&!prepared.isNull(key)
         if(plan.optBoolean("visionSearch")||prepared.optBoolean("cameraVisionSearch"))return GatewayOnly.CAMERA_SEARCH
-        if(plan.optBoolean("search")||plan.optBoolean("url")||prepared.optBoolean("publicEvidence"))return GatewayOnly.GATEWAY_RESEARCH
+        if(plan.optBoolean("search")||prepared.optBoolean("publicEvidence"))return GatewayOnly.GATEWAY_RESEARCH
         if(prepared.optBoolean("calculatorOnly"))return GatewayOnly.CALCULATOR_RECEIPT
         if(prepared.optBoolean("nativeIntentOnly")||prepared.optString("nativeIntentImageContext").isNotBlank())return GatewayOnly.INTENT_RECORD
         if(listOf("nativeResults","nativeMcpProtocol","nativeAction").any(::has))return GatewayOnly.GATEWAY_CONTINUATION
