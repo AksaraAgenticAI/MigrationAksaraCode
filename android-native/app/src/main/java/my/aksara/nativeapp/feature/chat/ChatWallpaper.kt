@@ -47,9 +47,9 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 
 @Composable private fun ChatWallpaperContent(modifier:Modifier,ocean:Boolean){
     val appearance=LocalAksaraAppearance.current
-    val requestedWallpaper=appearance?.state?.wallpaper ?: "the_quiet_between_tides"
+    val requestedWallpaper=appearance?.state?.wallpaper ?: "the_art_of_returning"
     val imported=requestedWallpaper=="custom"||requestedWallpaper=="video"
-    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{imported}?:"the_quiet_between_tides")}
+    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{imported}?:"the_art_of_returning")}
     if(!imported)SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
@@ -128,7 +128,7 @@ internal fun wallpaperResource(id: String): Int = when (liveWallpaperBase(id)) {
     "nostalgic_horizon" -> R.drawable.nostalgic_horizon
     "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
     "the_creation_of_cat" -> R.drawable.the_creation_of_cat
-    "the_quiet_between_tides" -> R.drawable.the_quiet_between_tides
+    "the_art_of_returning" -> R.drawable.the_art_of_returning
     "veil_of_clouds" -> R.drawable.veil_of_clouds
-    else -> R.drawable.the_quiet_between_tides
+    else -> R.drawable.the_art_of_returning
 }

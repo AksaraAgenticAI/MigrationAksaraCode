@@ -44,4 +44,57 @@ class AksaraBrainTest {
         for(i in 0 until gateway.length())assertTrue(identity.contains(gateway.getString(i)))
         assertTrue(brain.identity(brain.sections.map{it.id}).length<=brain.maxChars)
     }
+
+    private val fixture=org.json.JSONObject(listOf("../../contracts/aksara-brain-retrieval.json","contracts/aksara-brain-retrieval.json")
+        .map{File(it)}.first{it.exists()}.readText()).getJSONArray("cases")
+    private fun strings(a:org.json.JSONArray)=(0 until a.length()).map{a.getString(it)}
+
+    @Test fun lexicalRankingIsIdenticalToTheGateway() {
+        assertTrue(fixture.length()>=30)
+        for(i in 0 until fixture.length()){
+            val row=fixture.getJSONObject(i)
+            assertEquals(row.getString("id"),strings(row.getJSONArray("ranked")),brain.rank(row.getString("question")))
+        }
+    }
+
+    @Test fun coldSemanticEngineStillDeliversTheRelevantKnowledge() {
+        // No E5 ids: this is what BYOK, ChatGPT and local routes receive just after app start.
+        assertTrue(brain.identity(brain.select("How do I delete a memory permanently?")).contains("KAWALAN MEMORI"))
+        assertTrue(brain.select("Apakah maksud fotosintesis?").isEmpty())
+        // A follow-up keeps the subject of the previous user turn.
+        assertTrue("dreaming-memory" in brain.select("Boleh terangkan lagi?","Apa itu Dreaming Memory?"))
+    }
+
+    @Test fun broadQuestionCannotCollapseIntoOneModule() {
+        val domains=brain.sections.associate{it.id to it.domain}
+        // Even when the semantic ranking leans towards Cortex, the overview leads and Cortex gets one slot.
+        val semantic=listOf("aksara-overview","linux-agent","cortex-workstation","cortex-agents")
+        val picked=brain.select("Terangkan seni bina lengkap Aksara",semantic=semantic)
+        assertEquals("aksara-overview",picked.first())
+        assertTrue(picked.toString(),picked.count{domains[it]=="cortex"}<=1)
+        // The always-on map names every part of the product with no selection at all.
+        for(part in listOf("Adaptive AI","BYOK","Unified Memory","Voice Notes","Live Translation","Aksara HUB","Connector","Dynamic Island","Cortex"))
+            assertTrue(part,brain.core.contains(part))
+    }
+
+    @Test fun semanticAndLexicalEvidenceAreFusedAndUnknownIdsIgnored() {
+        val picked=brain.select("Apa itu Cortex?",semantic=listOf("missing","cortex-agents","linux-agent"))
+        assertTrue(picked.containsAll(listOf("linux-agent","cortex-agents")))
+        assertFalse("missing" in picked)
+        assertTrue(picked.size<=AksaraBrain.MAX_SECTIONS)
+    }
+
+    @Test fun excerptKeepsWholeSectionsWithinItsBudget() {
+        val ids=listOf("live-translation","voice-audio")
+        val first=brain.sections.first{it.id=="live-translation"}.text
+        assertEquals(first,brain.excerpt(ids,first.length+1))
+        assertEquals("",brain.excerpt(ids,10))
+    }
+
+    @Test fun identityAfterProductDoesNotRepeatTheProductIdentity() {
+        val rest=brain.identityAfterProduct(null)
+        assertFalse(rest.startsWith("You are Aksara"))
+        assertTrue(brain.core.endsWith(rest.substringBefore(brain.persona).trim()))
+        assertTrue(rest.contains(brain.persona))
+    }
 }

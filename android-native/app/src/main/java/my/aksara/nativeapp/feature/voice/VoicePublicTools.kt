@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.voice
 
+import my.aksara.nativeapp.core.network.AksaraBrain
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.NativeActionDirective
 import my.aksara.nativeapp.core.network.NativeActionSchema
@@ -15,13 +16,15 @@ import org.json.JSONObject
  * Public, read-only functions for the live voice model. The model understands the spoken request (any
  * language, follow-ups) and calls one with structured arguments; Aksara maps the call onto the same validated
  * action vocabulary and executors that chat uses. Nothing private (device state, memory, location) is exposed:
- * live facts need a named place, and the owner's Web Search switch applies at execution.
+ * product knowledge is bundled reference
+ * text, live facts need a named place, and the owner's Web Search switch applies at execution.
  */
 internal object VoicePublicTools {
     private const val CRYPTO="aksara_crypto_quote"
     private const val COMMITS="aksara_project_commits"
     private const val WEATHER="aksara_weather"
     private const val PRAYER="aksara_prayer_times"
+    private const val KNOWLEDGE="aksara_product_knowledge"
 
     private fun str(description:String)=JSONObject().put("type","STRING").put("description",description)
     private fun enum(values:List<String>,description:String)=str(description).put("enum",JSONArray(values))
@@ -44,8 +47,20 @@ internal object VoicePublicTools {
             .put("description","JAKIM prayer times for a Malaysian place the user named. Ask for the place if none was said.")
             .put("parameters",obj(JSONObject().put("place",str("Malaysian place name")).put("when",enum(listOf("today","tomorrow"),"Which day"))
                 .put("prayer",enum(listOf("subuh","zohor","asar","maghrib","isyak"),"One prayer, omit for all")),"place","when")))
+        .put(JSONObject().put("name",KNOWLEDGE)
+            .put("description","Aksara's own documented features, architecture, history, status and limits. Reference facts, not live device state.")
+            .put("parameters",obj(JSONObject().put("topic",str("What to look up, in the user's words")),"topic")))
 
-    const val instruction="Untuk harga kripto, commit projek Aksara, cuaca atau waktu solat di tempat yang disebut, panggil fungsi Aksara yang sepadan dengan argumen berstruktur. Jika tempat tidak disebut, tanya dahulu. Jangan reka data. Jangan panggil fungsi untuk maklumat peribadi."
+    /** Bounded reference text for one topic; an unmatched topic returns the product overview. */
+    fun knowledge(brain:AksaraBrain,args:JSONObject):String?{
+        if(args.keys().asSequence().toSet()!=setOf("topic"))return null
+        val topic=(args.opt("topic") as? String)?.trim()?.take(300).orEmpty()
+        if(topic.isEmpty())return null
+        return brain.excerpt(brain.rank(topic,limit=3).ifEmpty{listOf(brain.sections.first().id)},3200)
+    }
+
+    const val instruction="Untuk soalan terperinci tentang fungsi, seni bina, sejarah atau had Aksara sendiri, panggil aksara_product_knowledge sebelum menjawab. "+
+        "Untuk harga kripto, commit projek Aksara, cuaca atau waktu solat di tempat yang disebut, panggil fungsi Aksara yang sepadan dengan argumen berstruktur. Jika tempat tidak disebut, tanya dahulu. Jangan reka data. Jangan panggil fungsi untuk maklumat peribadi."
 
     /** Validated directive for one live call; null when the call or its arguments are not acceptable. */
     fun directive(name:String,args:JSONObject):NativeActionDirective?{
@@ -71,7 +86,8 @@ internal object VoicePublicTools {
         return NativeActionDirective.parse(json.put("provider","gemini_live").put("model","live"))
     }
 
-    suspend fun execute(name:String,args:JSONObject,bridge:AksaraNativeSystemBridge,api:ChatApi,webSearchEnabled:Boolean=ChatWebSearchPreference.enabled()):String {
+    suspend fun execute(name:String,args:JSONObject,bridge:AksaraNativeSystemBridge,api:ChatApi,brain:AksaraBrain,webSearchEnabled:Boolean=ChatWebSearchPreference.enabled()):String {
+        if(name==KNOWLEDGE)return knowledge(brain,args)?:"Nyatakan topik tentang Aksara yang ingin diketahui."
         val d=directive(name,args)?:return "Permintaan tidak lengkap atau tidak disokong. Untuk cuaca dan waktu solat, nyatakan nama tempat."
         if(d.action.startsWith("live."))return LiveFactAction.fetch(api,d,webSearchEnabled).reply
         val request=SemanticNativeActions.request(d)?:return "Alat tidak tersedia untuk permintaan ini."

@@ -34,7 +34,9 @@ test('health runs four categories of real checks, each bounded on its own; prese
   assert.deepEqual([...health.matchAll(/^    (?:else )?check '?([^'\s]+(?: [^'\s]+)*?)'? \d+ /gm)].map(m=>m[1]),['Native ELF Loader','PTY','Shell','GCC','Python','Node.js','dpkg','npm']);
   assert.match(health,/timeout --kill-after=5s "\$limit" bash \/usr\/local\/bin\/aksara-doctor-functional full "\$@"/);
   assert.match(health,/apt-get -o Debug::NoLocking=true -qq check/);
-  assert.match(health,/dpkg --audit/);
+  // The database audit is its own line and never decides whether the functional package test runs.
+  assert.match(health,/cortex_package_database \|\| failed=1\n\s+check dpkg 240 pkg/);
+  assert.match(doctor,/cortex_package_database\(\)[\s\S]*?dpkg --audit/);
   assert.match(health,/cortex_network_probe \|\| failed=1/);
   assert.doesNotMatch(health,/cortex_agent_state|cortex_dependency_report|Agent Dependencies|mode=/);
   assert.doesNotMatch(probe,/QUICK_LOCAL|present \(not execution tested\)|\[FOUND\]/);
@@ -166,12 +168,12 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  // Replies are labelled with the engine that produced them; the model's own self-description is not rewritten.
  assert.match(panel,/internal fun cortexEngineName\(slot:CortexSlot\)=when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"opencode";CortexSlot\.HERMES->"hermes"\}/);
  assert.doesNotMatch(panel,/Big Pickle|big-pickle"\s*->|replace\([^)]*Big Pickle/i);
- assert.match(bubble,/LocalAccountAvatar\(Modifier.size\(20.dp\)\)/);
+ assert.match(bubble,/LocalAccountAvatar\(Modifier.size\(13.dp\)\)/);
  assert.match(bubble,/horizontalAlignment=Alignment.Start/);
  assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
  assert.match(bubble,/bubbleTint=AksaraUnifiedGlass\.chatBubble/);
  assert.match(panel,/agentEdge get\(\)=AksaraUnifiedGlass\.edge/);
- assert.match(bubble,/RoundedCornerShape\(22.dp\)/);
+ assert.match(bubble,/radius=22\.dp/);
  assert.doesNotMatch(bubble,/\.border\([^\n]*bubbleShape/);
  assert.match(bubble,/else AgentMarkdown\(value.take\(100000\)\)/);
  assert.match(panel,/CortexAgentBubble\(slot,turn.prompt,fromUser=true,onMenu=\{menu\(/);
@@ -179,14 +181,14 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.match(panel,/CortexAgentBubble\(slot,s.prompt,fromUser=true,onMenu=\{menu\(/);
  assert.match(panel,/CortexAgentBubble\(slot,s.answer,fromUser=false/);
  assert.doesNotMatch(panel,/Text\("❯ User"/);
- const header=section(panel,'val lastRoute=s.logs.asReversed()','if(busy){');
- assert.match(header,/Text\(cortexEngineName\(slot\)/);
- assert.match(header,/Adaptive Router/);
+ const header=section(panel,'AksaraText(cortexEngineName(slot)','if(busy&&s.operation!="install"){');
+ assert.match(panel,/AgentLine\(uiLabel\("Engine","Engine"\),cortexEngineName\(slot\)\)/);
+ assert.match(panel,/Adaptive Router/);
  assert.match(header,/IconButton\(onClick=/);
  assert.ok(header.indexOf('Text(cortexEngineName(slot)')<header.indexOf('IconButton(onClick='));
  assert.doesNotMatch(header,/Agentic Coding Agent|Autonomous Intelligence Agent|CortexAgentOrbit/);
  assert.doesNotMatch(panel,/AgentLine\("(Last Operation|Duration|Exit Code)"/);
- assert.match(panel,/s.exit\?\.let\{"Exit \$it"\}/);
+ assert.match(panel,/s\.exit\?\.let\{uiLabel\("engine exit \$it"/);
  assert.match(panel,/scroll.scrollTo\(next\)/);
 });
 

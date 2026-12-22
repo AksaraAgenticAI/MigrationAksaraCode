@@ -266,4 +266,11 @@ class LocalChatRouteTest {
         assertTrue(runCatching{AutonomousCore.parse("/agent crop image: 0,0,0,20")}.isFailure)
         assertFalse(NativeExecutionIntent.matches("how to crop image: 10,20,100,200"))
     }
+
+    @Test fun productFactsReachTheLocalModelOnlyWhenTheWindowAllows(){
+        val fact="LIVE TRANSLATION "+"x".repeat(500)
+        assertTrue(LocalChatRoute.prompt("Bahasa apa?",emptyList(),"",false,product=fact).contains(fact))
+        assertTrue(LocalChatRoute.prompt("Bahasa apa?",emptyList(),"",false,contextTokens=2048,product=fact).contains(fact))
+        assertFalse(LocalChatRoute.prompt("Bahasa apa?",emptyList(),"",false,contextTokens=640,product=fact).contains("LIVE TRANSLATION"))
+    }
 }

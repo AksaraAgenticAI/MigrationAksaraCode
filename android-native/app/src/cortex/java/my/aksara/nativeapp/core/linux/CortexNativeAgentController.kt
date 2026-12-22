@@ -8,7 +8,9 @@ import my.aksara.nativeapp.feature.chat.AksaraRuntimeService
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 
 /** [directory] is the Terminal's resolved working directory (host path); empty runs in the named workspace. */
-internal data class CortexNativeRequest(val operation:String,val prompt:String="",val directory:String="")
+internal data class CortexNativeRequest(val operation:String,val prompt:String="",val directory:String="",
+    /** Why this request could not start yet. Belongs to the request, so an earlier task's warning never shows in its approval. */
+    val issue:String="")
 /** The Terminal directory became unusable between submission and dispatch; nothing was started. */
 internal class CortexDirectoryUnavailable(message:String):IllegalStateException(message)
 internal data class CortexNativeTurn(val workspace:String,val prompt:String,val answer:String,val status:String,val session:String,val durationMs:Long?=null,val completedAtMs:Long?=null,val exitCode:Int?=null)
@@ -16,9 +18,11 @@ internal data class CortexNativeState(
     val workspace:String="default",val mode:String="build",val model:String="",val provider:String="",val session:String="",val profileId:String="",
     val pending:CortexNativeRequest?=null,val operation:String="",val status:String="Idle",
     val stages:Map<String,String> = emptyMap(),val activity:List<String> = emptyList(),
-    val liveOperation:String="",val liveDetail:String="",
-    val artifacts:List<CortexPreviewRuntime.StorageEntry> = emptyList(),val artifactNotice:Boolean=false,val artifactPartial:Boolean=false,
-    val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<String> = emptyList(),
+    val liveActivity:CortexActivityKind=CortexActivityKind.WAITING,
+    val artifacts:List<CortexArtifact> = emptyList(),val artifactNotice:Boolean=false,val artifactPartial:Boolean=false,val project:CortexTaskProject?=null,
+    /** Null until a run finishes; separate from [status], which is the engine's own outcome. */
+    val outcome:CortexTaskOutcome.Result?=null,
+    val answer:String="",val prompt:String="",val turns:List<CortexNativeTurn> = emptyList(),val logs:List<String> = emptyList(),val toolEvidence:List<CortexToolRecord> = emptyList(),
     val cancelOutcome:String="",val inspection:String="",val results:List<String> = emptyList(),val exit:Int?=null,val diagnostic:String="",
     val startedElapsedMs:Long=0L,val durationMs:Long?=null,val approval:CortexNativeApproval?=null,val approvalSending:Boolean=false,
     /** Directory of the last dispatched run (host path; empty = named workspace). A different one starts a new engine session. */
@@ -30,6 +34,7 @@ internal data class CortexNativeState(
             status=if(changed)"Idle" else status,operation=if(changed)"" else operation,
             answer=if(changed)"" else answer,prompt=if(changed)"" else prompt,
             artifacts=if(changed)emptyList() else artifacts,artifactNotice=if(changed)false else artifactNotice,artifactPartial=if(changed)false else artifactPartial,
+            project=if(changed)null else project,outcome=if(changed)null else outcome,
             toolEvidence=if(changed)emptyList() else toolEvidence,exit=if(changed)null else exit,
             diagnostic=if(changed)"" else diagnostic,results=emptyList(),inspection="",startedElapsedMs=if(changed)0L else startedElapsedMs,durationMs=if(changed)null else durationMs)
     }
@@ -37,6 +42,7 @@ internal data class CortexNativeState(
 
 /** Main-thread state owner; does not replay prompts after process death or write credentials. */
 internal class CortexNativeAgentController(private val app:Application,private val scope:CoroutineScope,private val changed:()->Unit) {
+    companion object { const val MAX_PROMPT=16000 }
     private val states=mutableStateMapOf<CortexSlot,CortexNativeState>()
     private val jobs=mutableStateMapOf<CortexSlot,Job>()
     private val checkpoints=app.getSharedPreferences("cortex_native_sessions",android.content.Context.MODE_PRIVATE)
@@ -128,7 +134,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     private fun id(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
     fun request(slot:CortexSlot,operation:String,prompt:String="",fromQueue:Boolean=false,directory:String=""):Boolean {
         if(slot==CortexSlot.MAIN||!historyReady(slot)||historyReadable[slot]!=true||isBusy(slot)||(!fromQueue&&queueRunning(slot))||state(slot).pending!=null||operation !in setOf("install","test","run"))return false
-        if(operation=="run"&&(prompt.isBlank()||prompt.length>16000))return false
+        if(operation=="run"&&(prompt.isBlank()||prompt.length>MAX_PROMPT))return false
         if(directory.isNotEmpty()&&(operation!="run"||!directory.startsWith("/")))return false
         update(slot){it.copy(pending=CortexNativeRequest(operation,prompt,directory))}
         return true
@@ -178,17 +184,17 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val other=activeSlots().filter{it!=slot}
         fun place(s:CortexNativeState,r:CortexNativeRequest?)=r?.directory?.takeIf{it.isNotEmpty()}?:s.directory.takeIf{s.operation=="run"&&it.isNotEmpty()}?:"workspace:"+s.workspace
         if(req.operation=="run"&&other.any{state(it).operation=="run"&&place(state(it),null)==place(old,req)}){
-            update(slot){it.copy(diagnostic="This workspace is in use by another agent. Wait for it to finish or choose another workspace.")}
+            update(slot){it.copy(pending=req.copy(issue="This workspace is in use by another agent. Wait for it to finish or choose another workspace."))}
             return false
         }
         if(other.isNotEmpty()&&my.aksara.nativeapp.feature.chat.NativeResourceGovernor.parallelism(app)<2){
-            update(slot){it.copy(diagnostic="Resource pressure: an agent is already running. Confirm again when it finishes.")}
+            update(slot){it.copy(pending=req.copy(issue="Resource pressure: an agent is already running. Confirm again when it finishes."))}
             return false
         }
         val warning=resourceWarning()
         val started=android.os.SystemClock.elapsedRealtime()
         if(req.operation in setOf("run","test"))providerReceipts.remove(slot)
-        update(slot){it.copy(startedElapsedMs=started,durationMs=null,approval=null,approvalSending=false,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveOperation="Waiting for engine event",liveDetail="",artifacts=emptyList(),artifactNotice=false,artifactPartial=false,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
+        update(slot){it.copy(startedElapsedMs=started,durationMs=null,approval=null,approvalSending=false,pending=null,operation=req.operation,status=if(req.operation=="install")"Installing" else "Running",stages=emptyMap(),activity=emptyList(),liveActivity=CortexActivityKind.WAITING,artifacts=emptyList(),artifactNotice=false,artifactPartial=false,project=null,outcome=null,logs=listOfNotNull(warning),cancelOutcome="",toolEvidence=emptyList(),answer="",prompt=req.prompt,exit=null,diagnostic="",inspection="",results=emptyList())}
         val cancellationOwner=Any()
         val activityLabel=CORTEX_ACTIVITY
         val job=scope.launch(start=CoroutineStart.LAZY) {
@@ -207,7 +213,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val directoryChanged=req.operation=="run"&&req.directory!=old.directory
                 if(req.operation=="run")update(slot){it.copy(directory=req.directory)}
                 timeline.mark("directory")
+                val touched=linkedSetOf<String>()
                 val before=if(req.operation=="run")try{CortexArtifacts.snapshot(app,folder)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
+                val runStartedMs=System.currentTimeMillis()
                 timeline.mark("snapshot")
                 val profile=if(req.operation=="install")null else withContext(Dispatchers.IO){CortexProfileVault.selected(app,slot)}
                 val resolvedModel=if(profile!=null)profile.info.model else if(slot==CortexSlot.HERMES) "aksara-auto-free" else if(slot==CortexSlot.OPENCODE&&req.operation in setOf("run","test")&&old.model.isBlank()&&old.session.isBlank()){
@@ -232,6 +240,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 val result=CortexNativeAgentEngine.execute(app,id(slot),folder,req.operation,req.prompt,old.mode,resolvedModel,resolvedProvider,if(routeChanged)"" else old.session,profile?.credential()?:credentials[slot]){event->
                     timeline.event(event.type)
                     if(event.type=="text")textEvents++
+                    touched+=event.paths
                     if(event.type=="tool_result" || event.type=="tool" && event.text=="completed")toolEvents++
                     update(slot){s->
                         val activity=when(event.type){
@@ -239,31 +248,18 @@ internal class CortexNativeAgentController(private val app:Application,private v
                             "start","step_finish","tool","tool_result","error","result","waiting","cancel"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
                             else->s.activity
                         }
-                        val operation=when(event.type){
-                            "stage"->event.label+" · "+event.text
-                            "start"->event.label.ifBlank{"Engine started"}
-                            "approval"->"Waiting for your approval"
-                            "approval_closed"->"Awaiting engine event"
-                            "text"->"Receiving agent response"
-                            "tool"->event.label.ifBlank{"Tool"}+event.text.takeIf{it.isNotBlank()}?.let{" · "+it}.orEmpty()
-                            "tool_result"->event.label.ifBlank{"Tool"}+" · "+event.text.ifBlank{"Returned"}
-                            "step_finish"->"Step finished · "+event.label
-                            "result"->"Final result received"
-                            "waiting"->"Waiting for engine event"
-                            "error"->"Engine reported an error"
-                            "cancel"->"Cancellation · "+event.label
-                            else->s.liveOperation
-                        }
-                        val detail=when(event.type){
-                            "tool","tool_result"->event.detail.lineSequence().firstOrNull{it.startsWith("Command: ")}?.take(180).orEmpty()
-                            "log"->s.liveDetail
-                            else->""
+                        // Only what the engine reported: an approval, a tool call it named, or text it is writing.
+                        val live=when(event.type){
+                            "approval"->CortexActivityKind.APPROVAL
+                            "tool"->event.record?.kind?:s.liveActivity
+                            "approval_closed","start","step_finish","text","result"->CortexActivityKind.THINKING
+                            else->s.liveActivity
                         }
                         s.copy(approval=when(event.type){"approval"->event.approval;"approval_closed"->if(s.approval?.nonce==event.text)null else s.approval;else->s.approval},
                             approvalSending=if(event.type=="approval"||event.type=="approval_closed"&&s.approval?.nonce==event.text)false else s.approvalSending,
-                            liveOperation=operation,liveDetail=detail,cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
+                            liveActivity=live,cancelOutcome=if(event.type=="cancel")event.label else s.cancelOutcome,stages=if(event.type=="stage")s.stages+(event.label to event.text)else s.stages,
                             activity=activity.takeLast(100),logs=if(event.type=="log")(s.logs+event.text.lines()).takeLast(1000) else s.logs,
-                            toolEvidence=if(event.type in setOf("tool","tool_result")&&event.detail.isNotEmpty())(s.toolEvidence+(event.label+" · "+event.text+"\n"+event.detail)).takeLast(40) else s.toolEvidence,session=if(req.operation=="run"&&event.session.isNotEmpty())event.session else s.session,
+                            toolEvidence=event.record?.let{CortexTaskActivity.record(s.toolEvidence,it)}?:s.toolEvidence,session=if(req.operation=="run"&&event.session.isNotEmpty())event.session else s.session,
                             answer=when(event.type){"text"->(s.answer+event.text).take(100000);"result"->event.text;else->s.answer})
                     }
                 }
@@ -274,14 +270,19 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     providerReceipts[slot]=CortexProviderEvidence(req.operation,inferenceOnline[slot]==true,result.exit,(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),result.events,textEvents,toolEvents,result.diagnostic.takeIf{it in setOf("Provider Authentication Failed","Provider Quota / Rate Limit","Provider Billing / Credits","Network / TLS Failure","Model / Provider Configuration","Model / Provider Configuration (HTTP 404)")}.orEmpty())
                 }
                 val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->if(result.diagnostic=="Native Runtime / Dependency Failure")"Runtime / Dependency Failure" else "Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
-                val after=if(req.operation=="run"&&before!=null)try{CortexArtifacts.snapshot(app,folder)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
-                val artifacts=if(before!=null&&after!=null)CortexArtifacts.changes(before,after) else emptyList()
+                val after=if(req.operation=="run")try{CortexArtifacts.snapshot(app,folder)}catch(e:CancellationException){throw e}catch(_:Exception){null} else null
+                val artifacts=if(after!=null)CortexArtifacts.changes(before,after,runStartedMs) else emptyList()
+                val project=after?.let{CortexArtifacts.project(before,it,artifacts,touched.toList())}
                 timeline.mark("artifacts")
-                val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30||result.exit!=0)
-                val missing=if(req.operation=="run"&&result.exit==0)CortexTaskEvidence.missing(req.prompt,artifacts.filter{it.bytes>0}.map{it.relative})else emptySet()
-                val status=if(req.operation=="run"&&!result.terminal&&!(result.events==0&&result.exit in setOf(69,75,126,127)))"Outcome Unknown" else if(missing.isNotEmpty()||(req.operation=="run"&&result.exit==0&&(partial||result.answer.isBlank()&&artifacts.isEmpty())))"Partial / Unverified" else if(req.operation=="test"&&result.exit==0&&result.answer.isBlank())"Partial / Unverified" else engineStatus
-                val evidenceDiagnostic=if(status=="Outcome Unknown")listOf(result.diagnostic,"Inspect the recorded session and Storage before retrying.").filter{it.isNotBlank()}.joinToString(" · ") else if(missing.isNotEmpty())"Requested artifact not observed: "+missing.joinToString()+". Inspect Storage; engine exit is not task verification." else if(status=="Partial / Unverified"&&result.diagnostic.isBlank())"Execution evidence incomplete. Inspect session and Storage before continuing." else result.diagnostic
-                update(slot){s->s.copy(status=status,artifacts=artifacts.take(30),artifactNotice=artifacts.isNotEmpty(),artifactPartial=partial,liveOperation="",liveDetail="",exit=result.exit,diagnostic=evidenceDiagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
+                // How much of the directory was seen is its own fact; it never decides whether the engine succeeded.
+                val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30)
+                val outcome=if(req.operation=="run")CortexTaskOutcome.run(result.exit,result.terminal,result.events,result.answer,engineStatus,artifacts.size,
+                    if(result.exit==0)CortexTaskOutcome.deliverable(req.prompt,artifacts.filter{it.entry.bytes>0}.map{it.entry.relative},
+                        after?.let{CortexArtifacts.within(it,project)}.orEmpty(),state(slot).toolEvidence.size,after!=null&&!after.partial)
+                    else CortexTaskOutcome.Deliverable.NONE_REQUESTED to emptySet()) else null
+                val status=outcome?.status?:if(req.operation=="test"&&result.exit==0&&result.answer.isBlank())"Partial / Unverified" else engineStatus
+                val evidenceDiagnostic=if(status=="Outcome Unknown")listOf(result.diagnostic,"Inspect the recorded session and Storage before retrying.").filter{it.isNotBlank()}.joinToString(" · ") else result.diagnostic
+                update(slot){s->s.copy(status=status,outcome=outcome,artifacts=artifacts.take(30),artifactPartial=partial,project=project,exit=result.exit,diagnostic=evidenceDiagnostic,answer=if(req.operation=="run"||req.operation=="test")result.answer else s.answer,
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),result.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){
@@ -477,7 +478,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     }
                     receipt.await()
                     val done=state(slot)
-                    val success=done.status=="Completed"&&done.exit==0&&!done.artifactPartial&&done.diagnostic.isBlank()
+                    val success=done.exit==0&&done.outcome?.settled==true&&done.diagnostic.isBlank()
                     q=q.mark(current,if(success)"Completed" else "Stopped").copy(model=done.model)
                     persistQueue(slot,q);current=-1
                     if(!success)break

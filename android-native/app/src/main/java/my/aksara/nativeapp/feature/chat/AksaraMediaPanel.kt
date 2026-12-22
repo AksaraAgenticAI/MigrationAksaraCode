@@ -55,7 +55,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
     AksaraButton(uiLabel("Select media","Pilih media"),{picker.launch(arrayOf("audio/*","video/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=job==null)
     AksaraText(uiLabel("Duration from start (1–300 seconds)","Tempoh dari awal (1–300 saat)"),size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
-        BasicTextField(seconds,{seconds=it.filter(Char::isDigit).take(3)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.foregroundInk))
+        BasicTextField(seconds,{seconds=it.filter(Char::isDigit).take(3)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(AksaraColors.foregroundInk))
     }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraButton(uiLabel("Extract WAV","Ekstrak WAV"),{start(AksaraMediaEngine.Mode.AUDIO_WAV)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)

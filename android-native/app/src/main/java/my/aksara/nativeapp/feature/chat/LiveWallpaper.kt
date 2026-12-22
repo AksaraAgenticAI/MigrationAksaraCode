@@ -39,82 +39,122 @@ import my.aksara.nativeapp.core.design.aksaraAnimationsEnabled
 import java.io.File
 
 /**
- * The real-time wallpaper: an AGSL program that moves the approved The Quiet Between Tides artwork (ocean swell and
- * glints). It draws in Compose, so the shared Haze source records every frame and Liquid Glass refracts the moving
- * scene. Owner decision (post-build #754): it is the only live wallpaper besides an imported video.
+ * The real-time wallpaper: an AGSL program that lets the sea in The Art of Returning come in and go back. It draws in
+ * Compose, so the shared Haze source records every frame and Liquid Glass refracts the moving scene. Owner decision:
+ * it is the only live wallpaper besides an imported video.
+ *
+ * The artwork looks straight down on a beach, with three water lines: the breaking wave, the edge of the shallow
+ * water and the last wash on the sand. [breaker], [shallows] and [wash] trace them in artwork pixels, left to right
+ * at even steps, so the water moves along its real shoreline while the dry sand stays still.
  */
 internal object LiveWallpaperShaders {
-    private const val COMMON = """
+    const val ART_WIDTH = 662
+    const val ART_HEIGHT = 1215
+    val breaker = intArrayOf(317,323,321,325,328,328,332,333,339,342,336,331,332,334,334,332,334,333,336,335,335,337,333,338,334,336,339,339,336,335,334,338,339,343)
+    val shallows = intArrayOf(611,610,612,619,620,618,621,626,629,630,635,642,647,653,659,665,671,673,678,680,685,685,689,694,694,694,690,690,693,695,696,695,699,700)
+    val wash = intArrayOf(871,872,872,874,875,876,878,880,883,884,882,881,879,879,882,884,887,890,895,900,902,907,908,907,904,901,899,901,905,912,919,921,920,919)
+
+    /** Artwork y at which each colour channel of the shoreline map starts, and the height that its 255 steps cover. */
+    val mapStart = intArrayOf(300, 600, 860)
+    val mapSpan = intArrayOf(64, 112, 64)
+
+    /** The three lines as one row of pixels, which the shader reads with linear filtering. */
+    fun shoreline(): IntArray = IntArray(wash.size) { i ->
+        fun step(line: IntArray, channel: Int) = Math.round((line[i] - mapStart[channel]) * 255f / mapSpan[channel])
+        (0xFF shl 24) or (step(breaker, 0) shl 16) or (step(shallows, 1) shl 8) or step(wash, 2)
+    }
+
+    /**
+     * Every period divides one hour, where the clock wraps, so the motion never jumps; the periods share no short
+     * common multiple, so successive waves differ. All lengths are artwork pixels.
+     */
+    private const val RETURNING = """
         uniform shader image;
+        uniform shader shore;
         uniform float2 imageSize;
         uniform float2 size;
+        uniform float shoreSteps;
         uniform float time;
-        float2 cover(float2 p) {
-            float s = max(size.x/imageSize.x, size.y/imageSize.y);
-            return (p-(size-imageSize*s)*0.5)/s;
+        const float HOUR = 0.0017453293;
+        half3 art(float2 a) { return image.eval(clamp(a, float2(0.5), imageSize-float2(0.5))).rgb; }
+        // How far a wave has come in, 0 to 1: it arrives faster than it drains, and not everywhere at once.
+        float surge(float t, float x) {
+            float a = t*360.0*HOUR - x*0.0035;
+            float b = t*223.0*HOUR + x*0.0052;
+            return 0.5 + 0.31*sin(a+0.45*sin(a)) + 0.19*sin(b);
         }
-        half4 art(float2 p) { return image.eval(clamp(cover(p), float2(0.5), imageSize-float2(0.5))); }
-        float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7)))*43758.5453); }
-        float noise(float2 p) {
-            float2 i = floor(p); float2 f = fract(p); float2 u = f*f*(3.0-2.0*f);
-            return mix(mix(hash(i), hash(i+float2(1,0)), u.x), mix(hash(i+float2(0,1)), hash(i+float2(1,1)), u.x), u.y);
-        }
-    """
-
-    /** Ocean swell refracts the lower scene, light glints on wave crests, and the sky drifts very slowly. */
-    private const val TIDES = COMMON + """
         half4 main(float2 p) {
-            float2 uv = p/size; float k = size.x/1080.0;
-            float water = smoothstep(0.42, 0.78, uv.y);
-            float w1 = sin(p.x*0.017/k + time*0.85 + sin(p.y*0.010/k + time*0.35)*2.0);
-            float w2 = sin(p.x*0.039/k - time*1.20 + p.y*0.021/k);
-            float2 swell = float2(w1*2.4+w2*1.2, (w1+w2)*1.8)*k*water*(0.35+uv.y);
-            float2 sky = float2(sin(time*0.045)*7.0*k, 0.0)*(1.0-water)*(1.0-uv.y);
-            half4 c = art(p+swell+sky);
-            half luminance = dot(c.rgb, half3(0.299, 0.587, 0.114));
-            // Glints are small sparkles where a crest meets the light, not continuous bands along the wave product.
-            float crest = smoothstep(0.35, 0.9, w1*w2);
-            float sparkle = smoothstep(0.80, 0.97, noise(float2(p.x/(3.2*k)+time*0.9, p.y/(1.6*k)-time*0.4)));
-            float glint = crest*sparkle*water;
-            c.rgb += half3(glint*0.22)*smoothstep(half(0.35), half(0.9), luminance);
-            return c;
+            float s = max(size.x/imageSize.x, size.y/imageSize.y);
+            float2 a = (p-(size-imageSize*s)*0.5)/s;
+            float3 rest = float3(300.0, 600.0, 860.0) + float3(64.0, 112.0, 64.0)*
+                float3(shore.eval(float2(clamp(a.x/imageSize.x, 0.0, 1.0)*(shoreSteps-1.0)+0.5, 0.5)).rgb);
+
+            // A wave passes the breaker first, then the shallows, then washes up the sand.
+            float3 line = rest + float3(mix(-14.0, 22.0, surge(time+2.8, a.x)),
+                mix(-8.0, 24.0, surge(time+1.4, a.x)), 56.0*surge(time, a.x));
+
+            // The water between two lines moves with them; the picture is never folded or pulled past a line.
+            float y = a.y < line.x ? a.y*rest.x/line.x
+                : a.y < line.y ? mix(rest.x, rest.y, (a.y-line.x)/(line.y-line.x))
+                : a.y < line.z ? mix(rest.y, rest.z, (a.y-line.y)/(line.z-line.y))
+                : a.y-line.z+rest.z;
+            float front = line.z+6.0;
+            float water = 1.0-smoothstep(front-2.0, front+2.0, a.y);
+
+            half3 c = art(a);
+            // Sand the last wash reached stays slightly darker while it drains.
+            float reach = max(front, rest.z+6.0+56.0*max(surge(time-1.6, a.x)-0.10, surge(time-3.2, a.x)-0.24));
+            c *= mix(half3(1.0), half3(0.93, 0.945, 0.95), half(1.0-smoothstep(reach-16.0, reach, a.y)));
+            if (water > 0.0) {
+                // Swell rolls toward the sand and bends the light on it; it fades out at the last wash.
+                float open = 1.0-smoothstep(rest.y-40.0, rest.z-30.0, y);
+                float roll = y*0.055 - time*900.0*HOUR + 1.4*sin(a.x*0.011+time*97.0*HOUR) + 0.5*sin(a.x*0.031-time*151.0*HOUR);
+                float cross = y*0.021 + a.x*0.012 - time*420.0*HOUR;
+                float2 bend = float2(1.6*cos(cross), 2.4*cos(roll))*open;
+                half3 sea = art(float2(a.x, y)+bend);
+                sea *= half(1.0+open*(0.035*sin(roll)+0.02*sin(cross)));
+                c = mix(c, sea, half(water));
+            }
+            return half4(clamp(c, half3(0.0), half3(1.0)), 1.0);
         }
     """
 
     fun source(id: String): String? = when (id) {
-        "live:the_quiet_between_tides" -> TIDES
+        "live:the_art_of_returning" -> RETURNING
         else -> null
     }
 }
 
-/** One clock for every live surface, so the root wallpaper, preview and thumbnails stay in step. */
+/** One clock for every live surface, so the root wallpaper and the preview stay in step. */
 private val liveEpoch = System.nanoTime()
+
+/** The live clock in seconds, wrapped each hour in whole nanoseconds so it keeps its precision. */
+private fun liveSeconds(now: Long): Float = ((now - liveEpoch).coerceAtLeast(0L) % 3_600_000_000_000L) / 1e9f
 
 /** Ambient motion is slow; 30 frames a second keeps it smooth and halves shader and glass-blur work. */
 private const val LIVE_FRAME_NANOS = 30_000_000L
 
-@Composable internal fun LiveShaderWallpaper(id: String, modifier: Modifier = Modifier, thumbnail: Boolean = false) {
+@Composable internal fun LiveShaderWallpaper(id: String, modifier: Modifier = Modifier) {
     val source = LiveWallpaperShaders.source(id)
-    if (source == null || Build.VERSION.SDK_INT < 33) {
+    val animate = aksaraAnimationsEnabled() && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
+    // Without motion the original artwork is shown as it is.
+    if (source == null || Build.VERSION.SDK_INT < 33 || !animate) {
         Image(androidx.compose.ui.res.painterResource(wallpaperResource(id)), null, modifier, contentScale = ContentScale.Crop)
         return
     }
     val context = LocalContext.current
-    val art by produceState(LiveArtwork.cached(id, thumbnail), id, thumbnail) {
-        if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, id, thumbnail) }
+    val art by produceState(LiveArtwork.cached(id), id) {
+        if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, id) }
     }
     val shader = remember(id) { RuntimeShader(source) }
-    // A list thumbnail is a still frame: only the full-size wallpaper and its preview animate.
-    val time = remember { mutableFloatStateOf(12f) }
+    val time = remember { mutableFloatStateOf(liveSeconds(System.nanoTime())) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val animate = !thumbnail && aksaraAnimationsEnabled() && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
-    LaunchedEffect(id, animate) {
-        if (!animate) return@LaunchedEffect
+    LaunchedEffect(id) {
         // Frames run only while the screen is visible; the clock keeps going, so motion resumes in place.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var last = 0L
             while (true) withFrameNanos { now ->
-                if (now - last >= LIVE_FRAME_NANOS) { last = now; time.floatValue = ((now - liveEpoch) / 1e9f) % 3600f }
+                if (now - last >= LIVE_FRAME_NANOS) { last = now; time.floatValue = liveSeconds(now) }
             }
         }
     }
@@ -123,9 +163,16 @@ private const val LIVE_FRAME_NANOS = 30_000_000L
         Image(androidx.compose.ui.res.painterResource(wallpaperResource(id)), null, modifier, contentScale = ContentScale.Crop)
         return
     }
-    val input = remember(image) { image to BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+    val input = remember(image) { image to linearShader(image) }
+    val shore = remember {
+        val line = LiveWallpaperShaders.shoreline()
+        line.size to linearShader(android.graphics.Bitmap.createBitmap(line, line.size, 1, android.graphics.Bitmap.Config.ARGB_8888))
+    }
     Canvas(modifier) {
         shader.setInputShader("image", input.second)
+        // Positions, not colours: an input buffer is never colour-converted.
+        shader.setInputBuffer("shore", shore.second)
+        shader.setFloatUniform("shoreSteps", shore.first.toFloat())
         shader.setFloatUniform("imageSize", input.first.width.toFloat(), input.first.height.toFloat())
         shader.setFloatUniform("size", size.width, size.height)
         shader.setFloatUniform("time", time.floatValue)
@@ -133,18 +180,21 @@ private const val LIVE_FRAME_NANOS = 30_000_000L
     }
 }
 
+@androidx.annotation.RequiresApi(33)
+private fun linearShader(bitmap: android.graphics.Bitmap) =
+    BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
+
 /**
- * Decoded artwork shared by every live surface (root wallpaper, preview, thumbnails), so returning to a screen or
+ * Decoded artwork shared by every live surface (root wallpaper and preview), so returning to a screen or
  * opening Customize does not decode the same image again. Bounded by bytes; least recently used goes first.
  */
 private object LiveArtwork {
     private val cache = object : android.util.LruCache<String, android.graphics.Bitmap>(40 shl 20) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.allocationByteCount
     }
-    private fun key(id: String, thumbnail: Boolean) = "$id:$thumbnail"
-    fun cached(id: String, thumbnail: Boolean): android.graphics.Bitmap? = cache.get(key(id, thumbnail))
-    fun load(context: Context, id: String, thumbnail: Boolean): android.graphics.Bitmap? =
-        cached(id, thumbnail) ?: decodeArtwork(context, id, if (thumbnail) 160 else 1600)?.also { cache.put(key(id, thumbnail), it) }
+    fun cached(id: String): android.graphics.Bitmap? = cache.get(id)
+    fun load(context: Context, id: String): android.graphics.Bitmap? =
+        cached(id) ?: decodeArtwork(context, id, 1600)?.also { cache.put(id, it) }
 }
 
 private fun decodeArtwork(context: Context, id: String, longSide: Int): android.graphics.Bitmap? = runCatching {

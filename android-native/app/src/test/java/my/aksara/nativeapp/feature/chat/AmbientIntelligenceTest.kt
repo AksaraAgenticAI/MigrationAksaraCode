@@ -36,12 +36,6 @@ class AmbientIntelligenceTest {
         assertTrue(gate.started(true))
         assertFalse(gate.started(true))
     }
-    @Test fun selfInventoryDoesNotTreatUnrelatedQuestionsAsLocal() {
-        assertEquals("capabilities",AksaraIntelligenceV8.inventoryIntent("Senaraikan semua kemampuan kau sekarang."))
-        assertEquals("models",AksaraIntelligenceV8.inventoryIntent("Apakah model AI offline yang disokong oleh Aksara?"))
-        assertNull(AksaraIntelligenceV8.inventoryIntent("Cari berita terkini."))
-        assertNull(AksaraIntelligenceV8.inventoryIntent("Senaraikan semua kemampuan kau sekarang.\nCari berita hari ini."))
-    }
     @Test fun catalogHasExactCountsAndUniqueIdsAndText() {
         val rows=catalog()
         assertEquals(3000,rows.size)

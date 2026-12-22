@@ -248,7 +248,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                             AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")},onMode=onMode)
+                                onExpandedChange={expandedProviderId=it},onMode=onMode)
                         }
                         "code" -> CodeEngineContent(onNavigate)
                         "terminal" -> TerminalContent()
@@ -282,7 +282,7 @@ import my.aksara.nativeapp.feature.tools.*
                             Spacer(Modifier.height(12.dp))
                             Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                                 AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                    onExpandedChange={expandedProviderId=it},onHybridInfo={onClose();onAsk("Apa Itu Hybrid AI?")},onMode=onMode)
+                                    onExpandedChange={expandedProviderId=it},onMode=onMode)
                             }
                         }
                         "attachments" -> {

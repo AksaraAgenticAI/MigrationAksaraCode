@@ -7,9 +7,9 @@ if [ "${1:-}" = "--check" ] || [ "$#" -eq 0 ]; then
     printf 'Example: cd %s/Download\n' "$target"
     exit 0
   fi
-  printf '[LIMITED] Android shared storage is not accessible. Grant Aksara storage/photo and video access in Android app settings, then restart the Ubuntu session.\n' >&2
+  printf '[LIMITED] Storage access is not allowed yet. Allow it in Cortex HUB > Storage > Allow Access.\n' >&2
   exit 1
 fi
 printf 'Usage: termux-setup-storage [--check]\n'
-printf '%s\n' 'Aksara uses Android shared storage directly; this command checks access and does not bypass Android permissions.'
+printf '%s\n' 'Checks whether Aksara can access your files. It does not bypass Android permissions.'
 exit 2

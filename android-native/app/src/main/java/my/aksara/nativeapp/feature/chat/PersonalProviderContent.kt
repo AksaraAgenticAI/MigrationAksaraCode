@@ -37,7 +37,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** Configuration surfaces only until the common inference/permission integration is verified. */
 @Composable internal fun AdaptiveAccessContent(
-    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,onHybridInfo:(()->Unit)?=null,onMode:((String)->Unit)?=null
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,onMode:((String)->Unit)?=null
 ){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
@@ -337,7 +337,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.padding(9.dp),singleLine=true,enabled=enabled,
             keyboardOptions=KeyboardOptions(keyboardType=if(password)KeyboardType.Password else KeyboardType.Text),
             visualTransformation=if(password)PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=12.sp),
+            textStyle=TextStyle(color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp),
             decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterStart){
                 if(password&&value.isEmpty()) AksaraText(uiLabel("Enter your API key","Masukkan kunci API"),Modifier.fillMaxWidth(),size=12f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                 inner()

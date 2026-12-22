@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -54,7 +55,7 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
-    "the_quiet_between_tides" to "The Quiet Between Tides",
+    "the_art_of_returning" to "The Art of Returning",
     "veil_of_clouds" to "Veil of Clouds",
     "behind_the_rose_wall" to "Behind The Rose Wall",
     "moonlight_farewell" to "Moonlight Farewell",
@@ -63,10 +64,10 @@ private val builtInWallpaperOptions=listOf(
     "the_creation_of_cat" to "The Creation of Cat"
 )
 private val liveWallpaperOptions=listOf(
-    "live:the_quiet_between_tides" to "The Quiet Between Tides"
+    "live:the_art_of_returning" to "The Art of Returning"
 )
 private fun wallpaperDisplayName(id:String):String =
-    (builtInWallpaperOptions+liveWallpaperOptions).firstOrNull{it.first==id}?.second ?: "The Quiet Between Tides"
+    (builtInWallpaperOptions+liveWallpaperOptions).firstOrNull{it.first==id}?.second ?: "The Art of Returning"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
@@ -116,14 +117,9 @@ private fun wallpaperDisplayName(id:String):String =
         }
         "colors"->{
             AppearancePreview()
-            ColorEditor(uiLabel("Icon Color","Warna Ikon"),appearance.iconHex.takeIf{appearance.customIconInk}.orEmpty(),onDefault=controller::defaultIconArtwork){controller.colors(it,controller.state.accentHex,customIconInk=true)}
-            if(appearance.theme=="default") AksaraSettingsCluster {
-                Row(Modifier.fillMaxWidth().heightIn(min=43.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    AksaraText(uiLabel("Font Color","Warna Fon"),Modifier.weight(1f),size=12f,weight=600)
-                    AksaraText(uiLabel("White","Putih"),size=10.5f,color=AksaraUnifiedGlass.secondary)
-                    Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White))
-                }
-            } else ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
+            // A theme-default ink saved by an earlier build renders the same foreground as the white swatch.
+            ColorEditor(uiLabel("Icon Color","Warna Ikon"),if(appearance.customIconInk)appearance.iconHex else "F4F7FB"){controller.colors(it,controller.state.accentHex,customIconInk=true)}
+            ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
         }
         "wallpaper"->{
             AppearancePreview()
@@ -136,7 +132,7 @@ private fun wallpaperDisplayName(id:String):String =
                 if(live) {
                     liveWallpaperOptions.forEach { (id,title) ->
                         AksaraSettingsAlignedRow(title,{controller.wallpaper(id)},value=if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null){
-                            LiveShaderWallpaper(id,Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)),thumbnail=true)
+                            WallpaperThumbnail(id,controller)
                         }
                     }
                     if(controller.video.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Video","Video Diimport"),{controller.wallpaper("video")},value=if(appearance.wallpaper=="video")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("video",controller) }
@@ -157,14 +153,6 @@ private fun wallpaperDisplayName(id:String):String =
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");"video"->uiLabel("Imported Video","Video Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
-                AksaraSettingsToggleRow(uiLabel("Sound Effect","Kesan Bunyi"),"volume",appearance.soundEffects){on->
-                    controller.soundEffects(on)
-                    if(on)AksaraFeedback.play(context,AksaraSound.TOGGLE)
-                }
-                AksaraSettingsToggleRow(uiLabel("Haptic Feedback","Maklum Balas Haptik"),"haptic",appearance.hapticFeedback){on->
-                    controller.hapticFeedback(on)
-                    AksaraFeedback.play(context,AksaraSound.TOGGLE)
-                }
             }
             if(resetConfirm) {
                 AksaraText(uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),size=12f)
@@ -176,19 +164,6 @@ private fun wallpaperDisplayName(id:String):String =
         }
     }
 }
-/** ON/OFF on the right edge of a settings row, using the shared selector; the value applies immediately. */
-@Composable private fun AksaraSettingsToggleRow(title:String,icon:String,enabled:Boolean,onChange:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        Box(Modifier.size(20.dp),contentAlignment=Alignment.Center){AksaraIcon(icon,Modifier.size(20.dp),AksaraColors.foregroundInk)}
-        AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
-        Box(Modifier.width(108.dp)){
-            AksaraGlobalSelector(listOf("ON","OFF"),if(enabled)"ON" else "OFF"){choice->
-                if((choice=="ON")!=enabled)onChange(choice=="ON")
-            }
-        }
-    }
-}
 /** Decode list thumbnails off the UI thread, never the full wallpaper. */
 @Composable private fun WallpaperThumbnail(id:String,controller:AksaraAppearanceController) {
     val context=LocalContext.current
@@ -196,19 +171,9 @@ private fun wallpaperDisplayName(id:String):String =
     val bitmap by produceState<ImageBitmap?>(null,id,revision) {
         value=null
         value=withContext(Dispatchers.IO) {
-            val resource=when(id) {
-                "veil_of_clouds"->R.drawable.veil_of_clouds
-                "behind_the_rose_wall"->R.drawable.behind_the_rose_wall
-                "moonlight_farewell"->R.drawable.moonlight_farewell
-                "nostalgic_horizon"->R.drawable.nostalgic_horizon
-                "the_apothecarys_rose"->R.drawable.the_apothecarys_rose
-                "the_creation_of_cat"->R.drawable.the_creation_of_cat
-                "the_quiet_between_tides"->R.drawable.the_quiet_between_tides
-                else->0
-            }
             fun decode(options:BitmapFactory.Options)=if(id=="custom")BitmapFactory.decodeFile(controller.photo.absolutePath,options)
                 else if(id=="video")BitmapFactory.decodeFile(controller.videoPoster.absolutePath,options)
-                else if(resource!=0)BitmapFactory.decodeResource(context.resources,resource,options) else null
+                else BitmapFactory.decodeResource(context.resources,wallpaperResource(id),options)
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true;inScaled=false}
             decode(bounds)
             if(bounds.outWidth<=0||bounds.outHeight<=0)null else {
@@ -247,19 +212,17 @@ private fun wallpaperDisplayName(id:String):String =
         }
     }
 }
-@Composable private fun ColorEditor(title:String,current:String,onDefault:(()->Unit)?=null,onApply:(String)->Boolean) {
+@Composable private fun ColorEditor(title:String,current:String,onApply:(String)->Boolean) {
     AksaraSettingsCluster {
         AksaraText(title,size=12f,weight=600)
-        if(onDefault!=null) AksaraButton(if(current.isEmpty())uiLabel("Theme default · Selected","Lalai tema · Dipilih") else uiLabel("Theme default","Lalai tema"),onDefault,Modifier.fillMaxWidth(),height=36.dp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             appearancePresets.forEach { preset->
                 val color=appearanceColor(preset)?:Color.White
                 Box(Modifier.size(27.dp).clip(CircleShape).background(color)
                     .border(if(current==preset)2.dp else 1.dp,AksaraThemeState.foreground.copy(alpha=.42f),CircleShape)
-                    .semantics{contentDescription="#"+preset}.aksaraBouncyClick {onApply(preset)})
+                    .semantics{contentDescription="#"+preset;selected=current==preset}.aksaraBouncyClick {onApply(preset)})
             }
         }
-
     }
 }

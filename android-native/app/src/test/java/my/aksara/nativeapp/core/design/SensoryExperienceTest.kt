@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.design
 
+import my.aksara.nativeapp.feature.chat.LiveWallpaperShaders
 import my.aksara.nativeapp.feature.chat.centerCropScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,7 +65,7 @@ class SensoryExperienceTest {
     }
 
     @Test fun liveWallpapersFallBackToPackagedArtwork() {
-        assertEquals("the_quiet_between_tides", liveWallpaperBase("live:the_quiet_between_tides"))
+        assertEquals("the_art_of_returning", liveWallpaperBase("live:the_art_of_returning"))
         assertEquals("veil_of_clouds", liveWallpaperBase("veil_of_clouds"))
         val missing = File("/nonexistent/aksara")
         assertTrue(wallpaperSupported("veil_of_clouds", missing, missing))
@@ -72,8 +73,8 @@ class SensoryExperienceTest {
         assertFalse(wallpaperSupported("custom", missing, missing))
     }
 
-    @Test fun onlyTheQuietBetweenTidesRemainsLive() {
-        assertEquals(listOf("live:the_quiet_between_tides"), liveWallpaperIds)
+    @Test fun onlyTheArtOfReturningIsLive() {
+        assertEquals(listOf("live:the_art_of_returning"), liveWallpaperIds)
     }
 
     @Test fun retiredLiveWallpaperPreferencesBecomeTheirStaticArtwork() {
@@ -81,15 +82,43 @@ class SensoryExperienceTest {
         assertEquals("behind_the_rose_wall", migratedWallpaperId("live:behind_the_rose_wall"))
         assertEquals("moonlight_farewell", migratedWallpaperId("live:midnight_rain"))
         for (procedural in listOf("live:deep_into_space", "live:after_the_sunset", "live:the_last_train_home"))
-            assertEquals(procedural, "the_quiet_between_tides", migratedWallpaperId(procedural))
+            assertEquals(procedural, "the_art_of_returning", migratedWallpaperId(procedural))
         // Retained selections, static artwork and imports are untouched; a missing preference stays missing.
-        for (kept in listOf("live:the_quiet_between_tides", "veil_of_clouds", "behind_the_rose_wall", "custom", "video"))
+        for (kept in listOf("live:the_art_of_returning", "veil_of_clouds", "behind_the_rose_wall", "custom", "video"))
             assertEquals(kept, migratedWallpaperId(kept))
         assertNull(migratedWallpaperId(null))
         val missing = File("/nonexistent/aksara")
         for (retired in listOf("live:veil_of_clouds", "live:behind_the_rose_wall", "live:midnight_rain", "live:deep_into_space"))
             assertTrue(retired, wallpaperSupported(migratedWallpaperId(retired)!!, missing, missing))
         assertFalse("a retired id is never offered as is", wallpaperSupported("live:midnight_rain", missing, missing))
+    }
+
+    @Test fun aSavedQuietBetweenTidesBecomesTheArtOfReturningInTheSameForm() {
+        assertEquals("the_art_of_returning", migratedWallpaperId("the_quiet_between_tides"))
+        assertEquals("live:the_art_of_returning", migratedWallpaperId("live:the_quiet_between_tides"))
+        assertFalse("the_quiet_between_tides" in builtInWallpaperIds)
+        assertEquals("the_art_of_returning", AksaraAppearance().wallpaper)
+        assertEquals("the_art_of_returning", builtInWallpaperIds.first())
+    }
+
+    @Test fun liveWaterFollowsTheThreeWaterLinesOfTheArtwork() {
+        val lines = listOf(LiveWallpaperShaders.breaker, LiveWallpaperShaders.shallows, LiveWallpaperShaders.wash)
+        val map = LiveWallpaperShaders.shoreline()
+        for ((channel, line) in lines.withIndex()) {
+            assertEquals(map.size, line.size)
+            for (i in line.indices) {
+                // What the shader reads back is within a quarter of an artwork pixel of the traced line.
+                val value = (map[i] shr (16 - 8 * channel)) and 0xFF
+                val read = LiveWallpaperShaders.mapStart[channel] + value / 255f * LiveWallpaperShaders.mapSpan[channel]
+                assertEquals(line[i].toFloat(), read, .25f)
+            }
+        }
+        // The lines never meet, even at the extremes of their travel, so the water between them never folds.
+        for (i in map.indices) {
+            assertTrue(lines[0][i] + 22 < lines[1][i] - 8)
+            assertTrue(lines[1][i] + 24 < lines[2][i])
+            assertTrue(lines[2][i] + 56 < LiveWallpaperShaders.ART_HEIGHT)
+        }
     }
 
     @Test fun soundAndHapticsDefaultOn() {

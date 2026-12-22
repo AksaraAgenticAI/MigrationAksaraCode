@@ -43,19 +43,18 @@ test('Journey capsules and source assets retain intended scope',()=>{
  const poems=JSON.parse(read(root+'main/assets/karya-index.json'));
  assert.equal(poems.filter(p=>p.title!=='ANTARA CAHAYA DAN GELAP').length,33);
  const c=read(cortex+'CortexNativeAgentPanel.kt');
- assert.ok(c.includes('val bubbleShape=RoundedCornerShape(22.dp)'));
- assert.ok(c.includes('LocalAccountAvatar(Modifier.size(20.dp))'));
+ assert.ok(c.includes('radius=22.dp,\n                role=LiquidGlassRole.Bubble'));
+ assert.ok(c.includes('LocalAccountAvatar(Modifier.size(13.dp))'));
 });
 
-test('new session clears old journey and uses the same capsule as next chapter',()=>{
+test('new session invalidates an in-flight quote and keeps the continuation capsule',()=>{
  const vm=read(main+'feature/chat/ChatViewModel.kt');
  const clear=vm.split('fun clearScreen():Boolean')[1].split('fun refreshProviders')[0];
- assert.match(clear,/nextJourney=null/);
  assert.match(clear,/journeyGeneration\+\+/);
  assert.match(vm,/generation!=journeyGeneration/);
  const s=read(main+'feature/chat/AksaraScreen.kt');
- assert.ok(s.includes('nextJourney!=null || (!autoFollow && list.canScrollForward)'));
- assert.ok(s.includes('if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Words of Wisdom")open("quote-library") else onJourney(nextJourney)}'));
+ assert.ok(s.includes('quoteContinuation || (!autoFollow && list.canScrollForward)'));
+ assert.ok(s.includes('if(quoteContinuation) AksaraButton("Words of Wisdom",{open("quote-library")}'));
  assert.ok(s.includes('chat-jump-latest'));
 });
 

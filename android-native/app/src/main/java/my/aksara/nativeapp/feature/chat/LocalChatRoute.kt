@@ -77,7 +77,7 @@ internal object LocalChatRoute {
     /** Reuse canonical context policy. No second history, memory or skill store.
      * Only completed local generative exchanges and ordinary eligible conversation
      * enter this text-only route; local diagnostics and attachments stay excluded. */
-    fun prompt(question: String, previous: List<Message>, memory: String, memoryEnabled: Boolean, contextTokens:Int?=null): String {
+    fun prompt(question: String, previous: List<Message>, memory: String, memoryEnabled: Boolean, contextTokens:Int?=null, product:String=""): String {
         val promptQuestion = question
         val safe = previous.zipWithNext().filter { (user, answer) ->
             user.role == "user" && answer.role == "assistant" &&
@@ -93,9 +93,12 @@ internal object LocalChatRoute {
         val history = ContextPolicy.selectHistory(safe, promptQuestion, historyBudget, 8).joinToString("\n") {
             (if (it.role == "user") "Pengguna: " else "Aksara: ") + it.text
         }
+        // One relevant product section, only when it leaves most of a small model's window to the conversation.
+        val productRoom=optionalContextBudget(promptQuestion,contextTokens)?.let{it/3}?:Int.MAX_VALUE
         return buildString {
             append(NativeIdentity.localInstruction)
             append('\n')
+            if (product.isNotBlank() && product.toByteArray(Charsets.UTF_8).size<=productRoom) append("Fakta Aksara:\n").append(product).append('\n')
             if (memoryEnabled && fittedNotes.isNotBlank()) append("Nota dipilih:\n").append(selectedNotes(fittedNotes)).append('\n')
             if (history.isNotBlank()) append("Sejarah:\n").append(history).append('\n')
             append("Soalan terakhir:\n").append(promptQuestion)

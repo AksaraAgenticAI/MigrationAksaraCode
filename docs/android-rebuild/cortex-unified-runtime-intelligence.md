@@ -182,16 +182,39 @@ them. The main input reaches the shell unless the shell itself could not start i
 - The interactive Bash (`aksara-signature-terminal`) writes `$CORTEX_ROOT/tmp/aksara-shell-state`: `busy`
   from `PS0` while a command runs, and `idle`, `cwd:<dir>` plus its own aliases and functions from the
   prompt hook.
-- A single line whose first word is not shell syntax, a Bash keyword/builtin, a reported alias/function,
-  a path, an assignment or an executable on the guest PATH, typed while the shell is idle, is an
-  engineering task (`CortexComposerRoute`). Everything typed while a program runs (REPL, editor, prompt)
-  goes to that program. No wording, language or keyword list is used.
+- Where input goes is decided from evidence, never from how it reads (`CortexComposerRoute`). No wording,
+  language, keyword, word count or punctuation is involved. In order:
+  1. **A program is running, or the shell has not reported**: the program or shell always gets the input.
+  2. **Bash could not start the first command** (not on the guest PATH, not a builtin, keyword, function or alias,
+     or an unterminated quote after a program name): a task.
+  3. **Every command can start and every word is accounted for**: it is shell syntax (options and their value,
+     quotes, expansions, globs, assignments, numbers), a path, URL or file name, an existing file, stands inside a
+     closed script construct (heredoc, `do … done`, `if … fi`, function body), or the program recognises it. For
+     the last, `aksara-command-evidence` asks the program's own Bash completion in the shell's directory: Makefile
+     targets, Git subcommands and refs, package names. The typed command never runs for this, and only plain words
+     are passed. Shell input, no AI request.
+  4. **Some word is accounted for by nothing**: `make the button blue`, but equally `mkdir notes`. No local rule can
+     separate these, so the line is held, both choices appear at once, and the AI provider selected in Aksara
+     (Adaptive, personal key or ChatGPT plan) gets one request (`CortexIntentReader`). A clear answer acts only if
+     the text is unchanged and, for a command, the shell is still at its prompt. A task still needs Approve Execution.
+- Offline, Data Sharing off, protected text, no provider, a malformed or an unsure answer: the two buttons stay and
+  nothing runs until one is pressed. Commands under 2 and 3 never need a network. A "Run in Terminal" answer is
+  kept for the same line until the app closes.
 - The task runs in the environment the Terminal is in: a registered local project when the shell's
   working directory is inside it (registration: `aksara-workspace local NAME PATH`, removal:
-  `aksara-workspace remove NAME`), otherwise Ubuntu Home on the native agents. Its timeline appears
+  `aksara-workspace remove NAME`), otherwise the shell's own directory on the native agents. Its timeline appears
   inside the Terminal workspace. Remote SSH projects keep the existing SSH entry of Cortex HUB.
 - Every Cortex HUB entry needs the installed workstation; until setup completes the Hub shows only the
   runtime setup entry.
 
-Known limitation: a natural-language line that starts with the name of an installed program
-(`make the button blue`) is shell input, exactly as Bash would treat it.
+Trade-offs:
+
+- Classification is not perfect. An instruction whose every word the program recognises (`make clean docs` with both
+  as targets) is shell input, as Bash would read it. A misspelt program name is a task, which waits for approval.
+- A real command with a new bare name (`mkdir notes`, `npm install react`) costs one AI request or one press. Written
+  as `mkdir ./notes` or `npm install -D react` it runs at once.
+- The held line and its unrecognised words go to the provider; no history, files, output or directory do. Text with
+  credentials is never sent.
+- Completion can evaluate what Tab would: `make` reads the Makefile in the current directory. The lookup is limited to
+  2.5 seconds; without an answer the line is simply not settled by it.
+- Bash waiting for the rest of an unfinished command (its `>` prompt) still reports the last idle state.

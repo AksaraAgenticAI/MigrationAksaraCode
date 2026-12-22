@@ -190,7 +190,10 @@ test("ordinary vector icons follow the selected swatch and protected identity ma
   const customize=read(p+"feature/chat/AksaraCustomize.kt");
   assert.match(customize,/ColorEditor\(uiLabel\("Icon Color","Warna Ikon"\)/);
   assert.match(customize,/ColorEditor\(uiLabel\("Font Color","Warna Fon"\)/);
-  assert.match(customize,/Theme default/);
+  // One editor draws both palettes; Reset to Default in Customize is the only reset.
+  assert.equal((customize.match(/ColorEditor\(uiLabel/g)||[]).length,2);
+  assert.doesNotMatch(customize,/Theme default|onDefault|uiLabel\("White"/);
+  assert.match(customize,/uiLabel\("Reset to Default"/);
 });
 
 test("physical QA modal and wallpaper list preserve touch and avoid full-size bitmap decoding",()=>{
@@ -234,9 +237,11 @@ test("authored resources remain intact and white is the default swatch after mig
   assert.ok(appearance.includes("val customIconInk:Boolean=true"));
   assert.ok(appearance.includes('if(!whiteDefaultMigrated && !customInk) "F4F7FB" to true'));
   assert.ok(appearance.includes('putBoolean("icon_default_white_v1",true)'));
-  assert.ok(appearance.includes('fun defaultIconArtwork(){apply(state.copy(iconHex="F4F7FB",customIconInk=false))}'));
   assert.ok(customize.includes("customIconInk=true"));
-  assert.ok(customize.includes("onDefault=controller::defaultIconArtwork"));
+  assert.doesNotMatch(appearance+customize,/defaultIconArtwork/);
+  // Each editor writes its own preference and leaves the other untouched.
+  assert.ok(customize.includes("controller.colors(it,controller.state.accentHex,customIconInk=true)"));
+  assert.ok(customize.includes("controller.colors(controller.state.iconHex,it)"));
 });
 
 

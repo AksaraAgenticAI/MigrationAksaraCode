@@ -167,7 +167,7 @@ internal object IntelligenceCatalogue{
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
         Column(Modifier.padding(9.dp)){
             AksaraText(hint,size=10f,color=AksaraColors.muted)
-            BasicTextField(value,onChange,Modifier.fillMaxWidth(),textStyle=AksaraTypography.style(12f,17f),cursorBrush=androidx.compose.ui.graphics.SolidColor(AksaraColors.foregroundInk),singleLine=true)
+            BasicTextField(value,onChange,Modifier.fillMaxWidth(),textStyle=AksaraTypography.style(12f,17f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=androidx.compose.ui.graphics.SolidColor(AksaraColors.foregroundInk),singleLine=true)
         }
     }
 }

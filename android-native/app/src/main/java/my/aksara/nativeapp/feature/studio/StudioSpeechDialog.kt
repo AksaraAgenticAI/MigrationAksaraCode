@@ -70,7 +70,7 @@ import java.io.File
                 }
                 AksaraText(if(provider=="groq")"Orpheus · English / Arab Saudi" else "Gemini Flash TTS · Aoede",size=10f,color=AksaraColors.muted)
                 AksaraGlassSurface(Modifier.fillMaxWidth().height(105.dp),radius=14.dp){
-                    BasicTextField(text,{if(it.length<=200&&!busy)text=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.foregroundInk))
+                    BasicTextField(text,{if(it.length<=200&&!busy)text=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(13f,19f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(AksaraColors.foregroundInk))
                 }
                 AksaraText(text.length.toString()+"/200",size=10f,color=AksaraColors.muted)
                 AksaraButton(if(busy)uiLabel("Cancel","Batal") else uiLabel("Generate audio","Jana audio"),{if(busy)job?.cancel()else{

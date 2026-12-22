@@ -363,7 +363,7 @@ internal object TodayMapConfig {
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(39.dp),radius=12.dp) {
                         BasicTextField(trafficKey,{trafficKey=it.take(128)},
                             Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=9.dp),
-                            singleLine=true,visualTransformation=PasswordVisualTransformation(),textStyle=AksaraTypography.style(11f,16f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
+                            singleLine=true,visualTransformation=PasswordVisualTransformation(),textStyle=AksaraTypography.style(11f,16f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
                             cursorBrush=SolidColor(AksaraColors.foregroundInk),
                             decorationBox={inner->Box(contentAlignment=Alignment.CenterStart) {
                                 if(trafficKey.isBlank())AksaraText(uiLabel("Enter your TomTom API key (not saved)","Masukkan TomTom API key (tidak disimpan)"),Modifier.fillMaxWidth(),size=10.5f,color=AksaraColors.muted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)

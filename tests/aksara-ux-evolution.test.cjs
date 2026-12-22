@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const main = 'android-native/app/src/main/java/my/aksara/nativeapp/';
@@ -28,7 +29,7 @@ test('live wallpapers render in Compose (sampled by the Haze source) and pause w
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
   assert.match(l, /repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
   assert.match(l, /drawRect\(ShaderBrush\(shader\)\)/);
-  assert.ok(l.includes('"live:the_quiet_between_tides" -> TIDES'));
+  assert.ok(l.includes('"live:the_art_of_returning" -> RETURNING'));
   assert.doesNotMatch(l, /purple|gold|neon/i);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
   assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\),ocean\)/);
@@ -62,14 +63,21 @@ test('interaction sounds: original assets, sonification usage, no audio focus, s
   assert.match(read(main + 'core/design/AksaraMotion.kt'), /if\(!AksaraFeedback\.hapticEnabled \|\| !view\.isHapticFeedbackEnabled/);
 });
 
-test('Customize keeps the owner-approved order and adds exactly two ON/OFF rows below Wallpaper', () => {
-  const u = read(main + 'feature/chat/AksaraCustomize.kt');
-  const root = u.slice(u.indexOf('AksaraSettingsRow(AksaraCustomizeTitle("themes")'), u.indexOf('if(resetConfirm)'));
-  const order = ['AksaraCustomizeTitle("themes")', 'AksaraCustomizeTitle("language")', 'AksaraCustomizeTitle("colors")',
-    'AksaraCustomizeTitle("wallpaper")', 'uiLabel("Sound Effect"', 'uiLabel("Haptic Feedback"'].map((x) => root.indexOf(x));
+test('Sound Effect and Haptic Feedback live in Voice & Audio > Speech, in the owner-approved order', () => {
+  const customize = read(main + 'feature/chat/AksaraCustomize.kt');
+  assert.doesNotMatch(customize, /Sound Effect|Haptic Feedback|AksaraSettingsToggleRow/);
+  const settings = read(main + 'feature/chat/AksaraSettings.kt');
+  const page = settings.slice(settings.indexOf('"Voice & Audio" -> {'), settings.indexOf('"Tentang Aksara" -> {'));
+  const speech = page.slice(page.indexOf('VoiceModelsContent(state.busy){'), page.indexOf('uiLabel("Diagnostics"'));
+  const order = ['uiLabel("Microphone Mode"', 'uiLabel("Captions"', 'VoiceAudioDeviceSettings()',
+    'uiLabel("Sound Effect"', 'uiLabel("Haptic Feedback"'].map((x) => speech.indexOf(x));
   assert.ok(order.every((x, n) => x >= 0 && (n === 0 || x > order[n - 1])), JSON.stringify(order));
-  assert.equal((root.match(/AksaraSettingsToggleRow\(/g) || []).length, 2);
-  assert.match(u, /AksaraGlobalSelector\(listOf\("ON","OFF"\)/);
+  const models = read(main + 'feature/chat/VoiceModelsContent.kt');
+  const engines = ['"Sherpa ONNX Engine"', '"Android Speech Engine"', 'speechSettings()'].map((x) => models.indexOf(x));
+  assert.ok(engines.every((x, n) => x >= 0 && (n === 0 || x > engines[n - 1])));
+  // The same single-value selector as its neighbours, never a segmented ON | OFF.
+  for (const x of ['Sound Effect', 'Haptic Feedback'])
+    assert.match(speech, new RegExp(`AksaraCompactSelector\\(uiLabel\\("${x}"[^\n]*listOf\\("On","Off"\\)`));
   const a = read(main + 'core/design/AksaraAppearance.kt');
   assert.match(a, /val soundEffects:Boolean=true/);
   assert.match(a, /val hapticFeedback:Boolean=true/);
@@ -116,25 +124,47 @@ test('video wallpaper: asynchronous preparation, replacement shows at once, idle
 
 test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps, artwork decoded once and shared', () => {
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
-  assert.match(l, /val animate = !thumbnail && aksaraAnimationsEnabled\(\)/);
+  // The Live list uses the same small still decode as every other wallpaper row.
+  assert.match(read(main + 'feature/chat/AksaraCustomize.kt'), /liveWallpaperOptions\.forEach \{ \(id,title\) ->[\s\S]{0,220}WallpaperThumbnail\(id,controller\)/);
+  assert.match(l, /!animate\) \{\s+Image\(/);
   assert.match(l, /LIVE_FRAME_NANOS = 30_000_000L/);
   assert.match(l, /if \(now - last >= LIVE_FRAME_NANOS\)/);
   assert.match(l, /android\.util\.LruCache<String, android\.graphics\.Bitmap>\(40 shl 20\)/);
 });
 
-test('post-build #754: only The Quiet Between Tides stays live; retired live wallpapers migrate to their static artwork', () => {
+test('The Art of Returning is the untouched original; its live water keeps the artwork sharp and seamless', () => {
+  const asset = fs.readFileSync('android-native/app/src/main/res/drawable-nodpi/the_art_of_returning.jpg');
+  // Git blob id of the owner's upload.
+  assert.equal(crypto.createHash('sha1').update(`blob ${asset.length}\0`).update(asset).digest('hex'), 'b527132892a7bd749e1534879118f0d974c4f273');
+  assert.ok(!fs.existsSync('android-native/app/src/main/res/drawable-nodpi/the_quiet_between_tides.jpg'));
+  const a = read(main + 'core/design/AksaraAppearance.kt');
+  assert.match(a, /"the_quiet_between_tides" to "the_art_of_returning"/);
+  assert.match(a, /"live:the_quiet_between_tides" to "live:the_art_of_returning"/);
+  for (const f of ['feature/chat/AksaraCustomize.kt', 'feature/chat/ChatWallpaper.kt', 'feature/chat/LiveWallpaper.kt'])
+    assert.doesNotMatch(read(main + f), /quiet.between.tides/i, f);
+  const l = read(main + 'feature/chat/LiveWallpaper.kt');
+  const shader = l.match(/RETURNING = """([\s\S]*?)"""/)[1];
+  // One sample of the sand and one of the water per pixel: blended copies would blur the foam.
+  assert.equal((shader.match(/\bart\(/g) || []).length, 3);
+  // Every rate is whole cycles per hour, where the clock wraps.
+  const rates = [...shader.matchAll(/([\d.]+)\*HOUR/g)].map(m => Number(m[1]));
+  assert.ok(rates.length >= 6 && rates.every(Number.isInteger));
+  assert.match(l, /% 3_600_000_000_000L/);
+});
+
+test('post-build #754: only The Art of Returning stays live; retired live wallpapers migrate to their static artwork', () => {
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
   const a = read(main + 'core/design/AksaraAppearance.kt');
   const c = read(main + 'feature/chat/AksaraCustomize.kt');
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(a, /internal val liveWallpaperIds=listOf\("live:the_quiet_between_tides"\)\n/);
-  assert.match(c, /private val liveWallpaperOptions=listOf\(\n    "live:the_quiet_between_tides" to "The Quiet Between Tides"\n\)/);
+  assert.match(a, /internal val liveWallpaperIds=listOf\("live:the_art_of_returning"\)\n/);
+  assert.match(c, /private val liveWallpaperOptions=listOf\(\n    "live:the_art_of_returning" to "The Art of Returning"\n\)/);
   // Retired shaders, procedural scenes and their exclusive plumbing are gone, not hidden.
   for (const gone of ['CLOUDS', 'PETALS', 'RAIN', 'SPACE', 'SUNSET', 'TRAIN']) assert.doesNotMatch(l, new RegExp(`private const val ${gone} =`), gone);
   assert.doesNotMatch(l + w + a, /procedural|emptyArtwork|fbm\(/);
   for (const name of ['Midnight Rain', 'Deep Into Space', 'After the Sunset', 'The Last Train Home']) assert.ok(!(l + c).includes(name), name);
   // Static artwork (including the static versions of retired live wallpapers) stays offered.
-  for (const id of ['the_quiet_between_tides', 'veil_of_clouds', 'behind_the_rose_wall', 'moonlight_farewell'])
+  for (const id of ['the_art_of_returning', 'veil_of_clouds', 'behind_the_rose_wall', 'moonlight_farewell'])
     assert.ok(c.includes(`"${id}" to `), id);
   // Saved preferences are migrated, not silently reset.
   assert.match(a, /"live:midnight_rain" to "moonlight_farewell"/);

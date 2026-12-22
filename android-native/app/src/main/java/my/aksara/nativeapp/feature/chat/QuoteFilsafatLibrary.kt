@@ -98,7 +98,7 @@ internal val beyondTheCodeChapterTitles = listOf(
     var chapterTitle by remember{mutableStateOf<String?>(null)}
     val entries by produceState<List<LocalJourneyEntry>?>(null,context){
         value=try{withContext(Dispatchers.IO){
-            loadIdentityJourneys(context,my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW).filter{it.group=="identity"}
+            loadIdentityJourneys(context).filter{it.group=="identity"}
         }}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
     }
     fun back(){when{chapter!=null->{chapter=null;chapterTitle=null};category!=null->category=null;else->onClose()}}

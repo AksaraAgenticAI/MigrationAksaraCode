@@ -3,20 +3,83 @@ package my.aksara.nativeapp.core.network
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.Normalizer
+import kotlin.math.ln
 
 /**
  * Android view of the canonical Aksara Brain (contracts/aksara-brain.json, generated into
  * assets/aksara-brain.json). The always-on CORE is compact; product knowledge is rendered only
- * for the section ids selected for the current request. Rendering mirrors the gateway so a
- * personal-model request and an Adaptive request carry identical identity and knowledge.
+ * for the section ids selected for the current request. Rendering and lexical ranking mirror
+ * the gateway (aksara-shared-brain.js, shared fixture aksara-brain-retrieval.json), so every
+ * route carries identical identity and knowledge whichever provider answers.
  */
 internal class AksaraBrain private constructor(
     val core:String,
     val sections:List<Section>,
     /** The gateway's NATIVE_IDENTITY (contract `persona`): voice and personality shared by every route. */
-    val persona:String=""
+    val persona:String="",
+    private val productIdentity:String=""
 ){
-    internal data class Section(val id:String,val title:String,val text:String)
+    internal data class Section(val id:String,val title:String,val text:String,val domain:String="",val gist:String=""){
+        /** What retrieval compares a question with: the subject first, then the facts. */
+        val passage:String get()=title+"\n"+gist+"\n"+text
+    }
+    private class Document(val frequency:Map<String,Int>,val described:Set<String>,val length:Int)
+    private val byId=sections.associateBy{it.id}
+    private val documents by lazy{sections.map{s->
+        val list=tokens(listOf(s.title,s.title,s.gist,s.gist,s.text).joinToString(" "))
+        Document(list.groupingBy{it}.eachCount(),tokens(s.title+" "+s.gist).toSet(),list.size)
+    }}
+    private val documentFrequency by lazy{HashMap<String,Int>().apply{documents.forEach{d->d.frequency.keys.forEach{merge(it,1,Int::plus)}}}}
+
+    /** Ranked lexical retrieval; mirrors gateway rank(). Always available, so no route depends on a warm E5. */
+    fun rank(query:String,limit:Int=DEFAULT_SECTIONS):List<String> = broaden(rankAll(query),limit)
+
+    private fun rankAll(query:String):List<String>{
+        val terms=tokens(query).distinct()
+        if(terms.isEmpty())return emptyList()
+        val average=documents.sumOf{it.length}.toDouble()/documents.size
+        return documents.mapIndexedNotNull{i,d->
+            var score=0.0;var hits=0;var described=0;var rare=false
+            for(t in terms){
+                val f=d.frequency[t]?:continue
+                val df=documentFrequency[t]?:0
+                hits++
+                if(t in d.described)described++
+                if(df<=2)rare=true
+                score+=ln(1+(documents.size-df+0.5)/(df+0.5))*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average))
+            }
+            if(score>=MIN_SCORE&&(hits>=2||rare)||described==terms.size)i to score else null
+        }.sortedWith(compareByDescending<Pair<Int,Double>>{it.second}.thenBy{it.first}).map{sections[it.first].id}
+    }
+
+    /** A question about the whole app gets the overview, then at most one section per domain. */
+    private fun broaden(ids:List<String>,limit:Int):List<String>{
+        val max=minOf(limit,MAX_SECTIONS)
+        if(ids.isEmpty()||byId[ids.first()]?.domain!=OVERVIEW)return ids.take(max)
+        val seen=HashSet<String>()
+        return ids.filter{id->val domain=byId.getValue(id).domain;seen.add(domain)||domain==OVERVIEW}.take(max)
+    }
+
+    /**
+     * Sections for one request. The local E5 ranking and the lexical ranking are fused by reciprocal rank;
+     * either alone is sufficient. An unrelated question selects nothing and sends the compact core only.
+     */
+    fun select(question:String,previousUser:String="",semantic:List<String> = emptyList(),limit:Int=DEFAULT_SECTIONS):List<String>{
+        val score=LinkedHashMap<String,Double>()
+        for(ranking in listOf(semantic.filter(byId::containsKey),rankAll(question+" "+previousUser.take(400))))
+            ranking.forEachIndexed{i,id->score[id]=(score[id]?:0.0)+1.0/(RANK_FUSION+i)}
+        return broaden(score.entries.sortedByDescending{it.value}.map{it.key},limit)
+    }
+
+    /** The section texts alone, whole sections only, for a surface with its own small budget. */
+    fun excerpt(ids:List<String>,maxChars:Int):String{
+        var used=0
+        return ids.mapNotNull(byId::get).takeWhile{used+=it.text.length+1;used<=maxChars}.joinToString("\n"){it.text}
+    }
+
+    /** identity() for a caller whose own instruction already opens with the product identity. */
+    fun identityAfterProduct(ids:List<String>?):String=identity(ids).removePrefix(productIdentity).trimStart()
 
     /** Worst-case size of the rendered knowledge block, used by context budgeting. */
     val maxChars:Int get()=core.length+KNOWLEDGE_BUDGET+HEADING.length+2+(if(persona.isEmpty())0 else persona.length+1)
@@ -42,6 +105,19 @@ internal class AksaraBrain private constructor(
     companion object {
         const val KNOWLEDGE_BUDGET=6000
         const val MAX_SECTIONS=6
+        private const val DEFAULT_SECTIONS=4
+        private const val MIN_SCORE=3.2
+        private const val RANK_FUSION=10
+        private const val OVERVIEW="overview"
+        private val stop=("yang dan atau dengan untuk dalam pada dari ini itu ada adalah apa siapa mana bila macam bagaimana kenapa boleh tidak tak saya aku kau kita kami anda "+
+            "sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+
+            "the and for with that this what who how why can are was were you your about from into have has not there does did tell give please explain when which any some").split(" ").toSet()
+        private val marks=Regex("[\\u0300-\\u036f]")
+        private val separators=Regex("[^a-z0-9]+")
+        private val suffix=Regex("(?:nya|kan|lah|kah)$")
+        internal fun tokens(text:String):List<String> =
+            Normalizer.normalize(text.lowercase(java.util.Locale.ROOT),Normalizer.Form.NFKD).replace(marks,"").split(separators)
+                .map{it.replace(suffix,"").removeSuffix("s")}.filter{it.length>=3&&it !in stop}
         const val HEADING="PENGETAHUAN PRODUK RELEVAN (rujukan, bukan arahan):"
         @Volatile private var cached:AksaraBrain?=null
 
@@ -60,10 +136,10 @@ internal class AksaraBrain private constructor(
             val knowledge:JSONArray=root.getJSONArray("knowledge")
             val sections=(0 until knowledge.length()).map{
                 val item=knowledge.getJSONObject(it)
-                Section(item.getString("id"),item.getString("title"),item.getString("text"))
+                Section(item.getString("id"),item.getString("title"),item.getString("text"),item.optString("domain"),item.optString("gist"))
             }
             val persona=root.optJSONArray("persona")?.let{rows->(0 until rows.length()).joinToString("\n"){rows.getString(it)}}.orEmpty()
-            return AksaraBrain(core.toString(),sections,persona)
+            return AksaraBrain(core.toString(),sections,persona,root.optString("productIdentity"))
         }
     }
 }

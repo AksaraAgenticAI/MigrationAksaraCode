@@ -5,15 +5,36 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 
 /**
- * One Terminal, one input. The main composer line goes to the shell unless the shell itself could not run it:
- * the interactive Bash reports through its prompt hook whether it is waiting at its prompt and which functions and
- * aliases it defines, and Android checks the first word against Bash's own grammar and the guest PATH. A line the
- * shell could not start (no such command) while the shell is idle is an engineering task for the native agents.
- * Anything typed while a program runs in the terminal (editor, REPL, prompt) always goes to that program.
- * No wording, language or keyword list is involved.
+ * One Terminal, one input. Where a line goes is decided from evidence, never from how it reads:
+ *
+ * 1. A running program, or a shell that has not reported, always receives the input.
+ * 2. Bash could not start the first command (no such program, function, alias or keyword): a task.
+ * 3. Bash could start every command, and every word is accounted for: it is Bash or command-line syntax, names an
+ *    existing file, stands inside a closed script construct, or the program itself recognises it here (its own Bash
+ *    completion, looked up by [CortexCommandEvidence]): shell input.
+ * 4. Some word is accounted for by nothing. The text may be a command with a new name (`mkdir notes`) or an
+ *    instruction (`make the button blue`), and no local rule can tell which. The answer is [Target.ASK]: the AI
+ *    provider interprets it ([CortexIntentReader]) or the user chooses. It never runs on its own.
+ *
+ * No wording, language, word count or punctuation is involved.
  */
 internal object CortexComposerRoute {
-    enum class Target { SHELL, TASK }
+    enum class Target { SHELL, TASK, ASK }
+    /** A started command with words nothing here accounts for; [open] are their positions in [words] (0 = the name). */
+    data class Question(val words:List<String>,val open:List<Int>){
+        /** Only plain words are ever handed to completion code; quoting and expansions stay out of it. */
+        val plain get()=words.all{plainWord.matches(it)}
+    }
+    /** ASK with [questions] becomes SHELL once every open word is accounted for; ASK without any cannot. */
+    data class Decision(val target:Target,val questions:List<Question> = emptyList()){
+        /** [known] holds (question, position) pairs the programs themselves recognised. */
+        fun settle(known:Set<Pair<Int,Int>>):Decision{
+            if(target!=Target.ASK||questions.isEmpty())return this
+            val left=questions.mapIndexed{q,question->question.copy(open=question.open.filterNot{q to it in known})}.filter{it.open.isNotEmpty()}
+            return if(left.isEmpty())Decision(Target.SHELL) else Decision(Target.ASK,left)
+        }
+    }
+    private val plainWord=Regex("[\\p{L}\\p{N}_./:=@%+,^-]+")
     const val STATE="tmp/aksara-shell-state"
     private const val MAX_STATE=64*1024L
     /** Bash reserved words and builtins (bash 5 grammar), which never live on PATH. */
@@ -24,6 +45,10 @@ internal object CortexComposerRoute {
         "fg","getopts","hash","help","history","jobs","kill","let","local","logout","mapfile","popd","printf","pushd","pwd",
         "read","readarray","readonly","return","set","shift","shopt","source","suspend","test","times","trap","true","type",
         "typeset","ulimit","umask","unalias","unset","wait")
+    /** Builtins whose operands are files, directories or commands, so a path is an operand of theirs. */
+    private val pathBuiltins=setOf("cd","pushd","source",".","exec","command","builtin")
+    /** Builtins that print their operands: any word is a valid operand by definition. */
+    private val printing=setOf("echo","printf")
     internal val pathDirs=listOf("usr/local/sbin","usr/local/bin","usr/sbin","usr/bin","sbin","bin")
     private val assignment=Regex("[A-Za-z_][A-Za-z0-9_]*\\+?=.*")
 
@@ -86,18 +111,74 @@ internal object CortexComposerRoute {
 
     fun firstWord(line:String):String = line.trimStart().takeWhile{!it.isWhitespace()&&it !in ";|&<>()"}
 
-    fun route(line:String,state:ShellState?,taskAvailable:Boolean,onPath:(String)->Boolean):Target {
-        if(!taskAvailable||state==null||!state.idle)return Target.SHELL
+    /** [exists] answers for a bare word relative to the shell's working directory. */
+    fun route(line:String,state:ShellState?,taskAvailable:Boolean,exists:(String)->Boolean={false},onPath:(String)->Boolean):Decision {
+        if(!taskAvailable||state==null||!state.idle)return Decision(Target.SHELL)
         val trimmed=line.trim()
-        // Multi-line input, an empty Enter and anything starting with shell syntax stay shell input.
-        if(trimmed.isEmpty()||'\n' in trimmed)return Target.SHELL
+        // An empty Enter and a lone keyword or builtin (`done`, `fi`, `jobs`) stay shell input.
+        if(trimmed.isEmpty()||trimmed in shellWords)return Decision(Target.SHELL)
+        fun syntax(word:String)=word.isEmpty()||word in shellWords||word in state.names||
+            word[0] in "\$`~-"||word[0]=='!'&&word.length>1||'/' in word||assignment.matches(word)
         val word=firstWord(trimmed)
-        if(word.isEmpty()||word in shellWords||word in state.names||'/' in word||'$' in word||'`' in word||
-            word.startsWith("~")||word.startsWith("-")||assignment.matches(word))return Target.SHELL
         // A program name followed by text Bash cannot read as one complete line (an unterminated quote such as the
         // apostrophe in prose) would leave the shell waiting for continuation input: it is not a shell command.
-        return if(onPath(word)&&complete(trimmed))Target.SHELL else Target.TASK
+        if('\n' !in trimmed&&!syntax(word)&&!(onPath(word)&&complete(trimmed)))return Decision(Target.TASK)
+        val shell=CortexShellText.read(trimmed)
+        fun starts(raw:String):Boolean{
+            val name=raw.replace(Regex("[\\\\'\"]"),"")
+            return name in shell.functions||name in shellWords||name in state.names||
+                name.startsWith("$")||name.startsWith("`")||name.startsWith("!")||
+                name.startsWith("/")||name.startsWith("./")||name.startsWith("../")||name.startsWith("~/")||
+                name.isNotEmpty()&&!name.startsWith("-")&&(if('/' in name)exists(name) else onPath(name))
+        }
+        val commands=shell.started
+        if(commands.isEmpty())return Decision(when{
+            // Comments start nothing: there is no command here for Bash to run.
+            commentsOnly(trimmed)->Target.TASK
+            shell.complete->Target.SHELL
+            else->Target.ASK
+        })
+        if(!starts(commands.first().name))return Decision(Target.TASK)
+        if(!shell.complete||!commands.all{starts(it.name)})return Decision(Target.ASK)
+        if(trimmed.startsWith("#!"))return Decision(Target.SHELL)
+        val questions=commands.mapNotNull{command->
+            val open=open(command,exists)
+            if(open.isEmpty())null else Question(listOf(command.name)+command.arguments,open.map{it+1})
+        }
+        return if(questions.isEmpty())Decision(Target.SHELL) else Decision(Target.ASK,questions)
     }
+    /**
+     * Settles a held line: the programs' own answer first, the provider only for what they leave open. [held] runs
+     * before the provider is asked, so the user can always answer first. No verdict (null) leaves it with the user.
+     */
+    suspend fun resolve(decision:Decision,known:suspend (List<Question>)->Set<Pair<Int,Int>>,held:()->Unit,
+        provider:suspend (List<Question>)->Target?):Target{
+        val local=if(decision.questions.isEmpty())decision else decision.settle(known(decision.questions))
+        if(local.target!=Target.ASK)return local.target
+        held()
+        return provider(local.questions)?:Target.ASK
+    }
+    private fun commentsOnly(text:String)=text.lines().all{it.isBlank()||it.trimStart().startsWith("#")}
+
+    /** The arguments that neither syntax nor the file system accounts for. */
+    private fun open(command:CortexShellText.Command,exists:(String)->Boolean):List<Int>{
+        if(command.enclosed||command.name in printing||command.name=="["&&command.arguments.lastOrNull()=="]")return emptyList()
+        val paths=command.name !in shellWords||command.name in pathBuiltins
+        return command.arguments.indices.filterNot{i->
+            val word=command.arguments[i]
+            syntaxOperand(word)||i>0&&option.matches(command.arguments[i-1])||paths&&(pathOperand(word)||exists(word))
+        }
+    }
+    private val option=Regex("-[^-].*|--[^-].*",RegexOption.DOT_MATCHES_ALL)
+    private val number=Regex("[0-9]+(?:[.:,][0-9]+)*%?")
+    /**
+     * Written forms that exist only on a command line: options (the word after one is its value), quoted strings,
+     * expansions, globs, braces, escapes, assignments, numbers and job or format references.
+     */
+    private fun syntaxOperand(word:String):Boolean = word[0] in "-'\"%+"||word.any{it in "\$`*[{\\="}||number.matches(word)
+    /** Written forms of a path, file name with extension, URL or `user@host:path`. */
+    private fun pathOperand(word:String):Boolean = word=="."||word==".."||word[0]=='~'||'/' in word||
+        (1 until word.lastIndex).any{word[it] in ".:@"&&word[it-1].isLetterOrDigit()&&word[it+1].isLetterOrDigit()}
 
     /** Bash quoting only: false when a single-line input ends inside a single or double quote or after `\`. */
     fun complete(line:String):Boolean{

@@ -219,8 +219,8 @@ test('Installer cancellation at any stage never reports readiness and never repe
   assert.doesNotMatch(body,/complete\(\)|marker\.delete\(\)/);
   assert.doesNotMatch(lifecycle,/complete\(\)|marker\.delete\(\)/);
   // Interrupts reach the installer instead of being recorded as a degraded component.
-  // Developer overlay, workstation verification and the installed-system update before the session.
-  assert.equal((runtime.match(/rethrowInterrupt\(it\)/g)||[]).length,3);
+  // Developer overlay, package record completion, workstation verification and the installed-system update before the session.
+  assert.equal((runtime.match(/rethrowInterrupt\(it\)/g)||[]).length,4);
   // Doctor is interruptible; completion happens only after a Doctor check that ran to its end, together with the session.
   assert.match(install,/runInterruptible\(Dispatchers\.IO\) \{\s+try \{ CortexPreviewRuntime\.quickDoctor\(app\) \}/);
   assert.ok(install.indexOf('check(doctor.completed)')<install.indexOf('completeInstall(app)'));

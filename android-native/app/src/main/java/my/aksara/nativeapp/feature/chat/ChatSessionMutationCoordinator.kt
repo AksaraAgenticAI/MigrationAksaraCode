@@ -83,7 +83,6 @@ internal class ChatSessionMutationCoordinator(
                             sessionStarts = plan.starts,
                             messages = if (activeRemoved) emptyList() else value.messages,
                             resumedFromHistory = if (activeRemoved) false else value.resumedFromHistory,
-                            nextJourney = if (activeRemoved) null else value.nextJourney,
                             summaryStatus = if (activeRemoved || contextRemoved) "not_requested" else value.summaryStatus,
                             error = null
                         )
@@ -136,8 +135,7 @@ internal class ChatSessionMutationCoordinator(
                     clearAttachment()
                     mutable.update{value->clearAnswerDiagnostics(value.copy(
                         archive=plan.archive,sessionStarts=plan.starts,
-                        messages=value.messages.filterNot{it.id in plan.removedIds},
-                        nextJourney=null,summaryStatus="not_requested",error=null))}
+                        messages=value.messages.filterNot{it.id in plan.removedIds},summaryStatus="not_requested",error=null))}
                 }
                 true
             }

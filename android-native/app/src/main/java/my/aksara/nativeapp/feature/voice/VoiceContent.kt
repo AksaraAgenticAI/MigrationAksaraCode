@@ -86,17 +86,16 @@ private fun voiceStyleInstruction():String=
         "Transkripsi input audio ialah tekaan ASR dan boleh tersalah dengar Bahasa Melayu sebagai bahasa lain. " +
         "Jika transkrip pendek atau tidak masuk akal kelihatan dalam bahasa selain Melayu/English tanpa permintaan jelas, " +
         "anggap ia salah dengar: jangan balas dalam bahasa itu; balas dalam Bahasa Melayu dan minta pengguna ulang dengan ringkas."
-    val projectFacts=remember(context){
-        runCatching{
-            val raw=context.assets.open(if(BuildConfig.CORTEX_PREVIEW)"cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
-            my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.entries(raw)
-                .filter{it.id in setOf("linux","explorer","monitor","research","media","today","brain","providers","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","connectors","fallback","memory-profile")}
-                .joinToString("\n"){it.title+": "+it.facts.joinToString(" ")}
-        }.getOrDefault("")
+    // The status section plus what the opening context is about; anything else is fetched on demand
+    // through the product-knowledge function instead of loading every feature into the session.
+    val productFacts=remember(context,openingQuestion){
+        val brain=my.aksara.nativeapp.core.network.AksaraBrain.load(context)
+        brain.excerpt((listOf("feature-status")+brain.select(openingQuestion,limit=2)).distinct(),3200)
     }
-    val sessionClock=remember(context){my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.clock()}
+    val sessionClock=remember(context){java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kuala_Lumpur"))
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM uuuu, HH:mm z",java.util.Locale.forLanguageTag("ms-MY")))}
     val nativeToolPolicy="\n"+VoicePublicTools.instruction
-    val policy=identity+"\n"+voiceStyleInstruction()+nativeToolPolicy+"\nREGISTRI PROJEK ANDROID (fakta reka bentuk, bukan status runtime):\n"+projectFacts+
+    val policy=identity+"\n"+voiceStyleInstruction()+nativeToolPolicy+"\n"+my.aksara.nativeapp.core.network.AksaraBrain.HEADING+"\n"+productFacts+
         "\nMasa ketika sesi dibuka: "+sessionClock+". Jangan dakwa masa ini sentiasa terkini."+
         "\n"+lock+"\nExplicit spoken-language preference (takes precedence over automatic language matching): "+voiceSpokenLanguageInstruction(spokenLanguage)+"\nReasoning guidance: "+modePrompt+
         "\nPersonaliti suara yang dipilih: "+style+"." +
@@ -111,7 +110,7 @@ private fun voiceStyleInstruction():String=
             val api=my.aksara.nativeapp.core.network.ChatApi(BuildConfig.API_ORIGIN)
             val bridge=my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge(context.applicationContext,api)
             // Structured live function calls, mapped onto the shared typed action executors.
-            live.setNativeTools(VoicePublicTools.declarations()){name,args->VoicePublicTools.execute(name,args,bridge,api)}
+            live.setNativeTools(VoicePublicTools.declarations()){name,args->VoicePublicTools.execute(name,args,bridge,api,my.aksara.nativeapp.core.network.AksaraBrain.load(context))}
             live.setTranscriptionLanguages(my.aksara.engine.voice.VoiceTranscriptionHint.languageCodes(spokenLanguage))
         }
     }

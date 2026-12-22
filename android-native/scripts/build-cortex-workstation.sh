@@ -574,6 +574,12 @@ for name in null zero random urandom; do
 done
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# The package database as it is delivered, and as the runtime's first start leaves it (disposable QA root only).
+bash scripts/verify-cortex-package-db.sh "$root" "$out/../java/org/cortex/terminal/runtime/AptConfigurator.kt" | tee -a "$delivery/final-archive-smoke.txt"
+grep -qx CORTEX_PACKAGE_DB_OK "$delivery/final-archive-smoke.txt"
+# The composer's command lookup against this image's own Bash completion, Make, Git and package database.
+bash scripts/verify-cortex-command-evidence.sh "$root" | tee -a "$delivery/final-archive-smoke.txt"
+grep -qx CORTEX_COMMAND_EVIDENCE_OK "$delivery/final-archive-smoke.txt"
 # Repeat the ENOSYS workload against the actual sealed/re-extracted tar.
 # This fixture lives only in the disposable QA root, not in the shipped archive.
 sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/test-cortex-tar.py"
