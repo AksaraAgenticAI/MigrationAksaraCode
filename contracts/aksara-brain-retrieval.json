@@ -726,7 +726,7 @@
     "askesis-memory",
     "local-runtimes",
     "offline-use",
-    "ai-models"
+    "retired-features"
    ]
   },
   {
@@ -737,9 +737,9 @@
    },
    "ranked": [
     "askesis-memory",
+    "retired-features",
     "aksara-overview",
-    "feature-status",
-    "local-runtimes"
+    "feature-status"
    ]
   },
   {
@@ -899,8 +899,7 @@
    },
    "ranked": [
     "ai-models",
-    "dashboard-widgets",
-    "askesis-memory"
+    "dashboard-widgets"
    ]
   },
   {
@@ -1088,7 +1087,8 @@
     "first": "retired-features"
    },
    "ranked": [
-    "retired-features"
+    "retired-features",
+    "askesis-memory"
    ]
   },
   {

@@ -1,0 +1,52 @@
+# Semakan telefon sebenar
+
+Emulator dan CI tidak boleh membuktikan perkara di bawah pada telefon ARM64. Tandakan setiap baris Lulus, Gagal atau Tak diuji. Untuk yang gagal, catat model telefon, versi Android dan screenshot.
+
+## Dapatkan APK
+
+1. GitHub → **Actions** → **Aksara Cortex Release** → buka run *Build and verify only* yang hijau. Belum ada? Tekan **Run workflow**, pilih branch dan kekalkan kedua-dua pilihan lalai.
+2. Muat turun artifact **Aksara-QA-ARM64**, unzip, dan pasang `Aksara-QA-arm64.apk`. Uninstall build ujian lama dahulu, termasuk semua datanya.
+3. Payload Ubuntu tidak perlu dimuat turun berasingan. Cortex mengambilnya sendiri selepas kau bersetuju.
+
+Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Cortex.
+
+## A. Wajib sebelum release
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| 1 | Pasang pada telefon tanpa `io.renaissance` | Nama Aksara, satu ikon, terus ke Main Chat | "App not installed", dua ikon, atau nama Preview |
+| 2 | Buka kali pertama dan tunggu 30 saat | Tiada dialog permission, tiada persetujuan provider, tiada "Allow All" | Sebarang dialog sebelum kau guna sesuatu fungsi |
+| 3 | Tanya satu soalan biasa | Jawapan sebenar mengalir masuk; nama provider ada pada mesej | "connection closed before an answer arrived", mesej kosong, atau jawapan berganda |
+| 4 | AI Models → Free Fallback | Tepat 13 provider, setiap satu dengan status sebenar | 8/13, butang activate, atau semua Offline ketika ada internet |
+| 5 | Minta jawapan panjang, tekan Stop | Berhenti serta-merta, teks separuh kekal, soalan berikutnya berfungsi | Teks terus bertambah, atau soalan berikutnya tersekat |
+| 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
+| 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
+| 8 | Attachments → Camera Vision, benarkan | Preview hidup dalam beberapa saat, ambil gambar berjaya | "Preview is not active yet." kekal walaupun preview hidup, skrin hitam, atau crash |
+| 9 | Dalam kamera: Home, kembali, tukar kamera depan/belakang, tutup, buka semula | Preview kembali setiap kali; titik hijau Android hilang bila kamera ditutup | Kamera kekal dipakai di belakang, atau tak hidup semula |
+| 10 | Code → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
+| 11 | Terminal: `uname -m`, `cat /etc/os-release`, `python3 --version`, `git --version` | `aarch64`, Ubuntu 26.04, dan versi sebenar | "Exec format error", "not found", atau terminal mati |
+| 12 | `sudo apt update && sudo apt install -y tree`, kemudian `tree --version` | Pakej dipasang dan boleh dijalankan | Ralat dpkg atau pakej separuh dipasang |
+| 13 | `echo ok > ~/ujian.txt`, tutup paksa aplikasi, buka semula, `cat ~/ujian.txt` | `ok`, tanpa pasang semula Ubuntu | Fail hilang atau Ubuntu diminta semula |
+
+## B. Tambahan
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| 14 | Tekan lama satu jawapan → Intelligence Inspector | Provider, model dan masa sebenar bagi jawapan itu | Kosong atau provider yang salah |
+| 15 | Voice & Audio: Android Speech, kemudian Sherpa dalam airplane mode | Kedua-duanya menyalin suara; Sherpa tanpa internet | Kosong, atau mikrofon kekal aktif |
+| 16 | Voice Chat | Perbualan dua hala; tamat bila ditutup | Audio atau mikrofon kekal selepas ditutup |
+| 17 | AI Models → Askesis / Dreaming Memory: muat turun (±105 MB), aktifkan, airplane mode, tanya "hai" | Status jadi Active, jawapan ringkas pada peranti. Perlahan itu biasa | Tersekat pada Validating, atau crash |
+| 18 | "Ingat, projek aku bernama Angsana". Perbualan baharu: "Apa nama projek aku?" | Angsana. Berfungsi tanpa Askesis | Tidak ingat, atau meminta Askesis |
+| 19 | Skrin Askesis / Dreaming Memory | Dreaming Active, E5 On Demand atau Installed, tiada baris Hybrid atau Qwen | Status bercanggah |
+| 20 | Ambil gambar HDR, dan satu gambar dengan telefon melintang | Hasil HDR wajar. Aplikasi berkunci portrait, jadi semak orientasi gambar melintang dan catat | Gambar rosak, atau hilang |
+| 21 | Usap wallpaper dalam Main Chat | Air bergerak dan reda sendiri | Skrin beku, atau scroll terganggu |
+| 22 | Goncang telefon dalam Main Chat, tunggu 2 saat | Bubble jatuh, kemudian kembali ke tempat asal | Bubble hilang atau tersusun salah |
+| 23 | Bila ada build kedua dengan sijil **sama** (Release certificate), pasang di atas | Data, tetapan dan Ubuntu kekal | "App not installed" atau data hilang |
+
+## C. Perlu akaun luar disediakan dahulu
+
+| # | Buat | Syarat | Tanpa syarat itu |
+|---|---|---|---|
+| 24 | Connectors → Google Workspace | OAuth client Android untuk `io.renaissance` dan SHA-1 sijil release; lihat [Release signing](RELEASE_SIGNING.md) | Hanya Google gagal. Ini dijangka pada build QA |
+| 25 | Connectors → GitHub | Variable `AKSARA_GITHUB_MCP_CLIENT_ID` (sudah digunakan sekarang) | Hanya connector GitHub tidak tersedia |
+| 26 | BYOK atau ChatGPT / Codex | API key atau akaun kau sendiri | Adaptive percuma masih berfungsi |

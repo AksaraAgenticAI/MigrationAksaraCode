@@ -1,0 +1,92 @@
+package my.aksara.nativeapp
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import java.io.File
+import java.util.regex.Pattern
+import org.junit.Assert.*
+import org.junit.Test
+
+/**
+ * The real application from its launcher activity: nothing is asked at startup, Camera Vision asks when it is opened,
+ * a denial can be answered again on the same screen, and the camera is held only while that screen is in front.
+ * A virtual camera may deliver no frames, so picture quality and capture need a physical phone.
+ */
+class CameraPermissionJourneyTest {
+    private val instrumentation=InstrumentationRegistry.getInstrumentation()
+    private val device=UiDevice.getInstance(instrumentation)
+    private val app=instrumentation.targetContext
+    private val controller=Pattern.compile("com\\.(google\\.)?android\\.permissioncontroller")
+    private fun button(id:String)=By.res(Pattern.compile("com\\.(google\\.)?android\\.permissioncontroller:id/$id"))
+    private fun named(words:String):List<BySelector> =Pattern.compile("(?i)$words").let{listOf(By.desc(it),By.text(it))}
+
+    private fun find(selectors:List<BySelector>,ms:Long):UiObject2?{
+        val end=SystemClock.uptimeMillis()+ms
+        while(SystemClock.uptimeMillis()<end){
+            instrumentation.uiAutomation.run{serviceInfo=serviceInfo}
+            selectors.firstNotNullOfOrNull{device.wait(Until.findObject(it),500)}?.let{return it}
+        }
+        return null
+    }
+    private fun see(what:String,selectors:List<BySelector>,ms:Long=60_000)=find(selectors,ms)?:run{
+        val folder=File(app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
+        device.takeScreenshot(folder.resolve("camera-missing.png"))
+        throw AssertionError("Not shown: $what")
+    }
+    private fun open(fresh:Boolean)=app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if(fresh)Intent.FLAG_ACTIVITY_CLEAR_TASK else 0))
+    private fun granted()=app.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+    /** Android's own record of who holds the camera now. */
+    private fun holdsCamera():Boolean=device.executeShellCommand("dumpsys media.camera").substringAfter("Active Camera Clients:","")
+        .substringBefore("Allowed user IDs").contains(app.packageName)
+    private fun camera(held:Boolean,when_:String){
+        val end=SystemClock.uptimeMillis()+45_000
+        while(holdsCamera()!=held){
+            assertTrue("Camera held=${!held} $when_: "+device.executeShellCommand("dumpsys media.camera").take(1500),SystemClock.uptimeMillis()<end)
+            SystemClock.sleep(500)
+        }
+    }
+
+    @Test fun cameraAsksInContextSurvivesDenialAndIsReleased(){
+        Configurator.getInstance().setWaitForIdleTimeout(0)
+        assertFalse("This journey needs an installation where the camera was never allowed",granted())
+        open(fresh=true)
+        see("Main Chat",named("Attachments|Lampiran"),150_000)
+        assertNull("A permission was asked at startup",device.wait(Until.findObject(By.pkg(controller)),5_000))
+        assertFalse(holdsCamera())
+
+        // The attachment sheet closes when the application is still settling, so its choice is offered again.
+        val deadline=SystemClock.uptimeMillis()+120_000
+        while(true){
+            find(named("Attachments|Lampiran"),5_000)?.click()
+            val choice=find(named("Camera Vision"),10_000)
+            if(choice!=null){choice.click();break}
+            assertTrue("Camera Vision was not offered",SystemClock.uptimeMillis()<deadline)
+        }
+        see("the camera permission request",listOf(button("permission_deny_button"))).click()
+        val allow=see("a way to allow the camera after a denial",named("Allow camera|Benarkan kamera"))
+        assertFalse(granted());assertFalse(holdsCamera())
+
+        allow.click()
+        see("the second request",listOf(button("permission_allow_foreground_only_button"))).click()
+        camera(true,"after it was allowed on the same screen")
+        assertTrue(granted())
+
+        device.pressHome()
+        camera(false,"in the background")
+        open(fresh=false)
+        camera(true,"after returning")
+        see("Close",named("Close|Tutup")).click()
+        camera(false,"after closing")
+        see("Main Chat again",named("Attachments|Lampiran"))
+    }
+}

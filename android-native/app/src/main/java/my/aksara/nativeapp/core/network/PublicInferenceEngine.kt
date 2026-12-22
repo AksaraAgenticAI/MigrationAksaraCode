@@ -327,8 +327,8 @@ internal class PublicInferenceEngine(
      * One accounted HTTP exchange: allowance, timing, health and guaranteed release. A rejected shape of a
      * [tentative] request says something about functions, not about the model, which is asked again without them.
      *
-     * Every transmission to a public endpoint passes here, follow-ups included, so this is where the owner's
-     * approval is read: an approval withdrawn while an action ran stops the next request, not the next question.
+     * Every transmission to a public endpoint passes here, follow-ups included, so this is where Context
+     * Sharing is read: turning it off while an action runs stops the next request, not the next question.
      */
     private fun exchange(route:Route.Direct,request:okhttp3.Request,needs:Needs?,tentative:Boolean=false,done:(PublicInferenceWire.Turn)->ChatEvent.Done):Flow<ChatEvent> = flow{
         val id=route.provider.id

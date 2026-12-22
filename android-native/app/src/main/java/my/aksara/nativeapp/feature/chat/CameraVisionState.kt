@@ -46,6 +46,10 @@ internal enum class CameraUltimateMode(val label: String, val extension: Int? = 
     }
 }
 
+/** A live preview answers a connection error. Capture and editing errors stay until the user has seen them. */
+internal fun cameraErrorOnStream(shown: String?, connection: String?, live: Boolean): String? =
+    if (live && connection != null && shown == connection) null else shown
+
 /**
  * One open camera: what it is bound to, what it is capturing and the image under review. Files in the capture cache are
  * owned here until the chat accepts them or the screen closes.
@@ -235,6 +239,17 @@ internal class CameraVisionState(
         CameraVisionDiagnostics.recordHandled(context, stage, failure)
         diagnostic = CameraVisionDiagnostics.read(context)
         error = failure.message ?: "Camera is unavailable."
+    }
+
+    private var connectionError: String? = null
+
+    /** The camera has not shown a preview yet, or lost it. CameraX may still recover on its own. */
+    fun failConnection(stage: String, failure: Throwable) { fail(stage, failure); connectionError = error }
+
+    fun onStream(live: Boolean) {
+        streaming = live
+        error = cameraErrorOnStream(error, connectionError, live)
+        if (live) connectionError = null
     }
 
     /** Reviews media the user picked and releases what was captured before. */

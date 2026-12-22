@@ -93,12 +93,12 @@ internal suspend fun CameraVisionState.runSession(previewView: PreviewView) {
         val directorRequested=directorEnabled&&!mode.isHighSpeed&&mode.extension==null
         var state: androidx.lifecycle.LiveData<CameraState>? = null
         val streamObserver = Observer<PreviewView.StreamState> {
-            if (session === token) streaming = it == PreviewView.StreamState.STREAMING
+            if (session === token) onStream(it == PreviewView.StreamState.STREAMING)
         }
         val stateObserver = Observer<CameraState> {
             if (session === token && it.error != null) {
                 streaming = false
-                fail("CameraX state", IllegalStateException("CameraX ${it.error?.code}"))
+                failConnection("CameraX state", IllegalStateException("CameraX ${it.error?.code}"))
                 if (liveRequested && recording == null) liveVideoEnabled = false
             }
         }
@@ -281,7 +281,7 @@ internal suspend fun CameraVisionState.runSession(previewView: PreviewView) {
             previewView.previewStreamState.observe(owner, streamObserver)
             delay(8000)
             if (session === token && !streaming) {
-                if (error == null) fail("CameraX stream timeout", IllegalStateException("Preview is not active yet."))
+                if (error == null) failConnection("CameraX stream timeout", IllegalStateException("Preview is not active yet."))
                 if (liveRequested && recording == null) liveVideoEnabled = false
             }
             awaitCancellation()

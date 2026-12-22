@@ -2,9 +2,12 @@
 # The caller must create a fresh Linux network namespace with loopback only.
 # All emulator and ADB processes live inside it. No credentials are required.
 set -euo pipefail
-[[ $# == 4 ]] || { echo "Usage: visual-ci.sh AVD APP_APK TEST_APK NEW_EVIDENCE_DIR" >&2; exit 2; }
-avd=$1; app=$2; test=$3; out=$4
-[[ -f "$app" && -f "$test" && ! -e "$out" ]] || exit 2
+[[ $# == 5 ]] || { echo "Usage: visual-ci.sh AVD APP_APK|none TEST_APK NEW_EVIDENCE_DIR UPGRADE_DIR|none" >&2; exit 2; }
+avd=$1; app=$2; test=$3; out=$4; upgrade=$5
+[[ "$app" != none || "$upgrade" != none ]] || { echo "Nothing to verify" >&2; exit 2; }
+[[ "$app" == none || ( -f "$app" && -f "$test" ) ]] || exit 2
+[[ "$upgrade" == none || ( -f "$upgrade/n.apk" && -f "$upgrade/n1.apk" && -f "$upgrade/test.apk" ) ]] || exit 2
+[[ ! -e "$out" ]] || exit 2
 [[ "$(ip -o link show | wc -l)" == 1 && -z "$(ip route show default)" && -z "$(ip -6 route show default)" ]] || {
   echo "Refusing emulator without loopback-only host network namespace" >&2; exit 2;
 }
@@ -60,6 +63,21 @@ a shell settings put system user_rotation 0
 a shell getprop ro.product.cpu.abi > "$out/abi.txt"
 a shell getprop persist.sys.locale > "$out/locale.txt"
 a shell getprop ro.build.fingerprint > "$out/fingerprint.txt"
+# One at a time: this check installs and removes io.renaissance, the suites below use io.renaissance.dev.
+upgrade_failed=0
+if [[ "$upgrade" != none ]]; then
+  if timeout 900 python3 android-native/ci/validate_upgrade.py "$upgrade/n.apk" "$upgrade/n1.apk" "$upgrade/test.apk" \
+      --version-code 1 --serial emulator-5554 > "$out/upgrade.txt" 2>&1; then
+    echo "PASS upgrade from build N to N+1"
+  else
+    echo "::error::Upgrade continuity failed"
+    tail -40 "$out/upgrade.txt"
+    upgrade_failed=1
+  fi
+  rm -f "$upgrade"/*.apk
+fi
+[[ "$app" != none ]] || exit "$upgrade_failed"
+wait_transport
 FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-5554 "$app" "$test" "$capture"
 # The neutral layout capture disables global animations for deterministic geometry.
 # Restore them for the workspace’s separately recorded motion and lifecycle regression evidence.
@@ -74,7 +92,9 @@ recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
 [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
 sleep 2
 suite_failed=0
-for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest PortalLayoutTest ChatJourneyTest; do
+suites=(VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
+  PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest)
+for suite in "${suites[@]}"; do
   wait_transport
   if timeout 240 adb -s emulator-5554 shell am instrument -w -r \
     -e class "my.aksara.nativeapp.$suite" io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
@@ -98,17 +118,16 @@ for theme in light dark; do
 done
 # Preserve independent suite diagnostics and captures, but never package an APK
 # or emit an acceptance summary when any instrumentation suite failed.
-((suite_failed==0)) || exit 1
+((suite_failed==0 && upgrade_failed==0)) || exit 1
 for theme in light dark; do test -s "$out/askesis/askesis-$theme.png"; done
-python3 - "$out" <<'PY'
+python3 - "$out" "$upgrade" "${suites[@]}" <<'PY'
 import hashlib, json, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
 manifest = root / "capture/visual-manifest.json"
 report = json.loads(manifest.read_text())
 assert len(report["captures"]) == 44
 suites = []
-for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "WorkspaceTouchRegressionTest",
-             "PortalLayoutTest", "ChatJourneyTest"):
+for name in sys.argv[3:]:
     log = root / (name + ".txt")
     raw = log.read_bytes()
     match = re.search(rb"^OK \(([1-9][0-9]*) tests?\)", raw, re.M)
@@ -119,6 +138,7 @@ result = {"schema": 1, "commit": report["commit"], "status": "capture-and-device
           "captures": len(report["captures"]), "manifestSha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
           "networkIsolation": "Linux network namespace with loopback only",
           "abi": (root/"abi.txt").read_text().strip(), "suites": suites,
+          "upgrade": "not-run" if sys.argv[2] == "none" else "passed",
           "goldenComparison": "not-run-no-approved-matching-baseline",
           "limitations": ["Debug x86_64 emulator, not physical ARM64 Cortex or real sensors.",
                           "Capture evidence is a candidate baseline, not approved visual equivalence."]}

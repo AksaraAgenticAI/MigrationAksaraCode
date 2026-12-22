@@ -14,6 +14,7 @@ Keep these correct when the behaviour they describe changes.
 | [Aksara Forge](../forge/README.md) | Development governance, evidence rules and the change planner |
 | [Aksara Global UI Design Contract](GLOBAL_UI_DESIGN_CONTRACT.md) | Locked interface design. Read before any UI change |
 | [Permission inventory](PERMISSIONS.md) | Every Android permission: owner, moment of request, behaviour after refusal |
+| [Semakan telefon sebenar](PHYSICAL-QA.md) | What the owner checks on a real ARM64 phone, with expected results and signs of failure |
 | [Release signing](RELEASE_SIGNING.md) | Signing, owner checklist, update path and package size |
 | [CI pipeline](CI-PIPELINE-AUDIT.md) | Workflows, release stages and caches |
 | [Build and device testing](android-rebuild/TESTING.md) | Building, automated checks and the phone checklist |
