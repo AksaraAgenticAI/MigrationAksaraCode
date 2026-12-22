@@ -132,7 +132,7 @@ internal object NativeLinuxProbe {
         "ffmpeg" to listOf("/usr/bin/ffmpeg","-version"),"tmux" to listOf("/usr/bin/tmux","-V"))
     fun supported(name:String)=name in commands
     suspend fun run(context:Context,name:String):String=withContext(Dispatchers.IO){
-        requireCortexAgentRuntime.installed(context){
+        require(CortexAgentRuntime.installed(context)){
             "Runtime Linux aktif belum dipasang/disahkan"
         }
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not allow diagnostics"}

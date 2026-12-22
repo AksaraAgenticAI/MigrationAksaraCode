@@ -17,7 +17,7 @@ internal object AksaraMediaEngine {
     data class Result(val file:File,val folder:File)
     suspend fun process(context:Context,uri:Uri,mode:Mode,seconds:Int):Result=runInterruptible(Dispatchers.IO){
         require(seconds in 1..300)
-        requireCortexAgentRuntime.installed(context){"Pasang Aksara Linux dahulu."}
+        require(CortexAgentRuntime.installed(context)){"Pasang Aksara Linux dahulu."}
         val root=CortexAgentRuntime.root(context)
         val ffmpeg=File(root,"usr/bin/ffmpeg")
         require(ffmpeg.isFile){"FFmpeg is not available in Linux yet."}

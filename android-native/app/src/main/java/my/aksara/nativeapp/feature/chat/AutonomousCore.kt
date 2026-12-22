@@ -592,7 +592,7 @@ internal object AutonomousHeadlessAgent {
                 }
             }
             events?.finish(progress)
-            if(events!=null&&!events.complete())throw if(observeHermes)HermesOutcomeUnverified() else OpenCodeOutcomeUnverified()
+            if(events!=null&&!events.complete())throw if(hermes)HermesOutcomeUnverified() else OpenCodeOutcomeUnverified()
             receiptAccepted=events!=null
             if(project){
                 progress(step,"returned")
@@ -637,12 +637,12 @@ internal object AutonomousHeadlessAgent {
             progress(step,"returned")
             outcome="ok"
             result
-        }catch(e:CancellationException){outcome=if(process!=null&&(observeOpenCode||observeHermes)&&!receiptAccepted)"unknown" else "cancelled";progress(step,if(outcome=="unknown")"partial" else "cancelled");throw e}
+        }catch(e:CancellationException){outcome=if(process!=null&&!python&&!receiptAccepted)"unknown" else "cancelled";progress(step,if(outcome=="unknown")"partial" else "cancelled");throw e}
         catch(e:AgentOutcomeUnverified){outcome="unknown";progress(step,"partial");throw e}
         catch(e:Exception){
-            if(process!=null&&(observeOpenCode||observeHermes)&&!receiptAccepted){
+            if(process!=null&&!python&&!receiptAccepted){
                 outcome="unknown";progress(step,"partial")
-                throw if(observeHermes)HermesOutcomeUnverified() else OpenCodeOutcomeUnverified()
+                throw if(hermes)HermesOutcomeUnverified() else OpenCodeOutcomeUnverified()
             }
             progress(step,"unavailable");throw e
         }

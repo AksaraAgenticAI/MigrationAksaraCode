@@ -99,7 +99,6 @@ internal object CortexNativeCommandBridge {
         "status" -> {
             val storageState = when {
                 AndroidEnvironment.isExternalStorageManager() -> "all_files_granted"
-                LinuxAdvancedStorage.connectedName(context) != null -> "saf_tree_connected"
                 else -> "saf_or_permission_required"
             }
             "clipboard=available;notifications=" +
