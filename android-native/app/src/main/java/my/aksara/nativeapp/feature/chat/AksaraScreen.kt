@@ -1,5 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.AksaraPermissions
+import my.aksara.nativeapp.rememberAksaraPermission
 import my.aksara.nativeapp.core.runCatchingCancellable
 import my.aksara.nativeapp.BuildConfig
 
@@ -88,7 +91,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 )
 
 const val WelcomeText = "Good to see you, curious mind."
-@Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={},workspaceModal:@Composable ()->Unit={}) {
+@Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
     val account=remember(context.applicationContext){AksaraLocalAccount(context)}
@@ -96,10 +99,10 @@ const val WelcomeText = "Good to see you, curious mind."
     val wallpaperPhoto=rememberAksaraWallpaperPhoto(appearance)
     CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account,LocalAksaraWallpaperPhoto provides wallpaperPhoto,
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400)))) {
-        AksaraAppContent(vm,nativeRequest,onNativeConsumed,workspaceModal)
+        AksaraAppContent(vm,nativeRequest,onNativeConsumed)
     }
 }
-@Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit,workspaceModal:@Composable ()->Unit) {
+@Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val ambientEpoch by AmbientAppEntry.epoch.collectAsStateWithLifecycle()
     val pendingMcp by vm.mcpApproval.collectAsStateWithLifecycle()
@@ -479,7 +482,6 @@ const val WelcomeText = "Good to see you, curious mind."
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),
         label="island-space")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
-    workspaceModal()
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     val liquidTouch=remember { LiquidTouchController() }
@@ -863,15 +865,14 @@ const val WelcomeText = "Good to see you, curious mind."
             else finalizedDictation=text
         }
     }
-    val microphonePermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        if(granted&&activeScreen&&voiceFoundation=="microphone")beginDictation()
-        else if(!granted&&voiceFoundation=="microphone")voiceFoundation=null
-    }
+    val microphone=rememberAksaraPermission(AksaraPermission.MICROPHONE)
     fun requestDictation(){
         if(speech.owner!=null)return
         voiceFoundation="microphone"
-        if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)beginDictation()
-        else microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)
+        microphone.request(true){granted->
+            if(granted&&activeScreen&&voiceFoundation=="microphone")beginDictation()
+            else if(!granted&&voiceFoundation=="microphone")voiceFoundation=null
+        }
     }
     BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){cancelSpeech()}
     LaunchedEffect(screenActive){if(!screenActive){cancelSpeech();listeningMode=false;listen.stop()}}
@@ -1013,7 +1014,7 @@ const val WelcomeText = "Good to see you, curious mind."
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
-        val microphoneGranted=context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
+        val microphoneGranted=AksaraPermissions.granted(context,AksaraPermission.MICROPHONE)
         val value=when {
             microphoneGranted && requested=="voice-permission" -> "voice"
             microphoneGranted && requested=="voice-permission-audio" -> "voice-audio"
@@ -1332,7 +1333,9 @@ const val WelcomeText = "Good to see you, curious mind."
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
                                         voiceHolding=holding;voiceCancelling=cancelling
-                                        if(holding&&!cancelling&&!holdRequested&&speech.owner==null){
+                                        // The dialog ends the press, so the user holds again after allowing it.
+                                        if(holding&&!cancelling&&!microphone.granted)microphone.request(true){}
+                                        else if(holding&&!cancelling&&!holdRequested&&speech.owner==null){
                                             holdRequested=true;holdReleased=false;heldResult=null
                                             listen.stop();listeningMode=false
                                             speech.start("hold"){text->if(holdReleased){commitHeld(text);heldResult=null;holdRequested=false;holdReleased=false}else heldResult=text}

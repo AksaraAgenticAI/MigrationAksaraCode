@@ -1,9 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.rememberAksaraPermission
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
@@ -67,14 +65,16 @@ import java.util.Date
         if(mode=="record"){samples.clear();elapsed=0L;recorder.start()}
         else speech.start("notes"){text->transcript=listOf(transcript.trimEnd(),text).filter{it.isNotBlank()}.joinToString("\n")}
     }
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        val mode=pending;pending=null
-        if(granted&&mode!=null)begin(mode) else status="Microphone permission denied"
-    }
+    val microphone=rememberAksaraPermission(AksaraPermission.MICROPHONE)
     fun request(mode:String){
         if(!idle)return
-        if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)begin(mode)
-        else{pending=mode;permission.launch(Manifest.permission.RECORD_AUDIO)}
+        pending=mode
+        microphone.request(true){granted->
+            // stopAll() clears the pending mode; a late answer must not start a recording.
+            val current=pending==mode;pending=null
+            if(!current)return@request
+            if(granted)begin(mode) else status=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Microphone permission denied","Kebenaran mikrofon ditolak")
+        }
     }
     fun refresh(){scope.launch{history=withContext(Dispatchers.IO){store.list()}}}
     fun useTranscript(text:String){

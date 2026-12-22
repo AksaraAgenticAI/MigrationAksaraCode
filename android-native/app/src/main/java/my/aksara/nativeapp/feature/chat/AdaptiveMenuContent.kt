@@ -217,7 +217,7 @@ internal object LocalModelOperationOwner {
                 }
             }
         }
-        if(action=="Download"){downloadLease=android.os.SystemClock.elapsedRealtimeNanos();ModelDownloadForegroundService.start(app,downloadLease)}
+        if(action=="Download"){downloadLease=android.os.SystemClock.elapsedRealtimeNanos();ModelDownloadForegroundService.start(app,downloadLease);my.aksara.nativeapp.AksaraPermissions.offerNotifications(app)}
         next.start()
         return next
     }

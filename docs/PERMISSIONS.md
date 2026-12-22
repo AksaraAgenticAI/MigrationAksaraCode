@@ -1,0 +1,45 @@
+# Permission inventory
+
+A new installation opens Main Chat and asks for nothing. A feature asks for its own permission when it is used, through `AksaraPermissions`, which allows one Android dialog at a time.
+
+Shared behaviour: a refusal returns to the same screen and leaves every other feature working. A background or passive caller never asks twice after a refusal. When Android no longer shows its dialog, pressing the feature's own control opens Aksara's page in Android Settings. State is read again on every resume, so a change made in Settings applies at once.
+
+## Asked while using a feature
+
+| Permission | Owner and entry points | Asked when | If refused | Android | Before P1.5 |
+|---|---|---|---|---|---|
+| `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation, Camera video with sound | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
+| `CAMERA` | Camera and Vision | Camera is opened | Camera explains and offers the control again; attachments still work | All | First launch |
+| `ACCESS_COARSE_LOCATION` | Weather, prayer times and place questions in Today; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
+| `ACCESS_FINE_LOCATION` | Today Map: position and navigation | Navigation or precise position is started | The map and manual search still work | All | First launch |
+| `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |
+| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model downloads, navigation, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
+
+Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media, overlay, accessibility, exact alarm and package installation permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
+
+## Special access
+
+| Access | Owner | Asked when | If refused |
+|---|---|---|---|
+| `MANAGE_EXTERNAL_STORAGE` | Cortex Storage, and a Cortex command that asks for it | The user presses Allow Access in Cortex Storage; Android Settings owns the switch | Cortex keeps its private workspace; Android's file picker still works everywhere else |
+
+## Granted at installation
+
+| Permission | Used by |
+|---|---|
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Chat, providers, downloads, connection status |
+| `VIBRATE` | Touch feedback |
+| `USE_BIOMETRIC` | Access Lock |
+| `MODIFY_AUDIO_SETTINGS` | Voice output routing |
+| `FOREGROUND_SERVICE`, `WAKE_LOCK` | Work the user started that continues off screen |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Chat response, model download |
+| `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Media generation |
+| `FOREGROUND_SERVICE_LOCATION` | Navigation in progress |
+| `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |
+| `RECEIVE_BOOT_COMPLETED`, `ACCESS_WIFI_STATE` | Declared by libraries: WorkManager and the MapLibre map |
+
+## Evidence
+
+- `AksaraPermissionsTest`: queueing, refusal, permanent refusal, interruption, revocation, offers made once.
+- `tests/aksara-storage-access.test.cjs`: launch contains no permission request; storage access stays in Cortex.
+- Dialog behaviour differs between manufacturers and still needs a check on a physical phone.

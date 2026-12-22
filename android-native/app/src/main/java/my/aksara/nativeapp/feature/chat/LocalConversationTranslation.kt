@@ -1,12 +1,10 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.Manifest
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.rememberAksaraPermission
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -103,14 +101,15 @@ import java.util.Locale
             finally{if(epoch==generation)task=null}
         }
     }
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        val direction=pendingDirection;pendingDirection=null
-        if(granted&&direction!=null)start(direction) else {automatic=false;error="Microphone permission denied"}
-    }
+    val microphone=rememberAksaraPermission(AksaraPermission.MICROPHONE)
     fun request(direction:Boolean){
         if(busy)return
-        if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)start(direction)
-        else{pendingDirection=direction;permission.launch(Manifest.permission.RECORD_AUDIO)}
+        pendingDirection=direction
+        microphone.request(true){granted->
+            val current=pendingDirection==direction;pendingDirection=null
+            if(!current)return@request
+            if(granted)start(direction) else {automatic=false;error="Microphone permission denied"}
+        }
     }
     RegisterWorkspaceCancellation("Live Translation",busy||automatic,::stop)
     val islandActive=busy||automatic

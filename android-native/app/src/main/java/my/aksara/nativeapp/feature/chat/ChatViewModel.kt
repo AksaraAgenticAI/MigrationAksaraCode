@@ -1116,6 +1116,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val progress:(String,String)->Unit={tool,status->
                         if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+(tool to status))}
                     }
+                    // The user just asked for local weather or prayer times. Ask here, outside the tool's own time limit.
+                    if(nativeRequest?.requests?.any{it.tool==NativeToolRouter.Tool.WEATHER||it.tool==NativeToolRouter.Tool.FORECAST||it.tool==NativeToolRouter.Tool.PRAYER}==true)
+                        my.aksara.nativeapp.AksaraPermissions.request(getApplication<Application>(),my.aksara.nativeapp.AksaraPermission.LOCATION)
                     val started=android.os.SystemClock.elapsedRealtime()
                     val result=if(nativeRequest==null){
                         ChatEvent.Done("Native Agent hanya menerima pemerhatian setempat yang dibenarkan: status peranti, status Linux, semak GCC dan Python. Native Core mesti aktif; lampiran tidak disokong. Tiada arahan dihantar ke cloud.","aksara_local",emptyList(),model="native-agent",researchStatus="native_unavailable")
@@ -1569,7 +1572,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 // Device-location weather and today's prayer times run natively (no coordinates leave
                                 // the device for Aksara). Prayer for another day sends only the device-detected zone.
                                 if(d.action!="live.prayer")return local("Nyatakan nama tempat untuk ramalan ini.")
-                                if(!my.aksara.nativeapp.feature.today.hasTodayLocationPermission(app))
+                                if(!my.aksara.nativeapp.AksaraPermissions.request(app,my.aksara.nativeapp.AksaraPermission.LOCATION))
                                     return local("Kebenaran lokasi belum diberikan. Nyatakan nama tempat atau benarkan lokasi dalam Dashboard.")
                                 val loc=withTimeoutOrNull(3_500L){my.aksara.nativeapp.feature.today.todayLocation(app)}
                                     ?:return local("Lokasi semasa tidak tersedia. Nyatakan nama tempat.")

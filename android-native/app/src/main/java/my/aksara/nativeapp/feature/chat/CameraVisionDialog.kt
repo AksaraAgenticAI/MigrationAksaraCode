@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.rememberAksaraPermission
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -141,8 +143,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     val scope = rememberCoroutineScope()
     val hapticView=LocalView.current
     val executor = remember(context) { ContextCompat.getMainExecutor(context) }
-    var permitted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    var mic by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    val cameraPermission = rememberAksaraPermission(AksaraPermission.CAMERA)
+    val permitted = cameraPermission.granted
+    val microphone = rememberAksaraPermission(AksaraPermission.MICROPHONE)
+    var mic by remember { mutableStateOf(microphone.granted) }
     var mode by remember(initialMode) { mutableStateOf(initialMode) }
     var front by remember { mutableStateOf(false) }
     var canSwitch by remember { mutableStateOf(false) }
@@ -341,8 +345,6 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         diagnostic = CameraVisionDiagnostics.read(context)
         error = failure.message ?: "Kamera tidak tersedia."
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permitted = it }
-    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mic = it }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             rawBurstFiles.forEach { it.delete() }; rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
@@ -435,7 +437,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { CameraQualityBenchmark.pruneOldCache(context) }
-        if (!permitted) permission.launch(Manifest.permission.CAMERA)
+        if (!permitted) cameraPermission.request(false) {}
     }
     LaunchedEffect(selected) { barcode = null; barcodeChecked = false }
     var ocrResult by remember(selected) { mutableStateOf<String?>(null) }
@@ -1166,7 +1168,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         if (!streaming && error == null) Text(uiLabel("Preparing camera","Menyediakan kamera"), color = Color.White)
                         if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
                             color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color(0xFFB00020), CircleShape).padding(8.dp))
-                    } else AksaraButton(uiLabel("Allow camera","Benarkan kamera"), { permission.launch(Manifest.permission.CAMERA) })
+                    } else AksaraButton(uiLabel("Allow camera","Benarkan kamera"), { cameraPermission.request(true) {} })
                 }
             }
         Column(Modifier.fillMaxSize().displayCutoutPadding(),
@@ -1739,7 +1741,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             }
                         }
                     } else if(mode!=CameraUltimateMode.VIDEO||cameraControls=="Controls")Text(if (mic) uiLabel("Audio on","Audio aktif") else uiLabel("Audio off","Audio tidak aktif"), color = Color.LightGray,
-                        modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
+                        modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else microphone.request(true) { mic = it } }.padding(8.dp))
                 }
                 }
                 Box(Modifier.fillMaxWidth()) {

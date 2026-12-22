@@ -1,15 +1,13 @@
 package my.aksara.nativeapp.feature.voice
 
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.rememberAksaraPermission
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioDeviceCallback
 import android.os.Handler
 import android.os.Looper
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -45,6 +43,12 @@ internal object VoiceAudioPreferences {
             prefs(context).edit().putString(PREF,key(device)).putBoolean(MODE,true).apply()
         else prefs(context).edit().remove(PREF).apply()
     }
+    /** Connected headsets are visible without BLUETOOTH_CONNECT; using one for a call is not. */
+    fun bluetoothConnected(context:Context):Boolean = runCatching {
+        context.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type in setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,AudioDeviceInfo.TYPE_BLUETOOTH_SCO,AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
+    }.getOrDefault(false)
     fun choices(context:Context)=devices(context).groupBy(::key).values.mapNotNull{it.singleOrNull()}
 }
 @Composable
@@ -54,8 +58,7 @@ internal fun VoiceAudioDeviceSettings(){
     var saved by remember{mutableStateOf(VoiceAudioPreferences.selected(context))}
     var manual by remember{mutableStateOf(VoiceAudioPreferences.manual(context))}
     fun refresh(){devices=VoiceAudioPreferences.choices(context);saved=VoiceAudioPreferences.selected(context);manual=VoiceAudioPreferences.manual(context)}
-    var bluetoothGranted by remember{mutableStateOf(context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED)}
-    val bluetooth=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->bluetoothGranted=granted;refresh()}
+    val bluetooth=rememberAksaraPermission(AksaraPermission.BLUETOOTH)
     val manager=remember(context){context.getSystemService(AudioManager::class.java)}
     DisposableEffect(manager){
         val callback=object:AudioDeviceCallback(){
@@ -71,8 +74,8 @@ internal fun VoiceAudioDeviceSettings(){
     if(manual){
         val options=devices.mapIndexed{index,device->"${device.productName} (${index+1})"}
         val selected=devices.indexOfFirst{it.id==VoiceAudioPreferences.resolve(context)}.let{options.getOrNull(it).orEmpty()}
-        if(!bluetoothGranted)
-            AksaraButton("Allow Bluetooth devices",{bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)},Modifier.fillMaxWidth(),height=40.dp)
+        if(!bluetooth.granted)
+            AksaraButton("Allow Bluetooth devices",{bluetooth.request(true){refresh()}},Modifier.fillMaxWidth(),height=40.dp)
         if(options.isNotEmpty())AksaraGlobalSelector(options,selected,vertical=true){choice->
             devices.getOrNull(options.indexOf(choice))?.let{VoiceAudioPreferences.saveId(context,it.id)};refresh()
         }
