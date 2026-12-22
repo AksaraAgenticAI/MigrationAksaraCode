@@ -1,0 +1,9 @@
+<!-- NaraRouter mark: provider_nararouter.xml (traced from the owner-supplied reference) in one ink. Trademark of its owner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="900" android:viewportHeight="900">
+    <group android:scaleX="1" android:scaleY="1" android:translateX="-318" android:translateY="-319">
+        <path android:pathData="M339,492 Q365,459 394,484 L505,605 L505,1039 L339,1155 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.6"/>
+        <path android:pathData="M857,581 L1006,478 L1006,893 L857,733 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.6"/>
+        <path android:pathData="M1047,448 L1196,344 L1196,1098 L1047,937 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.6"/>
+        <path android:pathData="M339,492 L342,477 L447,368 Q481,341 515,369 L1196,1098 L1111,1178 Q1078,1206 1040,1177 L394,484 Q365,463 339,492 Z" android:fillColor="#FFFFFFFF"/>
+    </group>
+</vector>
