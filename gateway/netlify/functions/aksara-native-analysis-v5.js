@@ -2,14 +2,6 @@
 /* Native analysis: deterministic, bounded request-local computations. No inference or storage. */
 const STOP=new Set("yang dan atau untuk dalam dengan pada dari kepada ini itu ialah adalah tidak boleh aku kau kerana sebagai juga akan suatu telah lebih mereka the and for with from that this are was were".split(" "));
 function terms(text){return new Set((String(text||"").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(x=>!STOP.has(x)).slice(0,1600));}
-const MOTIFS={cahaya:/\b(cahaya|sinar|mentari|terang|matahari)\b/giu,gelap:/\b(gelap|kelam|malam|bayang|suram)\b/giu,masa:/\b(masa|waktu|detik|semalam|esok|zaman)\b/giu,cinta:/\b(cinta|kasih|rindu|hati|sayang)\b/giu,akal:/\b(akal|logik|fikiran|akal budi|fikir)\b/giu,iman:/\b(iman|tuhan|doa|percaya)\b/giu,kehilangan:/\b(hilang|kehilangan|pergi|sepi|sunyi)\b/giu};
-function literary(text){
- const s=String(text||"").slice(0,40000).trim();
- if(!s)return null;
- return {lines:s.split(/\r?\n/).filter(x=>x.trim()).length,stanzas:s.split(/\r?\n\s*\r?\n/).filter(x=>x.trim()).length,
- motifs:Object.entries(MOTIFS).map(([id,re])=>({id,count:(s.match(re)||[]).length})).filter(x=>x.count).sort((a,b)=>b.count-a.count),
- scope:"lexical_motifs_not_literary_judgment"};
-}
 function document(question,text){
  const s=String(text||"").slice(0,40000),q=terms(question);
  if(!s.trim())return {characters:0,sections:0,selected:[],scope:"supplied_text_only"};
@@ -84,7 +76,7 @@ function prompt(parts){
  const text=unique.join("\n");
  return {text,stats:{inputSections:raw.length,outputSections:unique.length,duplicates:raw.length-unique.length,characters:text.length}};
 }
-module.exports={literary,document,decisionLedger,graph,prompt};
+module.exports={document,decisionLedger,graph,prompt};
 
 /** Bounded CSV/TSV analysis: no formulas or execution; quoted fields/newlines supported. */
 function table(input){

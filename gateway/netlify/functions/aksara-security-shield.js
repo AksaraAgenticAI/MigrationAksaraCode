@@ -15,8 +15,7 @@ function flags(env=process.env){
   aiEnabled:env.AKSARA_DISABLE_AI!=="true",
   researchEnabled:env.AKSARA_DISABLE_RESEARCH!=="true",
   toolExecutionEnabled:env.AKSARA_DISABLE_TOOLS!=="true",
-  semanticEnabled:env.AKSARA_DISABLE_KNOWLEDGE!=="true",
-  reviewEnabled:env.AKSARA_DISABLE_REVIEW!=="true"
+  semanticEnabled:env.AKSARA_DISABLE_KNOWLEDGE!=="true"
  });
 }
 module.exports={wrapUntrusted,flags,allowed};
