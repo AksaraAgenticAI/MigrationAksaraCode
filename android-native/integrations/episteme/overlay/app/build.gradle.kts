@@ -124,7 +124,8 @@ dependencies {
 
     implementation("org.slf4j:slf4j-android:1.7.36")
 
-    implementation("org.commonmark:commonmark:0.22.0")
+    // The same library that Markwon brings to Aksara and NewPipe, under its older coordinates.
+    implementation("com.atlassian.commonmark:commonmark:0.13.0")
 
     implementation("com.jakewharton.timber:timber:5.0.1")
 

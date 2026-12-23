@@ -370,9 +370,10 @@ android {
     packaging {
         jniLibs.useLegacyPackaging = true
         // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
-        jniLibs.pickFirsts += setOf("**/libtermux.so")
+        // OpenCV also brings libc++; the video engine's newer one from this NDK serves both.
+        jniLibs.pickFirsts += setOf("**/libtermux.so", "**/libc++_shared.so")
         jniLibs.keepDebugSymbols += setOf("**/libcortex-exec.so", "**/libcortex-pty.so")
-        resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
+        resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "META-INF/{AL2.0,LGPL2.1}")
     }
 }
 val verifyCortexPayload = tasks.register("verifyCortexPayload") {
