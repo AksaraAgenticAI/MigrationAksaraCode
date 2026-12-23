@@ -59,7 +59,7 @@ internal class TrailNetwork(val nodes: Map<Long, GeoPoint>, val ways: List<Trail
     private class Edge(val to: Long, val metres: Double, val way: TrailWay)
 
     private val edges = HashMap<Long, MutableList<Edge>>()
-    private val cells = HashMap<Long, MutableList<Pair<Long, Long>>>()
+    private val cells = HashMap<Long, MutableList<Triple<Long, Long, TrailWay>>>()
 
     init {
         for (way in ways) for (i in 1 until way.nodes.size) {
@@ -73,11 +73,11 @@ internal class TrailNetwork(val nodes: Map<Long, GeoPoint>, val ways: List<Trail
             edges.getOrPut(b) { mutableListOf() } += Edge(a, metres, way)
             for (row in cell(min(from.latitude, to.latitude))..cell(max(from.latitude, to.latitude)))
                 for (column in cell(min(from.longitude, to.longitude))..cell(max(from.longitude, to.longitude)))
-                    cells.getOrPut(key(row, column)) { mutableListOf() } += a to b
+                    cells.getOrPut(key(row, column)) { mutableListOf() } += Triple(a, b, way)
         }
     }
 
-    private data class Snap(val a: Long, val b: Long, val place: GeoPoint, val away: Double)
+    private data class Snap(val a: Long, val b: Long, val place: GeoPoint, val away: Double, val cost: Double)
 
     private fun snap(place: GeoPoint, reach: Double): Snap? {
         var best: Snap? = null
@@ -85,11 +85,11 @@ internal class TrailNetwork(val nodes: Map<Long, GeoPoint>, val ways: List<Trail
         val columns = ceil(rows / cos(Math.toRadians(place.latitude)).coerceAtLeast(0.05)).toInt()
         for (row in cell(place.latitude) - rows..cell(place.latitude) + rows)
             for (column in cell(place.longitude) - columns..cell(place.longitude) + columns)
-                for ((a, b) in cells[key(row, column)].orEmpty()) {
+                for ((a, b, way) in cells[key(row, column)].orEmpty()) {
                     val from = nodes.getValue(a)
                     val to = nodes.getValue(b)
                     val (t, away) = Geo.project(place, from, to)
-                    if (away <= reach && away < (best?.away ?: Double.POSITIVE_INFINITY)) best = Snap(a, b, Geo.between(from, to, t), away)
+                    if (away <= reach && away < (best?.away ?: Double.POSITIVE_INFINITY)) best = Snap(a, b, Geo.between(from, to, t), away, way.cost)
                 }
         return best
     }
@@ -98,7 +98,6 @@ internal class TrailNetwork(val nodes: Map<Long, GeoPoint>, val ways: List<Trail
     fun route(from: GeoPoint, to: GeoPoint, reach: Double = 120.0): List<GeoPoint>? {
         val start = snap(from, reach) ?: return null
         val end = snap(to, reach) ?: return null
-        if (setOf(start.a, start.b) == setOf(end.a, end.b)) return listOf(start.place, end.place)
         val cost = HashMap<Long, Double>()
         val previous = HashMap<Long, Long>()
         val open = PriorityQueue<Triple<Long, Double, Double>>(compareBy { it.second })
@@ -108,20 +107,22 @@ internal class TrailNetwork(val nodes: Map<Long, GeoPoint>, val ways: List<Trail
             if (by == null) previous.remove(node) else previous[node] = by
             open += Triple(node, value + Geo.distance(nodes.getValue(node), end.place), value)
         }
-        for (node in listOf(start.a, start.b)) offer(node, Geo.distance(start.place, nodes.getValue(node)), null)
+        for (node in listOf(start.a, start.b)) offer(node, Geo.distance(start.place, nodes.getValue(node)) * start.cost, null)
         var bestEnd: Long? = null
-        var bestCost = Double.POSITIVE_INFINITY
+        // Both on one stretch: walk along it, unless the way round by trail is cheaper.
+        val along = setOf(start.a, start.b) == setOf(end.a, end.b)
+        var bestCost = if (along) Geo.distance(start.place, end.place) * start.cost else Double.POSITIVE_INFINITY
         while (true) {
             val (node, estimate, at) = open.poll() ?: break
             if (estimate >= bestCost) break
             if (at > cost.getValue(node)) continue
             if (node == end.a || node == end.b) {
-                val total = at + Geo.distance(nodes.getValue(node), end.place)
+                val total = at + Geo.distance(nodes.getValue(node), end.place) * end.cost
                 if (total < bestCost) { bestCost = total; bestEnd = node }
             }
             for (edge in edges[node].orEmpty()) offer(edge.to, at + edge.metres * edge.way.cost, node)
         }
-        var at = bestEnd ?: return null
+        var at = bestEnd ?: return if (along) listOf(start.place, end.place) else null
         val path = mutableListOf(end.place, nodes.getValue(at))
         while (true) {
             at = previous[at] ?: break

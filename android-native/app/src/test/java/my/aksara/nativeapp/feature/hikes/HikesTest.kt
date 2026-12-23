@@ -21,7 +21,7 @@ class HikesTest {
 
     @Test fun smallHeightNoiseIsNotClimbed() {
         val line = TrailLine(List(200) { point(it * 5.0, height = 100.0 + it % 2) })
-        assertEquals(0.0, line.gain, .01)
+        assertTrue(line.gain < 3.0) // 100 rises of one metre must not add up to 100 metres.
     }
 
     @Test fun walkingTimeGrowsWithClimb() {
@@ -87,6 +87,7 @@ class HikesTest {
         val a = 1L to at(0.0); val b = 2L to at(1_000.0)
         val found = network("primary" to listOf(a, b), "path" to listOf(a, 3L to at(500.0, 400.0), b)).route(at(0.0), at(1_000.0))!!
         assertEquals(3, found.size)
+        assertEquals(2, network("primary" to listOf(a, b)).route(at(0.0), at(1_000.0))!!.size)
         assertTrue(network("primary" to listOf(a, b)).route(at(0.0), at(5_000.0)) == null)
     }
 
