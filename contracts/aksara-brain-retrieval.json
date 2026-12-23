@@ -614,8 +614,8 @@
    },
    "ranked": [
     "aksara-overview",
-    "liquid-touch",
     "voice-audio",
+    "liquid-touch",
     "dreaming-memory"
    ]
   },
@@ -799,8 +799,7 @@
    },
    "ranked": [
     "linux-agent",
-    "default-journey",
-    "aksara-dashboard"
+    "default-journey"
    ]
   },
   {
@@ -992,7 +991,8 @@
    },
    "ranked": [
     "privacy-data",
-    "connectors-catalogue"
+    "connectors-catalogue",
+    "conversation-history"
    ]
   },
   {
@@ -1012,12 +1012,14 @@
   },
   {
    "id": "benchmark-en",
-   "question": "What does Evaluation & Benchmark measure?",
+   "question": "What do Evaluation and Benchmark in Intelligence Inspector measure?",
    "expect": {
     "first": "evaluation-benchmark"
    },
    "ranked": [
-    "evaluation-benchmark"
+    "evaluation-benchmark",
+    "android-ownership",
+    "thinking-context"
    ]
   },
   {
@@ -1201,7 +1203,7 @@
     "reverse-gravity",
     "liquid-touch",
     "customization",
-    "byok-adaptive"
+    "web-research"
    ]
   },
   {

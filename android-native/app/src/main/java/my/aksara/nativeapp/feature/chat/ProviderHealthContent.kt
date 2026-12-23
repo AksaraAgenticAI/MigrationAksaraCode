@@ -37,6 +37,11 @@ import my.aksara.nativeapp.core.design.*
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Spacer(Modifier.height(2.dp))
         if(expandedId.isBlank()){
+            val overall=ProviderConnectionStatus.label(state.providers)
+            Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceBetween){
+                AksaraText(uiLabel("Overall status","Status keseluruhan"),size=11f,color=AksaraColors.muted)
+                AksaraText(uiStatusLabel(overall),size=11f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(overall)))
+            }
             // One continuous list. Display order is independent of adaptive routing.
             ProviderConnectionStatus.expected.forEach { id ->
                 ProviderOverviewCard(id,label(id),normalizedStatus(id),state,Modifier.fillMaxWidth(),onClick={onExpandedChange(id)})

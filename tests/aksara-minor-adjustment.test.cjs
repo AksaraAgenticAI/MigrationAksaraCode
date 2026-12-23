@@ -54,8 +54,8 @@ test("Main chat uses a contextual menu and retains provider provenance", () => {
   const bubble = chat.slice(chat.indexOf("@Composable fun AksaraChatBubble("), chat.indexOf("/** Restored Aksara identity:"));
   assert.match(bubble, /AksaraGlassSurface[\s\S]*if\(!ai\) \{[\s\S]*LocalAccountAvatar[\s\S]*NativeMarkdown/);
   assert.doesNotMatch(bubble,/AksaraBrandAvatar\(/);
-  const overlay=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt");
-  assert.match(overlay,/answer\?\.provider/);
+  const inspector=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraIntelligenceInspector.kt");
+  assert.match(inspector,/answer\.provider\?\.let/);
   for (const label of ["Copy","Reuse","Edit","Listen","Regenerate","Details","Delete"]) assert.ok(bubble.includes('"' + label + '"'),label);
   assert.doesNotMatch(bubble,/MessageContextAction\("Branch"/);
   assert.match(bubble, /bubbleTint=if\(ai\)AksaraUnifiedGlass\.assistantBubble else AksaraUnifiedGlass\.userBubble/);

@@ -125,6 +125,26 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("dashboard", visual.PRESERVATION)
         self.assertNotIn("portal", visual.SCREENS)
 
+    def test_settings_and_inspector_captures_match_instrumentation_in_both_orientations(self):
+        root = Path(__file__).resolve().parent.parent
+        emitter = (root / "android-native/app/src/androidTest/java/my/aksara/nativeapp/VisualParityTest.kt").read_text()
+        body = emitter[emitter.index("fun captureSettingsAndInspector"):]
+        names = re.search(r'for\(name in listOf\(([^\n]+)\)\)', body)
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', names.group(1))), visual.ROTATED)
+        self.assertEqual(re.findall(r'"(\w+)" to ActivityInfo', body), ["portrait", "landscape"])
+        self.assertIn('capture("$portrait-$name-$orientation")', body)
+        # Synthetic header-only fixture: a rotated capture stays in the folder of its portrait width.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "360"
+            folder.mkdir()
+            base = folder / "360-inspector-landscape"
+            base.with_suffix(".png").write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 800, 360))
+            base.with_suffix(".capture.json").write_text(json.dumps({"width": 800, "height": 360, "density": 1.0, "systemEducationVisible": False}))
+            base.with_suffix(".json").write_text(json.dumps([{"tag": "", "rect": {"x": 0, "y": 0, "width": 800, "height": 360}}]))
+            self.assertEqual(visual.capture(Path(tmp), 800, 360, "inspector-landscape", folder=360)["width"], 800)
+            with self.assertRaises(ValueError):
+                visual.capture(Path(tmp), 360, 800, "inspector-landscape")
+
     def test_old_portal_does_not_count_as_dashboard_capture(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

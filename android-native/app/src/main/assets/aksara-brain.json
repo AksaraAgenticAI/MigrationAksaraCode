@@ -105,7 +105,7 @@
    "domain": "experience",
    "title": "Sejarah dan pengurusan perbualan",
    "gist": "cari chat lama, sesi, chat baharu, padam atau delete banyak chat sekali, pin, tukar nama atau rename, export, import, share perbualan | conversation history, search messages, new chat, delete, export, share, can I pin or rename conversations",
-   "text": "SEJARAH PERBUALAN disimpan tersulit pada peranti sebagai sesi. Dashboard, iaitu ikon menu dalam Main Chat, menyenaraikan perbualan dalam Pinned dan Chats; tekan satu untuk membukanya semula. Butang tiga titik atau tekan lama memberi Pin, Rename, Share, Export JSON dan Delete. New Chat berada di bawah Dashboard dan menyimpan draf semasa. Tiada kotak carian dalam Main Chat. Pengurusan semua sesi berada dalam Settings, Chat & Attachments, Session: Import JSON, Export All Sessions, Export Session, Share Session dan Delete Session (satu sesi pada satu masa, selepas pengesahan). Delete Local Chat Data dalam Privacy memadam semua sejarah chat setempat sekali gus, termasuk Dreaming Memory, draf dan Voice Notes. Tajuk sesi diambil daripada soalan pertama dan boleh ditukar dengan Rename. Pin dan nama disimpan tersulit pada peranti dan tidak termasuk dalam fail eksport. Tiada archive atau pilihan berbilang untuk perbualan; jangan dakwa fungsi itu ada."
+   "text": "SEJARAH PERBUALAN disimpan tersulit pada peranti sebagai sesi. Dashboard, iaitu ikon menu dalam Main Chat, menyenaraikan perbualan dalam Pinned dan Chats; tekan satu untuk membukanya semula. Butang tiga titik atau tekan lama memberi Pin, Rename, Share, Export JSON dan Delete. New Chat berada di bawah Dashboard dan menyimpan draf semasa. Tiada kotak carian dalam Main Chat. Pengurusan semua sesi berada dalam Settings, Chat, Session: Import JSON, Export All Sessions, Export Session, Share Session dan Delete Session (satu sesi pada satu masa, selepas pengesahan). Delete Local Chat Data dalam Privacy memadam semua sejarah chat setempat sekali gus, termasuk Dreaming Memory, draf dan Voice Notes. Tajuk sesi diambil daripada soalan pertama dan boleh ditukar dengan Rename. Pin dan nama disimpan tersulit pada peranti dan tidak termasuk dalam fail eksport. Tiada archive atau pilihan berbilang untuk perbualan; jangan dakwa fungsi itu ada."
   },
   {
    "id": "byok-adaptive",
@@ -175,14 +175,14 @@
    "domain": "voice",
    "title": "Suara dan audio",
    "gist": "mikrofon, dictation, Voice Chat, Voice Notes, Listening Mode, Reading Mode, Sherpa ONNX, enjin pertuturan Android, beza fungsi suara | voice features, speech recognition engine, dictation, voice notes, read aloud, microphone",
-   "text": "SUARA DAN AUDIO mempunyai laluan berasingan: Microphone menukar pertuturan kepada teks dalam composer (dictation langsung); Voice Chat ialah perbualan dua hala melalui Gemini Live; Voice Notes menyimpan rakaman dan transkrip; Listening Mode membacakan respons dengan suara sistem. Dua enjin pengecaman: Android Speech Engine (lalai, bergantung pada perkhidmatan pertuturan peranti) dan Sherpa ONNX Engine (luar talian, ARM64, jika dibungkus dalam build). Dictation tidak menyimpan audio. Hanya satu fungsi memegang mikrofon pada satu masa; mikrofon dilepaskan apabila sesi tamat. Settings Voice & Audio mengandungi pilihan enjin, Microphone Mode, Captions, Audio Devices, Sound Effect, Haptic Feedback dan Diagnostics. Ketepatan berubah mengikut bahasa, bunyi latar dan peranti."
+   "text": "SUARA DAN AUDIO mempunyai laluan berasingan: Microphone menukar pertuturan kepada teks dalam composer (dictation langsung); Voice Chat ialah perbualan dua hala melalui Gemini Live; Voice Notes menyimpan rakaman dan transkrip; Listening Mode membacakan respons dengan suara sistem. Dua enjin pengecaman: Android Speech Engine (lalai, bergantung pada perkhidmatan pertuturan peranti) dan Sherpa ONNX Engine (luar talian, ARM64, jika dibungkus dalam build). Dictation tidak menyimpan audio. Hanya satu fungsi memegang mikrofon pada satu masa; mikrofon dilepaskan apabila sesi tamat. Settings, Audio mengandungi pilihan enjin, Microphone Mode, Captions, Audio Devices, Sound Effect, Haptic Feedback dan Diagnostics. Ketepatan berubah mengikut bahasa, bunyi latar dan peranti."
   },
   {
    "id": "live-translation",
    "domain": "voice",
    "title": "Live Translation",
    "gist": "terjemahan suara langsung, bahasa yang disokong, terjemah luar talian | live translation, supported languages, offline translation",
-   "text": "LIVE TRANSLATION menterjemah pertuturan pada peranti dengan teks dan suara. Bahasa: Malay, English, Arabic, Chinese, Japanese, Korean, Tamil, Indonesian, French dan German. Malay dan English terbina dalam jika dibungkus; bahasa lain memerlukan muat turun pek model Bergamot Mozilla kira-kira 40 hingga 100 MB melalui Voice & Audio, tab Translation. Terjemahan antara bahasa bukan English melalui English sebagai pengantara, jadi nuansa boleh hilang."
+   "text": "LIVE TRANSLATION menterjemah pertuturan pada peranti dengan teks dan suara. Bahasa: Malay, English, Arabic, Chinese, Japanese, Korean, Tamil, Indonesian, French dan German. Malay dan English terbina dalam jika dibungkus; bahasa lain memerlukan muat turun pek model Bergamot Mozilla kira-kira 40 hingga 100 MB melalui Settings, Audio, tab Translation. Terjemahan antara bahasa bukan English melalui English sebagai pengantara, jadi nuansa boleh hilang."
   },
   {
    "id": "camera-media",
@@ -320,9 +320,9 @@
   {
    "id": "evaluation-benchmark",
    "domain": "intelligence",
-   "title": "Evaluation & Benchmark",
+   "title": "Intelligence Inspector",
    "gist": "benchmark, latency, metrik, Intelligence Inspector, ujian provider | benchmark, performance metrics, response details",
-   "text": "Evaluation & Benchmark dalam Settings ialah permukaan diagnostik. Paparkan hanya provider/model, evidence, RTT, request duration, first-token dan request counters yang benar-benar direkodkan; ukuran yang tiada ditandakan unavailable. Intelligence Inspector menunjukkan metadata bagi satu respons. Benchmark bukan skor IQ."
+   "text": "INTELLIGENCE INSPECTOR ialah satu skrin diagnostik dengan tiga bahagian: Inspector, Evaluation dan Benchmark. Buka dengan tekan lama satu mesej lalu pilih Details, atau melalui Settings, Intelligence Inspector. Inspector menunjukkan metadata bagi satu mesej sahaja; dari Settings tiada mesej dipilih, jadi ia kosong. Evaluation dan Benchmark merangkumi seluruh aplikasi. Evaluation: permintaan terkini (provider, model, evidence, RTT, request duration, first-token, bilangan permintaan), carian memori dan dokumen serta maklum balas pemilik. Benchmark: sejarah benchmark, prestasi On-Device LLM dan keadaan peranti. Hanya nilai yang benar-benar direkodkan dipaparkan; yang tiada ditandakan Not measured atau Not reported. Membuka skrin atau menukar bahagian tidak memulakan apa-apa ujian; ujian hanya bermula dengan arahan benchmark thinking, benchmark model atau benchmark providers dalam Chat. Benchmark bukan skor IQ."
   },
   {
    "id": "privacy-data",

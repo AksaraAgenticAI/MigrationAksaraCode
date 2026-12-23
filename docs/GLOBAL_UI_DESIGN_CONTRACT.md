@@ -97,3 +97,9 @@ Owner-approved 2026-12-23 (Dashboard and responsive windows). This supersedes ea
 - No placeholder card: a module is shown only when its in-app route is wired or its Activity resolves in the installed package.
 - Words of Wisdom, Puisi Gaya Bebas and Beyond the Code follow the cards, then Pinned and Chats. Only New Chat is fixed below the scrolling content.
 - No screen locks the orientation. Layouts follow the window size, not the device type. Reading and composer content stays within 840 dp, dialogs within their shared limits, and content that no longer fits scrolls. Rotation, folding and split screen must keep sessions, drafts, attachments, generation, terminals, audio and navigation.
+
+Owner-approved 2026-12-23 (Settings names, status labels and Intelligence Inspector). This supersedes earlier wording for the same screens:
+
+- Settings entries and their pages are named Audio (previously Voice & Audio) and Chat (previously Chat & Attachments) in both app languages. The composer's Voice & Audio sheet keeps its name.
+- Navigation rows in Main Chat Settings, Customize and Cortex Settings show an icon and a name only. Account name, provider status, theme, language and wallpaper are shown on the page the row opens; the overall provider status is one line above the Free Fallback list. Selection marks between options and real controls such as On/Off are not status labels.
+- Intelligence Inspector is one screen with three sections, Inspector, Evaluation and Benchmark, opened from a message's Details or from Settings. Inspector is about one message; Evaluation and Benchmark are about the whole app. Opening it or changing section never starts an evaluation or a benchmark.

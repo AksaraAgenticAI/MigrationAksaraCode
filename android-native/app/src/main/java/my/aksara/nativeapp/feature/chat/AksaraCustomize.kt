@@ -41,14 +41,14 @@ import dev.chrisbanes.haze.hazeSource
 
 /** Shared label baseline and icon column in Chat and Code settings. */
 @Composable internal fun AksaraSettingsAlignedRow(
-    title:String,onClick:()->Unit,value:String?=null,valueColor:Color=AksaraUnifiedGlass.secondary,
+    title:String,onClick:()->Unit,value:String?=null,
     modifier:Modifier=Modifier,icon:@Composable ()->Unit
 ){
     Row(modifier.fillMaxWidth().heightIn(min=43.dp).aksaraBouncyClick(onClick=onClick).padding(vertical=5.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         Box(Modifier.size(20.dp),contentAlignment=Alignment.Center){icon()}
         AksaraText(title,Modifier.weight(1f),size=13f,weight=500)
-        if(value!=null) AksaraText(value,size=10.5f,color=valueColor)
+        if(value!=null) AksaraText(value,size=10.5f,color=AksaraUnifiedGlass.secondary)
     }
 }
 private val appearancePresets=listOf(
@@ -66,8 +66,6 @@ private val builtInWallpaperOptions=listOf(
 private val liveWallpaperOptions=listOf(
     "live:the_art_of_returning" to "The Art of Returning"
 )
-private fun wallpaperDisplayName(id:String):String =
-    (builtInWallpaperOptions+liveWallpaperOptions).firstOrNull{it.first==id}?.second ?: "The Art of Returning"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
@@ -149,10 +147,10 @@ private fun wallpaperDisplayName(id:String):String =
         }
         else->{
             AksaraSettingsCluster {
-                AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")},when(appearance.theme){"light"->"Light";"dark"->"Dark";else->"Liquid Glass"})
-                AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")},if(appearance.language=="en")"English" else "Bahasa Melayu")
+                AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")})
+                AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")})
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
-                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");"video"->uiLabel("Imported Video","Video Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
+                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")})
             }
             AksaraSettingsCluster {
                 AksaraText(uiLabel("Visual Effects","Kesan Visual"),size=12f,weight=600)

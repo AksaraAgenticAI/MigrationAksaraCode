@@ -144,12 +144,9 @@ internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
     }
 }
 
-/** The same entry and live health source in both Settings and Thinking. */
-@Composable internal fun AdaptiveEntryRow(state:ChatState,showStatus:Boolean,onClick:()->Unit){
-    val status=ProviderConnectionStatus.label(state.providers)
-    val short=when(status){"Backend unreachable"->"Unreachable";"Status unavailable"->"Unavailable";else->status}
-    AksaraSettingsAlignedRow("AI Models",onClick,value=short.takeIf{showStatus},valueColor=ProviderStatusPalette.color(status),
-        modifier=Modifier.semantics{contentDescription="AI Models";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}){
+/** The live provider status is shown on the AI Models pages, not on this entry. */
+@Composable internal fun AdaptiveEntryRow(onClick:()->Unit){
+    AksaraSettingsAlignedRow("AI Models",onClick,modifier=Modifier.semantics{contentDescription="AI Models";testTag="adaptive-ai-entry"}){
         AksaraIcon("adapter",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }
 }

@@ -290,7 +290,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:
 }
 
 @Composable
-private fun CortexDialogState.SettingsMenu() {
+internal fun CortexDialogState.SettingsMenu() {
     AksaraSettingsCluster {
         my.aksara.nativeapp.feature.chat.AksaraAccountEntry { dialog="Settings:Account" }
         AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
