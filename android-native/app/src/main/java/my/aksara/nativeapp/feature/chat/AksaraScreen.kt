@@ -488,8 +488,11 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp,
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),
         label="island-space")
+    val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,
+        animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),
+        label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true}){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     val liquidTouch=remember { LiquidTouchController() }
     // Main Chat only, and only while nothing is presented over it.
@@ -1159,7 +1162,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                     top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally) {
                 if(!workspaceHeaderHidden(imeOpen)) WorkspaceHeaderRow(Modifier.testTagCompat("topbar")) {
                     WorkspaceHeaderIcon("menu","Dashboard",{AksaraFeedback.play(context,AksaraSound.DASHBOARD);open("dashboard")})
-                    Spacer(Modifier.weight(1f))
+                    AksaraWorkspaceSwitch(false,Modifier.weight(1f))
                     WorkspaceHeaderIcon("settings","Settings",{open("settings")})
                 }
                 WorkspaceIslandSlot(false,state,onStop)

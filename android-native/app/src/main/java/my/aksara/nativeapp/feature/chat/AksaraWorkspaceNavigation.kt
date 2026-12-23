@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
@@ -46,27 +47,41 @@ internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     fun linux(slot:String?=null) { requestedSlot=slot; navigate(2) }
     fun consumeSlot(){requestedSlot=null}
 }
+internal val LocalWorkspaceSelection=staticCompositionLocalOf<State<Float>?>{null}
 internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigation?>{null}
 
-/** The way back from Cortex to Main Chat, in the centre of its header. */
-@Composable internal fun WorkspaceChatReturn(modifier:Modifier=Modifier) {
+/** The Chat | Code selector in the centre of the Main Chat and Cortex headers. */
+@Composable internal fun AksaraWorkspaceSwitch(linux:Boolean,modifier:Modifier=Modifier) {
     val navigation=LocalWorkspaceNavigation.current
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val hapticContext=LocalContext.current
-    val description=uiLabel("Back to Main Chat","Kembali ke Chat Utama")
+    // Keep the allocated header slot and its center; narrow only the glass and its hit area.
     Box(modifier,contentAlignment=Alignment.Center) {
-        AksaraGlassSurface(Modifier.fillMaxWidth(.88f).widthIn(max=240.dp).height(40.dp).aksaraBouncyClick {
-            focus.clearFocus(force=true)
-            keyboard?.hide()
-            AksaraFeedback.play(hapticContext,AksaraSound.SWITCH)
-            navigation?.chat()
-        }.semantics{contentDescription=description},radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-            Row(Modifier.align(Alignment.Center),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                AksaraIcon("arrow-left",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                AksaraText("Chat",size=12f,weight=700,color=AksaraUnifiedGlass.primary)
+    AksaraGlassSurface(Modifier.fillMaxWidth(.88f).widthIn(max=280.dp).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
+        val sharedPosition=LocalWorkspaceSelection.current
+        val hapticContext=androidx.compose.ui.platform.LocalContext.current
+        val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=if(aksaraMotionAllowed())spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="workspace selection")
+        val thumbWidth=maxWidth/2
+        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(if(AksaraThemeState.isDefault) AksaraThemeState.selectedSurface.copy(alpha=.09f) else AksaraThemeState.selectedSurface))
+        Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
+            listOf("Chat","Code").forEachIndexed { index,label ->
+                val selected=(index==1)==linux
+                Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                    .aksaraMotionClick(selected=selected,onClick={
+                        if(!selected) {
+                            focus.clearFocus(force=true)
+                            keyboard?.hide()
+                            AksaraFeedback.play(hapticContext,AksaraSound.SWITCH)
+                            if(index==0)navigation?.chat() else navigation?.linux()
+                        }
+                    }),contentAlignment=Alignment.Center) {
+                    AksaraText(label,size=12f,weight=if(selected)700 else 500,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+                }
             }
         }
+        }
+    }
     }
 }
 

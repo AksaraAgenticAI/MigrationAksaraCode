@@ -263,12 +263,12 @@ class AttributionAndLiteUiTest {
         compose.onNode(hasText("Export All Sessions") or hasText("Eksport semua sesi")).assertExists()
     }
 
-    @Test fun mainChatHeaderOffersOnlyDashboardAndSettings() {
+    @Test fun mainChatHeaderOffersDashboardWorkspaceSelectorAndSettings() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
         compose.onNodeWithContentDescription("Dashboard").assertExists()
         compose.onNodeWithContentDescription("Settings").assertExists()
         for(gone in listOf("Aksara HUB","Search"))compose.onNodeWithContentDescription(gone).assertDoesNotExist()
-        compose.onNodeWithText("Code").assertDoesNotExist()
+        compose.onNodeWithText("Code").assertExists()
         compose.onNodeWithTag("input").assertExists()
     }
 

@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("Cortex header is static; System Monitor entry remains in Settings",()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.ok(!c.includes('Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=27.dp'));
- assert.ok(c.includes('WorkspaceChatReturn(Modifier.weight(1f))'));
+ assert.ok(c.includes('AksaraWorkspaceSwitch(true,Modifier.weight(1f))'));
  assert.ok(c.includes('dialog="Settings:Runtime"'));
  assert.ok(!c.includes('CortexCompactMetrics'));
 });

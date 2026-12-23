@@ -17,7 +17,7 @@ import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
-import my.aksara.nativeapp.feature.chat.WorkspaceChatReturn
+import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderRow
 import my.aksara.nativeapp.feature.chat.WorkspaceIslandSlot
@@ -115,7 +115,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         WorkspaceHeaderRow {
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.dashboard()})
             WorkspaceHeaderIcon("search","Tutorial Library",{dialog="Tutorial Library"})
-            WorkspaceChatReturn(Modifier.weight(1f))
+            AksaraWorkspaceSwitch(true,Modifier.weight(1f))
             WorkspaceHeaderIcon("grid","Cortex HUB",{dialog="Cortex HUB"})
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }

@@ -47,8 +47,7 @@ class CortexComposerPositionTest {
         aksara.close()
     }
     private fun code(){
-        aksara.tap(By.desc("Settings")){aksara.find(By.text("Cortex"))!=null}
-        aksara.tap(By.text("Cortex")){aksara.view(TerminalView::class.java)!=null}
+        aksara.tap(By.text("Code")){aksara.view(TerminalView::class.java)!=null}
         aksara.see(paste);aksara.see(enter)
     }
     private fun terminal():Rect{
@@ -73,7 +72,7 @@ class CortexComposerPositionTest {
         code()
         val height=aksara.device.displayHeight
         val (terminal,dock)=settled("the terminal ends above the composer",::aboveDock)
-        val header=aksara.see(By.desc("Back to Main Chat")).visibleBounds
+        val header=aksara.see(By.text("Code")).visibleBounds
         aksara.shot("code-composer")
         assertTrue("In the lowest part of the screen: $dock of $height",dock.top>height*.8f)
         assertTrue("Level with Main Chat: $chat, $dock",abs(chat.centerY()-dock.centerY())<=16*aksara.dp)

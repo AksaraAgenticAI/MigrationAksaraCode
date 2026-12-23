@@ -89,9 +89,9 @@ Owner-approved 2026-12-23 (Renaissance Project 03 — Literature, Weather and Wr
 - Writing keeps the current line at one height above a drawn platen; the carriage shift, typebar and paper feed follow the real text layout and stop with reduced motion. Its sounds are synthesised, use the shared sound rules (ringer, calls, recording, Sound Effect) and have their own toggle, as do the key haptics.
 - Third-party artwork, names, models, sounds and code from the apps and pictures used as inspiration are not included.
 
-Owner-approved 2026-12-23 (Dashboard and responsive windows). This supersedes earlier Chat | Code selector, Search and HUB rules:
+Owner-approved 2026-12-23 (Dashboard and responsive windows). This supersedes earlier Search and HUB rules:
 
-- The Main Chat header has two icons: Dashboard and Settings. There is no Chat | Code selector, Search or HUB. Cortex, Today, Browser, Literature, Shared Workspace and System Monitor open from Settings; Cortex has one control that returns to Main Chat.
+- The Main Chat header has Dashboard, the Chat | Code selector and Settings. There is no Search or HUB, and the Dashboard has no Chat | Code selector of its own. Cortex, Today, Browser, Literature, Shared Workspace and System Monitor open from Settings. Cortex also opens from the selector, which its own header carries as well.
 - Dashboard is a left glass panel of 65% of the window width, at most 760 dp. The rest shows the live wallpaper, which stays sharp in the default theme. A tap beside the panel, a swipe to the left or Back closes it. It has no header, uses the shared Modal material and AksaraMotion, and is not a second modal engine.
 - "Explore AKSARA" stays on one line. Cards form two columns on a portrait phone and up to four where every card keeps a readable width. A card has an icon, a primary label (16 sp, 600) and a secondary label directly below (12 sp, 550), without chevron, badge or gold. The order is Mochy, Stream, Editor, Studio, Weather, OpenHikes, Episteme Reader, Platen, Warden. Names, icons and targets live only in `DashboardModules.kt`. An integrated application may supply its own local drawable.
 - No placeholder card: a module is shown only when its in-app route is wired or its Activity resolves in the installed package.

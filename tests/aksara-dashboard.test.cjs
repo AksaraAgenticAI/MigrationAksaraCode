@@ -52,8 +52,9 @@ test("Main Chat has only Dashboard and Settings, and moved entries stay in Setti
  for(const route of ["linux-page","today","browser","literary-notice","explorer","monitor"])assert.ok(settings.includes('onOpen("'+route+'")'),route);
  assert.doesNotMatch(screen,/"portal"|"search-hub"/);
  for(const gone of ["AksaraHub.kt","AksaraSearchHub.kt"])assert.ok(!fs.existsSync(path.join(root,main,"feature/chat",gone)),gone);
- // Cortex has a way back.
- assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/WorkspaceChatReturn\(/);
+ // Both workspaces carry the Chat | Code selector.
+ assert.match(top,/AksaraWorkspaceSwitch\(false,/);
+ assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/AksaraWorkspaceSwitch\(true,/);
 });
 
 test("no screen locks its orientation and the main window is laid out again in place",()=>{
