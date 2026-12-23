@@ -80,7 +80,7 @@ for spec in '360 800' '390 844' '393 852' '412 915'; do
   fi
   mkdir "$out/$width"
   pull_evidence "$remote/." "$out/$width/"
-  for screen in welcome connection portal thinking attachments streaming chat; do
+  for screen in welcome connection dashboard thinking attachments streaming chat; do
     [[ -s "$out/$width/$width-$screen.png" && -s "$out/$width/$width-$screen.capture.json" ]] || exit 1
   done
 done

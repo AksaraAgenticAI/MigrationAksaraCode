@@ -84,6 +84,33 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ir.summarize(map(json.dumps,[header,row,{**end,"calls":2}]),"a"*40)
 
+    def test_dashboard_capture_contract_matches_instrumentation_and_comparator(self):
+        root = Path(__file__).resolve().parent.parent
+        emitter = (root / "android-native/app/src/androidTest/java/my/aksara/nativeapp/VisualParityTest.kt").read_text()
+        match = re.search(r'for\(name in listOf\(([^\n]+)\)\)', emitter)
+        self.assertIsNotNone(match)
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', match.group(1))), visual.SCREENS)
+        self.assertEqual(len(visual.VIEWPORTS) * len(visual.SCREENS), 44)
+        shell = (root / "forge/visual-offline.sh").read_text()
+        match = re.search(r'for screen in (.+); do', shell)
+        self.assertIsNotNone(match)
+        self.assertEqual(tuple(match.group(1).split()), visual.PRESERVATION)
+        comparator = (root / "android-native/visual-tests/compare-native-preservation.py").read_text()
+        match = re.search(r'for screen in \(([^\n]+)\):', comparator)
+        self.assertIsNotNone(match)
+        self.assertEqual(tuple(re.findall(r"'([^']+)'", match.group(1))), visual.PRESERVATION)
+        self.assertIn("dashboard", visual.PRESERVATION)
+        self.assertNotIn("portal", visual.SCREENS)
+
+    def test_old_portal_does_not_count_as_dashboard_capture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "360"
+            folder.mkdir()
+            (folder / "360-portal.png").write_bytes(b"legacy capture")
+            with self.assertRaises(FileNotFoundError):
+                visual.capture(root, 360, 800, "dashboard")
+
     def test_visual_parser_rejects_obstruction_and_clipping(self):
         # Deliberate synthetic header-only parser fixture, never device evidence.
         with tempfile.TemporaryDirectory() as tmp:

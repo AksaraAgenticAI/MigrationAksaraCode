@@ -8,7 +8,7 @@ root = Path('docs/android-rebuild/visual-comparison')
 baseline = Path('android-native/baseline-evidence')
 rows = []
 for width in (360, 390, 393, 412):
-    for screen in ('welcome', 'connection', 'portal', 'thinking', 'attachments', 'streaming', 'chat'):
+    for screen in ('welcome', 'connection', 'dashboard', 'thinking', 'attachments', 'streaming', 'chat'):
         name = f'{width}-{screen}.png'
         matches = list(baseline.glob(f'**/android/{name}'))
         if len(matches) != 1:
