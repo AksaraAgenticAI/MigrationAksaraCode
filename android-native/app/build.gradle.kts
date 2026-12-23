@@ -378,7 +378,9 @@ android {
         // OpenCV also brings libc++; the video engine's newer one from this NDK serves both.
         jniLibs.pickFirsts += setOf("**/libtermux.so", "**/libc++_shared.so")
         jniLibs.keepDebugSymbols += setOf("**/libcortex-exec.so", "**/libcortex-pty.so")
-        resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "META-INF/{AL2.0,LGPL2.1}")
+        resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "META-INF/{AL2.0,LGPL2.1}",
+            // Several of Mochy's libraries carry these; none is read at run time.
+            "META-INF/CONTRIBUTORS.md", "META-INF/README.md", "META-INF/CHANGES", "META-INF/io.netty.versions.properties")
     }
 }
 val verifyCortexPayload = tasks.register("verifyCortexPayload") {
