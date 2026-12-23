@@ -1,7 +1,7 @@
 # Android microphone callback regression fixture
 The fixture compiles the actual Aksara speech controller twice against deterministic
 Android, PCM and offline-speech doubles. Run `bash run.sh` from any directory with
-`KOTLIN_COMPILER_CP` set to the Kotlin 2.1.21 standalone compiler/runtime JARs
+`KOTLIN_COMPILER_CP` set to the Kotlin 2.4.21 standalone compiler/runtime JARs
 (including kotlinx-coroutines-core-jvm, without android.jar). Pass a different
 baseline SHA as argument one if needed. Default baseline is the post-#253 main.
 This is the archived Android-only #254 comparison, pinned to the exact historical patch.

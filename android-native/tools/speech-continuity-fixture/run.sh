@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${KOTLIN_COMPILER_CP:?Set this to the Kotlin 2.1.21 compiler/runtime classpath, including kotlinx-coroutines-core-jvm; do not include the Android SDK jar}"
+: "${KOTLIN_COMPILER_CP:?Set this to the Kotlin 2.4.21 compiler/runtime classpath, including kotlinx-coroutines-core-jvm; do not include the Android SDK jar}"
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
 voice=android-native/app/src/main/java/my/aksara/nativeapp/feature/voice

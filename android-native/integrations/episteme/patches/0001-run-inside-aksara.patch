@@ -1,0 +1,863 @@
+diff --git a/app/src/debug/java/com/aryan/reader/epubreader/EpubTestActivity.kt b/app/src/debug/java/com/aryan/reader/epubreader/EpubTestActivity.kt
+deleted file mode 100644
+index 0cefee3..0000000
+--- a/app/src/debug/java/com/aryan/reader/epubreader/EpubTestActivity.kt
++++ /dev/null
+@@ -1,38 +0,0 @@
+-package com.aryan.reader.epubreader
+-
+-import android.os.Build
+-import android.os.Bundle
+-import androidx.activity.ComponentActivity
+-import androidx.activity.compose.setContent
+-import androidx.annotation.RequiresApi
+-import com.aryan.reader.RenderMode
+-import com.aryan.reader.epub.EpubBook
+-import kotlinx.serialization.json.Json
+-
+-class EpubTestActivity : ComponentActivity() {
+-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+-    override fun onCreate(savedInstanceState: Bundle?) {
+-        super.onCreate(savedInstanceState)
+-        val bookJson = intent.getStringExtra("epubBookJson")
+-        val book = Json.decodeFromString<EpubBook>(bookJson!!)
+-
+-        setContent {
+-            EpubReaderScreen(
+-                epubBook = book,
+-                renderMode = RenderMode.VERTICAL_SCROLL,
+-                initialLocator = null,
+-                initialCfi = null,
+-                initialBookmarksJson = null,
+-                isProUser = false,
+-                onNavigateBack = {},
+-                onSavePosition = { _, _, _ -> },
+-                onBookmarksChanged = {},
+-                onNavigateToPro = {},
+-                coverImagePath = null,
+-                onRenderModeChange = {},
+-                customFonts = TODO(),
+-                onImportFonts = TODO(), viewModel = TODO()
+-            )
+-        }
+-    }
+-}
+diff --git a/app/src/debug/java/com/aryan/reader/epubreader/HiltTestActivity.kt b/app/src/debug/java/com/aryan/reader/epubreader/HiltTestActivity.kt
+deleted file mode 100644
+index 99f56ed..0000000
+--- a/app/src/debug/java/com/aryan/reader/epubreader/HiltTestActivity.kt
++++ /dev/null
+@@ -1,12 +0,0 @@
+-package com.aryan.reader.epubreader
+-
+-import androidx.activity.ComponentActivity
+-
+-/**
+- * A simple, empty activity used as a host for Compose UI tests.
+- * It allows tests to launch a Compose view without needing the app's full
+- * navigation or main activity setup. It should be placed in the `debug`
+- * source set (`app/src/debug/java/...`) to ensure it is not included
+- * in the release build of your app.
+- */
+-class HiltTestActivity : ComponentActivity()
+\ No newline at end of file
+diff --git a/app/src/debug/java/com/aryan/reader/ml/ComicPanelDetector.kt b/app/src/debug/java/com/aryan/reader/ml/ComicPanelDetector.kt
+deleted file mode 100644
+index c2a0e3a..0000000
+--- a/app/src/debug/java/com/aryan/reader/ml/ComicPanelDetector.kt
++++ /dev/null
+@@ -1,202 +0,0 @@
+-package com.aryan.reader.ml
+-
+-import android.graphics.Bitmap
+-import android.graphics.RectF
+-import org.tensorflow.lite.DataType
+-import org.tensorflow.lite.Interpreter
+-import org.tensorflow.lite.gpu.CompatibilityList
+-import org.tensorflow.lite.gpu.GpuDelegate
+-import org.tensorflow.lite.support.common.ops.NormalizeOp
+-import org.tensorflow.lite.support.image.ImageProcessor
+-import org.tensorflow.lite.support.image.TensorImage
+-import org.tensorflow.lite.support.image.ops.ResizeOp
+-import timber.log.Timber
+-import java.io.File
+-import java.nio.ByteBuffer
+-import java.nio.ByteOrder
+-import kotlin.math.abs
+-import kotlin.math.max
+-import kotlin.math.min
+-
+-data class PanelResult(
+-    val rect: RectF,
+-    val confidence: Float
+-)
+-
+-class ComicPanelDetector(modelFile: File) : IPanelDetector {
+-
+-    private var interpreter: Interpreter? = null
+-    private val inputSize = 640
+-    private var gpuDelegate: GpuDelegate? = null
+-
+-    private var isTransposed: Boolean = false
+-    private var numBoxes: Int = 0
+-    private var numElementsPerBox: Int = 0
+-    private var outputBuffer: ByteBuffer? = null
+-    private var floatOutputBuffer: java.nio.FloatBuffer? = null
+-    private var flatOutput: FloatArray? = null
+-
+-    private val preAllocatedTensorImage = TensorImage(DataType.FLOAT32)
+-
+-    private val imageProcessor = ImageProcessor.Builder()
+-        .add(ResizeOp(inputSize, inputSize, ResizeOp.ResizeMethod.BILINEAR))
+-        .add(NormalizeOp(0f, 255f))
+-        .build()
+-
+-    init {
+-        try {
+-            val compatList = CompatibilityList()
+-            val options = Interpreter.Options().apply {
+-                numThreads = 4
+-
+-                if (compatList.isDelegateSupportedOnThisDevice) {
+-                    val delegateOptions = compatList.bestOptionsForThisDevice.apply {
+-                        isPrecisionLossAllowed = true
+-
+-                        val cacheDir = File(modelFile.parentFile, "gpu_cache")
+-                        if (!cacheDir.exists()) cacheDir.mkdirs()
+-                        setSerializationParams(cacheDir.absolutePath, "${modelFile.name}_${modelFile.length()}")
+-                    }
+-                    gpuDelegate = GpuDelegate(delegateOptions)
+-                    addDelegate(gpuDelegate)
+-                    Timber.i("GPU Delegate added successfully with serialization caching.")
+-                } else {
+-                    Timber.i("GPU not supported on this device. Falling back to 4 CPU threads.")
+-                }
+-            }
+-            interpreter = Interpreter(modelFile, options)
+-
+-            val outputTensor = interpreter!!.getOutputTensor(0)
+-            val shape = outputTensor.shape()
+-            Timber.d("Model Output Tensor Shape: ${shape.contentToString()}")
+-
+-            isTransposed = shape.size == 3 && shape[1] > shape[2]
+-            numBoxes = if (isTransposed) shape[1] else shape[2]
+-            numElementsPerBox = if (isTransposed) shape[2] else shape[1]
+-
+-            val outputBytes = numBoxes * numElementsPerBox * 4
+-            outputBuffer = ByteBuffer.allocateDirect(outputBytes).order(ByteOrder.nativeOrder())
+-            floatOutputBuffer = outputBuffer!!.asFloatBuffer()
+-            flatOutput = FloatArray(numBoxes * numElementsPerBox)
+-
+-            Timber.i("TFLite Model loaded and buffers allocated successfully from ${modelFile.absolutePath}")
+-        } catch (e: Exception) {
+-            Timber.e(e, "Error loading TFLite model or allocating buffers")
+-        }
+-    }
+-
+-    override fun detectPanels(bitmap: Bitmap, confidenceThreshold: Float, iouThreshold: Float): List<RectF> {
+-        val tflite = interpreter ?: return emptyList()
+-        val buffer = outputBuffer ?: return emptyList()
+-        val floatBuf = floatOutputBuffer ?: return emptyList()
+-        val flatOut = flatOutput ?: return emptyList()
+-
+-        if (numBoxes <= 0) {
+-            Timber.w("Detector not initialized correctly: numBoxes is 0")
+-            return emptyList()
+-        }
+-
+-        preAllocatedTensorImage.load(bitmap)
+-        val processedImage = imageProcessor.process(preAllocatedTensorImage)
+-
+-        buffer.rewind()
+-        val startTime = System.currentTimeMillis()
+-        tflite.run(processedImage.buffer, buffer)
+-        Timber.d("Inference took ${System.currentTimeMillis() - startTime}ms")
+-
+-        floatBuf.rewind()
+-        floatBuf.get(flatOut)
+-
+-        var maxCoord = 0f
+-        for (i in 0 until min(100, numBoxes)) {
+-            val cx = if (isTransposed) flatOutput!![i * numElementsPerBox + 0] else flatOutput!![0 * numBoxes + i]
+-            if (cx > maxCoord) maxCoord = cx
+-        }
+-        val isNormalized = maxCoord <= 1.5f
+-        Timber.d("Are coordinates normalized? $isNormalized (Sample Max: $maxCoord)")
+-
+-        val scaleX = if (isNormalized) bitmap.width.toFloat() else bitmap.width.toFloat() / inputSize
+-        val scaleY = if (isNormalized) bitmap.height.toFloat() else bitmap.height.toFloat() / inputSize
+-
+-        val parsedResults = mutableListOf<PanelResult>()
+-
+-        for (i in 0 until numBoxes) {
+-            val confidence = if (isTransposed) flatOutput!![i * numElementsPerBox + 4] else flatOutput!![4 * numBoxes + i]
+-
+-            if (confidence > confidenceThreshold) {
+-                val cx = if (isTransposed) flatOutput!![i * numElementsPerBox + 0] else flatOutput!![0 * numBoxes + i]
+-                val cy = if (isTransposed) flatOutput!![i * numElementsPerBox + 1] else flatOutput!![1 * numBoxes + i]
+-                val w = if (isTransposed) flatOutput!![i * numElementsPerBox + 2] else flatOutput!![2 * numBoxes + i]
+-                val h = if (isTransposed) flatOutput!![i * numElementsPerBox + 3] else flatOutput!![3 * numBoxes + i]
+-
+-                val scaledCx = cx * scaleX
+-                val scaledCy = cy * scaleY
+-                val scaledW = w * scaleX
+-                val scaledH = h * scaleY
+-
+-                val left = scaledCx - scaledW / 2
+-                val top = scaledCy - scaledH / 2
+-                val right = scaledCx + scaledW / 2
+-                val bottom = scaledCy + scaledH / 2
+-
+-                parsedResults.add(
+-                    PanelResult(
+-                        rect = RectF(left, top, right, bottom),
+-                        confidence = confidence
+-                    )
+-                )
+-            }
+-        }
+-
+-        val finalPanels = applyNMS(parsedResults, iouThreshold)
+-
+-        return finalPanels.map { it.rect }.sortedWith { r1, r2 ->
+-            if (abs(r1.top - r2.top) < (bitmap.height * 0.05f)) {
+-                r2.right.compareTo(r1.right)
+-            } else {
+-                r1.top.compareTo(r2.top)
+-            }
+-        }
+-    }
+-
+-    private fun applyNMS(boxes: List<PanelResult>, iouThreshold: Float): List<PanelResult> {
+-        val sortedBoxes = boxes.sortedByDescending { it.confidence }.toMutableList()
+-        val selected = mutableListOf<PanelResult>()
+-
+-        while (sortedBoxes.isNotEmpty()) {
+-            val current = sortedBoxes.removeAt(0)
+-            selected.add(current)
+-            sortedBoxes.removeAll { box ->
+-                calculateIoU(current.rect, box.rect) > iouThreshold
+-            }
+-        }
+-        return selected
+-    }
+-
+-    private fun calculateIoU(box1: RectF, box2: RectF): Float {
+-        val intersectionLeft = max(box1.left, box2.left)
+-        val intersectionTop = max(box1.top, box2.top)
+-        val intersectionRight = min(box1.right, box2.right)
+-        val intersectionBottom = min(box1.bottom, box2.bottom)
+-
+-        if (intersectionRight < intersectionLeft || intersectionBottom < intersectionTop) return 0f
+-
+-        val intersectionArea = (intersectionRight - intersectionLeft) * (intersectionBottom - intersectionTop)
+-        val box1Area = (box1.right - box1.left) * (box1.bottom - box1.top)
+-        val box2Area = (box2.right - box2.left) * (box2.bottom - box2.top)
+-
+-        return intersectionArea / (box1Area + box2Area - intersectionArea)
+-    }
+-
+-    override fun close() {
+-        interpreter?.close()
+-        interpreter = null
+-
+-        gpuDelegate?.close()
+-        gpuDelegate = null
+-
+-        outputBuffer = null
+-        floatOutputBuffer = null
+-        flatOutput = null
+-    }
+-}
+\ No newline at end of file
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index abcba2e..35954a8 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -37,30 +37,17 @@
+         <package android:name="com.randallbaltazar.lookup" />
+     </queries>
+ 
+-    <application
+-        android:name=".MyApplication"
+-        android:localeConfig="@xml/locales_config"
+-        android:allowBackup="true"
+-        android:dataExtractionRules="@xml/data_extraction_rules"
+-        android:fullBackupContent="@xml/backup_rules"
+-        android:icon="@mipmap/ic_launcher"
+-        android:label="@string/app_name"
+-        android:roundIcon="@mipmap/ic_launcher_round"
+-        android:supportsRtl="true"
+-        android:theme="@style/Theme.App.Starting"
+-        android:networkSecurityConfig="@xml/network_security_config">
++    <application>
+ 
+         <activity
+-            android:name=".MainActivity"
+-            android:exported="true"
++            android:name="com.aryan.reader.MainActivity"
++            android:process=":reader"
++            android:exported="false"
++            android:taskAffinity="${applicationId}.reader"
+             android:theme="@style/Theme.Reader"
+-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+             android:windowSoftInputMode="adjustResize"
+             android:launchMode="singleTask">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-            </intent-filter>
+         </activity>
+ 
+         <!-- External-open entry points. They get their own taskAffinity so a task
+@@ -72,21 +59,24 @@
+              and would otherwise leave a stale Recents card behind.
+              See AndroidTaskRecentsManifestContractTest. -->
+         <activity
+-            android:name=".TemporaryExternalFileActivity"
++            android:name="com.aryan.reader.TemporaryExternalFileActivity"
++            android:process=":reader"
+             android:exported="false"
+             android:theme="@style/Theme.Reader"
+-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+             android:windowSoftInputMode="adjustResize"
+-            android:taskAffinity="${applicationId}.externalopen"
++            android:taskAffinity="${applicationId}.reader.open"
+             android:excludeFromRecents="true"
+             android:launchMode="standard" />
+ 
+         <!-- Trampoline only: it forwards and finishes inside onCreate. -->
+         <activity
+-            android:name=".ExternalFileOpenRouterActivity"
++            android:name="com.aryan.reader.ExternalFileOpenRouterActivity"
++            android:label="@string/reader_label"
++            android:process=":reader"
+             android:exported="true"
+             android:theme="@style/Theme.App.Starting"
+-            android:taskAffinity="${applicationId}.externalopen"
++            android:taskAffinity="${applicationId}.reader.open"
+             android:noHistory="true"
+             android:excludeFromRecents="true">
+             <!-- PDF -->
+@@ -359,7 +349,8 @@
+         </activity>
+ 
+         <service
+-            android:name=".tts.TtsService"
++            android:name="com.aryan.reader.tts.TtsService"
++            android:process=":reader"
+             android:exported="true"
+             android:foregroundServiceType="mediaPlayback">
+             <intent-filter>
+@@ -368,7 +359,8 @@
+         </service>
+ 
+         <service
+-            android:name=".audiobook.AudiobookPlaybackService"
++            android:name="com.aryan.reader.audiobook.AudiobookPlaybackService"
++            android:process=":reader"
+             android:exported="true"
+             android:foregroundServiceType="mediaPlayback">
+             <intent-filter>
+@@ -382,7 +374,8 @@
+           playback is a sentence and the position must be exact.
+         -->
+         <service
+-            android:name=".mediaoverlay.MediaOverlayPlaybackService"
++            android:name="com.aryan.reader.mediaoverlay.MediaOverlayPlaybackService"
++            android:process=":reader"
+             android:exported="true"
+             android:foregroundServiceType="mediaPlayback">
+             <intent-filter>
+@@ -392,24 +385,17 @@
+ 
+         <receiver
+             android:name="com.aryan.reader.MediaButtonRoutingReceiver"
++            android:process=":reader"
+             android:exported="true">
+             <intent-filter>
+                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
+             </intent-filter>
+         </receiver>
+ 
+-        <service
+-            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+-            android:enabled="false"
+-            android:exported="false">
+-            <meta-data
+-                android:name="autoStoreLocales"
+-                android:value="true" />
+-        </service>
+-
+         <provider
+-            android:name="androidx.core.content.FileProvider"
+-            android:authorities="${applicationId}.provider"
++            android:name="com.aryan.reader.ReaderFileProvider"
++            android:process=":reader"
++            android:authorities="${applicationId}.reader.files"
+             android:exported="false"
+             android:grantUriPermissions="true">
+             <meta-data
+@@ -417,28 +403,6 @@
+                 android:resource="@xml/provider_paths" />
+         </provider>
+ 
+-        <!-- WorkManager is initialized on demand through SafeWorkManager so a
+-             broken JobScheduler implementation degrades to "no background work"
+-             instead of crashing the app during startup. See SafeWorkManager. -->
+-        <provider
+-            android:name="androidx.startup.InitializationProvider"
+-            android:authorities="${applicationId}.androidx-startup"
+-            android:exported="false"
+-            tools:node="merge">
+-            <meta-data
+-                android:name="androidx.work.WorkManagerInitializer"
+-                android:value="androidx.startup"
+-                tools:node="remove" />
+-        </provider>
+-        <!-- WorkManager's diagnostics receiver answers the
+-             androidx.work.diagnostics.REQUEST_DIAGNOSTICS broadcast by calling
+-             WorkManager.getInstance() directly, bypassing SafeWorkManager: on
+-             the broken-JobScheduler firmware from #1 that crashes inside the
+-             broadcast receiver. It is a dev-only logcat tool with no
+-             production function, so it stays removed. -->
+-        <receiver
+-            android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
+-            tools:node="remove" />
+     </application>
+ 
+ </manifest>
+diff --git a/app/src/main/java/com/aryan/reader/AndroidSharedStrings.kt b/app/src/main/java/com/aryan/reader/AndroidSharedStrings.kt
+index f875af7..2dd4cf5 100644
+--- a/app/src/main/java/com/aryan/reader/AndroidSharedStrings.kt
++++ b/app/src/main/java/com/aryan/reader/AndroidSharedStrings.kt
+@@ -21,11 +21,11 @@ fun androidSharedStringResolver(context: Context): SharedStringResolver {
+     val packageName = context.packageName
+     return SharedStringResolver(
+         resolve = { name ->
+-            val id = resources.getIdentifier(name, "string", packageName)
++            val id = resources.getIdentifier("episteme_$name", "string", packageName)
+             if (id == 0) null else runCatching { resources.getString(id) }.getOrNull()
+         },
+         resolveQuantity = { name, quantity ->
+-            val id = resources.getIdentifier(name, "plurals", packageName)
++            val id = resources.getIdentifier("episteme_$name", "plurals", packageName)
+             // The raw template for this quantity, not a formatted string: the resolver applies
+             // the call site's own arguments afterwards, exactly like the iOS catalog does.
+             if (id == 0) null
+diff --git a/app/src/main/java/com/aryan/reader/AppLanguage.kt b/app/src/main/java/com/aryan/reader/AppLanguage.kt
+new file mode 100644
+index 0000000..817f5ba
+--- /dev/null
++++ b/app/src/main/java/com/aryan/reader/AppLanguage.kt
+@@ -0,0 +1,83 @@
++/*
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++package com.aryan.reader
++
++import android.app.Activity
++import android.app.Application
++import android.content.Context
++import android.content.res.Configuration
++import android.content.res.Resources
++import android.os.Build
++import android.os.Bundle
++import androidx.appcompat.app.AppCompatDelegate
++import androidx.core.os.LocaleListCompat
++import java.util.Locale
++
++/**
++ * The language picked in this module's settings.
++ *
++ * From Android 13 AppCompat hands the choice to the system, which applies it to the whole host
++ * application. So there the choice is kept here and laid over this process's own resources.
++ * Older versions keep AppCompat's in-process behaviour.
++ */
++object AppLanguage {
++    private const val PREFS = "reader_language"
++    private const val KEY = "tag"
++    private lateinit var application: Application
++    private val activities = mutableSetOf<Activity>()
++    private val systemHandled = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
++
++    fun get(): LocaleListCompat = if (systemHandled) {
++        AppCompatDelegate.getApplicationLocales()
++    } else {
++        LocaleListCompat.forLanguageTags(preferences(application).getString(KEY, null))
++    }
++
++    fun set(locales: LocaleListCompat) {
++        if (systemHandled) {
++            AppCompatDelegate.setApplicationLocales(locales)
++            return
++        }
++        preferences(application).edit().putString(KEY, locales.toLanguageTags()).apply()
++        overlay(application, locales)
++        activities.toList().forEach(Activity::recreate)
++    }
++
++    internal fun start(host: Application) {
++        application = host
++        if (systemHandled) return
++        val saved = LocaleListCompat.forLanguageTags(preferences(application).getString(KEY, null))
++        if (!saved.isEmpty) overlay(application, saved)
++        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
++            override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
++                activities += activity
++                get().takeUnless { it.isEmpty }?.let { overlay(activity, it) }
++            }
++            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
++            override fun onActivityStarted(activity: Activity) = Unit
++            override fun onActivityResumed(activity: Activity) = Unit
++            override fun onActivityPaused(activity: Activity) = Unit
++            override fun onActivityStopped(activity: Activity) = Unit
++            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
++            override fun onActivityDestroyed(activity: Activity) {
++                activities -= activity
++            }
++        })
++    }
++
++    @Suppress("DEPRECATION")
++    private fun overlay(context: Context, picked: LocaleListCompat) {
++        val locales = if (picked.isEmpty) {
++            Resources.getSystem().configuration.locales
++        } else {
++            picked.unwrap() as android.os.LocaleList
++        }
++        Locale.setDefault(locales[0])
++        val resources = context.resources
++        val configuration = Configuration(resources.configuration).apply { setLocales(locales) }
++        resources.updateConfiguration(configuration, resources.displayMetrics)
++    }
++
++    private fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++}
+diff --git a/app/src/main/java/com/aryan/reader/HomeScreen.kt b/app/src/main/java/com/aryan/reader/HomeScreen.kt
+index 5a23a18..c37c228 100644
+--- a/app/src/main/java/com/aryan/reader/HomeScreen.kt
++++ b/app/src/main/java/com/aryan/reader/HomeScreen.kt
+@@ -21,7 +21,6 @@ package com.aryan.reader
+ import android.app.Activity
+ import android.content.Context
+ import android.content.ContextWrapper
+-import androidx.appcompat.app.AppCompatDelegate
+ import androidx.compose.foundation.ExperimentalFoundationApi
+ import androidx.compose.foundation.background
+ import androidx.compose.material.icons.filled.Sync
+@@ -758,7 +757,7 @@ fun AppThemeBottomSheet(
+ @Composable
+ fun LanguageSelectionDialog(onDismiss: () -> Unit) {
+     val context = LocalContext.current
+-    val currentLocales = AppCompatDelegate.getApplicationLocales()
++    val currentLocales = AppLanguage.get()
+     val currentTag = if (!currentLocales.isEmpty) currentLocales.get(0)?.toLanguageTag() else null
+ 
+     AlertDialog(
+@@ -770,7 +769,7 @@ fun LanguageSelectionDialog(onDismiss: () -> Unit) {
+                 onSelect = { tag ->
+                     val locales = tag?.let { LocaleListCompat.forLanguageTags(it) }
+                         ?: LocaleListCompat.getEmptyLocaleList()
+-                    AppCompatDelegate.setApplicationLocales(locales)
++                    AppLanguage.set(locales)
+                     onDismiss()
+                     context.findActivity()?.recreate()
+                 },
+diff --git a/app/src/main/java/com/aryan/reader/MyApplication.kt b/app/src/main/java/com/aryan/reader/MyApplication.kt
+index 29318e3..db571b1 100644
+--- a/app/src/main/java/com/aryan/reader/MyApplication.kt
++++ b/app/src/main/java/com/aryan/reader/MyApplication.kt
+@@ -23,9 +23,8 @@ import android.app.Application
+ import com.aryan.reader.agent.AndroidAgentHost
+ import com.aryan.reader.agent.AndroidAgentLogs
+ import android.content.ComponentCallbacks2
+-import android.util.Log
+-import android.webkit.WebView
+-import androidx.work.Configuration
++import android.content.ContextWrapper
++import coil.Coil
+ import coil.ImageLoader
+ import coil.ImageLoaderFactory
+ import coil.decode.SvgDecoder
+@@ -41,7 +40,8 @@ import com.aryan.reader.pdf.SharedMobilePdfOcrAdapter
+ import com.aryan.reader.data.AndroidBackupRestoreCoordinator
+ import timber.log.Timber // Add this
+ 
+-class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider {
++class MyApplication private constructor(application: Application) :
++    ContextWrapper(application), ImageLoaderFactory {
+     /**
+      * The loader Coil built from [newImageLoader], kept so [onTrimMemory] can drop decoded
+      * covers without constructing a second, unused loader just to clear its cache.
+@@ -59,24 +59,24 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider
+     @Volatile
+     private var currentActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+ 
+-    // WorkManager auto-init is disabled in the manifest so initialization
+-    // happens on first use through SafeWorkManager. This only supplies the
+-    // configuration; it never touches JobScheduler itself.
+-    override val workManagerConfiguration: Configuration
+-        get() = Configuration.Builder()
+-            .setMinimumLoggingLevel(if (BuildConfig.DEBUG) Log.DEBUG else Log.INFO)
+-            .build()
++    private fun start(application: Application) {
++        Coil.setImageLoader(this)
++        AppLanguage.start(application)
++        application.registerComponentCallbacks(object : ComponentCallbacks2 {
++            override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Unit
+ 
+-    override fun onCreate() {
+-        super.onCreate()
+-        registerSharedAndroidMobileApplicationContext(this)
++            @Deprecated("Deprecated in Java")
++            override fun onLowMemory() = releaseCaches()
++            override fun onTrimMemory(level: Int) = trimMemory(level)
++        })
++        registerSharedAndroidMobileApplicationContext(application)
+         // Pro installs Play Integrity (debug: debug provider); OSS is a no-op.
+         installAppCheck()
+         installSharedAndroidMobileEpubTtsFactory(
+             SharedAndroidMobileEpubTtsFactory(::SharedMobileEpubTtsAdapter)
+         )
+         installSharedAndroidPdfOcrAdapter(SharedMobilePdfOcrAdapter)
+-        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
++        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+             // Tracked until the activity is destroyed, not until it pauses: a dozing screen
+             // pauses the app but its hierarchy is still there to read, and an agent poking
+             // at a stopped screen learns more than an agent told there is no screen.
+@@ -94,16 +94,15 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider
+             override fun onActivityStopped(activity: android.app.Activity) = Unit
+             override fun onActivitySaveInstanceState(activity: android.app.Activity, state: android.os.Bundle) = Unit
+         })
+-        AndroidAgentLogs.install(this)
+-        AndroidAgentHost.install(this)
+-        AndroidBackupRestoreCoordinator.start(this)
++        AndroidAgentLogs.install(application)
++        AndroidAgentHost.install(application)
++        AndroidBackupRestoreCoordinator.start(application)
+         // The coordinator uses application lifecycle callbacks only; it never
+         // retains an Activity.  MainViewModel supplies the signed-in Pro and
+         // sync-enabled eligibility once Firebase entitlement is known.
+-        CloudFolderHeadListenerCoordinator.install(this)
++        CloudFolderHeadListenerCoordinator.install(application)
+         if (BuildConfig.DEBUG) {
+             Timber.plant(Timber.DebugTree())
+-            WebView.setWebContentsDebuggingEnabled(true)
+         }
+     }
+ 
+@@ -136,8 +135,8 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider
+      * projection rather than a rescue for a heap that is already exhausted; see
+      * docs/crashlytics-triage.md #224 for the remaining heap-dump work.
+      */
+-    override fun onTrimMemory(level: Int) {
+-        super.onTrimMemory(level)
++    @Suppress("DEPRECATION")
++    private fun trimMemory(level: Int) {
+         when (level) {
+             ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+             ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+@@ -148,16 +147,26 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider
+         }
+     }
+ 
+-    /** Pre-API 14 callback and the belt to [onTrimMemory]'s braces. */
+-    override fun onLowMemory() {
+-        super.onLowMemory()
+-        releaseCaches()
+-    }
+-
+     private fun releaseCaches() {
+         AndroidLibraryProjectionAdapter.clearCaches()
+         imageLoader?.memoryCache?.clear()
+         PdfThumbnailCache.clear()
+         PdfBitmapPool.clear()
+     }
++
++    companion object {
++        /** Suffix of the manifest process that holds the library, the readers and the playback. */
++        const val PROCESS = ":reader"
++
++        @Volatile
++        internal var instance: MyApplication? = null
++            private set
++
++        /** Sets this process up, once. The host application calls it. */
++        @Synchronized
++        fun start(application: Application) {
++            if (instance != null) return
++            MyApplication(application).also { instance = it }.start(application)
++        }
++    }
+ }
+diff --git a/app/src/main/java/com/aryan/reader/ReaderFileProvider.kt b/app/src/main/java/com/aryan/reader/ReaderFileProvider.kt
+new file mode 100644
+index 0000000..2d5cb7d
+--- /dev/null
++++ b/app/src/main/java/com/aryan/reader/ReaderFileProvider.kt
+@@ -0,0 +1,9 @@
++/*
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++package com.aryan.reader
++
++import androidx.core.content.FileProvider
++
++/** Its own subclass: one app can declare FileProvider only once. */
++class ReaderFileProvider : FileProvider()
+diff --git a/app/src/main/java/com/aryan/reader/SharedComposables.kt b/app/src/main/java/com/aryan/reader/SharedComposables.kt
+index f47bb09..fa74911 100644
+--- a/app/src/main/java/com/aryan/reader/SharedComposables.kt
++++ b/app/src/main/java/com/aryan/reader/SharedComposables.kt
+@@ -595,10 +595,10 @@ private fun SharedText.resolveAndroidText(context: Context): String {
+     val formatArgs = args.toTypedArray()
+     val quantityValue = quantity
+     val resolved = if (quantityValue == null) {
+-        val id = resources.getIdentifier(name, "string", packageName)
++        val id = resources.getIdentifier("episteme_$name", "string", packageName)
+         if (id == 0) null else runCatching { resources.getString(id, *formatArgs) }.getOrNull()
+     } else {
+-        val id = resources.getIdentifier(name, "plurals", packageName)
++        val id = resources.getIdentifier("episteme_$name", "plurals", packageName)
+         if (id == 0) null else runCatching { resources.getQuantityString(id, quantityValue, *formatArgs) }.getOrNull()
+     }
+     return resolved ?: fallbackMessage()
+diff --git a/app/src/main/java/com/aryan/reader/agent/AndroidAgentHost.kt b/app/src/main/java/com/aryan/reader/agent/AndroidAgentHost.kt
+index 96e2e4d..9d28422 100644
+--- a/app/src/main/java/com/aryan/reader/agent/AndroidAgentHost.kt
++++ b/app/src/main/java/com/aryan/reader/agent/AndroidAgentHost.kt
+@@ -9,6 +9,7 @@ import com.aryan.reader.AndroidAppGraph
+ import com.aryan.reader.ReaderScreenState
+ import com.aryan.reader.saveAndroidEpubReaderDefaultSettings
+ import com.aryan.reader.MainViewModel
++import com.aryan.reader.BuildConfig
+ import com.aryan.reader.MyApplication
+ import com.aryan.reader.paginatedreader.Locator
+ import com.aryan.reader.shared.ReaderPlatform
+@@ -78,7 +79,8 @@ internal object AndroidAgentHost {
+     fun install(context: Context) {
+         if (::appContext.isInitialized) return
+         appContext = context.applicationContext
+-        if (isEnabled()) start()
++        // A debugging endpoint that can change the library: never in a release build.
++        if (BuildConfig.DEBUG && isEnabled()) start()
+     }
+ 
+     fun applicationContext(): Context = appContext
+@@ -110,7 +112,7 @@ internal object AndroidAgentHost {
+             ),
+             books = bookResolver(),
+             jobs = jobExecutor(),
+-            ui = AndroidAgentUi(screen = { (appContext as? MyApplication)?.screen() }),
++            ui = AndroidAgentUi(screen = { MyApplication.instance?.screen() }),
+             opds = AndroidAgentOpds(appContext),
+         )
+         val next = SharedJvmAgentServer(session = session, token = token, port = Port)
+diff --git a/app/src/main/java/com/aryan/reader/data/AppDatabase.kt b/app/src/main/java/com/aryan/reader/data/AppDatabase.kt
+index 400fa24..8350f36 100644
+--- a/app/src/main/java/com/aryan/reader/data/AppDatabase.kt
++++ b/app/src/main/java/com/aryan/reader/data/AppDatabase.kt
+@@ -1331,6 +1331,8 @@ abstract class AppDatabase : RoomDatabase() {
+                         MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43
+                     )
+                     .fallbackToDestructiveMigration(false)
++                                        // Aksara's main process runs this app's background jobs.
++                    .enableMultiInstanceInvalidation()
+                     .build()
+                 INSTANCE = instance
+                 instance
+diff --git a/app/src/main/java/com/aryan/reader/data/CloudFolderPrivateDatabase.kt b/app/src/main/java/com/aryan/reader/data/CloudFolderPrivateDatabase.kt
+index 84116bd..0532ae0 100644
+--- a/app/src/main/java/com/aryan/reader/data/CloudFolderPrivateDatabase.kt
++++ b/app/src/main/java/com/aryan/reader/data/CloudFolderPrivateDatabase.kt
+@@ -232,7 +232,10 @@ abstract class CloudFolderPrivateDatabase : RoomDatabase() {
+                     context.applicationContext,
+                     CloudFolderPrivateDatabase::class.java,
+                     File(context.applicationContext.noBackupFilesDir, DATABASE_FILE_NAME).absolutePath,
+-                ).build().also { INSTANCE = it }
++                )
++                    // Aksara's main process runs this app's background jobs.
++                    .enableMultiInstanceInvalidation()
++                    .build().also { INSTANCE = it }
+             }
+         }
+     }
+diff --git a/app/src/main/java/com/aryan/reader/paginatedreader/data/BookCacheDatabase.kt b/app/src/main/java/com/aryan/reader/paginatedreader/data/BookCacheDatabase.kt
+index 62f66dd..6086895 100644
+--- a/app/src/main/java/com/aryan/reader/paginatedreader/data/BookCacheDatabase.kt
++++ b/app/src/main/java/com/aryan/reader/paginatedreader/data/BookCacheDatabase.kt
+@@ -350,6 +350,8 @@ abstract class BookCacheDatabase : RoomDatabase() {
+                 )
+                     .addMigrations(MIGRATION_10_11, MIGRATION_11_12)
+                     .fallbackToDestructiveMigration(true)
++                                        // Aksara's main process runs this app's background jobs.
++                    .enableMultiInstanceInvalidation()
+                     .build()
+                 INSTANCE = instance
+                 instance
+diff --git a/app/src/main/java/com/aryan/reader/pdf/data/PdfTextDatabase.kt b/app/src/main/java/com/aryan/reader/pdf/data/PdfTextDatabase.kt
+index 5be306a..d47e4d5 100644
+--- a/app/src/main/java/com/aryan/reader/pdf/data/PdfTextDatabase.kt
++++ b/app/src/main/java/com/aryan/reader/pdf/data/PdfTextDatabase.kt
+@@ -192,6 +192,8 @@ abstract class PdfTextDatabase : RoomDatabase() {
+                             instanceWasOpened = true
+                         }
+                     })
++                                        // Aksara's main process runs this app's background jobs.
++                    .enableMultiInstanceInvalidation()
+                     .build()
+                 INSTANCE = instance
+                 instance
+diff --git a/app/src/main/java/com/aryan/reader/tts/TtsService.kt b/app/src/main/java/com/aryan/reader/tts/TtsService.kt
+index ea6434a..d35132e 100644
+--- a/app/src/main/java/com/aryan/reader/tts/TtsService.kt
++++ b/app/src/main/java/com/aryan/reader/tts/TtsService.kt
+@@ -926,10 +926,10 @@ class TtsService : MediaSessionService() {
+     }
+ 
+     private fun buildPreparingForegroundNotification(bookTitle: String?, chapterTitle: String?): Notification {
+-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
++        val launchIntent = Intent(this, com.aryan.reader.MainActivity::class.java).apply {
+             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+         }
+-        val contentIntent = launchIntent?.let {
++        val contentIntent = launchIntent.let {
+             PendingIntent.getActivity(this, 0, it, pendingIntentFlags())
+         }
+         val title = bookTitle?.takeIf { it.isNotBlank() } ?: getString(R.string.app_name)
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 5b6a9d6..53d23df 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -2902,4 +2902,5 @@
+     <string name="read_aloud_unavailable_listening">Read aloud unavailable while listening</string>
+     <string name="read_aloud_unavailable_listening_desc">Stop the audiobook to read this book aloud</string>
+     <string name="content_desc_read_aloud_blocked">Read aloud unavailable while listening</string>
++    <string name="reader_label" translatable="false">Episteme Reader</string>
+ </resources>
+diff --git a/app/src/oss/res/values/strings.xml b/app/src/oss/res/values/strings.xml
+deleted file mode 100644
+index 30a0532..0000000
+--- a/app/src/oss/res/values/strings.xml
++++ /dev/null
+@@ -1,4 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-    <string name="app_name">Episteme</string>
+-</resources>
+diff --git a/shared/src/androidMain/kotlin/com/aryan/reader/shared/AndroidShareArtifactManager.kt b/shared/src/androidMain/kotlin/com/aryan/reader/shared/AndroidShareArtifactManager.kt
+index 9e813b1..8c9170f 100644
+--- a/shared/src/androidMain/kotlin/com/aryan/reader/shared/AndroidShareArtifactManager.kt
++++ b/shared/src/androidMain/kotlin/com/aryan/reader/shared/AndroidShareArtifactManager.kt
+@@ -161,7 +161,7 @@ object AndroidShareArtifactManager {
+     private fun artifactFor(context: Context, prepared: PreparedArtifact): Artifact {
+         val uri = FileProvider.getUriForFile(
+             context.applicationContext,
+-            "${context.packageName}.provider",
++            "${context.packageName}.reader.files",
+             prepared.file,
+         )
+         return Artifact(

@@ -1,8 +1,8 @@
-plugins { id("com.android.library"); id("org.jetbrains.kotlin.android") }
+plugins { id("com.android.library") }
 val sherpaBundle = providers.gradleProperty("aksaraSherpaBundle").orNull
 android {
     namespace = "my.aksara.engine.speechlocal"
-    compileSdk = 35
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig { minSdk = 31 }
     if (sherpaBundle != null) {
         require(file("$sherpaBundle/jniLibs/arm64-v8a/libaksara_speech_local_jni.so").isFile &&
@@ -18,7 +18,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
     testImplementation("junit:junit:4.13.2")

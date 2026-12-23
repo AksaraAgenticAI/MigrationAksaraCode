@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.layout.ContentScale
 import dev.chrisbanes.haze.*
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 import my.aksara.nativeapp.R
 
 /**
@@ -268,7 +270,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         optical -> 6.dp
         else -> 1.dp
     }
-    val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
+    val effectStyle = remember(effectiveBlur) { aksaraBackdropBlur(effectiveBlur) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
     val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
@@ -308,7 +310,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
             // shape. Sample its full rectangular bounds and clip once at the
             // parent; keep existing Floating/Modal refraction layer geometry.
             val samplingClip=if(material==LiquidGlassRole.Bubble)Modifier else Modifier.clip(shape)
-            Box(Modifier.matchParentSize().then(samplingClip).then(opticalLayer).hazeEffect(haze,effectStyle))
+            Box(Modifier.matchParentSize().then(samplingClip).then(opticalLayer).hazeBlur(HazeInput.Sources(haze),effectStyle,HazePerformanceMode.Quality))
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
@@ -435,11 +437,20 @@ internal fun navigationDetailInkAlpha(pixel:Int):Int {
 fun Modifier.aksaraModalForeground(hidden:Boolean):Modifier =
     this.then(Modifier.drawWithContent { if(!hidden) drawContent() })
 
+/** Blur only: Aksara draws its own tint, so none is added when blur is unavailable either. */
+internal fun aksaraBackdropBlur(radius:Dp):HazeBlurStyle = HazeBlurStyle {
+    blurRadius(radius)
+    noiseFactor(0f)
+    backgroundColor(Color.Transparent)
+    colorEffects(emptyList())
+    fallbackColorEffect(null)
+}
+
 /** A sibling of the wallpaper source and modal, never part of either optical layer. */
 @Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier) {
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
-    val style=remember(strength){HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=AksaraGlassTokens.modalWallpaperFocusBlur*strength,noiseFactor=0f)}
-    Box(modifier.then(Modifier.hazeEffect(scene,style)).background(Color.Black.copy(alpha=.04f*strength))
+    val style=remember(strength){aksaraBackdropBlur(AksaraGlassTokens.modalWallpaperFocusBlur*strength)}
+    Box(modifier.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality)).background(Color.Black.copy(alpha=.04f*strength))
         .pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}})
 }

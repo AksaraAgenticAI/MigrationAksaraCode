@@ -1,0 +1,22 @@
+# Integrated upstream apps
+
+The Dashboard opens open-source Android apps that are compiled into the Aksara APK. Their source is not copied into this repository. Gradle settings run `prepare.py`, which:
+
+1. fetches the exact commit in `upstreams.json` (a Git commit ID addresses the whole tree, so the checkout is also the integrity check);
+2. applies `<name>/patches/*.patch`, then copies `<name>/overlay/` over the result;
+3. adds the upstream's prefix to every resource it defines, because one APK has one resource table;
+4. points its Gradle files at their own version catalog and module paths.
+
+The result is in `checkouts/`, which is generated and ignored by Git. It is prepared again only when a pin, patch, overlay file or `prepare.py` changes.
+
+## Rules for an integrated app
+
+- It is an Android library with its own manifest process, for example `android:process=":warden"`. `AksaraApplication` starts what that process needs, and nothing in Aksara's main process.
+- It has no launcher entry, updater, crash reporting to the upstream project, or analytics.
+- It opens its own activity by class name, never through the package's launch intent.
+- It has its own `FileProvider` subclass and authority.
+- It keeps the upstream license notice. An upstream that reserves its name gets a neutral product name here.
+
+## Updating a pin
+
+Follow "Updating an upstream" in `docs/integrations/UPSTREAM_REGISTRY.md`. To remake a patch, check out the new commit in a separate clone, apply the old patch with `git apply --3way`, resolve it, and write `git diff --cached --binary` back to `patches/`.

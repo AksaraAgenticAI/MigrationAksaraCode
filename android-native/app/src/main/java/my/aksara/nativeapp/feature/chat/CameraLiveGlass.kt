@@ -9,8 +9,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.clip
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.blur.hazeBlur
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,9 +141,9 @@ internal fun CameraGlassChrome(modifier:Modifier=Modifier,radius:Dp,content:@Com
     // Camera-local single clipped glass material: no Floating elevation or extra refractive rim.
     val shape=RoundedCornerShape(radius)
     val haze=LocalBackdrop.current
-    val style=remember{HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=4.dp,noiseFactor=0f)}
+    val style=remember{aksaraBackdropBlur(4.dp)}
     Box(modifier.clip(shape)){
-        if(LocalCameraGlassReady.current)Box(Modifier.matchParentSize().hazeEffect(haze,style))
+        if(LocalCameraGlassReady.current)Box(Modifier.matchParentSize().hazeBlur(HazeInput.Sources(haze),style,HazePerformanceMode.Quality))
         Box(Modifier.matchParentSize().background(LocalCameraGlassTint.current))
         content()
     }

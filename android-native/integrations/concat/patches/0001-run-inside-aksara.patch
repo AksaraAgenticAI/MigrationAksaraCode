@@ -1,0 +1,2260 @@
+diff --git a/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt b/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt
+index 9d6c2fd..967660e 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt
+@@ -5,6 +5,7 @@ package app.concat.editor
+ 
+ import android.app.Application
+ import android.content.Context
++import android.content.ContextWrapper
+ import app.concat.editor.api.ConcatApi
+ import app.concat.editor.engine.EngineBridge
+ import app.concat.editor.engine.EngineFactory
+@@ -17,10 +18,11 @@ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
+ 
+-/** One editor per process: the API, and the export that outlives any screen. */
+-class ConcatApplication : Application() {
+-    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
+-
++/**
++ * One editor per process: the API, and the export that outlives any screen. It is made when the
++ * editor first asks for it, inside the host application's `:concat` process.
++ */
++class ConcatApplication private constructor(app: Application) : ContextWrapper(app) {
+     /** Work that belongs to the process, not to a screen: an export, a save on the way out. */
+     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+ 
+@@ -36,14 +38,29 @@ class ConcatApplication : Application() {
+     val media: MediaCache by lazy { MediaCache(api, scope) }
+ 
+     /**
+-     * Where new projects are made: "Concat" in the app's folder on shared
++     * Where new projects are made: [PRODUCT_NAME] in the app's folder on shared
+      * storage, which the phone's file manager shows, as the Slint app made
+      * them; the private files folder on a phone without one.
+      */
+-    val projectsDir: File get() = File(getExternalFilesDir(null) ?: filesDir, "Concat").apply { mkdirs() }
++    val projectsDir: File get() = File(getExternalFilesDir(null) ?: filesDir, PRODUCT_NAME).apply { mkdirs() }
+ 
+     /** Where picked files are copied: the engine reads paths, not content URIs. */
+     val mediaDir: File get() = File(filesDir, "media").apply { mkdirs() }
++
++    companion object {
++        @Volatile private var instance: ConcatApplication? = null
++
++        fun of(context: Context): ConcatApplication = instance ?: synchronized(this) {
++            instance ?: run {
++                val app = context.applicationContext as Application
++                AppLanguage.restore(app)
++                ConcatApplication(app).also { instance = it }
++            }
++        }
++    }
+ }
+ 
+-val Context.concat: ConcatApplication get() = applicationContext as ConcatApplication
++/** What this modified build calls itself: upstream's trademark policy reserves its own name. */
++const val PRODUCT_NAME = "Suntingan"
++
++val Context.concat: ConcatApplication get() = ConcatApplication.of(this)
+diff --git a/android-native/app/src/main/java/app/concat/editor/MainActivity.kt b/android-native/app/src/main/java/app/concat/editor/MainActivity.kt
+index 26e95eb..80bf6c9 100644
+--- a/android-native/app/src/main/java/app/concat/editor/MainActivity.kt
++++ b/android-native/app/src/main/java/app/concat/editor/MainActivity.kt
+@@ -46,7 +46,6 @@ class MainActivity : ComponentActivity() {
+             setContent { ConcatTheme { EngineFailedScreen(failure) } }
+             return
+         }
+-        Smoke.run(concat)
+         // The screen stays on while the engine runs a job (#695).
+         lifecycleScope.launch {
+             repeatOnLifecycle(Lifecycle.State.STARTED) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/Smoke.kt b/android-native/app/src/main/java/app/concat/editor/Smoke.kt
+deleted file mode 100644
+index 6d1d963..0000000
+--- a/android-native/app/src/main/java/app/concat/editor/Smoke.kt
++++ /dev/null
+@@ -1,61 +0,0 @@
+-// SPDX-License-Identifier: AGPL-3.0-or-later
+-// SPDX-FileCopyrightText: 2026 Jareer Abdullah
+-
+-package app.concat.editor
+-
+-import android.util.Log
+-import app.concat.editor.api.Commands
+-import app.concat.editor.export.ExportChoice
+-import app.concat.editor.export.ExportQuality
+-import app.concat.editor.export.ExportState
+-import java.io.File
+-import kotlinx.coroutines.flow.first
+-import kotlinx.coroutines.launch
+-
+-/**
+- * The export CI's emulators drive (scripts/ci/smoke-android.sh --export):
+- * only in a build made with `-Psmoke=true`, and only when a clip named
+- * `smoke-export.*` waits in the app's files folder or its media folder.
+- * It makes a project, imports the clip, puts it on the timeline and exports
+- * it through the same calls the screens make, then says how it ended in
+- * the log under the tag the script reads.
+- */
+-object Smoke {
+-    private const val TAG = "concat"
+-    private var ran = false
+-
+-    /** Once a process, from the activity's first start. */
+-    fun run(app: ConcatApplication) {
+-        if (!BuildConfig.SMOKE || ran) return
+-        ran = true
+-        // Asking for the files folder makes it, which the script waits for.
+-        val files = app.getExternalFilesDir(null)
+-        val folders = listOfNotNull(files, app.externalMediaDirs.firstOrNull())
+-        val clip = folders.firstNotNullOfOrNull { folder ->
+-            folder.listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == "smoke-export" }
+-        }
+-        if (clip == null) {
+-            Log.i(TAG, "smoke: no smoke-export clip in ${folders.joinToString()}; an ordinary launch")
+-            return
+-        }
+-        app.scope.launch {
+-            try {
+-                Log.i(TAG, "smoke: exporting ${clip.absolutePath}")
+-                File(app.projectsDir, "smoke").deleteRecursively()
+-                val path = app.api.createProject(app.projectsDir.absolutePath, "smoke", 1080, 1920, 30)
+-                val imported = app.api.import(path, clip.absolutePath)
+-                val media = imported.media.firstOrNull { it.path == clip.absolutePath } ?: imported.media.first()
+-                app.api.apply(path, Commands.addClipsInSequence(listOf(media.id), 0.0))
+-                app.api.save(path)
+-                app.exports.start(path, "smoke", 1080, 1920, ExportChoice(720, null, ExportQuality.Smaller)).getOrThrow()
+-                when (val end = app.exports.state.first { it is ExportState.Done || it is ExportState.Failed }) {
+-                    is ExportState.Done -> Log.i(TAG, "smoke: export finished: ${end.file} (${end.file.length()} bytes)")
+-                    is ExportState.Failed -> Log.e(TAG, "smoke: the export run failed: ${end.message}")
+-                    else -> Unit
+-                }
+-            } catch (error: Exception) {
+-                Log.e(TAG, "smoke: the export run failed: ${error.message}", error)
+-            }
+-        }
+-    }
+-}
+diff --git a/android-native/app/src/main/java/app/concat/editor/engine/EngineBridge.kt b/android-native/app/src/main/java/app/concat/editor/engine/EngineBridge.kt
+index cf0e2d2..ea9fff4 100644
+--- a/android-native/app/src/main/java/app/concat/editor/engine/EngineBridge.kt
++++ b/android-native/app/src/main/java/app/concat/editor/engine/EngineBridge.kt
+@@ -5,15 +5,12 @@ package app.concat.editor.engine
+ 
+ import android.content.Context
+ import app.concat.editor.R
+-import android.util.Log
+ import android.view.Surface
+-import app.concat.editor.BuildConfig
+ import kotlinx.coroutines.flow.SharedFlow
+ 
+ /**
+  * The editor as the app holds it: the API's one JSON call, its events, and
+- * a preview per open project. Two implementations: [FakeEngineBridge],
+- * in memory, for a build without the engine, and `NativeEngineBridge`
++ * a preview per open project, implemented by `NativeEngineBridge`
+  * (src/native/java) over the UniFFI `EditorApi`.
+  *
+  * Every method but [events] may block; call them off the main thread,
+@@ -21,9 +18,6 @@ import kotlinx.coroutines.flow.SharedFlow
+  * which belong to the SurfaceHolder callbacks that must wait for them.
+  */
+ interface EngineBridge {
+-    /** True for the in-memory stand-in. */
+-    val isFake: Boolean
+-
+     /** Every event the API raises, as its JSON object. */
+     val events: SharedFlow<String>
+ 
+@@ -61,32 +55,20 @@ interface PreviewBridge {
+     fun slower(): Boolean = false
+ }
+ 
+-/** Why a release build has no engine: it shows this rather than run on the stand-in. */
++/** Why the editor has no engine: it shows this rather than pretend to edit. */
+ class EngineUnavailable(message: String, cause: Throwable) : RuntimeException(message, cause)
+ 
+-/**
+- * Picks the native bridge when it was compiled in and its library loads.
+- * A debug build falls back to the in-memory engine, for working on the
+- * screens without the engine. A release build never does: the stand-in keeps
+- * nothing, so somebody's edits would vanish. It throws [EngineUnavailable].
+- */
++/** Makes the native bridge, or throws [EngineUnavailable]. There is no stand-in: it would lose edits. */
+ object EngineFactory {
+-    private const val TAG = "concat-engine"
+-
+     fun create(context: Context): EngineBridge {
+         try {
+             val native = Class.forName("app.concat.editor.engine.NativeEngineBridge")
+             return native.getConstructor(Context::class.java).newInstance(context) as EngineBridge
+         } catch (error: ClassNotFoundException) {
+-            if (!BuildConfig.DEBUG) throw EngineUnavailable(context.getString(R.string.phoneEngine_noEngine), error)
+-            Log.i(TAG, "built without the engine's bindings: the in-memory engine stands in")
++            throw EngineUnavailable(context.getString(R.string.phoneEngine_noEngine), error)
+         } catch (error: Throwable) {
+             val cause = (error as? java.lang.reflect.InvocationTargetException)?.targetException ?: error
+-            if (!BuildConfig.DEBUG) throw EngineUnavailable(context.getString(R.string.phoneEngine_wouldNotStart, cause.message ?: cause.javaClass.simpleName), cause)
+-            // A library that will not load (wrong ABI, a missing .so) is the
+-            // fake engine in a debug build, not a dead app.
+-            Log.e(TAG, "the native engine would not start; the in-memory engine stands in", cause)
++            throw EngineUnavailable(context.getString(R.string.phoneEngine_wouldNotStart, cause.message ?: cause.javaClass.simpleName), cause)
+         }
+-        return FakeEngineBridge(context)
+     }
+ }
+diff --git a/android-native/app/src/main/java/app/concat/editor/engine/FakeEngineBridge.kt b/android-native/app/src/main/java/app/concat/editor/engine/FakeEngineBridge.kt
+deleted file mode 100644
+index 71a3913..0000000
+--- a/android-native/app/src/main/java/app/concat/editor/engine/FakeEngineBridge.kt
++++ /dev/null
+@@ -1,1279 +0,0 @@
+-// SPDX-License-Identifier: AGPL-3.0-or-later
+-// SPDX-FileCopyrightText: 2026 Jareer Abdullah
+-
+-package app.concat.editor.engine
+-
+-import android.content.Context
+-import android.graphics.Canvas
+-import android.graphics.Color
+-import android.graphics.Paint
+-import android.graphics.RectF
+-import android.media.MediaMetadataRetriever
+-import android.os.SystemClock
+-import android.util.Log
+-import android.view.Surface
+-import java.io.File
+-import kotlin.concurrent.thread
+-import kotlin.math.max
+-import kotlin.math.min
+-import kotlinx.coroutines.channels.BufferOverflow
+-import kotlinx.coroutines.flow.MutableSharedFlow
+-import kotlinx.coroutines.flow.SharedFlow
+-import org.json.JSONArray
+-import org.json.JSONObject
+-
+-/**
+- * The editor without the engine: the API's JSON answered in memory, for a
+- * build that has no native library. It speaks the same requests and
+- * commands the real API does, for the ones the app sends, so the app above
+- * it is the app that runs on the engine. Projects live as JSON in their
+- * folders, recents in the config folder; the preview is a placeholder
+- * painted on the Surface; an export copies the first video.
+- */
+-class FakeEngineBridge(context: Context) : EngineBridge {
+-    override val isFake = true
+-
+-    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+-    override val events: SharedFlow<String> = _events
+-
+-    private val config = File(context.filesDir, "config").apply { mkdirs() }
+-    private val recentsFile = File(config, "fake-recents.json")
+-    private val sessions = HashMap<String, Session>()
+-    private var nextId = 1
+-    private var nextJob = 1
+-    private val cancelled = HashSet<String>()
+-
+-    /** The Stickers page's ids, in the engine's order (ShapeStyle::CARDS). */
+-    private val stickerIds = listOf(
+-        "square", "rounded", "circle", "ring", "triangle", "pentagon", "polygon", "star", "heart",
+-        "pill", "parallelogram", "trapezoid", "line", "arrow", "double-arrow",
+-    )
+-
+-    internal class Session(val path: String, var view: JSONObject) {
+-        val undo = ArrayDeque<String>()
+-        val redo = ArrayDeque<String>()
+-        val project get() = view.getJSONObject("project")
+-        val timeline get() = project.getJSONArray("timelines").getJSONObject(0)
+-        val tracks get() = timeline.getJSONArray("tracks")
+-        val clips get() = timeline.getJSONArray("clips")
+-        val media get() = project.getJSONArray("media")
+-    }
+-
+-    private class Refusal(val code: String, message: String) : Exception(message)
+-
+-    @Synchronized
+-    override fun call(request: String): String = try {
+-        val json = JSONObject(request)
+-        JSONObject().put("result", dispatch(json)).toString()
+-    } catch (refusal: Refusal) {
+-        error(refusal.code, refusal.message ?: "")
+-    } catch (failure: Exception) {
+-        Log.w(TAG, "fake engine failed on $request", failure)
+-        error("invalid", failure.message ?: failure.toString())
+-    }
+-
+-    override fun preview(projectPath: String): PreviewBridge = FakePreview(this, projectPath)
+-
+-    private fun error(code: String, message: String) =
+-        JSONObject().put("error", JSONObject().put("code", code).put("message", message)).toString()
+-
+-    private fun dispatch(request: JSONObject): Any = when (val method = request.optString("method")) {
+-        "version" -> JSONObject().put("apiVersion", "0.2").put("concat", "fake").put("capabilities", JSONArray().put("events"))
+-        "project.list" -> recents()
+-        "project.create" -> create(request)
+-        "project.open" -> open(request.getString("path")).viewOut()
+-        "project.get" -> session(request).viewOut()
+-        "project.save" -> session(request).let { session ->
+-            request.optString("name").takeIf { !request.isNull("name") && it.isNotBlank() }?.let { name ->
+-                session.view.getJSONObject("settings").put("name", name.trim())
+-                remember(info(session))
+-            }
+-            write(session)
+-            JSONObject()
+-        }
+-        "project.setVideo" -> session(request).let { session -> edit(session) { setVideo(session, request.getJSONObject("video")) } }
+-        "media.filmstrip" -> FakePictures.filmstrip(request)
+-        "media.peaks" -> FakePictures.peaks(request, mediaDuration(request.getString("file")))
+-        "preview.frame" -> previewFrame(request)
+-        "project.cover" -> projectCover(request)
+-        "project.close" -> {
+-            val session = session(request)
+-            if (request.optBoolean("save")) write(session)
+-            sessions.remove(session.path)
+-            JSONObject()
+-        }
+-        "edit.apply" -> session(request).let { session -> edit(session) { applyCommand(session, request.getJSONObject("command")) } }
+-        "edit.undo" -> session(request).let { step(it, it.undo, it.redo) }
+-        "edit.redo" -> session(request).let { step(it, it.redo, it.undo) }
+-        "media.import" -> session(request).let { session -> edit(session) { import(session, request.getString("file")) } }
+-        "export.run" -> export(request)
+-        "export.cancel" -> JSONObject().also { cancelled += request.getString("job") }
+-        "catalogue.list" -> FakeCatalogue.list(request.optString("kind").ifEmpty { null })
+-        "models.list" -> modelsList()
+-        "shapes.list" -> JSONArray().apply {
+-            for (id in stickerIds) put(JSONObject().put("id", id).put("style", JSONObject().put("kind", id).put("fill", "#ffffff").put("width", 0.35)))
+-        }
+-        "clips.bounds" -> session(request).let { session -> fakeBounds(session) }
+-        "models.download" -> modelsDownload(request.getString("kind"), request.getString("id"))
+-        "models.delete" -> JSONObject().also { setDownloaded(request.getString("id"), false) }
+-        "captions.transcribe" -> transcribe(request)
+-        "captions.place" -> session(request).let { session -> edit(session) { placeCaptions(session, request) } }
+-        "captions.cancel", "speech.cancel" -> JSONObject().also { cancelled += request.getString("job") }
+-        "speech.speak" -> speak(request)
+-        "clips.freeze" -> session(request).let { session -> edit(session) { freeze(session, request) } }
+-        "clips.replace" -> session(request).let { session -> edit(session) { replace(session, request) } }
+-        "clips.reverse" -> reverse(request)
+-        "clips.useReversed" -> session(request).let { session ->
+-            edit(session) {
+-                // The fake writes no copy: the clip is only marked as shown backwards.
+-                val clip = session.clip(request.getString("clipId")) ?: throw Refusal("invalid", "no such clip")
+-                clip.put("name", clip.optString("name").removeSuffix(" (reversed)") + " (reversed)")
+-                null
+-            }
+-        }
+-        "reverse.cancel" -> JSONObject().also { cancelled += request.getString("job") }
+-        else -> throw Refusal("invalid", "the in-memory engine does not answer $method")
+-    }
+-
+-    // -- frames, strips and outlines ----------------------------------------
+-
+-    private fun setVideo(session: Session, video: JSONObject): String? {
+-        val width = video.optInt("width")
+-        val height = video.optInt("height")
+-        if (width <= 0 || height <= 0) throw Refusal("invalid", "a frame needs a size")
+-        val current = session.timeline.optJSONObject("video") ?: JSONObject()
+-        current.put("width", width).put("height", height)
+-            .put("rateNum", video.optLong("rateNum", current.optLong("rateNum", 30)))
+-            .put("rateDen", video.optLong("rateDen", current.optLong("rateDen", 1)))
+-        session.timeline.put("video", current)
+-        session.view.getJSONObject("settings").put("width", width).put("height", height)
+-        return null
+-    }
+-
+-    /** A file's length, from any open project's bin, or by asking the file. */
+-    private fun mediaDuration(file: String): Double {
+-        for (session in sessions.values) {
+-            session.media.objectsList().firstOrNull { it.optString("path") == file }?.let { item ->
+-                if (!item.isNull("duration")) return item.optDouble("duration", 5.0)
+-            }
+-        }
+-        return try {
+-            MediaMetadataRetriever().run {
+-                setDataSource(file)
+-                val ms = extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+-                release()
+-                (ms ?: 5000L) / 1000.0
+-            }
+-        } catch (_: Exception) {
+-            5.0
+-        }
+-    }
+-
+-    /** The placeholder picture at an instant: what the preview paints, as a PNG. */
+-    /** `project.cover`: the picture set as the cover, cut to fill; else the frame it names, or one early in. */
+-    private fun projectCover(request: JSONObject): JSONObject {
+-        val session = session(request)
+-        val cover = session.project.optJSONObject("cover")
+-        if (cover?.optString("kind") == "picture") {
+-            val source = android.graphics.BitmapFactory.decodeFile(cover.optString("path"))
+-                ?: throw Refusal("failed", "${cover.optString("path")} would not open")
+-            val width = request.optInt("width", 270).coerceIn(8, 2048)
+-            val height = request.optInt("height", 480).coerceIn(8, 2048)
+-            val scale = maxOf(width.toFloat() / source.width, height.toFloat() / source.height)
+-            val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+-            val shownW = source.width * scale
+-            val shownH = source.height * scale
+-            val target = android.graphics.RectF((width - shownW) / 2, (height - shownH) / 2, (width + shownW) / 2, (height + shownH) / 2)
+-            Canvas(bitmap).drawBitmap(source, null, target, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+-            val output = request.getString("output")
+-            File(output).apply { parentFile?.mkdirs() }.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+-            return JSONObject().put("path", output).put("width", width).put("height", height)
+-        }
+-        val length = session.clips.objectsList().maxOfOrNull { it.getDouble("start") + it.getDouble("duration") } ?: 0.0
+-        val time = if (cover?.optString("kind") == "frame") cover.optDouble("time", 0.0).coerceAtMost(length) else (length * 0.25).coerceAtMost(2.0)
+-        return previewFrame(JSONObject(request.toString()).put("time", time))
+-    }
+-
+-    private fun previewFrame(request: JSONObject): JSONObject {
+-        val path = request.getString("path")
+-        val view = sessions[path]?.view ?: File(path, DOCUMENT).takeIf { it.exists() }?.let { JSONObject(it.readText()) }
+-            ?: throw Refusal("notOpen", "$path is not a project")
+-        val video = view.optJSONObject("project")?.optJSONArray("timelines")?.optJSONObject(0)?.optJSONObject("video")
+-        val frameWidth = video?.optInt("width", 1080) ?: 1080
+-        val frameHeight = video?.optInt("height", 1920) ?: 1920
+-        var width = request.optInt("width", 0)
+-        var height = request.optInt("height", 0)
+-        if (width <= 0 && height <= 0) { width = frameWidth / 4; height = frameHeight / 4 }
+-        if (width <= 0) width = (height * frameWidth.toDouble() / frameHeight).toInt()
+-        if (height <= 0) height = (width * frameHeight.toDouble() / frameWidth).toInt()
+-        val bitmap = android.graphics.Bitmap.createBitmap(width.coerceIn(8, 2048), height.coerceIn(8, 2048), android.graphics.Bitmap.Config.ARGB_8888)
+-        FakeFrame.paint(Canvas(bitmap), view, request.optDouble("time", 0.0), showClock = false)
+-        val bytes = java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+-        val output = request.optString("output").takeIf { !request.isNull("output") && it.isNotEmpty() }
+-        return if (output != null) {
+-            File(output).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+-            JSONObject().put("output", output).put("width", bitmap.width).put("height", bitmap.height)
+-        } else {
+-            JSONObject().put("width", bitmap.width).put("height", bitmap.height)
+-                .put("png", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+-        }
+-    }
+-
+-    // -- speech models, captions, reading aloud ----------------------------
+-
+-    private val modelsFile = File(config, "fake-models.json")
+-
+-    private fun downloadedModels(): MutableSet<String> = try {
+-        JSONArray(modelsFile.readText()).let { a -> (0 until a.length()).map { a.getString(it) }.toMutableSet() }
+-    } catch (_: Exception) {
+-        mutableSetOf()
+-    }
+-
+-    private fun setDownloaded(id: String, downloaded: Boolean) {
+-        val set = downloadedModels()
+-        if (downloaded) set += id else set -= id
+-        modelsFile.writeText(JSONArray(set.toList()).toString())
+-    }
+-
+-    /** `clips.bounds` from a reading of each style: about as the painter would, enough for the emulator's box. */
+-    private fun fakeBounds(session: Session): JSONArray {
+-        val video = session.timeline.optJSONObject("video") ?: JSONObject()
+-        val aspect = video.optDouble("width", 1080.0) / video.optDouble("height", 1920.0).coerceAtLeast(1.0)
+-        return JSONArray().apply {
+-            for (clip in session.clips.objectsList()) {
+-                val (width, height) = when (clip.optString("kind")) {
+-                    "text" -> {
+-                        val style = clip.optJSONObject("text") ?: JSONObject()
+-                        val em = style.optDouble("fontSize", 0.09)
+-                        val lines = style.optString("content").lines().ifEmpty { listOf("") }
+-                        val longest = lines.maxOf { it.length }.coerceAtLeast(1)
+-                        (longest * em * 0.6 + em * 0.6) / aspect to lines.size * em * 1.2 + em * 0.5
+-                    }
+-                    "shape" -> {
+-                        val side = clip.optJSONObject("shape")?.optDouble("width", 0.35) ?: 0.35
+-                        side / aspect to side
+-                    }
+-                    else -> continue
+-                }
+-                put(JSONObject().put("clipId", clip.getString("id")).put("width", width).put("height", height)
+-                    .put("offsetX", 0.0).put("offsetY", 0.0))
+-            }
+-        }
+-    }
+-
+-    private fun modelsList(): JSONObject {
+-        val have = downloadedModels()
+-        fun model(id: String, label: String, blurb: String, family: String, englishOnly: Boolean, size: Long) =
+-            JSONObject().put("id", id).put("label", label).put("blurb", blurb).put("family", family)
+-                .put("englishOnly", englishOnly).put("sizeBytes", size).put("downloaded", id in have)
+-        return JSONObject()
+-            .put("transcribers", JSONArray()
+-                .put(model("tiny.en", "Tiny (English)", "Fastest; misses more words.", "", true, 75_000_000))
+-                .put(model("base", "Base", "Any language; a good balance.", "", false, 142_000_000))
+-                .put(model("small", "Small", "Hears best; slowest on a phone.", "", false, 466_000_000)))
+-            .put("speech", JSONArray()
+-                .put(model("system", "Phone voice", "The voice the phone has; nothing to download.", "system", false, 0)
+-                    .put("downloaded", true))
+-                .put(model("chatterbox", "Chatterbox", "Natural voices; a large download.", "chatterbox", false, 520_000_000)))
+-            .put("voices", JSONArray()
+-                .put(JSONObject().put("id", 0).put("name", "Default").put("family", "system"))
+-                .put(JSONObject().put("id", 1).put("name", "Ava").put("family", "chatterbox"))
+-                .put(JSONObject().put("id", 2).put("name", "Noah").put("family", "chatterbox"))
+-                .put(JSONObject().put("id", 3).put("name", "Mia").put("family", "chatterbox")))
+-    }
+-
+-    private fun modelsDownload(kind: String, id: String): JSONObject {
+-        if (kind != "transcriber" && kind != "speech") throw Refusal("invalid", "$kind is not a model kind")
+-        val size = modelsList().let { all ->
+-            (all.getJSONArray("transcribers").objectsList() + all.getJSONArray("speech").objectsList())
+-                .firstOrNull { it.getString("id") == id }?.getLong("sizeBytes")
+-        } ?: throw Refusal("notFound", "no model $id")
+-        val job = "j${nextJob++}"
+-        thread(name = "fake-model-$job") {
+-            fun send(event: JSONObject) = _events.tryEmit(event.put("job", job).put("id", id).toString())
+-            val total = max(1L, size)
+-            for (step in 1..40) {
+-                if (synchronized(this) { cancelled.remove(job) }) {
+-                    send(JSONObject().put("event", "models.failed").put("error", JSONObject().put("code", "cancelled").put("message", "Cancelled.")))
+-                    return@thread
+-                }
+-                send(JSONObject().put("event", "models.progress").put("received", total * step / 40).put("total", total).put("unpacking", step == 40))
+-                Thread.sleep(60)
+-            }
+-            synchronized(this) { setDownloaded(id, true) }
+-            send(JSONObject().put("event", "models.done"))
+-        }
+-        return JSONObject().put("job", job).put("path", "").put("output", "")
+-    }
+-
+-    private fun transcribe(request: JSONObject): JSONObject {
+-        val session = session(request)
+-        val clipId = request.getString("clipId")
+-        val clip = session.clip(clipId) ?: throw Refusal("notFound", "no clip $clipId")
+-        val model = request.getString("model")
+-        if (model !in downloadedModels()) throw Refusal("refused", "$model is not downloaded")
+-        val job = "j${nextJob++}"
+-        val path = session.path
+-        val heard = clip.getDouble("duration") * clip.getDouble("speed")
+-        val from = clip.getDouble("sourceStart")
+-        thread(name = "fake-captions-$job") {
+-            fun send(event: JSONObject) = _events.tryEmit(event.put("job", job).put("path", path).toString())
+-            val stages = listOf("reading" to 6, "loading" to 6, "hearing" to 30)
+-            for ((stage, steps) in stages) {
+-                for (step in 1..steps) {
+-                    if (synchronized(this) { cancelled.remove(job) }) {
+-                        send(JSONObject().put("event", "captions.failed").put("error", JSONObject().put("code", "cancelled").put("message", "Cancelled.")))
+-                        return@thread
+-                    }
+-                    send(JSONObject().put("event", "captions.progress").put("stage", stage)
+-                        .put("fraction", if (stage == "hearing") step.toDouble() / steps else 0.0))
+-                    Thread.sleep(70)
+-                }
+-            }
+-            val segments = JSONArray()
+-            var at = 0.0
+-            var line = 0
+-            while (at < heard - 0.2) {
+-                val end = min(heard, at + 2.0)
+-                segments.put(JSONObject().put("start", from + at).put("end", from + end).put("text", FAKE_WORDS[line % FAKE_WORDS.size]))
+-                at = end
+-                line++
+-            }
+-            send(JSONObject().put("event", "captions.done").put("clipId", clipId).put("segments", segments))
+-        }
+-        return JSONObject().put("job", job).put("path", path).put("output", "")
+-    }
+-
+-    private fun placeCaptions(session: Session, request: JSONObject): String? {
+-        val clip = session.clip(request.getString("clipId")) ?: throw Refusal("notFound", "that clip is gone")
+-        val size = when (request.optString("size", "medium")) { "small" -> 0.045; "large" -> 0.09; else -> 0.065 }
+-        val offsetY = when (request.optString("placement", "bottom")) { "top" -> -0.35; "middle" -> 0.0; else -> 0.35 }
+-        val speed = clip.getDouble("speed")
+-        val sourceStart = clip.getDouble("sourceStart")
+-        var last: String? = null
+-        val segments = request.getJSONArray("segments").objectsList()
+-        if (segments.isEmpty()) return null
+-        val first = clip.getDouble("start") + (segments.minOf { it.getDouble("start") } - sourceStart) / speed
+-        val lastEnd = clip.getDouble("start") + (segments.maxOf { it.getDouble("end") } - sourceStart) / speed
+-        val track = session.firstFreeAbove(first, lastEnd)
+-        for (segment in segments) {
+-            val text = segment.optString("text").trim()
+-            if (text.isEmpty()) continue
+-            val start = clip.getDouble("start") + (segment.getDouble("start") - sourceStart) / speed
+-            val length = max(MIN, (segment.getDouble("end") - segment.getDouble("start")) / speed)
+-            val style = JSONObject().put("content", text).put("fontSize", size).put("color", "#ffffff")
+-            val id = mint("c")
+-            session.clips.put(JSONObject().put("id", id).put("trackId", track).put("mediaId", "").put("name", text)
+-                .put("kind", "text").put("start", max(0.0, start)).put("duration", length).put("sourceStart", 0.0)
+-                .put("volume", 1.0).put("speed", 1.0).put("text", style).put("offsetY", offsetY))
+-            last = id
+-        }
+-        // A caption lane: its look shared, as the engine's PlaceCaptions makes it.
+-        session.tracks.objectsList().firstOrNull { it.optString("id") == track }?.put(
+-            "captions",
+-            JSONObject().put("style", JSONObject().put("fontSize", size).put("color", "#ffffff")).put("offsetY", offsetY),
+-        )
+-        return last
+-    }
+-
+-    private fun speak(request: JSONObject): JSONObject {
+-        val session = session(request)
+-        val text = request.getString("text").trim()
+-        if (text.isEmpty()) throw Refusal("invalid", "there is nothing to say")
+-        val model = request.getString("model")
+-        if (model != "system" && model !in downloadedModels()) throw Refusal("refused", "$model is not downloaded")
+-        val speed = request.optDouble("speed", 1.0).takeIf { !it.isNaN() && it > 0 } ?: 1.0
+-        val job = "j${nextJob++}"
+-        val path = session.path
+-        val seconds = max(1.0, text.split(Regex("\\s+")).size * 0.38 / speed)
+-        val file = File(path, "speech-${System.currentTimeMillis()}.wav")
+-        thread(name = "fake-speech-$job") {
+-            fun send(event: JSONObject) = _events.tryEmit(event.put("job", job).put("path", path).toString())
+-            for (step in 1..25) {
+-                if (synchronized(this) { cancelled.remove(job) }) {
+-                    send(JSONObject().put("event", "speech.failed").put("error", JSONObject().put("code", "cancelled").put("message", "Cancelled.")))
+-                    return@thread
+-                }
+-                send(JSONObject().put("event", "speech.progress").put("stage", if (step < 5) "loading" else "reading").put("fraction", step / 25.0))
+-                Thread.sleep(60)
+-            }
+-            try {
+-                writeTone(file, seconds)
+-                send(JSONObject().put("event", "speech.done").put("file", file.absolutePath).put("duration", seconds))
+-            } catch (failure: Exception) {
+-                send(JSONObject().put("event", "speech.failed").put("error", JSONObject().put("code", "failed").put("message", failure.message ?: "write failed")))
+-            }
+-        }
+-        return JSONObject().put("job", job).put("path", path).put("output", file.absolutePath)
+-    }
+-
+-    /** `clips.freeze`: the clip split at `time`, a hold of it laid between, the lane moved on. */
+-    private fun freeze(session: Session, request: JSONObject): String? = with(session) {
+-        val clip = clip(request.getString("clipId")) ?: throw Refusal("invalid", "no such clip")
+-        val kind = clip.optString("kind")
+-        if (kind != "video" && kind != "image") throw Refusal("invalid", "only a picture holds")
+-        val time = request.getDouble("time")
+-        val hold = request.optDouble("duration", 1.0).takeIf { !it.isNaN() && it > 0 } ?: 1.0
+-        val start = clip.getDouble("start")
+-        if (time <= start + MIN || time >= clip.end() - MIN) throw Refusal("invalid", "$time s is not inside the clip")
+-        val track = clip.getString("trackId")
+-        shift(track, time, hold, except = clip.getString("id"))
+-        val tail = JSONObject(clip.toString()).put("id", mint("c")).put("start", time + hold)
+-            .put("duration", clip.end() - time)
+-            .put("sourceStart", clip.getDouble("sourceStart") + (time - start) * clip.getDouble("speed"))
+-        val id = mint("c")
+-        val still = JSONObject(clip.toString()).put("id", id).put("start", time).put("duration", hold)
+-            .put("name", "Freeze").put("speed", 1.0)
+-        clip.put("duration", time - start)
+-        clips.put(still)
+-        clips.put(tail)
+-        id
+-    }
+-
+-    /** `clips.replace`: the file imported, the clip pointed at it in place. */
+-    private fun replace(session: Session, request: JSONObject): String? = with(session) {
+-        val clip = clip(request.getString("clipId")) ?: throw Refusal("invalid", "no such clip")
+-        val file = request.getString("file")
+-        import(session, file)
+-        val media = media.objectsList().firstOrNull { it.getString("path") == file } ?: throw Refusal("failed", "$file would not import")
+-        clip.put("mediaId", media.getString("id")).put("name", media.optString("name"))
+-        null
+-    }
+-
+-    /** `clips.reverse`: a job that pretends to write the copy. */
+-    private fun reverse(request: JSONObject): JSONObject {
+-        val session = session(request)
+-        val clip = session.clip(request.getString("clipId")) ?: throw Refusal("invalid", "no such clip")
+-        if (clip.optString("kind") !in setOf("video", "audio")) throw Refusal("invalid", "nothing to reverse")
+-        val job = "j${nextJob++}"
+-        val path = session.path
+-        val clipId = clip.getString("id")
+-        val sourceStart = clip.getDouble("sourceStart")
+-        val covered = clip.getDouble("duration") * clip.getDouble("speed")
+-        thread(name = "fake-reverse-$job") {
+-            fun send(event: JSONObject) = _events.tryEmit(event.put("job", job).put("path", path).put("clipId", clipId).toString())
+-            for (step in 1..20) {
+-                if (synchronized(this) { cancelled.remove(job) }) {
+-                    send(JSONObject().put("event", "reverse.failed").put("error", JSONObject().put("code", "cancelled").put("message", "Cancelled.")))
+-                    return@thread
+-                }
+-                send(JSONObject().put("event", "reverse.progress").put("fraction", step / 20.0))
+-                Thread.sleep(80)
+-            }
+-            send(JSONObject().put("event", "reverse.done").put("file", File(path, "cache/reversed-$clipId.mp4").absolutePath)
+-                .put("sourceStart", sourceStart).put("covered", covered))
+-        }
+-        return JSONObject().put("job", job).put("path", path).put("output", "")
+-    }
+-
+-    /** A quiet hum, as a 16-bit mono WAV, standing in for a voice. */
+-    private fun writeTone(file: File, seconds: Double) {
+-        val rate = 16_000
+-        val samples = (seconds * rate).toInt()
+-        val data = java.nio.ByteBuffer.allocate(44 + samples * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+-        data.put("RIFF".toByteArray()).putInt(36 + samples * 2).put("WAVE".toByteArray())
+-        data.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+-        data.put("data".toByteArray()).putInt(samples * 2)
+-        for (i in 0 until samples) {
+-            val t = i.toDouble() / rate
+-            val envelope = 0.5 + 0.5 * kotlin.math.sin(2 * Math.PI * 3 * t)
+-            data.putShort((kotlin.math.sin(2 * Math.PI * 180 * t) * 3000 * envelope).toInt().toShort())
+-        }
+-        file.parentFile?.mkdirs()
+-        file.writeBytes(data.array())
+-    }
+-
+-    private fun session(request: JSONObject): Session =
+-        sessions[request.getString("path")] ?: throw Refusal("notOpen", "${request.getString("path")} is not open")
+-
+-    private fun Session.viewOut(createdId: String? = null): JSONObject {
+-        val out = JSONObject(view.toString()).put("canUndo", undo.isNotEmpty()).put("canRedo", redo.isNotEmpty())
+-        if (createdId != null) out.put("createdId", createdId)
+-        return out
+-    }
+-
+-    // -- projects -----------------------------------------------------------
+-
+-    private fun recents(): JSONArray = try {
+-        // A folder deleted behind the editor's back is no longer a recent.
+-        val all = JSONArray(recentsFile.readText())
+-        JSONArray().apply { all.objectsList().filter { File(it.optString("path"), DOCUMENT).exists() }.forEach { put(it) } }
+-    } catch (_: Exception) {
+-        JSONArray()
+-    }
+-
+-    private fun remember(info: JSONObject) {
+-        val list = recents()
+-        val kept = JSONArray().put(info.put("openedAt", System.currentTimeMillis()))
+-        for (entry in list.objectsList()) if (entry.optString("path") != info.optString("path")) kept.put(entry)
+-        recentsFile.writeText(kept.toString())
+-    }
+-
+-    private fun create(request: JSONObject): JSONObject {
+-        val name = request.getString("name").ifBlank { "Untitled" }
+-        val video = request.optJSONObject("video") ?: JSONObject().put("width", 1080).put("height", 1920).put("rateNum", 30).put("rateDen", 1)
+-        val folder = File(request.getString("location"), name.replace(Regex("[^A-Za-z0-9 _-]"), "_"))
+-        if (File(folder, DOCUMENT).exists()) throw Refusal("failed", "a project is already in ${folder.path}")
+-        folder.mkdirs()
+-        val view = JSONObject()
+-            .put("project", JSONObject()
+-                .put("media", JSONArray())
+-                .put("activeTimelineId", "TL1")
+-                .put("timelines", JSONArray().put(JSONObject()
+-                    .put("id", "TL1").put("name", "Timeline 1").put("video", video)
+-                    .put("tracks", JSONArray().apply { for (i in 1..3) put(JSONObject().put("id", "T$i").put("visible", true).put("muted", false)) })
+-                    .put("clips", JSONArray()))))
+-            .put("settings", JSONObject().put("name", name).put("width", video.getInt("width")).put("height", video.getInt("height"))
+-                .put("rateNum", video.getLong("rateNum")).put("rateDen", video.getLong("rateDen")))
+-        val session = Session(folder.absolutePath, view)
+-        sessions[session.path] = session
+-        write(session)
+-        remember(info(session))
+-        return session.viewOut()
+-    }
+-
+-    private fun open(path: String): Session {
+-        sessions[path]?.let { return it }
+-        val file = File(path, DOCUMENT)
+-        if (!file.exists()) throw Refusal("failed", "no project in $path")
+-        val session = Session(path, JSONObject(file.readText()))
+-        // Ids minted from here on must not be ones the document already holds
+-        // (the counter starts again with every process).
+-        val taken = (session.clips.objectsList() + session.media.objectsList() + session.tracks.objectsList())
+-            .mapNotNull { Regex("^[a-z]+(\\d+)$").find(it.optString("id"))?.groupValues?.get(1)?.toIntOrNull() }
+-        nextId = max(nextId, (taken.maxOrNull() ?: 0) + 1)
+-        sessions[path] = session
+-        remember(info(session))
+-        return session
+-    }
+-
+-    private fun info(session: Session): JSONObject {
+-        val settings = session.view.getJSONObject("settings")
+-        return JSONObject().put("path", session.path).put("name", settings.getString("name"))
+-            .put("width", settings.getInt("width")).put("height", settings.getInt("height"))
+-            .put("rateNum", settings.getLong("rateNum")).put("rateDen", settings.getLong("rateDen"))
+-            .put("canvas", JSONArray(listOf(0, 0, 0, 255)))
+-    }
+-
+-    private fun write(session: Session) {
+-        File(session.path, DOCUMENT).writeText(session.view.toString())
+-    }
+-
+-    // -- edits --------------------------------------------------------------
+-
+-    /** Runs one undoable edit on a copy, committing it only if it worked. */
+-    private fun edit(session: Session, body: () -> String?): JSONObject {
+-        val before = session.view.toString()
+-        val created = try {
+-            body()
+-        } catch (failure: Exception) {
+-            session.view = JSONObject(before)
+-            throw failure
+-        }
+-        if (session.view.toString() != before) {
+-            session.undo.addLast(before)
+-            session.redo.clear()
+-        }
+-        return session.viewOut(created)
+-    }
+-
+-    private fun step(session: Session, from: ArrayDeque<String>, to: ArrayDeque<String>): JSONObject {
+-        val state = from.removeLastOrNull() ?: return session.viewOut()
+-        to.addLast(session.view.toString())
+-        session.view = JSONObject(state)
+-        return session.viewOut()
+-    }
+-
+-    private fun mint(prefix: String) = "$prefix${nextId++}"
+-
+-    private fun Session.clipList() = clips.objectsList()
+-    private fun Session.clip(id: String) = clipList().firstOrNull { it.getString("id") == id }
+-    private fun Session.setClips(list: List<JSONObject>) {
+-        timeline.put("clips", JSONArray().apply { list.forEach { put(it) } })
+-    }
+-    private fun JSONObject.end() = getDouble("start") + getDouble("duration")
+-
+-    /** Every clip on [track] starting at or after [from] moves by [delta]. */
+-    private fun Session.shift(track: String, from: Double, delta: Double, except: String? = null) {
+-        for (clip in clipList()) {
+-            if (clip.getString("trackId") == track && clip.getString("id") != except && clip.getDouble("start") >= from - 1e-6) {
+-                clip.put("start", max(0.0, clip.getDouble("start") + delta))
+-            }
+-        }
+-    }
+-
+-    private fun Session.free(track: String, start: Double, end: Double) =
+-        clipList().none { it.getString("trackId") == track && it.getDouble("start") < end - 1e-6 && it.end() > start + 1e-6 }
+-
+-    private fun applyCommand(session: Session, command: JSONObject): String? = with(session) {
+-        when (val op = command.getString("op")) {
+-            "batch" -> {
+-                var last: String? = null
+-                for (inner in command.getJSONArray("commands").objectsList()) last = applyCommand(session, inner) ?: last
+-                last
+-            }
+-            "addClip" -> {
+-                val media = media(command.getString("mediaId"))
+-                val track = command.getString("trackId")
+-                val start = max(0.0, command.getDouble("start"))
+-                val length = media.optDouble("duration", 5.0).takeIf { !it.isNaN() } ?: 5.0
+-                if (command.optBoolean("ripple") && !free(track, start, start + length)) shift(track, start, length)
+-                place(media, track, start, length)
+-            }
+-            "addClipsInSequence" -> {
+-                val ids = command.getJSONArray("mediaIds")
+-                val items = (0 until ids.length()).map { media(ids.getString(it)) }
+-                val lengths = items.map { it.optDouble("duration", 5.0).takeIf { d -> !d.isNaN() } ?: 5.0 }
+-                var at = max(0.0, command.getDouble("start"))
+-                val total = lengths.sum()
+-                val named = command.optString("trackId").takeIf { !command.isNull("trackId") && it.isNotEmpty() }
+-                // The lowest lane free for the whole run: lanes are stored bottom first.
+-                val track = named ?: (0 until tracks.length()).map { tracks.getJSONObject(it).getString("id") }
+-                    .firstOrNull { free(it, at, at + total) } ?: addTrack(session, top = true)
+-                if (named != null && command.optBoolean("ripple") && !free(track, at, at + total)) shift(track, at, total)
+-                var last: String? = null
+-                items.forEachIndexed { i, item -> last = place(item, track, at, lengths[i]); at += lengths[i] }
+-                last
+-            }
+-            "addTextClip" -> {
+-                val start = max(0.0, command.getDouble("start"))
+-                val length = command.optDouble("duration", 3.0).takeIf { !it.isNaN() } ?: 3.0
+-                val style = command.optJSONObject("style") ?: JSONObject().put("content", "Your text")
+-                val track = command.optString("trackId").takeIf { !command.isNull("trackId") && it.isNotEmpty() }
+-                    ?: firstFreeAbove(start, start + length)
+-                val id = mint("c")
+-                clips.put(JSONObject().put("id", id).put("trackId", track).put("mediaId", "")
+-                    .put("name", style.optString("content").lineSequence().firstOrNull().orEmpty())
+-                    .put("kind", "text").put("start", start).put("duration", length).put("sourceStart", 0.0)
+-                    .put("volume", 1.0).put("speed", 1.0).put("text", style))
+-                id
+-            }
+-            "addShapeClip" -> {
+-                val start = max(0.0, command.getDouble("start"))
+-                val length = command.optDouble("duration", 3.0).takeIf { !it.isNaN() } ?: 3.0
+-                val style = command.optJSONObject("style") ?: JSONObject().put("kind", "square")
+-                val track = command.optString("trackId").takeIf { !command.isNull("trackId") && it.isNotEmpty() }
+-                    ?: firstFreeAbove(start, start + length)
+-                val id = mint("c")
+-                clips.put(JSONObject().put("id", id).put("trackId", track).put("mediaId", "")
+-                    .put("name", command.optString("name").ifBlank { style.optString("kind") })
+-                    .put("kind", "shape").put("start", start).put("duration", length).put("sourceStart", 0.0)
+-                    .put("volume", 1.0).put("speed", 1.0).put("shape", style))
+-                id
+-            }
+-            "splitClips" -> {
+-                val time = command.getDouble("time")
+-                val ids = command.getJSONArray("clipIds").let { a -> (0 until a.length()).map { a.getString(it) } }
+-                var last: String? = null
+-                for (id in ids) {
+-                    val clip = clip(id) ?: continue
+-                    val start = clip.getDouble("start")
+-                    if (time <= start + MIN || time >= clip.end() - MIN) continue
+-                    val tail = JSONObject(clip.toString()).put("id", mint("c")).put("start", time)
+-                        .put("duration", clip.end() - time)
+-                        .put("sourceStart", clip.getDouble("sourceStart") + (time - start) * clip.getDouble("speed"))
+-                    clip.put("duration", time - start)
+-                    clips.put(tail)
+-                    last = tail.getString("id")
+-                }
+-                last
+-            }
+-            "duplicateClips" -> {
+-                val ids = command.getJSONArray("clipIds").let { a -> (0 until a.length()).map { a.getString(it) } }
+-                var first: String? = null
+-                for (id in ids.mapNotNull { clip(it) }.sortedByDescending { it.getDouble("start") }) {
+-                    val copy = JSONObject(id.toString()).put("id", mint("c")).put("start", id.end())
+-                    clips.put(copy)
+-                    first = copy.getString("id")
+-                }
+-                first
+-            }
+-            "moveClips" -> {
+-                val known = tracks.objectsList().map { it.getString("id") }.toSet()
+-                val moves = command.getJSONArray("moves").objectsList()
+-                val moving = moves.map { it.getString("clipId") }.toSet()
+-                for (move in moves) {
+-                    val clip = clip(move.getString("clipId")) ?: continue
+-                    val track = move.optString("trackId").takeIf { it in known } ?: clip.getString("trackId")
+-                    var start = max(0.0, move.getDouble("start"))
+-                    val length = clip.getDouble("duration")
+-                    // Onto another clip is never where a move lands: the nearest gap that holds it.
+-                    val others = clipList().filter { it.getString("trackId") == track && it.getString("id") !in moving }
+-                        .map { it.getDouble("start") to it.end() }.sortedBy { it.first }
+-                    fun fits(at: Double) = others.none { (s, e) -> s < at + length - 1e-6 && e > at + 1e-6 }
+-                    if (!fits(start)) {
+-                        val candidates = listOf(0.0) + others.map { it.second } + others.map { it.first - length }
+-                        start = candidates.filter { it >= 0 && fits(it) }.minByOrNull { kotlin.math.abs(it - start) } ?: clip.getDouble("start")
+-                    }
+-                    clip.put("start", start).put("trackId", track)
+-                }
+-                null
+-            }
+-            "moveClipsToNewTrack" -> {
+-                // The lane and the move as one step; a move that lands no clip makes no lane.
+-                val moves = command.getJSONArray("moves").objectsList().filter { clip(it.getString("clipId")) != null }
+-                if (moves.isEmpty()) null
+-                else {
+-                    val lane = addTrack(session, top = !command.optBoolean("bottom"))
+-                    for (move in moves) clip(move.getString("clipId"))?.put("start", max(0.0, move.getDouble("start")))?.put("trackId", lane)
+-                    lane
+-                }
+-            }
+-            "addTrack" -> addTrack(session, top = !command.optBoolean("bottom"))
+-            "addTransitionClip" -> {
+-                val start = max(0.0, command.getDouble("start"))
+-                val length = command.optDouble("duration", 1.0).takeIf { !it.isNaN() } ?: 1.0
+-                val track = command.optString("trackId").takeIf { !command.isNull("trackId") && it.isNotEmpty() }
+-                    ?: firstFreeAbove(start, start + length)
+-                val id = mint("c")
+-                val pkg = command.getString("transitionId")
+-                clips.put(JSONObject().put("id", id).put("trackId", track).put("mediaId", "")
+-                    .put("name", command.optString("name").ifBlank { pkg }).put("kind", "transition")
+-                    .put("start", start).put("duration", length).put("sourceStart", 0.0).put("volume", 1.0).put("speed", 1.0)
+-                    .put("videoEffects", JSONArray().put(JSONObject().put("id", pkg).put("params", JSONObject()).put("enabled", true))))
+-                id
+-            }
+-            "removeClips" -> {
+-                val ids = command.getJSONArray("clipIds").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+-                val removed = clipList().filter { it.getString("id") in ids }
+-                var kept = clipList().filter { it.getString("id") !in ids }
+-                if (command.optBoolean("ripple")) {
+-                    kept = kept.onEach { clip ->
+-                        val gone = removed.filter { it.getString("trackId") == clip.getString("trackId") && it.end() <= clip.getDouble("start") + 1e-6 }
+-                        clip.put("start", clip.getDouble("start") - gone.sumOf { it.getDouble("duration") })
+-                    }
+-                }
+-                setClips(kept)
+-                null
+-            }
+-            "setClipSpeed" -> {
+-                val clip = clip(command.getString("clipId")) ?: return null
+-                val speed = command.getDouble("speed").coerceIn(0.0625, 16.0)
+-                val old = clip.getDouble("speed")
+-                val end = clip.end()
+-                val length = max(MIN, clip.getDouble("duration") * old / speed)
+-                clip.put("speed", speed).put("duration", length)
+-                if (command.optBoolean("ripple")) shift(clip.getString("trackId"), end, clip.end() - end, except = clip.getString("id"))
+-                null
+-            }
+-            "trimClip" -> {
+-                val clip = clip(command.getString("clipId")) ?: return null
+-                val ripple = command.optBoolean("ripple")
+-                val end = clip.end()
+-                val delta = command.getDouble("delta")
+-                if (command.getString("edge") == "start") {
+-                    val cut = delta.coerceIn(-clip.getDouble("sourceStart") / clip.getDouble("speed"), clip.getDouble("duration") - MIN)
+-                    clip.put("sourceStart", clip.getDouble("sourceStart") + cut * clip.getDouble("speed"))
+-                        .put("duration", clip.getDouble("duration") - cut)
+-                    if (ripple) shift(clip.getString("trackId"), end, -cut, except = clip.getString("id"))
+-                    else clip.put("start", clip.getDouble("start") + cut)
+-                } else {
+-                    clip.put("duration", max(MIN, clip.getDouble("duration") + delta))
+-                    if (ripple) shift(clip.getString("trackId"), end, clip.end() - end, except = clip.getString("id"))
+-                }
+-                null
+-            }
+-            "updateClip" -> {
+-                val clip = clip(command.getString("clipId")) ?: return null
+-                val patch = command.getJSONObject("patch")
+-                if (patch.has("volume")) clip.put("volume", max(0.0, patch.getDouble("volume")))
+-                if (patch.has("name")) clip.put("name", patch.getString("name"))
+-                if (patch.has("opacity")) clip.put("opacity", patch.getDouble("opacity").coerceIn(0.0, 1.0))
+-                for (flag in listOf("muted", "flipH", "flipV")) if (patch.has(flag)) clip.put(flag, patch.getBoolean(flag))
+-                for (fade in listOf("fadeIn", "fadeOut")) if (patch.has(fade)) clip.put(fade, max(0.0, patch.getDouble(fade)))
+-                for (chain in listOf("videoEffects", "filters")) {
+-                    if (patch.has(chain)) clip.put(chain, patch.optJSONArray(chain) ?: JSONArray())
+-                }
+-                // Absent leaves it alone, null takes it off, a value replaces it.
+-                for (field in listOf("transitionIn", "crop", "motion")) {
+-                    if (patch.has(field)) {
+-                        val value = patch.optJSONObject(field)
+-                        if (value == null) clip.remove(field) else clip.put(field, value)
+-                    }
+-                }
+-                if (patch.has("masks")) {
+-                    val masks = patch.optJSONArray("masks") ?: JSONArray()
+-                    // The engine mints an id for a mask that has none.
+-                    for (i in 0 until masks.length()) {
+-                        val mask = masks.getJSONObject(i)
+-                        if (mask.optString("id").isEmpty()) mask.put("id", mint("mask-"))
+-                    }
+-                    clip.put("masks", masks)
+-                }
+-                if (patch.has("text")) {
+-                    val text = patch.optJSONObject("text")
+-                    if (text == null) clip.remove("text") else {
+-                        clip.put("text", text).put("name", text.optString("content").lineSequence().firstOrNull().orEmpty())
+-                    }
+-                }
+-                null
+-            }
+-            "setClipTransform" -> {
+-                val clip = clip(command.getString("clipId")) ?: return null
+-                fun take(key: String) = command.optDouble(key).takeIf { command.has(key) && !command.isNull(key) && !it.isNaN() }
+-                take("scale")?.let { clip.put("scale", it.coerceIn(0.05, 8.0)) }
+-                take("offsetX")?.let { clip.put("offsetX", it.coerceIn(-3.0, 3.0)) }
+-                take("offsetY")?.let { clip.put("offsetY", it.coerceIn(-3.0, 3.0)) }
+-                take("rotation")?.let {
+-                    var r = it % 360.0
+-                    if (r > 180) r -= 360
+-                    if (r <= -180) r += 360
+-                    clip.put("rotation", r)
+-                }
+-                null
+-            }
+-            "setClipKey" -> {
+-                val clip = clip(command.getString("clipId")) ?: return null
+-                val property = command.getString("property")
+-                val at = command.getDouble("at").coerceIn(0.0, 1.0)
+-                val keys = (clip.optJSONArray("keys") ?: JSONArray()).objectsList()
+-                    .filterNot { it.optString("property") == property && kotlin.math.abs(it.optDouble("at") - at) < 0.002 }
+-                val added = keys + JSONObject().put("property", property).put("at", at).put("value", command.getDouble("value")).put("ease", "linear")
+-                clip.put("keys", JSONArray().apply { added.sortedWith(compareBy({ it.optString("property") }, { it.optDouble("at") })).forEach { put(it) } })
+-                null
+-            }
+-            "clearClipKey" -> {
+-                val clip = clip(command.getString("clipId")) ?: return null
+-                val property = command.getString("property")
+-                val at = command.getDouble("at")
+-                val kept = (clip.optJSONArray("keys") ?: JSONArray()).objectsList()
+-                    .filterNot { it.optString("property") == property && kotlin.math.abs(it.optDouble("at") - at) < 0.002 }
+-                clip.put("keys", JSONArray().apply { kept.forEach { put(it) } })
+-                null
+-            }
+-            "setCaptionLook" -> {
+-                val trackId = command.getString("trackId")
+-                val look = command.optJSONObject("look")
+-                val lane = tracks.objectsList().firstOrNull { it.optString("id") == trackId }
+-                if (lane != null) {
+-                    if (look == null) lane.remove("captions") else lane.put("captions", JSONObject(look.toString()))
+-                    if (look != null) {
+-                        for (clip in clipList().filter { it.optString("trackId") == trackId && it.optString("kind") == "text" }) {
+-                            val old = clip.optJSONObject("text") ?: JSONObject()
+-                            val style = JSONObject(look.optJSONObject("style")?.toString() ?: "{}")
+-                                .put("content", old.optString("content")).apply { old.optJSONArray("runs")?.let { put("runs", it) } }
+-                            clip.put("text", style).put("offsetY", look.optDouble("offsetY", 0.0))
+-                        }
+-                    }
+-                }
+-                null
+-            }
+-            "setCover" -> {
+-                val cover = command.optJSONObject("cover")
+-                if (cover == null) session.project.remove("cover")
+-                else session.project.put("cover", JSONObject(cover.toString()).apply { if (has("time")) put("time", max(0.0, getDouble("time"))) })
+-                null
+-            }
+-            "setTimelineBackground" -> {
+-                timeline.put("background", command.getJSONObject("background"))
+-                null
+-            }
+-            else -> throw Refusal("invalid", "the in-memory engine does not apply $op")
+-        }
+-    }
+-
+-    private fun Session.media(id: String): JSONObject =
+-        media.objectsList().firstOrNull { it.getString("id") == id } ?: throw Refusal("refused", "that media is gone")
+-
+-    private fun Session.place(media: JSONObject, track: String, start: Double, length: Double): String {
+-        val id = mint("c")
+-        clips.put(JSONObject().put("id", id).put("trackId", track).put("mediaId", media.getString("id"))
+-            .put("name", media.getString("name")).put("kind", media.getString("kind")).put("start", start)
+-            .put("duration", length).put("sourceStart", 0.0).put("volume", 1.0).put("speed", 1.0))
+-        return id
+-    }
+-
+-    private fun addTrack(session: Session, top: Boolean): String {
+-        val id = mint("t")
+-        val track = JSONObject().put("id", id).put("visible", true).put("muted", false)
+-        val list = session.tracks.objectsList().toMutableList()
+-        // Stored bottom first, as the engine does: the last lane is drawn on top.
+-        if (top) list.add(track) else list.add(0, track)
+-        session.timeline.put("tracks", JSONArray().apply { list.forEach { put(it) } })
+-        return id
+-    }
+-
+-    /** The first lane free over the span above the highest one taken there, or a new one on top: where a title goes. */
+-    private fun Session.firstFreeAbove(start: Double, end: Double): String {
+-        val ids = tracks.objectsList().map { it.getString("id") }
+-        val floor = ids.indices.filter { !free(ids[it], start, end) }.maxOfOrNull { it + 1 } ?: 0
+-        return ids.drop(floor).firstOrNull { free(it, start, end) } ?: addTrack(this, top = true)
+-    }
+-
+-    private fun import(session: Session, file: String): String? {
+-        if (session.media.objectsList().any { it.getString("path") == file }) return null
+-        val source = File(file)
+-        if (!source.exists()) throw Refusal("failed", "$file does not exist")
+-        val name = source.name
+-        val lower = name.lowercase()
+-        var kind = when {
+-            lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".heic") -> "image"
+-            lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".wav") || lower.endsWith(".ogg") || lower.endsWith(".aac") || lower.endsWith(".flac") -> "audio"
+-            else -> "video"
+-        }
+-        var duration: Double? = null
+-        if (kind != "image") {
+-            try {
+-                MediaMetadataRetriever().apply {
+-                    setDataSource(file)
+-                    duration = extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.div(1000.0)
+-                    if (extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == null &&
+-                        extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
+-                    ) kind = "audio"
+-                    release()
+-                }
+-            } catch (failure: Exception) {
+-                Log.w(TAG, "could not probe $file", failure)
+-            }
+-        }
+-        val id = mint("m")
+-        session.media.put(JSONObject().put("id", id).put("path", file).put("name", name).put("kind", kind)
+-            .put("duration", duration ?: JSONObject.NULL).put("hasAudio", kind != "image"))
+-        return id
+-    }
+-
+-    // -- export -------------------------------------------------------------
+-
+-    private fun export(request: JSONObject): JSONObject {
+-        val session = session(request)
+-        val output = request.getString("output")
+-        val job = "j${nextJob++}"
+-        val source = session.media.objectsList().firstOrNull { it.getString("kind") == "video" }?.getString("path")
+-        val settings = session.view.getJSONObject("settings")
+-        val width = request.optInt("width", settings.getInt("width"))
+-        val height = request.optInt("height", settings.getInt("height"))
+-        val total = max(1, (session.clipList().maxOfOrNull { it.end() } ?: 1.0).times(30).toInt())
+-        val path = session.path
+-        thread(name = "fake-export-$job") {
+-            fun send(event: JSONObject) = _events.tryEmit(event.put("job", job).put("path", path).toString())
+-            var frame = 0
+-            while (frame < total) {
+-                if (synchronized(this) { cancelled.remove(job) }) {
+-                    send(JSONObject().put("event", "export.failed").put("error", JSONObject().put("code", "cancelled").put("message", "The export was cancelled.")))
+-                    return@thread
+-                }
+-                frame = min(total, frame + max(1, total / 60))
+-                send(JSONObject().put("event", "export.progress").put("frame", frame).put("total", total).put("stage", "video"))
+-                Thread.sleep(50)
+-            }
+-            if (source == null) {
+-                send(JSONObject().put("event", "export.failed").put("error", JSONObject().put("code", "failed")
+-                    .put("message", "The in-memory engine renders nothing; it copies the first video, and there is none.")))
+-                return@thread
+-            }
+-            try {
+-                File(output).parentFile?.mkdirs()
+-                File(source).copyTo(File(output), overwrite = true)
+-                send(JSONObject().put("event", "export.done").put("output", output).put("width", width).put("height", height))
+-            } catch (failure: Exception) {
+-                send(JSONObject().put("event", "export.failed").put("error", JSONObject().put("code", "failed").put("message", failure.message ?: "copy failed")))
+-            }
+-        }
+-        return JSONObject().put("job", job).put("path", path).put("output", output)
+-    }
+-
+-    /** A snapshot of what the preview draws: the open project's view. */
+-    @Synchronized
+-    internal fun snapshot(path: String): JSONObject? = sessions[path]?.view?.let { JSONObject(it.toString()) }
+-
+-    companion object {
+-        private const val TAG = "concat-fake"
+-        private const val DOCUMENT = "fake-project.json"
+-        private const val MIN = 1.0 / 60
+-        private val FAKE_WORDS = listOf(
+-            "This is what the in-memory engine heard.",
+-            "Every line can be corrected before it is placed.",
+-            "The real engine hears the clip's own sound.",
+-            "Captions land over the clip as titles.",
+-        )
+-    }
+-}
+-
+-/** A handful of packages shaped as `catalogue.list` gives them, for the sheets to show without the engine. */
+-private object FakeCatalogue {
+-    private fun param(key: String, label: String, min: Double, max: Double, default: Double, step: Double = 0.0, unit: String = "", type: String = "float") =
+-        JSONObject().put("key", key).put("label", label).put("type", type).put("min", min).put("max", max).put("default", default)
+-            .put("step", step).put("unit", unit).put("animate", true).put("values", JSONArray()).put("labels", JSONArray())
+-
+-    private fun pkg(id: String, name: String, kind: String, category: String, description: String, vararg params: JSONObject) =
+-        JSONObject().put("id", id).put("name", name).put("kind", kind).put("category", category).put("description", description)
+-            .put("intensity", if (params.isNotEmpty()) params[0].getString("key") else JSONObject.NULL)
+-            .put("params", JSONArray().apply { params.forEach { put(it) } })
+-
+-    private val all: List<JSONObject> by lazy {
+-        listOf(
+-            pkg("concat.blur", "Blur", "effect", "Blur", "Softens the picture.", param("radius", "Radius", 0.0, 50.0, 8.0, 1.0, "px")),
+-            pkg("concat.zoom-blur", "Zoom blur", "effect", "Blur", "Streaks out from the centre.", param("amount", "Amount", 0.0, 1.0, 0.4)),
+-            pkg("concat.glow", "Glow", "effect", "Light", "A bloom around bright parts.", param("strength", "Strength", 0.0, 2.0, 0.8), param("threshold", "Threshold", 0.0, 1.0, 0.6)),
+-            pkg("concat.vignette", "Vignette", "effect", "Light", "Darkens the corners.", param("amount", "Amount", 0.0, 1.0, 0.5), param("softness", "Softness", 0.0, 1.0, 0.5)),
+-            pkg("concat.shake", "Shake", "effect", "Motion", "A hand-held wobble.", param("strength", "Strength", 0.0, 1.0, 0.3), param("speed", "Speed", 0.1, 10.0, 2.0, 0.1, "Hz")),
+-            pkg("concat.pixelate", "Pixelate", "effect", "Stylize", "Big square pixels.", param("size", "Size", 1.0, 100.0, 12.0, 1.0, "px", "int")),
+-            pkg("concat.warm", "Warm", "filter", "Colour", "A golden cast.", param("intensity", "Intensity", 0.0, 1.0, 0.7)),
+-            pkg("concat.cool", "Cool", "filter", "Colour", "A blue cast.", param("intensity", "Intensity", 0.0, 1.0, 0.7)),
+-            pkg("concat.mono", "Mono", "filter", "Black and white", "No colour.", param("intensity", "Intensity", 0.0, 1.0, 1.0)),
+-            pkg("concat.noir", "Noir", "filter", "Black and white", "Hard contrast, no colour.", param("intensity", "Intensity", 0.0, 1.0, 1.0)),
+-            pkg("concat.vintage", "Vintage", "filter", "Film", "Faded, warm film.", param("intensity", "Intensity", 0.0, 1.0, 0.8)),
+-            pkg("concat.echo", "Echo", "audio", "Space", "Repeats the sound.", param("delay", "Delay", 0.05, 1.0, 0.3, 0.01, "s"), param("feedback", "Feedback", 0.0, 0.9, 0.4)),
+-            pkg("concat.reverb", "Reverb", "audio", "Space", "A room around the sound.", param("mix", "Mix", 0.0, 1.0, 0.3)),
+-            pkg("concat.cross-fade", "Cross fade", "transition", "Basic", "One picture dissolves into the next."),
+-            pkg("concat.dip-black", "Dip to black", "transition", "Basic", "Down to black and back up."),
+-            pkg("concat.push", "Push", "transition", "Slide", "The next shot pushes this one out.", param("angle", "Direction", 0.0, 360.0, 0.0, 90.0, "°")),
+-            pkg("concat.wipe", "Wipe", "transition", "Slide", "A line sweeps across.", param("softness", "Softness", 0.0, 1.0, 0.1)),
+-            pkg("concat.zoom", "Zoom", "transition", "Zoom", "Punches into the next shot.", param("amount", "Amount", 0.0, 1.0, 0.5)),
+-        )
+-    }
+-
+-    fun list(kind: String?): JSONArray = JSONArray().apply {
+-        all.filter { kind == null || it.getString("kind") == kind }.sortedBy { it.getString("id") }.forEach { put(JSONObject(it.toString())) }
+-    }
+-}
+-
+-private fun JSONArray.objectsList(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+-
+-/** A clock and a placeholder picture: the clip under the playhead, named, on its colour. */
+-private class FakePreview(private val bridge: FakeEngineBridge, private val path: String) : PreviewBridge {
+-    @Volatile private var view: JSONObject? = bridge.snapshot(path)
+-    @Volatile private var surface: Surface? = null
+-    @Volatile private var playing = false
+-    @Volatile private var anchor = 0.0
+-    @Volatile private var anchorAt = 0L
+-    private var painter: Thread? = null
+-
+-    override fun attachSurface(surface: Surface, width: Int, height: Int, mode: String) {
+-        detachSurface()
+-        this.surface = surface
+-        painter = thread(name = "fake-preview") {
+-            while (this.surface === surface) {
+-                paint(surface)
+-                Thread.sleep(33)
+-            }
+-        }
+-    }
+-
+-    override fun detachSurface() {
+-        surface = null
+-        painter?.join(500)
+-        painter = null
+-    }
+-
+-    override fun refresh() {
+-        view = bridge.snapshot(path)
+-        if (position() > duration()) seek(duration())
+-    }
+-
+-    override fun play() {
+-        if (position() >= duration() - 0.01) anchor = 0.0 else anchor = position()
+-        anchorAt = SystemClock.elapsedRealtimeNanos()
+-        playing = duration() > 0
+-    }
+-
+-    override fun pause() {
+-        anchor = position()
+-        playing = false
+-    }
+-
+-    override fun seek(seconds: Double) {
+-        anchor = seconds.coerceIn(0.0, max(0.0, duration()))
+-        anchorAt = SystemClock.elapsedRealtimeNanos()
+-    }
+-
+-    override fun position(): Double {
+-        if (!playing) return anchor
+-        val at = anchor + (SystemClock.elapsedRealtimeNanos() - anchorAt) / 1e9
+-        if (at >= duration()) {
+-            playing = false
+-            anchor = duration()
+-        }
+-        return min(at, duration())
+-    }
+-
+-    override fun duration(): Double {
+-        val clips = view?.optJSONObject("project")?.optJSONArray("timelines")?.optJSONObject(0)?.optJSONArray("clips") ?: return 0.0
+-        return clips.objectsList().maxOfOrNull { it.optDouble("start") + it.optDouble("duration") } ?: 0.0
+-    }
+-
+-    override fun isPlaying() = playing && position() < duration()
+-
+-    override fun release() = detachSurface()
+-
+-    private fun paint(surface: Surface) {
+-        val canvas: Canvas = try {
+-            surface.lockCanvas(null)
+-        } catch (_: Exception) {
+-            return
+-        }
+-        try {
+-            FakeFrame.paint(canvas, view, position(), showClock = true)
+-        } finally {
+-            try {
+-                surface.unlockCanvasAndPost(canvas)
+-            } catch (_: Exception) {
+-            }
+-        }
+-    }
+-}
+-
+-/**
+- * The in-memory engine's picture at an instant, on any canvas: the
+- * preview's Surface and `preview.frame`'s PNG. Pictures are gradients with
+- * their names; titles are drawn where their transform puts them.
+- */
+-internal object FakeFrame {
+-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+-
+-    @Synchronized
+-    fun paint(canvas: Canvas, view: JSONObject?, at: Double, showClock: Boolean) {
+-        canvas.drawColor(Color.rgb(14, 14, 16))
+-        val timeline = view?.optJSONObject("project")?.optJSONArray("timelines")?.optJSONObject(0)
+-        val video = timeline?.optJSONObject("video")
+-        val aspect = (video?.optDouble("width", 1080.0) ?: 1080.0) / (video?.optDouble("height", 1920.0) ?: 1920.0)
+-        val w = canvas.width.toFloat()
+-        val h = canvas.height.toFloat()
+-        val frame = if (w / h > aspect) {
+-            val fw = (h * aspect).toFloat(); RectF((w - fw) / 2, 0f, (w + fw) / 2, h)
+-        } else {
+-            val fh = (w / aspect).toFloat(); RectF(0f, (h - fh) / 2, w, (h + fh) / 2)
+-        }
+-        val background = timeline?.optJSONObject("background")
+-        fill.shader = null
+-        fill.color = when (background?.optString("kind")) {
+-            "color" -> try {
+-                Color.parseColor(background.optString("color"))
+-            } catch (_: Exception) {
+-                Color.BLACK
+-            }
+-            "blur" -> Color.rgb(40, 44, 52)
+-            else -> Color.BLACK
+-        }
+-        canvas.drawRect(frame, fill)
+-        val clips = timeline?.optJSONArray("clips")?.objectsList().orEmpty()
+-            .filter { at >= it.optDouble("start") && at < it.optDouble("start") + it.optDouble("duration") }
+-        val tracks = timeline?.optJSONArray("tracks")?.objectsList().orEmpty().map { it.optString("id") }
+-        canvas.save()
+-        canvas.clipRect(frame)
+-        // Lanes are stored bottom first: lower lanes are drawn first, under the rest.
+-        for (clip in clips.sortedBy { tracks.indexOf(it.optString("trackId")) }) {
+-            val kind = clip.optString("kind")
+-            if (kind != "video" && kind != "image" && kind != "text") continue
+-            val scale = clip.optDouble("scale", 1.0).toFloat()
+-            val cx = frame.centerX() + clip.optDouble("offsetX", 0.0).toFloat() * frame.width()
+-            val cy = frame.centerY() + clip.optDouble("offsetY", 0.0).toFloat() * frame.height()
+-            val opacity = (clip.optDouble("opacity", 1.0) * 255).toInt().coerceIn(0, 255)
+-            canvas.save()
+-            canvas.rotate(clip.optDouble("rotation", 0.0).toFloat(), cx, cy)
+-            if (kind == "text") {
+-                val style = clip.optJSONObject("text") ?: JSONObject()
+-                text.textSize = (style.optDouble("fontSize", 0.09) * frame.height() * scale).toFloat().coerceAtLeast(4f)
+-                text.typeface = if (style.optDouble("fontWeight", 700.0) >= 600) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+-                text.color = try {
+-                    Color.parseColor(style.optString("color", "#ffffff"))
+-                } catch (_: Exception) {
+-                    Color.WHITE
+-                }
+-                text.alpha = opacity
+-                text.setShadowLayer(text.textSize * 0.08f, 0f, text.textSize * 0.04f, Color.argb(160, 0, 0, 0))
+-                val lines = style.optString("content").lines()
+-                val lineHeight = text.textSize * 1.2f
+-                var y = cy - lineHeight * (lines.size - 1) / 2f + text.textSize * 0.35f
+-                for (line in lines) {
+-                    canvas.drawText(line, cx, y, text)
+-                    y += lineHeight
+-                }
+-                text.clearShadowLayer()
+-            } else {
+-                val hue = (clip.optString("mediaId").hashCode() and 0xff) * 360f / 256f
+-                val bw = frame.width() * scale
+-                val bh = frame.height() * scale
+-                val box = RectF(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2)
+-                fill.shader = android.graphics.LinearGradient(
+-                    box.left, box.top, box.right, box.bottom,
+-                    Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.6f)),
+-                    Color.HSVToColor(floatArrayOf((hue + 50f) % 360f, 0.6f, 0.28f)),
+-                    android.graphics.Shader.TileMode.CLAMP,
+-                )
+-                fill.alpha = opacity
+-                canvas.drawRect(box, fill)
+-                fill.shader = null
+-                fill.alpha = 255
+-                text.textSize = frame.height() * 0.028f
+-                text.color = Color.argb(150, 255, 255, 255)
+-                text.typeface = android.graphics.Typeface.DEFAULT
+-                canvas.drawText(clip.optString("name"), cx, box.bottom - text.textSize * 2, text)
+-            }
+-            canvas.restore()
+-        }
+-        canvas.restore()
+-        if (showClock) {
+-            text.textSize = frame.height() * 0.022f
+-            text.color = Color.argb(120, 255, 255, 255)
+-            text.typeface = android.graphics.Typeface.DEFAULT
+-            canvas.drawText("in-memory engine  %.2f s".format(at), frame.centerX(), frame.top + text.textSize * 2, text)
+-        }
+-    }
+-}
+-
+-/** Stand-ins for the engine's filmstrips and sound outlines: gradient tiles with their frame number, and a made-up wave. */
+-internal object FakePictures {
+-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+-        color = Color.argb(210, 255, 255, 255)
+-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+-    }
+-
+-    @Synchronized
+-    fun filmstrip(request: JSONObject): JSONObject {
+-        val file = request.getString("file")
+-        val count = request.optInt("count", 8).coerceIn(1, 60)
+-        val height = request.optInt("height", 96).coerceIn(16, 240)
+-        val from = request.optDouble("from", 0.0).takeIf { !it.isNaN() } ?: 0.0
+-        val to = request.optDouble("to", from + 5.0).takeIf { !it.isNaN() } ?: (from + 5.0)
+-        val tile = height
+-        val bitmap = android.graphics.Bitmap.createBitmap(tile * count, height, android.graphics.Bitmap.Config.ARGB_8888)
+-        val canvas = Canvas(bitmap)
+-        val base = (File(file).name.hashCode() and 0xff) * 360f / 256f
+-        for (i in 0 until count) {
+-            val t = from + (i + 0.5) * (to - from) / count
+-            val hue = (base + t.toFloat() * 9f) % 360f
+-            val left = (i * tile).toFloat()
+-            paint.shader = android.graphics.LinearGradient(
+-                left, 0f, left + tile, height.toFloat(),
+-                Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.75f)),
+-                Color.HSVToColor(floatArrayOf((hue + 40f) % 360f, 0.7f, 0.32f)),
+-                android.graphics.Shader.TileMode.CLAMP,
+-            )
+-            canvas.drawRect(left, 0f, left + tile, height.toFloat(), paint)
+-            paint.shader = null
+-            // A horizon and a sun, so the tiles read as pictures of something.
+-            paint.color = Color.argb(60, 0, 0, 0)
+-            canvas.drawRect(left, height * 0.68f, left + tile, height.toFloat(), paint)
+-            paint.color = Color.argb(110, 255, 255, 255)
+-            canvas.drawCircle(left + tile * (0.3f + 0.4f * ((t.toFloat() * 0.13f) % 1f)), height * 0.36f, tile * 0.1f, paint)
+-            paint.color = Color.argb(80, 0, 0, 0)
+-            canvas.drawRect(left + tile - 1f, 0f, left + tile.toFloat(), height.toFloat(), paint)
+-            label.textSize = height * 0.16f
+-            canvas.drawText("${(t * 30).toInt()}", left + height * 0.08f, height * 0.92f, label)
+-        }
+-        val bytes = java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+-        return JSONObject().put("width", bitmap.width).put("height", bitmap.height)
+-            .put("png", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+-    }
+-
+-    fun peaks(request: JSONObject, duration: Double): JSONObject {
+-        val perSecond = request.optDouble("perSecond", 20.0).takeIf { !it.isNaN() && it > 0 } ?: 20.0
+-        val n = max(1, (duration * perSecond).toInt())
+-        val seed = request.getString("file").hashCode()
+-        val random = java.util.Random(seed.toLong())
+-        val low = JSONArray()
+-        val high = JSONArray()
+-        for (i in 0 until n) {
+-            val t = i / perSecond
+-            val phrase = 0.5 + 0.5 * kotlin.math.sin(t * 1.7 + seed % 7)
+-            val beat = 0.6 + 0.4 * kotlin.math.abs(kotlin.math.sin(t * Math.PI * 2))
+-            val level = (0.12 + 0.75 * phrase * beat * (0.7 + 0.3 * random.nextDouble())).coerceIn(0.0, 1.0)
+-            high.put(level)
+-            low.put(-level * (0.85 + 0.1 * random.nextDouble()))
+-        }
+-        return JSONObject().put("min", low).put("max", high).put("perSecond", perSecond)
+-    }
+-}
+diff --git a/android-native/app/src/main/java/app/concat/editor/export/ExportManager.kt b/android-native/app/src/main/java/app/concat/editor/export/ExportManager.kt
+index 15223da..63cb991 100644
+--- a/android-native/app/src/main/java/app/concat/editor/export/ExportManager.kt
++++ b/android-native/app/src/main/java/app/concat/editor/export/ExportManager.kt
+@@ -5,6 +5,7 @@ package app.concat.editor.export
+ 
+ import kotlin.math.pow
+ import android.content.ContentValues
++import app.concat.editor.PRODUCT_NAME
+ import app.concat.editor.R
+ import android.content.Context
+ import androidx.annotation.StringRes
+@@ -126,7 +127,7 @@ class ExportManager(private val context: Context, private val api: ConcatApi, pr
+         val (w, h) = sized(width, height, choice.shortSide)
+         lastChoice = choice
+         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+-        val safe = title.replace(Regex("[^A-Za-z0-9 _-]"), "_").ifBlank { "Concat" }
++        val safe = title.replace(Regex("[^A-Za-z0-9 _-]"), "_").ifBlank { PRODUCT_NAME }
+         val output = File(dir, "$safe-${System.currentTimeMillis()}.mp4")
+         return try {
+             val job = api.exportRun(path, output.absolutePath, w, h, choice.quality.crf, choice.quality.preset, choice.fps)
+@@ -172,7 +173,7 @@ class ExportManager(private val context: Context, private val api: ConcatApi, pr
+         }
+     }
+ 
+-    /** Copies the file into Movies/Concat, where the gallery finds it. */
++    /** Copies the file into Movies, where the gallery finds it. */
+     private fun publish(file: File, title: String): Uri {
+         val resolver = context.contentResolver
+         val values = ContentValues().apply {
+@@ -180,13 +181,13 @@ class ExportManager(private val context: Context, private val api: ConcatApi, pr
+             put(MediaStore.Video.Media.TITLE, title)
+             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+-                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Concat")
++                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$PRODUCT_NAME")
+                 put(MediaStore.Video.Media.IS_PENDING, 1)
+             } else {
+                 // Before scoped storage the row names its file, which needs
+                 // WRITE_EXTERNAL_STORAGE (declared up to API 28).
+                 @Suppress("DEPRECATION")
+-                val movies = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Concat").apply { mkdirs() }
++                val movies = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), PRODUCT_NAME).apply { mkdirs() }
+                 @Suppress("DEPRECATION")
+                 put(MediaStore.Video.Media.DATA, File(movies, file.name).absolutePath)
+             }
+@@ -213,7 +214,7 @@ class ExportManager(private val context: Context, private val api: ConcatApi, pr
+     /** The share sheet for a finished export: its gallery entry, or the app's own copy. */
+     fun shareIntent(done: ExportState.Done): Intent {
+         val uri = done.published
+-            ?: FileProvider.getUriForFile(context, "${context.packageName}.files", done.file)
++            ?: FileProvider.getUriForFile(context, "${context.packageName}.concat.files", done.file)
+         val send = Intent(Intent.ACTION_SEND).apply {
+             type = "video/mp4"
+             putExtra(Intent.EXTRA_STREAM, uri)
+@@ -235,3 +236,6 @@ class ExportManager(private val context: Context, private val api: ConcatApi, pr
+         }
+     }
+ }
++
++/** Its own subclass: one app can declare FileProvider only once. */
++class ExportFileProvider : FileProvider()
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
+index faefaa8..9c3000f 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
+@@ -51,6 +51,9 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.ui.unit.Constraints
++import androidx.compose.ui.layout.Layout
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+@@ -244,7 +247,10 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+     BoxWithConstraints(Modifier.fillMaxSize().background(ConcatColors.page).safeDrawingPadding()) {
+         val total = maxHeight
+         val imeVisible = WindowInsets.isImeVisible
+-        val previewHeight: Dp = if (fullscreen) total - Dimens.topBar - Dimens.transport else total * Dimens.PREVIEW_SHARE
++        // Wider than tall, the picture stands beside the timeline instead of above it.
++        val sideBySide = maxWidth > maxHeight && !fullscreen
++        val previewHeight: Dp =
++            if (fullscreen || sideBySide) total - Dimens.topBar - Dimens.transport else total * Dimens.PREVIEW_SHARE
+         Column(Modifier.fillMaxSize()) {
+             TopBar(
+                 name = view?.name ?: "",
+@@ -255,6 +261,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+                 onExport = { exporting = true },
+             )
+ 
++            EditorPanes(sideBySide, Modifier.fillMaxWidth().weight(1f), monitor = {
+             // The preview, letterboxed on the page.
+             BoxWithConstraints(
+                 Modifier.fillMaxWidth().height(previewHeight).padding(vertical = 6.dp),
+@@ -318,7 +325,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+                 onKeyframe = model::toggleKeyframe,
+                 onFullscreen = { fullscreen = !fullscreen },
+             )
+-
++            }, tools = {
+             if (!fullscreen) {
+                 // Clipped, so a panel sliding up never draws over the toolbar.
+                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+@@ -439,6 +446,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+                     Toolbar(tools, key = "${selected?.kind}-${selected != null}-$menu")
+                 }
+             }
++            })
+         }
+ 
+         // What the editor has to say, for a moment, over the bottom of the preview.
+@@ -467,6 +475,42 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+     }
+ }
+ 
++/**
++ * The picture with its transport, and the timeline with its tools: one above the other, or side by
++ * side. Both keep their place in the composition, so turning the phone loses no state.
++ */
++@Composable
++private fun EditorPanes(
++    sideBySide: Boolean,
++    modifier: Modifier,
++    monitor: @Composable ColumnScope.() -> Unit,
++    tools: @Composable ColumnScope.() -> Unit,
++) {
++    Layout(content = {
++        Column(content = monitor)
++        Column(content = tools)
++    }, modifier = modifier) { (first, second), constraints ->
++        val width = constraints.maxWidth
++        val height = constraints.maxHeight
++        if (sideBySide) {
++            val left = width * 45 / 100
++            val picture = first.measure(Constraints.fixed(left, height))
++            val editing = second.measure(Constraints.fixed(width - left, height))
++            layout(width, height) {
++                picture.place(0, 0)
++                editing.place(left, 0)
++            }
++        } else {
++            val picture = first.measure(Constraints(width, width, 0, height))
++            val editing = second.measure(Constraints.fixed(width, height - picture.height))
++            layout(width, height) {
++                picture.place(0, 0)
++                editing.place(0, picture.height)
++            }
++        }
++    }
++}
++
+ /** Where a tool's panel slides up from the toolbar, and back down. */
+ @Composable
+ private fun PanelSlot(visible: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorViewModel.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorViewModel.kt
+index 99bb9ac..45ad216 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorViewModel.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorViewModel.kt
+@@ -5,6 +5,7 @@ package app.concat.editor.ui.editor
+ 
+ import android.app.Application
+ import androidx.annotation.StringRes
++import app.concat.editor.PRODUCT_NAME
+ import app.concat.editor.R
+ import android.graphics.Bitmap
+ import android.graphics.BitmapFactory
+@@ -761,7 +762,7 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
+             } catch (error: Exception) {
+                 Log.w(TAG, "save before export failed", error)
+             }
+-            exports.start(path, view.name.ifBlank { "Concat" }, view.width, view.height, choice)
++            exports.start(path, view.name.ifBlank { PRODUCT_NAME }, view.width, view.height, choice)
+                 .onFailure { say(it.message ?: t(R.string.phoneEditor_exportNotStarted)) }
+         }
+     }
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
+index 481451a..bba971a 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
+@@ -98,7 +98,6 @@ data class ProjectsUi(
+     val projects: List<ProjectCard> = emptyList(),
+     val loading: Boolean = true,
+     val message: String? = null,
+-    val fake: Boolean = false,
+ )
+ 
+ /** The aspect choices for a new project, as frame sizes. */
+@@ -123,23 +122,17 @@ class ProjectsViewModel(application: Application) : AndroidViewModel(application
+                 val cards = withContext(Dispatchers.IO) {
+                     list.filter { File(it.path).isDirectory }.map { info -> card(info) }
+                 }
+-                _ui.update { it.copy(projects = cards, loading = false, fake = app.api.engine.isFake) }
++                _ui.update { it.copy(projects = cards, loading = false) }
+             } catch (error: Exception) {
+                 _ui.update { it.copy(loading = false, message = error.message) }
+             }
+         }
+     }
+ 
+-    /** The frame the editor left in the folder; the in-memory engine paints one on asking. */
+-    private suspend fun card(info: ProjectInfo): ProjectCard {
++    /** The frame the editor left in the folder. */
++    private fun card(info: ProjectInfo): ProjectCard {
+         val folder = File(info.path)
+         val thumb = File(folder, THUMBNAIL)
+-        if (!thumb.exists() && app.api.engine.isFake) {
+-            try {
+-                app.api.previewFrameTo(info.path, 0.5, thumb.absolutePath, 270, (270.0 * info.height / info.width.coerceAtLeast(1)).toInt())
+-            } catch (_: Exception) {
+-            }
+-        }
+         val image = if (thumb.exists()) {
+             try {
+                 BitmapFactory.decodeFile(thumb.absolutePath)?.asImageBitmap()
+@@ -272,7 +265,7 @@ fun ProjectsScreen(
+     val shown = ui.projects.filter { query.isBlank() || it.info.name.contains(query.trim(), ignoreCase = true) }
+ 
+     LazyVerticalGrid(
+-        columns = GridCells.Fixed(2),
++        columns = GridCells.Adaptive(150.dp),
+         modifier = Modifier.fillMaxSize().background(ConcatColors.page).safeDrawingPadding(),
+         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+@@ -281,12 +274,10 @@ fun ProjectsScreen(
+         item(span = { GridItemSpan(maxLineSpan) }) {
+             Column {
+                 Row(verticalAlignment = Alignment.CenterVertically) {
+-                    Text("Concat", style = ConcatType.display, color = ConcatColors.fg, modifier = Modifier.weight(1f))
++                    Text(app.concat.editor.PRODUCT_NAME, style = ConcatType.display, color = ConcatColors.fg, modifier = Modifier.weight(1f))
+                     IconAction(ConcatIcons.Settings, stringResource(R.string.common_settings), onSettings)
+                 }
+-                if (ui.fake) {
+-                    Text(stringResource(R.string.phoneProjects_inMemory), style = ConcatType.caption, color = ConcatColors.fgDim)
+-                }
++                Text("Powered By Concat", style = ConcatType.caption, color = ConcatColors.fgDim)
+             }
+         }
+         item(span = { GridItemSpan(maxLineSpan) }) { NewProjectCard { creating = "" } }
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/settings/AppLanguage.kt b/android-native/app/src/main/java/app/concat/editor/ui/settings/AppLanguage.kt
+index 7623cae..d3fb849 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/settings/AppLanguage.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/settings/AppLanguage.kt
+@@ -4,20 +4,16 @@
+ package app.concat.editor.ui.settings
+ 
+ import android.app.Activity
+-import android.app.LocaleManager
+ import android.content.Context
+ import android.content.res.Configuration
+-import android.os.Build
+ import android.os.LocaleList
+ import java.util.Locale
+ 
+ /**
+- * The app's language: the phone's own unless one is picked in Settings.
++ * The editor's language: the phone's own unless one is picked in Settings.
+  *
+- * On Android 13 and later the pick is the system's per-app language, the same
+- * one the phone's Settings › Apps › Concat › Language shows, and the system
+- * keeps it. Before 13 the app keeps it and lays it over each context it is
+- * given, so the screens and the strings read off the app's context agree.
++ * Android's per-app language belongs to the host application, so the pick is kept here on every
++ * version and laid over each context the editor is given: its screens and its app context agree.
+  */
+ object AppLanguage {
+     private const val PREFS = "app.concat.editor.language"
+@@ -25,34 +21,27 @@ object AppLanguage {
+ 
+     /** The picked language's tag (`de`, `pt-BR`), or null for the phone's language. */
+     fun picked(context: Context): String? =
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+-            context.getSystemService(LocaleManager::class.java).applicationLocales
+-                .takeUnless { it.isEmpty }?.get(0)?.toLanguageTag()
+-        } else {
+-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+-        }
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+ 
+     /** Picks [tag], or the phone's language for null, and redraws [activity] in it. */
+     fun pick(activity: Activity, tag: String?) {
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+-            // The system applies it to the running app as a configuration change.
+-            activity.getSystemService(LocaleManager::class.java).applicationLocales =
+-                if (tag == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+-            return
+-        }
+         activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, tag).apply()
+         apply(activity.applicationContext)
+         activity.recreate()
+     }
+ 
+-    /** [base] in the picked language, for attachBaseContext before Android 13. */
++    /** [base] in the picked language, for attachBaseContext. */
+     fun wrap(base: Context): Context {
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
+         val locales = chosenLocales(base) ?: return base
+         val config = Configuration(base.resources.configuration).apply { setLocales(locales) }
+         return base.createConfigurationContext(config)
+     }
+ 
++    /** The pick again, for a process that has just started. */
++    fun restore(app: Context) {
++        if (picked(app) != null) apply(app)
++    }
++
+     /** Lays the pick over the app's own context, whose resources were made before it. */
+     @Suppress("DEPRECATION")
+     private fun apply(app: Context) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
+index aafbea0..2e44b7f 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
+@@ -9,6 +9,7 @@ import android.app.Activity
+ import android.content.Context
+ import android.content.Intent
+ import androidx.activity.compose.BackHandler
++import app.concat.editor.PRODUCT_NAME
+ import app.concat.editor.R
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.res.stringArrayResource
+@@ -68,7 +69,6 @@ import kotlinx.coroutines.launch
+ class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+     private val app = application.concat
+     val models = app.models
+-    val fake get() = app.api.engine.isFake
+     private val _version = MutableStateFlow<VersionInfo?>(null)
+     val version: StateFlow<VersionInfo?> = _version
+ 
+@@ -131,13 +131,13 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+                     var copied by remember { mutableStateOf(false) }
+                     TextButton(onClick = {
+                         val details = listOf(
+-                            "Concat ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+-                            "Engine ${version?.concat ?: "?"}, API ${version?.apiVersion ?: "?"}" + if (model.fake) ", in memory" else "",
++                            "$PRODUCT_NAME on Concat ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
++                            "Engine ${version?.concat ?: "?"}, API ${version?.apiVersion ?: "?"}",
+                             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+                             "ABI ${android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "?"}",
+                         ).joinToString("\n")
+                         context.getSystemService(android.content.ClipboardManager::class.java)
+-                            .setPrimaryClip(ClipData.newPlainText("Concat", details))
++                            .setPrimaryClip(ClipData.newPlainText(PRODUCT_NAME, details))
+                         copied = true
+                     }) {
+                         Text(stringResource(if (copied) R.string.phoneSettings_copied else R.string.phoneSettings_copyDetails))
+diff --git a/android-native/app/src/main/res/mipmap-hdpi/ic_launcher.png b/android-native/app/src/main/res/mipmap-hdpi/ic_launcher.png
+deleted file mode 100644
+index 0cc33552427f21abb5881a3304cfa8a024df7ff3..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 2206
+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
+
+diff --git a/android-native/app/src/main/res/mipmap-mdpi/ic_launcher.png b/android-native/app/src/main/res/mipmap-mdpi/ic_launcher.png
+deleted file mode 100644
+index 497b40ae0037481e1f129c64d64b1c96342798a4..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 1347
+zcmV-J1-$x+P)<h;3K|Lk000e1NJLTq001xm001xu1^@s6R|5Hm00006VoOIv0RI60
+z0RN!9r;`8x1o%lrK~!jg)tXyu6jd0<f8Uv%-EF&FZbcSaL<qsEqy?{`JdpSx%0-P*
+z-wfUoAR+OA7vtrTC*zYE3sIvFCPqw5BuLOGnh22wP2?g<2w*6SQlTx|((Uffd_J6A
+zTA)?BdtlptGMSmPv)}jq&v!ZJ%pBo5sKhn|YeJEBpbeM})L#GGEx~0Vjj%sd-4S$n
+zyFhg012Xa^x=CA9gZDumxTR*^Ftk%b@1@*!Ib3SFLcrTpc+9AL1|+It+l?cmgzbe6
+ze-9K1*q#sfG4YKrAtRW!T!$PnprRUVWAYdeP_G0ZfQrO66xN0!Usl_qauABHF(L9y
+zwGAm3My1^#EUUI56`;*v>-^+|Fvs9<kZMQ>4GF;*Tb*m7f>*pw)(A~g<-h(uekgUu
+zrM%?};kzxuhwH&J!eCAbLgn?<!ok;sCzra^W)X2IER%)WC_J@PXimYAG%RQkTALsr
+zK!47qHVdZ&zCRA#8EBje_soIjlwbrR9`yCW&R<<>vv5iv43&If<J<@s&$bH?DD+%*
+zsm-G794IB~Ncf(Rh=B+w!v{djvz`H1u}FBUU0B>$c~X~6pe}lSTRu=u{$u04Bv^nT
+zgmfRAxv1PbPuTvf@Z55Ht`rq`VD$EvKUF$U*`D{rdgJs3c>W{ni&z9^B_STM312D7
+z&Vl~y=<R2FmEA{RN{tZnK^6A?t{gjO38Z`AXc}6YVCya&UC204Hh~}<UHOu^!rE5h
+z_8Bl#0N=ps7U6sbwtl6AKq3yg0CxObMFL}C^TV*D3H%7u`Zk1;aai9b?ES-r%^fq~
+zLcbe*P6;$l74DxWL?gCrmZ}lJta^BJop7!XA_mU(y3y&BKuZ%OV#D`3;_Mk%+z8Dn
+zTa|wKv-0qPn-D@{LLegGdyp%@C!KD@I-SfN>Vkos4V`NtSTCr;nI7moH32<vwpTgV
+zD=eI84KA4|*ot(r+s=zzl+O~JhtP>`<-z$vJTgqc2=ooY3m+?~Bz*nb1SW9iB4qPW
+z<6r#_Et`i!UCJTH`kWIGfuTGU!r``2=6%lKG>HN3oCTr6V3EXNaS=162G-r@o{3We
+z^>Lx4N$`vfnIN=PDF~rH4zD~aOi#Ea;grCZM_}Fzo4kd<hE5Q|rK}x&7v2VMta7Q*
+zF@cqL3w2SOz@gg1Gw|0X`+LNL$6F_`2NH3c#HHy(CTrIOeS<}10?8Ve8XXhp>anXa
+z&sbx_(uA&9PPLfaE>SjtRC4&GRSDl7Q~I;kXd|}w5gY#^mfXG*?glZaU>w-85(b9g
+z;Ax?M2pSU5JR7nFo4B5_9xy;OVtfC>0KEFeunc2_aEyh~O($?yN_c3#jqhw8rq$Zl
+zCfymkXz`2{ZVc4LEP;#tR}XOFfJE5@*1R3EVv(?Pt}UBC9Jg!TotuSewbm1<B>a5|
+zPIcSs>2>f#E4;JU${1@|Iv$9>F>o7{MJ$*pESU=@&f7VV@7a9GJ60$D#$bTzeMYSe
+z!hiwN)wZK-C~1SRzuI<`4dq7@s_v+^9pxfKKNnE(HwODaCfBzz(F6JSyk!PNCG<7`
+znQGfK4rIi5FM_B6$ZeOyO4!ciAdyiGpU%B2M`6TVsL<i>5lkDR2dZb=|3QBe&nzo!
+z^S>#zj50Y_@iqmkj9%Gp(?~V9+bCUEw%cs;c3->Q=3mFVs;no`vdsVh002ovPDHLk
+FV1j0qdTRgx
+
+diff --git a/android-native/app/src/main/res/mipmap-xhdpi/ic_launcher.png b/android-native/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+deleted file mode 100644
+index e14e6a0780a6d83886fcf91c685cbbc5a533244b..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 3087
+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
+
+diff --git a/android-native/app/src/main/res/mipmap-xxhdpi/ic_launcher.png b/android-native/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+deleted file mode 100644
+index bda3ba1a3307aeb5980dbd69e028d204a0a6a8be..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 4984
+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
+Crk6kf
+
+diff --git a/android-native/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png b/android-native/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+deleted file mode 100644
+index f2c30d4295e728ef82b967bbdea1f949f343e7a6..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 6978
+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
+In$Ge62TnR$B>(^b
+
+diff --git a/android-native/app/src/native/java/app/concat/editor/engine/NativeEngineBridge.kt b/android-native/app/src/native/java/app/concat/editor/engine/NativeEngineBridge.kt
+index eeb98f4..6f9e34d 100644
+--- a/android-native/app/src/native/java/app/concat/editor/engine/NativeEngineBridge.kt
++++ b/android-native/app/src/native/java/app/concat/editor/engine/NativeEngineBridge.kt
+@@ -24,8 +24,6 @@ import uniffi.concat_mobile.setKeepAwake
+  */
+ @Suppress("unused") // Made by reflection in EngineFactory.
+ class NativeEngineBridge(context: Context) : EngineBridge {
+-    override val isFake = false
+-
+     private val _events = MutableSharedFlow<String>(
+         extraBufferCapacity = 256,
+         onBufferOverflow = BufferOverflow.DROP_OLDEST,

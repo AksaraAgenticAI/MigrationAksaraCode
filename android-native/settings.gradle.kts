@@ -7,7 +7,28 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
+// Each integrated upstream is checked out at its pinned commit with the Aksara patches applied.
+// See integrations/README.md; an unchanged checkout is left as it is.
+val upstreams = rootDir.resolve("integrations")
+providers.exec { commandLine("python3", upstreams.resolve("prepare.py").path) }.result.get().assertNormalExitValue()
+
 dependencyResolutionManagement {
+    versionCatalogs {
+        create("wardenLibs") {
+            from(files(upstreams.resolve("checkouts/warden/gradle/libs.versions.toml")))
+            version("agp", "9.5.2")
+        }
+        create("epistemeLibs") {
+            from(files(upstreams.resolve("checkouts/episteme/gradle/libs.versions.toml")))
+            // The compiler is Aksara's, so its plugins are too.
+            version("agp", "9.5.2")
+            version("kotlin", "2.4.21")
+            version("ksp", "2.3.12")
+            version("composeMultiplatform", "1.12.2")
+        }
+        create("newpipeLibs") { from(files(upstreams.resolve("checkouts/newpipe/gradle/libs.versions.toml"))) }
+    }
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         // CycloneDX's strict Maven parser rejects OpenCV 4.12.0's upstream organization element.
@@ -40,6 +61,22 @@ include(":engine:local-inference")
 include(":engine:speech-local")
 include(":engine:knowledge-graph")
 
+fun integrate(name: String, vararg modules: String) {
+    include(":$name")
+    project(":$name").projectDir = upstreams.resolve(name)
+    modules.forEach { module ->
+        include(":$name:$module")
+        project(":$name:$module").projectDir = upstreams.resolve("checkouts/$name/$module")
+    }
+}
+integrate(
+    "warden", "app", "core-engine", "core-rules", "core-data", "core-design",
+    "feature-dashboard", "feature-apps", "feature-map", "feature-logs", "feature-settings",
+)
+integrate("newpipe", "app", "shared")
+integrate("episteme", "app", "shared")
+include(":concat")
+project(":concat").projectDir = upstreams.resolve("checkouts/concat/android-native/app")
 
 // Hardware-only performance benchmarking, excluded from standard cloud preview CI.
 if (providers.gradleProperty("aksaraPerformanceBenchmarks").orNull == "true") {

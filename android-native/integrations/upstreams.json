@@ -1,0 +1,68 @@
+{
+  "warden": {
+    "repository": "https://github.com/sammyZi/warden",
+    "commit": "cbdff3c7eb98589beb33b0b34bfa16508bc18ac4",
+    "catalog": "wardenLibs",
+    "gradleRoot": ":warden",
+    "modules": [
+      "app",
+      "core-engine",
+      "core-rules",
+      "core-data",
+      "core-design",
+      "feature-dashboard",
+      "feature-apps",
+      "feature-map",
+      "feature-logs",
+      "feature-settings"
+    ],
+    "resourcePrefix": "warden_"
+  },
+  "concat": {
+    "repository": "https://github.com/jub0t/concat",
+    "commit": "08b59d72020972f5a4b31b2aa9c2ca268c5fdb25",
+    "modules": [
+      "android-native/app"
+    ],
+    "resourcePrefix": "concat_",
+    "generatedResources": [
+      "string"
+    ]
+  },
+  "newpipe": {
+    "repository": "https://github.com/TeamNewPipe/NewPipe",
+    "commit": "da0f329abcd316aa57122bc96034376ab0a8926f",
+    "catalog": "newpipeLibs",
+    "modules": [
+      "app",
+      "shared"
+    ],
+    "resourcePrefix": "newpipe_",
+    "rebrand": {
+      "from": "NewPipe",
+      "to": "Tayang",
+      "keepNames": [
+        "donation_encouragement",
+        "website_encouragement",
+        "privacy_policy_title",
+        "privacy_policy_encouragement",
+        "app_license_title",
+        "app_license",
+        "start_accept_privacy_policy",
+        "kao_dialog_warning",
+        "api23_requirement_dialog_title",
+        "api23_requirement_dialog_message"
+      ]
+    }
+  },
+  "episteme": {
+    "repository": "https://github.com/Aryan-Raj3112/episteme",
+    "commit": "0e5537f2acfe8488b6413c2df6b86b5302876d18",
+    "catalog": "epistemeLibs",
+    "modules": [
+      "app",
+      "shared"
+    ],
+    "resourcePrefix": "episteme_"
+  }
+}

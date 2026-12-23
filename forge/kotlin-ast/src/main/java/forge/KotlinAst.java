@@ -81,7 +81,7 @@ public final class KotlinAst {
             Files.createDirectories(out.getParent());
             int count=0;
             try(BufferedWriter writer=Files.newBufferedWriter(out,StandardCharsets.UTF_8)) {
-                writer.write("{\"commit\":"+quote(commit)+",\"parser\":\"Kotlin PSI 2.1.21\",\"limitations\":\"Syntax tree only; call sites are unresolved names, not compiler-resolved call graph. Offsets are UTF-16. No literals or source bodies.\"}");
+                writer.write("{\"commit\":"+quote(commit)+",\"parser\":\"Kotlin PSI 2.4.21\",\"limitations\":\"Syntax tree only; call sites are unresolved names, not compiler-resolved call graph. Offsets are UTF-16. No literals or source bodies.\"}");
                 writer.newLine();
                 for(String p:entries) {
                     if(!SOURCE.matcher(p).matches()) continue;

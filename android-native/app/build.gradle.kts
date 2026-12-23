@@ -7,9 +7,7 @@ import java.nio.file.StandardCopyOption
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("org.mozilla.rust-android-gradle.rust-android") version "0.9.6"
 }
 // Studio V3 is Cloud-only.
 // Standalone Android: reject legacy website rollback explicitly.
@@ -287,6 +285,7 @@ val prepareCameraDepthModel = tasks.register("prepareCameraDepthModel") {
     }
 }
 
+val rustTokenizerJni = layout.buildDirectory.dir("generated/rustTokenizer/jniLibs")
 android {
     externalNativeBuild {
         ndkBuild {
@@ -295,7 +294,7 @@ android {
     }
     ndkVersion = "29.0.13113456"
     namespace = "my.aksara.nativeapp"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         ndk { abiFilters.addAll(nativeAbis) }
         applicationId = productionApplicationId
@@ -336,35 +335,37 @@ android {
         }
     }
     sourceSets.getByName("androidTest").java.srcDir("src/deviceTest/java")
+    sourceSets.getByName("androidTest").kotlin.srcDir("src/deviceTest/java")
     if (deviceTestBuildType != null) {
         testBuildType = deviceTestBuildType
         // The other instrumented tests need the debug-only host activity.
         sourceSets.getByName("androidTest").java.setSrcDirs(listOf("src/deviceTest/java"))
         sourceSets.getByName("androidTest").kotlin.setSrcDirs(listOf("src/deviceTest/java"))
     }
-    sourceSets.getByName("main").res.srcDir(humanisticArtworkOutput)
-    sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
-    sourceSets.getByName("main").assets.srcDir(malayTranslationAssets)
-    sourceSets.getByName("main").assets.srcDir(ocrAssets)
-    sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
-    sourceSets.getByName("main").assets.srcDir(cameraRawAssets)
-    sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni)
-    sourceSets.getByName("main").jniLibs.srcDir(cameraAcceleratorJni)
-    sourceSets.getByName("main").assets.srcDir(cameraAcceleratorAssets)
+    sourceSets.getByName("main").jniLibs.srcDir(rustTokenizerJni.get().asFile)
+    sourceSets.getByName("main").res.srcDir(humanisticArtworkOutput.get().asFile)
+    sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput.get().asFile)
+    sourceSets.getByName("main").assets.srcDir(malayTranslationAssets.get().asFile)
+    sourceSets.getByName("main").assets.srcDir(ocrAssets.get().asFile)
+    sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets.get().asFile)
+    sourceSets.getByName("main").assets.srcDir(cameraRawAssets.get().asFile)
+    sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni.get().asFile)
+    sourceSets.getByName("main").jniLibs.srcDir(cameraAcceleratorJni.get().asFile)
+    sourceSets.getByName("main").assets.srcDir(cameraAcceleratorAssets.get().asFile)
     sourceSets.getByName("main").apply {
-        java.srcDir("src/cortex/java")
-        java.srcDir("src/localGenerative/java")
+        java.srcDir("src/cortex/java"); kotlin.srcDir("src/cortex/java")
+        java.srcDir("src/localGenerative/java"); kotlin.srcDir("src/localGenerative/java")
         assets.srcDir("src/cortex/assets")
         // Prepared by ci/prepare_cortex_online.sh.
-        java.srcDir("build/generated/cortex/java")
+        java.srcDir("build/generated/cortex/java"); kotlin.srcDir("build/generated/cortex/java")
         assets.srcDir("build/generated/cortex/assets")
         jniLibs.srcDir("build/generated/cortex/jniLibs")
     }
     sourceSets.getByName("test").java.srcDir("src/cortexTest/java")
+    sourceSets.getByName("test").kotlin.srcDir("src/cortexTest/java")
     androidResources.noCompress += listOf("zst", "gz", "tgz", "gpg")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { isCoreLibraryDesugaringEnabled = true; sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     testOptions { animationsDisabled = true }
     packaging {
         jniLibs.useLegacyPackaging = true
@@ -429,26 +430,43 @@ val prepareCameraAccelerators = tasks.register<Exec>("prepareCameraAccelerators"
 }
 tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan, prepareCameraRaw, prepareCameraAccelerators, prepareCameraDepthModel) }
 
-cargo {
-    module = "src/main/rust"
-    libname = "aksara_hf_tokenizer"
-    prebuiltToolchains = true
-    targets = if (emulatorTestAbi) listOf("arm64", "x86_64") else listOf("arm64")
-    profile = "release"
-}
-
-// The Rust Android plugin exposes cargoBuild but does not automatically attach it
-// to Android application compilation in this project configuration. Ensure JNI is
-// built before Java/Kotlin compile so the generated ARM64 .so is merged into APK.
-tasks.whenTaskAdded {
-    // The merge must also wait, or it packages whatever an earlier build left behind.
-    if (name.matches(Regex("(javaPreCompile|merge)(Debug|Release|Benchmark)(JniLibFolders)?"))) {
-        dependsOn("cargoBuild")
+// Hugging Face tokenizer bridge, built from the locked Rust sources for each packaged ABI.
+val buildRustTokenizer = tasks.register<Exec>("buildRustTokenizer") {
+    val crate = project.file("src/main/rust")
+    val output = rustTokenizerJni.get().asFile
+    val ndk = androidComponents.sdkComponents.ndkDirectory
+    val targets = nativeAbis.map { if (it == "arm64-v8a") "aarch64-linux-android" else "x86_64-linux-android" }
+    inputs.dir(crate.resolve("src"))
+    inputs.files(crate.resolve("Cargo.toml"), crate.resolve("Cargo.lock"), crate.resolve(".cargo/config.toml"))
+    inputs.property("ndkVersion", "29.0.13113456")
+    inputs.property("targets", targets)
+    outputs.dir(output)
+    workingDir(crate)
+    commandLine(listOf("cargo", "build", "--locked", "--release") + targets.flatMap { listOf("--target", it) })
+    doFirst {
+        val bin = ndk.get().asFile.resolve("toolchains/llvm/prebuilt").listFiles().orEmpty().single { it.isDirectory }.resolve("bin")
+        targets.forEach { target ->
+            val name = target.replace('-', '_')
+            environment("CARGO_TARGET_${name.uppercase()}_LINKER", bin.resolve("${target}31-clang").path)
+            environment("CC_$name", bin.resolve("${target}31-clang").path)
+            environment("CXX_$name", bin.resolve("${target}31-clang++").path)
+            environment("AR_$name", bin.resolve("llvm-ar").path)
+        }
+    }
+    doLast {
+        output.deleteRecursively()
+        targets.forEach { target ->
+            val abi = if (target.startsWith("aarch64")) "arm64-v8a" else "x86_64"
+            val library = output.resolve("$abi/libaksara_hf_tokenizer.so")
+            library.parentFile.mkdirs()
+            crate.resolve("target/$target/release/libaksara_hf_tokenizer.so").copyTo(library)
+        }
     }
 }
+tasks.named("preBuild").configure { dependsOn(buildRustTokenizer) }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // Offline Tesseract OCR (Apache-2.0) with packaged tessdata_fast models.
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("com.duckduckgo.translatekit:translate-kit-android:0.4.2")
@@ -459,14 +477,18 @@ dependencies {
     implementation(project(":engine:speech-local"))
     implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
-    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
+    implementation(project(":warden:app"))
+    implementation(project(":concat"))
+    implementation(project(":newpipe:app"))
+    implementation(project(":episteme:app"))
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom); androidTestImplementation(composeBom)
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.camera:camera-camera2:1.5.3")
-    implementation("androidx.camera:camera-lifecycle:1.5.3")
-    implementation("androidx.camera:camera-view:1.5.3")
-    implementation("androidx.camera:camera-video:1.5.3")
-    implementation("androidx.camera:camera-extensions:1.5.3")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
+    implementation("androidx.camera:camera-video:1.7.0")
+    implementation("androidx.camera:camera-extensions:1.7.0")
     implementation("androidx.camera.media3:media3-effect:1.0.0-alpha04")
     // Built-in offline computer vision; lazily initialize native OpenCV only on explicit processing.
     implementation("org.opencv:opencv:4.12.0")
@@ -479,8 +501,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     // Lazy, CPU-first local embedding inference. Pinned E5-Small model/tokenizer are packaged as generated APK assets.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
     // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.
@@ -489,7 +511,8 @@ dependencies {
     val media3Version = "1.11.1"
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")
-    implementation("dev.chrisbanes.haze:haze:1.5.4")
+    implementation("dev.chrisbanes.haze:haze:2.0.1")
+    implementation("dev.chrisbanes.haze:haze-blur:2.0.1")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
     implementation("org.apache.commons:commons-compress:1.27.1")
@@ -500,15 +523,16 @@ dependencies {
     implementation("io.noties.markwon:inline-parser:4.6.2")
     implementation("io.noties.markwon:ext-latex:4.6.2")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
     testImplementation("org.json:json:20250517")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     // Certificates for the scripted TLS server of the chat journeys.
-    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:5.5.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

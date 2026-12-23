@@ -41,7 +41,7 @@ internal object CameraSensorControl {
             if (manual && CaptureRequest.CONTROL_AF_MODE_OFF in af) focus.coerceAtLeast(0f) else 0f,
             wb.filter { it in CameraWhiteBalance.labels.keys })
     }
-    fun configure(camera: Camera, iso: Int?, shutterNs: Long?, focus: Float?, wb: Int?): ListenableFuture<Void> {
+    fun configure(camera: Camera, iso: Int?, shutterNs: Long?, focus: Float?, wb: Int?): ListenableFuture<Void?> {
         val p = profile(camera.cameraInfo)
         val options = CaptureRequestOptions.Builder()
         require((iso == null) == (shutterNs == null))

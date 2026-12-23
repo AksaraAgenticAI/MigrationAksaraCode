@@ -4,11 +4,11 @@ Every upstream considered for the Dashboard modules, pinned to an exact commit. 
 
 | Module | Upstream | Pinned commit | License | Name and artwork | Status |
 |---|---|---|---|---|---|
-| Network Protection | [sammyZi/warden](https://github.com/sammyZi/warden) | `cbdff3c7eb98589beb33b0b34bfa16508bc18ac4` | GPL-3.0 | No restriction published | Audited |
-| Video Editor | [jub0t/concat](https://github.com/jub0t/concat) | `08b59d72020972f5a4b31b2aa9c2ca268c5fdb25` | AGPL-3.0-or-later | Upstream trademark policy: a modified build needs another name and icon | Audited |
-| Video Streaming | [TeamNewPipe/NewPipe](https://github.com/TeamNewPipe/NewPipe) | `da0f329abcd316aa57122bc96034376ab0a8926f` | GPL-3.0-or-later | NewPipe e.V. policy: only official builds may use the mark | Audited |
+| Network Protection | [sammyZi/warden](https://github.com/sammyZi/warden) | `cbdff3c7eb98589beb33b0b34bfa16508bc18ac4` | GPL-3.0 | No restriction published | Integrated |
+| Video Editor | [jub0t/concat](https://github.com/jub0t/concat) | `08b59d72020972f5a4b31b2aa9c2ca268c5fdb25` | AGPL-3.0-or-later | Upstream trademark policy: a modified build needs another name and icon | Integrated |
+| Video Streaming | [TeamNewPipe/NewPipe](https://github.com/TeamNewPipe/NewPipe) | `da0f329abcd316aa57122bc96034376ab0a8926f` | GPL-3.0-or-later | NewPipe e.V. policy: only official builds may use the mark | Integrated |
 | Music Player | [realidkroo/mochy-music](https://github.com/realidkroo/mochy-music) | `2f5b168ebb3bd595570271712cf32a6af675c806` | GPL-3.0 | No restriction published; bundled fonts and assets still need review | Audited |
-| Books & Documents | [Aryan-Raj3112/episteme](https://github.com/Aryan-Raj3112/episteme) | `0e5537f2acfe8488b6413c2df6b86b5302876d18` (`v1.0.62-oss`) | AGPL-3.0 | No restriction published | Audited |
+| Books & Documents | [Aryan-Raj3112/episteme](https://github.com/Aryan-Raj3112/episteme) | `0e5537f2acfe8488b6413c2df6b86b5302876d18` (`v1.0.62-oss`) | AGPL-3.0 | No restriction published | Integrated |
 | Maps & Navigation | [zsomborrajki/openhikes](https://github.com/zsomborrajki/openhikes) | `84f9fcb401072cc568931c92c12e584423ea5f62` | MIT | Swift source; needs an independent Kotlin port | Audited |
 | Weather Forecast | (Not Boring) Weather | none | Proprietary | Visual reference only. No code or asset is copied | Independent implementation |
 | Writing | Platen | none | Proprietary | Visual reference only. No code or asset is copied | Independent implementation |

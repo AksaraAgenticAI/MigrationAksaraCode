@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- A per-app firewall must see every installed app to label UIDs. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <!-- Usage access, granted by the user in system settings: lets the Data screen read Android's own
+         per-app data counters, so it works even while Warden is off. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <application>
+        <!-- Shares the VPN service's process: both read the same in-memory rules and connection history. -->
+        <activity
+            android:name="dev.warden.MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:process=":warden"
+            android:taskAffinity="${applicationId}.warden"
+            android:theme="@style/Theme.Warden">
+            <!-- Long press on the Quick Settings tile opens Warden (not App info). -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
