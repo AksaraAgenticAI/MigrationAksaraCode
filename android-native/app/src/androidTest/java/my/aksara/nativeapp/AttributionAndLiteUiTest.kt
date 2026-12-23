@@ -233,9 +233,7 @@ class AttributionAndLiteUiTest {
             compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
             compose.onNodeWithTag("aksara-glass-modal").assertDoesNotExist()
         }
-        openAndClose("Search")
         openAndClose("Settings")
-        openAndClose("Aksara HUB")
     }
 
     @Test fun voicePreviewKeepsThreePrimaryActionsWithoutPttOrCcButtons() {
@@ -248,12 +246,13 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithText("CC").assertDoesNotExist()
     }
 
-    @Test fun searchHubAndMemoryManagementRemainSeparate() {
+    @Test fun dashboardAndMemoryManagementRemainSeparate() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
-        compose.onNodeWithContentDescription("Search").performClick()
-        compose.onNode(hasContentDescription("Search messages, titles or sessions") or hasContentDescription("Cari mesej, tajuk atau sesi")).assertExists()
-        compose.onNode(hasText("New Chat") or hasText("Chat Baharu")).assertExists()
-        compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+        compose.onNodeWithContentDescription("Search").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Dashboard").performClick()
+        compose.onNodeWithTag("dashboard-new-chat").assertExists()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-panel").fetchSemanticsNodes().isEmpty()}
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNode(hasText("Memory & Privacy") or hasText("Memori & Privasi")).performClick()
         compose.onNode(hasText("Session") or hasText("Sesi")).performClick()
@@ -264,25 +263,23 @@ class AttributionAndLiteUiTest {
         compose.onNode(hasText("Export All Sessions") or hasText("Eksport semua sesi")).assertExists()
     }
 
-    @Test fun hubDoesNotExposeRetiredMainWebsiteEntry() {
+    @Test fun mainChatHeaderOffersOnlyDashboardAndSettings() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
-        compose.onNodeWithContentDescription("Aksara HUB").performClick()
-        compose.onNodeWithText("Aksara HUB").assertExists()
-        compose.onNodeWithText("Main Website").assertDoesNotExist()
-        compose.onNodeWithText("Laman Utama").assertDoesNotExist()
-        compose.onNodeWithText("Browser").assertExists()
-        compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+        compose.onNodeWithContentDescription("Dashboard").assertExists()
+        compose.onNodeWithContentDescription("Settings").assertExists()
+        for(gone in listOf("Aksara HUB","Search"))compose.onNodeWithContentDescription(gone).assertDoesNotExist()
+        compose.onNodeWithText("Code").assertDoesNotExist()
         compose.onNodeWithTag("input").assertExists()
     }
 
-    @Test fun composerRemainsFocusableAndHubHidesExperimentalEngines() {
+    @Test fun composerRemainsFocusableAndDashboardHidesExperimentalEngines() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
         compose.onNodeWithTag("input").performClick().assertIsFocused()
-        compose.onNodeWithContentDescription("Aksara HUB").performClick()
-        listOf("Browser","Literature","Generate Image","Generate Video").forEach {
+        compose.onNodeWithContentDescription("Dashboard").performClick()
+        listOf("Studio","Weather","OpenHikes").forEach {
             compose.onNodeWithText(it).assertExists()
         }
-        listOf("Music Player","Video Editor","Image Generation","Game · Linux","Play Station","Main Website","Laman Utama","System Monitor","Security Lab").forEach {
+        listOf("Image Generation","Game · Linux","Play Station","Main Website","Laman Utama","System Monitor","Security Lab").forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
     }

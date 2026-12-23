@@ -61,11 +61,12 @@ internal class ChatLocalEraseCoordinator(
                 contextMutex.withLock {
                     pendingMutex.withLock {
                         store.save(emptyList(),emptyList())
+                        store.clearSessionMarks()
                         ambient.clearLocal()
                         // Reflect each committed deletion immediately. A later storage failure
                         // must not leave deleted conversations available to a subsequent save.
                         clearAttachment()
-                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),resumedFromHistory=false,summaryStatus="not_requested"))}
+                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),sessionMarks=SessionMarks(),resumedFromHistory=false,summaryStatus="not_requested"))}
                         savedContext=SavedConversationContext(memoryEnabled=false)
                         mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList())}
                         contextStore.save(savedContext)

@@ -5,6 +5,8 @@ import my.aksara.nativeapp.rememberAksaraPermission
 import android.content.Context
 import android.location.Location
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.*
@@ -123,8 +125,10 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     AksaraText(message,size=11.5f,line=17f,color=todayMuted)
 }
 
+/** [entry] opens one detail ("weather" or "map") without the card page; closing it leaves Today. */
 @Composable internal fun TodayScreen(
     active:Boolean,onBack:()->Unit,
+    entry:String?=null,
     onDialogVisibilityChange:(Boolean)->Unit={},
     modalBackdrop:HazeState?=null,
     onRefreshActivity:(Boolean)->Unit={}
@@ -143,7 +147,9 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     }
     var permissionLocation by remember { mutableStateOf(hasTodayLocationPermission(context)) }
     // Exactly one Today destination: permission or a detail window.
-    var detailWindow by remember { mutableStateOf<String?>(null) }
+    var detailWindow by rememberSaveable(entry) {
+        mutableStateOf(if(entry!=null&&!hasTodayLocationPermission(context))"location-permission" else entry)
+    }
     val showLocationDialog=detailWindow=="location-permission"
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var resumed by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
@@ -164,12 +170,16 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     DisposableEffect(Unit) {
         onDispose { reportDialog(false) }
     }
+    fun closeDetail() {
+        if(entry!=null&&(detailWindow==entry||detailWindow=="location-permission"))onBack()
+        else detailWindow=if(detailWindow=="map")"weather" else null
+    }
     fun explainLocation() {
         permissionPrefs.edit().putBoolean("today_all_permissions_intro_shown",true).apply()
         detailWindow="location-permission"
     }
     val backProgress=fluidityBackProgress(enabled=active,animated=aksaraMotionAllowed()) {
-        if(detailWindow=="map")detailWindow="weather" else if(detailWindow!=null)detailWindow=null else onBack()
+        if(detailWindow!=null)closeDetail() else onBack()
     }
     var epoch by remember { mutableIntStateOf(0) }
     var refreshTick by remember { mutableIntStateOf(0) }
@@ -180,7 +190,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         }
     }
     // Navigation should re-use each feed's TTL, not turn one manual refresh into
-    // a permanent forced-refresh flag on every return to Dashboard.
+    // a permanent forced-refresh flag on every return to Today.
     var consumedRefreshEpoch by remember { mutableIntStateOf(0) }
     val dashboard=androidx.lifecycle.viewmodel.compose.viewModel<TodayDashboardViewModel>()
     var clock by remember { mutableStateOf(ZonedDateTime.now(malaysiaZone)) }
@@ -345,17 +355,20 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                     )
                 }
             }
-            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp,refinedWallpaperOptics=true) {
+            if(entry==null) AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp,refinedWallpaperOptics=true) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact=maxHeight<560.dp
             // Keep the ocean full-bleed but bound the card stack; short windows still use their available height.
-            Column(Modifier.fillMaxSize().then(refreshModifier)
+            // Below this height five weighted cards cannot stay readable, so they keep a fixed height and scroll.
+            val short=maxHeight<430.dp
+            fun ColumnScope.cardHeight(share:Float,fixed:Int)=if(short)Modifier.height(fixed.dp) else Modifier.weight(share)
+            Column(Modifier.fillMaxSize().then(if(short)Modifier.verticalScroll(rememberScrollState()) else refreshModifier)
                 .padding(horizontal=15.dp,vertical=if(compact)4.dp else 8.dp),
                 verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
 
-                AksaraDialogHeader("Dashboard",onBack=onBack)
-                // Dashboard cards: clock, weather, prayer, crypto and GitHub.
-                Row(Modifier.fillMaxWidth().weight(if(compact).31f else .26f),
+                AksaraDialogHeader(uiLabel("Today","Hari Ini"),onBack=onBack)
+                // Today cards: clock, weather, prayer, crypto and GitHub.
+                Row(Modifier.fillMaxWidth().then(cardHeight(if(compact).31f else .26f,112)),
                     horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)){
                     TodayCard(Modifier.weight(1f).fillMaxHeight(),uiLabel("Clock and calendar","Jam dan kalendar"),onClick={ detailWindow="clock" }) {
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
@@ -392,7 +405,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                         }
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).29f else .33f),uiLabel("Prayer times","Waktu solat"),onClick={ detailWindow="prayer" }) {
+                TodayCard(Modifier.fillMaxWidth().then(cardHeight(if(compact).29f else .33f,132)),uiLabel("Prayer times","Waktu solat"),onClick={ detailWindow="prayer" }) {
                     val value=dashboard.prayer?.value
                     Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=9.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -422,7 +435,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             else uiLabel("Prayer times unavailable. Check the zone or source.","Waktu solat tidak tersedia. Semak zon atau sumber."))
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {
+                TodayCard(Modifier.fillMaxWidth().then(cardHeight(.20f,96)),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -450,7 +463,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             size=8.6f,line=11f,color=todayMuted)
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .21f),"GitHub",onClick={ detailWindow="development" }) {
+                TodayCard(Modifier.fillMaxWidth().then(cardHeight(if(compact).20f else .21f,88)),"GitHub",onClick={ detailWindow="development" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -491,12 +504,12 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                         listOf(my.aksara.nativeapp.feature.chat.WorkspaceActivity("Dashboard","Refreshing Dashboard Data")) else emptyList(),forceVisible=true)
                 }
             }
-            } // Dashboard scene ends before the overlay.
+            } // Today scene ends before the overlay.
             AksaraModalFocusLayer(scene,detailFocus,Modifier.fillMaxSize())
             if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
             if(!showLocationDialog) {
                 TodayDetailWindow(
-                    kind=detailWindow!!,onClose={detailWindow=if(detailWindow=="map")"weather" else null},clock=clock,
+                    kind=detailWindow!!,onClose={closeDetail()},clock=clock,
                     weather=dashboard.weather,prayer=dashboard.prayer,
                     coins=dashboard.crypto,github=dashboard.github,
                     location=dashboard.latestLocation,city=dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it},detailRepo=detailRepo,
@@ -512,8 +525,8 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                     }
                 )
             }else {
-                AksaraGlassModal(onClose={ detailWindow=null },preferredHeight=365.dp) {
-                    Column(Modifier.fillMaxSize().padding(18.dp),
+                AksaraGlassModal(onClose={ closeDetail() },preferredHeight=androidx.compose.ui.unit.Dp.Unspecified) {
+                    my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().padding(18.dp),
                         verticalArrangement=Arrangement.spacedBy(11.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -528,13 +541,12 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             size=12.5f,line=19f)
                         AksaraText(uiLabel("You may decline permission. Clock, crypto and GitHub still work. Coordinates are sent to weather, prayer and map providers only when location features are used.","Izin boleh ditolak. Jam, kripto dan GitHub masih berfungsi. Koordinat hanya dihantar kepada penyedia cuaca, solat dan peta apabila ciri lokasi digunakan."),
                             size=10.5f,line=17f,color=todayMuted)
-                        Spacer(Modifier.weight(1f))
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            AksaraButton(uiLabel("Not now","Bukan sekarang"),{detailWindow=null},
+                            AksaraButton(uiLabel("Not now","Bukan sekarang"),{closeDetail()},
                                 Modifier.weight(1f),height=42.dp,size=10.5f)
                             AksaraButton(uiLabel("Allow location","Benarkan lokasi"),{
-                                detailWindow=null
+                                detailWindow=entry
                                 todayLocationPermission.request(true) {
                                     permissionLocation=hasTodayLocationPermission(context)
                                     epoch++
