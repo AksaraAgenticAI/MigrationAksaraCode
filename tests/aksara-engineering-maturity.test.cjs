@@ -227,7 +227,7 @@ test("one shared header and one parent route replace overlapping navigation chro
   assert.match(s,/advancedPage->advancedTitle\?:/);
   assert.match(a,/onTitle\(selected\?\.title\?:group\.takeIf/);
   assert.doesNotMatch(a,/AksaraText\(selected\.title|AksaraText\(selected\.subtitle|AksaraText\(group,size=16f/);
-  assert.match(t,/else detailWindow=if\(detailWindow=="map"\)"weather" else null/);
+  assert.match(t,/detailWindow=if\(detailWindow=="map"\)"weather" else null/);
   assert.match(t,/onClose=\{closeDetail\(\)\}/);
   assert.doesNotMatch(d,/AksaraButton\("[‹›<>]"/);
   assert.match(d,/contentDescription=previousMonth\},icon="arrow-left"/);

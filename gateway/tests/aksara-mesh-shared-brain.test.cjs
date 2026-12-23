@@ -12,7 +12,7 @@ test("Horde Studio submits an explicit job and returns a signed receipt without 
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
- assert.equal(B.REVISION,22);
+ assert.equal(B.REVISION,24);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
@@ -41,7 +41,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  assert.match(ALL,/Forge ialah infrastruktur pembangunan/);
  assert.match(ALL,/Alibaba Cloud ialah entri Incoming sahaja/);
  assert.match(ALL,/Paid Core tidak aktif/);
- assert.match(ALL,/Chat \| Code ialah navigasi semasa/);
+ assert.match(ALL,/Cortex, Today, Browser, Literature dan System Monitor dibuka melalui Settings/);
 });
 
 test("current merged knowledge distinguishes connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(ALL.includes(value),value);assert.match(ALL,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
