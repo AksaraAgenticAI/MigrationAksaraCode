@@ -43,9 +43,11 @@ test('both settings open the same Update page, directly above About', () => {
 test('the page keeps the feature names in English and shows no technical detail', () => {
   const page = read(app + 'feature/update/UpdatePage.kt');
   assert.match(page, /AksaraDialogHeader\("Update",onClose\)/);
-  assert.match(page, /UpdateAction\("Download & Install"\)/);
+  assert.match(page, /UpdateAction\("Download & Install",/);
   assert.match(page, /AksaraText\("What's New"/);
   assert.doesNotMatch(page, /sha256|versionCode|versionName|\.commit\b|certificateSha/i);
+  // Emulator pictures use fixtures that exist only in the test sources.
+  assert.doesNotMatch(page, /fixture/i);
   const order = ['Current release', 'Available release', "What's New"].map((text) => page.indexOf(text));
   assert.ok(order[0] > 0 && order[1] < order[2]);
 });

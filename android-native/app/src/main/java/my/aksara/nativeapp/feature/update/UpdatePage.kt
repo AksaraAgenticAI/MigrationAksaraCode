@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -28,22 +29,31 @@ import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraModalPages
 
+internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Unit={},val cancel:()->Unit={},val confirm:()->Unit={},val allowInstalls:()->Unit={})
+
 /** The one Update screen, opened from Main Chat Settings and from Cortex Settings. */
 @Composable internal fun UpdatePage(onClose:()->Unit){
     val context=LocalContext.current
     val state by UpdateCenter.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit){UpdateCenter.open(context)}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME){UpdateCenter.resumed()}
+    val actions=remember(context){UpdateActions({UpdateCenter.check(context)},{UpdateCenter.downloadAndInstall(context)},UpdateCenter::cancel,
+        {UpdateCenter.confirm(context)},{UpdateCenter.allowInstalls(context)})}
+    UpdateScreen(state,actions,onClose)
+}
+
+/** The same page for any [state]; it owns nothing. */
+@Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,onClose:()->Unit){
     val back=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack=onClose)
     CompositionLocalProvider(LocalFluidityBackProgress provides back){
         AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,refinedWallpaperOptics=true){
             Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding)){
                 AksaraDialogHeader("Update",onClose)
                 Spacer(Modifier.height(10.dp))
-                AksaraModalPages(Modifier.weight(1f,fill=false).fillMaxWidth(),Arrangement.spacedBy(14.dp)){
+                AksaraModalPages(Modifier.weight(1f,fill=false).fillMaxWidth().testTag("update-page"),Arrangement.spacedBy(14.dp)){
                     CurrentRelease()
                     Box(Modifier.fillMaxWidth().height(1.dp).background(AksaraUnifiedGlass.muted.copy(alpha=.22f)))
-                    UpdateBody(state)
+                    UpdateBody(state,actions)
                 }
             }
         }
@@ -61,24 +71,23 @@ import my.aksara.nativeapp.feature.chat.AksaraModalPages
     }
 }
 
-@Composable private fun UpdateBody(state:UpdateState){
+@Composable private fun UpdateBody(state:UpdateState,actions:UpdateActions){
     val context=LocalContext.current
-    val check={UpdateCenter.check(context)}
     val checkLabel=uiLabel("Check for Updates","Semak Kemas Kini")
     val cancel=uiLabel("Cancel","Batal")
     val release=state.release
     if(release!=null&&state !is UpdateState.UpToDate)AvailableRelease(release)
     when(state){
-        UpdateState.Idle->UpdateAction(checkLabel,check)
+        UpdateState.Idle->UpdateAction(checkLabel,actions.check)
         is UpdateState.Unsupported->Message(if(state.development)
             uiLabel("This is a development build. It is a separate app from the official release and cannot be updated here.","Ini binaan pembangunan. Ia aplikasi berasingan daripada keluaran rasmi dan tidak boleh dikemas kini di sini.")
             else uiLabel("This is a test build without the official signature. Android cannot replace it with the official release, so it cannot be updated here.","Ini binaan ujian tanpa tandatangan rasmi. Android tidak boleh menggantikannya dengan keluaran rasmi, jadi ia tidak boleh dikemas kini di sini."))
         UpdateState.Checking->{Message(uiLabel("Checking…","Menyemak…"));Progress(null)}
-        UpdateState.NoRelease->{Message(uiLabel("No official release is available yet.","Belum ada keluaran rasmi."));UpdateAction(checkLabel,check)}
-        is UpdateState.UpToDate->{Message(uiLabel("Aksara is up to date.","Aksara sudah terkini."));UpdateAction(checkLabel,check)}
+        UpdateState.NoRelease->{Message(uiLabel("No official release is available yet.","Belum ada keluaran rasmi."));UpdateAction(checkLabel,actions.check)}
+        is UpdateState.UpToDate->{Message(uiLabel("Aksara is up to date.","Aksara sudah terkini."));UpdateAction(checkLabel,actions.check)}
         is UpdateState.Available->{
             if(state.cancelled)Message(uiLabel("Cancelled. Nothing was installed.","Dibatalkan. Tiada apa-apa dipasang."))
-            UpdateAction("Download & Install"){UpdateCenter.downloadAndInstall(context)}
+            UpdateAction("Download & Install",actions.downloadAndInstall)
         }
         is UpdateState.Downloading->{
             Progress(state.fraction)
@@ -89,24 +98,24 @@ import my.aksara.nativeapp.feature.chat.AksaraModalPages
                 AksaraText(uiLabel("$remaining remaining","Baki $remaining")+if(state.bytesPerSecond>0)" · "+Formatter.formatShortFileSize(context,state.bytesPerSecond)+uiLabel("/s","/saat") else "",
                     size=11f,color=AksaraColors.muted,tabularNums=true)
             }
-            UpdateAction(cancel,UpdateCenter::cancel)
+            UpdateAction(cancel,actions.cancel)
         }
-        is UpdateState.Verifying->{Message(uiLabel("Verifying…","Mengesahkan…"));Progress(null);UpdateAction(cancel,UpdateCenter::cancel)}
+        is UpdateState.Verifying->{Message(uiLabel("Verifying…","Mengesahkan…"));Progress(null);UpdateAction(cancel,actions.cancel)}
         is UpdateState.NeedsPermission->{
             Message(uiLabel("The download is verified. Android needs your permission for Aksara to install it. If Aksara restarts, open Update again to continue.",
                 "Muat turun telah disahkan. Android memerlukan kebenaran anda untuk Aksara memasangnya. Jika Aksara bermula semula, buka Update sekali lagi untuk menyambung."))
-            UpdateAction(uiLabel("Allow Installation","Benarkan Pemasangan")){UpdateCenter.allowInstalls(context)}
-            UpdateAction(cancel,UpdateCenter::cancel)
+            UpdateAction(uiLabel("Allow Installation","Benarkan Pemasangan"),actions.allowInstalls)
+            UpdateAction(cancel,actions.cancel)
         }
         is UpdateState.Installing->if(state.awaitingUser){
             Message(uiLabel("Confirm the installation in Android's dialog. Aksara closes while it is replaced; your data stays.","Sahkan pemasangan dalam dialog Android. Aksara ditutup ketika digantikan; data anda kekal."))
-            UpdateAction(uiLabel("Continue","Teruskan")){UpdateCenter.confirm(context)}
-            UpdateAction(cancel,UpdateCenter::cancel)
-        }else{Message(uiLabel("Preparing installation…","Menyediakan pemasangan…"));Progress(null);UpdateAction(cancel,UpdateCenter::cancel)}
+            UpdateAction(uiLabel("Continue","Teruskan"),actions.confirm)
+            UpdateAction(cancel,actions.cancel)
+        }else{Message(uiLabel("Preparing installation…","Menyediakan pemasangan…"));Progress(null);UpdateAction(cancel,actions.cancel)}
         is UpdateState.Installed->Message(uiLabel("Installed. Restart Aksara to use it.","Telah dipasang. Mulakan semula Aksara untuk menggunakannya."))
         is UpdateState.Failed->{
             Message(problemText(state.problem,state.retryAtMillis?.let{android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it))}))
-            if(release!=null)UpdateAction(uiLabel("Try Again","Cuba Lagi")){UpdateCenter.downloadAndInstall(context)} else UpdateAction(checkLabel,check)
+            if(release!=null)UpdateAction(uiLabel("Try Again","Cuba Lagi"),actions.downloadAndInstall) else UpdateAction(checkLabel,actions.check)
         }
     }
 }
@@ -124,7 +133,7 @@ import my.aksara.nativeapp.feature.chat.AksaraModalPages
 }
 
 @Composable private fun Message(text:String)=AksaraText(text,Modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
-@Composable private fun UpdateAction(label:String,onClick:()->Unit)=AksaraButton(label,onClick,Modifier.fillMaxWidth(),size=13f,height=46.dp)
+@Composable private fun UpdateAction(label:String,onClick:()->Unit)=AksaraButton(label,onClick,Modifier.fillMaxWidth().testTag("update-action"),size=13f,height=46.dp)
 @Composable private fun Progress(value:Float?){
     val bar=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50));val track=AksaraUnifiedGlass.muted.copy(alpha=.22f)
     if(value==null&&!aksaraMotionAllowed())return
