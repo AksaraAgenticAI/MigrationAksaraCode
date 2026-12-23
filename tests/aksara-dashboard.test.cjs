@@ -1,0 +1,74 @@
+"use strict";
+// Owner-approved Dashboard panel, Main Chat navigation and responsive windows.
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const root=path.join(__dirname,"..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const main="android-native/app/src/main/java/my/aksara/nativeapp/";
+const panel=read(main+"feature/dashboard/DashboardPanel.kt");
+const modules=read(main+"feature/dashboard/DashboardModules.kt");
+const screen=read(main+"feature/chat/AksaraScreen.kt");
+const settings=read(main+"feature/chat/AksaraSettings.kt");
+
+test("module identities live in one file, in the owner's order, without protected names",()=>{
+ const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
+ assert.deepEqual(rows,[["Mochy","Music Player"],["Tayang","Video Streaming"],["Suntingan","Video Editor"],["Studio","Generative Media"],
+  ["Weather","Weather Forecast"],["OpenHikes","Maps & Navigation"],["Episteme Reader","Books & Documents"],["Platen","Writing"],["Warden","Network Protection"]]);
+ for(const [name] of rows.filter(([n])=>!["Studio","Weather"].includes(n)))
+  for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);
+ assert.doesNotMatch(modules+panel,/NewPipe|"Concat/i);
+});
+
+test("a card needs a wired route or an Activity that resolves in this package",()=>{
+ assert.match(modules,/module\.route!=null\|\|module\.activity\?\.let\(resolves\)==true/);
+ assert.match(modules,/Intent\(\)\.setClassName\(context,activity\)/);
+ assert.match(modules,/packageManager\.resolveActivity\(/);
+ assert.match(panel,/availableModules\(DashboardModules\.all\)\{moduleResolves\(context,it\)\}/);
+ assert.doesNotMatch(panel,/coming soon|akan datang|placeholder/i);
+ // Every in-app route a card can open has a branch in the chat screen or the overlay.
+ const overlay=read(main+"feature/chat/AksaraOverlay.kt");
+ for(const [,route] of modules.matchAll(/_ROUTE(?::String\?)?="([a-z-]+)"/g))
+  assert.ok(screen.includes('"'+route+'"')||overlay.includes('"'+route+'"'),route);
+});
+
+test("panel content follows the approved order with only New Chat fixed",()=>{
+ const order=['item("heading"','items(modules','item("shortcuts"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
+ assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
+ assert.match(panel,/val text="Explore AKSARA"/);
+ assert.match(panel,/quote-library[\s\S]*library-shortcut[\s\S]*beyond-the-code/);
+ assert.match(panel,/AksaraText\(primary,size=16f,line=20f,weight=600/);
+ assert.match(panel,/AksaraText\(secondary,size=12f,line=16f,weight=550/);
+ assert.ok(panel.indexOf('testTag("dashboard-new-chat")')<panel.indexOf("fun DashboardContent("),"New Chat is outside the scrolling grid");
+ assert.match(panel,/\.draggable\(/);
+ assert.match(panel,/fluidityBackProgress\(/);
+});
+
+test("Main Chat has only Dashboard and Settings, and moved entries stay in Settings",()=>{
+ const top=screen.split('testTagCompat("topbar")')[1].split("WorkspaceIslandSlot(false,state,onStop)")[0];
+ assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("([^"]+)","([^"]+)"/g)].map(m=>m[2]),["Dashboard","Settings"]);
+ for(const route of ["linux-page","today","browser","literary-notice","explorer","monitor"])assert.ok(settings.includes('onOpen("'+route+'")'),route);
+ assert.doesNotMatch(screen,/"portal"|"search-hub"/);
+ for(const gone of ["AksaraHub.kt","AksaraSearchHub.kt"])assert.ok(!fs.existsSync(path.join(root,main,"feature/chat",gone)),gone);
+ // Cortex has a way back.
+ assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/WorkspaceChatReturn\(/);
+});
+
+test("no screen locks its orientation and the main window is laid out again in place",()=>{
+ for(const file of ["android-native/app/src/main/AndroidManifest.xml","android-native/app/src/debug/AndroidManifest.xml"])
+  assert.doesNotMatch(read(file),/screenOrientation/,file);
+ const activity=read("android-native/app/src/main/AndroidManifest.xml").match(/<activity[^>]*android:name="\.MainActivity"[^>]*>/)[0];
+ for(const change of ["orientation","screenSize","smallestScreenSize","screenLayout","keyboardHidden"])assert.ok(activity.includes(change),change);
+ const walk=dir=>fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(dir+"/"+e.name):e.name.endsWith(".kt")?[dir+"/"+e.name]:[]);
+ for(const dir of ["android-native/app/src/main/java","android-native/app/src/cortex/java"])
+  for(const file of walk(dir))assert.doesNotMatch(read(file),/requestedOrientation|setRequestedOrientation/,file);
+});
+
+test("pins and names are encrypted beside the archive and never enter an export",()=>{
+ const store=read(main+"core/storage/SessionStore.kt");
+ assert.match(store,/session-marks-v1\.enc/);
+ assert.match(read(main+"feature/chat/ChatLocalEraseCoordinator.kt"),/SessionMarks/);
+ const actions=read(main+"feature/chat/ChatSessionActions.kt");
+ for(const label of ["Pin","Unpin","Rename","Share","Export JSON","Delete"])assert.ok(actions.includes('"'+label),label);
+});

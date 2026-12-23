@@ -22,7 +22,8 @@
    "ranked": [
     "aksara-overview",
     "feature-status",
-    "forge-product"
+    "forge-product",
+    "conversation-history"
    ]
   },
   {
@@ -96,8 +97,8 @@
    },
    "ranked": [
     "voice-audio",
-    "conversation-history",
     "aksara-overview",
+    "conversation-history",
     "privacy-data"
    ]
   },
@@ -200,7 +201,8 @@
    "ranked": [
     "studio-antara",
     "execution-local-media",
-    "execution-paid-media"
+    "execution-paid-media",
+    "aksara-dashboard"
    ]
   },
   {
@@ -506,8 +508,8 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design",
     "aksara-overview",
+    "experience-design",
     "reverse-gravity"
    ]
   },
@@ -531,8 +533,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "linux-agent",
-    "conversation-history"
+    "conversation-history",
+    "linux-agent"
    ]
   },
   {
@@ -796,7 +798,9 @@
    },
    "ranked": [
     "linux-agent",
-    "default-journey"
+    "default-journey",
+    "aksara-dashboard",
+    "liquid-touch"
    ]
   },
   {
@@ -819,7 +823,8 @@
     "first": "studio-antara"
    },
    "ranked": [
-    "studio-antara"
+    "studio-antara",
+    "aksara-dashboard"
    ]
   },
   {
@@ -830,9 +835,9 @@
    },
    "ranked": [
     "mcp-connectors",
-    "conversation-history",
+    "askesis-memory",
     "feature-status",
-    "askesis-memory"
+    "conversation-history"
    ]
   },
   {
@@ -875,6 +880,7 @@
    },
    "ranked": [
     "default-journey",
+    "aksara-dashboard",
     "aksara-overview",
     "offline-use"
    ]
@@ -883,12 +889,33 @@
    "id": "hub-ms",
    "question": "Apa ada dalam Aksara HUB?",
    "expect": {
-    "first": "aksara-hub"
+    "first": "aksara-dashboard"
    },
    "ranked": [
-    "aksara-hub",
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "dashboard-panel-ms",
+   "question": "Apa ada dalam Dashboard?",
+   "expect": {
+    "first": "aksara-dashboard"
+   },
+   "ranked": [
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "today-widget-en",
+   "question": "Where are the Today cards and home screen widgets?",
+   "expect": {
+    "first": "dashboard-widgets"
+   },
+   "ranked": [
+    "dashboard-widgets",
+    "privacy-data",
     "aksara-overview",
-    "today-library"
+    "cortex-ssh-ui"
    ]
   },
   {
@@ -943,8 +970,7 @@
    },
    "ranked": [
     "privacy-data",
-    "connectors-catalogue",
-    "conversation-history"
+    "connectors-catalogue"
    ]
   },
   {
@@ -994,8 +1020,7 @@
    "ranked": [
     "execution-editor-debugger",
     "cortex-workstation",
-    "product-history",
-    "feature-status"
+    "product-history"
    ]
   },
   {
@@ -1212,7 +1237,7 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "liquid-touch",
+    "experience-design",
     "feature-status"
    ]
   },

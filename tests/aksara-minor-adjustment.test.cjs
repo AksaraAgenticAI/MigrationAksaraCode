@@ -11,9 +11,6 @@ test("Minor adjustment menu positions are exact", () => {
   const rootMenu=attachments.slice(attachments.indexOf('internal val attachmentMenuItems'),attachments.indexOf('/** Anchored'));
   assert.deepEqual([...rootMenu.matchAll(/AttachmentMenuItem\("([^"]+)"/g)].map(m=>m[1]),['Camera Vision','Photos','Documents','Connector','Web Search','Smart Clipboard']);
 
-  const hub = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
-  assert.ok(hub.indexOf('HubDestination("Literature"') < hub.indexOf('HubDestination("Generate Image"'));
-
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
   const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah")');
   const about = settings.indexOf('AksaraSettingsRow(uiLabel("About"');
@@ -78,10 +75,10 @@ test("Main chat uses a contextual menu and retains provider provenance", () => {
 
 test("Search and New Chat foregrounds follow the selected theme", () => {
   const search = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraGlobalSearchField.kt");
-  const hub = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
+  const dashboard = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt");
   assert.match(search, /AksaraIcon\("search", Modifier\.size\(18\.dp\), AksaraUnifiedGlass\.primary\)/);
   assert.match(search, /AksaraIcon\("close", Modifier\.size\(15\.dp\), AksaraUnifiedGlass\.primary\)/);
-  assert.match(hub, /contentColor=AksaraUnifiedGlass\.primary/);
+  assert.match(dashboard, /contentColor=AksaraUnifiedGlass\.primary/);
 });
 
 test("Theme switching restores original Liquid Glass materials and refreshes theme-bound surfaces", () => {

@@ -51,7 +51,7 @@ test("Resource-aware inference admission and release preserve cancellation",()=>
 });
 
 
-test("Today and workspace switches use direct navigation without slide or full header glass",()=>{
+test("Today and Cortex use direct navigation without slide, and the header keeps only Dashboard and Settings",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),n=read(main+"feature/chat/AksaraWorkspaceNavigation.kt");
   const top=s.split('testTagCompat("topbar")')[1].split('WorkspaceIslandSlot(false,state,onStop)')[0];
   assert.match(s,/val todayPage = 0/);
@@ -59,14 +59,11 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.match(s,/val page=currentPage/);
   assert.match(s,/workspaceState.SaveableStateProvider\(page\)/);
   assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
-  assert.match(s,/onOpenToday=\{navigateDashboard\(todayPage\)\}/);
-  assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
-  assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("(menu|search|grid|settings)"/g)].map(x=>x[1]),["menu","search","grid","settings"]);
-  assert.match(top,/AksaraWorkspaceSwitch\(false/);
+  assert.match(top,/WorkspaceHeaderIcon\("menu","Dashboard",\{[^\n]*open\("dashboard"\)\}/);
+  assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("([^"]+)"/g)].map(x=>x[1]),["menu","settings"]);
+  assert.doesNotMatch(s+n,/AksaraWorkspaceSwitch|LocalWorkspaceSelection/);
   assert.doesNotMatch(top,/oleh Shaiful Ridhwan|AksaraGlassSurface/);
-  assert.match(n,/aksaraMotionClick\(selected=selected/);
-  assert.match(n,/sharedPosition\?\.value/);
-  assert.match(s,/LocalWorkspaceSelection provides workspaceSelection/);
+  assert.match(n,/fun WorkspaceChatReturn\(/);
   assert.match(s,/if\(todayOpen\) TodayScreen/);
   assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });
@@ -127,9 +124,9 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.match(s,/var dragDown=0f/);
   assert.doesNotMatch(s,/var dragDown by remember/);
   assert.match(c,/TodayScreen\(active=true/);
-  assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
+  assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,entry=navigation\.todayEntry,onBack=\{todayOpen=false\}/);
   assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);
-  assert.match(s,/AksaraDialogHeader\("Dashboard",onBack=onBack\)/);
+  assert.match(s,/AksaraDialogHeader\(uiLabel\("Today","Hari Ini"\),onBack=onBack\)/);
   assert.match(c,/enabled=screenActive && overlay!=null/);
 });
 test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{
@@ -194,9 +191,10 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
   assert.match(row,/aksaraBouncyClick\(onClick=onClick\)/);
   assert.doesNotMatch(row,/arrow-right|HorizontalDivider/);
 });
-test("New Chat stays in Search while Session management is reached through Memory & Privacy",()=>{
-  const s=read(main+"feature/chat/AksaraSearchHub.kt"),p=read(main+"feature/chat/AksaraSettings.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
-  assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
+test("New Chat stays fixed in the Dashboard while Session management is reached through Memory & Privacy",()=>{
+  const s=read(main+"feature/dashboard/DashboardPanel.kt"),p=read(main+"feature/chat/AksaraSettings.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
+  assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewChat/);
+  assert.match(c,/onNewChat=\{startNewChat\(\)\}/);
   assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
   assert.match(p,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
   assert.match(c,/if\(attachmentLoading \|\| attachmentName!=null\) \{/);
@@ -210,7 +208,7 @@ test("New Chat stays in Search while Session management is reached through Memor
 
 
 test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
-  const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
+  const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraUtilityPage.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
   assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true,onSettings:\(\(\)->Unit\)\?=null\)/);
   assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
   assert.doesNotMatch(h,/subtitle=tool\.description/);
@@ -229,8 +227,8 @@ test("one shared header and one parent route replace overlapping navigation chro
   assert.match(s,/advancedPage->advancedTitle\?:/);
   assert.match(a,/onTitle\(selected\?\.title\?:group\.takeIf/);
   assert.doesNotMatch(a,/AksaraText\(selected\.title|AksaraText\(selected\.subtitle|AksaraText\(group,size=16f/);
-  assert.match(t,/if\(detailWindow=="map"\)detailWindow="weather"/);
-  assert.match(t,/onClose=\{detailWindow=if\(detailWindow=="map"\)"weather" else null\}/);
+  assert.match(t,/else detailWindow=if\(detailWindow=="map"\)"weather" else null/);
+  assert.match(t,/onClose=\{closeDetail\(\)\}/);
   assert.doesNotMatch(d,/AksaraButton\("[‹›<>]"/);
   assert.match(d,/contentDescription=previousMonth\},icon="arrow-left"/);
   assert.match(d,/contentDescription=nextMonth\},icon="arrow-right"/);
@@ -250,19 +248,18 @@ test("Studio and Voice pickers have exclusive presentation state",()=>{
 
 
 test("appearance separates icon color from accent and preserves semantic status",()=>{
-  const r=read(main+"feature/chat/ReactiveControls.kt"),d=read(main+"core/design/AksaraDesign.kt"),a=read(main+"core/design/AksaraAppearance.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt");
+  const r=read(main+"feature/chat/ReactiveControls.kt"),d=read(main+"core/design/AksaraDesign.kt"),a=read(main+"core/design/AksaraAppearance.kt"),s=read(main+"feature/chat/AksaraSettings.kt");
   assert.match(r,/AksaraIcon\("adaptive-intelligence-pulse",Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
   assert.match(a,/if\(LocalAksaraMotionLocked.current\)default/);
   assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
-  assert.ok(q.includes('Triple("Customize","palette"'));
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
   assert.ok(s.includes('AksaraSettingsRow(uiLabel("About"'));
   assert.ok(s.includes('AksaraAccountEntry { expanded="account" }'));
   const account=read(main+"feature/chat/AksaraLocalAccount.kt");
   assert.match(account,/fun AksaraAccountEntry[\s\S]*LocalAksaraAccount.current[\s\S]*LocalAccountAvatar/);
-  assert.ok(q.includes('Triple("Account","user"'));
+  assert.ok(s.includes('uiLabel("Account","Akaun")'));
 });
 
 
@@ -353,7 +350,7 @@ test("Global foundation unifies UI heading families while preserving literary ac
 });
 
 test("Phase II shares bounded adaptive message and composer geometry without changing terminal execution",()=>{
- const chat=read(main+"feature/chat/AksaraScreen.kt"),layout=read(main+"feature/chat/AdaptiveComposerLayout.kt"),metrics=read(main+"core/design/AdaptiveMessageMetrics.kt"),md=read(main+"core/design/FluidityMarkdown.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const chat=read(main+"feature/chat/AksaraScreen.kt"),layout=read(main+"feature/chat/AdaptiveComposerLayout.kt"),metrics=read(main+"core/design/AdaptiveMessageMetrics.kt"),md=read(main+"core/design/FluidityMarkdown.kt"),marks=read(main+"feature/chat/ChatSessionMarksCoordinator.kt");
  const c=cortexWorkspace(),agent=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
@@ -379,7 +376,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(agent,/AksaraGlassSurface\([\s\S]*?role=LiquidGlassRole\.Bubble/);
  assert.match(metrics,/messageNeedsWideLayout/);
  assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);
- assert.match(search,/plainMessagePreview\(session.messages.lastOrNull/);
+ assert.match(marks,/plainMessagePreview\(session\.title\)/);
  assert.doesNotMatch(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
  assert.match(c,/onInterrupt=\{if\(project!=null\)vm\.ssh\.cancel\(\) else vm\.interrupt\(\)\}/);
 });
@@ -406,7 +403,7 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
 });
 
 test("Phase IV shares provider overview, contextual Listen and simplified display-only Cortex facts",()=>{
- const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
+ const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),dashboard=read(main+"feature/dashboard/DashboardPanel.kt");
  const access=read(main+"feature/chat/PersonalProviderContent.kt");
  assert.match(access,/ProviderHealthContent\(state,onRefresh/);
  assert.match(access,/listOf\("Adaptive","BYOK"\)/);
@@ -430,7 +427,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(listen,/TextToSpeech\(app\)/);
  assert.match(listen,/abandonAudioFocusRequest/);
  assert.match(s,/cancelSpeech\(\);listen\.stop\(\);listeningMode=false/);
- assert.ok(search.indexOf('AksaraButton(uiLabel("New Chat"')>search.indexOf('AksaraFixedLazyPages('));
+ assert.ok(dashboard.indexOf('AksaraButton(uiLabel("New Chat"')>dashboard.indexOf('DashboardContent(state'));
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);
  assert.match(c,/shellEnv\["AKSARA_ANDROID_RELEASE"\]=android.os.Build.VERSION.RELEASE/);
@@ -456,10 +453,10 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   assert.match(notification,/heightIn\(min=43\.dp\)/);
   assert.match(notification,/Column\(Modifier\.fillMaxWidth\(\),verticalArrangement=Arrangement\.spacedBy\(8\.dp\)\)/);
   assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
-  assert.match(today,/weight\(if\(compact\)\.31f else \.26f\)/);
-  assert.match(today,/weight\(if\(compact\)\.29f else \.33f\)/);
-  assert.match(today,/weight\(if\(compact\)\.20f else \.20f\),uiLabel\("Crypto market","Pasaran kripto"\)/);
-  assert.match(today,/weight\(if\(compact\)\.20f else \.21f\),\"GitHub\"/);
+  assert.match(today,/cardHeight\(if\(compact\)\.31f else \.26f,112\)/);
+  assert.match(today,/cardHeight\(if\(compact\)\.29f else \.33f,132\)/);
+  assert.match(today,/cardHeight\(\.20f,96\)\),uiLabel\("Crypto market","Pasaran kripto"\)/);
+  assert.match(today,/cardHeight\(if\(compact\)\.20f else \.21f,88\)\),\"GitHub\"/);
 
   const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
   assert.match(cortexRuntime,/const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"/);
