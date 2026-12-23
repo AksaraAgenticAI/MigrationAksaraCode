@@ -1,5 +1,6 @@
 package my.aksara.nativeapp
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -49,7 +50,8 @@ class VisualEffectsTest {
     private fun waterThreads()=Thread.getAllStackTraces().keys.count{it.name=="aksara-liquid"}
     private fun shakeListeners()=aksara.shell("dumpsys sensorservice").lines()
         .count{it.contains("feature.chat.GravitySensor")&&it.contains("WakeLockRefCount")}
-    private fun running()="water threads=${waterThreads()}, shake listeners=${shakeListeners()}, extra work=${NativeResourceGovernor.allowExtraWork(aksara.app)}, effects=${NativeResourceGovernor.allowEffects(aksara.app)}"
+    private fun running()="water threads=${waterThreads()}, shake listeners=${shakeListeners()}, extra work=${NativeResourceGovernor.allowExtraWork(aksara.app)}, effects=${NativeResourceGovernor.allowEffects(aksara.app)}, "+
+        "available memory=${ActivityManager.MemoryInfo().also{aksara.app.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}.run{"${availMem shr 20} of ${totalMem shr 20} MB, low=$lowMemory"}}"
     private fun stroke(){val w=aksara.device.displayWidth;val h=aksara.device.displayHeight
         aksara.device.swipe(w/4,h*6/10,w*3/4,h*6/10,30)}
     private fun waterMoves()=aksara.until("a finger stirs the water",detail=::running){

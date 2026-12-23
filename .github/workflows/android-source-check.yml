@@ -385,7 +385,8 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
-          printf 'disk.dataPartition.size=8G\nhw.camera.back=emulated\n' >> "$ANDROID_AVD_HOME/forge-api35.avd/config.ini"
+          # As much memory as a phone: the app rests optional effects below 384 MB available, which is correct but not what is tested.
+          printf 'disk.dataPartition.size=8G\nhw.camera.back=emulated\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/forge-api35.avd/config.ini"
       - name: Run isolated Forge visual and device verification
         id: forge-visual
         if: env.EMULATOR == 'true' || env.UPGRADE == 'true'
