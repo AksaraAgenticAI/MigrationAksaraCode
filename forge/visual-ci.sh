@@ -90,6 +90,8 @@ fi
 [[ "$app" != none ]] || exit "$upgrade_failed"
 wait_transport
 wifi_off
+# Follows the tests, so the last one before an emulator crash stays on record.
+a logcat -v time -s TestRunner AndroidRuntime > "$out/test-progress.log" 2>&1 &
 FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-5554 "$app" "$test" "$capture"
 # The neutral layout capture disables global animations for deterministic geometry.
 # Restore them for the workspace’s separately recorded motion and lifecycle regression evidence.

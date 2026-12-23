@@ -323,7 +323,7 @@ fun StudioContent() {
             StudioInput(prompt,{prompt=it},uiLabel("What do you want to see?","Apa yang kau nak lihat?"),94.dp)
             Spacer(Modifier.height(7.dp))
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                AksaraButton(uiLabel("Image templates","Template Imej"),{studioDialog="templates"},Modifier.weight(1f),size=10f,height=34.dp)
+                AksaraButton(uiLabel("Image templates","Template Imej"),{studioDialog="templates"},Modifier.weight(1.3f),size=10f,height=34.dp)
                 AksaraButton(uiLabel("Prompt ideas","Idea Prompt"),{studioDialog="ideas"},Modifier.weight(1f),size=10f,height=34.dp)
                 AksaraButton(if(enhancing)uiLabel("Processing","Memproses") else uiLabel("Enhance","Perkemas"),{if(!enhancing){enhancing=true;enhanceJob=scope.launch{try{enhanced=StudioGateway.enhance(prompt)}catch(e:CancellationException){throw e}catch(e:Exception){message=e.message.orEmpty()}finally{enhancing=false}}}},Modifier.weight(1f),size=10f,height=34.dp,enabled=prompt.isNotBlank()&&!enhancing)
             }

@@ -65,10 +65,13 @@ a shell settings put global transition_animation_scale 0
 a shell settings put global animator_duration_scale 0
 a shell settings put secure immersive_mode_confirmations confirmed
 remote=/sdcard/Android/data/io.renaissance.dev/files/visual
-for spec in '360 800' '390 844' '393 852' '412 915'; do
-  read -r width height <<< "$spec"
+# 393 dp is drawn at twice the density: rotating an odd pixel width crashed the emulator (SIGSEGV) on CI, and
+# phones of this width have an even number of pixels. The third value is that scale; visual-evidence.py has the same.
+for spec in '360 800 1' '390 844 1' '393 852 2' '412 915 1'; do
+  read -r width height scale <<< "$spec"
   wait_transport
-  a shell wm size "${width}x${height}"
+  a shell wm density "$((160*scale))"
+  a shell wm size "$((width*scale))x$((height*scale))"
   a shell rm -rf "$remote"
   if ! a shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/test-$width.txt" 2>&1; then
     cat "$out/test-$width.txt" >&2

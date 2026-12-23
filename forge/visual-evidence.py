@@ -11,6 +11,8 @@ import tempfile
 import shutil
 
 VIEWPORTS = ((360,800),(390,844),(393,852),(412,915))
+# Pixels per dp where it is not 1; visual-offline.sh sets the same density.
+SCALES = {393: 2}
 SCREENS = ("welcome","connection","dashboard","thinking","attachments","voice-permission",
            "streaming","chat","composer-focused","voice","studio")
 # Captured in both orientations by the same instrumentation class; not part of the preservation comparison.
@@ -25,15 +27,17 @@ def digest(p):
 
 def capture(root,width,height,screen,folder=None):
     folder=folder or width
+    scale=SCALES.get(folder,1)
+    pixels=(width*scale,height*scale)
     base=root/str(folder)/f"{folder}-{screen}"
     png=base.with_suffix(".png")
     with png.open("rb") as f:
         h=f.read(24)
-    if len(h)!=24 or h[:8]!=b"\x89PNG\r\n\x1a\n" or h[12:16]!=b"IHDR" or struct.unpack(">II",h[16:24])!=(width,height):
+    if len(h)!=24 or h[:8]!=b"\x89PNG\r\n\x1a\n" or h[12:16]!=b"IHDR" or struct.unpack(">II",h[16:24])!=pixels:
         raise ValueError(f"Invalid or mismatched PNG header: {base.name}")
     meta_file=base.with_suffix(".capture.json")
     meta=json.loads(meta_file.read_text(encoding="utf-8"))
-    if meta.get("systemEducationVisible") is not False or (meta.get("width"),meta.get("height"))!=(width,height) or meta.get("density")!=1.0:
+    if meta.get("systemEducationVisible") is not False or (meta.get("width"),meta.get("height"))!=pixels or meta.get("density")!=float(scale):
         raise ValueError(f"Invalid capture metadata: {base.name}")
     sem_file=base.with_suffix(".json")
     nodes=json.loads(sem_file.read_text(encoding="utf-8"))
@@ -54,9 +58,9 @@ def capture(root,width,height,screen,folder=None):
             if len(matches)!=1:
                 raise ValueError(f"Missing or ambiguous required semantics tag: {base.name}/{tag}")
             rect=matches[0]
-            if rect["width"]<=0 or rect["height"]<=0 or rect["x"]<8 or rect["x"]+rect["width"]>width-8:
+            if rect["width"]<=0 or rect["height"]<=0 or rect["x"]<8*scale or rect["x"]+rect["width"]>(width-8)*scale:
                 raise ValueError(f"Clipped critical control: {base.name}/{tag}")
-    return {"width":width,"height":height,"screen":screen,"pngSha256":digest(png),
+    return {"width":width,"height":height,"scale":scale,"screen":screen,"pngSha256":digest(png),
             "metadataSha256":digest(meta_file),"semanticsSha256":digest(sem_file),
             "semanticsNodes":len(nodes),"criticalTags":tags}
 

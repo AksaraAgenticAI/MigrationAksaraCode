@@ -412,6 +412,14 @@ jobs:
             ip link set lo up
             exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" JAVA_HOME="${10}" bash forge/visual-ci.sh forge-api35 "$6" "$7" "$8" "$9"
           ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:$JAVA_HOME/bin:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$app" "$test_apk" "$RUNNER_TEMP/forge-visual-evidence" "$upgrade_builds" "$JAVA_HOME"
+      - name: Record where the emulator crashed
+        if: ${{ !cancelled() && steps.forge-visual.outcome == 'failure' }}
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/forge-visual-evidence/host-crash.txt"
+          sudo dmesg > "$RUNNER_TEMP/dmesg.txt"
+          grep -iE 'segfault|general protection|oom|killed process' "$RUNNER_TEMP/dmesg.txt" > "$log" || echo "No crash recorded by the host kernel." > "$log"
+          cat "$log"
       - name: Upload Forge visual evidence and failure diagnostics
         if: ${{ !cancelled() && (steps.forge-visual.outcome == 'success' || steps.forge-visual.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

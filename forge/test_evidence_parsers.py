@@ -145,6 +145,25 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 visual.capture(Path(tmp), 360, 800, "inspector-landscape")
 
+    def test_viewport_scales_match_the_harness_and_keep_pixels_even(self):
+        shell = (Path(__file__).resolve().parent / "visual-offline.sh").read_text()
+        specs = [tuple(map(int, s.split())) for s in re.search(r"for spec in ((?:'[^']+' ?)+); do", shell).group(1).strip("'").split("' '")]
+        self.assertEqual(specs, [(w, h, visual.SCALES.get(w, 1)) for w, h in visual.VIEWPORTS])
+        self.assertTrue(all(w * s % 2 == 0 for w, h, s in specs))
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "393"
+            folder.mkdir()
+            base = folder / "393-chat"
+            base.with_suffix(".json").write_text(json.dumps([{"tag": "", "rect": {"x": 0, "y": 0, "width": 786, "height": 1704}}]))
+            for width, height, density, valid in ((786, 1704, 2.0, True), (393, 852, 1.0, False), (786, 1704, 1.0, False)):
+                base.with_suffix(".png").write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", width, height))
+                base.with_suffix(".capture.json").write_text(json.dumps({"width": width, "height": height, "density": density, "systemEducationVisible": False}))
+                if valid:
+                    self.assertEqual(visual.capture(Path(tmp), 393, 852, "chat")["scale"], 2)
+                else:
+                    with self.assertRaises(ValueError):
+                        visual.capture(Path(tmp), 393, 852, "chat")
+
     def test_old_portal_does_not_count_as_dashboard_capture(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

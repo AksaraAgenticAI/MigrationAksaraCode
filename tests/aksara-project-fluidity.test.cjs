@@ -172,7 +172,8 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
 test("welcome footer spacing preserves typography",()=>{
  const s=read(main+"feature/chat/AksaraScreen.kt");
  const footer=s.slice(s.indexOf('testTagCompat("thinking-suggestion-row")'),s.indexOf("val quoteContinuation="));
- assert.match(footer,/val fit=\(available\/total.coerceAtLeast\(1\)\).coerceIn\(\.35f,1f\)/);
+ assert.match(footer,/var fit=\(available\/total.coerceAtLeast\(1\)\).coerceIn\(\.35f,1f\)/);
+ assert.match(footer,/while\(fitted>available&&fit>\.35f\)/,"the row shrinks until it really fits");
  assert.match(footer,/\.coerceIn\(0.dp,16.dp\)/);
  assert.match(footer,/Arrangement.spacedBy\(itemGap,Alignment.CenterHorizontally\)/);
  assert.match(footer,/Arrangement.spacedBy\(4.dp\)/);
