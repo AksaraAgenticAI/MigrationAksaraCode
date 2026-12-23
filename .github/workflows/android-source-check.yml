@@ -417,7 +417,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/forge-visual-evidence/host-crash.txt"
-          sudo dmesg > "$RUNNER_TEMP/dmesg.txt"
+          sudo dmesg | tee "$RUNNER_TEMP/dmesg.txt" > /dev/null
           grep -iE 'segfault|general protection|oom|killed process' "$RUNNER_TEMP/dmesg.txt" > "$log" || echo "No crash recorded by the host kernel." > "$log"
           cat "$log"
       - name: Upload Forge visual evidence and failure diagnostics
