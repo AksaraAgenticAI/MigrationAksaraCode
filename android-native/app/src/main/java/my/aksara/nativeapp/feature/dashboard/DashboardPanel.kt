@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -133,12 +135,14 @@ private val panelRadius=28.dp
     val fullRow:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
     val enabled=state.loaded&&!state.busy
     val currentId=state.messages.firstOrNull()?.id
-    LazyVerticalGrid(GridCells.Fixed(columns),modifier.fillMaxWidth().testTag("dashboard-grid"),state=scroll,
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val heights=dashboardCardHeights(modules,maxWidth,columns)
+    LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize().testTag("dashboard-grid"),state=scroll,
         contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=14.dp,bottom=12.dp),
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
         item("heading",span=fullRow){DashboardHeading()}
-        items(modules,key={"module-"+it.id},contentType={"module"}){module->
-            DashboardCard(module){openModule(context,module,onNavigate)}
+        itemsIndexed(modules,key={_,it->"module-"+it.id},contentType={_,_->"module"}){index,module->
+            DashboardCard(module,heights[index]){openModule(context,module,onNavigate)}
         }
         item("shortcuts",span=fullRow){
             Column(Modifier.fillMaxWidth().padding(top=6.dp)) {
@@ -164,6 +168,26 @@ private val panelRadius=28.dp
             DashboardChatRow(conversationTitle(session,marks),session.messages.any{it.id==currentId},enabled,{onRestore(session.startId)}){onActions(session.startId)}
         }
     }
+    }
+}
+
+@Composable private fun primaryStyle()=aksaraResolvedTextStyle(16f,20f,600,AksaraUnifiedGlass.primary)
+@Composable private fun secondaryStyle()=aksaraResolvedTextStyle(12f,16f,550,AksaraUnifiedGlass.secondary)
+
+/** Measured with the styles the cards draw with, at the current font scale and language. */
+@Composable private fun dashboardCardHeights(modules:List<DashboardModule>,grid:Dp,columns:Int):List<Dp> {
+    val density=LocalDensity.current
+    val measurer=rememberTextMeasurer(cacheSize=0)
+    val primary=primaryStyle()
+    val secondary=secondaryStyle()
+    return remember(modules,grid,columns,density,measurer,primary,secondary) {
+        val width=Constraints(maxWidth=with(density){DashboardLayout.labelWidth(grid.value,columns).dp.roundToPx()})
+        fun lines(text:String,style:androidx.compose.ui.text.TextStyle)=
+            measurer.measure(AnnotatedString(text),style,overflow=TextOverflow.Ellipsis,maxLines=2,constraints=width).size.height
+        DashboardLayout.rowHeights(modules.map{
+            with(density){(lines(it.primary,primary)+lines(it.secondary,secondary)).toDp().value}+DashboardLayout.CARD_CHROME
+        },columns).map{it.dp}
+    }
 }
 
 /** Always one line: the size follows the panel, never the other way round. */
@@ -177,22 +201,20 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun DashboardCard(module:DashboardModule,onClick:()->Unit) {
+@Composable private fun DashboardCard(module:DashboardModule,height:Dp,onClick:()->Unit) {
     val primary=module.primary
     val secondary=module.secondary
-    // Two text lines each are reserved at the current font scale, so every card in a row has the same height.
-    val height=(60f+72f*LocalDensity.current.fontScale).dp
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(height).aksaraBouncyClick(onClick=onClick)
+    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height).aksaraBouncyClick(onClick=onClick)
         .semantics(mergeDescendants=true){contentDescription="$primary, $secondary"}.testTag("dashboard-module-${module.id}"),
         radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
-        Column(Modifier.fillMaxSize().padding(11.dp)) {
-            Box(Modifier.size(26.dp),contentAlignment=Alignment.Center) {
-                if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(26.dp),contentScale=ContentScale.Fit)
-                else AksaraIcon(module.icon,Modifier.size(24.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+        Column(Modifier.fillMaxWidth().padding(DashboardLayout.CARD_PADDING.dp)) {
+            Box(Modifier.size(DashboardLayout.CARD_ICON.dp),contentAlignment=Alignment.Center) {
+                if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(DashboardLayout.CARD_ICON.dp),contentScale=ContentScale.Fit)
+                else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
             }
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(DashboardLayout.CARD_ICON_GAP.dp))
             AksaraText(primary,size=16f,line=20f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=2,overflow=TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(DashboardLayout.CARD_LABEL_GAP.dp))
             AksaraText(secondary,size=12f,line=16f,weight=550,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
     }

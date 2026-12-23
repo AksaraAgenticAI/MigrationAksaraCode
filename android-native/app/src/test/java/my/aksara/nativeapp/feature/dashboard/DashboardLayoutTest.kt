@@ -22,6 +22,17 @@ class DashboardLayoutTest {
             assertTrue(DashboardLayout.columns(panel,2f)>=2)
         }
     }
+    @Test fun aRowIsAsTallAsItsTallestCardAndNoTaller() {
+        assertEquals(listOf(80f,80f,120f,120f,90f),DashboardLayout.rowHeights(listOf(80f,70f,120f,75f,90f),2))
+        assertEquals(listOf(120f,120f,120f,90f,90f),DashboardLayout.rowHeights(listOf(80f,70f,120f,75f,90f),3))
+        assertEquals(emptyList<Float>(),DashboardLayout.rowHeights(emptyList(),2))
+    }
+    @Test fun labelsKeepAReadableWidthOnASmallPhone() {
+        for(window in listOf(320f,360f,412f)) {
+            val panel=DashboardLayout.panelWidth(window)
+            assertTrue("$window",DashboardLayout.labelWidth(panel,DashboardLayout.columns(panel))>=60f)
+        }
+    }
     @Test fun swipeClosesByDistanceOrFlickAndAnOppositeFlickKeepsItOpen() {
         assertFalse(DashboardLayout.closes(-20f,260f,0f))
         assertTrue(DashboardLayout.closes(-100f,260f,0f))

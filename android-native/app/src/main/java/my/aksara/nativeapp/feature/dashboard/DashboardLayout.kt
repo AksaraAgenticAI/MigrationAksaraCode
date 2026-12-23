@@ -8,6 +8,10 @@ internal object DashboardLayout {
     const val PANEL_MAX=760f
     const val PADDING=12f
     const val GAP=8f
+    const val CARD_PADDING=10f
+    const val CARD_ICON=24f
+    const val CARD_ICON_GAP=7f
+    const val CARD_LABEL_GAP=1f
     private const val CARD_MIN=152f
     private const val COLUMNS_MAX=4
     /** Past a quarter of the panel, or a deliberate flick, a swipe closes instead of springing back. */
@@ -21,6 +25,14 @@ internal object DashboardLayout {
         val card=CARD_MIN*fontScale.coerceIn(1f,1.6f)
         return ((panel-2*PADDING+GAP)/(card+GAP)).toInt().coerceIn(2,COLUMNS_MAX)
     }
+    /** Width left for the two labels of a card. */
+    fun labelWidth(grid:Float,columns:Int):Float=
+        ((grid-2*PADDING-(columns-1)*GAP)/columns-2*CARD_PADDING).coerceAtLeast(1f)
+    /** Everything in a card that is not text. */
+    const val CARD_CHROME=2*CARD_PADDING+CARD_ICON+CARD_ICON_GAP+CARD_LABEL_GAP
+    /** Each card takes the height of the tallest one in its own row, so a long name never adds empty space elsewhere. */
+    fun rowHeights(heights:List<Float>,columns:Int):List<Float> =
+        heights.chunked(columns).flatMap{row->List(row.size){row.max()}}
     /** [offset] is the negative horizontal displacement of the panel. */
     fun closes(offset:Float,width:Float,velocity:Float):Boolean = when {
         velocity<=-CLOSE_VELOCITY->true
