@@ -6,16 +6,16 @@ import org.junit.Test
 class GlobalVisualPolicyTest {
     @Test fun weightsRetainHierarchy(){
         val p=AksaraVisualPolicy
-        assertEquals(listOf(450,500,550,600,650,650,700),listOf(400,450,500,550,600,650,700).map(p::opticalWeight))
+        assertEquals(listOf(500,550,600,650,700,700,700),listOf(400,450,500,550,600,650,700).map(p::opticalWeight))
         assertEquals(300,p.opticalWeight(300))
-        assertTrue(p.nativeBodyAxes.contains("'wght' 450"))
+        assertTrue(p.nativeBodyAxes.contains("'wght' 500"))
         assertEquals(0f,p.trackingSp(11f),.001f)
     }
     @Test fun secondaryInkAddsOnlyOneOpticalWeightStep(){
         val p=AksaraVisualPolicy
-        assertEquals(500,p.secondaryOpticalWeight(400,true))
-        assertEquals(600,p.secondaryOpticalWeight(500,true))
-        assertEquals(450,p.secondaryOpticalWeight(400,false))
+        assertEquals(550,p.secondaryOpticalWeight(400,true))
+        assertEquals(650,p.secondaryOpticalWeight(500,true))
+        assertEquals(500,p.secondaryOpticalWeight(400,false))
         assertEquals(1000,p.secondaryOpticalWeight(1000,true))
     }
     @Test fun precisionSizeHasOneBoundedPassAndPreservesProtectedText(){
@@ -51,7 +51,8 @@ class GlobalVisualPolicyTest {
         assertEquals(0f,p.shadowAlpha(.5f),.001f)
         assertEquals(0f,p.shadowAlpha(.6f),.001f)
         assertTrue(p.shadowAlpha(.9f)>0f)
-        assertTrue(p.shadowAlpha(1f,true)<=.221f)
+        assertTrue(p.shadowAlpha(.67f)>=.36f)
+        assertTrue(p.shadowAlpha(1f,true)<=.561f)
         assertTrue("readable text starts earlier", p.shadowAlpha(.5f,true)>0f)
     }
     @Test fun modalGlassTokensAreGlobalAndSeparateFromBubbleMaterial(){

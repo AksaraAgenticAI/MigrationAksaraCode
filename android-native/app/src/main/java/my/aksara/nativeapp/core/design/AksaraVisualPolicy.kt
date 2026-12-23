@@ -14,11 +14,11 @@ internal object AksaraVisualPolicy {
     val lightSecondary=Color(0xFF514A43)
     val lightMuted=Color(0xFF554E47)
     fun opticalWeight(requested:Int):Int = when(requested){
-        400->450
-        450->500
-        500->550
-        550->600
-        600->650
+        400->500
+        450->550
+        500->600
+        550->650
+        600,650->700
         else->requested.coerceIn(1,1000)
     }
     /** One 50-unit optical weight step for secondary UI ink; no size or line-height change. */
@@ -48,12 +48,13 @@ internal object AksaraVisualPolicy {
     /**
      * Contrast for light ink over a bright wallpaper: a tight (1dp) glyph shadow, never a dark layer. The glass tint
      * is 8% (post-build #754), so the shadow starts at a lower wallpaper brightness and reaches a little further than
-     * it did over the former 21% tint; it stays a per-glyph edge, not a halo.
+     * it did over the former 21% tint. Owner-approved 2026-12-23: denser, so white ink holds over bright sand and sky.
+     * It stays a per-glyph edge, not a halo.
      */
     fun shadowAlpha(risk:Float,readable:Boolean=false):Float {
         val threshold=if(readable).45f else .60f
         if(risk<=threshold)return 0f
-        return .10f+.12f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
+        return .36f+.20f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
     }
 }
 // Preserve literary and terminal content without changing its existing motion or palette.

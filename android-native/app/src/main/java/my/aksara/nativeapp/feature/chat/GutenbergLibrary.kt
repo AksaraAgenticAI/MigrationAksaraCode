@@ -38,13 +38,22 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
 import my.aksara.nativeapp.feature.library.*
 
+/** Original artwork; Project Gutenberg's own mark is a trademark and is not used. */
+private val literatureArtwork=mapOf("library" to my.aksara.nativeapp.R.drawable.dashboard_puisi,
+    "quote-library" to my.aksara.nativeapp.R.drawable.dashboard_wisdom,"gutenberg" to my.aksara.nativeapp.R.drawable.dashboard_gutenberg)
+
 @Composable internal fun LiteratureDirectory(onClose:()->Unit,onSelect:(String)->Unit){
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader("Literature",onBack=onClose)
             listOf("Puisi Gaya Bebas" to "library","Words of Wisdom" to "quote-library",
                 "Project Gutenberg" to "gutenberg").forEach{(label,route)->
-                AksaraButton(label,{onSelect(route)},Modifier.fillMaxWidth(),height=44.dp)
+                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=52.dp).aksaraBouncyClick{onSelect(route)},radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(literatureArtwork.getValue(route)),null,Modifier.size(32.dp))
+                        AksaraText(label,Modifier.weight(1f),size=14f,line=19f,weight=600,color=AksaraUnifiedGlass.primary)
+                    }
+                }
             }
         }
     }

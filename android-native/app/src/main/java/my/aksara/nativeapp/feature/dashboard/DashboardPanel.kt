@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.dashboard
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
+import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.*
 import kotlin.math.roundToInt
@@ -146,9 +148,9 @@ private val panelRadius=28.dp
         }
         item("shortcuts",span=fullRow){
             Column(Modifier.fillMaxWidth().padding(top=6.dp)) {
-                DashboardShortcut("Words of Wisdom","react"){onNavigate("quote-library")}
-                DashboardShortcut("Puisi Gaya Bebas","novel"){onNavigate("library-shortcut")}
-                DashboardShortcut("Beyond the Code","code-module"){onNavigate("beyond-the-code")}
+                DashboardShortcut("Words of Wisdom",R.drawable.dashboard_wisdom){onNavigate("quote-library")}
+                DashboardShortcut("Puisi Gaya Bebas",R.drawable.dashboard_puisi){onNavigate("library-shortcut")}
+                DashboardShortcut("Beyond the Code",R.drawable.dashboard_code){onNavigate("beyond-the-code")}
                 DashboardDivider(Modifier.padding(top=6.dp))
             }
         }
@@ -220,10 +222,10 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun DashboardShortcut(label:String,icon:String,onClick:()->Unit) {
+@Composable private fun DashboardShortcut(label:String,@DrawableRes artwork:Int,onClick:()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=46.dp).aksaraBouncyClick(onClick=onClick).padding(horizontal=4.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        AksaraIcon(icon,Modifier.size(20.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+        Image(painterResource(artwork),null,Modifier.size(28.dp))
         AksaraText(label,Modifier.weight(1f),size=14f,line=19f,weight=550,color=AksaraUnifiedGlass.primary)
     }
 }
