@@ -48,7 +48,7 @@ internal object DashboardModules {
     )
 }
 
-/** One card. Exactly one of [activity] or [route] makes it available; [artwork] is AKSARA's own logo for it. */
+/** One card. Exactly one of [activity] or [route] makes it available; [artwork] is its logo, on the tile all of them share. */
 internal data class DashboardModule(
     val id:String,
     val primary:String,
@@ -61,6 +61,8 @@ internal data class DashboardModule(
 
 internal fun availableModules(modules:List<DashboardModule>,resolves:(String)->Boolean):List<DashboardModule> =
     modules.filter{module->module.route!=null||module.activity?.let(resolves)==true}
+
+internal fun dashboardModule(id:String?):DashboardModule? = id?.let{wanted->DashboardModules.all.firstOrNull{it.id==wanted}}
 
 internal fun moduleIntent(context:Context,activity:String):Intent=Intent().setClassName(context,activity)
 /** True only for an activity this very package declares and can start. */

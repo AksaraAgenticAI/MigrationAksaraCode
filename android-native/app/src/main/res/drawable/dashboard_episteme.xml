@@ -1,12 +1,51 @@
-<!-- Original AKSARA artwork for a Dashboard card. Not an upstream logo. -->
+<!-- The mark of Episteme Reader, Aryan-Raj3112/episteme, AGPL-3.0, on AKSARA's shared tile. Paths unmodified. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
     <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#0B4746" android:endColor="#33978A" />
+            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#C9D9F2" android:endColor="#F2F6FD" />
         </aapt:attr>
     </path>
-    <path android:fillColor="#F7FBFA" android:pathData="M24 15.6C19.8 12.8 14.6 12.2 8.6 13.4V33.8C14.6 32.6 19.8 33.2 24 36Z" />
-    <path android:fillColor="#CFE4E0" android:pathData="M24 15.6C28.2 12.8 33.4 12.2 39.4 13.4V33.8C33.4 32.6 28.2 33.2 24 36Z" />
-    <path android:fillColor="#FF8A73" android:pathData="M29.4 12.9L34.4 12.8V23.6L31.9 21.2L29.4 23.8Z" />
+    <group android:scaleX="0.0925" android:scaleY="0.0925" android:translateX="-9.39" android:translateY="-9.76">
+        <path android:pathData="M188 316C254 316 314 351 347 470H188Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="192" android:startY="318" android:endX="350" android:endY="472">
+                    <item android:offset="0" android:color="#e7effb" />
+                    <item android:offset="0.3" android:color="#d9e5f7" />
+                    <item android:offset="0.62" android:color="#c4d6ef" />
+                    <item android:offset="1" android:color="#a9c0e1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M188 383C255 383 312 413 347 470H188Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="192" android:startY="386" android:endX="350" android:endY="472">
+                    <item android:offset="0" android:color="#7e9cca" />
+                    <item android:offset="0.32" android:color="#6b8abd" />
+                    <item android:offset="0.66" android:color="#5775aa" />
+                    <item android:offset="1" android:color="#3f5786" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M347 470C350 347 418 260 534 260V364C445 364 384 400 347 470">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="347" android:startY="263" android:endX="535" android:endY="447">
+                    <item android:offset="0" android:color="#f1f7ff" />
+                    <item android:offset="0.3" android:color="#a9cbfc" />
+                    <item android:offset="0.62" android:color="#7cadf7" />
+                    <item android:offset="1" android:color="#5c9cf1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M347 470C384 400 445 364 534 364V470H347Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="347" android:startY="357" android:endX="535" android:endY="474">
+                    <item android:offset="0" android:color="#0d47c9" />
+                    <item android:offset="0.3" android:color="#1550d3" />
+                    <item android:offset="0.62" android:color="#2358ce" />
+                    <item android:offset="1" android:color="#33479f" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>

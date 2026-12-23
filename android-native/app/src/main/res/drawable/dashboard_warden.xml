@@ -1,13 +1,13 @@
-<!-- Original AKSARA artwork for a Dashboard card. Not an upstream logo. -->
+<!-- The mark of Warden, sammyZi/warden, GPL-3.0, on AKSARA's shared tile. Paths unmodified. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
     <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#1E2C39" android:endColor="#587388" />
+            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#1C1F19" android:endColor="#434938" />
         </aapt:attr>
     </path>
-    <path android:fillColor="#F7FBFA" android:pathData="M24 9L36 13.4V23.2C36 30.6 31 36.4 24 39.2C17 36.4 12 30.6 12 23.2V13.4Z" />
-    <path android:fillColor="#C9D6DE" android:pathData="M24 9L36 13.4V23.2C36 30.6 31 36.4 24 39.2Z" />
-    <path android:fillColor="#FF8A73" android:pathData="M20.5 21.4a3.5 3.5 0 1 0 7.0 0a3.5 3.5 0 1 0 -7.0 0Z" />
-    <path android:fillColor="#FF8A73" android:pathData="M22.3 23H25.7L26.8 30H21.2Z" />
+    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="-9.48" android:translateY="-9.48">
+        <path android:fillColor="#D8F23C" android:pathData="M54,29L74,37L74,52.5C74,66 65,74.5 54,79C43,74.5 34,66 34,52.5L34,37Z" />
+        <path android:strokeColor="#0E0F0D" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44.9,53L51.6,59.8L64.1,46.8" />
+    </group>
 </vector>
