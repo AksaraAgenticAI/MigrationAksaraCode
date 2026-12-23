@@ -39,12 +39,11 @@ class KeyboardScrollPolicyTest {
         assertEquals(0,settledImeBottom(0,0))
         assertEquals(320,settledImeBottom(320,320))
     }
-    @Test fun editableProviderModalsRespectImeWhilePassivePortalDoesNot() {
+    @Test fun editableProviderModalsRespectImeWhilePassivePanelsDoNot() {
         assertEquals(true,overlayNeedsImeSpace("thinking"))
         assertEquals(true,overlayNeedsImeSpace("connection"))
         assertEquals(true,overlayNeedsImeSpace("connectors"))
-        assertEquals(false,overlayNeedsImeSpace("portal"))
-        assertEquals(true,overlayNeedsImeSpace("search-hub"))
+        assertEquals(false,overlayNeedsImeSpace("dashboard"))
         assertEquals(true,overlayNeedsImeSpace("settings"))
         assertEquals(true,overlayNeedsImeSpace("studio"))
     }

@@ -15,42 +15,8 @@ private val tools=listOf(
     HubTool("Media Engine","FFmpeg","video","media"),
     HubTool("Aksara Linux Cortex","Native ELF Loader · Ubuntu ARM64","terminal","linux-observe"),
 )
-/** Hub is a launcher only; technical tools live in Settings. Order is owner-locked:
- * Browser, Literature, Generate Image, Generate Video. Music Player and Video Editor are retired. */
-internal data class HubDestination(val title:String,val icon:String,val route:String)
-internal val AksaraHubDestinations=listOf(
-    HubDestination("Browser","globe","browser"),
-    HubDestination("Literature","novel","literary-notice"),
-    HubDestination("Generate Image","image","studio"),
-    HubDestination("Generate Video","generate-video","studio-video")
-)
-
-/** Routes of retired HUB applications; reaching one (stale deep link, old state) closes the overlay. */
+/** Routes of retired applications; reaching one (stale deep link, old state) closes the overlay. */
 internal val RetiredMediaRoutes=setOf("music-player","video-editor")
-
-/** Use the exact Settings shell and directory cards instead of stretching tiles. */
-@Composable internal fun AksaraHub(onClose:()->Unit,onNavigate:(String)->Unit){
-    AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,refinedWallpaperOptics=true){
-        Box(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding)){
-            AksaraModalPages(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp),enabled=false){
-                AksaraDialogHeader("Aksara HUB",onClose)
-                Spacer(Modifier.height(10.dp))
-                AksaraSettingsCluster {
-                    AksaraHubDestinations.forEach{destination->
-                        val label=if(destination.route=="external-home")uiLabel("Main Website","Laman Utama") else destination.title
-                        val artwork=when(destination.route){
-                            "browser"->"browser"
-                            "literary-notice"->"sastera"
-                            "studio"->"image-generation"
-                            else->destination.icon
-                        }
-                        AksaraSettingsRow(label,artwork,{onNavigate(destination.route)},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** One independently navigable page per native capability. Header is fixed;
  * scrollable tool content never expands the Settings directory. */

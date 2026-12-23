@@ -112,7 +112,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
  assert.doesNotMatch(component,/placeholder:|height: Dp/);
- for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','chat/AksaraOverlay.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+ for(const file of ['chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
@@ -152,13 +152,14 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  // Do not require obsolete per-frame coordinate writes from the message list.
  assert.doesNotMatch(screen,/thinkingAnchorBottom|thinkingRootTop/);
  assert.match(screen,/BoxWithConstraints\(Modifier.fillMaxSize\(\).imePadding\(\)\)/);
- assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
+ assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.widthIn\(max=WorkspaceContentMaxWidth\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
 test('Approved UI label removals and compact voice selectors remain enforced',()=>{
  const quote=read(chat+'QuoteFilsafatLibrary.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
- assert.match(quote,/AksaraButton\(name,\{category=name\}/);
+ // Renaissance 03: Words of Wisdom opens a category from its own shelf tile; the count stays off the label.
+ assert.match(quote,/items\(wisdomShelves\.filter\{it\.first in groups\}[^\n]+WisdomShelf\(name,motif,cloth\)\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
  for(const label of ['Captions','Microphone Mode']){
   assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'),label);
@@ -198,9 +199,8 @@ test('Dashboard Search migration preserves independent prayer zone input and cry
  assert.match(crypto,/MarketPriceChart\(prices\)/);
 });
 
-test('Device feedback: Message title, stable IME handoff and content-fitting Guest bubbles',()=>{
- const screen=read(chat+'AksaraScreen.kt'),hub=read(chat+'AksaraSearchHub.kt');
- assert.match(hub,/else uiLabel\("Message","Mesej"\)/);
+test('Device feedback: stable IME handoff and content-fitting Guest bubbles',()=>{
+ const screen=read(chat+'AksaraScreen.kt');
  assert.match(screen,/focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true/);
  assert.match(screen,/composerThinkingPending&&!imeOpen/);
  assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);
@@ -272,9 +272,10 @@ test('Speech diagnostics matches compact selector and Gutenberg uses compact tit
  const discover=g.slice(g.indexOf('AksaraGlobalSelector(listOf("Discover","Downloaded")'));
  assert.equal((discover.match(/AksaraGlobalSearchField\(/g)||[]).length,1);
  assert.doesNotMatch(discover,/Search (?:the )?official catalog|Cari katalog rasmi|ebooks\/search|Spacer\(/i);
- assert.match(discover,/val visible=candidates\.filter[^\n]+\n\s+notice\?\.let[^\n]+\n\s+LazyColumn/);
+ // Renaissance 03: the catalogue is an adaptive shelf of covers. Search, notices and the empty state sit in the same grid.
+ assert.match(g,/LazyVerticalGrid\(GridCells\.Fixed\(columns\)/);
+ assert.match(discover,/^[^\n]+\n\s+if\(tab=="Discover"\) AksaraGlobalSearchField[^\n]+\n\s+notice\?\.let/);
  assert.match(discover,/No matching books/);
- assert.match(discover,/it\.id\.toString\(\)==query/);
-
- assert.ok(g.includes('if(current.author.isNotBlank())'));
+ assert.match(g,/it\.id\.toString\(\)==query/);
+ assert.ok(discover.includes('if(book.author.isNotBlank())'));
 });

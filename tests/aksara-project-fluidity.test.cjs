@@ -169,8 +169,8 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.doesNotMatch(s,/thinkingAnchorBottom|thinkingRootTop/);
 });
 
-test("welcome footer spacing preserves typography and Message preview uses owner-approved type",()=>{
- const s=read(main+"feature/chat/AksaraScreen.kt"),h=read(main+"feature/chat/AksaraSearchHub.kt");
+test("welcome footer spacing preserves typography",()=>{
+ const s=read(main+"feature/chat/AksaraScreen.kt");
  const footer=s.slice(s.indexOf('testTagCompat("thinking-suggestion-row")'),s.indexOf("val quoteContinuation="));
  assert.match(footer,/val fit=\(available\/total.coerceAtLeast\(1\)\).coerceIn\(\.35f,1f\)/);
  assert.match(footer,/\.coerceIn\(0.dp,16.dp\)/);
@@ -178,21 +178,18 @@ test("welcome footer spacing preserves typography and Message preview uses owner
  assert.match(footer,/Arrangement.spacedBy\(4.dp\)/);
  assert.match(footer,/AksaraText\(title,size=11.5f\*fit,line=16.1f\*fit,weight=500/);
  assert.match(footer,/Triple\("Beyond the Code"[\s\S]*Triple\("Words of Wisdom"[\s\S]*Triple\("Puisi Gaya Bebas"/);
- assert.match(h,/plainMessagePreview\(session.title\), size = 12f, weight = 650/);
- assert.match(h,/plainMessagePreview\(session.messages.lastOrNull\(\)\?\.text.orEmpty\(\)\).take\(65\),\s*size = 12f, line = 16.8f, weight = 550,\s*color = AksaraColors.muted/);
 });
 
 test("appearance preview reuses the idle composer and current navigation labels",()=>{
- const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt"),h=read(main+"feature/chat/AksaraHub.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=require("./lib/ui-source.cjs").cortexWorkspace();
+ const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=require("./lib/ui-source.cjs").cortexWorkspace();
  const preview=c.slice(c.indexOf("fun AppearancePreview()"),c.indexOf("fun ColorEditor("));
  assert.match(preview,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(previewBackdrop\)/);
  assert.match(preview,/AdaptiveComposerLayout\(draft=""/);
  assert.match(preview,/AksaraIcon\("attachment-plus"[\s\S]*AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\."[\s\S]*AksaraIcon\("mic"/);
  assert.doesNotMatch(preview,/Adaptive AI|BasicTextField|ComposerVoiceButton/);
  assert.match(s,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
- assert.match(q,/Triple\("About","info","settings:Tentang Aksara"\)/);
  assert.match(x,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
  assert.match(x,/else if\(title=="About Cortex"\)uiLabel\("About","Tentang"\)/);
- assert.match(h,/HubDestination\("Literature"[^\n]*"literary-notice"\)/);
+ assert.match(s,/AksaraSettingsRow\(uiLabel\("Literature","Sastera"\)[^\n]*onOpen\("literary-notice"\)/);
  assert.match(o,/"library"->"Library"/);
 });

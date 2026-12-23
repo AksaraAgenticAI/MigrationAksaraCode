@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("Cortex header is static; System Monitor entry remains in Settings",()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.ok(!c.includes('Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=27.dp'));
- assert.ok(c.includes('AksaraWorkspaceSwitch(true,Modifier.weight(1f))'));
+ assert.ok(c.includes('WorkspaceChatReturn(Modifier.weight(1f))'));
  assert.ok(c.includes('dialog="Settings:Runtime"'));
  assert.ok(!c.includes('CortexCompactMetrics'));
 });
@@ -45,8 +45,8 @@ test("Main Chat has no Skill selection and keeps the composer placeholder",()=>{
  for(const retired of ["OfficialSkillLibrary","pluginContext","clearPlugins","activePlugins"])assert.ok(!c.includes(retired),retired);
 });
 
-test("Search and Thinking are stripped of redundant decoration without changing modes",()=>{
- const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
+test("Session management and Thinking are stripped of redundant decoration without changing modes",()=>{
+ const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSessionManager.kt");
  assert.ok(!search.includes("Sesi Terkini ("));
  const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
  for(const s of ["thinkingModeIds.forEachIndexed","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);

@@ -73,7 +73,7 @@ class AksaraBrainTest {
         assertEquals("aksara-overview",picked.first())
         assertTrue(picked.toString(),picked.count{domains[it]=="cortex"}<=1)
         // The always-on map names every part of the product with no selection at all.
-        for(part in listOf("Adaptive AI","BYOK","Unified Memory","Voice Notes","Live Translation","Aksara HUB","Connector","Dynamic Island","Cortex"))
+        for(part in listOf("Adaptive AI","BYOK","Unified Memory","Voice Notes","Live Translation","Browser","Dashboard","Connector","Dynamic Island","Cortex"))
             assertTrue(part,brain.core.contains(part))
     }
 

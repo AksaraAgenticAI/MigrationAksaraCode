@@ -72,12 +72,15 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides false){
         val compact=maxWidth<=360.dp
+        val wide=maxHeight<520.dp&&maxWidth>maxHeight
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
         Box(Modifier.fillMaxSize().then(if(flatTheme && (voiceDialog!=null || voiceFocus>.001f)) Modifier.hazeSource(voiceScene) else Modifier).aksaraModalForeground(!flatTheme && (voiceDialog!=null || voiceFocus>.001f))) {
          Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top=margins.top,bottom=margins.bottom)){
             // The shared Dynamic Island owns the live session status; reserve its space.
             Spacer(Modifier.height(48.dp))
-            Column(Modifier.fillMaxWidth().weight(1f)){
+            // A short, wide window puts the session on the left and the controls, scrolling if needed, on the right.
+            VoicePanes(sideBySide=wide,modifier=Modifier.weight(1f),stage={stage->
+            Column(stage){
                 Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
                     androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_icon_transparent),"Aksara",Modifier.size(112.dp).graphicsLayer{ scaleX=1f+measuredLevel*.1f;scaleY=scaleX })
                 }
@@ -110,6 +113,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     }
                 }
             }
+            },controls={
             Spacer(Modifier.height(5.dp))
             AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
@@ -195,13 +199,14 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     color=AksaraColors.muted)
             }
             Spacer(Modifier.height(9.dp))
+            })
         }
         } // Voice scene ends before the picker.
         AksaraModalFocusLayer(voiceScene,voiceFocus,Modifier.fillMaxSize())
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFluidityBackProgress provides pickerBack){
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.025f)).clickable{voiceDialog=null},contentAlignment=Alignment.Center){
-            AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker || routePicker || stylePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker){
+            AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker || routePicker || stylePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
                         if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
                         onBack={voiceDialog=null},size=17f
@@ -261,5 +266,15 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         }
         } // Exclusive picker host
         }
+    }
+}
+
+@Composable private fun VoicePanes(sideBySide:Boolean,modifier:Modifier,stage:@Composable (Modifier)->Unit,controls:@Composable ColumnScope.()->Unit) {
+    if(sideBySide) Row(modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        stage(Modifier.weight(1f).fillMaxHeight())
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),content=controls)
+    } else Column(modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
+        stage(Modifier.fillMaxWidth().weight(1f))
+        Column(Modifier.widthIn(max=600.dp).fillMaxWidth(),content=controls)
     }
 }

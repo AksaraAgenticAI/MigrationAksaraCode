@@ -70,7 +70,7 @@ test("Journey navigation respects the chapter boundary and separate libraries",(
 test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const api=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/network/ChatApi.kt"),"utf8");
- assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
+ assert.match(vm,/fun restoreSession\(startId: String\)[\s\S]{0,240}groupSessions\(state\.value\.archive, state\.value\.sessionStarts\)\s*\.firstOrNull \{ it\.startId == startId \}/);
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
  const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
  assert.match(vm,/inferenceTransport\.collect\(route\.api,route\.bridge,payload/);
@@ -115,7 +115,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   }
   assert.match(brandIcons,/AdaptiveProviders\.all\.associate \{ it\.id to it\.artwork \}/);
   assert.match(appGradle,/bundleHumanisticArtwork/);
-  assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\)/);
+  assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\.get\(\)\.asFile\)/);
   assert.doesNotMatch(appGradle,/bundleProviderFavicons/);
   assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\(/);
   assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor, navigationInk = navigationInk\)/);
@@ -129,13 +129,13 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.doesNotMatch(settings,/AksaraSkillContent\(state\)/);
   assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
-  const search=readUi(chat+"AksaraSearchHub.kt");
+  const search=readUi(chat+"AksaraSessionManager.kt");
   assert.doesNotMatch(search,/Aksara Skills|Aksara Memory|Aksara Engineering|Manage Memory & Session|Buka tetapan Memori dan Privasi/);
-  assert.match(search,/initialManagement:Boolean=false/);
+  assert.match(search,/fun AksaraSessionManager\(/);
   assert.match(search,/uiLabel\("Session","Sesi"\)/);
   const overlay=readUi(chat+"AksaraOverlay.kt");
   assert.match(overlay,/kind=="memory-session-manager"/);
-  assert.match(overlay,/initialManagement=kind=="memory-session-manager"/);
+  assert.match(overlay,/kind=="memory-session-manager"[\s\S]{0,120}AksaraSessionManager\(/);
   assert.match(settings,/JSON eksport ialah teks biasa/);
   const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
@@ -168,7 +168,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.match(design,/material == LiquidGlassRole\.Bubble -> AksaraGlassTokens\.bubbleBlur[\s\S]*?optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
  assert.doesNotMatch(design,/material == LiquidGlassRole\.Bubble -> 3\.dp/);
  assert.doesNotMatch(cortex,/blur=3\.dp/);
- assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeEffect\(haze,effectStyle\)/);
+ assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeBlur\(HazeInput\.Sources\(haze\),effectStyle,HazePerformanceMode\.Quality\)/);
  assert.match(chat,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/bubbleTint=AksaraUnifiedGlass\.chatBubble/);
@@ -178,7 +178,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,22);
+ assert.equal(B.REVISION,24);
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
@@ -195,7 +195,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V22/);
+ assert.match(brain,/AKSARA SHARED BRAIN V24/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
