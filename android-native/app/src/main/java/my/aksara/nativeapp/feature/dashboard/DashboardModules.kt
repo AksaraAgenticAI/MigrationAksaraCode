@@ -39,11 +39,11 @@ internal object DashboardModules {
         DashboardModule("weather","Weather","Weather Forecast","weather",route=WEATHER_ROUTE),
         DashboardModule("maps","OpenHikes","Maps & Navigation","map-route",route=MAPS_ROUTE),
         DashboardModule("reader","Episteme Reader","Books & Documents","book",activity=READER_ACTIVITY),
-        DashboardModule("writing","Platen","Writing","typewriter",route=WRITING_ROUTE),
+        DashboardModule("writing","Platen","Typewriter & Drafts","typewriter",route=WRITING_ROUTE),
         DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY),
         DashboardModule("browser","Browser","Web Browsing","browser",route=BROWSER_ROUTE),
         DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE),
-        DashboardModule("today","Today","Daily Overview","calendar",route=TODAY_ROUTE)
+        DashboardModule("today","Today","Prayer Times & Calendar","calendar",route=TODAY_ROUTE)
     )
 }
 
