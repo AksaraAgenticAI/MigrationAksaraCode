@@ -3,7 +3,7 @@
 
 A Git commit ID addresses the whole tree, so a successful checkout is also the integrity check.
 Everything that differs from upstream is in this folder: `removed.txt` drops files, `patches/`
-edits them, `overlay/` replaces them, and the two mechanical rewrites below adapt Gradle names. `checkouts/` is generated.
+edits them, `overlay/` replaces them, and the mechanical rewrites below adapt names. `checkouts/` is generated.
 """
 import hashlib
 import json
@@ -113,6 +113,18 @@ def prefix_resources(root, spec):
         file.rename(file.with_name(renamed(kind, name) + file.name[len(name):]))
 
 
+def rename_packages(root, spec):
+    """An upstream's own copy of a library package moves aside when another integration uses the library itself."""
+    for old, new in spec.get("renamePackages", {}).items():
+        name = re.compile(rf"\b{re.escape(old)}\b")
+        for module in spec["modules"]:
+            for file in (root / module.replace(":", "/") / "src").rglob("*.kt"):
+                text = file.read_text()
+                changed = name.sub(new, text)
+                if changed != text:
+                    file.write_text(changed)
+
+
 def rebrand(root, spec):
     """An upstream that reserves its name gets another one in the text people read.
 
@@ -168,6 +180,7 @@ def prepare(name, spec):
     overlay = HERE / name / "overlay"
     if overlay.is_dir():
         shutil.copytree(overlay, root, dirs_exist_ok=True)
+    rename_packages(root, spec)
     rebrand(root, spec)
     prefix_resources(root, spec)
     adapt_gradle(root, spec)

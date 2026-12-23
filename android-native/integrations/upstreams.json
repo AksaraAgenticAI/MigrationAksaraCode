@@ -63,6 +63,7 @@
       "app",
       "shared"
     ],
+    "renamePackages": {"androidx.compose.material.icons": "com.aryan.reader.icons"},
     "resourcePrefix": "episteme_"
   },
   "mochy": {
