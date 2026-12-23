@@ -12,6 +12,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,7 +75,7 @@ internal object TodayMapConfig {
         Column(modifier,verticalArrangement=Arrangement.spacedBy(12.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraText(uiLabel("Location permission is missing or location is unavailable.","Lokasi belum dibenarkan atau tidak tersedia."),size=12f)
-            AksaraText(uiLabel("Return to Dashboard and enable location first.","Kembali ke dashboard dan aktifkan lokasi terlebih dahulu."),
+            AksaraText(uiLabel("Allow location access, or wait for a location fix.","Benarkan akses lokasi, atau tunggu lokasi ditemui."),
                 size=10.5f,color=AksaraColors.muted)
         }
         return
@@ -186,8 +188,12 @@ internal object TodayMapConfig {
             }
         }
     }
-    Column(modifier,verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(17.dp))) {
+    // The map keeps one place in the composition for every window shape: moving it would detach the live MapView.
+    BoxWithConstraints(modifier) {
+        val beside=maxHeight<430.dp&&maxWidth>=480.dp
+        val mapHeight=if(beside)maxHeight else maxOf(maxHeight*.4f,maxHeight-350.dp)
+        val controlsHeight=if(beside)maxHeight else maxHeight-mapHeight-9.dp
+        Box(Modifier.fillMaxWidth(if(beside).5f else 1f).height(mapHeight).clip(RoundedCornerShape(17.dp))) {
             AndroidView(factory={ mapView },modifier=Modifier.fillMaxSize())
             if(!mapReady) Box(Modifier.align(Alignment.Center)) {
                 AksaraText(uiLabel("Loading OpenFreeMap…","Memuat peta OpenFreeMap…"),size=11f,color=AksaraSemanticColour.status("running"))
@@ -197,8 +203,9 @@ internal object TodayMapConfig {
                 AksaraText(TodayMapConfig.credits+" • OpenFreeMap",size=9f)
             }
         }
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp) {
-            Column(Modifier.fillMaxWidth().padding(11.dp),
+        AksaraGlassSurface(Modifier.align(if(beside)Alignment.TopEnd else Alignment.BottomCenter)
+            .fillMaxWidth(if(beside).48f else 1f).heightIn(max=controlsHeight.coerceAtLeast(0.dp)),radius=13.dp) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(11.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 AksaraText(city ?: uiLabel("Device location","Lokasi peranti"),size=12f,weight=650,color=AksaraSemanticColour.primary)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),
