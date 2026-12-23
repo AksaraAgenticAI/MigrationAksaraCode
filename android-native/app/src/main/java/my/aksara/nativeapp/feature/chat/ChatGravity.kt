@@ -34,7 +34,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import my.aksara.nativeapp.core.design.aksaraMotionAllowed
+import my.aksara.nativeapp.core.design.aksaraEffectsAllowed
 
 /**
  * Reverse Gravity: a shake loosens the visible Main Chat bubbles, which fall and collide on their own. When the reader
@@ -354,17 +354,17 @@ private class GravitySensor(private val context: Context, private val controller
 }
 
 /**
- * Hosts Gravity for the Main Chat screen. [available] is false whenever the chat is not in plain reading state (another
- * surface is open, the keyboard is up, a reply is being generated, or there are no messages); becoming unavailable
- * recalls the bubbles. [content] identifies the conversation as shown, so new content also recalls them.
+ * Hosts Gravity for the Main Chat screen. [on] is the setting in Customize; off, no sensor or frame loop runs.
+ * [available] is false whenever the chat is not in plain reading state (another surface is open, the keyboard is up, a
+ * reply is being generated, or there are no messages); becoming unavailable recalls the bubbles. [content] identifies the conversation as shown, so new content also recalls them.
  */
-@Composable internal fun rememberChatGravity(available: Boolean, content: Any?, scrolling: () -> Boolean): ChatGravityController {
+@Composable internal fun rememberChatGravity(on: Boolean, available: Boolean, content: Any?, scrolling: () -> Boolean): ChatGravityController {
     val controller = remember { ChatGravityController() }
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // Reduced motion, battery saver and thermal limits already have one owner; a screen reader needs bubbles in place.
-    val allowed = available && aksaraMotionAllowed() && !screenReaderActive(context)
+    // Reduced motion, memory and thermal limits already have one owner; a screen reader needs bubbles in place.
+    val allowed = on && available && aksaraEffectsAllowed() && !screenReaderActive(context)
     LaunchedEffect(allowed) { if (!allowed) controller.recall() }
     val shown = remember { arrayOf(content) }
     LaunchedEffect(content) { if (shown[0] != content) { shown[0] = content; controller.recall() } }

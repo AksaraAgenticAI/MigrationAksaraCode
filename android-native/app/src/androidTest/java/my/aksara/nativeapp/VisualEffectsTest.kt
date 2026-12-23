@@ -1,0 +1,174 @@
+package my.aksara.nativeapp
+
+import android.content.Context
+import android.view.TextureView
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.uiautomator.By
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import kotlin.math.abs
+import my.aksara.nativeapp.core.design.AksaraAppearanceController
+import my.aksara.nativeapp.core.design.LocalAksaraAppearance
+import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.LiquidTouchController
+import my.aksara.nativeapp.feature.chat.LiquidTouchLayer
+import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
+import my.aksara.nativeapp.feature.chat.gravitySurface
+import my.aksara.nativeapp.feature.chat.liquidTouchSource
+import my.aksara.nativeapp.feature.chat.rememberChatGravity
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * Customize > Visual Effects in the real app. What runs is read from outside the features: the water's own surface and
+ * thread, and Android's list of sensor listeners.
+ */
+class VisualEffectsTest {
+    private val aksara=AppOnScreen()
+    private val saved get()=aksara.app.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE)
+
+    @Before fun fresh(){saved.edit().remove("liquid_touch").remove("gravity_chat").commit()}
+    @After fun restore(){
+        aksara.shell("cmd battery reset");aksara.shell("settings put global low_power 0")
+        aksara.close()
+        saved.edit().remove("liquid_touch").remove("gravity_chat").commit()
+    }
+
+    private fun waterThreads()=Thread.getAllStackTraces().keys.count{it.name=="aksara-liquid"}
+    private fun shakeListeners()=aksara.shell("dumpsys sensorservice").lines()
+        .count{it.contains("feature.chat.GravitySensor")&&it.contains("WakeLockRefCount")}
+    private fun running()="water threads=${waterThreads()}, shake listeners=${shakeListeners()}, extra work=${NativeResourceGovernor.allowExtraWork(aksara.app)}, effects=${NativeResourceGovernor.allowEffects(aksara.app)}"
+    private fun stroke(){val w=aksara.device.displayWidth;val h=aksara.device.displayHeight
+        aksara.device.swipe(w/4,h*6/10,w*3/4,h*6/10,30)}
+    private fun waterMoves()=aksara.until("a finger stirs the water",detail=::running){
+        stroke();aksara.view(TextureView::class.java)!=null&&waterThreads()==1}
+    private fun waterRests(){
+        repeat(3){stroke()}
+        assertNull("No surface",aksara.view(TextureView::class.java))
+        aksara.until("the water's thread is gone",detail=::running){waterThreads()==0}
+    }
+    private fun listeners(count:Int)=aksara.until("$count shake listener(s)",detail=::running){shakeListeners()==count}
+
+    /** One answered question, so Main Chat has bubbles that could fall. */
+    private fun conversation(){
+        aksara.open()
+        aksara.tap(aksara.composer){aksara.find(By.clazz("android.widget.EditText"))!=null}
+        aksara.see(By.clazz("android.widget.EditText")).text="Apa khabar ${aksara.marker}"
+        aksara.tap(By.desc("Hantar soalan")){aksara.vm.state.value.messages.isNotEmpty()}
+        aksara.server.next().answer("Baik.")
+        aksara.until("the answer"){aksara.vm.state.value.let{!it.busy&&it.messages.lastOrNull()?.text=="Baik."}}
+        if(aksara.keyboardHeight()>0)aksara.device.pressBack()
+        aksara.until("the keyboard closes"){aksara.keyboardHeight()==0}
+    }
+    private fun customize(){
+        aksara.tap(By.desc("Settings")){aksara.find(By.text("Customize"))!=null}
+        aksara.tap(By.text("Customize")){aksara.find(By.text("Visual Effects"))!=null}
+    }
+    private fun leaveSettings(){
+        aksara.device.pressBack();aksara.see(By.text("Notification"))
+        aksara.device.pressBack();aksara.see(aksara.composer)
+        aksara.until("Settings is closed"){aksara.find(By.text("Notification"))==null}
+    }
+    /** What the control beside [name] shows. */
+    private fun shown(name:String):String{
+        aksara.find(By.text(name));val row=aksara.see(By.text(name)).visibleBounds.centerY()
+        return aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).minBy{abs(it.visibleBounds.centerY()-row)}.text
+    }
+    private fun switch(name:String,to:String){
+        val row=aksara.see(By.text(name)).visibleBounds
+        val control={aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).minBy{abs(it.visibleBounds.centerY()-row.centerY())}}
+        val options=aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).size+2
+        control().click()
+        aksara.until("the choices for $name"){aksara.find(By.text(name));aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).size>=options}
+        aksara.device.findObjects(By.text(to)).filter{it.visibleBounds.top>row.bottom}.minBy{it.visibleBounds.top}.click()
+        aksara.until("$name is $to"){runCatching{shown(name)==to}.getOrDefault(false)}
+    }
+
+    @Test fun bothAreOnAtFirstAndEachSettingControlsOnlyItsOwnEffect(){
+        conversation()
+        waterMoves();listeners(1)
+        customize()
+        assertEquals("On",shown("Liquid Touch"));assertEquals("On",shown("Gravity Chat"))
+        aksara.shot("visual-effects")
+        switch("Liquid Touch","Off")
+        assertEquals("On",shown("Gravity Chat"))
+        leaveSettings()
+        waterRests();listeners(1)
+        customize();switch("Gravity Chat","Off");switch("Liquid Touch","On");leaveSettings()
+        waterMoves();listeners(0)
+        // A new window reads everything from storage again.
+        aksara.show()
+        waterMoves();listeners(0)
+        assertEquals(true to false,AksaraAppearanceController(aksara.app).state.run{liquidTouch to gravityChat})
+        customize()
+        assertEquals("On",shown("Liquid Touch"));assertEquals("Off",shown("Gravity Chat"))
+        switch("Gravity Chat","On");leaveSettings()
+        listeners(1);waterMoves()
+    }
+
+    @Test fun aLowBatteryAndBatterySaverChangeNeitherSetting(){
+        aksara.shell("cmd battery unplug");aksara.shell("cmd battery set level 5");aksara.shell("settings put global low_power 1")
+        aksara.until("Battery Saver is on"){aksara.app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode}
+        assertEquals(5,NativeResourceGovernor.batteryPercent(aksara.app))
+        assertFalse("Other optional work still rests",NativeResourceGovernor.allowExtraWork(aksara.app))
+        conversation()
+        waterMoves();listeners(1)
+        customize()
+        assertEquals("On",shown("Liquid Touch"));assertEquals("On",shown("Gravity Chat"))
+        switch("Liquid Touch","Off");leaveSettings()
+        waterRests();listeners(1)
+        // The end of Battery Saver does not switch anything on by itself either.
+        aksara.shell("cmd battery reset");aksara.shell("settings put global low_power 0")
+        aksara.until("Battery Saver is off"){!aksara.app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode}
+        waterRests();listeners(1)
+    }
+
+    @Test fun leavingTheAppReleasesBothAndReturningRestoresOneOfEach(){
+        conversation()
+        repeat(2){
+            waterMoves();listeners(1)
+            aksara.screen.moveToState(Lifecycle.State.CREATED)
+            listeners(0)
+            aksara.until("the water's thread is gone",detail=::running){waterThreads()==0}
+            aksara.screen.moveToState(Lifecycle.State.RESUMED)
+            aksara.see(aksara.composer)
+        }
+        waterMoves();listeners(1)
+    }
+
+    @Test fun switchingManyTimesActsAtOnceAndLeavesNothingBehind(){
+        val appearance=aksara.main{AksaraAppearanceController(aksara.app)}
+        val liquid=LiquidTouchController()
+        aksara.screen=ActivityScenario.launch(VisualTestActivity::class.java)
+        aksara.screen.onActivity{it.setContent{CompositionLocalProvider(LocalAksaraAppearance provides appearance){
+            val haze=remember{HazeState()}
+            Box(Modifier.fillMaxSize()){
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze),ocean=true)
+                LiquidTouchLayer(liquid,appearance.state.liquidTouch,true,haze,Modifier.fillMaxSize())
+                val gravity=rememberChatGravity(appearance.state.gravityChat,true,Unit){false}
+                Box(Modifier.fillMaxSize().liquidTouchSource(liquid).gravitySurface(gravity))
+            }
+        }}}
+        waterMoves();listeners(1)
+        repeat(8){
+            aksara.main{appearance.liquidTouch(false);appearance.gravityChat(false)}
+            aksara.until("both stop",10_000,::running){waterThreads()==0&&shakeListeners()==0&&aksara.view(TextureView::class.java)==null}
+            assertFalse(aksara.main{liquid.warm})
+            aksara.main{appearance.gravityChat(true);appearance.liquidTouch(true)}
+            waterMoves();listeners(1)
+        }
+        // Faster than a frame, ending as it began.
+        aksara.main{repeat(21){i->appearance.liquidTouch(i%2==0);appearance.gravityChat(i%2==0)}}
+        waterMoves();listeners(1)
+        assertEquals(1,waterThreads())
+    }
+}

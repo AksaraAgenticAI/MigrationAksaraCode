@@ -43,6 +43,21 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 22 | Goncang telefon dalam Main Chat, tunggu 2 saat | Bubble jatuh, kemudian kembali ke tempat asal | Bubble hilang atau tersusun salah |
 | 23 | Bila ada build kedua dengan sijil **sama** (Release certificate), pasang di atas | Data, tetapan dan Ubuntu kekal | "App not installed" atau data hilang |
 
+## Penutup P1.5: dua skop terakhir
+
+Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk fungsi lain kekal sah.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| P1 | Buka Code dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
+| P2 | Tekan composer, taip `ls`, hantar, kemudian tutup keyboard | Composer duduk di atas keyboard, output terakhir masih nampak, dan composer kembali ke tempat asal | Composer terlindung, melompat, atau ada ruang kosong |
+| P3 | Hidupkan Terminal Extra Keys dalam Cortex HUB | Extra keys di antara terminal dan composer | Bertindih |
+| P4 | Settings → Customize | Kumpulan **Visual Effects**: Liquid Touch dan Gravity Chat, kedua-duanya On | Tiada, atau Off pada pemasangan baharu |
+| P5 | Matikan Liquid Touch sahaja; usap wallpaper dan goncang telefon | Air tiada, bubble masih jatuh | Kedua-duanya mati |
+| P6 | Matikan Gravity Chat sahaja; ulang | Bubble diam, air masih bergerak | Kedua-duanya mati |
+| P7 | Tukar pilihan, tutup paksa aplikasi, buka semula | Pilihan kekal dan terus berkesan | Kembali ke On |
+| P8 | Hidupkan Battery Saver, dan cuba juga bila bateri bawah 20% | Kedua-dua kesan masih berfungsi jika On | Berhenti sendiri |
+
 ## C. Perlu akaun luar disediakan dahulu
 
 | # | Buat | Syarat | Tanpa syarat itu |

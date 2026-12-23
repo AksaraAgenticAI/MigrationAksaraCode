@@ -11,7 +11,7 @@ const names = ['GravityWorld', 'GravityShake', 'ChatGravity', 'LiquidModel', 'Li
 const code = Object.fromEntries(names.map(n => [n, read(`${chat}${n}.kt`)]));
 const screen = read(chat + 'AksaraScreen.kt');
 
-test('both features live in Main Chat only and have no entry point, setting, sound, haptic or service', () => {
+test('both features live in Main Chat only and have no entry point, sound, haptic or service', () => {
   const dir = path.join(root, 'android-native/app/src/main/java');
   const users = fs.readdirSync(dir, { recursive: true }).map(String).filter(p => p.endsWith('.kt'))
     .filter(p => /rememberChatGravity\(|LiquidTouchLayer\(|liquidTouchSource\(/.test(fs.readFileSync(path.join(dir, p), 'utf8')))
@@ -29,7 +29,7 @@ test('the simulations do not know each other', () => {
 });
 
 test('gravity moves presentation only and can never reach message data', () => {
-  assert.doesNotMatch(code.ChatGravity, /import my\.aksara\.nativeapp\.(?!core\.design\.aksaraMotionAllowed)/);
+  assert.doesNotMatch(code.ChatGravity, /import my\.aksara\.nativeapp\.(?!core\.design\.aksaraEffectsAllowed)/);
   assert.doesNotMatch(code.ChatGravity, /scrollToItem|animateScroll|scrollBy|\bMessage\b/);
   assert.match(code.ChatGravity, /if \(controller\.engaged\) bubble\.placeWithLayer\(0, 0, layerBlock = layer\) else bubble\.place\(0, 0\)/);
   // The modifier sits on the bubble inside the unchanged list item.
@@ -40,7 +40,7 @@ test('gravity stays out of the way of generation, keyboard, overlays, screen rea
   const call = screen.match(/rememberChatGravity\([\s\S]*?scrolling=/)[0];
   for (const need of ['LocalChatExposed.current', 'screenActive', 'state.loaded', '!state.busy', '!imeOpen', '!composerFocused', '!focusVisible'])
     assert.ok(call.includes(need), need);
-  assert.match(code.ChatGravity, /available && aksaraMotionAllowed\(\) && !screenReaderActive\(context\)/);
+  assert.match(code.ChatGravity, /on && available && aksaraEffectsAllowed\(\) && !screenReaderActive\(context\)/);
   assert.match(code.ChatGravity, /repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)[\s\S]*?finally \{ sensor\.stop\(\) \}/);
   assert.match(code.ChatGravity, /ON_PAUSE\) controller\.snapHome\(\)/);
   assert.match(code.ChatGravity, /while \(controller\.running\) withFrameNanos\(frame\)/);
@@ -71,7 +71,7 @@ test('the physics is a real solver: contacts, friction, restitution, fixed steps
 
 test('liquid is a fluid solver above the one wallpaper and inside its Haze source', () => {
   for (const pass of ['CURL', 'VORTICITY', 'DIVERGENCE', 'PRESSURE', 'PROJECT', 'ADVECT']) assert.ok(code.LiquidShaders.includes(`const val ${pass} = HEAD`), pass);
-  assert.match(screen, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(workspaceBackdrop\),ocean=true\)\s+LiquidTouchLayer\(liquidTouch,active=chatExposed,backdrop=workspaceBackdrop/);
+  assert.match(screen, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(workspaceBackdrop\),ocean=true\)\s+LiquidTouchLayer\(liquidTouch,on=visualEffects\?\.liquidTouch!=false,active=chatExposed,backdrop=workspaceBackdrop/);
   assert.match(code.LiquidTouch, /hazeSource\(backdrop, zIndex = \.5f\)/);
   assert.doesNotMatch(code.LiquidTouch + code.LiquidRenderer, /hazeEffect|RenderEffect|\.blur\(|ExoPlayer|ChatWallpaper\(/);
 });
@@ -88,7 +88,28 @@ test('liquid stops, releases and degrades on its own', () => {
   assert.match(code.LiquidRenderer, /eglDestroyContext/);
   assert.match(code.LiquidRenderer, /unsupported = true; return false/);
   assert.match(code.LiquidTouch, /ON_STOP\) controller\.cool\(\)/);
-  assert.match(code.LiquidTouch, /val allowed = active && aksaraMotionAllowed\(\)/);
+  assert.match(code.LiquidTouch, /if \(!on\) return\s+val allowed = active && aksaraEffectsAllowed\(\)/);
+});
+
+test('each effect has its own setting, and no battery condition can reach either', () => {
+  const appearance = read('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt');
+  const customize = read(chat + 'AksaraCustomize.kt');
+  for (const [field, key, label] of [['liquidTouch', 'liquid_touch', 'Liquid Touch'], ['gravityChat', 'gravity_chat', 'Gravity Chat']]) {
+    assert.ok(appearance.includes(`val ${field}:Boolean=true`), field);
+    assert.ok(appearance.includes(`${field}=prefs.getBoolean("${key}",true)`), key);
+    assert.ok(customize.includes(`AksaraCompactSelector("${label}",listOf("On","Off")`), label);
+  }
+  assert.ok(customize.includes('uiLabel("Visual Effects"'));
+  const governor = read(chat + 'NativeResourceGovernor.kt');
+  const headroom = governor.slice(governor.indexOf('private fun hasHeadroom('), governor.indexOf('fun allowEmbeddingWork('));
+  assert.match(governor, /fun allowEffects\(context:Context\):Boolean=hasHeadroom\(context,/);
+  assert.match(headroom, /currentThermalStatus[\s\S]*THERMAL_STATUS_SEVERE/);
+  assert.match(headroom, /lowMemory/);
+  assert.doesNotMatch(headroom, /battery|isPowerSaveMode/i);
+  const motion = read('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt');
+  const gate = motion.slice(motion.indexOf('fun aksaraEffectsAllowed('), motion.indexOf('/** Native UI feedback'));
+  assert.match(gate, /LocalAksaraEffectBudget\.current/);
+  assert.doesNotMatch(gate, /LocalAksaraMotionBudget|areAnimatorsEnabled|aksaraAnimationsEnabled/);
 });
 
 test('adapted shaders carry their license in the repository and in the app', () => {

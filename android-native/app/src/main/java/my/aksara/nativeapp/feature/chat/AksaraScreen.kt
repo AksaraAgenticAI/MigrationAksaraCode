@@ -460,6 +460,13 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
             NativeResourceGovernor.observeExtraWork(context).collect { value=it }
         }
     }
+    val effectBudget by produceState(false,context,motionLifecycle){
+        motionLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
+            withFrameNanos { }
+            NativeResourceGovernor.observeEffects(context).collect { value=it }
+        }
+    }
+    val visualEffects=LocalAksaraAppearance.current?.state
     fun navigateDashboard(page:Int) = navigation.navigate(page)
     val taskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
     // Main Chat requests foreground frame pacing even while the keyboard is
@@ -475,7 +482,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),
         label="island-space")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     val liquidTouch=remember { LiquidTouchController() }
     // Main Chat only, and only while nothing is presented over it.
@@ -489,7 +496,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
             Box(Modifier.fillMaxSize().then(if(flatTheme && (overlayVisible || linuxDialogVisible)) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
                     ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
-                    LiquidTouchLayer(liquidTouch,active=chatExposed,backdrop=workspaceBackdrop,modifier=Modifier.fillMaxSize())
+                    LiquidTouchLayer(liquidTouch,on=visualEffects?.liquidTouch!=false,active=chatExposed,backdrop=workspaceBackdrop,modifier=Modifier.fillMaxSize())
                 }
             }
         }
@@ -502,7 +509,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
           destinationReady=true
           android.util.Log.d("AksaraWorkspace","destination composed: $page")
       }
-      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides destinationReady) {
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalAksaraEffectBudget provides (destinationReady && effectBudget),LocalWorkspaceOpticsReady provides destinationReady) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
@@ -1089,6 +1096,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
     // Gravity and Liquid Touch both live on the chat viewport and do not know each other.
     val lastShown=state.messages.lastOrNull()
     val gravity=rememberChatGravity(
+        on=LocalAksaraAppearance.current?.state?.gravityChat!=false,
         available=LocalChatExposed.current&&screenActive&&state.loaded&&!state.busy&&state.messages.isNotEmpty()&&!focusVisible&&!thinkingFocusVisible&&!imeOpen&&!composerFocused&&voiceFoundation==null&&!voiceHolding,
         content=listOf(state.messages.size,state.messages.firstOrNull()?.id,lastShown?.id,lastShown?.text?.length),
         scrolling={list.isScrollInProgress})

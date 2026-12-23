@@ -93,7 +93,8 @@ recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
 sleep 2
 suite_failed=0
 suites=(VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
-  PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest)
+  PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
+  CortexComposerPositionTest VisualEffectsTest)
 for suite in "${suites[@]}"; do
   wait_transport
   if timeout 240 adb -s emulator-5554 shell am instrument -w -r \

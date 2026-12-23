@@ -45,20 +45,26 @@ internal object NativeResourceGovernor{
     fun allowExtraWork(context:Context):Boolean=allowWork(context,384L*1024*1024)
 
     private val observerScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
-    private var sharedExtraWork:SharedFlow<Boolean>? = null
+    /** One sample of the device: [extraWork] also respects the battery, [effects] never does. */
+    private data class Sample(val extraWork:Boolean,val effects:Boolean)
+    private var shared:SharedFlow<Sample>? = null
 
     /** One application-context observer for all active UI collectors. Stop and
      * discard the last sample when nobody is subscribed; resume samples afresh. */
-    @Synchronized fun observeExtraWork(context:Context):Flow<Boolean> {
-        sharedExtraWork?.let { return it }
+    fun observeExtraWork(context:Context):Flow<Boolean> = samples(context).map { it.extraWork }.distinctUntilChanged()
+    /** For effects with their own setting: only memory pressure and heat may pause them. */
+    fun observeEffects(context:Context):Flow<Boolean> = samples(context).map { it.effects }.distinctUntilChanged()
+
+    @Synchronized private fun samples(context:Context):Flow<Sample> {
+        shared?.let { return it }
         val app=context.applicationContext
-        return extraWorkEvents(app).shareIn(observerScope,
+        return resourceEvents(app).shareIn(observerScope,
             SharingStarted.WhileSubscribed(stopTimeoutMillis=0,replayExpirationMillis=0),
-            replay=1).also { sharedExtraWork=it }
+            replay=1).also { shared=it }
     }
 
     /** Optional UI motion samples on resume and resource changes, not a short polling loop. */
-    private fun extraWorkEvents(app:Context):Flow<Boolean> =
+    private fun resourceEvents(app:Context):Flow<Sample> =
         callbackFlow<Unit> {
             val receiver=object:BroadcastReceiver(){
                 override fun onReceive(context:Context?,intent:Intent?){trySend(Unit)}
@@ -91,15 +97,21 @@ internal object NativeResourceGovernor{
                 if(thermalRegistered)runCatching { power?.removeThermalStatusListener(thermal) }
                 if(memoryRegistered)runCatching { app.unregisterComponentCallbacks(memory) }
             }
-        }.conflate().map { withContext(Dispatchers.IO){allowExtraWork(app)} }.distinctUntilChanged()
+        }.conflate().map { withContext(Dispatchers.IO){Sample(allowExtraWork(app),allowEffects(app))} }.distinctUntilChanged()
 
-    private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=runCatching{
+    /** The same memory and thermal limits as other optional work, without its battery limits. */
+    fun allowEffects(context:Context):Boolean=hasHeadroom(context,384L*1024*1024)
+
+    private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=hasHeadroom(context,minimumAvailableBytes)&&
+        !heavyWorkBatteryWarning(context)&&runCatching{context.getSystemService(PowerManager::class.java)?.isPowerSaveMode!=true}.getOrDefault(false)
+
+    private fun hasHeadroom(context:Context, minimumAvailableBytes:Long):Boolean=runCatching{
         val am=context.getSystemService(ActivityManager::class.java)
         val power=context.getSystemService(PowerManager::class.java)
         val mem=ActivityManager.MemoryInfo()
         am?.getMemoryInfo(mem)
-        am!=null&&!mem.lowMemory&&mem.availMem>=minimumAvailableBytes&&!heavyWorkBatteryWarning(context)&&
-            power?.isPowerSaveMode!=true&&(power?.currentThermalStatus?:PowerManager.THERMAL_STATUS_NONE)<PowerManager.THERMAL_STATUS_SEVERE
+        am!=null&&!mem.lowMemory&&mem.availMem>=minimumAvailableBytes&&
+            (power?.currentThermalStatus?:PowerManager.THERMAL_STATUS_NONE)<PowerManager.THERMAL_STATUS_SEVERE
     }.getOrDefault(false)
     /** The 235 MB local embedding model needs a larger headroom than ordinary optional work. */
     fun allowEmbeddingWork(context:Context):Boolean=allowWork(context,768L*1024*1024)

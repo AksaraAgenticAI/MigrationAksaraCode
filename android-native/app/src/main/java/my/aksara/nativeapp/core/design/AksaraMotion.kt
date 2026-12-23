@@ -42,6 +42,8 @@ internal object AksaraMotionTokens {
 /** Literary screens keep their previous interaction behavior. */
 internal val LocalAksaraMotionLocked=staticCompositionLocalOf { false }
 internal val LocalAksaraMotionBudget=staticCompositionLocalOf { true }
+/** Liquid Touch and Gravity Chat: memory and temperature only. The person's own setting is never overridden by battery. */
+internal val LocalAksaraEffectBudget=staticCompositionLocalOf { true }
 
 /** Android animator scale is authoritative. */
 internal fun aksaraAnimationsEnabled():Boolean =
@@ -50,6 +52,15 @@ internal fun aksaraAnimationsEnabled():Boolean =
 @Composable
 internal fun aksaraMotionAllowed():Boolean {
     return !LocalAksaraMotionLocked.current && LocalAksaraMotionBudget.current && aksaraAnimationsEnabled()
+}
+
+/** The gate of the two effects that have their own setting in Customize. Remove animations is read as the person's own
+ * choice, because a phone may also switch every animator off by itself in Battery Saver. */
+@Composable
+internal fun aksaraEffectsAllowed():Boolean {
+    val resolver=androidx.compose.ui.platform.LocalContext.current.contentResolver
+    return !LocalAksaraMotionLocked.current && LocalAksaraEffectBudget.current &&
+        Settings.Global.getFloat(resolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)!=0f
 }
 
 /** Native UI feedback: Android chooses the supported motor effect and honors system preferences. */
