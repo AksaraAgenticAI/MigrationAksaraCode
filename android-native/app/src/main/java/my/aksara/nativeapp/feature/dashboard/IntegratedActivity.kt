@@ -22,6 +22,8 @@ import my.aksara.nativeapp.feature.chat.WorkspaceActivity
 import my.aksara.nativeapp.feature.hikes.HikeFormat
 import my.aksara.nativeapp.feature.hikes.HikeSession
 import my.aksara.nativeapp.feature.hikes.HikeSessionState
+import my.aksara.nativeapp.feature.update.UpdateCenter
+import my.aksara.nativeapp.feature.update.UpdateState
 
 /**
  * What the integrated apps are doing, for the Dynamic Island.
@@ -85,6 +87,21 @@ internal fun hikeActivity(state:HikeSessionState):WorkspaceActivity? {
     }
     val progress=following?.takeIf{it.length>0}?.let{UnifiedNotificationEngine.Progress((it.along/it.length*100).toInt().coerceIn(0,100),100)}
     return WorkspaceActivity("OpenHikes",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,module="maps")
+}
+
+/** Settings' page for the updater, whose work the island follows but never starts. */
+private const val UPDATE_PAGE="settings:Update"
+internal fun updateActivity(state:UpdateState):WorkspaceActivity? {
+    val status=when(state){
+        UpdateState.Checking->"Checking"
+        is UpdateState.Downloading->"Downloading"
+        is UpdateState.Verifying->"Verifying"
+        is UpdateState.NeedsPermission->"Installation permission needed"
+        is UpdateState.Installing->if(state.awaitingUser)"Confirm the installation" else "Installing"
+        else->return null
+    }
+    val progress=(state as? UpdateState.Downloading)?.let{UnifiedNotificationEngine.Progress((it.fraction*100).toInt(),100)}
+    return WorkspaceActivity("Update",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,page=UPDATE_PAGE)
 }
 
 private data class IntegratedEntry(val activity:WorkspaceActivity,val stop:(()->Unit)?)
@@ -152,5 +169,12 @@ private val announcements=BackgroundAnnouncements()
     }
     val hike by HikeSession.state.collectAsState()
     val hiking=hikeActivity(hike)
-    return remember(entries,hiking){listOfNotNull(hiking)+entries.map{it.activity}}
+    val update by UpdateCenter.state.collectAsState()
+    val updating=updateActivity(update)
+    if(updating!=null&&update.release!=null)DisposableEffect(Unit){
+        val owner=Any()
+        NativeRuntimeBus.cancellations.register(updating.label,owner){UpdateCenter.cancel()}
+        onDispose{NativeRuntimeBus.cancellations.unregister(updating.label,owner)}
+    }
+    return remember(entries,hiking,updating){listOfNotNull(updating,hiking)+entries.map{it.activity}}
 }

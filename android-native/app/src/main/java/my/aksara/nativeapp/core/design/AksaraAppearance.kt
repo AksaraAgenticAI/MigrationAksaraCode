@@ -411,6 +411,8 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "awaiting consent"->"Menunggu persetujuan"
         "downloading"->"Memuat turun"
         "playing"->"Dimainkan"
+        "installation permission needed"->"Kebenaran pemasangan diperlukan"
+        "confirm the installation"->"Sahkan pemasangan"
         "exporting"->"Mengeksport"
         "protection on"->"Perlindungan aktif"
         "recording hike"->"Merakam pendakian"

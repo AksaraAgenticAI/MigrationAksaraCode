@@ -651,9 +651,10 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
       AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
       BackHandler(enabled=islandOpen){islandOpen=false}
       if(islandOpen) CompositionLocalProvider(LocalBackdrop provides islandScene) {
-          WorkspaceExecutionDialog(liveActivity,state,vm::stop,onClose={islandOpen=false},onOpenModule={id->
+          WorkspaceExecutionDialog(liveActivity,state,vm::stop,onClose={islandOpen=false},onOpen={activity->
               islandOpen=false
-              my.aksara.nativeapp.feature.dashboard.DashboardModules.all.firstOrNull{it.id==id}?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
+              activity.page?.let(navigation::page)
+              my.aksara.nativeapp.feature.dashboard.DashboardModules.all.firstOrNull{it.id==activity.module}?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
           })
       }
       }

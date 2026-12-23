@@ -14,7 +14,8 @@ VIEWPORTS = ((360,800),(390,844),(393,852),(412,915))
 SCREENS = ("welcome","connection","dashboard","thinking","attachments","voice-permission",
            "streaming","chat","composer-focused","voice","studio")
 # Captured in both orientations by the same instrumentation class; not part of the preservation comparison.
-ROTATED = ("main-settings","cortex-settings","inspector","evaluation","benchmark")
+ROTATED = ("main-settings","cortex-settings","inspector","evaluation","benchmark",
+           "update-current","update-available","update-downloading","update-up-to-date")
 CRITICAL = ("topbar","conversation","composer-form")
 PRESERVATION = ("welcome","connection","dashboard","thinking","attachments","streaming","chat")
 

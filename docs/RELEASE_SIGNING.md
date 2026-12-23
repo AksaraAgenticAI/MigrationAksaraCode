@@ -20,7 +20,7 @@ Everything runs in one workflow, **Actions → Aksara Cortex Release** (`.github
 | Push or merge to `main` | Workstation, Cortex, release APK | Nothing | Never |
 | Run workflow: *Build and verify only*, *QA certificate* (default, any branch) | The same | A certificate made for that build and discarded | Never |
 | Run workflow: *Build and verify only*, *Release certificate* (`main` only) | The same | The owner's key | Never |
-| Run workflow: *Publish release* (`main` only) | The same | The owner's key | A GitHub release |
+| Run workflow: *Publish release* (`main` only) | The same | The owner's key | A GitHub release: a prerelease, or a stable one when *Stable* is chosen |
 
 A merge therefore stays green while signing is not configured. A request that needs the owner's key stops within a minute, naming what is missing, before the long build starts. Publication also requires the deployed gateway to match the application.
 
@@ -89,9 +89,9 @@ Do this on your own computer. Nobody else needs the keystore, its Base64 text or
    - `CORTEX_KEYSTORE_PASSWORD`
    - `CORTEX_KEY_ALIAS`: `renaissance`
    - `CORTEX_KEY_PASSWORD`: for PKCS12 this is normally the same as the keystore password
-5. On the Variables tab add the **repository variable** `CORTEX_CERT_SHA256` with the fingerprint from step 3. Colons are accepted. Leave `AKSARA_GITHUB_MCP_CLIENT_ID` as it is.
+5. On the Variables tab add the **repository variable** `CORTEX_CERT_SHA256` with the fingerprint from step 3. Colons are accepted. The same fingerprint is `certificateSha256` in `contracts/aksara-release.json`; publication stops when they differ. Leave `AKSARA_GITHUB_MCP_CLIENT_ID` as it is.
 6. Run the workflow on `main` with *Build and verify only* and *Release certificate*. It proves the secrets, and publishes nothing.
-7. When you are satisfied, run it with *Publish release*. Then compare the fingerprint in its `APK-SIGNATURE.txt` with step 3, install it on the phone, and keep it installed so that the next release proves the update path.
+7. When you are satisfied, run it with *Publish release*. Installed copies are offered only a *Stable* release; see [Release identity and in-app update](RELEASE_UPDATES.md). Then compare the fingerprint in its `APK-SIGNATURE.txt` with step 3, install it on the phone, and keep it installed so that the next release proves the update path.
 
 Existing experimental installations have other application IDs and certificates. They stay on the phone as separate applications and can be removed by hand.
 

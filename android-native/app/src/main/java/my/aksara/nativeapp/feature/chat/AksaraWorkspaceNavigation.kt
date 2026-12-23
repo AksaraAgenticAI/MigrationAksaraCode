@@ -115,6 +115,8 @@ internal data class WorkspaceActivity(
     val compactDownloadStatus:String?=null,
     /** The Dashboard module that owns this work, so that its row in Live Execution opens it. */
     val module:String?=null,
+    /** A page of Aksara's own that owns this work, opened the same way. */
+    val page:String?=null,
     /** Runs until switched off: listed in Live Execution, but it does not hold the island open. */
     val background:Boolean=false
 )
@@ -437,7 +439,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
-@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit,onOpenModule:(String)->Unit={}){
+@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit,onOpen:(WorkspaceActivity)->Unit={}){
     val cancellations=LocalWorkspaceCancellation.current
     AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -447,8 +449,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 if(!chat.busy&&operations.isEmpty())AksaraText(uiLabel("No active activity","Tiada aktiviti aktif"),Modifier.fillMaxWidth().padding(vertical=12.dp),size=13f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 operations.filterNot{it.label=="Chat"&&chat.busy}.forEach { operation ->
                     val module=operation.module?.let{id->my.aksara.nativeapp.feature.dashboard.DashboardModules.all.firstOrNull{it.id==id}}
-                    Column(Modifier.fillMaxWidth().then(if(module!=null)Modifier.aksaraBouncyClick{onOpenModule(module.id)} else Modifier).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth().then(if(module!=null)Modifier.heightIn(min=40.dp) else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    val opens=module!=null||operation.page!=null
+                    Column(Modifier.fillMaxWidth().then(if(opens)Modifier.aksaraBouncyClick{onOpen(operation)} else Modifier).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth().then(if(opens)Modifier.heightIn(min=40.dp) else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             AksaraIcon(module?.icon?:"activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                             AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550)
                             AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f,fill=false),size=11f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)

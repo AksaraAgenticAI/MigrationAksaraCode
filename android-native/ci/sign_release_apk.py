@@ -13,6 +13,7 @@ there is no fallback to another key or build.
 import argparse
 import base64
 import binascii
+import json
 import os
 from pathlib import Path
 import re
@@ -24,8 +25,9 @@ import sys
 import tempfile
 import zipfile
 
-APPLICATION_ID = "io.renaissance"
-LABEL = "Aksara"
+IDENTITY = json.loads(Path(__file__).parents[2].joinpath("contracts/aksara-release.json").read_text())
+APPLICATION_ID = IDENTITY["applicationId"]
+LABEL = IDENTITY["product"]
 MIN_SDK = "31"
 SECRETS = ("CORTEX_KEYSTORE_B64", "CORTEX_KEYSTORE_PASSWORD", "CORTEX_KEY_ALIAS", "CORTEX_KEY_PASSWORD")
 CERTIFICATE = "CORTEX_CERT_SHA256"

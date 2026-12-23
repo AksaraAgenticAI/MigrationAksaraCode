@@ -6,6 +6,7 @@ on:
     paths:
       - 'android-native/**'
       - 'tests/**'
+      - 'contracts/aksara-release.json'
       - '.github/workflows/aksara-cortex-preview.yml'
   workflow_dispatch:
     inputs:
@@ -23,6 +24,17 @@ on:
         options:
           - QA certificate
           - Release certificate
+      channel:
+        description: For Publish release. Stable is offered to every installed Aksara
+        type: choice
+        default: Prerelease
+        options:
+          - Prerelease
+          - Stable
+      release_notes:
+        description: For Publish release. What's New, written by you. Short lines separated by |
+        type: string
+        default: ''
 # Single online APK distribution; the workstation is a separate verified payload.
 # A push to main builds and verifies. Only "Publish release", chosen by hand on main, publishes.
 # Pull requests are covered by android-source-check.yml, which never sees a signing secret.
@@ -55,6 +67,11 @@ jobs:
           CORTEX_KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
           CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
         run: python3 android-native/ci/sign_release_apk.py configuration
+      - name: Check the release notes before the long build
+        if: inputs.action == 'Publish release'
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: python3 android-native/ci/release_metadata.py notes
       - name: Require the matching deployed gateway
         if: inputs.action == 'Publish release'
         env:
@@ -541,9 +558,17 @@ jobs:
           CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
           AKSARA_VERSION_CODE: ${{ needs.cortex.outputs.version-code }}
         run: python3 android-native/ci/sign_release_apk.py verify delivery/Aksara-Basic-arm64.apk --version-code "$AKSARA_VERSION_CODE"
+      - name: Describe the signed APK for the in-app updater
+        env:
+          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
+          AKSARA_VERSION_CODE: ${{ needs.cortex.outputs.version-code }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: python3 android-native/ci/release_metadata.py create delivery/Aksara-Basic-arm64.apk delivery --version-code "$AKSARA_VERSION_CODE" --commit "$GITHUB_SHA"
       - name: Publish the signed APK and its workstation
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
           AKSARA_VERSION_CODE: ${{ needs.cortex.outputs.version-code }}
         run: |
           set -euo pipefail
@@ -554,16 +579,19 @@ jobs:
           tag="$(python3 android-native/ci/verify_dual_distribution.py --release-tag delivery/Aksara-Basic-arm64.apk workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json "$GITHUB_SHA" "$GITHUB_RUN_ID")"
           test ! -e delivery/Aksara-Full-arm64.apk
           apks=(Aksara-Basic-arm64.apk)
-          title="Aksara $AKSARA_VERSION_CODE"
+          title="$(python3 android-native/ci/release_metadata.py title)"
+          # A release reaches installed copies only when the owner chose Stable for this run.
+          channel=(--prerelease --latest=false)
+          if [[ "$RELEASE_CHANNEL" == Stable ]]; then channel=(--prerelease=false --latest); fi
           distribution="Aksara (io.renaissance) for ARM64 Android 12 or newer. Install over the previous Aksara release to keep your data. The Cortex workstation downloads after you agree to it."
           cp workstation-payload/{bootstrap-arm64.tar.zst,tar-cortex-source.tar.gz,tar-compatibility-smoke.txt} delivery/
-          (cd delivery && sha256sum -- "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv ubuntu-package-verification.json camera-payload-verification.txt APK-SIGNATURE.txt tar-cortex-source.tar.gz tar-compatibility-smoke.txt > SHA256SUMS.txt)
+          (cd delivery && sha256sum -- "${apks[@]}" aksara-release.json bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv ubuntu-package-verification.json camera-payload-verification.txt APK-SIGNATURE.txt tar-cortex-source.tar.gz tar-compatibility-smoke.txt > SHA256SUMS.txt)
           publish=()
-          for file in "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json SHA256SUMS.txt ubuntu-packages.tsv ubuntu-package-verification.json camera-payload-verification.txt APK-SIGNATURE.txt tar-cortex-source.tar.gz tar-compatibility-smoke.txt; do
+          for file in "${apks[@]}" aksara-release.json bootstrap-arm64.tar.zst workstation-manifest.json SHA256SUMS.txt ubuntu-packages.tsv ubuntu-package-verification.json camera-payload-verification.txt APK-SIGNATURE.txt tar-cortex-source.tar.gz tar-compatibility-smoke.txt; do
             test -s "delivery/$file" && test "$(stat -c %s "delivery/$file")" -lt 2147483648 || { echo "::error::Invalid GitHub release asset: $file"; exit 1; }
             publish+=("delivery/$file")
           done
-          notes="$distribution Built from $GITHUB_SHA. Checked automatically; this workflow does not run it on a phone. The full distribution-license audit remains pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source ."
+          notes="$(python3 android-native/ci/release_metadata.py notes)"$'\n\n'"$distribution Version code $AKSARA_VERSION_CODE. Built from $GITHUB_SHA. Checked automatically; this workflow does not run it on a phone. The full distribution-license audit remains pending. Cortex source: https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054 . Ubuntu source: https://launchpad.net/ubuntu/+source ."
           # Draft first: never expose Basic before its exact payload is downloadable.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
             # Only resume a draft for this exact commit. Never mutate a
@@ -588,8 +616,8 @@ jobs:
           observed={a["name"]:a["size"] for a in assets}
           assert observed==expected, (observed,expected)
           PY
-          gh release edit "$tag" --title "$title" --notes "$notes" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+          gh release edit "$tag" --title "$title" --notes "$notes" --draft=false "${channel[@]}" --repo "$GITHUB_REPOSITORY"
           {
-            echo "Distribution: single online APK"
+            echo "Distribution: single online APK · $RELEASE_CHANNEL"
             echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
           } >> "$GITHUB_STEP_SUMMARY"

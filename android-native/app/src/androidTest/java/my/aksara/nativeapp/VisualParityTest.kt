@@ -14,6 +14,7 @@ import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.LocalBackdrop
 import my.aksara.nativeapp.core.linux.*
 import my.aksara.nativeapp.feature.chat.*
+import my.aksara.nativeapp.feature.update.*
 import my.aksara.nativeapp.core.storage.Message
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -142,7 +143,7 @@ class VisualParityTest {
         assertTrue(out.listFiles()!!.size>=11)
     }
 
-    /** Settings and the Intelligence Inspector, upright and rotated. Nothing here sends a request. */
+    /** Settings, the Intelligence Inspector and Update, upright and rotated. Update shows invented releases. Nothing here sends a request. */
     @Test fun captureSettingsAndInspector() {
         val message=Message("a","assistant","Relativiti menghubungkan ruang dan masa.",1794117600000L,provider="gemini",model="gemini-fixture")
         var screen by mutableStateOf("main-settings")
@@ -157,6 +158,9 @@ class VisualParityTest {
                             val dialogs=remember{CortexDialogState(context.getSharedPreferences("visual_fixture",0),mutableStateOf(""))}
                             CortexModal("Settings",onClose={}){dialogs.SettingsMenu()}
                         }
+                        in UpdatePageFixtures.states->CompositionLocalProvider(LocalBackdrop provides scene){
+                            UpdateScreen(UpdatePageFixtures.states.getValue(screen),UpdateActions()){}
+                        }
                         else->CompositionLocalProvider(LocalBackdrop provides scene){
                             AksaraOverlay("response-details",ChatState(loaded=true),onClose={},onNavigate={},onRefresh={},onMode={},onPickAttachment={},onAsk={},selectedAnswer=message)
                         }
@@ -169,7 +173,7 @@ class VisualParityTest {
             for((orientation,requested) in listOf("portrait" to ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,"landscape" to ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
                 compose.activityRule.scenario.onActivity{it.requestedOrientation=requested}
                 compose.waitUntil(15_000){(device.displayWidth>device.displayHeight)==(orientation=="landscape")}
-                for(name in listOf("main-settings","cortex-settings","inspector","evaluation","benchmark")) {
+                for(name in listOf("main-settings","cortex-settings","inspector","evaluation","benchmark","update-current","update-available","update-downloading","update-up-to-date")) {
                     val section=mapOf("inspector" to "Inspector","evaluation" to "Evaluation","benchmark" to "Benchmark")[name]
                     compose.runOnIdle{screen=if(section==null)name else "inspector"}
                     compose.waitForIdle()

@@ -146,7 +146,7 @@ jobs:
         run: node --test tests/aksara-human-experience.test.cjs tests/aksara-unified-experience-voice.test.cjs tests/aksara-refinement-dec08.test.cjs tests/unified-intelligence-system-master.test.cjs tests/typed-action-architecture.test.cjs
       - name: Run Motion Engine V1 source contracts
         if: ${{ !cancelled() }}
-        run: node --test tests/aksara-motion-engine-v1.test.cjs tests/aksara-gravity-liquid-touch.test.cjs tests/aksara-pr217-ui-status.test.cjs tests/aksara-pr219-refinement.test.cjs tests/aksara-knowledge-sync.test.cjs tests/aksara-open-source-notices.test.cjs tests/aksara-renaissance-literature.test.cjs tests/aksara-storage-access.test.cjs tests/cortex-package-database.test.cjs
+        run: node --test tests/aksara-motion-engine-v1.test.cjs tests/aksara-gravity-liquid-touch.test.cjs tests/aksara-pr217-ui-status.test.cjs tests/aksara-pr219-refinement.test.cjs tests/aksara-knowledge-sync.test.cjs tests/aksara-open-source-notices.test.cjs tests/aksara-renaissance-literature.test.cjs tests/aksara-storage-access.test.cjs tests/aksara-update.test.cjs tests/cortex-package-database.test.cjs
       - name: Verify root Node source-test inventory
         if: ${{ !cancelled() }}
         run: |
@@ -282,7 +282,7 @@ jobs:
           python3 ci/check_e5_apk_assets.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 ci/check_e5_tokenizer_alignment.py app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Test release signing and update acceptance with throwaway keys
-        run: python3 -m unittest android-native/ci/test_sign_release_apk.py
+        run: python3 -m unittest android-native/ci/test_sign_release_apk.py android-native/ci/test_release_metadata.py
       - name: Verify retired Voice renderer is absent from assembled APK
         run: python3 android-native/ci/verify_retired_assets_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk
       - name: Validate actual Android compiler IR evidence

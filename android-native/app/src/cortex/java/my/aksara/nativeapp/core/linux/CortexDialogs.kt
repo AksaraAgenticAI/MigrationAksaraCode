@@ -108,6 +108,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:
     if(dialog=="MCP Plugins" && browserRequest==null){
         my.aksara.nativeapp.feature.chat.McpPluginsDialog(onClose={closeDialog()})
     }
+    else if(dialog=="Settings:Update" && browserRequest==null)my.aksara.nativeapp.feature.update.UpdatePage(onClose={closeDialog()})
     else if(dialog=="Message Actions" && browserRequest==null) selectedMessage?.let{message->
         val actions=buildList {
             add(my.aksara.nativeapp.feature.chat.MessageContextAction("Copy","copy"){
@@ -306,6 +307,7 @@ internal fun CortexDialogState.SettingsMenu() {
     AksaraSettingsCluster {
         AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
+        AksaraSettingsRow("Update","download",{dialog="Settings:Update"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(uiLabel("About","Tentang"),"info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
     }
 }

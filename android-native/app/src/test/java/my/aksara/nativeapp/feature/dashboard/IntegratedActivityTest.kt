@@ -2,6 +2,8 @@ package my.aksara.nativeapp.feature.dashboard
 
 import my.aksara.nativeapp.core.design.localizedUiStatus
 import my.aksara.nativeapp.feature.hikes.HikeSessionState
+import my.aksara.nativeapp.feature.update.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -60,5 +62,22 @@ class IntegratedActivityTest {
         assertEquals("Following trail · 3.0 km",following.status)
         assertEquals(25,following.progress!!.percent)
         assertEquals("maps",following.module)
+    }
+
+    @Test fun anUpdateShowsWorkAndOpensItsPage() {
+        val release=UpdateMetadata.parse(org.json.JSONObject().put("schema",1).put("releaseName","Fixture Release").put("applicationId","fixture.package")
+            .put("versionCode",2).put("versionName","fixture").put("certificateSha256","a".repeat(64))
+            .put("apk",org.json.JSONObject().put("asset","Fixture.apk").put("bytes",200).put("sha256","b".repeat(64)))
+            .put("abis",org.json.JSONArray(listOf("arm64-v8a"))).put("minSdk",31).put("notes",org.json.JSONArray()).put("commit","0".repeat(40)).toString(),
+            "https://fixture.invalid/Fixture.apk".toHttpUrl())
+        val downloading=updateActivity(UpdateState.Downloading(release,received=50))!!
+        assertEquals(Triple("Update","Downloading","settings:Update"),Triple(downloading.label,downloading.status,downloading.page))
+        assertEquals(25,downloading.progress!!.percent)
+        for(state in listOf(UpdateState.Checking,UpdateState.Verifying(release),UpdateState.NeedsPermission(release),UpdateState.Installing(release),UpdateState.Installing(release,awaitingUser=true))) {
+            val status=updateActivity(state)!!.status
+            assertNotEquals("Malay: $status",status,localizedUiStatus(status,true))
+        }
+        for(state in listOf(UpdateState.Idle,UpdateState.NoRelease,UpdateState.UpToDate(release),UpdateState.Available(release),UpdateState.Installed(release),UpdateState.Failed(UpdateProblem.NETWORK,release)))
+            assertNull(updateActivity(state))
     }
 }
