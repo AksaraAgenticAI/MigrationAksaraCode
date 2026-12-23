@@ -158,7 +158,8 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
 test('Approved UI label removals and compact voice selectors remain enforced',()=>{
  const quote=read(chat+'QuoteFilsafatLibrary.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
- assert.match(quote,/AksaraButton\(name,\{category=name\}/);
+ // Renaissance 03: Words of Wisdom opens a category from its own shelf tile; the count stays off the label.
+ assert.match(quote,/items\(wisdomShelves\.filter\{it\.first in groups\}[^\n]+WisdomShelf\(name,motif,cloth\)\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
  for(const label of ['Captions','Microphone Mode']){
   assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'),label);
@@ -272,9 +273,10 @@ test('Speech diagnostics matches compact selector and Gutenberg uses compact tit
  const discover=g.slice(g.indexOf('AksaraGlobalSelector(listOf("Discover","Downloaded")'));
  assert.equal((discover.match(/AksaraGlobalSearchField\(/g)||[]).length,1);
  assert.doesNotMatch(discover,/Search (?:the )?official catalog|Cari katalog rasmi|ebooks\/search|Spacer\(/i);
- assert.match(discover,/val visible=candidates\.filter[^\n]+\n\s+notice\?\.let[^\n]+\n\s+LazyColumn/);
+ // Renaissance 03: the catalogue is an adaptive shelf of covers. Search, notices and the empty state sit in the same grid.
+ assert.match(g,/LazyVerticalGrid\(GridCells\.Fixed\(columns\)/);
+ assert.match(discover,/^[^\n]+\n\s+if\(tab=="Discover"\) AksaraGlobalSearchField[^\n]+\n\s+notice\?\.let/);
  assert.match(discover,/No matching books/);
- assert.match(discover,/it\.id\.toString\(\)==query/);
-
- assert.ok(g.includes('if(current.author.isNotBlank())'));
+ assert.match(g,/it\.id\.toString\(\)==query/);
+ assert.ok(discover.includes('if(book.author.isNotBlank())'));
 });

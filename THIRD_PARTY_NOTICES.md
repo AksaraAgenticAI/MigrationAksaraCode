@@ -120,6 +120,10 @@ The shipped `android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPST
 
 Cortex's Apache-2.0 license applies to the Cortex project, not the entire Ubuntu rootfs. Preserve upstream notices, identify modified files, and meet individual Ubuntu package and bundled dependency license/source obligations (including the patched glibc and development overlay). These project-license findings do not clear every binary or transitive component.
 
+## Content fetched on request
+
+Project Gutenberg book texts and cover images are requested from www.gutenberg.org by the user's device and kept in app-private storage; none is packaged in the APK. Project Gutenberg's own terms apply to them, and copyright status outside the United States depends on the reader's country. No clearance of individual cover images is claimed. The library hero, generated covers, weather scenes, typewriter artwork and typewriter sounds are drawn or synthesised by this repository's own code.
+
 ## Maintainer release checklist
 
 - [x] Distinguish missing embedded license text from missing license metadata.
