@@ -234,6 +234,17 @@ internal object AksaraVectorIcons {
         "waveform" to listOf("M3 10v4m4-7v10m5-13v16m5-13v10m4-7v4"),
         "weather" to listOf("M8 15a5 5 0 0 1 9-3 4 4 0 1 1 1 8H6a3 3 0 0 1 2-5ZM6 3v2M2 7h2M10 7h2M3 4l1 1M9 4l1-1"),
         "zip" to listOf("M5 2h9l5 5v15H5zM14 2v5h5M10 3v3h3v3h-3v3h3v3h-3v4h3"),
+        "remove" to listOf("M5 12h14"),
+        "type-size" to listOf("M2.5 19 8 5l5.5 14M4.5 14h7", "M15 19l3.3-8.5L21.5 19M16.2 16h4.2"),
+        "typewriter" to listOf("M6.5 10V3h11v7", "M3.5 10h17v5h-17Z", "M5 15l-1.5 6h17L19 15M9 6.5h6", "M8 18h.1M12 18h.1M16 18h.1"),
+        "ink-drop" to listOf("M12 3c4 5 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3Z", "M9 15a3 3 0 0 0 3 3"),
+        "paper-sheet" to listOf("M6 3h12v18H6Z", "M9 7h6M9 10.5h6M9 14h4", "M3.5 6v12M20.5 6v12"),
+        "sheet-new" to listOf("M5 3h10l4 4v5M5 3v18h7", "M15 3v4h4M17.5 14.5v7M14 18h7"),
+        "strike-over" to listOf("M5 12h14", "M16 7.5C15.5 5.5 14 4.5 12 4.5c-2.3 0-4 1.2-4 3.2 0 1.2.6 2 1.6 2.6", "M8 16c.4 2.2 2 3.5 4.2 3.5 2.4 0 4-1.3 4-3.4"),
+        "wind" to listOf("M3 9h11a3 3 0 1 0-2.8-4", "M3 13h15a3 3 0 1 1-2.8 4", "M3 17h7a2 2 0 1 1-1.9 2.7"),
+        "rain-drops" to listOf("M7 3c2 2.6 3 4.2 3 5.8a3 3 0 0 1-6 0C4 7.2 5 5.6 7 3Z", "M16.5 9c2.6 3.3 4 5.4 4 7.5a4 4 0 0 1-8 0c0-2.1 1.4-4.2 4-7.5Z"),
+        "uv-index" to listOf("M7 15a5 5 0 0 1 10 0M12 4v3M4.3 8.3l2 1.7M19.7 8.3l-2 1.7M2.5 15h2M19.5 15h2", "M5 19h14"),
+        "thermometer" to listOf("M10 13.5V5a2 2 0 0 1 4 0v8.5a4.5 4.5 0 1 1-4 0Z", "M12 9v8"),
         "zoom-in" to listOf("M10 3a7 7 0 1 0 0 14a7 7 0 0 0 0-14ZM15 15l6 6M7 10h6M10 7v6"),
         "zoom-out" to listOf("M10 3a7 7 0 1 0 0 14a7 7 0 0 0 0-14ZM15 15l6 6M7 10h6")
     )
