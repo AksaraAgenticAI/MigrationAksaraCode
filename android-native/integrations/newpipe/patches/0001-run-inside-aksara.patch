@@ -808,7 +808,7 @@ index 23dd6b2..11ea217 100644
                  } catch (final RuntimeException e) {
                      Log.e(TAG, "Failed to migrate previous custom app language "
 diff --git a/app/src/main/java/org/schabi/newpipe/util/ReleaseVersionUtil.kt b/app/src/main/java/org/schabi/newpipe/util/ReleaseVersionUtil.kt
-index 31d42d7..bd06c06 100644
+index 31d42d7..6e4468b 100644
 --- a/app/src/main/java/org/schabi/newpipe/util/ReleaseVersionUtil.kt
 +++ b/app/src/main/java/org/schabi/newpipe/util/ReleaseVersionUtil.kt
 @@ -1,37 +1,12 @@
@@ -847,7 +847,7 @@ index 31d42d7..bd06c06 100644
 -        }
 -    }
 +    /** Never an official NewPipe build, so its update check stays off. */
-+    const val isReleaseApk = false
++    val isReleaseApk get() = false
  
      fun isLastUpdateCheckExpired(expiry: Long): Boolean {
          return Instant.ofEpochSecond(expiry) < Instant.now()
@@ -866,6 +866,29 @@ index 0000000..48c31a9
 +
 +/** Its own subclass: one app can declare FileProvider only once. */
 +class TayangFileProvider : FileProvider()
+diff --git a/app/src/main/java/org/schabi/newpipe/util/text/TextLinkifier.java b/app/src/main/java/org/schabi/newpipe/util/text/TextLinkifier.java
+index da195d0..fac87e6 100644
+--- a/app/src/main/java/org/schabi/newpipe/util/text/TextLinkifier.java
++++ b/app/src/main/java/org/schabi/newpipe/util/text/TextLinkifier.java
+@@ -68,15 +68,15 @@ public final class TextLinkifier {
+                                        @NonNull final CompositeDisposable disposables,
+                                        @Nullable final Consumer<TextView> onCompletion) {
+         switch (description.type()) {
+-            case Description.Type.HTML:
++            case HTML:
+                 TextLinkifier.fromHtml(textView, description.content(), htmlCompatFlag,
+                         relatedInfoService, relatedStreamUrl, disposables, onCompletion);
+                 break;
+-            case Description.Type.MARKDOWN:
++            case MARKDOWN:
+                 TextLinkifier.fromMarkdown(textView, description.content(),
+                         relatedInfoService, relatedStreamUrl, disposables, onCompletion);
+                 break;
+-            case Description.Type.PLAIN_TEXT:
++            case PLAIN_TEXT:
+             default:
+                 TextLinkifier.fromPlainText(textView, description.content(),
+                         relatedInfoService, relatedStreamUrl, disposables, onCompletion);
 diff --git a/app/src/main/res/drawable-hdpi/ic_newpipe_triangle_white.png b/app/src/main/res/drawable-hdpi/ic_newpipe_triangle_white.png
 index dd36385796e69e2a480737148e44d95effdeba5a..da2075481e8ae37f24c7becbe6ce0344aec8e754 100644
 GIT binary patch

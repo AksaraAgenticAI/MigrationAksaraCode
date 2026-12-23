@@ -95,7 +95,7 @@ def prefix_resources(root, spec):
 
     kinds = "|".join(sorted(PREFIXED))
     reference = re.compile(rf"@(\+?)({kinds})/([\w.]+)")
-    code = re.compile(rf"(?<!android\.)\b(\w*R)\.({kinds})\.(\w+)")
+    code = re.compile(rf"(?<!android\.)\b(\w*R\s*\.\s*)({kinds})(\s*\.\s*)(\w+)")
     for source in sources:
         # Compose Multiplatform resources live in their own package and need no prefix.
         for file in [p for p in source.rglob("*") if p.is_file() and p.suffix in (".xml", ".kt", ".java") and "composeResources" not in p.parts]:
@@ -105,7 +105,7 @@ def prefix_resources(root, spec):
                 if file.parent.name.startswith("values"):
                     text = VALUE.sub(definition, text)
             else:
-                text = code.sub(lambda m: f"{m[1]}.{m[2]}.{renamed(m[2], m[3])}", text)
+                text = code.sub(lambda m: f"{m[1]}{m[2]}{m[3]}{renamed(m[2], m[4])}", text)
             if text != original:
                 file.write_text(text)
     for file in files:
