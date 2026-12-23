@@ -25,8 +25,10 @@ ip -o link show > "$out/network-interfaces.txt"
 ip route show table all > "$out/network-routes.txt"
 ip -6 route show table all > "$out/network-routes-v6.txt"
 emulator -version > "$out/emulator-version.txt" 2>&1
+# SwiftShader, used before, crashed the emulator process (SIGSEGV) in three of four runs, each at another point.
+# Lavapipe is the software renderer the emulator itself falls back to.
 emulator -avd "$avd" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data \
-  -gpu swiftshader_indirect -accel on -no-metrics -timezone UTC > "$out/emulator.log" 2>&1 &
+  -gpu lavapipe -accel on -no-metrics -timezone UTC > "$out/emulator.log" 2>&1 &
 emulator_pid=$!
 a() { adb -s emulator-5554 "$@"; }
 wait_transport() {
@@ -55,6 +57,8 @@ cleanup() {
   # Keep diagnostics on failure without claiming a completed manifest.
   if [[ $code != 0 ]]; then
     timeout 15 adb -s emulator-5554 logcat -d -b crash > "$out/crash.log" 2>&1 || true
+    # The emulator's own crash reports; it keeps them out of its log.
+    find /tmp/android-* -maxdepth 4 -name '*.dmp' -newer "$out/emulator-version.txt" -size -64M -exec cp {} "$out/" \; 2>/dev/null || true
     timeout 15 adb -s emulator-5554 logcat -d -t 300 -s AndroidRuntime TestRunner > "$out/test-diagnostics.log" 2>&1 || true
   fi
   timeout 10 adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
