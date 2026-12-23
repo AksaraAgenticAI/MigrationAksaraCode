@@ -145,7 +145,7 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithText("Connector").performClick()
         compose.onNodeWithText("Skill").assertExists()
         compose.onNodeWithText("MCP").assertExists()
-        compose.onNodeWithText("Google Workspace").assertExists()
+        compose.onNodeWithText("Google Workspace").assertDoesNotExist()
         compose.onNodeWithText("MCP Plugins").assertDoesNotExist()
     }
 

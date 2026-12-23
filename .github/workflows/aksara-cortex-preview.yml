@@ -336,7 +336,6 @@ jobs:
         env:
           # Public client identifiers only; no OAuth secrets or tokens in the APK.
           AKSARA_GITHUB_MCP_CLIENT_ID: ${{ vars.AKSARA_GITHUB_MCP_CLIENT_ID }}
-          AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID: ${{ vars.AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID }}
           AKSARA_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail

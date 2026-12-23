@@ -85,7 +85,7 @@
   },
   {
     "question": "Skill, MCP dan Connector beza apa?",
-    "answer": "Skill ialah resipi. MCP ialah soket yang membolehkan tools berbeza dipasang dengan cara yang sama. Connector ialah talian rasmi ke akaun kau, seperti GitHub, Notion, Gmail atau Google Calendar.\n\nDalam Chat, aku menggunakan Connector rasmi. Skill dan MCP yang lebih bebas tinggal dalam Cortex. Menyambungkan akaun pun bukan memberi kebenaran untuk segala-galanya; tindakan yang mengubah data tetap menunggu persetujuan kau."
+    "answer": "Skill ialah resipi. MCP ialah soket yang membolehkan tools berbeza dipasang dengan cara yang sama. Connector ialah talian rasmi ke akaun kau, seperti GitHub, Notion, Netlify atau Sentry.\n\nDalam Chat, aku menggunakan Connector rasmi. Skill dan MCP yang lebih bebas tinggal dalam Cortex. Menyambungkan akaun pun bukan memberi kebenaran untuk segala-galanya; tindakan yang mengubah data tetap menunggu persetujuan kau."
   },
   {
     "question": "Macam mana kau guna web dan dokumen?",

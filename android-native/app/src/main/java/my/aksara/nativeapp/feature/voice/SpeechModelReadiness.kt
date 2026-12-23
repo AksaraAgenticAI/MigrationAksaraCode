@@ -10,7 +10,7 @@ import android.speech.SpeechRecognizer
 import kotlinx.coroutines.*
 import java.util.Locale
 
-/** Read-only Android speech support, separate from ML Kit translation assets.
+/** Read-only Android speech support, separate from translation packs.
  * Querying this status never starts recording or requests a model download. */
 internal object SpeechModelReadiness {
     fun matches(requested:String,reported:String):Boolean {

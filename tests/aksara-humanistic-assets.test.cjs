@@ -39,7 +39,7 @@ test("owner-approved Humanistic resource archive is local, complete and byte-uni
   const masks=Object.entries(manifest.inkMasks);
   assert.equal(stored.size,assets.length+masks.length);
   assert.equal(masks.length,44);
-  assert.ok(assets.length>=251);
+  assert.ok(assets.length>=242);
   const resources=new Set(), digests=new Set();
   for(const [id,a] of assets){
     assert.ok(!resources.has(a.resource),id);
@@ -65,7 +65,7 @@ test("owner-approved Humanistic resource archive is local, complete and byte-uni
 test("legacy semantic icon identities resolve to separate authored resources",()=>{
   const aliases=registry.slice(registry.indexOf("val iconAssets = mapOf("),registry.indexOf("private val inkMasks"));
   const rows=[...aliases.matchAll(/"([^"]+)" to "([^"]+)"/g)];
-  assert.ok(rows.length>=117);
+  assert.ok(rows.length>=107);
   const ids=new Set(), artwork=new Set();
   for(const [,id,asset] of rows){
     assert.ok(!ids.has(id),id);ids.add(id);
@@ -344,7 +344,7 @@ test("owner-scoped list icons use distinct tintable vectors without losing conne
   assert.match(read(p+"feature/chat/PersonalProviderContent.kt"),/navigationInk=tab=="BYOK"/);
   assert.match(read(p+"feature/chat/McpAdaptiveContent.kt"),/AksaraIcon\(artwork, modifier, directAsset = true, navigationInk = true\)/);
   assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AskesisStateRow\("askesis",ON_DEVICE_MODEL_NAME/);
-  for(const id of ["calendar","docs","sheets","slides","chat","tasks","notion"]){
+  for(const id of ["notion"]){
     const xml=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
     assert.match(xml,/android:viewportWidth="24"/);
     assert.match(xml,/android:fillColor="#00000000"/);

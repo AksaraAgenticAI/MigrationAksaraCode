@@ -182,7 +182,7 @@
    "domain": "voice",
    "title": "Live Translation",
    "gist": "terjemahan suara langsung, bahasa yang disokong, terjemah luar talian | live translation, supported languages, offline translation",
-   "text": "LIVE TRANSLATION menterjemah pertuturan pada peranti dengan teks dan suara. Bahasa: Malay, English, Arabic, Chinese, Japanese, Korean, Tamil, Indonesian, French dan German. Malay dan English terbina dalam jika dibungkus; bahasa lain memerlukan muat turun pek ML Kit kira-kira 30 MB melalui Voice & Audio, tab Translation. Terjemahan antara bahasa bukan English melalui English sebagai pengantara, jadi nuansa boleh hilang."
+   "text": "LIVE TRANSLATION menterjemah pertuturan pada peranti dengan teks dan suara. Bahasa: Malay, English, Arabic, Chinese, Japanese, Korean, Tamil, Indonesian, French dan German. Malay dan English terbina dalam jika dibungkus; bahasa lain memerlukan muat turun pek model Bergamot Mozilla kira-kira 40 hingga 100 MB melalui Voice & Audio, tab Translation. Terjemahan antara bahasa bukan English melalui English sebagai pengantara, jadi nuansa boleh hilang."
   },
   {
    "id": "camera-media",
@@ -272,8 +272,8 @@
    "id": "connectors-catalogue",
    "domain": "ecosystem",
    "title": "Connectors",
-   "gist": "sambung GitHub, Gmail, Google Drive, Notion, Netlify, Sentry, Connector, integrasi akaun | connectors, integrations, Google Workspace, account access",
-   "text": "CONNECTORS yang ditawarkan sekarang: GitHub, Netlify, Sentry, Notion, Gmail, Google Calendar, Google Docs, Google Sheets dan Google Slides, dari Attachment atau Settings/Privacy. Google Drive, Google Chat, Google Tasks dan Google Contacts wujud dalam katalog tetapi tidak ditawarkan untuk sambungan baharu; izin sedia ada masih boleh diurus. Setiap akaun mempunyai OAuth dan scope sendiri. Model memilih tool melalui function calling berstruktur, dan tindakan yang mengubah data memerlukan kelulusan. Sambungan atau discovery bukan bukti tindakan berjaya. Respons private tidak dikongsi dengan provider tambahan tanpa izin."
+   "gist": "sambung GitHub, Notion, Netlify, Sentry, Connector, integrasi akaun | connectors, integrations, account access",
+   "text": "CONNECTORS yang ditawarkan sekarang: GitHub, Netlify, Sentry dan Notion, dari Attachment atau Settings/Privacy. Google Workspace sudah dibuang. Setiap akaun mempunyai OAuth dan scope sendiri. Model memilih tool melalui function calling berstruktur, dan tindakan yang mengubah data memerlukan kelulusan. Sambungan atau discovery bukan bukti tindakan berjaya. Respons private tidak dikongsi dengan provider tambahan tanpa izin."
   },
   {
    "id": "mcp-connectors",

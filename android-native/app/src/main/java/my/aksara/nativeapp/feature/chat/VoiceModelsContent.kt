@@ -30,7 +30,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     LaunchedEffect(tab,owner.job,chatBusy){
         if(tab=="Translation"&&owner.job==null){
             try{
-                installed=LocalVoiceTranslation.installed()
+                installed=LocalVoiceTranslation.installed(app)
                 statusKnown=true;problem=""
             }catch(e:CancellationException){throw e}
             catch(_:Exception){statusKnown=false;problem="Language models unavailable"}
@@ -53,7 +53,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     AksaraText(name,size=14f,weight=600)
-                    AksaraText(if(builtIn)uiLabel("Built-in","Terbina dalam") else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
+                    AksaraText(if(builtIn)uiLabel("Built-in","Terbina dalam") else "${LocalVoiceTranslation.downloadMegabytes(app,code)} MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
                 val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";builtIn->"Unavailable";!statusKnown->"Checking";else->"Not installed"}
                 if(label!="Not installed")AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
@@ -63,7 +63,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
                     AksaraButton(if(ready)uiLabel("Delete","Padam") else uiLabel("Download","Muat turun"),{
                         if(owner.job==null&&!chatBusy){
                             owner.start(app,"translation:$code",if(ready)"Delete" else "Download"){
-                                if(ready)LocalVoiceTranslation.remove(code)else LocalVoiceTranslation.download(code)
+                                if(ready)LocalVoiceTranslation.remove(app,code)else LocalVoiceTranslation.download(app,code)
                                 null
                             }
                         }
@@ -85,7 +85,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     }
 }
 
-/** Read-only offline recognition diagnostics; separate from system engine selection and ML Kit models. */
+/** Read-only offline recognition diagnostics; separate from system engine selection and translation packs. */
 @Composable internal fun VoiceSpeechDiagnostics(chatBusy:Boolean){
     val app=LocalContext.current.applicationContext as Application
     var rows by remember{mutableStateOf<Map<String,String>>(emptyMap())}
@@ -107,7 +107,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     LaunchedEffect(chatBusy,owner.job){
         translation=null
         if(!chatBusy&&owner.job==null){
-            translation=try{LocalVoiceTranslation.installed()}catch(e:CancellationException){throw e}catch(_:Exception){null}
+            translation=try{LocalVoiceTranslation.installed(app)}catch(e:CancellationException){throw e}catch(_:Exception){null}
         }
     }
     AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=14f,weight=600)

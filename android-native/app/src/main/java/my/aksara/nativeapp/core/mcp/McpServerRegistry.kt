@@ -14,10 +14,7 @@ import javax.crypto.SecretKey
 
 /** Encrypted owner-managed MCP endpoint registry. Tokens never enter plaintext preferences or logs. */
 internal class McpServerRegistry(context: Context) {
-    data class GoogleGrant(val subject:String,val email:String,val scopes:Set<String>) {
-        override fun toString() = "GoogleGrant(<redacted>)"
-    }
-    data class OAuthGrant(val tokenEndpoint: String, val clientId: String, val refreshToken: String?, val expiresAt: Long?, val resource: String? = null, val google:GoogleGrant? = null) {
+    data class OAuthGrant(val tokenEndpoint: String, val clientId: String, val refreshToken: String?, val expiresAt: Long?, val resource: String? = null) {
         override fun toString() = "OAuthGrant(<redacted>)"
     }
 
@@ -42,28 +39,6 @@ internal class McpServerRegistry(context: Context) {
     private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "mcp-servers-v1.enc"))
     private val registryCipher = McpRegistryCipher(::key)
     private val pendingOAuth=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-oauth-pending-v1.enc"))
-
-    private val googleConsent=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-google-consent-v1.enc"))
-    private fun readGoogleConsent():GoogleConnectorAuthorization.PendingConsent? =
-        if(googleConsent.baseFile.exists()||File(googleConsent.baseFile.path+".bak").exists())
-            GoogleConnectorAuthorization.decodePending(registryCipher.decrypt(googleConsent.readFully())) else null
-    fun saveGoogleConsent(row:GoogleConnectorAuthorization.PendingConsent)=synchronized(lock){
-        val bytes=registryCipher.encrypt(GoogleConnectorAuthorization.encodePending(row))
-        val stream=googleConsent.startWrite()
-        try{stream.write(bytes);googleConsent.finishWrite(stream)}
-        catch(e:Exception){googleConsent.failWrite(stream);throw e}
-    }
-    fun clearGoogleConsent()=synchronized(lock){googleConsent.delete()}
-    fun discardGoogleConsent(ticket:String)=synchronized(lock){
-        if(readGoogleConsent()?.ticket==ticket)googleConsent.delete()
-    }
-    fun consumeGoogleConsent(ticket:String,epoch:Long):GoogleConnectorAuthorization.Consent=synchronized(lock){
-        val row=readGoogleConsent()?:error("No pending Google authorization.")
-        require(GoogleConnectorAuthorization.pendingMatches(row,ticket,epoch,System.currentTimeMillis())){"Google authorization expired or changed."}
-        googleConsent.delete()
-        check(!googleConsent.baseFile.exists()&&!File(googleConsent.baseFile.path+".bak").exists())
-        row.consent
-    }
     private val githubDevice=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-github-device-v1.enc"))
     fun saveGitHubDevice(flow:McpOAuth.GitHubDeviceGrant)=synchronized(lock){
         val bytes=registryCipher.encrypt(McpOAuth.encodeGitHubDevice(flow))
@@ -130,7 +105,6 @@ internal class McpServerRegistry(context: Context) {
         val stableId = id ?: UUID.randomUUID().toString()
         require(stableId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
         val previous = current.firstOrNull { it.id == stableId }
-        previous?.oauth?.google?.let { require(oauth?.google?.subject == it.subject) { "Disconnect Google Workspace before switching accounts." } }
         val row = Registration(stableId, normalizedName, uri.toASCIIString(), bearerToken,
             allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis(), oauth,
             UUID.randomUUID().toString())
@@ -197,7 +171,7 @@ internal class McpServerRegistry(context: Context) {
     companion object {
         private val registryLock = Any()
         private const val KEY_ALIAS = "aksara.mcp-registry.v1"
-        // 8 existing public presets + 13 approved connectors + room for custom endpoints.
+        // Public presets + approved connectors + room for custom endpoints.
         internal const val MAX_SERVERS = 32
     }
 }
@@ -206,7 +180,6 @@ internal class McpServerRegistry(context: Context) {
 internal object McpServerRegistryCodec {
     fun encode(rows: List<McpServerRegistry.Registration>): ByteArray {
         require(rows.size <= McpServerRegistry.MAX_SERVERS && rows.map { it.id }.distinct().size == rows.size)
-        require(rows.mapNotNull { it.oauth?.google?.subject }.distinct().size <= 1) { "Google Workspace account mismatch." }
         val array = JSONArray()
         rows.forEach { row ->
             validate(row)
@@ -219,9 +192,7 @@ internal object McpServerRegistryCodec {
                 .put("approvedFingerprints", JSONObject().apply{row.approvedFingerprints.toSortedMap().forEach{(name,digest)->put(name,digest)}})
                 .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
                     .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
-                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL)
-                    .put("google",grant.google?.let { g -> JSONObject().put("subject",g.subject).put("email",g.email)
-                        .put("scopes",JSONArray(g.scopes.sorted())) } ?: JSONObject.NULL) } ?: JSONObject.NULL))
+                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL)) } ?: JSONObject.NULL))
         }
         val bytes = array.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= 256 * 1024)
@@ -232,8 +203,10 @@ internal object McpServerRegistryCodec {
         require(bytes.size in 2..256 * 1024)
         val array = JSONArray(String(bytes, Charsets.UTF_8))
         require(array.length() <= McpServerRegistry.MAX_SERVERS)
-        val rows = (0 until array.length()).map { index ->
-            val row = array.getJSONObject(index)
+        val rows = (0 until array.length()).map(array::getJSONObject)
+            // A connector dropped from the catalogue loses its stored grant instead of failing the whole registry.
+            .filterNot { McpConnectorCatalog.isReserved(it.getString("id")) && McpConnectorCatalog.find(it.getString("id")) == null }
+            .map { row ->
             val tools = row.getJSONArray("tools")
             McpServerRegistry.Registration(
                 id = row.getString("id"),
@@ -246,12 +219,7 @@ internal object McpServerRegistryCodec {
                     grant.getString("tokenEndpoint"), grant.getString("clientId"),
                     grant.optString("refreshToken").takeIf { !grant.isNull("refreshToken") },
                     grant.optLong("expiresAt").takeIf { !grant.isNull("expiresAt") },
-                    grant.optString("resource").takeIf { !grant.isNull("resource") },
-                    grant.optJSONObject("google")?.let { g ->
-                        val scopes=g.getJSONArray("scopes");require(scopes.length() in 1..20)
-                        McpServerRegistry.GoogleGrant(g.getString("subject"),g.getString("email"),
-                            (0 until scopes.length()).map{scopes.getString(it)}.toSet())
-                    }) },
+                    grant.optString("resource").takeIf { !grant.isNull("resource") }) },
                 authorizationRevision = row.optString("authorizationRevision", ""),
                 approvedFingerprints = row.optJSONObject("approvedFingerprints")?.let{digests->
                     digests.keys().asSequence().associateWith{digests.getString(it)}
@@ -259,7 +227,6 @@ internal object McpServerRegistryCodec {
             ).also(::validate)
         }
         require(rows.map { it.id }.distinct().size == rows.size)
-        require(rows.mapNotNull { it.oauth?.google?.subject }.distinct().size <= 1) { "Google Workspace account mismatch." }
         return rows
     }
 
@@ -277,13 +244,6 @@ internal object McpServerRegistryCodec {
             require(grant.clientId.length in 1..1024)
             require(grant.refreshToken == null || grant.refreshToken.length in 1..4096)
             require(grant.expiresAt == null || grant.expiresAt >= 0L)
-            grant.google?.let { g ->
-                require(McpConnectorCatalog.find(row.id)?.authorization == McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT)
-                require(grant.tokenEndpoint=="https://oauth2.googleapis.com/token"&&grant.refreshToken==null&&grant.resource==row.endpoint)
-                require(g.subject.length in 1..128&&g.subject.all{it.isLetterOrDigit()||it in "-_"})
-                require(g.email.length in 3..320&&g.email.contains("@")&&g.email.none{it.isWhitespace()||it.isISOControl()})
-                require(GoogleConnectorAuthorization.validScopes(row.id,g.scopes))
-            }
             grant.resource?.let { resource ->
                 McpEndpointPolicy.validate(resource, false)
                 require(resource == row.endpoint || (row.endpoint == "https://mcp.exa.ai/mcp?login" && resource == "https://mcp.exa.ai/mcp"))

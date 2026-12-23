@@ -383,7 +383,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
     }
     var overlayVisible by remember { mutableStateOf(false) }
     // Shared transient route: the root and VoiceScreen select one character in the same composition.
-    // Restore only the connector route so ActivityResult can deliver a pending Google consent.
+    // Restore only the connector route so a pending connector authorization survives recreation.
     // Other modal routes remain transient across Activity recreation.
     val workspaceChatOverlay=rememberSaveable(saver=androidx.compose.runtime.saveable.Saver<MutableState<String?>,String>(
         save={if(it.value=="connectors")"connectors" else ""},

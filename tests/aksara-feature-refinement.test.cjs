@@ -37,7 +37,7 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  const readAt=(dir,name)=>fs.readFileSync(path.join(dir,name),"utf8");
  const translation=readAt(voice,"LocalVoiceTranslation.kt");
  assert.doesNotMatch(translation,/text\.length\s*<=\s*20000/);
- assert.match(translation,/client\.translate\(text\)/);
+ assert.match(readAt(voice,"BergamotRuntime.kt"),/loaded\.translate\(text,false\)/);
  const notes=readAt(voice,"VoiceNoteStore.kt");
  assert.doesNotMatch(notes,/list\(\)\.size<100/);
  assert.match(notes,/metadata\.size<=128L\*1024\*1024/);
@@ -126,7 +126,7 @@ test("Camera output paths avoid fixed megapixel and duration quotas without remo
  assert.doesNotMatch(voice.slice(0,voice.indexOf("AksaraGlobalSelector")),/owner\.start|attemptedDefault/);
  assert.match(voice,/code=="en"\|\|\(code=="ms"&&malayPackaged\)/);
  assert.match(voice,/statusKnown&&!working&&!builtIn/);
- assert.match(voice,/LocalVoiceTranslation\.download\(code\)/);
+ assert.match(voice,/LocalVoiceTranslation\.download\(app,code\)/);
 });
 
 test("Bundled Malay translation uses two verified model directions without ML Kit provisioning",()=>{
@@ -134,15 +134,16 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  const bundle=fs.readFileSync(path.join(voiceDir,"BundledMalayTranslation.kt"),"utf8");
  const translation=fs.readFileSync(path.join(voiceDir,"LocalVoiceTranslation.kt"),"utf8");
  const ui=read("LocalConversationTranslation.kt");
- assert.match(bundle,/TranslateKit\.loadModel\(ModelSpec/);
- assert.match(bundle,/model\.translate\(text, false\)/);
- assert.match(bundle,/finally \{ model\.close\(\) \}/);
+ const runtime=fs.readFileSync(path.join(voiceDir,"BergamotRuntime.kt"),"utf8");
+ assert.match(bundle,/BergamotRuntime\.translate\(context, source, target, text/);
+ assert.match(runtime,/TranslateKit\.loadModel\(ModelSpec/);
+ assert.match(runtime,/loaded\.translate\(text,false\)/);
+ assert.match(runtime,/finally\{loaded\.close\(\)\}/);
  assert.match(bundle,/digest\(file\) == entry\.sha/);
  assert.doesNotMatch(bundle,/https?:|RemoteModelManager|downloadModelIfNeeded/);
  assert.match(translation,/setOf\(source,target\)-setOf\("en","ms"\)/);
- assert.match(translation,/BundledMalayTranslation\.translate\(context,text,"ms","en"\)/);
- assert.match(translation,/BundledMalayTranslation\.translate\(context,english,"en","ms"\)/);
- assert.match(ui,/if\(required\.isEmpty\(\)\)emptySet\(\) else required-LocalVoiceTranslation\.installed\(\)/);
+ assert.match(translation,/if\(source=="ms"\|\|target=="ms"\)return BundledMalayTranslation\.translate\(context,text,source,target\)/);
+ assert.match(ui,/if\(required\.isEmpty\(\)\)emptySet\(\) else required-LocalVoiceTranslation\.installed\(context\)/);
  assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
 });
 

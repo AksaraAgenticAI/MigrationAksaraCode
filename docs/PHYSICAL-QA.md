@@ -62,6 +62,5 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 
 | # | Buat | Syarat | Tanpa syarat itu |
 |---|---|---|---|
-| 24 | Connectors → Google Workspace | OAuth client Android untuk `io.renaissance` dan SHA-1 sijil release; lihat [Release signing](RELEASE_SIGNING.md) | Hanya Google gagal. Ini dijangka pada build QA |
 | 25 | Connectors → GitHub | Variable `AKSARA_GITHUB_MCP_CLIENT_ID` (sudah digunakan sekarang) | Hanya connector GitHub tidak tersedia |
 | 26 | BYOK atau ChatGPT / Codex | API key atau akaun kau sendiri | Adaptive percuma masih berfungsi |

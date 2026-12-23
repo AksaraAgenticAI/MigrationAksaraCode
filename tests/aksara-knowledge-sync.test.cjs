@@ -140,12 +140,10 @@ test("knowledge matches the implemented product",()=>{
  const attachments=[...read(app+"feature/chat/AttachmentsPopover.kt").matchAll(/AttachmentMenuItem\("([^"]+)","[^"]+","[^"]+"\)/g)].map(m=>m[1]);
  assert.ok(attachments.length>=10);
  for(const name of attachments)assert.ok(all.includes(name),name);
- // Offered connectors are named as available; catalogued-but-not-offered ones only as such.
- const catalog=read(app+"core/mcp/McpConnectorCatalog.kt"),hidden=new Set([...catalog.match(/filterNot \{ it\.id in setOf\(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]));
- const [offered,withheld]=section("connectors-catalogue").text.split(/(?<=Slides, dari Attachment atau Settings\/Privacy\.) /);
+ const catalog=read(app+"core/mcp/McpConnectorCatalog.kt"),offered=section("connectors-catalogue").text;
  const entries=[...catalog.matchAll(/Entry\("(connector-[a-z]+)","([^"]+)"/g)];
- assert.equal(entries.length,13);
- for(const [,id,name] of entries)assert.ok((hidden.has(id)?withheld:offered).includes(name),name);
+ assert.equal(entries.length,4);
+ for(const [,,name] of entries)assert.ok(offered.includes(name),name);
  assert.match(section("customization").text,/lalai ialah The Art of Returning/);
  assert.match(read(app+"core/design/AksaraAppearance.kt"),/val wallpaper:String="the_art_of_returning"/);
 });

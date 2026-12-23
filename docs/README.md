@@ -147,6 +147,10 @@ Dated evidence and design notes. They explain why something was built or repaire
 - [Global Typography Precision Refinement](global-typography-precision-refinement.md)
 - [Visual Simplicity V38–V40 — locked scope](visual-simplicity-v38-v39.md)
 
+### Integrated modules
+
+- [Upstream registry: pinned commits, licenses and update steps](integrations/UPSTREAM_REGISTRY.md)
+
 ### Performance and earlier milestones
 
 - [AKSARA ECOSYSTEM V2 — Absolute Upgrade (PR336)](../android-native/docs/AKSARA-ECOSYSTEM-V2.md)

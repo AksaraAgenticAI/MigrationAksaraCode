@@ -19,7 +19,6 @@ val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
 fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 // Public OAuth client identifiers only. Never include a client secret in the APK.
 val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId").orElse(providers.environmentVariable("AKSARA_GITHUB_MCP_CLIENT_ID")).getOrElse("")
-val connectorGoogleClientId = providers.gradleProperty("connectorGoogleClientId").orElse(providers.environmentVariable("AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID")).getOrElse("")
 // The distributed application downloads the workstation; false embeds the archive in the APK.
 val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull?.toBooleanStrict() ?: true
 // One permanent production identity. Development builds install beside it and can never replace it.
@@ -52,6 +51,30 @@ val prepareMalayTranslationAssets = tasks.register<Exec>("prepareMalayTranslatio
     commandLine("python3", script.absolutePath, "--pins", pins.absolutePath, "--output", malayTranslationAssets.get().asFile.absolutePath)
 }
 tasks.named("preBuild").configure { dependsOn(prepareMalayTranslationAssets) }
+val ocrAssets = layout.buildDirectory.dir("generated/ocr/assets")
+val prepareOcrAssets = tasks.register("prepareOcrAssets") {
+    // tesseract-ocr/tessdata_fast 4.1.0, Apache-2.0.
+    val models = mapOf(
+        "eng.traineddata" to "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+        "msa.traineddata" to "e41a3e5febfec50c90371eb1cbb17a48b10cad387900e3420b1f134c1b766cba")
+    inputs.property("models", models)
+    outputs.dir(ocrAssets)
+    val target = ocrAssets.map { it.dir("tessdata").asFile }
+    doLast {
+        val dir = target.get().apply { mkdirs() }
+        val manifest = StringBuilder()
+        models.forEach { (name, sha) ->
+            val file = File(dir, name)
+            uri("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$name").toURL().openStream()
+                .use { input -> file.outputStream().use { input.copyTo(it) } }
+            val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
+            check(digest == sha) { "Checksum mismatch: $name" }
+            manifest.append("$name\t${file.length()}\t$sha\n")
+        }
+        File(dir, "manifest.tsv").writeText(manifest.toString())
+    }
+}
+tasks.named("preBuild").configure { dependsOn(prepareOcrAssets) }
 
 val e5SmallAssetsOutput = layout.buildDirectory.dir("generated/e5Small/assets")
 val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
@@ -282,7 +305,6 @@ android {
         versionName = "Aksara-Beta-Cortex-Engine"
         buildConfigField("String", "BUILD_RUN_NUMBER", quotedBuildConfig(providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }.orEmpty()))
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
-        buildConfigField("String", "GOOGLE_MCP_ANDROID_CLIENT_ID", quotedBuildConfig(connectorGoogleClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
         buildConfigField("String", "NATIVE_API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
@@ -323,6 +345,7 @@ android {
     sourceSets.getByName("main").res.srcDir(humanisticArtworkOutput)
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
     sourceSets.getByName("main").assets.srcDir(malayTranslationAssets)
+    sourceSets.getByName("main").assets.srcDir(ocrAssets)
     sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
     sourceSets.getByName("main").assets.srcDir(cameraRawAssets)
     sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni)
@@ -426,9 +449,8 @@ tasks.whenTaskAdded {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    // Bundled Latin-script OCR; no dynamic model download required.
-    implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("com.google.mlkit:translate:17.0.3")
+    // Offline Tesseract OCR (Apache-2.0) with packaged tessdata_fast models.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("com.duckduckgo.translatekit:translate-kit-android:0.4.2")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.metrics:metrics-performance:1.0.0")
@@ -449,7 +471,6 @@ dependencies {
     // Built-in offline computer vision; lazily initialize native OpenCV only on explicit processing.
     implementation("org.opencv:opencv:4.12.0")
     implementation("com.google.mediapipe:tasks-vision:0.10.32")
-    implementation("com.google.ar:core:1.51.0")
     implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
@@ -460,7 +481,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.google.android.gms:play-services-auth:22.0.0")
     // Lazy, CPU-first local embedding inference. Pinned E5-Small model/tokenizer are packaged as generated APK assets.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
     // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.

@@ -43,7 +43,6 @@ internal class StreamableMcpClient(
         private set
     data class ToolResult(val content: JSONArray, val isError: Boolean, val structuredContent:JSONObject?=null)
 
-    private val googleStateless = McpConnectorCatalog.googleEntries.any { it.endpoint == endpoint }
     private val uri = McpEndpointPolicy.validate(endpoint, allowLocalDevelopment)
     private val client = buildClient(client, allowLocalDevelopment)
     private val jsonType = "application/json; charset=utf-8".toMediaType()
@@ -67,12 +66,6 @@ internal class StreamableMcpClient(
         withContext(Dispatchers.IO) {
             checkOpen()
             check(!initialized) { "Reconnect using a new MCP client." }
-            if(googleStateless){
-                negotiatedProtocol=GoogleMcpProtocol.VERSION
-                val result=rpc("server/discover",JSONObject()).optJSONObject("result")?:error("Google MCP discovery failed.")
-                require(result.optJSONObject("_meta")?.optJSONObject("io.modelcontextprotocol/serverInfo")!=null) { "Google MCP server identity is missing." }
-                initialized=true
-            }else{
             negotiatedProtocol = PREFERRED_PROTOCOL_VERSION
             val init = rpc("initialize", JSONObject()
                 .put("protocolVersion", negotiatedProtocol)
@@ -82,7 +75,6 @@ internal class StreamableMcpClient(
             val agreed = result.optString("protocolVersion")
             require(agreed in SUPPORTED_PROTOCOL_VERSIONS) {
                 "MCP server negotiated an unsupported protocol version."
-            }
             negotiatedProtocol = agreed
             initialized = true
             notification("notifications/initialized")
@@ -136,7 +128,7 @@ internal class StreamableMcpClient(
         }
     }
 
-    suspend fun callTool(name: String, arguments: JSONObject, userApproved: Boolean, expectedTool:Tool?=null,approveForm:(suspend (GoogleMcpProtocol.Form)->Boolean)?=null): ToolResult =
+    suspend fun callTool(name: String, arguments: JSONObject, userApproved: Boolean, expectedTool:Tool?=null): ToolResult =
         protocolMutex.withLock {
             withContext(Dispatchers.IO) {
                 checkOpen()
@@ -149,20 +141,8 @@ internal class StreamableMcpClient(
                 McpArgumentSchema.validate(arguments, tool.inputSchema)
                 val frozen=JSONObject(arguments.toString())
                 val initial=JSONObject().put("name",name).put("arguments",frozen)
-                var result=rpc("tools/call",initial).optJSONObject("result")?:error("MCP tool response is invalid.")
-                if(googleStateless){
-                    var rounds=0
-                    while(result.optString("resultType")=="input_required"){
-                        require(++rounds<=3) { "Google approval round limit reached." }
-                        val form=GoogleMcpProtocol.parseForm(result)
-                        val granted=approveForm?.invoke(form)==true
-                        checkOpen()
-                        val continuation=GoogleMcpProtocol.continuation(name,frozen,result,granted)
-                        result=rpc("tools/call",continuation).optJSONObject("result")?:error("Google MCP continuation failed.")
-                        if(!granted)return@withContext ToolResult(JSONArray(),true)
-                    }
-                    require(result.optString("resultType")=="complete") { "Google MCP result is not complete." }
-                }else require(result.optString("resultType")!="input_required") { "Unsupported MCP continuation." }
+                val result=rpc("tools/call",initial).optJSONObject("result")?:error("MCP tool response is invalid.")
+                require(result.optString("resultType")!="input_required") { "Unsupported MCP continuation." }
                 val content = result.optJSONArray("content") ?: JSONArray()
                 result.optJSONObject("structuredContent")?.let { structured ->
                     if (content.length() == 0) content.put(JSONObject().put("type", "text").put("text", structured.toString()))
@@ -174,10 +154,8 @@ internal class StreamableMcpClient(
     private suspend fun rpc(method: String, params: JSONObject): JSONObject {
         checkOpen()
         val id = ++requestId
-        val wireParams=if(googleStateless&&method in setOf("tools/list","tools/call"))
-            JSONObject(params.toString()).put("_meta",GoogleMcpProtocol.metadata()) else params
         val response = post(JSONObject().put("jsonrpc", "2.0").put("id", id)
-            .put("method", method).put("params", wireParams), id)
+            .put("method", method).put("params", params), id)
         require(response.optString("jsonrpc") == "2.0") { "MCP response is not JSON-RPC 2.0." }
         require(response.opt("id")?.toString() == id.toString()) { "MCP response ID mismatch." }
         val rpcError = response.optJSONObject("error")
@@ -198,11 +176,7 @@ internal class StreamableMcpClient(
             .apply {
                 bearerToken?.let { header("Authorization", "Bearer $it") }
                 if(endpoint==McpConnectorCatalog.find("connector-github")?.endpoint) header("X-MCP-Toolsets","all")
-                if(!googleStateless)sessionId?.let { header("Mcp-Session-Id", it) }
-                if(googleStateless){
-                    header("Mcp-Method",payload.getString("method"))
-                    payload.optJSONObject("params")?.optString("name")?.takeIf{it.isNotBlank()}?.let{header("Mcp-Name",it)}
-                }
+                sessionId?.let { header("Mcp-Session-Id", it) }
             }
             .post(payload.toString().toRequestBody(jsonType)).build()
         val call = client.newCall(request)
@@ -240,7 +214,7 @@ internal class StreamableMcpClient(
                     return JSONObject()
                 }
                 if (!response.isSuccessful) throw McpHttpFailure(response.code)
-                if(!googleStateless)response.header("Mcp-Session-Id")?.let { value ->
+                response.header("Mcp-Session-Id")?.let { value ->
                     require(value.length in 1..256 && value.all { it.code in 0x21..0x7e }) {
                         "MCP session identifier is invalid."
                     }

@@ -22,8 +22,7 @@
    "ranked": [
     "aksara-overview",
     "feature-status",
-    "forge-product",
-    "conversation-history"
+    "forge-product"
    ]
   },
   {
@@ -206,7 +205,7 @@
   },
   {
    "id": "feature-connect-mixed",
-   "question": "Connect Gmail dengan Notion macam mana?",
+   "question": "Connect GitHub dengan Notion macam mana?",
    "expect": {
     "first": "connectors-catalogue"
    },
@@ -1183,8 +1182,8 @@
    },
    "ranked": [
     "askesis-memory",
-    "memory-retrieval",
     "offline-use",
+    "memory-retrieval",
     "aksara-overview"
    ]
   },

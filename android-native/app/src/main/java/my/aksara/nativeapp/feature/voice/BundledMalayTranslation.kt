@@ -3,8 +3,6 @@ package my.aksara.nativeapp.feature.voice
 import android.content.Context
 import android.os.Build
 import android.os.Process
-import com.duckduckgo.translatekit.ModelSpec
-import com.duckduckgo.translatekit.TranslateKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,9 +72,7 @@ internal object BundledMalayTranslation {
                     } finally { tmp.delete() }
                 }
             }
-            try { TranslateKit.init(context.applicationContext) }
-            catch (e: LinkageError) { throw IllegalStateException("Bergamot runtime unavailable", e) }
-            check(TranslateKit.isInitialized()) { "Bergamot runtime unavailable" }
+            BergamotRuntime.prepare(context)
             root
         }.also { prepared = it }
     }
@@ -87,16 +83,8 @@ internal object BundledMalayTranslation {
         return withContext(Dispatchers.IO) {
             val dir = File(root, "$source-$target")
             val key = "$source$target"
-            try {
-                val model = TranslateKit.loadModel(ModelSpec(
-                    sourceLang = source, targetLang = target,
-                    modelPath = File(dir, "model.$key.intgemm.alphas.bin").absolutePath,
-                    vocabPaths = listOf(File(dir, "vocab.$key.spm").absolutePath),
-                    shortlistPath = File(dir, "lex.50.50.$key.s2t.bin").absolutePath
-                ))
-                try { model.translate(text, false).text.also { check(it.isNotBlank()) } }
-                finally { model.close() }
-            } catch (e: LinkageError) { throw IllegalStateException("Bergamot runtime unavailable", e) }
+            BergamotRuntime.translate(context, source, target, text, File(dir, "model.$key.intgemm.alphas.bin"),
+                listOf(File(dir, "vocab.$key.spm")), File(dir, "lex.50.50.$key.s2t.bin"))
         }
     }
 }

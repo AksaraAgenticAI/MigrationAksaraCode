@@ -95,9 +95,9 @@ class McpChatToolsTest {
         val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
             setOf("list_pull_requests","create_repository","new_operation"),1L,authenticated=true)
         val q="Guna GitHub untuk cipta repository"
-        assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository",false))
+        assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository"))
         assertTrue(McpChatTools.discoveredGithubActionAllowed(q,null,"create_repository",JSONObject().put("name","fixture"),false))
-        assertTrue(McpChatTools.requiresWriteCheckpoint(row,"create_repository",false))
+        assertTrue(McpChatTools.requiresWriteCheckpoint(row,"create_repository"))
         assertFalse(McpChatTools.discoveredGithubActionAllowed("Semak GitHub tanpa ubah",null,"create_repository",JSONObject(),false))
         assertFalse(McpChatTools.discoveredGithubActionAllowed(q,null,"new_operation",JSONObject().put("owner","other"),false))
     }
@@ -153,16 +153,15 @@ class McpChatToolsTest {
     private val enabled = setOf("public-context7", "public-deepwiki", "public-exa")
     @Test fun namedConnectorCommandsUseExistingOfficialRoutes(){
         val netlify=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-netlify"))
-        val gmail=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-gmail"))
+        val notion=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-notion"))
         val n=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(netlify.id,netlify.name,netlify.endpoint,setOf("list_sites"),1L,authenticated=true)
-        val g=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(gmail.id,gmail.name,gmail.endpoint,setOf("send_email"),1L,authenticated=true)
-        assertTrue(McpChatTools.requiresWriteCheckpoint(g,"send_email",false))
+        val g=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(notion.id,notion.name,notion.endpoint,setOf("create_page"),1L,authenticated=true)
+        assertTrue(McpChatTools.requiresWriteCheckpoint(g,"create_page"))
         val journal=my.aksara.nativeapp.core.storage.ConnectorWriteJournal
-        assertTrue(journal.valid(journal.entry("mcp.connector-gmail.send_email","fixture","pending")))
+        assertTrue(journal.valid(journal.entry("mcp.connector-notion.create_page","fixture","pending")))
         val public=requireNotNull(McpPublicCatalog.find("public-context7"))
         val p=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(public.id,public.name,public.endpoint,public.allowedTools,1L)
-        assertFalse(McpChatTools.requiresWriteCheckpoint(p,"query-docs",false))
-        assertFalse(McpChatTools.requiresWriteCheckpoint(g,"read_email",true))
+        assertFalse(McpChatTools.requiresWriteCheckpoint(p,"query-docs"))
     }
     @Test fun completionRequiresActualRequestedDestinationAndWriteReceipts(){
         val q="Fix repo owner/project"
@@ -352,12 +351,11 @@ class McpChatToolsTest {
     }
 
     @Test fun privateConnectorTurnsStayOutOfOrdinaryCloudHistory() {
-        val user = my.aksara.nativeapp.core.storage.Message("u", "user", "Guna Gmail untuk semak surat")
+        val user = my.aksara.nativeapp.core.storage.Message("u", "user", "Guna Notion untuk semak nota")
         val answer = my.aksara.nativeapp.core.storage.Message("a", "assistant", "Private result", provider = "chatgpt_plan", researchStatus = "mcp_private_result")
         assertTrue(McpChatTools.privateHistoryRow(answer))
         assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user, answer)).isEmpty())
         assertTrue(LocalChatRoute.cloudSafeHistory(listOf(user, answer)).isEmpty())
-        val google = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1", setOf("lookup"), 2L, authenticated = true)
     }
 
     @Test fun partialMcpResultsAreNotCompletedTasks() {
@@ -385,16 +383,11 @@ class McpChatToolsTest {
         assertTrue(entries.all { it.endpoint.startsWith("https://") && it.allowedTools.isNotEmpty() })
     }
 
-    @Test fun contactAddressesAreAllowedOnlyForExplicitAuthorizedGoogleTarget(){
-        val gmail=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail","Gmail","https://gmailmcp.googleapis.com/mcp/v1",setOf("lookup"),1L,authenticated=true)
-        val entry=requireNotNull(McpPublicCatalog.find("public-context7"))
-        val public=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,entry.allowedTools,1L)
-        val q="Guna Gmail untuk cari surat daripada alice@example.invalid"
+    @Test fun contactAddressesStayProtectedForEveryConnector(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
-        assertTrue(gate.detected("alice@example.invalid"))
-        assertFalse(gate.connectorDetected("alice@example.invalid"))
-        assertTrue(gate.connectorDetected("api key alice@example.invalid"))
-        assertTrue(gate.connectorDetected("OTP 123456"))
+        assertTrue(gate.connectorPayloadDetected("alice@example.invalid"))
+        assertTrue(gate.connectorPayloadDetected("api key alice@example.invalid"))
+        assertTrue(gate.connectorPayloadDetected("OTP 123456"))
     }
 
     @Test fun duplicateActionIdentityIgnoresKeyOrderButNotActualValues(){

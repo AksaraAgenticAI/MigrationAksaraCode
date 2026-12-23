@@ -296,9 +296,9 @@ test("All connector catalogue entries use bundled marks at the shared provider s
   const artwork=read(main+"core/design/HumanisticArtwork.kt");
   const dialog=read(main+"feature/chat/AksaraConnectorsDialog.kt");
   const ids=[...catalog.matchAll(/Entry\("connector-([a-z]+)"/g)].map(m=>m[1]);
-  assert.equal(new Set(ids).size,13);
+  assert.equal(new Set(ids).size,4);
   const targets=[];
-  for(const id of [...ids,"workspace"]){
+  for(const id of ids){
     const match=artwork.match(new RegExp('"connector-'+id+'" to "([^"]+)"'));
     assert.ok(match,id);
     const asset=match[1];
@@ -306,18 +306,16 @@ test("All connector catalogue entries use bundled marks at the shared provider s
     assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")),id);
   }
   assert.equal(new Set(targets).size,targets.length);
-  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize),navigationInk=true)"));
   for(const id of ["skills","mcp-plugins"]) assert.ok(!dialog.includes(`icon="${id}"`),id);
   const design=read(main+"core/design/AksaraDesign.kt");
   assert.match(design,/iconSize:Dp\?=null, navigationInk:Boolean=false/);
   assert.ok(design.includes("contentColor,navigationInk=navigationInk)"));
-  const buttons = [...dialog.matchAll(/AksaraButton\((item\.name|"Google Workspace"),[^\n]+\n([^\n]+)/g)];
-  assert.deepEqual(buttons.map(m=>m[1]),["item.name",'"Google Workspace"']);
-  for(const [,label,params] of buttons){
+  const buttons = [...dialog.matchAll(/AksaraButton\((item\.name),[^\n]+\n([^\n]+)/g)];
+  assert.deepEqual(buttons.map(m=>m[1]),["item.name"]);
+  for(const [,,params] of buttons){
     assert.equal((params.match(/\bicon\s*=/g)||[]).length,1);
     assert.equal((params.match(/\biconSize\s*=/g)||[]).length,1);
-    const icon=label==="item.name"?"item.id":'"connector-workspace"';
-    assert.ok(params.includes("icon = "+icon+", iconSize = ProviderListIconSize"));
+    assert.ok(params.includes("icon = item.id, iconSize = ProviderListIconSize"));
     assert.ok(params.includes("navigationInk = true"));
   }
 });

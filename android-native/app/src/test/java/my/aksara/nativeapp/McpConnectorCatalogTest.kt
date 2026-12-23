@@ -23,28 +23,12 @@ class McpConnectorCatalogTest {
 
     @Test fun officialCatalogPreservesOwnerOrderAndUniquePinnedHttpsEndpoints() {
         val entries=McpConnectorCatalog.entries
-        assertEquals(listOf("GitHub","Netlify","Sentry","Notion","Gmail","Google Drive","Google Calendar",
-            "Google Docs","Google Sheets","Google Slides","Google Chat","Google Tasks","Google Contacts"),entries.map{it.name})
-        assertEquals(13,entries.map{it.id}.distinct().size)
-        assertEquals(13,entries.map{it.endpoint}.distinct().size)
+        assertEquals(listOf("GitHub","Netlify","Sentry","Notion"),entries.map{it.name})
+        assertEquals(4,entries.map{it.id}.distinct().size)
+        assertEquals(4,entries.map{it.endpoint}.distinct().size)
         assertTrue(entries.all{McpConnectorCatalog.isReserved(it.id)&&McpEndpointPolicy.validate(it.endpoint,false).scheme=="https"})
-        assertEquals(9,entries.count{it.authorization==McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT})
-        assertEquals(listOf("GitHub","Netlify","Sentry","Notion"), McpConnectorCatalog.standaloneEntries.map { it.name })
-        assertEquals(entries.drop(4), McpConnectorCatalog.googleEntries)
         assertEquals(3,entries.count{it.authorization==McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT})
         assertEquals(McpConnectorCatalog.Authorization.REGISTERED_GITHUB_APP,entries.first().authorization)
-    }
-
-    @Test fun googleScopeRequestsStayInsideSelectedService() {
-        val google = my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization
-        val read = google.scopes("connector-gmail", false)
-        val write = google.scopes("connector-gmail", true)
-        assertTrue("https://www.googleapis.com/auth/gmail.readonly" in read)
-        assertFalse("https://www.googleapis.com/auth/gmail.modify" in read)
-        assertTrue("https://www.googleapis.com/auth/gmail.modify" in write)
-        assertTrue(read.none { it.contains("/drive") })
-        assertFalse(google.supportsWrite("connector-contacts"))
-        assertThrows(IllegalArgumentException::class.java) { google.scopes("connector-github", false) }
     }
 
     @Test fun reservedConnectorCannotUseAnUnpinnedEndpointOrUnauthenticatedRegistration() {
@@ -65,21 +49,11 @@ class McpConnectorCatalogTest {
         }
     }
 
-    @Test fun workspaceAccountBindingAndScopeSetsRemainIsolated(){
-        val g=my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization
-        val first=requireNotNull(McpConnectorCatalog.find("connector-gmail"))
-        val second=requireNotNull(McpConnectorCatalog.find("connector-drive"))
-        fun row(e:McpConnectorCatalog.Entry,sub:String,scopes:Set<String>)=McpServerRegistry.Registration(
-            e.id,e.name,e.endpoint,"fixture-access",emptySet(),1L,McpServerRegistry.OAuthGrant(
-                "https://oauth2.googleapis.com/token","fixture.apps.googleusercontent.com",null,1000L,e.endpoint,
-                McpServerRegistry.GoogleGrant(sub,"fixture@example.invalid",scopes)))
-        val a=row(first,"fixtureA",g.scopes(first.id,false))
-        val b=row(second,"fixtureA",g.scopes(second.id,false))
-        assertEquals(listOf(a,b),McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(a,b))))
-        assertThrows(IllegalArgumentException::class.java){McpServerRegistryCodec.encode(listOf(a,row(second,"fixtureB",g.scopes(second.id,false))))}
-        assertThrows(IllegalArgumentException::class.java){McpServerRegistryCodec.encode(listOf(row(first,"fixtureA",g.scopes(second.id,false))))}
-        assertTrue("openid" in g.scopes(first.id,false))
-        assertEquals(setOf("https://www.googleapis.com/auth/userinfo.email"),g.canonicalScopes(setOf("email")))
+    @Test fun retiredConnectorGrantIsDroppedWithoutLosingOtherRegistrations(){
+        val row=McpServerRegistry.Registration("custom-fixture","Fixture","https://example.com/mcp",null,setOf("lookup"),1L)
+        val stored=org.json.JSONArray(String(McpServerRegistryCodec.encode(listOf(row))))
+        stored.put(org.json.JSONObject(stored.getJSONObject(0).toString()).put("id","connector-retired").put("name","Retired"))
+        assertEquals(listOf(row),McpServerRegistryCodec.decode(stored.toString().toByteArray()))
     }
 
     @Test fun changedToolDescriptionOrSchemaRequiresFreshApproval(){

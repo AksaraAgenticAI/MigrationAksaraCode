@@ -39,7 +39,7 @@ class SettingsIconContractTest {
         assertFalse(isKnownAksaraIcon("unregistered-icon"))
         assertTrue(AksaraVectorIcons.pathData("unregistered-icon").isNotEmpty())
         assertEquals(AksaraVectorIcons.paths.getValue("help"),AksaraVectorIcons.pathData("unregistered-icon"))
-        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-gmail","connector-drive","nararouter")){
+        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-notion","connector-sentry","nararouter")){
             assertTrue("Navigation vector missing: "+id,AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(id)))
             assertFalse(AksaraVectorIcons.preserveIdentity(id,navigationInk=true))
             assertTrue(AksaraVectorIcons.preserveIdentity(id))
@@ -108,7 +108,7 @@ class SettingsIconContractTest {
             assertNotNull(HumanisticArtwork.asset(id))
             assertFalse(HumanisticArtwork.usesAuthoredColor(id,true))
         }
-        for(id in listOf("chatgpt","gemini","github","connector-gmail","btc","eth","sol")) assertTrue(HumanisticArtwork.usesAuthoredColor(id))
+        for(id in listOf("chatgpt","gemini","github","connector-notion","btc","eth","sol")) assertTrue(HumanisticArtwork.usesAuthoredColor(id))
         assertFalse(HumanisticArtwork.needsDetailInkMask("customize"))
         assertTrue(HumanisticArtwork.needsDetailInkMask("privacy"))
         assertTrue(HumanisticArtwork.needsDetailInkMask("chat-module"))

@@ -1,6 +1,6 @@
 {
-  "archiveSha256": "544d5626fece474872c14db763a360a6bb6c6fb8d4515bd955718f08e2cd70e8",
-  "source": "Aksara Humanistic Assets v2; 252 authored WebP derivatives; 92 colored ink artworks preserving original opacity and silhouettes; 44 unchanged detail-preserving ink masks",
+  "archiveSha256": "31e26a39792dbb5c5de8975e440d4cd158e13ad822426d7b08ea60dc14c387f3",
+  "source": "Aksara Humanistic Assets v2; 242 authored WebP derivatives; 92 colored ink artworks preserving original opacity and silhouettes; 44 unchanged detail-preserving ink masks",
   "assets": {
     "add": {
       "resource": "humanistic_add",
@@ -1271,56 +1271,6 @@
       "resource": "humanistic_github",
       "category": "system",
       "sha256": "f1af92df5d65f58d01ecee6a50e5bc47b946f708840c215acf5e16b0ecbce679"
-    },
-    "gmail": {
-      "resource": "humanistic_gmail",
-      "category": "system",
-      "sha256": "ab8e15564c40cc523415ee2aabba96927152b1ad8895cbda929951d94395ea64"
-    },
-    "google-calendar": {
-      "resource": "humanistic_google_calendar",
-      "category": "system",
-      "sha256": "a06c565acf3df9cd5d3fdb619b97562b88d50b908cc2382635cbaa86acbcf4e7"
-    },
-    "google-chat": {
-      "resource": "humanistic_google_chat",
-      "category": "system",
-      "sha256": "4c83fe0e55c47e8a0f53e03bbe9772cad1a112f407e73d1f0fdd5ded26822623"
-    },
-    "google-contacts": {
-      "resource": "humanistic_google_contacts",
-      "category": "system",
-      "sha256": "00d467d135195ebd1b94215f224c834008135cd7cca1f85af79d8e29743bb3a7"
-    },
-    "google-docs": {
-      "resource": "humanistic_google_docs",
-      "category": "system",
-      "sha256": "155c0c869739f4d22a1900b3d78ff8c12350f8635b8f327ba9946853cbf06bc5"
-    },
-    "google-drive": {
-      "resource": "humanistic_google_drive",
-      "category": "system",
-      "sha256": "32cfd3505f9759eecf3f79c51c62336e9aa823779a239038510f6e3d231c7280"
-    },
-    "google-sheets": {
-      "resource": "humanistic_google_sheets",
-      "category": "system",
-      "sha256": "78b1ca1b9bc0b8b70f683d2dd3337c0195a0db5a62d2f36b97661d68df748f2b"
-    },
-    "google-slides": {
-      "resource": "humanistic_google_slides",
-      "category": "system",
-      "sha256": "1d6a552aee89e792bddb9c46060bd5ec7f60a23bad00d9a1dd9e67d291aab770"
-    },
-    "google-tasks": {
-      "resource": "humanistic_google_tasks",
-      "category": "system",
-      "sha256": "343bc92e3b05369a536f6fa754eae3eac7ed4594fc41e7988ebecc686420ab25"
-    },
-    "google-workspace": {
-      "resource": "humanistic_google_workspace",
-      "category": "system",
-      "sha256": "04e3982721978e927b4e505ba08adcf85b957f5fc233d39e3edc410bdf1c9341"
     },
     "hermes-agent": {
       "resource": "humanistic_hermes_agent",

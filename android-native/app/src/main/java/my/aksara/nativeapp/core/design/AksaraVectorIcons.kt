@@ -261,17 +261,7 @@ internal object AksaraVectorIcons {
         "github" to R.drawable.connector_github,
         "netlify" to R.drawable.connector_netlify,
         "sentry" to R.drawable.connector_sentry,
-        "notion" to R.drawable.connector_notion,
-        "gmail" to R.drawable.connector_gmail,
-        "google-drive" to R.drawable.connector_drive,
-        "google-calendar" to R.drawable.connector_calendar,
-        "google-docs" to R.drawable.connector_docs,
-        "google-sheets" to R.drawable.connector_sheets,
-        "google-slides" to R.drawable.connector_slides,
-        "google-chat" to R.drawable.connector_chat,
-        "google-tasks" to R.drawable.connector_tasks,
-        "google-contacts" to R.drawable.connector_contacts,
-        "google-workspace" to R.drawable.connector_workspace
+        "notion" to R.drawable.connector_notion
     )
     fun assetId(name:String,directAsset:Boolean=false):String =
         if(directAsset)name else HumanisticArtwork.iconAssets[name] ?: name
