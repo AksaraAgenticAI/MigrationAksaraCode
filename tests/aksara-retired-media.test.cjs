@@ -15,7 +15,7 @@ test("the retired Hub launcher is gone and its four destinations stay reachable"
  const overlay=read(chat+"AksaraOverlay.kt"),modules=read(app+"java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt");
  assert.match(modules,/BROWSER_ROUTE="browser"/);
  assert.match(modules,/LITERATURE_ROUTE="literary-notice"/);
- assert.match(modules,/DashboardModule\("studio","Studio","Generative Media"[^\n]*route=STUDIO_ROUTE\)/);
+ assert.match(modules,/DashboardModule\("studio","Studio","Generative Media"[^\n]*route=STUDIO_ROUTE,artwork=/);
  // Image and video generation share Studio.
  assert.match(overlay,/"studio","studio-video" -> \{[\s\S]{0,400}AksaraGlobalSelector\(listOf\(image,video\)/);
 });

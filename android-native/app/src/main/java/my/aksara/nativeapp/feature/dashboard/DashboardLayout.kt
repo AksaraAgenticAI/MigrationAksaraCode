@@ -9,7 +9,7 @@ internal object DashboardLayout {
     const val PADDING=12f
     const val GAP=8f
     const val CARD_PADDING=10f
-    const val CARD_ICON=24f
+    const val CARD_ICON=32f
     const val CARD_ICON_GAP=7f
     const val CARD_LABEL_GAP=1f
     private const val CARD_MIN=152f

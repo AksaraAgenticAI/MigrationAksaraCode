@@ -9,7 +9,7 @@ const read=(source,p)=>fs.readFileSync(path.join(root,source,p),"utf8");
 test("the Dashboard opens the shared browser directly",()=>{
  const modules=read("main/java/my/aksara/nativeapp/feature/dashboard","DashboardModules.kt");
  assert.match(modules,/BROWSER_ROUTE="browser"/);
- assert.match(modules,/DashboardModule\("browser","Browser","[^"]+","browser",route=BROWSER_ROUTE\)/);
+ assert.match(modules,/DashboardModule\("browser","Browser","[^"]+","browser",route=BROWSER_ROUTE,artwork=/);
  const screen=read("main/java/my/aksara/nativeapp/feature/chat","AksaraScreen.kt");
  assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
 });

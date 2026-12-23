@@ -1,0 +1,13 @@
+<!-- Original AKSARA artwork for a Dashboard card. Not an upstream logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#1E2C39" android:endColor="#587388" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#F7FBFA" android:pathData="M24 9L36 13.4V23.2C36 30.6 31 36.4 24 39.2C17 36.4 12 30.6 12 23.2V13.4Z" />
+    <path android:fillColor="#C9D6DE" android:pathData="M24 9L36 13.4V23.2C36 30.6 31 36.4 24 39.2Z" />
+    <path android:fillColor="#FF8A73" android:pathData="M20.5 21.4a3.5 3.5 0 1 0 7.0 0a3.5 3.5 0 1 0 -7.0 0Z" />
+    <path android:fillColor="#FF8A73" android:pathData="M22.3 23H25.7L26.8 30H21.2Z" />
+</vector>

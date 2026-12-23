@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.dashboard
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.DrawableRes
+import my.aksara.nativeapp.R
 
 /**
  * Every Dashboard card in display order: the only place that names the modules. Names are English in both languages.
@@ -32,22 +33,22 @@ internal object DashboardModules {
     const val TODAY_ROUTE="today"
 
     val all=listOf(
-        DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY),
-        DashboardModule("streaming","Stream","Video Streaming","film",activity=STREAMING_ACTIVITY),
-        DashboardModule("editor","Editor","Video Editor","video-editor",activity=EDITOR_ACTIVITY),
-        DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE),
-        DashboardModule("today","Today","Prayer Times & Calendar","calendar",route=TODAY_ROUTE),
-        DashboardModule("weather","Weather","Weather Forecast","weather",route=WEATHER_ROUTE),
-        DashboardModule("maps","Open Hikes","Maps & Navigation","map-route",route=MAPS_ROUTE),
-        DashboardModule("browser","Browser","Web Browsing","browser",route=BROWSER_ROUTE),
-        DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY),
-        DashboardModule("reader","Episteme","Books & Documents","book",activity=READER_ACTIVITY),
-        DashboardModule("writing","Platen","Typewriter & Drafts","typewriter",route=WRITING_ROUTE),
-        DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE)
+        DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY,artwork=R.drawable.dashboard_mochy),
+        DashboardModule("streaming","Stream","Video Streaming","film",activity=STREAMING_ACTIVITY,artwork=R.drawable.dashboard_stream),
+        DashboardModule("editor","Editor","Video Editor","video-editor",activity=EDITOR_ACTIVITY,artwork=R.drawable.dashboard_editor),
+        DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE,artwork=R.drawable.dashboard_studio),
+        DashboardModule("today","Today","Prayer Times & Calendar","calendar",route=TODAY_ROUTE,artwork=R.drawable.dashboard_today),
+        DashboardModule("weather","Weather","Weather Forecast","weather",route=WEATHER_ROUTE,artwork=R.drawable.dashboard_weather),
+        DashboardModule("maps","Open Hikes","Maps & Navigation","map-route",route=MAPS_ROUTE,artwork=R.drawable.dashboard_hikes),
+        DashboardModule("browser","Browser","Web Browsing","browser",route=BROWSER_ROUTE,artwork=R.drawable.dashboard_browser),
+        DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY,artwork=R.drawable.dashboard_warden),
+        DashboardModule("reader","Episteme","Books & Documents","book",activity=READER_ACTIVITY,artwork=R.drawable.dashboard_episteme),
+        DashboardModule("writing","Platen","Typewriter & Drafts","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_platen),
+        DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature)
     )
 }
 
-/** One card. Exactly one of [activity] or [route] makes it available; [artwork] replaces the native icon. */
+/** One card. Exactly one of [activity] or [route] makes it available; [artwork] is AKSARA's own logo for it. */
 internal data class DashboardModule(
     val id:String,
     val primary:String,
