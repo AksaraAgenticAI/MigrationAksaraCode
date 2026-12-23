@@ -25,7 +25,7 @@ class ProviderStatusPaletteTest {
     }
 
     @Test fun ordinaryLabelsShareInkAndRetainSemanticExceptions(){
-        val states=listOf("Online","Ready","Verified","Installed","Not installed","Default","Active","Private","Evaluating","Downloading","Quick Thinking","Autonomous","Deep Reasoning","Unverified","Configured")
+        val states=listOf("Online","Ready","Verified","Installed","Not installed","Default","Active","Private","Downloading","Quick Thinking","Autonomous","Deep Reasoning","Unverified","Configured")
         assertTrue(states.all{AksaraSemanticColour.status(it)==AksaraSemanticColour.secondary})
         assertEquals(AksaraSemanticColour.error,AksaraSemanticColour.status("Failed"))
         assertEquals(AksaraSemanticColour.warning,AksaraSemanticColour.status("Resource restricted"))

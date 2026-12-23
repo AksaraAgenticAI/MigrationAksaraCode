@@ -98,9 +98,9 @@ test("knowledge stays bounded: an unrelated question carries no product section"
 
 test("every client route uses the shared Brain and leaves the user's words unchanged",()=>{
  const vm=read(app+"feature/chat/ChatViewModel.kt"),builder=read(app+"feature/chat/ChatInferencePayloadBuilder.kt");
- assert.match(vm,/brain=productKnowledge\(question,previous\)/,"ChatGPT plan");
- assert.match(vm,/val brainKnowledgeIds=productKnowledge\(question,previous\)\.second/,"Adaptive and BYOK");
- assert.match(vm,/product=localProduct/,"on-device");
+ assert.match(read(app+"feature/chat/ChatGptPlanTurn.kt"),/host\.productKnowledge\(/,"ChatGPT plan");
+ assert.match(vm,/val brainKnowledgeIds=productKnowledge\(question,turn\.previous\)\.second/,"Adaptive and BYOK");
+ assert.match(read(app+"feature/chat/ChatOnDeviceTurn.kt"),/host\.productKnowledge\(/,"on-device");
  assert.match(read(app+"core/network/NativePromptAssembler.kt"),/brain\.identity\([\s\S]{0,80}prepared\.optJSONArray\("knowledgeIds"\)/);
  for(const route of ["PersonalInferenceSession.kt","PublicInferenceEngine.kt"])assert.match(read(app+"core/network/"+route),/NativePromptAssembler\.system\(/,route);
  assert.match(read(app+"feature/voice/VoiceContent.kt"),/AksaraBrain\.load\(context\)\.core/);
@@ -115,20 +115,18 @@ test("knowledge matches the implemented product",()=>{
  const hub=[...read(app+"feature/chat/AksaraHub.kt").matchAll(/^\s+HubDestination\("([^"]+)"/gm)].map(m=>m[1]);
  assert.ok(hub.length>=4);
  for(const name of hub){assert.ok(section("aksara-hub").text.includes(name),name);assert.ok(B.CORE.includes(name),name);}
- // The provider list, its order and the spelling come from the screen the owner sees.
- const names=Object.fromEntries([...read(app+"feature/chat/ProviderIdentity.kt").matchAll(/"([a-z_]+)" to ProviderVisual\("[a-z_]+", ?"([^"]+)"/g)].map(m=>[m[1],m[2]]));
- const listed=[...read(app+"feature/chat/ProviderConnectionStatus.kt").match(/val expected[^=]*=\s*listOf\(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+ // The provider list, its order and the spelling come from the registry every screen reads.
+ const {providers}=JSON.parse(fs.readFileSync(path.join(root,"contracts/aksara-providers.json"),"utf8"));
+ const names=Object.fromEntries(providers.map(p=>[p.id,p.name])),listed=providers.map(p=>p.id);
  assert.equal(listed.length,13);
  const spoken=listed.map(id=>names[id]);
  assert.ok(section("adaptive-providers").text.includes("menyenaraikan "+listed.length+" provider: "+spoken.slice(0,-1).join(", ")+" dan "+spoken.at(-1)+"."),"provider list");
  for(const id of M.CHAT_PROVIDERS)assert.ok(listed.includes(id),"describe new provider "+id);
  assert.ok(B.CORE.includes("("+listed.length+" provider)"));
  // How each one is reached, as labelled in Free Fallback.
- const access=Object.fromEntries([...read(app+"core/network/PublicProviderCatalog.kt").matchAll(/^ +Provider\("([a-z_]+)",.*Access\.(IP_BASED|ANONYMOUS)/gm)].map(m=>[m[1],m[2]]));
- assert.equal(Object.keys(access).length,6);
- for(const [kind,label] of [[undefined,"API Key"],["IP_BASED","IP Based"],["ANONYMOUS","Anonymous"]]){
+ for(const label of ["API Key","IP Based","Anonymous"]){
   const described=section("provider-access").text.match(new RegExp(label+" \\(([^)]*)\\)"))[1].split(/, | dan /);
-  assert.deepEqual(described,listed.filter(id=>access[id]===kind).map(id=>names[id]),label);
+  assert.deepEqual(described,providers.filter(p=>p.access===label).map(p=>p.name),label);
  }
  const menu=read(app+"feature/chat/AdaptiveMenuContent.kt").replace("->ON_DEVICE_MODEL_NAME to",'->"'+read(app+"feature/chat/AdaptiveMenuContent.kt").match(/ON_DEVICE_MODEL_NAME="([^"]+)"/)[1]+'" to');
  const rows=[...menu.match(/fun identity\([\s\S]*?\n    \}/)[0].matchAll(/->"([^"]+)" to "([^"]+)"/g)].map(m=>m[1]+" "+m[2]);
@@ -156,6 +154,11 @@ test("retired features are described as retired and planned ones as not active",
  assert.match(section("feature-status").text,/Dibuang: Music Player, Radio dan Video Editor sudah tiada/);
  for(const s of B.SECTIONS)for(const m of s.text.matchAll(/[^.]*(?:Music Player|Video Editor)[^.]*\./g))assert.match(m[0],/dibuang|Dibuang|sudah tiada/,s.id);
  assert.match(section("feature-status").text,/Alibaba Cloud ialah entri Incoming sahaja/);
- assert.match(section("local-runtimes").text,/masih Evaluating/);
+ // Askesis is a usable download, not an experiment; its status comes from the installed model.
+ assert.doesNotMatch(JSON.stringify(B.SECTIONS)+B.CORE,/Evaluating/);
+ const askesis=JSON.parse(read("android-native/app/src/main/assets/local-model-candidates.json")).models[0];
+ assert.ok(section("local-runtimes").text.includes(Math.round(askesis.bytes/1e6)+" MB"));
+ assert.match(section("local-runtimes").text,/tiada muat turun atau pengaktifan automatik/);
+ assert.match(read("android-native/engine/local-inference/src/main/cpp/aksara_local_engine.cpp"),/n_gpu_layers = 0/);
  assert.doesNotMatch(read("README.md"),/Music Player|Video Editor|#\d{3}|Reading Mode/);
 });

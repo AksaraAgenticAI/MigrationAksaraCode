@@ -52,13 +52,19 @@ test("gateway health does not use Web handler",async()=>{
  assert.ok(Array.isArray(data.freeModels.models));
 });
 
-test("native cognitive strategy never reviews private conversations",()=>{
- const plan={purpose:"chat",task:"critical",effort:"high",providers:["gemini","groq"],verify:true,hypothesis:true};
- const publicRequest=G.validate(req({nativePlan:plan}));
- assert.equal(publicRequest.verify,true);
- assert.match(G.systemFor(publicRequest),/hipotesis/);
- const privateRequest=G.validate(req({nativePlan:plan,memoryNotes:"owner note"}));
- assert.equal(privateRequest.verify,false);
+test("plan fields the client no longer sends change nothing, with or without private context",()=>{
+ // Every one of these held a single fixed value. Older installations still send them.
+ const retired={depth:"normal",skills:[],domain:"general",safeContextFallback:false,url:false,hypothesis:false,verify:false};
+ const history=[{role:"user",content:"Concurrency Kotlin"},{role:"assistant",content:"Coroutines"}];
+ for(const input of [{},{memoryNotes:"owner note",history,contextFallback:true},{memoryNotes:"owner note"},{documentText:"doc",documentFallbackConsent:true}])
+  for(const extra of [{},{equalProviderPool:true,contextFallback:true}]){
+   const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],outputBudgetMode:"provider",equalProviderPool:extra.equalProviderPool===true,contextFallback:!!(input.contextFallback||extra.contextFallback)};
+   const now=G.validate(req({...input,...extra,nativePlan:plan})),before=G.validate(req({...input,...extra,nativePlan:{...plan,format:"default",...retired}}));
+   assert.deepEqual(now,before);assert.equal(G.systemFor(now),G.systemFor(before));
+  }
+ // A value an old client might have varied can no longer ask another provider to read the answer.
+ assert.deepEqual(G.validate(req({nativePlan:{purpose:"chat",task:"critical",effort:"high",providers:["groq"],verify:true,hypothesis:true,skills:["debug"],domain:"math"}})),
+  G.validate(req({nativePlan:{purpose:"chat",task:"critical",effort:"high",providers:["groq"]}})));
 });
 
 test("real embedding cosine ranking and private input rejection",async()=>{
@@ -116,13 +122,13 @@ test("V5 observed routing and excerpt audit are not truth scores",()=>{
 
 test("ordinary history can use native fallback only with explicit consent; tools remain private",()=>{
  const history=[{role:"user",content:"Concurrency Kotlin"},{role:"assistant",content:"Coroutines"}];
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true,search:true,verify:true};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true,search:true};
  const allowed=G.validate(req({question:"Pendekkan kepada tiga ayat",history,nativePlan:plan,contextFallback:true}));
- assert.deepEqual(allowed.providers,["gemini","groq"]);assert.equal(allowed.privateContext,true);assert.equal(allowed.search,false);assert.equal(allowed.verify,false);
+ assert.deepEqual(allowed.providers,["gemini","groq"]);assert.equal(allowed.privateContext,true);assert.equal(allowed.search,false);
  assert.deepEqual(G.validate(req({history,nativePlan:plan,contextFallback:false})).providers,["gemini"]);
  for(const extra of [{memoryNotes:"owner note"},{summary:"session summary"},{thoughtLedger:[{idea:"owner idea"}]},{history:[{role:"user",content:"kata laluan"}]}]){
   const full=G.validate(req({history,nativePlan:plan,contextFallback:true,...extra}));
-  assert.deepEqual(full.providers,["gemini","groq"]);assert.equal(full.safeContextFallback,false);assert.equal(full.search,false);assert.equal(full.verify,false);
+  assert.deepEqual(full.providers,["gemini","groq"]);assert.equal(full.search,false);
  }
 });
 
@@ -132,15 +138,15 @@ test("native reserve and quota cooldown are bounded",()=>{
 });
 test("explicit full text fallback preserves old turns without enabling public tools",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true};
- for(const content of ["OTP 123456","private key","kad pengenalan","hello 123456789"]){const history=[{role:"assistant",content}];const r=G.validate(req({history,nativePlan:plan,contextFallback:true}));assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.history,history);assert.equal(r.search,false);assert.equal(r.verify,false);}
+ for(const content of ["OTP 123456","private key","kad pengenalan","hello 123456789"]){const history=[{role:"assistant",content}];const r=G.validate(req({history,nativePlan:plan,contextFallback:true}));assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.history,history);assert.equal(r.search,false);}
 });
 
-test("native plan only accepts bounded domain, format and eligible continuity preference",()=>{
+test("native plan only accepts a bounded format and eligible continuity preference",()=>{
  const history=[{role:"user",content:"Kotlin"},{role:"assistant",content:"Coroutines"}];
- const plan={purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true,domain:"coding",format:"three_sentences",preferredProvider:"groq"};
+ const plan={purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true,format:"three_sentences",preferredProvider:"groq"};
  const r=G.validate(req({history,nativePlan:plan,contextFallback:true}));assert.equal(r.preferred,"groq");assert.match(G.systemFor(r),/Tepat tiga ayat/);
  const restricted=G.validate(req({history,nativePlan:plan,contextFallback:false}));assert.equal(restricted.preferred,"");
- assert.equal(G.validate(req({nativePlan:{...plan,domain:"arbitrary",format:"arbitrary"}})).domain,"general");
+ assert.equal(G.validate(req({nativePlan:{...plan,format:"arbitrary"}})).format,"default");
 });
 test("research synthesis cannot enable search or URL tools",()=>{
  const plan={purpose:"chat",task:"research",effort:"high",providers:["gemini"],search:true,url:true};
@@ -397,15 +403,27 @@ test("an accepted broken stream without a visible token is never submitted again
   Object.assign(process.env,{GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
     OPENROUTER_API_KEY:"fixture-openrouter",AKSARA_FREE_FALLBACKS:"true"});
   let posts=0,accepted=0,visible=0;
+  // The connection breaks after the provider accepted the request: it may still be working on it.
   global.fetch=async(_url,request)=>{
    assert.equal(request.method,"POST");posts++;
-   return new Response('data: {"error":{"code":502},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n',
+   return new Response(new ReadableStream({pull(controller){controller.error(new TypeError("terminated"));}}),
     {headers:{"content-type":"text/event-stream"}});
   };
   await assert.rejects(router.complete({system:"Fixture",history:[],question:"Synthetic scenario",
-   only:["groq","openrouter"],onDelta:()=>visible++,onAccepted:()=>accepted++,
+   only:["groq","openrouter"],onDelta:()=>visible++,onAccepted:()=>accepted++,observeRuntime:false,
    timeoutMs:900,deadline:Date.now()+3200}),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
   assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+  // A failure the provider reports itself ends its response, so the next provider is asked once.
+  posts=0;
+  global.fetch=async()=>{posts++;
+   return new Response(posts===1?'data: {"error":{"code":502},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n':
+    'data: {"model":"fixture/model:free","choices":[{"index":0,"delta":{"content":"Answered"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+    {headers:{"content-type":"text/event-stream"}});
+  };
+  const answer=await router.complete({system:"Fixture",history:[],question:"Synthetic scenario",
+   only:["groq","openrouter"],onDelta:()=>visible++,observeRuntime:false,timeoutMs:900,deadline:Date.now()+3200});
+  assert.equal(answer.reply,"Answered");assert.equal(posts,2);assert.equal(visible,1);
+  assert.deepEqual(answer.attempts.map(a=>[a.status,a.reason,a.unanswered]),[[502,"provider_error",true]]);
  }finally{global.fetch=oldFetch;for(const k of keys)if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
 });
 
@@ -417,24 +435,26 @@ test("Gemini reports accepted interruption even before visible text",async()=>{
   let accepted=0,visible=0,posts=0;
   await assert.rejects(G.gemini(r,"Fixture",r.q,[],{
    deadline:Date.now()+1000,onAccepted:()=>accepted++,onDelta:()=>visible++,
-   fetchFn:async()=>{posts++;return new Response("data: {}\n\n",{headers:{"content-type":"text/event-stream"}});}
+   fetchFn:async()=>{posts++;return new Response(new ReadableStream({pull(controller){controller.error(new TypeError("terminated"));}}),{headers:{"content-type":"text/event-stream"}});}
   }),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
   assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+  // A response that simply ended without an answer is over.
+  await assert.rejects(G.gemini(r,"Fixture",r.q,[],{
+   deadline:Date.now()+1000,onDelta:()=>visible++,
+   fetchFn:async()=>new Response("data: {}\n\n",{headers:{"content-type":"text/event-stream"}})
+  }),e=>e.unanswered===true&&e.code===undefined);
+  assert.equal(visible,0);
  }finally{if(oldKey===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=oldKey;}
 });
 
-test("native parity bounds independent playbooks and reports only heuristic issues",()=>{
+test("native parity reports only heuristic issues",()=>{
  const P=require("../netlify/functions/aksara-native-parity-v5");
- assert.deepEqual(P.plan({depth:"deep",skills:["debug","arbitrary","writing","data"]}),{depth:"deep",skills:["debug","writing"]});
- assert.deepEqual(P.plan({skills:["debug"]},"summary").skills,[]);
- assert.match(P.guidance({purpose:"chat",depth:"deep",skills:["debug"],history:[]}),/rollback/);
  assert.deepEqual(P.audit("not JSON",{format:"json"}).issues,["invalid_json"]);
  assert.equal(P.recovery(429,""),"respect_quota_retry_after");
 });
 
 test("native analysis computes bounded text properties and evidence links, not truth",()=>{
  const A=require("../netlify/functions/aksara-native-analysis-v5");
- const p=A.literary("Cahaya dan rindu\nMalam\n\nCahaya");assert.equal(p.lines,3);assert.equal(p.stanzas,2);assert.equal(p.motifs[0].id,"cahaya");assert.equal(p.motifs[0].count,2);
  const d=A.document("coroutine", "x ".repeat(900)+"coroutine Kotlin");assert.ok(d.selected.length);assert.ok(d.selected.every(x=>x.end<=d.characters));
  const ledger=A.decisionLedger([{role:"user",content:"memori default OFF"},{role:"user",content:"memori default ON"}]);assert.equal(ledger.length,1);assert.match(ledger[0].excerpt,/ON/);
  const g=A.graph("Kotlin coroutine concurrency manages multiple tasks.",[{url:"https://example.org",title:"Source",extract:"Kotlin coroutine concurrency manages multiple tasks"}]);assert.equal(g.linkedClaims,1);assert.match(g.scope,/not_entailment/);
@@ -442,9 +462,9 @@ test("native analysis computes bounded text properties and evidence links, not t
 });
 
 test("Explicitly shared legacy episodic reference uses all requested recipients; sharing off keeps the legacy boundary",()=>{
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,search:true,verify:true};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,search:true};
  const r=G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan}));
- assert.deepEqual(r.providers,["gemini","groq"]);assert.equal(r.search,false);assert.equal(r.verify,false);
+ assert.deepEqual(r.providers,["gemini","groq"]);assert.equal(r.search,false);
  assert.equal(r.episode,"private archive");assert.deepEqual(r.history,[{role:"user",content:"Kotlin"}]);
  assert.deepEqual(G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",contextFallback:false,nativePlan:plan})).providers,["gemini"]);
  assert.match(G.contextFor(r,{}).question,/NATIVE_EPISODIC/);
@@ -588,14 +608,6 @@ test("project synthesis retains the already admitted exact provider rather than 
  const input={question:"Synthesize results about public health",nativeSynthesis:true,adaptiveTaskInference:true,equalProviderPool:true,adaptiveTaskRoute:{provider:"groq",model:"openai/gpt-oss-120b"},nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],equalProviderPool:true}};
  const r=G.validate(req(input));assert.deepEqual(r.providers,["groq"]);assert.equal(r.search,false);
  assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
-});
-test("owner cross-review authorizes ordinary text only and honors sharing off",()=>{
- const ids=["gemini","groq","nararouter"];
- const nativePlan={purpose:"chat",task:"critical",effort:"high",providers:ids,equalProviderPool:true,contextFallback:true,verify:true};
- const input={question:"Audit reka bentuk Kotlin",memoryNotes:"owner note",equalProviderPool:true,contextFallback:true,nativePlan};
- assert.equal(G.validate(req(input)).verify,true);
- assert.equal(G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[]})).verify,false);
- assert.equal(G.validate(req({...input,documentText:"selected document",documentFallbackConsent:true})).verify,false);
 });
 test("owner model inference distinguishes protected material from public-topic signals",()=>{
  const ids=["gemini","groq","nararouter"];
@@ -809,33 +821,14 @@ test("APIsFreeLLM uses explicit anonymous-free routing without Authorization",as
  }finally{global.fetch=original;names.forEach((k,i)=>{if(saved[i]===undefined)delete process.env[k];else process.env[k]=saved[i]});}
 });
 
-test("safe context fallback retains ordinary history but never sends protected memory",()=>{
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","nararouter"],private:true,contextFallback:false,safeContextFallback:true};
- const history=[{role:"user",content:"hello"},{role:"assistant",content:"Hai"}];
- const input={question:"kontena",history,nativePlan:plan,contextFallback:true,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]};
- const r=G.validate(req(input));
- assert.equal(r.safeContextFallback,true);
- assert.equal(r.providers.length,5);
- const reduced=G.safeFallbackContext(r);
- assert.deepEqual(reduced.history,history);
- assert.equal(reduced.notes,"");assert.equal(reduced.summary,"");assert.deepEqual(reduced.ideas,[]);
- assert.equal(reduced.search,false);assert.equal(reduced.verify,false);
- const rendered=G.contextFor(reduced,{sources:[]}).question;
- assert.doesNotMatch(rendered,/OWNER_NOTE|OWNER_SUMMARY|OWNER_IDEA/);
- assert.deepEqual(G.safeFallbackContext(G.validate(req({...input,history:[{role:"user",content:"kata laluan 123456"}]}))).history,[]);
- for(const extra of [{contextFallback:false},{question:"kata laluan aku"},{documentText:"private document"},{nativeSynthesis:true},{question:"rujuk sesi lama: Kotlin",episodicContext:"private archive"}]){
-  const blocked=G.validate(req({...input,...extra}));
-  assert.equal(blocked.safeContextFallback,false);assert.deepEqual(blocked.providers,["gemini"]);
- }
-});
 
  test("updated client sends memory, summary and thought context intact on consented text fallback",()=>{
- const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","nararouter"],private:true,contextFallback:true,safeContextFallback:false};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","workers_ai","openrouter","nararouter"],private:true,contextFallback:true};
  const history=[{role:"user",content:"projek Kotlin"},{role:"assistant",content:"Coroutines"}];
  const r=G.validate(req({question:"sambung tadi",nativePlan:plan,contextFallback:true,history,memoryNotes:"OWNER_NOTE",summary:"OWNER_SUMMARY",thoughtLedger:[{idea:"OWNER_IDEA"}]}));
- assert.equal(r.providers.length,5);assert.equal(r.safeContextFallback,false);assert.deepEqual(r.history,history);
+ assert.equal(r.providers.length,5);assert.deepEqual(r.history,history);
  const rendered=G.contextFor(r,{sources:[]}).question;for(const marker of ["OWNER_NOTE","OWNER_SUMMARY","OWNER_IDEA"])assert.ok(rendered.includes(marker));
- assert.equal(r.search,false);assert.equal(r.verify,false);
+ assert.equal(r.search,false);
  });
 
 
@@ -881,7 +874,10 @@ test("native deterministic arithmetic and allowlisted function reject arbitrary 
  assert.equal(Potential.executeFunction("aksara_calculate",{expression:"37*24",file:"/etc/passwd"},expected),null);
 });
 test("explicit code tools and function calling are separately gated",()=>{
- const r=G.validate(req({question:"jalankan Python untuk kira 37*24"}));
+ const asked=G.validate(req({question:"jalankan Python untuk kira 37*24"}));
+ // Wording alone never opens the sandbox; the model's validated code.execute proposal does.
+ assert.deepEqual(Potential.geminiTools(asked,{}, {toolExecutionEnabled:true},{}),[]);
+ const r={...asked,codeExecutionRequested:true};
  assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:true},{}),[{code_execution:{}}]);
  assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:false},{}),[]);
  assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:true},{ENABLE_CODE_EXECUTION:"false"}),[]);
@@ -1054,14 +1050,14 @@ test("research ranking is deterministic with partial semantic scores",()=>{
  assert.deepEqual(E.rank("komputer teknologi data",rows.slice().reverse()).map(x=>x.url),expected);
 });
 
-test("R23 answer depth is independent of reasoning and cannot authorize paid routing",()=>{
+test("an answer allowance stays within its bounds and cannot authorize paid routing",()=>{
  const mesh=require("../netlify/functions/aksara-adaptive-mesh");
- assert.equal(mesh.budget("medium","default",4400,"deep"),4400);
- assert.equal(mesh.budget("medium","default",99999,"normal"),2500);
- assert.equal(mesh.budget("high","concise",99999,"deep"),1000);
- const plan={purpose:"chat",task:"general",effort:"low",depth:"deep",format:"default",outputBudget:4400,providers:["gemini","openai"]};
+ assert.equal(mesh.budget("medium","default",4400),2500);
+ assert.equal(mesh.budget("high","default",99999),4400);
+ assert.equal(mesh.budget("high","concise",99999),1000);
+ const plan={purpose:"chat",task:"general",effort:"low",format:"default",outputBudget:1500,providers:["gemini","openai"]};
  const r=G.validate(req({question:"Huraikan konsep ini dengan terperinci",nativePlan:plan}));
- assert.equal(r.effort,"medium");assert.equal(r.outputBudget,4400);assert.deepEqual(r.providers,["gemini"]);
+ assert.equal(r.effort,"low");assert.equal(r.outputBudget,1500);assert.deepEqual(r.providers,["gemini"]);
  const brief=G.validate(req({question:"Jawab dalam tiga ayat",nativePlan:{...plan,format:"three_sentences"}}));
  assert.equal(brief.outputBudget,1000);
 });
@@ -1203,21 +1199,6 @@ test("provider metadata separates output modalities and model-specific limits",(
  assert.deepEqual(model.outputModalities,["text","video"]);
  assert.equal(P.modelMetadata("gemini",{name:"models/fixture",outputTokenLimit:8192}).outputLimit,8192);
  assert.equal(P.modelOutputBudget("unknown","fixture",9000),9000);
-});
-test("modern reviewer order has no vendor exclusions and cannot expand consent",()=>{
- const R=require("../netlify/functions/aksara-native-provider-router");
- const ranked=["workers_ai","nararouter","openrouter","gemini","groq","sealion"];
- assert.deepEqual(R.ownerReviewOrder(ranked,"groq",ranked,ranked),["workers_ai","nararouter","openrouter","gemini","sealion"]);
- assert.deepEqual(R.ownerReviewOrder(ranked,"groq",["nararouter","gemini","groq"],["nararouter","groq"]),["nararouter"]);
- assert.deepEqual(R.ownerReviewOrder(ranked,"groq",["groq"],ranked),[]);
-});
-test("cross-review cannot expand the authorized provider set",()=>{
- const R=require("../netlify/functions/aksara-native-provider-router");
- const rows=[{id:"groq"},{id:"apisfreellm"},{id:"openrouter"}];
- assert.equal(R.selectReviewer(rows,"gemini",undefined),null);
- assert.equal(R.selectReviewer(rows,"gemini",["gemini"]),null);
- assert.equal(R.selectReviewer(rows,"gemini",["apisfreellm"],Date.now()).id,"apisfreellm");
- assert.equal(R.selectReviewer(rows,"groq",["groq"]),null);
 });
 test("adapter text accounting measures actual shaped messages and excludes image bytes",()=>{
  const {dispatchTextMetrics}=require("../netlify/functions/lib/aksara-transport");
@@ -1623,8 +1604,8 @@ test("search is never decided by wording: the plan, task hint and phrases cannot
  }
 });
 
-test("code execution requires an actual request and URLs are read only after a provider proposal",()=>{
- for(const question of ["Terangkan cara run Python","Jangan jalankan kod Python","Aku belajar bagaimana execute code","Write Python code but do not run it"]){
+test("code execution and URL reads start only from a provider proposal, never from the wording",()=>{
+ for(const question of ["Terangkan cara run Python","Jangan jalankan kod Python","Aku belajar bagaimana execute code","Write Python code but do not run it","jalankan kod Python","tulis script dan jalankan"]){
   const r=G.validate(req({question}));assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:true},{}),[],question);
  }
  assert.equal(G.validate(req({question:"Bina contoh kod dengan URL https://example.org/"})).url,null);
@@ -1968,7 +1949,8 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
      assert.equal(body.stream,true);assert.equal(body.tool_choice,"auto");
      if(scenario==="early")return Response.json({error:{message:"streaming tools unsupported"}},{status:400});
      if(essayCase)assert.ok(!body.tools[0].function.parameters.properties.action.enum.includes("studio.generate"));
-     if(scenario==="essay-interrupt")return unifiedSSE([frame({content:"Visible essay"})]);
+     // Cut off without a finish reason or the terminal marker.
+     if(scenario==="essay-interrupt")return new Response("data: "+JSON.stringify(frame({content:"Visible essay"}))+"\n\n",{headers:{"Content-Type":"text/event-stream"}});
      if(scenario==="action"||scenario==="misroute")return unifiedSSE([frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
      if(scenario==="late")return unifiedSSE([frame({content:"Visible"}),frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
      return unifiedSSE([frame({content:"First"}),frame({content:" second"}),frame({},"stop")]);
@@ -2254,7 +2236,7 @@ test("optional terminal usage cannot hold an already completed SSE open",async()
 test("authorized modern document prompt uses provider semantics without expanding recipients or tools",()=>{
  const question="Dalam dokumen ni, apa maksud contoh pulangkan objek JSON? Terangkan biasa.";
  const payload=req({question,documentText:"Sample doc.",equalProviderPool:true,contextFallback:false,documentFallbackConsent:true,
-  nativePlan:{purpose:"chat",task:"technical",effort:"low",format:"json",domain:"coding",reasoning:"analysis",hypothesis:true,
+  nativePlan:{purpose:"chat",task:"technical",effort:"low",format:"json",reasoning:"analysis",
     contextAnswerMode:"provider",equalProviderPool:true,contextFallback:false,providers:["groq","gemini"],search:true}});
  const r=G.validate(payload);
  assert.equal(r.q,question);
@@ -2262,8 +2244,6 @@ test("authorized modern document prompt uses provider semantics without expandin
  assert.equal(r.task,"general");
  assert.equal(r.effort,"low");
  assert.equal(r.format,"default");
- assert.equal(r.domain,"general");
- assert.equal(r.hypothesis,false);
  assert.equal(r.search,false);
  assert.equal(r.url,null);
  assert.equal(r.contextFallback,false);
@@ -2583,4 +2563,16 @@ test("studio.generate carries a stated aspect from the closed Studio set only",(
   assert.equal(p({action:"studio.generate",prompt:"A lake",...bad}),null);
  assert.equal(p({action:"deep_research",prompt:"lake",aspect:"16:9"}),null);
  assert.match(I.unifiedDeclaration().parameters.properties.aspect.description,/studio\.generate/);
+});
+
+test("SSE framing follows the contract shared with the Android readers, whatever the chunk size",async()=>{
+ const {readSSE}=require("../netlify/functions/lib/aksara-transport");
+ const {cases}=require("../../contracts/sse-events.json");
+ assert.ok(cases.length>=12);
+ for(const row of cases)for(const size of [1,3,8192]){
+  const bytes=new TextEncoder().encode(row.stream),events=[];
+  const body=new ReadableStream({start(c){for(let i=0;i<bytes.length;i+=size)c.enqueue(bytes.slice(i,i+size));c.close();}});
+  assert.equal(await readSSE(body,event=>{events.push(event);}),row.done,row.name+" / "+size);
+  assert.deepEqual(events,row.events,row.name+" / "+size);
+ }
 });

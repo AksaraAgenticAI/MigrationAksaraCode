@@ -29,7 +29,7 @@ test("physical verification hotfix preserves data/voice boundaries",()=>{
  assert.doesNotMatch(voice.split("fun VoiceSpeechDiagnostics")[0],/SpeechModelReadiness\.query|AksaraText\(c\.tier/);
  assert.match(voice,/SpeechModelReadiness\.query\(app,"en-US"\)/);
  assert.match(read(main+"feature/chat/LocalConversationTranslation.kt"),/if\(listen.activeId=="translation"\)"stop" else "audio-play"/);
- const screen=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ const screen=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.doesNotMatch(screen,/cortexTelemetryInk|cortexTelemetryLevel/);
  assert.match(screen,/"Ubuntu 26\.04 ARM64 · Native ELF Loader"/);
 });
@@ -43,7 +43,7 @@ test("Live Execution uses shared clock and real owner scheduling, not synthetic 
  assert.match(island,/workspaceElapsedTimer\(display.startedAtElapsedMs,active,clockNow\)/);
  assert.doesNotMatch(card,/Strategy:|Effort:/);
  assert.match(live,/"", "idle"->null/);
- assert.match(owner,/pendingOwnerSynthesis!=null&&activeRequestId==requestId.*dreamingExecutionStatus="queued"/);
+ assert.match(owner,/capture\.synthesis!=null&&turn\.isCurrent.*dreamingExecutionStatus="queued"/);
  assert.match(owner,/contextMaintenance\.prepareDeferredMemory\(archive,/);
  assert.match(owner,/if\(state\.value\.busy\|\|archiveMutation\|\|requestJob\?\.isActive==true\)return@launch/);
  assert.doesNotMatch(owner,/contextMaintenance\.synthesizeOwnerFact\(synthesisInput/);

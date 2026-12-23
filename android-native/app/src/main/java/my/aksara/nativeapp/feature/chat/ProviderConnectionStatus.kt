@@ -3,8 +3,7 @@ package my.aksara.nativeapp.feature.chat
 /** Ready means configured/authenticated but not necessarily inference-tested. */
 object ProviderConnectionStatus {
     /** Every Free Fallback provider in display order. Display order never influences routing. */
-    val expected = listOf("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm",
-        "llmfaucet", "kilo", "ai_horde", "ovhcloud", "blockrun")
+    val expected = my.aksara.nativeapp.core.network.AdaptiveProviders.ids
     fun state(status: String, http: Int = 0, reason: String = ""): String {
         val value = status.trim().lowercase(java.util.Locale.ROOT)
         if (reason == "cooldown" && http == 0) return "cooldown"

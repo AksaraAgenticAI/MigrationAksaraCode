@@ -72,7 +72,7 @@ test("Android Speech is the default, Sherpa stays built-in, and system recovery 
  assert.ok(!input.slice(input.indexOf("private fun startSherpa"),input.indexOf("private fun isWorkspaceSpeech")).includes("offerSystemRecovery"));
 });
 test("Camera controls use stable material and share one upright analysis conversion",()=>{
- const glass=read("CameraLiveGlass.kt"),meter=read("CameraLiveMeter.kt"),depth=read("CameraDenseDepthVideo.kt"),dialog=read("CameraVisionDialog.kt");
+ const glass=read("CameraLiveGlass.kt"),meter=read("CameraLiveMeter.kt"),depth=read("CameraDenseDepthVideo.kt"),dialog=require("./lib/ui-source.cjs").cameraVision();
  assert.match(glass,/withContext\(Dispatchers.Default\)/);
  assert.doesNotMatch(glass,/lightBand/);
  assert.equal((meter.match(/image\.toBitmap\(\)/g)||[]).length,1);
@@ -104,7 +104,7 @@ test("Camera output paths avoid fixed megapixel and duration quotas without remo
  assert.doesNotMatch(depth,/duration in 1000L\.\.12_000L/);
  assert.doesNotMatch(video,/Presentation\.createForHeight\(720\)|duration in 1_000L\.\.30_000L/);
  assert.match(video,/exported.width==source.width&&exported.height==source.height/);
- assert.match(read("CameraVisionDialog.kt"),/setFileSizeLimit\(recordingBudget\)/);
+ assert.match(require("./lib/ui-source.cjs").cameraVision(),/setFileSizeLimit\(recordingBudget\)/);
  assert.match(read("CameraAccelerators.kt"),/result.setPixels\(out,tw\+1,tw,x0,y0,cw,ch\)/);
 });
 

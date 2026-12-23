@@ -46,7 +46,7 @@ internal object MessageCodec {
                 it.optLong("firstTokenMs",-1).takeIf{v->v>=0},
                 it.optLong("durationMs",-1).takeIf{v->v>=0},
                 it.opt("fallbackUsed") as? Boolean,
-                it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable","partial") },
+                it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable","partial","local_inference") },
                 ProviderUsage.parse(it.optJSONObject("providerUsage")),
                 it.optString("routingAdmission").takeIf{v->v in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")},
                 it.optLong("intentPreflightMs",-1).takeIf{v->v in 0L..200_000L},

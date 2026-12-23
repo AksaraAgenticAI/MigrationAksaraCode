@@ -75,7 +75,7 @@ class ChatInferenceReducerTest {
     }
 
     @Test fun inspectorUsesRequestUsageAndNeverCarriesPreviousUsageForward() {
-        val trace=NativeRequestTrace("technical","high","coding","default","analysis",0,0,false,false,1)
+        val trace=NativeRequestTrace("technical","high","default","analysis",0,0,false,false,1)
         val usage=my.aksara.nativeapp.core.network.ProviderUsage(12,4,19,reasoning=3)
         val event=ChatEvent.Done("answer","gemini",emptyList(),model="fixture",usage=usage)
         val first=ChatInferenceReducer.apply(initial.copy(nativeTrace=trace),"a",event,{42L},{100L})

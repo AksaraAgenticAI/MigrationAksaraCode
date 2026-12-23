@@ -45,6 +45,9 @@ internal data class AksaraAppearance(
     /** Interaction sounds and in-app haptics; both default ON and are independent. */
     val soundEffects:Boolean=true,
     val hapticFeedback:Boolean=true,
+    /** Visual Effects in Customize; both default ON and are independent. */
+    val liquidTouch:Boolean=true,
+    val gravityChat:Boolean=true,
 )
 /** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
  * and keep a theme-default ink saved by an earlier build until the user picks a swatch or resets. */
@@ -183,6 +186,8 @@ internal class AksaraAppearanceController(context:Context) {
         customIconInk=iconPreference.second,
         soundEffects=prefs.getBoolean("sound_effects",true),
         hapticFeedback=prefs.getBoolean("haptic_feedback",true),
+        liquidTouch=prefs.getBoolean("liquid_touch",true),
+        gravityChat=prefs.getBoolean("gravity_chat",true),
     ))
         private set
     init {
@@ -198,13 +203,16 @@ internal class AksaraAppearanceController(context:Context) {
     private fun apply(value:AksaraAppearance) {
         prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
             .putBoolean("custom_icon_ink",value.customIconInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper)
-            .putBoolean("sound_effects",value.soundEffects).putBoolean("haptic_feedback",value.hapticFeedback).apply()
+            .putBoolean("sound_effects",value.soundEffects).putBoolean("haptic_feedback",value.hapticFeedback)
+            .putBoolean("liquid_touch",value.liquidTouch).putBoolean("gravity_chat",value.gravityChat).apply()
         AksaraThemeState.set(value.theme)
         AksaraFeedback.setSound(value.soundEffects);AksaraFeedback.hapticEnabled=value.hapticFeedback
         state=value
     }
     fun soundEffects(enabled:Boolean){if(enabled!=state.soundEffects)apply(state.copy(soundEffects=enabled))}
     fun hapticFeedback(enabled:Boolean){if(enabled!=state.hapticFeedback)apply(state.copy(hapticFeedback=enabled))}
+    fun liquidTouch(enabled:Boolean){if(enabled!=state.liquidTouch)apply(state.copy(liquidTouch=enabled))}
+    fun gravityChat(enabled:Boolean){if(enabled!=state.gravityChat)apply(state.copy(gravityChat=enabled))}
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
     /** User-selected local presentation mode, independent of provider and session. */
     fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
@@ -369,7 +377,6 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "partial"->"Separa"
         "partial / unverified"->"Separa / belum disahkan"
         "degraded"->"Terganggu"
-        "evaluating"->"Dalam penilaian"
         "outcome unknown"->"Hasil tidak diketahui"
         "interrupted"->"Terganggu"
         "waiting for network"->"Menunggu rangkaian"

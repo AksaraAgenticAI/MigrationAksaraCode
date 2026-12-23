@@ -25,7 +25,7 @@ internal object LocalChatRuntime {
         val rows=manager(app).states().associateBy{it.manifest.modelId}
         LocalModelUiCatalog.read(app).map{
             val state=rows[it.id]
-            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="Evaluating")
+            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true)
         }
     }
 

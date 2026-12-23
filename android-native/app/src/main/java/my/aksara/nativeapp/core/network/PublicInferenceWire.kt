@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
@@ -108,6 +109,8 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
             }else messages.put(row)
         }
         val body=JSONObject().put("model",model.id).put("messages",messages).put("stream",true)
+        // Endpoint defaults are tuned for English. At those, small models misspell Malay and slip into other languages.
+        if(model.temperature!=false)body.put("temperature",TEMPERATURE)
         listOfNotNull(outputTokens,provider.maxOutputTokens?.let{cap->minOf(cap,model.outputTokens?:cap)}).minOrNull()?.let{body.put("max_tokens",it)}
         if(actions.isNotEmpty())PersonalToolSelection.applyActions(body,PublicProviderCatalog.WIRE,actions,assets,connectors)
         return build(provider,body)
@@ -139,9 +142,10 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
                 }
                 close()
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){close(if(e is IOException)e else IOException("The provider returned an unreadable answer.",e))}
+            catch(e:Exception){ensureActive();close(if(e is IOException)e else IOException("The provider returned an unreadable answer.",e))}
         }
-        awaitClose{active.close();worker.cancel()}
+        // Stop first, then the socket: the read that this breaks is not a failure of the provider.
+        awaitClose{worker.cancel();active.close()}
     }.flowOn(Dispatchers.IO)
 
     /** Open the exchange. The alternate address is tried only when nothing was ever sent to the first one. */
@@ -166,25 +170,33 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         var closed=false
         SseEvents.read(source,{decoder.terminal||closed}){event->
             if(event.trim()=="[DONE]"&&!decoder.finishSeen){closed=true;return@read}
-            // An explicit failure report before any text is a refusal, not an interrupted answer.
-            if(text.isEmpty()&&decoder.tools.calls.isEmpty()&&event.startsWith("{"))
-                JSONObject(event).let{row->if(row.has("error")&&!row.isNull("error"))throw errorRefusal(row)}
-            show(visible.accept(decoder.accept(event)))
+            val unseen=text.isEmpty()&&decoder.tools.calls.isEmpty()
+            show(visible.accept(try{
+                // An explicit failure report before any text is a refusal, not an interrupted answer.
+                if(unseen&&event.startsWith("{"))JSONObject(event).let{row->if(row.has("error")&&!row.isNull("error"))throw errorRefusal(row)}
+                decoder.accept(event)
+            }catch(e:Exception){
+                // A frame that cannot be read, before anything was shown, is a finished and useless answer.
+                if(unseen&&e !is RouteRefused&&(e is org.json.JSONException||e is IOException))throw RouteRefused(502,"malformed")
+                throw e
+            }))
         }
         show(visible.finish())
-        if(!decoder.terminal&&!decoder.finishSeen&&!closed)throw IOException(StreamEnd.message(text.isNotEmpty()))
+        // The response ended properly, so an endpoint that sent nothing is finished with the request. A connection that
+        // breaks fails while reading and never reaches this point.
         if(text.isBlank()&&decoder.tools.calls.isEmpty())throw RouteRefused(502,"empty_answer")
+        if(!decoder.terminal&&!decoder.finishSeen&&!closed)throw AnswerInterrupted(true)
         return Turn(text.toString(),decoder.model,decoder.truncated,decoder.usage,decoder.tools,spent(response))
     }
     /** Some endpoints ignore `stream` and answer with one JSON document. */
     private fun readBuffered(response:Response):Turn{
         val data=try{JSONObject(response.body?.boundedText(4_000_000).orEmpty())}
-            catch(e:org.json.JSONException){throw IOException("The provider returned an unreadable answer.",e)}
+            catch(_:org.json.JSONException){throw RouteRefused(502,"malformed")}
         if(data.has("error")&&!data.isNull("error"))throw errorRefusal(data)
         val choice=data.optJSONArray("choices")?.optJSONObject(0)?:throw RouteRefused(502,"empty_answer")
         val tools=ProviderToolCalls.fromResponse(PublicProviderCatalog.WIRE,data)
         val filter=ReasoningFilter()
-        val text=(filter.accept((choice.optJSONObject("message")?.opt("content") as? String).orEmpty())+filter.finish()).trim()
+        val text=(filter.accept(visibleContent(choice.optJSONObject("message")?.opt("content")))+filter.finish()).trim()
         if(text.isEmpty()&&tools.calls.isEmpty())throw RouteRefused(502,"empty_answer")
         if(text.length>SESSION_MESSAGE_MAX_CHARS)throw IOException("Local archive output limit reached")
         return Turn(text,data.optString("model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty(),
@@ -207,7 +219,11 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         return error.optJSONObject("metadata")?.optString("provider_name").orEmpty().isNotBlank()||error.optString("code").startsWith("FREE_MODEL")
     }
     private fun spent(response:Response)=QuotaReset.read({response.header(it)},refused=false)
-    private companion object{const val MAX_REFUSAL_CHARS=16_000}
+    private companion object{
+        const val MAX_REFUSAL_CHARS=16_000
+        /** The value the Native Gateway sends, so the route does not decide how carefully a model writes. */
+        const val TEMPERATURE=0.35
+    }
 
     suspend fun models(provider:PublicProviderCatalog.Provider):List<PublicProviderCatalog.Model>{
         suspend fun fetch(base:String):List<PublicProviderCatalog.Model> = suspendCancellableCoroutine{continuation->

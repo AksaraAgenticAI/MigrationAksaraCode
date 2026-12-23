@@ -61,7 +61,7 @@ internal object WebBrainBridge {
             require(completed.size <= (personalContextLimits?.turns ?: 24) && completed.sumOf { it.text.length } <= (personalContextLimits?.chars ?: 60_000))
             require(completed.all { !it.incomplete && it.role in setOf("user", "assistant") && it.text.isNotBlank() })
             completed
-        } else ContextPolicy.selectHistory(completed, question,personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question,completed.size),personalContextLimits?.turns ?: 24)
+        } else ContextPolicy.selectHistory(completed, question,personalContextLimits?.chars ?: NativeMemoryIntegrity.MEMORY_BUDGET,personalContextLimits?.turns ?: 24)
         // The original question remains authoritative for intent, search and memory selection.
         // Attach only the visible greeting as request-local assistant context, never to ChatState.
         val transportHistory = ambientHistory(recent,ambientReply,

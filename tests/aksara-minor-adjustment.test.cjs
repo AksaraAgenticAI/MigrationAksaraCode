@@ -21,9 +21,10 @@ test("Minor adjustment menu positions are exact", () => {
 });
 
 test("Aksara Linux Settings mirrors Report a Problem before About", () => {
-  const linux = read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
-  const settingsStart = linux.indexOf('"Settings" -> {');
-  const settingsEnd = linux.indexOf('"Account" -> LocalAccountSettings()', settingsStart);
+  const linux = require("./lib/ui-source.cjs").cortexWorkspace();
+  const settingsStart = linux.indexOf('CortexDialogState.SettingsMenu() {');
+  const settingsEnd = linux.indexOf('private fun CortexAbout()', settingsStart);
+  assert.ok(settingsStart>0&&settingsEnd>settingsStart);
   const settings = linux.slice(settingsStart, settingsEnd);
   assert.ok(settings.indexOf('AksaraSettingsRow("Report a Problem"') < settings.indexOf('AksaraSettingsRow(uiLabel("About","Tentang"'));
   assert.match(linux, /"Report a Problem" -> AksaraReportIssuePage\(\)/);

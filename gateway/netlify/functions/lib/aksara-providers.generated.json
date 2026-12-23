@@ -1,0 +1,82 @@
+[
+ {
+  "id": "nararouter",
+  "name": "Nara Router",
+  "access": "API Key",
+  "gatewayOrder": 8,
+  "credential": "NARA_API_KEY"
+ },
+ {
+  "id": "openrouter",
+  "name": "Open Router",
+  "access": "API Key",
+  "gatewayOrder": 4,
+  "credential": "OPENROUTER_API_KEY"
+ },
+ {
+  "id": "groq",
+  "name": "Groq",
+  "access": "API Key",
+  "gatewayOrder": 2,
+  "credential": "GROQ_API_KEY"
+ },
+ {
+  "id": "gemini",
+  "name": "Gemini",
+  "access": "API Key",
+  "gatewayOrder": 1,
+  "credential": "GEMINI_API_KEY"
+ },
+ {
+  "id": "sealion",
+  "name": "SEA Lion",
+  "access": "API Key",
+  "gatewayOrder": 5,
+  "credential": "SEALION_API_KEY"
+ },
+ {
+  "id": "workers_ai",
+  "name": "Cloud Flare",
+  "access": "API Key",
+  "gatewayOrder": 3,
+  "credential": "CLOUDFLARE_WORKERS_AI_TOKEN"
+ },
+ {
+  "id": "crowllm",
+  "name": "Crow LLM",
+  "access": "API Key",
+  "gatewayOrder": 6,
+  "credential": "CROWLLM_API_KEY"
+ },
+ {
+  "id": "apisfreellm",
+  "name": "ApisFree LLM",
+  "access": "IP Based",
+  "gatewayOrder": 7
+ },
+ {
+  "id": "llmfaucet",
+  "name": "Faucet LLM",
+  "access": "IP Based"
+ },
+ {
+  "id": "kilo",
+  "name": "Kilo",
+  "access": "IP Based"
+ },
+ {
+  "id": "ai_horde",
+  "name": "Horde",
+  "access": "Anonymous"
+ },
+ {
+  "id": "ovhcloud",
+  "name": "OVH Cloud",
+  "access": "IP Based"
+ },
+ {
+  "id": "blockrun",
+  "name": "Block Run",
+  "access": "IP Based"
+ }
+]

@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
@@ -665,9 +666,9 @@ internal object PersonalInferenceWire{
                 }
                 close()
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){close(HybridFallbackPolicy.transport(e,providerAccepted=accepted))}
+            catch(e:Exception){ensureActive();close(HybridFallbackPolicy.transport(e,providerAccepted=accepted))}
         }
-        awaitClose{call.cancel();worker.cancel()}
+        awaitClose{worker.cancel();call.cancel()}
     }.flowOn(Dispatchers.IO)
     /** Buffered turn that may end in provider-native function calls instead of (or after) text. */
     fun parseTurn(profile:PersonalProviderVault.Profile,data:JSONObject):Triple<String,String,ProviderToolCalls>{
@@ -683,7 +684,7 @@ internal object PersonalInferenceWire{
         val text=when(profile.provider){
             "anthropic"->data.optJSONArray("content")?.let{b->(0 until b.length()).mapNotNull{b.optJSONObject(it)?.takeIf{x->x.optString("type")=="text"}?.optString("text")}.joinToString("")}.orEmpty()
             "gemini"->data.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.let{p->(0 until p.length()).mapNotNull{p.optJSONObject(it)?.takeIf{x->!x.optBoolean("thought")&&x.has("text")}?.optString("text")}.joinToString("")}.orEmpty()
-            else->data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content") as? String ?: ""
+            else->visibleContent(data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content"))
         }
         val model=data.optString(if(profile.provider=="gemini")"modelVersion" else "model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
         return Triple(text.trim(),model,tools)
@@ -713,7 +714,7 @@ internal object PersonalInferenceWire{
             }
             else->{
                 val content=data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content")
-                reply=when(content){is String->content;is JSONArray->(0 until content.length()).mapNotNull{content.optJSONObject(it)?.takeIf{part->part.optString("type")=="text"}?.optString("text")}.joinToString("\n");else->""}
+                reply=visibleContent(content)
                 actualModel=data.optString("model")
             }
         }
@@ -730,6 +731,16 @@ internal object PersonalInferenceWire{
 }
 
 /** Provider event decoder keeps visible text and verified terminal markers only. */
+/**
+ * Text of an OpenAI-compatible `content`: a string, or typed parts that read as one text. Nothing is put between
+ * the parts, which may end in the middle of a word; private reasoning parts are left out.
+ */
+internal fun visibleContent(content:Any?):String=when(content){
+    is String->content
+    is JSONArray->(0 until content.length()).mapNotNull{content.optJSONObject(it)}.filter{it.optString("type")=="text"}
+        .joinToString(""){it.opt("text") as? String ?: ""}
+    else->""
+}
 internal class PersonalSseDecoder(private val provider:String){
     private val output=StringBuilder()
     val text:String get()=output.toString()
@@ -805,7 +816,7 @@ internal class PersonalSseDecoder(private val provider:String){
                 if(row?.has("index")==true&&row.optInt("index",-1)!=0)throw IOException("Unexpected provider choice index")
                 finish(row?.optString("finish_reason").orEmpty())
                 row?.optJSONObject("delta")?.let{tools.openAiDelta(it);citations.openAi(it.optJSONArray("annotations"))}
-                row?.optJSONObject("delta")?.opt("content") as? String ?: ""
+                visibleContent(row?.optJSONObject("delta")?.opt("content"))
             }
         }
         if(output.length+delta.length>100000)throw IOException("Local archive output limit reached")

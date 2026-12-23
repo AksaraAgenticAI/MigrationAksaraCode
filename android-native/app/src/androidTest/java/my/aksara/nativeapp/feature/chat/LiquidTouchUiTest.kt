@@ -48,7 +48,7 @@ class LiquidTouchUiTest {
             val haze = remember { HazeState() }
             if (shown) Box(Modifier.fillMaxSize().padding(end = end)) {
                 ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze), ocean = true)
-                LiquidTouchLayer(liquid, active, haze, Modifier.fillMaxSize())
+                LiquidTouchLayer(liquid, true, active, haze, Modifier.fillMaxSize())
                 list = rememberLazyListState()
                 Box(Modifier.fillMaxSize().testTag("surface").liquidTouchSource(liquid)) {
                     LazyColumn(Modifier.fillMaxSize(), state = list) { items(60) { Box(Modifier.fillMaxWidth().height(90.dp)) } }

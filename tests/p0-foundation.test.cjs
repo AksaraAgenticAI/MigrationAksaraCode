@@ -104,6 +104,17 @@ test('production releases stay unminified and no workflow opts in', () => {
   }
 });
 
+test('no workflow or CI script throws away the result of a check', () => {
+  const check = /(gradlew|unittest|node --test|npm (run )?test|validate_\w+\.py|verify_\w+\.py|check_\w+\.py|am instrument|sign_release_apk\.py)/;
+  const files = fs.readdirSync(path.join(root, '.github/workflows')).map(name => '.github/workflows/' + name)
+    .concat(fs.readdirSync(path.join(root, 'forge')).filter(name => name.endsWith('.sh')).map(name => 'forge/' + name))
+    .concat(fs.readdirSync(path.join(root, 'android-native/ci')).filter(name => name.endsWith('.sh')).map(name => 'android-native/ci/' + name));
+  for (const name of files) {
+    for (const line of read(name).replace(/\\\n\s*/g, ' ').split('\n')) {
+      if (check.test(line)) assert.doesNotMatch(line, /\|\| *(true|:)(\s|$)|; *(true|exit 0|echo\b)/, name + ': ' + line.trim());
+    }
+  }
+});
 test('a check whose output is copied through a pipe still fails its step', () => {
   for (const name of fs.readdirSync(path.join(root, '.github/workflows'))) {
     // GitHub's default shell has no pipefail, so "check | tee file" reports the result of tee.

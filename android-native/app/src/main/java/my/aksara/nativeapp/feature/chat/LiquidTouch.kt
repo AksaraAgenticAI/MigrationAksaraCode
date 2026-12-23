@@ -31,7 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.LocalAksaraAppearance
-import my.aksara.nativeapp.core.design.aksaraMotionAllowed
+import my.aksara.nativeapp.core.design.aksaraEffectsAllowed
 
 internal val LocalLiquidTouch = staticCompositionLocalOf<LiquidTouchController?> { null }
 /** False while anything is presented over Main Chat, including dialogs in their own window. */
@@ -161,9 +161,12 @@ internal fun Modifier.liquidTouchSource(controller: LiquidTouchController): Modi
 /**
  * Draws the film. The host places it directly above the wallpaper and below every destination, and it joins the
  * wallpaper's Haze source, so Liquid Glass refracts the moving water like the rest of the scene.
+ *
+ * [on] is the setting in Customize. Off, nothing of the effect stays composed: surface, thread and GPU context go at once.
  */
-@Composable internal fun LiquidTouchLayer(controller: LiquidTouchController, active: Boolean, backdrop: HazeState, modifier: Modifier = Modifier) {
-    val allowed = active && aksaraMotionAllowed()
+@Composable internal fun LiquidTouchLayer(controller: LiquidTouchController, on: Boolean, active: Boolean, backdrop: HazeState, modifier: Modifier = Modifier) {
+    if (!on) return
+    val allowed = active && aksaraEffectsAllowed()
     SideEffect { controller.enabled = allowed }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {

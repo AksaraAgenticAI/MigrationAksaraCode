@@ -6,22 +6,22 @@ const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("Cortex header is static; System Monitor entry remains in Settings",()=>{
- const c=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ const c=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.ok(!c.includes('Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=27.dp'));
  assert.ok(c.includes('AksaraWorkspaceSwitch(true,Modifier.weight(1f))'));
  assert.ok(c.includes('dialog="Settings:Runtime"'));
  assert.ok(!c.includes('CortexCompactMetrics'));
 });
 test("Cortex installer preserves ordered bilingual copy, consent and compact layout",()=>{
- const screen=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
- const c=screen.split("private fun CortexInitialization(")[1].split("private data class CortexPackageGroup")[0];
+ const screen=require("./lib/ui-source.cjs").cortexWorkspace();
+ const c=require("./lib/ui-source.cjs").cortexPart("CortexInitialization").split("internal fun CortexInitialization(")[1];
  // Installer 2.0: five measured stages in order, one consent action, no marketing intro or bullet list.
  const expected=[["Downloading Ubuntu","Memuat turun Ubuntu"],["Extracting filesystem","Mengekstrak sistem fail"],
   ["Configuring environment","Mengkonfigurasi persekitaran"],["Verifying runtime","Mengesahkan runtime"],["Preparing workspace","Menyediakan ruang kerja"]];
  const list=c.split("val labels=mapOf(")[1].split("install.stages.forEach")[0];
  assert.deepEqual([...list.matchAll(/uiLabel\("([^"]+)","([^"]+)"\)/g)].map(m=>m.slice(1)),expected);
- assert.ok(c.includes('Text("Cortex",color=uiTextColor(pale)'));
- assert.ok(c.includes('Text("Ubuntu 26.04 ARM64 · Native ELF Loader",color=uiTextColor(muted)'));
+ assert.ok(c.includes('Text("Cortex",color=uiTextColor(AksaraUnifiedGlass.primary)'));
+ assert.ok(c.includes('Text("Ubuntu 26.04 ARM64 · Native ELF Loader",color=uiTextColor(AksaraUnifiedGlass.secondary)'));
  assert.ok(c.includes('CortexModalAction(uiLabel("Install Ubuntu","Pasang Ubuntu"),"download",onAgree)'));
  assert.equal((c.split("private fun cortexBytes(")[0].match(/CortexModalAction\(/g)||[]).length,3,"install, cancel and retry only");
  assert.doesNotMatch(c,/Text\("• \$label"|Your Engineering Workspace|Agree & Install|Native ELF Execution/);
@@ -84,7 +84,7 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
  assert.ok(s.includes("if(message.isNotBlank())"));
 });
 test("Cortex has no header selector and no tab semantics",()=>{
- const s=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ const s=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.ok(!s.includes("CortexEngineSelector"));
  assert.ok(!s.includes("Role.Tab"));
  assert.ok(!s.includes("SessionChip"));
@@ -92,12 +92,12 @@ test("Cortex has no header selector and no tab semantics",()=>{
  assert.ok(motion.includes("pressLayer.clickable("));
  const registry=read("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
  assert.ok(registry.includes('"ubuntu" to R.drawable.humanistic_ubuntu'));
- assert.ok(!s.includes('contentDescription="Run as task"')&&s.includes("vm.routeComposer(value)"));
+ assert.ok(!s.includes('contentDescription="Run as task"')&&s.includes("vm.composer.routeComposer(value)"));
  assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
  assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
- assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
+ assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),AksaraUnifiedGlass.primary)'));
  assert.ok(s.includes("drawStopIndicator={}"));
 });
 test("Brand notices remain bundled after the Chat skill catalogue retirement",()=>{

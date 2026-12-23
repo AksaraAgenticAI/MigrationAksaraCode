@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const root='android-native/app/src/cortex/';
 const kotlin=root+'java/my/aksara/nativeapp/core/linux/';
 const read=name=>fs.readFileSync(name,'utf8');
-const screen=read(kotlin+'CortexPreviewScreen.kt');
+const screen=require("./lib/ui-source.cjs").cortexWorkspace();
 const probe=read(kotlin+'CortexPanelProbe.kt');
 const controller=read(kotlin+'CortexNativeAgentController.kt');
 const engine=require('./lib/cortex-engine-source.cjs').engineSource();
@@ -13,9 +13,9 @@ const bridge=read(root+'assets/cortex-foundation/aksara_hermes_bridge.py');
 const doctor=read(root+'assets/cortex-foundation/aksara-doctor');
 function section(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i);return s.slice(i,j);}
 test('dialog open auto loads; manual refresh and full inventory UI removed',()=>{
-  const packages=section(screen,'private fun CortexPackagesPanel','private fun CortexGitHubPanel');
-  const github=section(screen,'private fun CortexGitHubPanel','private fun CortexDoctorPanel');
-  const doc=section(screen,'private fun CortexDoctorPanel','/** Refresh local inventory');
+  const packages=section(screen,'internal fun CortexPackagesPanel','internal fun CortexGitHubPanel');
+  const github=section(screen,'internal fun CortexGitHubPanel','internal fun CortexDoctorPanel');
+  const doc=require("./lib/ui-source.cjs").cortexPart('CortexDoctorPanel');
   assert.match(packages,/LaunchedEffect\(runtime,resume\)/);
   assert.match(github,/LaunchedEffect\(runtime,resume\)/);
   assert.doesNotMatch(packages,/Full Inventory|Text\("Refresh"/);
@@ -149,7 +149,7 @@ test('provider online requires successful inference; storage order and CPU are l
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(screen,/AksaraSettingsRow\("GitHub","github"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","diagnostics"[\s\S]*AksaraSettingsRow\("Storage","storage"/);
- const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexAgentSlotPreview');
+ const storage=section(screen,'internal fun CortexStorageBrowser','internal data class CortexStorageSnapshot');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);
  const labels=['Import','Export','Download'].map(label=>storage.search(new RegExp('Text\\((?:uiLabel\\()?"'+label+'"')));

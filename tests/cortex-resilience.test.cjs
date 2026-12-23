@@ -75,7 +75,7 @@ test('Hermes is installed without manual setup, never verified without current m
   assert.equal(run('cortex_agent_state hermes "$1"',[tmp],env).stdout.trim(),'Installed');
 });
 test('resilience contract never replays interrupted agent commands',()=>{
-  const s=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+  const s=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.match(s,/cortex_session_lifecycle/);
   assert.match(s,/no task is repeated automatically/);
   const d=fs.readFileSync(path.join(assets,'aksara-doctor'),'utf8');
@@ -161,7 +161,7 @@ test('Cortex GitHub browser bridge runs inside Ubuntu and queues a bounded devic
 
 test('Cortex GitHub uses a guest browser path and a persistent projects folder without legacy UI copy', () => {
   const runtime = fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt', 'utf8');
-  const screen = fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt', 'utf8');
+  const screen = require("./lib/ui-source.cjs").cortexWorkspace();
   assert.ok(runtime.includes('"BROWSER=/usr/local/bin/aksara-browser"'));
   assert.ok(!runtime.includes('File(Environment.getCortexRoot(context),"usr/local/bin/aksara-browser").absolutePath'));
   assert.ok(runtime.includes('private fun ensureTermuxHome(context: Context)'));

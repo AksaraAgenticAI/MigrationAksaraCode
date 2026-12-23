@@ -1,26 +1,25 @@
 package my.aksara.nativeapp.feature.chat
 
 import org.json.JSONObject
+import my.aksara.nativeapp.core.network.InferenceFailure
 import my.aksara.nativeapp.core.network.ProviderUsage
 
 /** Volatile request metadata only. Never store prompts, notes, files, URLs or credentials. */
-data class NativeRequestTrace(val task:String,val effort:String,val domain:String,val format:String,val reasoning:String,
+data class NativeRequestTrace(val task:String,val effort:String,val format:String,val reasoning:String,
     val contextTurns:Int,val contextChars:Int,val privateContext:Boolean,val search:Boolean,val eligible:Int,
-    val requestId:String="",val selectedNotes:Int=0,val noteChars:Int=0,val summaryChars:Int=0,val episodicChars:Int=0,val audit:Map<String,String> = emptyMap(),val depth:String="normal",val skills:List<String> = emptyList(),val outcome:String="pending",val provider:String="",val model:String="",val latencyMs:Long?=null,val http:Int?=null,val mode:String="cahaya",val outputBudget:Int=0,val usage:ProviderUsage?=null) {
+    val requestId:String="",val selectedNotes:Int=0,val noteChars:Int=0,val summaryChars:Int=0,val episodicChars:Int=0,val audit:Map<String,String> = emptyMap(),val outcome:String="pending",val provider:String="",val model:String="",val latencyMs:Long?=null,val http:Int?=null,val failure:InferenceFailure?=null,val mode:String="cahaya",val outputBudget:Int=0,val usage:ProviderUsage?=null) {
     /** Display only the usage from this completed request; missing fields stay unknown. */
     fun rows(english:Boolean=true):List<Pair<String,String>> {
         fun label(en:String,ms:String)=if(english)en else ms
         val unknown=label("Not reported","Belum dilaporkan")
-        val none=label("None","Tiada")
         fun number(n:Long?)=n?.toString()?:unknown
         fun bool(v:Boolean)=if(v)label("Yes","Ya") else label("No","Tidak")
         val displayMode=when(mode){"cahaya"->label("Quick Thinking","Pemikiran Pantas");"adaptive"->label("Autonomous","Autonomi");"gelap"->label("Deep Reasoning","Penaakulan Mendalam");else->mode}
         return listOf(
             label("Request mode","Mod permintaan") to displayMode,
             label("Target output budget","Bajet output sasaran") to (outputBudget.takeIf{it>0}?.toString()?:unknown),
-            label("Task","Tugas") to task,label("Effort","Usaha") to effort,label("Domain","Domain") to domain,label("Format","Format") to format,
-            label("Strategy","Strategi") to reasoning,label("Depth","Kedalaman") to depth,
-            label("Playbook","Playbook") to skills.joinToString().ifBlank{none},
+            label("Task","Tugas") to task,label("Effort","Usaha") to effort,label("Format","Format") to format,
+            label("Strategy","Strategi") to reasoning,
             label("Context","Konteks") to label("$contextTurns turns / $contextChars characters","$contextTurns giliran / $contextChars aksara"),
             label("Selected memory notes","Nota memori dipilih") to selectedNotes.toString(),
             label("Memory characters","Aksara memori") to noteChars.toString(),
@@ -63,16 +62,16 @@ data class NativeRequestTrace(val task:String,val effort:String,val domain:Strin
                     else->{turns++;chars+=content.length}
                 }
             }
-            return NativeRequestTrace(if(web)"research" else "chat",effort?:"model default","general","default","direct",
+            return NativeRequestTrace(if(web)"research" else "chat",effort?:"model default","default","direct",
                 turns,chars,attachment||turns>0||noteChars>0||episodeChars>0,web,1,requestId,
                 selectedNotes=notes,noteChars=noteChars,episodicChars=episodeChars,mode=mode,
                 audit=mapOf("Access mode" to "ChatGPT (Codex)","Requested model" to model))
         }
         fun from(plan:JSONObject,payload:JSONObject):NativeRequestTrace {
             val history=payload.optJSONArray("history")
-            return NativeRequestTrace(plan.optString("task"),plan.optString("effort"),plan.optString("domain"),plan.optString("format"),plan.optString("reasoning"),
+            return NativeRequestTrace(plan.optString("task"),plan.optString("effort"),plan.optString("format"),plan.optString("reasoning"),
                 history?.length()?:0,(0 until (history?.length()?:0)).sumOf{history?.optJSONObject(it)?.optString("content")?.length?:0},
-                plan.optBoolean("private"),plan.optBoolean("search"),plan.optJSONArray("providers")?.length()?:0,selectedNotes=payload.optString("memoryNotes").lines().count{it.isNotBlank()},noteChars=payload.optString("memoryNotes").length,summaryChars=payload.optString("summary").length,episodicChars=payload.optString("episodicContext").length,audit=mapOf("Context sharing" to if(plan.optBoolean("contextFallback"))"Authorized" else if(payload.optBoolean("contextFallback"))"Requested; current route restricted" else "Off / not granted","Routing admission" to when{plan.optBoolean("equalProviderPool")&&(plan.optJSONArray("providers")?.length()?:0)==0->"No authorized context recipient";plan.optBoolean("equalProviderPool")->"Equal provider pool; dynamic ranking";plan.optBoolean("private")&&!plan.optBoolean("contextFallback")&&(plan.optJSONArray("providers")?.length()?:0)==1->"Legacy or explicitly scoped route";else->"Eligible providers ranked by gateway"}),depth=plan.optString("depth","normal"),skills=(plan.optJSONArray("skills")?:org.json.JSONArray()).let{a->(0 until minOf(a.length(),2)).map{a.optString(it)}},mode=payload.optString("thoughtMode","cahaya"),outputBudget=plan.optInt("outputBudget"))
+                plan.optBoolean("private"),plan.optBoolean("search"),plan.optJSONArray("providers")?.length()?:0,selectedNotes=payload.optString("memoryNotes").lines().count{it.isNotBlank()},noteChars=payload.optString("memoryNotes").length,summaryChars=payload.optString("summary").length,episodicChars=payload.optString("episodicContext").length,audit=mapOf("Context sharing" to if(plan.optBoolean("contextFallback"))"Authorized" else if(payload.optBoolean("contextFallback"))"Requested; current route restricted" else "Off / not granted","Routing admission" to when{plan.optBoolean("equalProviderPool")&&(plan.optJSONArray("providers")?.length()?:0)==0->"No authorized context recipient";plan.optBoolean("equalProviderPool")->"Equal provider pool; dynamic ranking";plan.optBoolean("private")&&!plan.optBoolean("contextFallback")&&(plan.optJSONArray("providers")?.length()?:0)==1->"Legacy or explicitly scoped route";else->"Eligible providers ranked by gateway"}),mode=payload.optString("thoughtMode","cahaya"),outputBudget=plan.optInt("outputBudget"))
         }
         fun report(state:ChatState):String=buildString {
             append("AKSARA Native diagnostics\n")

@@ -208,7 +208,7 @@ test("physical QA modal and wallpaper list preserve touch and avoid full-size bi
 test("physical QA routes Cortex paste, monitor, SSH and voice model actions through distinct local artwork",()=>{
   const p="android-native/app/src/main/java/my/aksara/nativeapp/";
   const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
-  const screen=read(c+"CortexPreviewScreen.kt");
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.equal((screen.match(/AksaraIcon\("cortex-paste",Modifier\.size\(21\.dp\)/g)||[]).length,2);
   assert.ok(read(c+"CortexSshManager.kt").includes('AksaraSettingsRow("SSH","ssh"'));
   assert.ok(read(c+"CortexProfiles.kt").includes('AksaraSettingsRow("Free Tier","free-fallback"'));
@@ -246,7 +246,7 @@ test("post-install Cortex profiles and camera actions use existing artwork owner
   assert.ok(c.includes("ProviderBrandIcon(profile.provider"));
   assert.ok(c.includes("ProviderBrandIcon(choice"));
   assert.ok(!c.includes('AksaraSettingsRow(choice,"brain"'));
-  const camera=read(p+"feature/chat/CameraVisionDialog.kt");
+  const camera=require("./lib/ui-source.cjs").cameraVision();
   assert.ok(camera.includes("LocalAksaraColorCustomization provides false"));
   assert.ok(camera.includes('CameraControl("camera-switch"'));
   assert.ok(!camera.includes("Icon(painterResource(icon)"));
@@ -263,7 +263,7 @@ test("physical QA distinct account, import and message inspection actions",()=>{
  assert.ok(read(p+"feature/chat/AksaraLocalAccount.kt").includes('uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline"'));
  assert.ok(read(p+"feature/chat/AksaraCustomize.kt").includes('icon="upload",enabled=!importing'));
  assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('MessageContextAction("Details","inspector",onDetails)'));
- assert.ok(read(c+"CortexPreviewScreen.kt").includes('MessageContextAction("Details","inspector")'));
+ assert.ok(require("./lib/ui-source.cjs").cortexWorkspace().includes('MessageContextAction("Details","inspector")'));
  for(const id of ["person-outline","upload","inspector","image","info"])assert.ok(manifest.assets[id],id);
  assert.equal(new Set(["person-outline","upload","inspector","image","info"].map(id=>manifest.assets[id].sha256)).size,5);
 });
@@ -281,7 +281,7 @@ test("Chat Connector has no Skill or MCP catalog routes and Attachment retains d
  assert.ok(!connectors.includes('icon="skills"'));
  assert.ok(!connectors.includes('icon="mcp-plugins"'));
  assert.ok(!/OfficialPluginsDialog|McpPluginsDialog|"mcp-plugins"/.test(screen));
- assert.ok(read(p+"CameraVisionDialog.kt").includes("CameraUltimateMode.VIDEO"));
+ assert.ok(require("./lib/ui-source.cjs").cameraVision().includes("CameraUltimateMode.VIDEO"));
  assert.ok(screen.includes('onWebSearch={open("web-search-info")}'));
  assert.ok(sheet.includes('WebSearchInfoDialog'));
  assert.ok(sheet.includes('Always available'));
@@ -291,7 +291,7 @@ test("Chat Connector has no Skill or MCP catalog routes and Attachment retains d
 
 
 test("camera control resolves composable accessibility label before non-composable semantics",()=>{
-  const camera=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/CameraVisionDialog.kt");
+  const camera=require("./lib/ui-source.cjs").cameraVision();
   assert.ok(camera.includes("val localizedLabel = cameraDisplayLabel(label)"));
   assert.ok(camera.includes("semantics{contentDescription=localizedLabel}"));
   assert.ok(!camera.includes("semantics{contentDescription=cameraDisplayLabel(label)}"));

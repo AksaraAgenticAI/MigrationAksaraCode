@@ -171,7 +171,7 @@ test('Doctor keeps its existing commands, adds quick and full, and is never run 
 
 test('Installer 2.0 verifies with Doctor quick once after install, never at startup, and reports only measured progress',()=>{
   const linux=path.join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/');
-  const screen=fs.readFileSync(linux+'CortexPreviewScreen.kt','utf8');
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   const runtime=fs.readFileSync(linux+'CortexPreviewRuntime.kt','utf8');
   const install=screen.slice(screen.indexOf('private fun startInstall()'),screen.indexOf('fun retryInstall()'));
   const check=screen.slice(screen.indexOf('fun checkRuntime()'),screen.indexOf('fun submit(text: String)'));
@@ -202,7 +202,7 @@ test('Installer 2.0 verifies with Doctor quick once after install, never at star
 
 test('Installer cancellation at any stage never reports readiness and never repeats a finished extraction',()=>{
   const linux=path.join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/');
-  const screen=fs.readFileSync(linux+'CortexPreviewScreen.kt','utf8');
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   const runtime=fs.readFileSync(linux+'CortexPreviewRuntime.kt','utf8');
   const service=fs.readFileSync(path.join(__dirname,'../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraRuntimeService.kt'),'utf8');
   const install=screen.slice(screen.indexOf('private fun startInstall()'),screen.indexOf('fun retryInstall()'));

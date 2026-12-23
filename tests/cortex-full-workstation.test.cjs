@@ -250,7 +250,7 @@ test('Hermes optional toolsets are configured non-interactively in the profile Y
 
 test('dual distribution preserves one runtime and explicit consent',()=>{
   const gradle=read('android-native/app/build.gradle.kts');
-  const screen=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt');
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.match(gradle,/aksaraCortexBasic/);
   assert.match(runtime,/LinuxPayloadDownload\.fetch\(spec/);
   assert.match(runtime,/LinuxPayloadDownload\.verify\(archive, spec\)/);

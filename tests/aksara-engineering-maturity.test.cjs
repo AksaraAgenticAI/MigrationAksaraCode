@@ -5,7 +5,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const main = "android-native/app/src/main/java/my/aksara/nativeapp/";
-const cortex = "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt";
+const {cortexWorkspace} = require("./lib/ui-source.cjs");
 test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () => {
   const asset = "android-native/app/src/main/res/drawable-nodpi/";
   assert.equal(fs.existsSync(path.join(root,asset,"105111.jpg")),false);
@@ -17,7 +17,7 @@ test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () 
   assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/R\.drawable\.aksara_ocean/);
 });
 test("Cortex refreshed engineering onboarding retains consent and content; quick labels use white Inter", () => {
-  const s = read(cortex);
+  const s = cortexWorkspace();
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
   for (const text of ["Ubuntu 26.04 ARM64 · Native ELF Loader","Install Ubuntu","Pasang Ubuntu","Downloading Ubuntu","Extracting filesystem","Configuring environment","Verifying runtime","Preparing workspace"]) assert.ok(s.includes(text),text);
   for (const removed of ["Your Engineering Workspace","Integrated Developer Toolchain","Agree & Install"]) assert.ok(!s.includes(removed),removed);
@@ -86,7 +86,7 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
   assert.match(d,/prayerTimelineProgress\(data,now\)/);
 });
 test("Header lens is scoped and Code content sits on the shared wallpaper like Main Chat",()=>{
-  const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
+  const s=read(main+"feature/chat/AksaraScreen.kt"), c=cortexWorkspace();
   const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
   assert.doesNotMatch(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=\.35f/);
   assert.match(s,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
@@ -97,12 +97,12 @@ test("Header lens is scoped and Code content sits on the shared wallpaper like M
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
 test("Cortex header carries no engine selector; tasks and environment live inside the Terminal; press feedback stays shared",()=>{
-  const s=read(cortex), m=read(main+"core/design/AksaraMotion.kt");
+  const s=cortexWorkspace(), m=read(main+"core/design/AksaraMotion.kt");
   assert.doesNotMatch(s,/CortexEngineSelector|CortexEngineLogo|CortexCompactMetrics/);
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Tasks"|AksaraSettingsRow\("Terminal"/);
   // One input: no Tasks or Execution Environment shortcut in the composer.
   assert.doesNotMatch(s,/CortexEnvironmentButton|contentDescription="Run as task"|onTask=/);
-  assert.match(s,/vm\.routeComposer\(value\)/);
+  assert.match(s,/vm\.composer\.routeComposer\(value\)/);
   assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
   assert.match(m,/pressLayer\.clickable\([\s\S]*?interactionSource=interaction/);
   assert.match(m,/hapticFeedback&&selected!=true/);
@@ -267,13 +267,13 @@ test("appearance separates icon color from accent and preserves semantic status"
 
 
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
-  const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  const c=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.ok(c.includes('AksaraSettingsRow("Storage","storage"'));
   const artwork=read(main+"core/design/HumanisticArtwork.kt");
    assert.match(artwork,/"cortex-folder" to "cortex-folder"/);
    assert.match(artwork,/"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
-  assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(pale))'));
-  assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
+  assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(AksaraUnifiedGlass.primary))'));
+  assert.ok(c.includes('if(m.value.startsWith("-"))AksaraUnifiedGlass.primary else AksaraUnifiedGlass.ready'));
   const design=read(main+"core/design/AksaraDesign.kt");
   assert.match(design,/object AksaraSemanticColour/);
   assert.match(design,/"failed","error","offline"/);
@@ -354,7 +354,7 @@ test("Global foundation unifies UI heading families while preserving literary ac
 
 test("Phase II shares bounded adaptive message and composer geometry without changing terminal execution",()=>{
  const chat=read(main+"feature/chat/AksaraScreen.kt"),layout=read(main+"feature/chat/AdaptiveComposerLayout.kt"),metrics=read(main+"core/design/AdaptiveMessageMetrics.kt"),md=read(main+"core/design/FluidityMarkdown.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
- const c=read(cortex),agent=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
+ const c=cortexWorkspace(),agent=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
  assert.match(layout,/AksaraTypography.style\(refinedSize,AksaraVisualPolicy.precisionLine\(fontSize,18f,refinedSize\)/);
@@ -385,7 +385,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
 });
 
 test("Phase III keeps verified prayer dates and shared runtime samples; voice bypasses redundant disclosure",()=>{
- const repo=read(main+"feature/today/TodayRepository.kt"),chat=read(main+"feature/chat/AksaraScreen.kt"),voice=read(main+"feature/voice/VoiceContent.kt"),screen=read(cortex);
+ const repo=read(main+"feature/today/TodayRepository.kt"),chat=read(main+"feature/chat/AksaraScreen.kt"),voice=read(main+"feature/voice/VoiceContent.kt"),screen=cortexWorkspace();
  assert.match(repo,/const val ANDROID_BRANCH="main"/);
  assert.match(repo,/head_sha="\+commits.getJSONObject/);
  assert.match(repo,/prayer-zone:\$lat:\$lon/);
@@ -412,7 +412,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(access,/listOf\("Adaptive","BYOK"\)/);
  assert.doesNotMatch(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
  assert.match(access,/Automatic Adaptive use/);
- const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
+ const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=cortexWorkspace();
  const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
  assert.doesNotMatch(thinking,/NativeThinkingContent\(state,onMode\)/);
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
@@ -448,7 +448,7 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   const provider=read(main+"feature/chat/ProviderHealthContent.kt");
   // The AI Models directory no longer duplicates Cortex agent status; the agents keep their Cortex owner.
   assert.doesNotMatch(provider,/opencode|hermes|Agentic/i);
-  assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/HERMES\("Hermes Agent","hermes-agent"/);
+  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/HERMES\("Hermes Agent","hermes-agent"/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");

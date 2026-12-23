@@ -14,7 +14,7 @@ internal data class LocalModelCandidate(val id:String,val name:String,val tier:S
     val url:String get()="https://huggingface.co/$repository/resolve/$revision/$filename"
 }
 internal data class LocalModelUiRow(val candidate:LocalModelCandidate,val installed:Boolean=false,
-    val selected:Boolean=false,val available:Boolean=false,val status:String="Evaluating")
+    val selected:Boolean=false,val available:Boolean=false)
 
 /** One immutable manifest shared by the UI and the exact model evaluation job.
  * No remote catalog override or model bytes in the APK. */

@@ -126,4 +126,10 @@ class SensoryExperienceTest {
         assertTrue(defaults.soundEffects)
         assertTrue(defaults.hapticFeedback)
     }
+
+    @Test fun bothVisualEffectsDefaultOn() {
+        val defaults = AksaraAppearance()
+        assertTrue(defaults.liquidTouch)
+        assertTrue(defaults.gravityChat)
+    }
 }

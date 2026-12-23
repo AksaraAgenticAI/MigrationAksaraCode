@@ -38,12 +38,12 @@ class NativeV5ContractTest{
   assertTrue(ContextPolicy.selectMemory(n,"projek").contains("baharu"))
  }
  @Test fun plannerCarriesProtocolFactsNotWording(){
-  assertEquals("direct",NativeCognitivePlan.plan("sambung tadi","low").reasoning)
-  assertEquals("analysis",NativeCognitivePlan.plan("jelaskan","high","gelap").reasoning)
+  assertEquals("direct",NativeCognitivePlan.reasoningFor("low","cahaya"))
+  assertEquals("analysis",NativeCognitivePlan.reasoningFor("high","gelap"))
  }
  @Test fun outputBudgetFollowsEffortNotPhrasing(){
-  assertEquals(4400,NativeCognitivePlan.plan("Huraikan dengan terperinci","high").budget)
-  assertEquals(2500,NativeCognitivePlan.plan("Terangkan Kotlin","medium").budget)
-  assertEquals(1600,NativeCognitivePlan.plan("Jawab dalam tiga ayat","low").budget)
+  assertEquals(4400,NativeCognitivePlan.budgetFor("high"))
+  assertEquals(2500,NativeCognitivePlan.budgetFor("medium"))
+  assertEquals(1600,NativeCognitivePlan.budgetFor("low"))
  }
 }

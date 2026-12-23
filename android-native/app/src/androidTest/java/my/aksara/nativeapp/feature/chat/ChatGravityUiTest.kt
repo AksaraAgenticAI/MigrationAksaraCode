@@ -53,7 +53,7 @@ class ChatGravityUiTest {
             ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze), ocean = true)
             CompositionLocalProvider(LocalBackdrop provides haze) { if (shown) Box(Modifier.fillMaxSize().padding(bottom = bottom, end = side)) {
                 list = rememberLazyListState()
-                gravity = rememberChatGravity(available, listOf(messages.size, messages.lastOrNull()?.text?.length, messages.firstOrNull()?.id)) { list.isScrollInProgress }
+                gravity = rememberChatGravity(true, available, listOf(messages.size, messages.lastOrNull()?.text?.length, messages.firstOrNull()?.id)) { list.isScrollInProgress }
                 val bubble = remember(gravity) { Modifier.gravityBubble(gravity) }
                 Box(Modifier.fillMaxSize().testTag("surface").gravitySurface(gravity)) {
                     LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(14.dp)) {

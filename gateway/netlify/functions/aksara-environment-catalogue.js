@@ -25,8 +25,6 @@ const rows=[
  ["Tools & Intelligence","AKSARA_SEALION_EMBEDDINGS_ENABLED","false","native","SEA-LION public search embedding reranking"],
  ["Tools & Intelligence","AKSARA_WORKERS_RERANK_ENABLED","false","native + web","Cloudflare semantic reranking"],
  ["Tools & Intelligence","AKSARA_WORKERS_GATEWAY_ENABLED","false","web","Cloudflare AI Gateway opt-in"],
- ["Tools & Intelligence","AKSARA_DISABLE_REVIEW","false","native + web","True mematikan review"],
- ["Tools & Intelligence","AKSARA_CROSS_REVIEW","false","native","Semakan silang provider"],
  ["Tools & Intelligence","ENABLE_DUAL_REVIEW","true","web","Dual review"],
  ["Tools & Intelligence","ENABLE_PUBLIC_WORKS","true","web","Indeks karya awam"],
  ["Tools & Intelligence","AKSARA_PROMPT_OPTIMIZE","false","web","Pengoptimuman prompt"],
@@ -70,7 +68,7 @@ function snapshot(env=Credentials.env(),now=Date.now()){
  const result=rows.map(([group,key,defaultValue,scope,description])=>({group,key,scope,description,...readValue(env,key,defaultValue,new Set(["true","false"]))}));
  for(const [group,key,defaultValue,min,max,scope,description] of budgets)result.push({group,key,scope,description,...boundedNumber(env,key,defaultValue,min,max)});
  for(const [key,description] of models)result.push({group:"Model Configuration",key,scope:"native + web",description,...readValue(env,key,"auto",allowedModels)});
- for(const [provider,key] of [["SEA-LION","SEALION_API_KEY"],["CrowLLM","CROWLLM_API_KEY"],["NaraRouter","NARA_API_KEY"],["AI Horde","AIHORDE_API_KEY"]])result.push({group:"Provider & Routing",key:provider,scope:"native",description:"Status konfigurasi sahaja",value:env[key]?"configured":"not configured",source:"presence"});
+ for(const [provider,key] of [["SEA Lion","SEALION_API_KEY"],["Crow LLM","CROWLLM_API_KEY"],["Nara Router","NARA_API_KEY"],["Horde","AIHORDE_API_KEY"]])result.push({group:"Provider & Routing",key:provider,scope:"native",description:"Status konfigurasi sahaja",value:env[key]?"configured":"not configured",source:"presence"});
  // Only known non-sensitive enum values, never custom origin, account identifiers,
  // secret names, unvalidated model names or internal rate-limit thresholds.
  result.push({group:"Runtime & Budget",key:"AKSARA_CLOUD_MIGRATION",scope:"web",description:"Cloudflare migration preview",...readValue(env,"AKSARA_CLOUD_MIGRATION","default",new Set(["preview"]))});

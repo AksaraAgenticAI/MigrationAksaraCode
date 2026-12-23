@@ -29,7 +29,7 @@ test('Memory and reporting reuse existing actions with centered layouts and one 
  assert.ok(selector.includes('selected=selected==label'));
 });
 test('Cortex Settings and System Monitor share content-fit modal without scroll',()=>{
- const c=read(cortex+'CortexPreviewScreen.kt'),modal=read(chat+'AksaraGlassModal.kt');
+ const c=require("./lib/ui-source.cjs").cortexWorkspace(),modal=read(chat+'AksaraGlassModal.kt');
  assert.ok(c.includes('"Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified'));
  assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
  assert.ok(modal.includes('if(!preferredHeight.isSpecified) Modifier.wrapContentHeight()'));
@@ -41,7 +41,7 @@ test('Cortex advanced catalog is offline and retains copy-only execution boundar
  assert.equal(new Set(rows.map(x=>x[0])).size,25);
  assert.equal(new Set(rows.map(x=>x.slice(0,2).join(':'))).size,150);
  assert.ok(rows.every(x=>x.length===7&&x.every(Boolean)));
- const c=read(cortex+'CortexPreviewScreen.kt'),lib=read(cortex+'CortexAdvancedTutorials.kt');
+ const c=require("./lib/ui-source.cjs").cortexWorkspace(),lib=read(cortex+'CortexAdvancedTutorials.kt');
  assert.ok(c.includes('CortexAdvancedTutorials.load(context,english)'));
  assert.ok(c.includes('if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials.map{it.malayCopy()}'));
  const ms=read(root+'cortex/assets/cortex-advanced-tutorials-ms.tsv').trim().split('\n').map(x=>x.split('\t'));
@@ -53,7 +53,7 @@ test('Cortex advanced catalog is offline and retains copy-only execution boundar
  assert.ok(!lib.includes('ProcessBuilder'));
 });
 test('Clipboard stores explicit tutorial copies; no auto-send, bounded history',()=>{
- const c=read(cortex+'CortexPreviewScreen.kt'),h=read(root+'main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt');
+ const c=require("./lib/ui-source.cjs").cortexWorkspace(),h=read(root+'main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt');
  assert.ok(h.includes('const val LIMIT=100'));
  assert.ok(h.includes('.filter(::eligible).distinct().take(LIMIT)'));
  assert.ok(h.includes('if(persist&&eligible(text))'));

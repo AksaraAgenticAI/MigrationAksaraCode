@@ -118,9 +118,9 @@ internal class PublicProviderHealth(
                 ?:if((http?:0)>=500)10*MINUTE_MS else 6*HOUR_MS))}
             persist();return
         }
-        val scope=if(modelOnly)Scope.MODEL else scope(id,model,http,s)
+        val scope=if(modelOnly)Scope.MODEL else scope(id,model,http,reason,s)
         s.failedAt=at;s.checkedAt=at
-        val until=at+(retryAfterSeconds?.let{wait(it,confirmed)}?:pause(id,http,s,at).coerceIn(1_000L,DAY_MS))
+        val until=at+(retryAfterSeconds?.let{wait(it,confirmed)}?:pause(id,http,reason,s,at).coerceIn(1_000L,DAY_MS))
         val m=s.models.getOrPut(model){ModelState()}
         m.cooldownUntil=maxOf(m.cooldownUntil,until);m.confirmed=confirmed;m.http=http;m.failedAt=at
         if(scope==Scope.PROVIDER){
@@ -130,18 +130,23 @@ internal class PublicProviderHealth(
         if(s.models.size>MAX_MODEL_STATES)s.models.entries.sortedBy{(_,m)->maxOf(m.cooldownUntil,m.evidence.checkedAt,m.recent.lastOrNull()?:0L)}.take(s.models.size-MAX_MODEL_STATES).map{it.key}.forEach(s.models::remove)
         persist()
     }
-    private fun scope(id:String,model:String,http:Int?,s:State):Scope=when(http){
+    private fun scope(id:String,model:String,http:Int?,reason:String,s:State):Scope=if(id==GATEWAY)Scope.PROVIDER else when(http){
+        // No connection at all concerns the endpoint. A model that is slow or whose answer broke off leaves its siblings alone.
+        null->if(reason=="unreachable")Scope.PROVIDER else suspected(model,s){it.http==null}
         // Payment, unknown-model and request-shape answers concern the model that was asked for.
         400,402,404,410,413,422->Scope.MODEL
         // No account exists, so once anything has been answered an access refusal is about that model.
         401,403->if(s.successAt>0)Scope.MODEL else Scope.PROVIDER
         429->if(PublicProviderCatalog.providers.firstOrNull{it.id==id}?.limits?.any{it.perModel}==true)Scope.MODEL else Scope.PROVIDER
         // An endpoint that serves many upstreams relays the outage of one. A second one since its last answer is the endpoint's own.
-        in 500..599->if(s.successAt>0&&s.models.none{(other,m)->other!=model&&(m.http?:0)>=500&&m.failedAt>=s.successAt})Scope.MODEL else Scope.PROVIDER
+        in 500..599->suspected(model,s){(it.http?:0)>=500}
         else->Scope.PROVIDER
     }
-    private fun pause(id:String,http:Int?,s:State,at:Long):Long=when(http){
-        null->20_000L
+    private fun suspected(model:String,s:State,same:(ModelState)->Boolean)=
+        if(s.successAt>0&&s.models.none{(other,m)->other!=model&&m.failedAt>0&&m.failedAt>=s.successAt&&same(m)})Scope.MODEL else Scope.PROVIDER
+    private fun pause(id:String,http:Int?,reason:String,s:State,at:Long):Long=when(http){
+        // Waiting out a silent model takes minutes, so it is not offered the very next question.
+        null->if(reason=="timeout")2*MINUTE_MS else 20_000L
         401,403->HOUR_MS
         // A model that asks for payment is never asked again today, whatever its catalogue said.
         402->DAY_MS

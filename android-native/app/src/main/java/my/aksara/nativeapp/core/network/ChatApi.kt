@@ -50,9 +50,15 @@ sealed interface ChatEvent {
         /** Answered by a public endpoint this device asked itself: its action results return to that same conversation. */
         val direct:Boolean=false) : ChatEvent
 }
-class ApiFailure(val status: Int, message: String, val retryAfter: String? = null,
+open class ApiFailure(val status: Int, message: String, val retryAfter: String? = null,
     /** A provider may already have worked on this request, so no other route may be asked. */
-    val accepted: Boolean = false) : IOException(message)
+    val accepted: Boolean = false,
+    /** How an accepted request ended without an answer, when the gateway or the stream says so. */
+    val interruption: String = "") : IOException(message)
+/** Every eligible route refused or is waiting. */
+internal class RoutesExhausted(status:Int,message:String,retryAfter:String?=null):ApiFailure(status,message,retryAfter)
+/** The connection ended after the request was delivered. The provider may have worked on it, so it is not repeated. */
+internal class AnswerInterrupted(afterFirstToken:Boolean):IOException(StreamEnd.message(afterFirstToken))
 internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
 object Ndjson {
     fun parse(line: String): ChatEvent? {
@@ -107,7 +113,8 @@ object Ndjson {
             }
             "error" -> throw ApiFailure(item.optInt("status", 502), item.optString("error", "Permintaan gagal."),
                 item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString(),
-                accepted = item.optString("code").let{code->code=="STREAM_INTERRUPTED"||code.isBlank()&&item.optInt("status",502) !in setOf(429,503)})
+                accepted = item.optString("code").let{code->code=="STREAM_INTERRUPTED"||code.isBlank()&&item.optInt("status",502) !in setOf(429,503)},
+                interruption = item.optString("interruption").take(20))
             else -> null // forward-compatible heartbeat / metadata frames
         }
     }
@@ -147,7 +154,7 @@ private class ChatConnectionTiming:Dispatch.Listener(){
     override fun secureConnectStart(call:Call){tlsStart=System.nanoTime()}
     override fun secureConnectEnd(call:Call,handshake:Handshake?){tlsMs+=elapsed(tlsStart)}
     override fun connectEnd(call:Call,inetSocketAddress:java.net.InetSocketAddress,proxy:java.net.Proxy,protocol:Protocol?){connectMs+=elapsed(connectStart)}
-    override fun requestBodyEnd(call:Call,byteCount:Long){requestEnd=System.nanoTime()}
+    override fun delivered(){requestEnd=System.nanoTime()}
     override fun responseHeadersEnd(call:Call,response:Response){
         emitChatTiming("headersMs="+elapsed(start)+" dnsMs="+dnsMs+" connectMs="+connectMs+" tlsMs="+tlsMs+" afterRequestMs="+elapsed(requestEnd)+" newConnection="+(connectStart!=0L))
     }
@@ -344,7 +351,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2)
         val provider = result.getString("provider")
         val model = result.getString("model")
-        require(provider in setOf("gemini", "groq", "workers_ai", "openrouter", "sealion", "crowllm", "nararouter"))
+        require(provider in AdaptiveCredentialProviders.chatIds)
         require(Regex("[@a-zA-Z0-9_./:-]{1,140}").matches(model))
         require(!vision||result.optBoolean("vision"))
         return AdaptiveMcpRoute(provider, model, nativeOrigin)
@@ -506,11 +513,12 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         if (event is ChatEvent.Done) { done = true; break }
                     }
                     if (!done) {
-                        // Never replayed: the server may already have run the model. Record where
-                        // the stream ended so a physical test can separate a gateway/function limit
-                        // (before first token) from a mid-answer cut.
+                        // Record where the stream ended so a physical test can separate a gateway/function
+                        // limit (before first token) from a mid-answer cut.
                         emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
-                        throw IOException(StreamEnd.message(firstFrame))
+                        // The gateway closed its response properly without any answer: it is over, and another route may
+                        // be asked. A connection that breaks fails in the read above and stays uncertain.
+                        throw if(firstFrame) AnswerInterrupted(true) else ApiFailure(502,StreamEnd.message(false),interruption="empty")
                     }
                     close()
                 }
@@ -522,8 +530,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }.flowOn(Dispatchers.IO)
 }
 /**
- * A stream that closes without its committed `done` frame is never replayed (the gateway may already have run the
- * model). The message states where it ended, so an upstream gateway/function limit before any text is not reported
+ * A stream that closes without its committed `done` frame is never sent to the gateway again (it may already have run
+ * the model). The message states where it ended, so an upstream gateway/function limit before any text is not reported
  * as the same failure as an answer cut mid-way.
  */
 internal object StreamEnd{

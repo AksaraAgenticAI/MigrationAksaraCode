@@ -131,11 +131,7 @@ internal fun capabilityLabel(id:String):String=when(id){
 @Composable private fun providerHealthLabel(value:String):String=uiStatusLabel(healthLabel(value))
 /** How Aksara reaches the provider: with a key, by network address, or as an anonymous public caller. */
 internal fun providerAccessLabel(id:String):String=
-    when(my.aksara.nativeapp.core.network.PublicProviderCatalog.providers.firstOrNull{it.id==id}?.access){
-        null->"API Key"
-        my.aksara.nativeapp.core.network.PublicProviderCatalog.Access.IP_BASED->"IP Based"
-        my.aksara.nativeapp.core.network.PublicProviderCatalog.Access.ANONYMOUS->"Anonymous"
-    }
+    my.aksara.nativeapp.core.network.AdaptiveProviders.of(id)?.access?.label.orEmpty()
 private fun healthLabel(value:String):String=when(value.lowercase()){
     "online","connected"->"Online"
     "ready"->"Ready"

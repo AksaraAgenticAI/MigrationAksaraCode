@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(base,p),"utf8");
 const chat="main/java/my/aksara/nativeapp/feature/chat/";
 const vectors=read("main/java/my/aksara/nativeapp/core/design/AksaraVectorIcons.kt");
 const privacy=read(chat+"AksaraPrivacyDataControl.kt");
-const cortex=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
 test("privacy keeps controls and expandable disclosures",()=>{
  assert.ok(privacy.includes("You control your personal data, memories and connected services."));
  assert.ok(privacy.includes("Read full policy"));
@@ -53,7 +53,7 @@ test("main AI Models shows five live rows and shares status typography",()=>{
  assert.ok(gpt.includes('modelStatus?.let{AksaraText(it,size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight'));
 });
 test("Cortex Material progress calls specify their tracks instead of inheriting purple defaults",()=>{
- for(const name of ["CortexArtifacts.kt","CortexNativeAgentPanel.kt","CortexPreviewScreen.kt","CortexSshManager.kt"]){
+ for(const name of ["CortexArtifacts.kt","CortexNativeAgentPanel.kt","CortexInitialization.kt","CortexControls.kt","CortexSshManager.kt"]){
   const content=read("cortex/java/my/aksara/nativeapp/core/linux/"+name);
   const calls=content.split("\n").filter(line=>line.includes("LinearProgressIndicator("));
   assert.ok(calls.length>0,name);

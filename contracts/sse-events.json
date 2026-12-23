@@ -1,0 +1,17 @@
+{
+ "purpose":"Server-sent event framing shared by the Android readers (SseEvents) and the gateway (readSSE).",
+ "cases":[
+  {"name": "events separated by blank lines", "stream": "data: {\"n\":1}\n\ndata: {\"n\":2}\n\n", "events": [{"n": 1}, {"n": 2}], "done": false},
+  {"name": "carriage return line ends", "stream": "data: {\"n\":1}\r\n\r\ndata: {\"n\":2}\r\n\r\n", "events": [{"n": 1}, {"n": 2}], "done": false},
+  {"name": "no space after the colon", "stream": "data:{\"n\":1}\n\n", "events": [{"n": 1}], "done": false},
+  {"name": "one event over several data lines", "stream": "data: {\"n\":1,\ndata: \"text\":\"dua\"}\n\n", "events": [{"n": 1, "text": "dua"}], "done": false},
+  {"name": "comments, names, ids and empty events carry no answer", "stream": ": keepalive\n\nevent: message\nid: 7\nretry: 100\ndata: {\"n\":1}\n\ndata:\n\ndata: \n\n\n: ping\n\ndata: {\"n\":2}\n\n", "events": [{"n": 1}, {"n": 2}], "done": false},
+  {"name": "whitespace inside the text is the answer", "stream": "data: {\"text\":\" dua  ruang \"}\n\ndata: {\"text\":\"\\n  baris\"}\n\n", "events": [{"text": " dua  ruang "}, {"text": "\n  baris"}], "done": false},
+  {"name": "characters that span chunks", "stream": "data: {\"text\":\"é “petikan” — 中文 👩‍👩‍👧 é\"}\n\n", "events": [{"text": "é “petikan” — 中文 👩‍👩‍👧 é"}], "done": false},
+  {"name": "last event without its blank line", "stream": "data: {\"n\":1}\n\ndata: {\"n\":2}\n", "events": [{"n": 1}, {"n": 2}], "done": false},
+  {"name": "last event without a line break", "stream": "data: {\"n\":1}\n\ndata: {\"n\":2}", "events": [{"n": 1}, {"n": 2}], "done": false},
+  {"name": "nothing after the terminal marker is read", "stream": "data: {\"n\":1}\n\ndata: [DONE]\n\ndata: {\"n\":2}\n\n", "events": [{"n": 1}], "done": true},
+  {"name": "terminal marker without its blank line", "stream": "data: {\"n\":1}\n\ndata: [DONE]", "events": [{"n": 1}], "done": true},
+  {"name": "keepalives only", "stream": ": ping\n\n: ping\n\n", "events": [], "done": false}
+ ]
+}

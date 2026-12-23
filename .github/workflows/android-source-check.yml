@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      # clangd is not on the runner image; without it two workspace tests would skip themselves.
+      - name: Check the tools the tests need
+        run: |
+          command -v clangd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clangd; }
+          node scripts/check-test-tools.cjs
       - name: Aksara Forge foundation validation
         run: |
           node --test forge/*.test.cjs
@@ -114,7 +119,7 @@ jobs:
         env:
           UI_AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
-          node --test tests/global-ui-audit.test.cjs tests/documentation.test.cjs
+          node --test tests/global-ui-audit.test.cjs tests/documentation.test.cjs tests/aksara-providers-contract.test.cjs
           node scripts/global-ui-audit.cjs
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
@@ -122,12 +127,14 @@ jobs:
       - run: python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - run: python3 -m unittest android-native/ci/test_bootstrap_snapshot_check.py
       - run: python3 -m unittest android-native/ci/test_stage_online_workstation.py
+      - run: python3 -m unittest android-native/ci/test_validate_upgrade.py
       - run: python3 -m unittest discover -s android-native/ci -p test_verify_retired_assets_apk.py
       - run: python3 -m unittest discover -s android-native/ci -p test_check_jni_classes.py
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node scripts/sync-aksara-brain.cjs --check
-      - run: node --test tests/p0-foundation.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/hub-browser-studio-ui.test.cjs tests/aksara-minor-adjustment.test.cjs tests/aksara-retired-media.test.cjs tests/aksara-consolidation.test.cjs tests/aksara-experience-refinement.test.cjs tests/aksara-feature-refinement.test.cjs tests/aksara-humanistic-assets.test.cjs tests/aksara-ui-experience-refinement.test.cjs tests/aksara-ui-experience-additions.test.cjs tests/aksara-retired-gaming.test.cjs tests/aksara-code-block-glass.test.cjs tests/aksara-ux-evolution.test.cjs tests/cortex-runtime-reliability.test.cjs tests/cortex-post-754.test.cjs
+      - run: node scripts/sync-aksara-providers.cjs --check
+      - run: node --test tests/p0-foundation.test.cjs tests/ci-scope.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/hub-browser-studio-ui.test.cjs tests/aksara-minor-adjustment.test.cjs tests/aksara-retired-media.test.cjs tests/aksara-consolidation.test.cjs tests/aksara-experience-refinement.test.cjs tests/aksara-feature-refinement.test.cjs tests/aksara-humanistic-assets.test.cjs tests/aksara-ui-experience-refinement.test.cjs tests/aksara-ui-experience-additions.test.cjs tests/aksara-retired-gaming.test.cjs tests/aksara-code-block-glass.test.cjs tests/aksara-ux-evolution.test.cjs tests/cortex-runtime-reliability.test.cjs tests/cortex-post-754.test.cjs
         if: ${{ !cancelled() }}
 
       - run: node --test tests/aksara-master-v20.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-v101-v170-foundation.test.cjs
@@ -172,22 +179,19 @@ jobs:
     timeout-minutes: 5
     outputs:
       build: ${{ steps.changes.outputs.build }}
+      emulator: ${{ steps.changes.outputs.emulator }}
+      upgrade: ${{ steps.changes.outputs.upgrade }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           fetch-depth: 2
-      # Only prose may skip the application build. Anything else, a deleted file included, builds it.
-      - name: Decide whether this change can affect the application
+      # Prose skips the application build. Changes the running application cannot show skip the emulator only.
+      - name: Decide which application checks this change needs
         id: changes
         run: |
           set -euo pipefail
-          # Not "grep -q": it stops reading early, git then dies of SIGPIPE, and pipefail would report "no match".
-          if git diff --name-only HEAD^1 HEAD | grep -vE '^([^/]+|(docs|forge|gateway)/.+)\.md$' > "$RUNNER_TEMP/application-changes"; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=false" >> "$GITHUB_OUTPUT"
-            echo "Markdown only: Cortex compilation, tests and packaging were not run." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changes"
+          node scripts/ci-scope.cjs < "$RUNNER_TEMP/changes" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   # The Cortex application is the default build. No signing secret is available or needed here.
   android-compile:
@@ -195,7 +199,11 @@ jobs:
     # A skipped required check counts as passed, so a failed scope decision must build, not skip.
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.build != 'false' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
+    env:
+      # An unknown scope runs the check.
+      EMULATOR: ${{ needs.scope.outputs.emulator != 'false' || startsWith(github.head_ref, 'repair/') }}
+      UPGRADE: ${{ needs.scope.outputs.upgrade != 'false' }}
     permissions:
       contents: read
       attestations: read
@@ -243,9 +251,11 @@ jobs:
           set -euo pipefail
           args=()
           extra_tasks=()
-          if [[ "$FORGE_IR_ENABLED" == true ]]; then
+          if [[ "$EMULATOR" == true ]]; then
             extra_tasks+=(:app:assembleDebugAndroidTest)
             args+=(-PaksaraEmulatorAbi=true)
+          fi
+          if [[ "$FORGE_IR_ENABLED" == true ]]; then
             args+=(-I "$GITHUB_WORKSPACE/forge/kotlin-ir/capture.init.gradle")
             args+=("-PforgeIrPlugin=$RUNNER_TEMP/forge-ir-build/forge-ir.jar")
             args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
@@ -340,8 +350,21 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
+      # Two consecutive builds for the emulator. The distributed ARM64 package was already built and checked above.
+      - name: Package release builds N and N+1 for the upgrade check
+        if: env.UPGRADE == 'true'
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/upgrade"
+          AKSARA_VERSION_CODE=1 ./gradlew --no-daemon --stacktrace -PaksaraEmulatorAbi=true -PaksaraTestBuildType=release :app:assembleRelease :app:assembleReleaseAndroidTest
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/upgrade/n.apk"
+          cp app/build/outputs/apk/androidTest/release/*.apk "$RUNNER_TEMP/upgrade/test.apk"
+          AKSARA_VERSION_CODE=2 ./gradlew --no-daemon --stacktrace -PaksaraEmulatorAbi=true -PaksaraTestBuildType=release :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/upgrade/n1.apk"
+          df -h "$RUNNER_TEMP"
       - name: Prepare disposable Forge API 35 x86_64 emulator
-        if: steps.forge-ir.outputs.enabled == 'true'
+        if: env.EMULATOR == 'true' || env.UPGRADE == 'true'
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -362,20 +385,25 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
+          # As much memory as a phone: the app rests optional effects below 384 MB available, which is correct but not what is tested.
+          printf 'disk.dataPartition.size=8G\nhw.camera.back=emulated\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/forge-api35.avd/config.ini"
       - name: Run isolated Forge visual and device verification
         id: forge-visual
-        if: steps.forge-ir.outputs.enabled == 'true'
-        timeout-minutes: 18
+        if: env.EMULATOR == 'true' || env.UPGRADE == 'true'
+        timeout-minutes: 30
         run: |
           set -euo pipefail
           app="$GITHUB_WORKSPACE/android-native/app/build/outputs/apk/debug/app-debug.apk"
           test_apk="$GITHUB_WORKSPACE/android-native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          [[ "$EMULATOR" == true ]] || app=none
+          upgrade_builds="$RUNNER_TEMP/upgrade"
+          [[ "$UPGRADE" == true ]] || upgrade_builds=none
           sdk="$ANDROID_HOME"
           # No inherited runner secrets, no interfaces or routes outside this namespace.
           sudo unshare --net -- bash -c '
             ip link set lo up
-            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" bash forge/visual-ci.sh forge-api35 "$6" "$7" "$8"
-          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$app" "$test_apk" "$RUNNER_TEMP/forge-visual-evidence"
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" JAVA_HOME="${10}" bash forge/visual-ci.sh forge-api35 "$6" "$7" "$8" "$9"
+          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:$JAVA_HOME/bin:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$app" "$test_apk" "$RUNNER_TEMP/forge-visual-evidence" "$upgrade_builds" "$JAVA_HOME"
       - name: Upload Forge visual evidence and failure diagnostics
         if: ${{ !cancelled() && (steps.forge-visual.outcome == 'success' || steps.forge-visual.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

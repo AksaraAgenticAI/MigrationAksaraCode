@@ -42,7 +42,7 @@ test("agent header minimal and logs in settings, evidence remains independent",(
   assert.match(a,/Jump to latest/);
 });
 test("terminal coalesces redraw only, retains session checks",()=>{
-  const t=read(cortex+"CortexPreviewScreen.kt");
+  const t=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.match(t,/view.postOnAnimation/);
   assert.match(t,/terminal === view && view.currentSession === session/);
   assert.match(t,/imePadding\(\)/);
@@ -131,7 +131,7 @@ test("Modal focus is separate from the foreground source and survives dismissal"
 test("glass optics are independent of optional motion resource pressure",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt");
   const g=read(main+"feature/chat/NativeResourceGovernor.kt");
-  const c=read(cortex+"CortexPreviewScreen.kt");
+  const c=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.match(s,/val renderBudget=!keyboardOpen/);
   assert.doesNotMatch(s,/val renderBudget=motionBudget|delay\(2500\)/);
   assert.match(s,/permitted=currentPage==chatPage \|\| \(motionBudget && renderBudget\)/);
@@ -145,9 +145,9 @@ test("glass optics are independent of optional motion resource pressure",()=>{
 
 test("resource observers share one lifecycle and preserve fresh admission",()=>{
  const g=read(main+"feature/chat/NativeResourceGovernor.kt");
- assert.match(g,/sharedExtraWork\?\.let \{ return it \}/);
+ assert.match(g,/shared\?\.let \{ return it \}/);
  assert.match(g,/SharingStarted\.WhileSubscribed\(stopTimeoutMillis=0,replayExpirationMillis=0\)/);
- assert.match(g,/replay=1\)\.also \{ sharedExtraWork=it \}/);
+ assert.match(g,/replay=1\)\.also \{ shared=it \}/);
  assert.equal((g.match(/callbackFlow<Unit>/g)||[]).length,1);
 });
 
@@ -183,7 +183,7 @@ test("welcome footer spacing preserves typography and Message preview uses owner
 });
 
 test("appearance preview reuses the idle composer and current navigation labels",()=>{
- const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt"),h=read(main+"feature/chat/AksaraHub.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=read(cortex+"CortexPreviewScreen.kt");
+ const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt"),h=read(main+"feature/chat/AksaraHub.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=require("./lib/ui-source.cjs").cortexWorkspace();
  const preview=c.slice(c.indexOf("fun AppearancePreview()"),c.indexOf("fun ColorEditor("));
  assert.match(preview,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(previewBackdrop\)/);
  assert.match(preview,/AdaptiveComposerLayout\(draft=""/);

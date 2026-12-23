@@ -28,6 +28,7 @@ internal object ChatGptPlanTrial {
     // bounds; do not expire an actively transferring inference by total age.
     private val streamHttp=http.newBuilder().callTimeout(0,TimeUnit.SECONDS).build()
     private val hostLock=Any()
+    private const val MAX_EVENT=262_144
     data class Model(val slug:String,val name:String,val inputModalities:Set<String>?=null,val capabilities:Map<String,Boolean> = emptyMap())
     // Optional catalogue fields are evidence, not inferred entitlement. Keep
     // missing fields distinct from explicit false; never derive from the slug.
@@ -234,7 +235,7 @@ internal object ChatGptPlanTrial {
         return call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/responses")
             .header("Authorization","Bearer "+session.bearer()).post(payload.toString().toRequestBody("application/json".toMediaType())).build()){response->
             val source=requireNotNull(response.body).source()
-            ChatGptPlanProtocol.completedTurnObserved(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)},onDelta,onActivity)
+            ChatGptPlanProtocol.completedTurnObserved(SseEvents.events(SseEvents.lines(source,MAX_EVENT),MAX_EVENT),onDelta,onActivity)
         }
     }
 }

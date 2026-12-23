@@ -44,9 +44,9 @@ Generate Video needs a compatible video provider; without one it cannot produce 
 
 **Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key or connect ChatGPT Codex. Available tools depend on the selected model and account.
 
-**Aksara Free Fallback** has 13 providers. NaraRouter, OpenRouter, Groq, Gemini, SEA-LION, Cloudflare Workers AI and CrowLLM are served by the Aksara Native Gateway. APIsFreeLLM, LLMFaucet, Kilo, AI Horde, OVHcloud and BlockRun are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
+**Aksara Free Fallback** has 13 providers. Nara Router, Open Router, Groq, Gemini, SEA Lion, Cloud Flare and Crow LLM are served by the Aksara Native Gateway. ApisFree LLM, Faucet LLM, Kilo, Horde, OVH Cloud and Block Run are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
 
-All 13 are available to Adaptive from the first launch, with nothing to approve or switch on. **Context Sharing**, in AI Provider Privacy, decides whether saved conversation and memory may accompany a question. LLMFaucet forwards requests to other services and AI Horde runs on volunteer computers, so both receive only a standalone question: never history, memory or documents, and never the result of an action that read this device or your workspace.
+All 13 are available to Adaptive from the first launch, with nothing to approve or switch on. **Context Sharing**, in AI Provider Privacy, decides whether saved conversation and memory may accompany a question. Faucet LLM forwards requests to other services and Horde runs on volunteer computers, so both receive only a standalone question: never history, memory or documents, and never the result of an action that read this device or your workspace.
 
 Adaptive weighs observed speed against observed quality: finished answers, valid actions, valid structured replies, your ratings and a fixed synthetic question sheet. Thinking modes shift that balance. A provider that is out of allowance or unreachable is left alone until it may be asked again, then returns by itself.
 
@@ -68,6 +68,14 @@ cd android-native
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+The Node tests need Node 22 and a few system tools, such as `ssh-keygen` and `clangd`. A test skips itself when its tool is missing, so check first:
+
+```sh
+node scripts/check-test-tools.cjs --android
+node --test tests/*.test.cjs forge/*.test.cjs
+(cd gateway && npm ci && npm test)
+```
 
 For the workstation build, see the [Cortex workflow](.github/workflows/aksara-cortex-preview.yml).
 

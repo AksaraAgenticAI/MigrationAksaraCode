@@ -21,11 +21,15 @@ internal object SharedHttp {
     }
 
     fun builder(): OkHttpClient.Builder = base.newBuilder()
+
+    /** Idle connections of the network the device left can look open and still lead nowhere. Calls in flight are untouched. */
+    fun networkChanged() = base.connectionPool.evictAll()
 }
 
 /**
- * Whether anything of a request left the device. A failure before that point, whatever its type (no address, a
- * connect timeout, a failed secure handshake), certainly produced no answer, so another route may be asked.
+ * Whether a complete request left the device. A failure before that point, whatever its type (no address, a
+ * connect timeout, a failed secure handshake, a pooled connection that died while the question was being written),
+ * certainly produced no answer, so another route may be asked.
  */
 internal class Dispatch {
     @Volatile private var watched = false
@@ -33,13 +37,19 @@ internal class Dispatch {
     /** False as well when nobody watched the call: unknown is not proof. */
     val neverSent get() = watched && !sent
     open class Listener : EventListener() {
-        override fun callStart(call: Call) { call.request().tag(Dispatch::class.java)?.watched = true }
-        override fun requestHeadersStart(call: Call) { call.request().tag(Dispatch::class.java)?.sent = true }
+        // Final: a listener that replaced one of these would make every delivered request look unsent, and repeatable.
+        final override fun callStart(call: Call) { call.request().tag(Dispatch::class.java)?.watched = true }
+        // A server cannot act on a request with a body until it has the whole body.
+        final override fun requestHeadersEnd(call: Call, request: Request) { if (request.body == null) mark(call) }
+        final override fun requestBodyEnd(call: Call, byteCount: Long) = mark(call)
+        /** The complete request has left the device. */
+        protected open fun delivered() = Unit
+        private fun mark(call: Call) { call.request().tag(Dispatch::class.java)?.sent = true; delivered() }
     }
     companion object {
         fun track(request: Request): Request = request.newBuilder().tag(Dispatch::class.java, Dispatch()).build()
         fun neverSent(call: Call) = !call.isCanceled() && call.request().tag(Dispatch::class.java)?.neverSent == true
     }
 }
-/** Marks a failure whose request never left the device. The original failure is its cause. */
+/** Marks a failure whose request never left the device completely. The original failure is its cause. */
 internal class NeverSentException(cause: IOException) : IOException(cause.message, cause)

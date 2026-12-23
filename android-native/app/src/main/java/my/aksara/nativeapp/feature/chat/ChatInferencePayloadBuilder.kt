@@ -30,7 +30,7 @@ internal class ChatInferencePayloadBuilder(
         semanticTopics: List<String>, historyAlreadySelected: Boolean,
         personalContextLimits: PersonalContextBudget.Limits?,
         personalRoute: Pair<PersonalProviderVault.Access, PersonalProviderVault.Credential>?,
-        nativeEligible: Boolean, semanticResolved: Boolean, hasEpisode: Boolean,
+        nativeEligible: Boolean, hasEpisode: Boolean,
         cloudEpisode: Boolean, recalled: List<NativeEpisodicMemory.Hit>, requestId: String,
         semanticFactTopics: List<String> = emptyList(),
         knowledgeIds: List<String> = emptyList(),
@@ -65,8 +65,7 @@ internal class ChatInferencePayloadBuilder(
         if(semanticRouting){
             payload.put("nativeIntentRouting",true)
             payload.put("allowedNativeHandoffActions",JSONArray(
-                if((nativeEligible||attachmentMedia)&&!semanticResolved)SemanticNativeActions.allowedHandoffActions(question,actionOffer) else emptyList<String>()))
-            if(semanticResolved)payload.put("nativeIntentResolved",true)
+                if(nativeEligible||attachmentMedia)SemanticNativeActions.allowedHandoffActions(question,actionOffer) else emptyList<String>()))
         }
         if(!isolatedContext&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))
         // New Adaptive clients explicitly negotiate vendor-neutral

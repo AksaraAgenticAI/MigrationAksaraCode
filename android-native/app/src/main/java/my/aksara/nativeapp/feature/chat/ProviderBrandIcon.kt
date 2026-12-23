@@ -6,31 +6,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.AksaraIcon
 import my.aksara.nativeapp.core.design.HumanisticAsset
+import my.aksara.nativeapp.core.network.AdaptiveProviders
 
 /** Standard optical size shared with MCP and Skill organization rows. */
 internal val ProviderListIconSize = 23.dp
 
 /** Bundled artwork by provider ID. Sources of the services' own marks: THIRD_PARTY_NOTICES.md. */
-internal val humanisticProviderArtwork = mapOf(
+internal val humanisticProviderArtwork = AdaptiveProviders.all.associate { it.id to it.artwork } + mapOf(
     "chatgpt_plan" to "chatgpt",
     "openai" to "chatgpt",
     "anthropic" to "claude",
     "claude" to "claude",
     "deepseek" to "deepseek",
     "mistral" to "mistral",
-    "gemini" to "gemini",
-    "groq" to "groq",
-    "workers_ai" to "workers-ai",
-    "openrouter" to "openrouter",
-    "sealion" to "sealion",
-    "crowllm" to "crowllm",
-    "apisfreellm" to "apisfreellm",
-    "kilo" to "kilo",
-    "ai_horde" to "ai-horde",
-    "ovhcloud" to "ovhcloud",
-    "llmfaucet" to "llmfaucet",
-    "blockrun" to "blockrun",
-    "nararouter" to "nararouter",
     "nvidia" to "nvidia",
     "zai" to "zai",
     "typhoon" to "typhoon",

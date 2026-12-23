@@ -117,7 +117,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  }
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
  assert.equal((artifact.match(/AksaraGlobalSearchField\(/g)||[]).length,2);
- const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
+ const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.match(cortex,/AksaraGlobalSearchField\(/);
  assert.doesNotMatch(cortex,/Text\(tutorial\.level/);
  function audit(dir){
@@ -243,7 +243,7 @@ test('approved glass refinement preserves reference sheets and wraps the island 
 test('About dialogs share refined wallpaper optics without changing artwork or content surfaces',()=>{
  const settings=read(chat+'AksaraSettings.kt');
  assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
- const cortex=require('node:fs').readFileSync(require('node:path').join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt'),'utf8');
+ const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
 });
 

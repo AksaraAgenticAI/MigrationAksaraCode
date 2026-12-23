@@ -41,8 +41,11 @@ function requestControl(timeoutMs,parent){
   clearTimeout(timer);timer=setTimeout(()=>controller.abort(),Math.max(1,ms));
  },close(){clearTimeout(timer);parent?.removeEventListener("abort",abort);}};
 }
+// Resolves with whether the provider sent its terminal [DONE] marker. A failure the provider reported or caused
+// inside its own response is marked `conclusive`: that response is over. A broken connection is not marked,
+// because the provider may still be working on the request.
 async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}={}){
- const reader=body.getReader(),decoder=new TextDecoder();let buffer="",terminalDeadline=null;
+ const reader=body.getReader(),decoder=new TextDecoder();let buffer="",terminalDeadline=null,marked=false;
  // Adapter streams (including an in-process Workers binding) are not
  // necessarily coupled to fetch's AbortSignal. Explicitly unblock their read.
  let wakeAbort;
@@ -51,11 +54,12 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
  signal?.addEventListener("abort",abort,{once:true});
  const block=text=>{
   const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
-  if(data==="[DONE]")return false;
+  if(data==="[DONE]"){marked=true;return false;}
   if(!data)return true;
-  let parsed;try{parsed=JSON.parse(data);}catch(_){throw new Error("Aliran AI tidak sah.");}
-  if(parsed.error)throw Object.assign(new Error("Aliran AI terhenti."),{status:Number(parsed.error.code)||502});
-  return consume(parsed)!==false;
+  let parsed;try{parsed=JSON.parse(data);}catch(_){throw Object.assign(new Error("Aliran AI tidak sah."),{reason:"malformed_stream",conclusive:true});}
+  if(parsed.error)throw Object.assign(new Error("Aliran AI terhenti."),{status:Number(parsed.error.code)||502,reason:"provider_error",conclusive:true});
+  try{return consume(parsed)!==false;}
+  catch(error){if(error?.name!=="AbortError")error.conclusive=true;throw error;}
  };
  try{
   while(true){
@@ -81,9 +85,10 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw new Error("Aliran AI melebihi had.");
    const blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||"";
-   for(const text of blocks){checkAbort();if(block(text)===false)return;}
+   for(const text of blocks){checkAbort();if(block(text)===false)return marked;}
    if(done){if(buffer.trim())block(buffer);break;}
   }
+  return marked;
  }finally{
   signal?.removeEventListener("abort",abort);
   // cancel() closes pending reads synchronously but the adapter's own
@@ -106,7 +111,8 @@ async function readBoundedJson(response,maxBytes=2000000){
    bytes+=value.byteLength;if(bytes>maxBytes)throw oversized();
    text+=decoder.decode(value,{stream:true});
   }
-  return JSON.parse(text+decoder.decode());
+  text+=decoder.decode();
+  try{return JSON.parse(text);}catch(_){throw Object.assign(new Error("Provider response is not valid JSON"),{status:502,reason:"malformed_response",conclusive:true});}
  }finally{try{await reader.cancel();}catch(_){}reader.releaseLock();}
 }
 // Measure the first actual adapter message set after shaping, excluding images,
@@ -129,10 +135,15 @@ function replyPrefix(text,limit){
  if(end<text.length&&end>0&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;
  return text.slice(0,end);
 }
+// Text of an OpenAI-compatible `content`: a string, or typed parts that read as one text. Reasoning parts are left out.
+function visibleContent(content){
+ if(typeof content==="string")return content;
+ return Array.isArray(content)?content.filter(p=>p?.type==="text"&&typeof p.text==="string").map(p=>p.text).join(""):"";
+}
 function finalizeReply(text,limit,partial=false,format="default"){
  if(format==="json"&&(partial||text.length>limit))throw Object.assign(new Error("Structured reply exceeds output envelope or is incomplete"),{status:502,reason:"output_limit"});
  if(text.length<=limit&&!partial)return {reply:text,partial:false};
  const marker="\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]";
  return {reply:replyPrefix(text,limit-marker.length)+marker,partial:true};
 }
-module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
+module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};

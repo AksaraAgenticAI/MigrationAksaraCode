@@ -48,7 +48,8 @@ test("Complete response is bounded explicitly and evidence deduplicated",()=>{
  assert.ok(a.includes("toolNames,uniqueUrls.size"));
 });
 test("Explicit attachment filename retains the active attachment",()=>{
- assert.ok(read("feature/chat/AttachmentContinuity.kt").includes("text.contains(name, ignoreCase = true)"));
+ // Behaviour ("Read old.pdf" reopens the file, whatever the case) is covered by AttachmentContinuityTest.
+ assert.match(read("feature/chat/AttachmentContinuity.kt"),/names\.any \{ it\.isNotBlank\(\) && question\.contains\(it,ignoreCase=true\) \}/);
 });
 
 test("Research budgets and evidence handoff remain bounded",()=>{
@@ -114,9 +115,9 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.doesNotMatch(about,/AKSARA A\.I/i);
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
- const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
+ const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));
- const aboutCortex=cortex.slice(cortex.indexOf('"About Cortex" -> {'),cortex.indexOf('"Smart Clipboard" -> {'));
+ const aboutCortex=cortex.slice(cortex.indexOf('private fun CortexAbout()'),cortex.indexOf('internal fun CortexStorageBrowser('));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(aboutCortex,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
 });
@@ -251,7 +252,7 @@ test("Camera Vision dialog receives the workspace backdrop composition local",()
 });
 test("Camera Vision failures can be copied from local diagnostics without ADB",()=>{
  const diagnostics=read("feature/chat/CameraVisionDiagnostics.kt");
- const camera=read("feature/chat/CameraVisionDialog.kt");
+ const camera=require("./lib/ui-source.cjs").cameraVision();
  const activity=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/MainActivity.kt"),"utf8");
  assert.match(diagnostics,/setDefaultUncaughtExceptionHandler/);
  assert.ok(diagnostics.includes("last-crash.txt"));
@@ -272,23 +273,23 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);
  assert.match(wire,/access.billingFallback&&attempts.get\(\)==1/);
  assert.match(vm,/val vault=PersonalProviderVault\(getApplication<Application>\(\)\)/);
- assert.match(vm,/val personalMediaOffer=!publicOnly&&!localOnly&&withContext/);
- assert.match(vm,/vault\.routeWithMediaDiscovery\(routeQuestion,referenceMedia,referenceAudio\)/);
- assert.match(vm,/else vault\.route\(if\(publicOnly\)publicQuestion else routeQuestion,referenceMedia,referenceAudio\)/);
+ assert.match(vm,/val media=!turn\.publicOnly&&runCatching\{PersonalProviderVault\(app\)\.personalMediaAvailable\(\)\}/);
+ assert.match(vm,/vault\.routeWithMediaDiscovery\(turn\.question,image,audio\)/);
+ assert.match(vm,/else vault\.route\(turn\.sentQuestion,image,audio\)/);
  const transport=read("feature/chat/ChatInferenceTransport.kt");
- assert.match(vm,/publicOnly, personalSession != null, effective/);
+ assert.match(vm,/turn\.publicOnly,route\.personalSession!=null,turn\.attachment/);
  assert.match(transport,/publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
  assert.match(transport,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);
  assert.doesNotMatch(vm,/personalCandidate|personalPlan/);
  assert.doesNotMatch(read("feature/chat/SemanticNativeActions.kt"),/Regex\(/);
- assert.match(vm,/contextMaintenance\.review\(api,question,finished,previous,user,assistant,payload,\s*hasPersonalSession\s*=\s*personalSession\s*!=\s*null,isCurrentRequest=current\)/);
+ assert.match(vm,/contextMaintenance\.review\(route\.api,turn\.question,finished,turn\.previous,turn\.user,turn\.assistant,payload,\s*hasPersonalSession=route\.personalSession!=null,isCurrentRequest=current\)/);
  assert.match(read("feature/chat/ChatContextMaintenance.kt"),/!hasPersonalSession&&AdaptiveContextSharing\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);
  assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);
 });
 
 test("R24 camera owns bound use cases and requires a real stream before capture",()=>{
- const camera=read("feature/chat/CameraVisionDialog.kt");
+ const camera=require("./lib/ui-source.cjs").cameraVision();
  assert.match(camera,/repeatOnLifecycle\(Lifecycle\.State\.STARTED\)/);
  assert.doesNotMatch(camera,/\.unbindAll\(|DisposableEffect\(cameraProvider\)/);
  assert.ok(camera.includes("provider?.unbind(*owned.toTypedArray())"));

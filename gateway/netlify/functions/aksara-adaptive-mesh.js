@@ -1,6 +1,6 @@
 "use strict";
 // No extra model call: classify a turn locally, retain explicit deep requests.
-const CHAT_PROVIDERS=Object.freeze(["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
+const CHAT_PROVIDERS=Object.freeze(require("./lib/aksara-providers.generated.json").filter(p=>p.gatewayOrder).sort((a,b)=>a.gatewayOrder-b.gatewayOrder).map(p=>p.id));
 const SEA_REASONING="aisingapore/Llama-SEA-LION-v3.5-70B-R";
 const SEA_INSTRUCT="aisingapore/Qwen-SEA-LION-v4.5-27B-IT";
 function seaModel(env=process.env){return env.SEALION_MODEL===SEA_INSTRUCT?SEA_INSTRUCT:SEA_REASONING;}
@@ -12,18 +12,16 @@ const NEW_PROVIDERS=Object.freeze([
  {id:"nararouter",key:"NARA_API_KEY",allow:null,url:"https://router.bynara.id/v1/chat/completions",model:NARA_MODELS[0]}
 ]);
 function effort(q,n={},purpose="chat"){
- // Structural signals only: an explicit agent command, the plan's own task/depth, and message size.
+ // Structural signals only: an explicit agent command, the plan's own task, and message size.
  // No phrase or keyword list decides how much reasoning a turn deserves.
  if(purpose!=="chat")return n.effort||"low";
  q=String(q||"").trim();
- if(/^\/agent\b/i.test(q)||["critical","research"].includes(n.task)&&n.depth==="deep")return "high";
- if(n.task==="research"||n.task==="technical"||n.task==="critical"||n.depth==="deep"||q.length>220)return "medium";
+ if(/^\/agent\b/i.test(q))return "high";
+ if(n.task==="research"||n.task==="technical"||n.task==="critical"||q.length>220)return "medium";
  return "low";
 }
-function budget(level,format="default",requested,depth="normal"){
- // Existing free access ceilings remain intact; depth can request a longer
- // visible response without artificially increasing reasoning effort.
- const cap=level==="high"||depth==="deep"?4400:level==="medium"?2500:1600;
+function budget(level,format="default",requested){
+ const cap=level==="high"?4400:level==="medium"?2500:1600;
  const limit=["one_sentence","two_sentences","three_sentences","concise"].includes(format)?Math.min(1000,cap):cap;
  return Number.isInteger(requested)?Math.max(400,Math.min(limit,requested)):limit;
 }

@@ -154,6 +154,20 @@ private fun wallpaperDisplayName(id:String):String =
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")},when(appearance.wallpaper){"custom"->uiLabel("Imported Photo","Gambar Diimport");"video"->uiLabel("Imported Video","Video Diimport");else->wallpaperDisplayName(appearance.wallpaper)})
             }
+            AksaraSettingsCluster {
+                AksaraText(uiLabel("Visual Effects","Kesan Visual"),size=12f,weight=600)
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    AksaraCompactSelector("Liquid Touch",listOf("On","Off"),if(appearance.liquidTouch)"On" else "Off"){choice->
+                        controller.liquidTouch(choice=="On")
+                        AksaraFeedback.play(context,AksaraSound.TOGGLE)
+                    }
+                    AksaraCompactSelector("Gravity Chat",listOf("On","Off"),if(appearance.gravityChat)"On" else "Off"){choice->
+                        controller.gravityChat(choice=="On")
+                        AksaraFeedback.play(context,AksaraSound.TOGGLE)
+                    }
+                }
+            }
             if(resetConfirm) {
                 AksaraText(uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),size=12f)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

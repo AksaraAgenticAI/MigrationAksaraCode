@@ -130,7 +130,7 @@ test('a crashing or ENOSYS tar is reported as a failure with the signal or errno
 test('the health command emits the four Doctor categories in the order the screen shows them',()=>{
   const doctor=read(path.join(foundation,'aksara-doctor'));
   const health=read(linux+'CortexDoctorHealth.kt');
-  const screen=read(linux+'CortexPreviewScreen.kt');
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   const sections=[...doctor.matchAll(/^    section '?([^'\n]+?)'?$/gm)].map(m=>m[1]);
   const categories=JSON.parse('['+health.match(/val CATEGORIES = listOf\(([^)]*)\)/)[1]+']');
   assert.deepEqual(sections,categories);
@@ -193,7 +193,7 @@ test('health: a hanging check is stopped at its own limit and reported, never a 
 
 test('the health screen and the inventory never call an unfinished or stopped run verified',()=>{
   const health=read(linux+'CortexDoctorHealth.kt');
-  const screen=read(linux+'CortexPreviewScreen.kt');
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   const probe=read(linux+'CortexPanelProbe.kt');
   assert.match(health,/if\(line\.startsWith\("@end "\)\)/);
   assert.match(health,/val complete=!running&&!cancelled&&stopped==null&&exit in 0\.\.1&&ended\.containsAll\(CATEGORIES\)/);
@@ -226,8 +226,8 @@ test('supervisor: cancelling a Doctor run kills its whole tree, including setsid
 });
 
 test('Doctor screen: one scroll, health overview without icons or chevrons, maintenance moved out',()=>{
-  const screen=read(linux+'CortexPreviewScreen.kt');
-  const panel=screen.slice(screen.indexOf('private fun CortexDoctorPanel('),screen.indexOf('/** Refresh local inventory'));
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
+  const panel=require("./lib/ui-source.cjs").cortexPart('CortexDoctorPanel');
   assert.doesNotMatch(panel,/LazyColumn|verticalScroll|heightIn\(max=/);
   assert.doesNotMatch(panel,/AksaraIcon|chevron|CortexModalAction|AksaraGlassSurface/);
   assert.equal((panel.match(/AksaraSettingsCluster \{/g)||[]).length,3,'health, controls, inventory');
@@ -244,7 +244,7 @@ test('Doctor screen: one scroll, health overview without icons or chevrons, main
 });
 
 test('composer input of several lines reaches the shell as a bracketed paste',()=>{
-  const screen=read(linux+'CortexPreviewScreen.kt');
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   const submit=screen.slice(screen.indexOf('    fun submit(text: String) {'),screen.indexOf('private fun startInstall()'));
   assert.match(submit,/\|\| text\.contains\('\\n'\)\) \{/);
   assert.match(submit,/current\.emulator\?\.paste\(text\.trimEnd\('\\n','\\r'\)\) \?: current\.write\(text\)\n\s+current\.write\("\\r"\)/);

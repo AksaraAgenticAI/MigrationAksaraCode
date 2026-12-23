@@ -3,7 +3,8 @@ package my.aksara.nativeapp
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.network.ChatFailurePolicy
 import my.aksara.nativeapp.core.network.NativeInferenceScheduler
-import my.aksara.nativeapp.core.network.NativeCognitivePlan
+import my.aksara.nativeapp.core.network.NativeRequestPolicy
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -17,9 +18,8 @@ class EngineeringMaturityRuntimeTest {
     }
     @Test fun planningReadsNoWording() {
         // Search, URL reads and tools are never decided from phrases: the plan carries owner mode and size only.
-        val plan=NativeCognitivePlan.plan("cari sumber awam: sejarah https://example.org/page","low")
-        assertEquals("direct",plan.reasoning)
-        assertEquals(1600,plan.budget)
+        fun plan(question:String)=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan").toString()
+        assertEquals(plan("hai"),plan("cari sumber awam: sejarah https://example.org/page"))
     }
     @Test fun constrainedInferenceDoesNotLeakPermitOnCancellation()=runBlocking {
         NativeInferenceScheduler.configure{1}

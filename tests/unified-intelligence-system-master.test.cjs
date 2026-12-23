@@ -10,8 +10,18 @@ test('the full Forge audit and offline instrumentation gates stay available', ()
   for (const report of ['audit', 'graph', 'history', 'observatory', 'model-check']) {
     assert.match(workflow, new RegExp(`node forge/forge\\.cjs ${report}`));
   }
-  assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest/);
-  assert.match(emulator, /WorkspaceTouchRegressionTest/);
+  const suites = emulator.match(/suites=\(([^)]+)\)/)[1].split(/\s+/);
+  for (const suite of ['VisualHostLifecycleTest', 'NativeSessionPersistenceTest', 'UnifiedNotificationEngineTest', 'WorkspaceTouchRegressionTest',
+    'PortalLayoutTest', 'ChatJourneyTest', 'feature.chat.AdaptiveProvidersUiTest', 'CameraPermissionJourneyTest',
+    'CortexComposerPositionTest', 'VisualEffectsTest']) {
+    assert.ok(suites.includes(suite), suite);
+    assert.ok(fs.existsSync(`android-native/app/src/androidTest/java/my/aksara/nativeapp/${suite.replace(/\./g, '/')}.kt`), suite);
+  }
+  // Each suite runs and counts as evidence from one list.
+  assert.match(emulator, /for suite in "\$\{suites\[@\]\}"/);
+  assert.match(emulator, /for name in sys\.argv\[3:\]/);
+  assert.match(emulator, /validate_upgrade\.py "\$upgrade\/n\.apk"/);
+  assert.match(emulator, /suite_failed==0 && upgrade_failed==0/);
   assert.match(emulator, /settings put global animator_duration_scale 1/);
   assert.match(emulator, /screenrecord --time-limit 180 --bit-rate 4000000/);
   assert.match(emulator,/workspace-ui-motion\.mp4/);
@@ -29,16 +39,17 @@ test('the Master evidence ledger contains each of the 35 locked domains exactly 
 
 test('Chat preserves intent through shared execution, memory and connector owners', () => {
   const chat = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt', 'utf8');
-  assert.match(chat, /val routeQuestion = question/);
-  assert.match(chat, /AutonomousCore\.isRequest\(routeQuestion\)/);
-  assert.match(chat, /AutonomousTaskQueue\.isControl\(routeQuestion\)/);
+  assert.match(chat, /val question=rawQuestion\n/);
+  assert.match(chat, /AutonomousCore\.isRequest\(question\)/);
+  assert.match(chat, /AutonomousTaskQueue\.isControl\(question\)/);
   // Connectors are selected only by the provider's typed proposal; no wording-based MCP routing.
   assert.doesNotMatch(chat, /McpChatTools\.explicitRequest|McpChatTools\.registeredIntent|McpChatTools\.nativeComposition/);
-  assert.match(chat, /"connector\.use"->/);
-  assert.match(chat, /memoryQuestion=if\(localOnly\)LocalChatRoute\.question\(routeQuestion\) else routeQuestion/);
+  const actions = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatTypedActions.kt', 'utf8');
+  assert.match(actions, /"connector\.use" ->/);
+  assert.match(chat, /memoryQuestion=if\(turn\.localOnly\)LocalChatRoute\.question\(question\) else question/);
   // Natural requests reach the selected model; typed proposals execute through one validated handler.
   assert.doesNotMatch(chat, /autonomousObservation|LiveExecutionIntent|naturalCommand\(/);
-  assert.match(chat, /actionHandler=\{directive->typedAction\(directive\)\}/);
+  assert.match(chat, /actionHandler=\{typedActions\.run\(turn,offer,it\)\}/);
   const screen = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt', 'utf8');
   assert.match(screen, /fun submit\(text:String\):Boolean = currentSend\(text\)/);
   assert.doesNotMatch(screen, /SaraAssistantToggle|saraMode|Ask Sara anything/);
@@ -51,22 +62,31 @@ test('Forge evidence builds run on the x86_64 emulator without changing the dist
   assert.match(compile, /assembleDebugAndroidTest/);
   assert.match(compile, /:app:testDebugUnitTest/);
   assert.match(compile, /:app:assembleDebug/);
-  const forge = compile.slice(compile.indexOf('"$FORGE_IR_ENABLED" == true'), compile.indexOf(' fi\n'));
-  assert.match(forge, /-PaksaraEmulatorAbi=true/);
-  assert.equal(workflow.split('aksaraEmulatorAbi').length, 2);
+  const emulatorBuild = compile.slice(compile.indexOf('"$EMULATOR" == true'), compile.indexOf(' fi\n'));
+  assert.match(emulatorBuild, /:app:assembleDebugAndroidTest/);
+  assert.match(emulatorBuild, /-PaksaraEmulatorAbi=true/);
+  // The distributed package is built and checked before, and without, the emulator ABI.
+  const distributed = workflow.indexOf('name: Package the unsigned release application');
+  const upgrade = workflow.indexOf('name: Package release builds N and N+1 for the upgrade check');
+  assert.ok(distributed > 0 && distributed < upgrade);
+  assert.doesNotMatch(workflow.slice(distributed, workflow.indexOf('name: Test release signing')), /aksaraEmulatorAbi/);
+  assert.equal(workflow.split('aksaraEmulatorAbi').length, 4);
   const setupVisual = workflow.indexOf('name: Prepare disposable Forge API 35 x86_64 emulator');
   const visual = workflow.indexOf('name: Run isolated Forge visual and device verification');
   const visualUpload = workflow.indexOf('name: Upload Forge visual evidence and failure diagnostics');
   assert.ok(setupVisual >= 0 && setupVisual < visual && visual < visualUpload);
   for (const step of [workflow.slice(setupVisual, visual), workflow.slice(visual, visualUpload)])
-    assert.match(step, /if: steps\.forge-ir\.outputs\.enabled == 'true'/);
+    assert.match(step, /if: env\.EMULATOR == 'true' \|\| env\.UPGRADE == 'true'/);
+  // A scope that could not be decided runs the check.
+  assert.match(workflow, /EMULATOR: \$\{\{ needs\.scope\.outputs\.emulator != 'false'/);
+  assert.match(workflow, /UPGRADE: \$\{\{ needs\.scope\.outputs\.upgrade != 'false' \}\}/);
 });
 
 test('ordinary opening chat keeps opted-in Dreaming context without a greeting filter', () => {
   const runtime = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt','utf8');
   const payload = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatInferencePayloadBuilder.kt','utf8');
   assert.doesNotMatch(runtime, /standaloneGreeting/);
-  assert.match(runtime, /val isolatedContext = publicOnly \|\| functionExpression!=null/);
+  assert.match(runtime, /val isolated=turn\.publicOnly\|\|route\.functionExpression!=null/);
   assert.match(payload, /memoryEnabled = savedContext\.memoryEnabled && !isolatedContext/);
   assert.match(payload, /ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
 });

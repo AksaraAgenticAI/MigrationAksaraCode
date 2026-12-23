@@ -73,7 +73,7 @@ test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",(
  assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
  const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
- assert.match(vm,/inferenceTransport\.collect\(api, nativeBridge, payload/);
+ assert.match(vm,/inferenceTransport\.collect\(route\.api,route\.bridge,payload/);
  // A direct turn may stream for longer than the gateway watchdog; its sockets bound inactivity instead.
  assert.match(transport,/if\(hasPersonalSession&&!collaborate\|\|!hasPersonalSession&&api\.usesPublicInference\(\)\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
  const core=path.join(path.dirname(vmPath),"../../core/network");
@@ -110,12 +110,10 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const appGradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
   const artwork=readUi("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
   for(const [id,asset] of Object.entries({gemini:"gemini",groq:"groq",workers_ai:"workers-ai",openrouter:"openrouter",sealion:"sealion",crowllm:"crowllm",apisfreellm:"apisfreellm",ai_horde:"ai-horde",nararouter:"nararouter"})){
-    assert.ok(brandIcons.includes('"'+id+'" to "'+asset+'"'));
+    assert.equal(id.replace(/_/g,"-"),asset);
     assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")));
   }
-  const identity=readUi(chat+"ProviderIdentity.kt");
-  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "Nara Router", "nararouter"\)/);
-  assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm",\s*"llmfaucet", "kilo", "ai_horde", "ovhcloud", "blockrun"\)/);
+  assert.match(brandIcons,/AdaptiveProviders\.all\.associate \{ it\.id to it\.artwork \}/);
   assert.match(appGradle,/bundleHumanisticArtwork/);
   assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\)/);
   assert.doesNotMatch(appGradle,/bundleProviderFavicons/);
@@ -149,7 +147,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(voice,/var voiceDialog by remember/);
   assert.doesNotMatch(voice,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
   assert.doesNotMatch(voice,/AksaraButton\("×",\{modePicker=false\}/);
-  const cortex=readUi("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.doesNotMatch(cortex,/Interactive PTY \/ IME|CPU aplikasi Aksara sahaja/);
   // Presence without a run is Not Tested, never a pass (CortexDoctorHealth).
   assert.match(cortex,/CortexDoctorHealth\.Status\.NOT_TESTED\.label/);
@@ -179,12 +177,9 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
 
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
- const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,21);
- const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
- assert.ok(roster,"Adaptive AI chat provider registry exists");
- assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
+ assert.equal(B.REVISION,22);
+ assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
   assert.ok(all.includes(fact),fact);
@@ -200,7 +195,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V21/);
+ assert.match(brain,/AKSARA SHARED BRAIN V22/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
@@ -268,11 +263,11 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/LocalWorkspaceAmbient\.current\?\.takeIf\{operations\.isEmpty\(\)\}/);
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
-  assert.match(vm,/val routeQuestion = question/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*routingMode=requestMode\)/);
+  assert.match(vm,/val question=rawQuestion\n/);
+  assert.match(vm,/val user=Message\(UUID\.randomUUID\(\)\.toString\(\),"user",\(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+ChatTurnAttachments\.note\(input\),\s*provider=privateModel\?\.let\{"aksara_local"\},model=privateModel,routingMode=mode\)/);
   assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
-  assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
+  assert.match(vm,/inferencePayload\.build\([\s\S]*?isolated,route\.ambientReply,context\.history/);
   assert.match(payload,/val ambientReply=if\(!isolatedContext\)acceptedAmbient else ""/);
   assert.match(payload,/ambientReply=ambientReply/);
   assert.match(vm,/ambient\.rememberReply\(user\.id,acceptedAmbient\)/);
@@ -330,7 +325,8 @@ test("owner-only defaults enable context and memory without first-use dialog or 
   assert.match(privacy,/Mode\.AUTOMATIC->uiLabel\("On","Hidup"\)/);
   assert.match(payload,/val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
   assert.match(payload,/if\(ordinaryQuestionOnly\)\{[\s\S]*?payload\.put\("memoryNotes",""\)/);
-  assert.match(vm,/semanticEnabled&&AdaptiveContextSharing\.allowed/);
+  const recall=fs.readFileSync(path.join(src,"ChatContextRecall.kt"),"utf8");
+  assert.match(recall,/!AdaptiveContextSharing\.allowed\(host\.app\)[\s\S]{0,120}return emptyList\(\)[\s\S]*NativeSemanticRetrieval\.rank\(/);
 });
 
 
@@ -338,10 +334,10 @@ test("context sharing governs cloud maintenance and device notes do not override
  const src=path.dirname(vmPath);
  const maintenance=fs.readFileSync(path.join(src,"ChatContextMaintenance.kt"),"utf8");
  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
- const vm=fs.readFileSync(vmPath,"utf8");
+ const recall=fs.readFileSync(path.join(src,"ChatContextRecall.kt"),"utf8");
  assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptiveContextSharing\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
  assert.match(maintenance,/!hasPersonalSession&&AdaptiveContextSharing\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
  assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&\s*savedContext\.memoryEnabled/);
- assert.match(vm,/question\.length in 4\.\.1000&&savedContext\.memoryEnabled/);
+ assert.match(recall,/turn\.question\.length !in 4\.\.1000 \|\| !savedContext\.memoryEnabled/);
 });

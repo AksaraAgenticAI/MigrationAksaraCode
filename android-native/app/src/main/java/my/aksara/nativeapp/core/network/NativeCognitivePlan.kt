@@ -8,11 +8,9 @@ import org.json.JSONArray
  * phrase lists. The only inputs read here are the owner's thinking mode and the size of the message.
  */
 internal object NativeCognitivePlan {
-    data class Strategy(val continuity:Boolean,val correction:Boolean,val budget:Int,val reasoning:String)
     fun budgetFor(effort:String)=when(effort){"high"->4400;"medium"->2500;else->1600}
     fun effortFor(thoughtMode:String)=when(thoughtMode){"gelap"->"high";"cahaya"->"low";else->"medium"}
-    fun plan(question:String,effort:String,mode:String="cahaya")=
-        Strategy(false,false,budgetFor(effort),if(mode=="gelap"&&effort!="low")"analysis" else "direct")
+    fun reasoningFor(effort:String,thoughtMode:String)=if(thoughtMode=="gelap"&&effort!="low")"analysis" else "direct"
 
     /** "adaptive" thinking: the provider receives the owner's mode; only message size is used locally. */
     fun resolveMode(mode:String,question:String,history:JSONArray?):String {

@@ -7,6 +7,8 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const {validate} = require('../gateway/netlify/functions/aksara-native-chat.js');
+const request = (question) => ({nativeProtocol: 1, question, nativePlan: {purpose: 'chat', task: 'general', effort: 'medium', providers: ['gemini']}});
 const app = 'android-native/app/src/main/java/my/aksara/nativeapp/';
 const voice = 'android-native/engine/voice/src/main/java/my/aksara/engine/voice/';
 
@@ -55,15 +57,13 @@ test('Chat: Skill Plugins and generic MCP are retired; official connectors and C
     assert.ok(!vm.includes(symbol), `ChatViewModel still references ${symbol}`);
   }
   // Connector execution is selected by the provider's typed action, not keyword routing.
-  assert.match(vm, /targetIds=listOf\(connector\)/);
+  assert.match(read(chat + 'ChatTypedActions.kt'), /targetIds = listOf\(connector\)/);
   const tools = read(chat + 'McpChatTools.kt');
   assert.ok(!/SKILL_GUIDANCE|inferencePolicy|namedRegistration/.test(tools), 'skill/MCP prompt injection must be gone');
   assert.match(tools, /targetIds:\s*List<String>/);
   const build = read('android-native/app/build.gradle.kts');
   assert.ok(!build.includes('bundleOfficialSkills'), 'skill bundle task must be removed');
-  const gw = read('gateway/netlify/functions/aksara-native-chat.js');
-  assert.ok(!/CoreSkills|SELECTED_SKILLS/.test(gw), 'gateway must not inject selected skills');
-  assert.match(gw, /Skill Plugins telah dihentikan dalam Chat/);
+  assert.throws(() => validate({...request('hai'), skillContext: 'selected guide'}), /Skill Plugins telah dihentikan dalam Chat/);
   // Cortex keeps its own Skills/MCP surface.
   assert.ok(fs.existsSync(path.join(root, chat + 'McpAdaptiveContent.kt')), 'Cortex MCP management stays');
 });
@@ -90,7 +90,7 @@ test('Cortex routing: kernel ownership, stale busy recovery and no fall-through 
     assert.ok(!/sentence|consecutive/i.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')), 'no sentence detection');
     assert.ok(!/arguments\.size\s*(?:>|<|==)/.test(source), 'no argument-count threshold');
   }
-  const screen = read(cortex + 'CortexPreviewScreen.kt');
+  const screen = require("./lib/ui-source.cjs").cortexWorkspace();
   assert.match(screen, /it never falls through to Bash/);
   assert.match(screen, /ComposerHold\.AGENT_NOT_READY/);
   const hook = read('android-native/app/src/cortex/assets/cortex-foundation/aksara-signature-terminal');
@@ -139,9 +139,9 @@ test('Mic transcript: complete text scrolls in a four-line viewport and drafts a
   assert.ok(!/take\(20000\)/.test(screen), 'speech or shared text is truncated silently again');
   assert.match(screen, /!ComposerDraft\.overLimit\(draft\)/);
   const draft = read(app + 'feature/chat/ComposerDraft.kt');
-  const gateway = read('gateway/netlify/functions/aksara-native-chat.js');
   const limit = Number(/MAX_CHARS=(\d+)_(\d+)/.exec(draft).slice(1).join(''));
-  assert.ok(gateway.includes(`if(q.length>${limit}||`), 'composer limit must equal the gateway question contract');
+  assert.equal(validate(request('a'.repeat(limit))).q.length, limit, 'the gateway accepts the longest composer draft');
+  assert.throws(() => validate(request('a'.repeat(limit + 1))), {status: 400});
 });
 
 test('Voice Chat: transcription language hint follows the explicit preference with a one-shot fallback', () => {
@@ -160,5 +160,6 @@ test('Provider continuation: a mid-answer cut keeps executed results; repeated c
   assert.ok(!/if\(spoke\|\|e is CancellationException/.test(t), 'a spoken continuation failure discards executed results again');
   assert.match(t, /repeatedOnly->null/);
   const api = read(app + 'core/network/ChatApi.kt');
-  assert.match(api, /throw IOException\(StreamEnd\.message\(firstFrame\)\)/);
+  // The message for an answer that never started or was cut is covered by InferenceRecoveryTest.
+  assert.match(api, /StreamEnd\.message\(/);
 });
