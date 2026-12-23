@@ -137,11 +137,11 @@ done
 ((suite_failed==0 && upgrade_failed==0)) || exit 1
 for theme in light dark; do test -s "$out/askesis/askesis-$theme.png"; done
 python3 - "$out" "$upgrade" "${suites[@]}" <<'PY'
-import hashlib, json, pathlib, re, sys
+import hashlib, json, pathlib, re, runpy, sys
 root = pathlib.Path(sys.argv[1])
 manifest = root / "capture/visual-manifest.json"
 report = json.loads(manifest.read_text())
-assert len(report["captures"]) == 44
+assert len(report["captures"]) == runpy.run_path("forge/visual-evidence.py")["CAPTURES"]
 suites = []
 for name in sys.argv[3:]:
     log = root / (name + ".txt")

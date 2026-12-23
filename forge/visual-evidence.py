@@ -21,6 +21,9 @@ ROTATED = ("main-settings","cortex-settings","inspector","evaluation","benchmark
 CRITICAL = ("topbar","conversation","composer-form")
 PRESERVATION = ("welcome","connection","dashboard","thinking","attachments","streaming","chat")
 
+# Each rotated screen is captured in portrait and in landscape.
+CAPTURES = len(VIEWPORTS)*(len(SCREENS)+2*len(ROTATED))
+
 def digest(p):
     with p.open("rb") as stream:
         return hashlib.file_digest(stream,"sha256").hexdigest()

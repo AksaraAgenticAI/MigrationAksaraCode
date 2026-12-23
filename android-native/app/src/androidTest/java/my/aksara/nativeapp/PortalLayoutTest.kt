@@ -20,7 +20,7 @@ class PortalLayoutTest {
     private fun inDialog(text:String)=compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("aksara-glass-modal")))
 
     @Test fun literatureOpensDirectoryAndOriginalLibrary(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literary-notice") }
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literature") }
         listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{inDialog(it).assertIsDisplayed()}
         inDialog("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertDoesNotExist()
@@ -31,7 +31,7 @@ class PortalLayoutTest {
     }
 
     @Test fun literaryLibraryCanBeClosed(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literary-notice") }
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literature") }
         listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{inDialog(it).assertIsDisplayed()}
         inDialog("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("Library").assertExists()
@@ -41,7 +41,7 @@ class PortalLayoutTest {
     }
 
     @Test fun gutenbergHasDiscoverAndDownloadedWithoutNetwork(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literary-notice") }
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literature") }
         compose.onNodeWithText("Project Gutenberg").performClick()
         compose.onNodeWithText("Discover").assertExists()
         compose.onNodeWithText("Downloaded").performClick()
