@@ -9,7 +9,7 @@ Every upstream considered for the Dashboard modules, pinned to an exact commit. 
 | Video Streaming | [TeamNewPipe/NewPipe](https://github.com/TeamNewPipe/NewPipe) | `da0f329abcd316aa57122bc96034376ab0a8926f` | GPL-3.0-or-later | NewPipe e.V. policy: only official builds may use the mark | Integrated |
 | Music Player | [realidkroo/mochy-music](https://github.com/realidkroo/mochy-music) | `2f5b168ebb3bd595570271712cf32a6af675c806` | GPL-3.0 | No restriction published; bundled fonts and assets still need review | Audited |
 | Books & Documents | [Aryan-Raj3112/episteme](https://github.com/Aryan-Raj3112/episteme) | `0e5537f2acfe8488b6413c2df6b86b5302876d18` (`v1.0.62-oss`) | AGPL-3.0 | No restriction published | Integrated |
-| Maps & Navigation | [zsomborrajki/openhikes](https://github.com/zsomborrajki/openhikes) | `84f9fcb401072cc568931c92c12e584423ea5f62` | MIT | Swift source; needs an independent Kotlin port | Audited |
+| Maps & Navigation | [zsomborrajki/openhikes](https://github.com/zsomborrajki/openhikes) | `84f9fcb401072cc568931c92c12e584423ea5f62` | MIT | No restriction published | Partial Kotlin port, see [parity](FEATURE_PARITY.md) |
 | Weather Forecast | (Not Boring) Weather | none | Proprietary | Visual reference only. No code or asset is copied | Independent implementation |
 | Writing | Platen | none | Proprietary | Visual reference only. No code or asset is copied | Independent implementation |
 

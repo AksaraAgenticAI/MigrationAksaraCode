@@ -150,6 +150,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 ### Integrated modules
 
 - [Upstream registry: pinned commits, licenses and update steps](integrations/UPSTREAM_REGISTRY.md)
+- [Dashboard applications: feature parity](integrations/FEATURE_PARITY.md)
 
 ### Performance and earlier milestones
 
