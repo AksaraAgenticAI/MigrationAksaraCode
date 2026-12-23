@@ -18,6 +18,7 @@ product = load("product-evidence")
 ir = load("ir-summary")
 visual = load("visual-evidence")
 mutation = load("provider-mutation")
+kotlin_classes = load("kotlin-class-root")
 
 class EvidenceTests(unittest.TestCase):
     def test_mutated_product_file_compiles_with_its_collaborators_only(self):
@@ -42,6 +43,28 @@ class EvidenceTests(unittest.TestCase):
 
     def summarize(self, commit, rows):
         return bytecode.summarize(map(json.dumps, rows), commit)
+
+    def test_builtin_kotlin_class_root_requires_real_nonempty_debug_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            legacy = build / "tmp/kotlin-classes/debug"
+            legacy.mkdir(parents=True)
+            (legacy / "Old.class").write_bytes(b"stale")
+            with self.assertRaisesRegex(SystemExit, "Compiled Kotlin debug classes missing"):
+                kotlin_classes.resolve(build)
+            release = build / "intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
+            release.mkdir(parents=True)
+            (release / "WrongVariant.class").write_bytes(b"release")
+            debug = build / "intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"
+            debug.mkdir(parents=True)
+            (debug / "README.txt").write_text("not bytecode")
+            (debug / "Empty.class").touch()
+            with self.assertRaises(SystemExit):
+                kotlin_classes.resolve(build)
+            package = debug / "example"
+            package.mkdir()
+            (package / "Fixture.class").write_bytes(b"fixture")
+            self.assertEqual(kotlin_classes.resolve(build), debug)
 
     def test_bytecode_resolution(self):
         commit, rows = self.fixture()

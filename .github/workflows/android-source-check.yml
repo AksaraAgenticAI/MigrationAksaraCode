@@ -303,8 +303,8 @@ jobs:
             echo "No Forge changes or master repair; skipping compiled bytecode report."
             exit 0
           fi
-          root="$GITHUB_WORKSPACE/android-native/app/build/tmp/kotlin-classes/debug"
-          test -d "$root"
+          root="$(python3 forge/kotlin-class-root.py "$GITHUB_WORKSPACE/android-native/app/build")"
+          echo "Indexing compiled debug Kotlin classes at $root"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast bytecodeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeBytecodeReport="$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast typeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeTypeReport="$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
           python3 forge/bytecode-summary.py "$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl" "$RUNNER_TEMP/forge-bytecode-evidence/summary.json" --type-graph "$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
