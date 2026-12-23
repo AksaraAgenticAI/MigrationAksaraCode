@@ -244,7 +244,7 @@ test('About dialogs share refined wallpaper optics without changing artwork or c
  const settings=read(chat+'AksaraSettings.kt');
  assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
- assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
+ assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\)/);
 });
 
 test('Literature directory keeps authored library routes and restores Gutenberg with user initiated offline reading',()=>{

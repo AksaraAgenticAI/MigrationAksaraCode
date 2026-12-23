@@ -38,7 +38,7 @@ test("a card needs a wired route or an Activity that resolves in this package",(
 test("panel content follows the approved order with only New Chat fixed",()=>{
  const order=['item("heading"','itemsIndexed(modules','item("shortcuts"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.match(panel,/val text="Explore AKSARA"/);
+ assert.match(panel,/DashboardHeading\("Explore AKSARA"\)/);
  assert.match(panel,/quote-library[\s\S]*library-shortcut[\s\S]*beyond-the-code/);
  assert.match(panel,/AksaraText\(primary,size=16f,line=20f,weight=600/);
  assert.match(panel,/AksaraText\(secondary,size=12f,line=16f,weight=550/);

@@ -42,7 +42,6 @@ internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     fun today(){ requestedSlot=null; navigate(0) }
     fun chat(){ requestedSlot=null; navigate(1) }
     fun page(route:String){ requestedPage=route; chat() }
-    fun dashboard()=page("dashboard")
     fun consumePage(){requestedPage=null}
     fun linux(slot:String?=null) { requestedSlot=slot; navigate(2) }
     fun consumeSlot(){requestedSlot=null}

@@ -28,7 +28,6 @@ internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=fals
         "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
         "SSH" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
-        "Cortex HUB" -> 310.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Dependency Inventory","Runtime Event Journal" -> 530.dp
         "Privacy" -> 530.dp
         "Storage" -> 515.dp
@@ -36,14 +35,13 @@ internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=fals
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"),sound=true) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf("Settings","Tutorial Library","Smart Clipboard","About Cortex"),sound=true) {
         val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex") || title=="SSH"
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=if(runtimeEmpty) Modifier.fillMaxWidth() else when(title) {
                 "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())
-                "Cortex HUB" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "SSH" -> Modifier.weight(1f,fill=false).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())

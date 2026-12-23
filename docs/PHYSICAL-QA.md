@@ -53,7 +53,7 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 |---|---|---|---|
 | P1 | Buka Settings → Cortex dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
 | P2 | Tekan composer, taip `ls`, hantar, kemudian tutup keyboard | Composer duduk di atas keyboard, output terakhir masih nampak, dan composer kembali ke tempat asal | Composer terlindung, melompat, atau ada ruang kosong |
-| P3 | Hidupkan Terminal Extra Keys dalam Cortex HUB | Extra keys di antara terminal dan composer | Bertindih |
+| P3 | Dalam Cortex, ikon menu → Cortex Hub → Keyboard, hidupkan Terminal Extra Keys | Extra keys di antara terminal dan composer | Bertindih |
 | P4 | Settings → Customize | Kumpulan **Visual Effects**: Liquid Touch dan Gravity Chat, kedua-duanya On | Tiada, atau Off pada pemasangan baharu |
 | P5 | Matikan Liquid Touch sahaja; usap wallpaper dan goncang telefon | Air tiada, bubble masih jatuh | Kedua-duanya mati |
 | P6 | Matikan Gravity Chat sahaja; ulang | Bubble diam, air masih bergerak | Kedua-duanya mati |

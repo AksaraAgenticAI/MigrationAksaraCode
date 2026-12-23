@@ -114,7 +114,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertIsNotNone(match)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', match.group(1))), visual.SCREENS)
         self.assertEqual(len(visual.VIEWPORTS) * len(visual.SCREENS), 44)
-        self.assertEqual(visual.CAPTURES, 116)
+        self.assertEqual(visual.CAPTURES, 124)
         self.assertIn('["CAPTURES"]', (root / "forge/visual-ci.sh").read_text())
         shell = (root / "forge/visual-offline.sh").read_text()
         match = re.search(r'for screen in (.+); do', shell)

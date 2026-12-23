@@ -45,21 +45,41 @@ import kotlin.math.roundToInt
 
 private val panelRadius=28.dp
 
-/**
- * The Dashboard: a glass panel over Main Chat with the live wallpaper beside it. It draws no focus layer, because the
- * wallpaper has to stay sharp; a tap beside the panel, a swipe to the left or back closes it.
- */
+/** Main Chat's Dashboard. */
 @Composable internal fun DashboardPanel(
     state:ChatState,scroll:LazyGridState,active:Boolean,onClose:()->Unit,onNavigate:(String)->Unit,onNewChat:()->Unit,
     onRestoreSession:(String)->Unit,onPin:suspend(String,Boolean)->Boolean,onRename:suspend(String,String)->Boolean,
     onExportSession:(String?)->Unit,onDeleteSession:suspend(String)->Boolean
 ) {
-    val context=LocalContext.current
-    val scope=rememberCoroutineScope()
-    val motion=aksaraMotionAllowed()
     val sessions=remember(state.archive,state.sessionStarts,state.messages){conversationList(state)}
     var actionsFor by rememberSaveable{mutableStateOf<String?>(null)}
     val actionSession=sessions.firstOrNull{it.startId==actionsFor}
+    DashboardFrame(active,onClose,dialogOpen=actionSession!=null,dialog={
+        if(actionSession!=null)ConversationActionsDialog(actionSession,state.sessionMarks,enabled=state.loaded&&!state.busy,onClose={actionsFor=null},
+            onPin=onPin,onRename=onRename,onExport=onExportSession,onDelete=onDeleteSession)
+    }) { columns,close->
+        DashboardContent(state,sessions,scroll,columns,Modifier.weight(1f),
+            onNavigate=onNavigate,
+            onRestore={id->onRestoreSession(id);close()},
+            onActions={actionsFor=it})
+        DashboardDivider(Modifier.padding(horizontal=DashboardLayout.PADDING.dp))
+        AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewChat,
+            Modifier.fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp,vertical=10.dp).testTag("dashboard-new-chat"),
+            icon="new-message",height=46.dp,size=13f,radius=999.dp,enabled=state.loaded&&!state.busy,contentColor=AksaraUnifiedGlass.primary)
+    }
+}
+
+/**
+ * The Dashboard of either workspace: a glass panel with the live wallpaper beside it. It draws no focus layer, because
+ * the wallpaper has to stay sharp; a tap beside the panel, a swipe to the left or back closes it. [content] receives the
+ * number of card columns and a function that closes the panel with its motion; [dialog] is drawn over the panel.
+ */
+@Composable internal fun DashboardFrame(
+    active:Boolean,onClose:()->Unit,dialogOpen:Boolean=false,dialog:@Composable ()->Unit={},
+    content:@Composable ColumnScope.(columns:Int,close:()->Unit)->Unit
+) {
+    val scope=rememberCoroutineScope()
+    val motion=aksaraMotionAllowed()
     // 1 is fully off screen, 0 is open.
     val hidden=remember{Animatable(if(motion)1f else 0f)}
     LaunchedEffect(Unit){hidden.animateTo(0f,spring(dampingRatio=.95f,stiffness=420f))}
@@ -72,13 +92,13 @@ private val panelRadius=28.dp
             onClose()
         }
     }
-    val back=fluidityBackProgress(enabled=active&&actionSession==null,animated=motion,onBack={close()})
+    val back=fluidityBackProgress(enabled=active&&!dialogOpen,animated=motion,onBack={close()})
     val scene=LocalBackdrop.current
     val density=LocalDensity.current
     val flat=aksaraFlatTheme()
     val flatPanel=remember{HazeState()}
-    val dialogFocus by aksaraModalFocusProgress(actionSession!=null)
-    val dialogVisible=actionSession!=null||dialogFocus>.001f
+    val dialogFocus by aksaraModalFocusProgress(dialogOpen)
+    val dialogVisible=dialogOpen||dialogFocus>.001f
     val closeLabel=uiLabel("Close Dashboard","Tutup Papan Pemuka")
     BoxWithConstraints(Modifier.fillMaxSize().testTag("dashboard")) {
         val width=DashboardLayout.panelWidth(maxWidth.value).dp
@@ -90,7 +110,7 @@ private val panelRadius=28.dp
         Box(Modifier.fillMaxSize()
             .then(if(flat&&dialogVisible)Modifier.hazeSource(flatPanel) else Modifier)
             .aksaraModalForeground(dialogVisible&&!flat)
-            .draggable(drag,Orientation.Horizontal,enabled=active&&actionSession==null,onDragStopped={velocity->
+            .draggable(drag,Orientation.Horizontal,enabled=active&&!dialogOpen,onDragStopped={velocity->
                 val speed=velocity/density.density
                 if(DashboardLayout.closes(-hidden.value*widthPx,widthPx,speed))close()
                 else scope.launch{hidden.animateTo(0f,spring(dampingRatio=.9f,stiffness=520f))}
@@ -107,23 +127,13 @@ private val panelRadius=28.dp
                 Column(Modifier.fillMaxSize().padding(start=panelRadius)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start+WindowInsetsSides.Vertical))
                     .padding(top=LocalWorkspaceIslandHeight.current)) {
-                    DashboardContent(state,sessions,scroll,columns,Modifier.weight(1f),
-                        onNavigate=onNavigate,
-                        onRestore={id->onRestoreSession(id);close()},
-                        onActions={actionsFor=it})
-                    DashboardDivider(Modifier.padding(horizontal=DashboardLayout.PADDING.dp))
-                    AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewChat,
-                        Modifier.fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp,vertical=10.dp).testTag("dashboard-new-chat"),
-                        icon="new-message",height=46.dp,size=13f,radius=999.dp,enabled=state.loaded&&!state.busy,contentColor=AksaraUnifiedGlass.primary)
+                    content(columns){close()}
                 }
             }
         }
         val dialogScene=if(flat)flatPanel else scene
         AksaraModalFocusLayer(dialogScene,dialogFocus,Modifier.fillMaxSize())
-        if(actionSession!=null)CompositionLocalProvider(LocalBackdrop provides dialogScene) {
-            ConversationActionsDialog(actionSession,state.sessionMarks,enabled=state.loaded&&!state.busy,onClose={actionsFor=null},
-                onPin=onPin,onRename=onRename,onExport=onExportSession,onDelete=onDeleteSession)
-        }
+        if(dialogOpen)CompositionLocalProvider(LocalBackdrop provides dialogScene) { dialog() }
     }
 }
 
@@ -145,7 +155,7 @@ private val panelRadius=28.dp
     LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize().testTag("dashboard-grid"),state=scroll,
         contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=14.dp,bottom=12.dp),
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
-        item("heading",span=fullRow){DashboardHeading()}
+        item("heading",span=fullRow){DashboardHeading("Explore AKSARA")}
         itemsIndexed(modules,key={_,it->"module-"+it.id},contentType={_,_->"module"}){index,module->
             DashboardCard(module,heights[index]){openModule(context,module,onNavigate)}
         }
@@ -180,7 +190,7 @@ private val panelRadius=28.dp
 @Composable private fun secondaryStyle()=aksaraResolvedTextStyle(12f,16f,550,AksaraUnifiedGlass.secondary)
 
 /** Measured with the styles the cards draw with, at the current font scale and language. */
-@Composable private fun dashboardCardHeights(modules:List<DashboardModule>,grid:Dp,columns:Int):List<Dp> {
+@Composable internal fun dashboardCardHeights(modules:List<DashboardModule>,grid:Dp,columns:Int):List<Dp> {
     val density=LocalDensity.current
     val measurer=rememberTextMeasurer(cacheSize=0)
     val primary=primaryStyle()
@@ -196,8 +206,7 @@ private val panelRadius=28.dp
 }
 
 /** Always one line: the size follows the panel, never the other way round. */
-@Composable private fun DashboardHeading() {
-    val text="Explore AKSARA"
+@Composable internal fun DashboardHeading(text:String) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start=4.dp,end=4.dp,bottom=6.dp)) {
         val measured=rememberTextMeasurer().measure(AnnotatedString(text),aksaraResolvedTextStyle(22f,28f,650,AksaraUnifiedGlass.primary,family=FluidityTypography.dialog),softWrap=false,maxLines=1).size.width
         val fit=(constraints.maxWidth.toFloat()/measured.coerceAtLeast(1)*.98f).coerceIn(.4f,1f)
@@ -206,7 +215,7 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun DashboardCard(module:DashboardModule,height:Dp,onClick:()->Unit) {
+@Composable internal fun DashboardCard(module:DashboardModule,height:Dp,onClick:()->Unit) {
     val primary=module.primary
     val secondary=module.secondary
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height).aksaraBouncyClick(onClick=onClick)
@@ -225,7 +234,7 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun DashboardShortcut(label:String,@DrawableRes artwork:Int,onClick:()->Unit) {
+@Composable internal fun DashboardShortcut(label:String,@DrawableRes artwork:Int,onClick:()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=46.dp).aksaraBouncyClick(onClick=onClick).padding(horizontal=4.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Image(painterResource(artwork),null,Modifier.size(28.dp))
@@ -233,7 +242,7 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun DashboardSection(label:String,onMore:(()->Unit)?=null) {
+@Composable internal fun DashboardSection(label:String,onMore:(()->Unit)?=null) {
     Row(Modifier.fillMaxWidth().heightIn(min=40.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
         AksaraText(label,Modifier.weight(1f).semantics{heading()},size=12f,line=16f,weight=600,color=AksaraUnifiedGlass.secondary)
         if(onMore!=null)DashboardMore(uiLabel("Manage sessions","Urus sesi"),onMore)
@@ -256,6 +265,6 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun DashboardDivider(modifier:Modifier=Modifier) {
+@Composable internal fun DashboardDivider(modifier:Modifier=Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(AksaraUnifiedGlass.secondary.copy(alpha=.16f)))
 }

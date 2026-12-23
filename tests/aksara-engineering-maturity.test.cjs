@@ -265,7 +265,7 @@ test("appearance separates icon color from accent and preserves semantic status"
 
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=require("./lib/ui-source.cjs").cortexWorkspace();
-  assert.ok(c.includes('AksaraSettingsRow("Storage","storage"'));
+  assert.ok(c.includes('DashboardModule("cortex-storage","Storage"'));
   const artwork=read(main+"core/design/HumanisticArtwork.kt");
    assert.match(artwork,/"cortex-folder" to "cortex-folder"/);
    assert.match(artwork,/"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);

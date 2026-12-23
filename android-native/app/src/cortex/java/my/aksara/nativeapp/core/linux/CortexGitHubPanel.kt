@@ -9,25 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 
-/** Local credential presence is not proof of a successful GitHub network connection. */
-@Composable
-internal fun CortexHubGitHubStatus(runtime:String):String {
-    val context=LocalContext.current
-    val resume=CortexResumeTick()
-    var status by remember(runtime,resume){mutableStateOf(if(runtime=="Ready")"Checking" else "Not connected")}
-    LaunchedEffect(runtime,resume){
-        if(runtime=="Ready")try{
-            val local=CortexPanelProbe.github(context,false)
-            status=when{
-                local.lines.any{it=="auth\tConfigured"} -> "Configured"
-                local.lines.any{it=="auth\tNot Configured"} -> "Not connected"
-                else -> "Unknown"
-            }
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Unknown"}
-    }
-    return uiStatusLabel(status)
-}
-
 @Composable
 internal fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSetup:()->Unit) {
     val context=LocalContext.current

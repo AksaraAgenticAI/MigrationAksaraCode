@@ -1,6 +1,7 @@
 package my.aksara.nativeapp
 
 import android.content.pm.ActivityInfo
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -158,6 +159,9 @@ class VisualParityTest {
                             val dialogs=remember{CortexDialogState(context.getSharedPreferences("visual_fixture",0),mutableStateOf(""))}
                             CortexModal("Settings",onClose={}){dialogs.SettingsMenu()}
                         }
+                        "cortex-dashboard"->CompositionLocalProvider(LocalBackdrop provides scene){
+                            CortexDashboard(rememberLazyGridState(),onClose={},onOpen={},onTutorials={})
+                        }
                         in UpdatePageFixtures.states->CompositionLocalProvider(LocalBackdrop provides scene){
                             UpdateScreen(UpdatePageFixtures.states.getValue(screen),UpdateActions()){}
                         }
@@ -173,7 +177,7 @@ class VisualParityTest {
             for((orientation,requested) in listOf("portrait" to ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,"landscape" to ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
                 compose.activityRule.scenario.onActivity{it.requestedOrientation=requested}
                 compose.waitUntil(15_000){(device.displayWidth>device.displayHeight)==(orientation=="landscape")}
-                for(name in listOf("main-settings","cortex-settings","inspector","evaluation","benchmark","update-current","update-available","update-downloading","update-up-to-date")) {
+                for(name in listOf("main-settings","cortex-settings","cortex-dashboard","inspector","evaluation","benchmark","update-current","update-available","update-downloading","update-up-to-date")) {
                     val section=mapOf("inspector" to "Inspector","evaluation" to "Evaluation","benchmark" to "Benchmark")[name]
                     compose.runOnIdle{screen=if(section==null)name else "inspector"}
                     compose.waitForIdle()

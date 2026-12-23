@@ -23,7 +23,6 @@ test('SSH profile verification and removal preserve pinned host identity',()=>{
  assert.match(screen,/sshMasters\.remove\(entry\.key\)\?\.let\(ssh::invalidate\)/);
 });
 test('SSH UI reuses the existing approval and terminal owners',()=>{
- assert.ok(screen.indexOf('CortexSshHubRow(vm.ssh)')<screen.indexOf('AksaraSettingsRow("GitHub"'));
  assert.match(panel,/CortexSharedAgentApproval\(slot,controller\)/);
  assert.match(manager,/CortexSharedAgentApproval\(it,manager\.controllerForApproval\(\)\)/);
  assert.match(screen,/launchAgent\(slot,operation,project=target\)/);
@@ -61,14 +60,15 @@ test('SSH and legacy project views share the revision-bound file and Git control
  assert.match(controller,/if\(project!=null\|\|kind=="project-list"\)CortexAgentRuntime\.home\(app\)/);
 });
 
-test('Cortex Hub uses aligned shared rows and evidence-backed status',()=>{
- assert.match(manager,/AksaraSettingsRow\("SSH","ssh",open,value=uiStatusLabel\(status\)/);
- assert.match(screen,/value=githubStatus/);
- assert.match(screen,/CortexPanelProbe\.github\(context,false\)/);
- assert.match(screen,/AksaraSettingsRow\("Doctor","diagnostics",\{dialogOrigin="Cortex HUB";dialog="Doctor"\},iconColor/);
+test('SSH and GitHub state is read and shown on the page each card opens',()=>{
+ const page=manager.slice(manager.indexOf('fun CortexSshManagerPanel('));
+ assert.match(page,/LaunchedEffect\(Unit\)\{manager\.refresh\(\)\}/);
+ const github=require('./lib/ui-source.cjs').cortexPart('CortexGitHubPanel');
+ assert.match(github,/"auth" to "Authentication"/);
+ assert.match(github,/CortexPanelProbe\.github\(/);
 });
 test('Adaptive selection stays in the named local or SSH workspace',()=>{
- const hub=screen.slice(screen.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),screen.indexOf('"SSH" -> if(vm.status!="Ready")'));
+ const hub=require('./lib/ui-source.cjs').cortexPart('CortexDashboard');
  assert.doesNotMatch(hub,/Tasks|Terminal|Execution Environment|selectAutomaticEngineering/);
  assert.doesNotMatch(screen,/allowAutomatic|Text\(uiLabel\("Automatic"/);
  assert.doesNotMatch(screen,/uiLabel\("Local","Tempatan"\)/);

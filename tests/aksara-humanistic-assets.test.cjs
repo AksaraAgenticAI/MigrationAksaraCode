@@ -210,7 +210,7 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
   const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
   const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.equal((screen.match(/AksaraIcon\("cortex-paste",Modifier\.size\(21\.dp\)/g)||[]).length,2);
-  assert.ok(read(c+"CortexSshManager.kt").includes('AksaraSettingsRow("SSH","ssh"'));
+  assert.ok(read(c+"CortexDashboard.kt").includes('"SSH","Remote Access","ssh",route="SSH"'));
   assert.ok(read(c+"CortexProfiles.kt").includes('AksaraSettingsRow("Free Tier","free-fallback"'));
   assert.ok(read(p+"feature/chat/VoiceModelsContent.kt").includes('uiLabel("Download"'));
   assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('if(message.incomplete)"retry" else "refresh"'));

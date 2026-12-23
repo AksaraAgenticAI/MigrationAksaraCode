@@ -14,17 +14,11 @@ test("the Dashboard opens the shared browser directly",()=>{
  assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
 });
 
-test("Cortex HUB hides Browser without removing terminal browser capability",()=>{
- const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
- const hub=cortex.slice(cortex.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),cortex.indexOf('"Command Library" -> CortexCommandLibrary'));
- const github=hub.indexOf('AksaraSettingsRow("GitHub"');
- const browser=hub.indexOf('AksaraSettingsRow("Browser"');
- const packages=hub.indexOf('AksaraSettingsRow("Packages"');
- assert.ok(github>=0 && browser===-1 && packages>github);
- assert.doesNotMatch(hub,/vm\.submit\("aksara-browser"\)/);
+test("Cortex Hub has no Browser card and the terminal keeps its browser",()=>{
+ const hub=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
+ assert.doesNotMatch(hub,/"Browser"|aksara-browser/);
  const terminal=read("cortex/java/my/aksara/nativeapp/core/linux","CortexBrowserActivity.kt");
  assert.match(terminal,/AksaraBrowserActivity/);
- assert.match(hub,/iconColor=AksaraUnifiedGlass\.primary/);
 });
 
 test("Settings and Cortex use one shared browser activity and unified glass URL header",()=>{
