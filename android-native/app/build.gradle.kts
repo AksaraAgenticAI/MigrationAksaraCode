@@ -64,14 +64,14 @@ val prepareOcrAssets = tasks.register("prepareOcrAssets") {
         val dir = target.get().apply { mkdirs() }
         val manifest = StringBuilder()
         models.forEach { (name, sha) ->
-            val file = File(dir, name)
-            uri("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$name").toURL().openStream()
+            val file = dir.resolve(name)
+            URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$name").openStream()
                 .use { input -> file.outputStream().use { input.copyTo(it) } }
             val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
             check(digest == sha) { "Checksum mismatch: $name" }
             manifest.append("$name\t${file.length()}\t$sha\n")
         }
-        File(dir, "manifest.tsv").writeText(manifest.toString())
+        dir.resolve("manifest.tsv").writeText(manifest.toString())
     }
 }
 tasks.named("preBuild").configure { dependsOn(prepareOcrAssets) }

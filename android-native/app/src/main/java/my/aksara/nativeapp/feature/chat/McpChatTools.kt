@@ -333,7 +333,7 @@ internal object McpChatTools {
         NativeMemoryIntegrity.eligibleNote(question.replace('\n',' ').replace('\r',' ').replace('\t',' ')) &&
         !NativeSemanticRetrieval.isPrivate(privacyQuestion(question))
     private fun contactSafeTargets(question:String,rows:List<McpIntegrationService.ServerSummary>,ids:List<String>):List<String> =
-        if(NativeSemanticRetrieval.isPrivate(privacyQuestion(question))&&!contactEligible(rows,ids))emptyList() else ids
+        if(NativeSemanticRetrieval.isPrivate(privacyQuestion(question)))emptyList() else ids
 
     private val connectorVerb=Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|cek|check|inspect|audit|baca|read|senaraikan|list|cari|search|find|hantar|send|cipta|create|buat|update|kemas kini|ubah|edit|delete|padam|buang)\s+""",RegexOption.IGNORE_CASE)
     internal fun directConnectorCommand(question:String):Boolean {

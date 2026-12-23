@@ -192,7 +192,7 @@ internal object McpServerRegistryCodec {
                 .put("approvedFingerprints", JSONObject().apply{row.approvedFingerprints.toSortedMap().forEach{(name,digest)->put(name,digest)}})
                 .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
                     .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
-                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL)) } ?: JSONObject.NULL))
+                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL) } ?: JSONObject.NULL))
         }
         val bytes = array.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= 256 * 1024)

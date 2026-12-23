@@ -95,7 +95,7 @@ class McpChatToolsTest {
         val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
             setOf("list_pull_requests","create_repository","new_operation"),1L,authenticated=true)
         val q="Guna GitHub untuk cipta repository"
-        assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository"))
+        assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository",false))
         assertTrue(McpChatTools.discoveredGithubActionAllowed(q,null,"create_repository",JSONObject().put("name","fixture"),false))
         assertTrue(McpChatTools.requiresWriteCheckpoint(row,"create_repository"))
         assertFalse(McpChatTools.discoveredGithubActionAllowed("Semak GitHub tanpa ubah",null,"create_repository",JSONObject(),false))
