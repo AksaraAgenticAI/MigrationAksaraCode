@@ -150,8 +150,8 @@ class SettingsIconContractTest {
         assertTrue(modules.all{isKnownAksaraIcon(it.icon)})
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
-        assertEquals(5, SettingsCategoryIcons.size)
-        assertEquals(5, SettingsCategoryIcons.values.toSet().size)
+        assertEquals(4, SettingsCategoryIcons.size)
+        assertEquals(4, SettingsCategoryIcons.values.toSet().size)
         assertFalse(SettingsCategoryIcons.containsKey("Kecerdasan & Model"))
         SettingsCategoryIcons.forEach { (category, icon) ->
             assertTrue("Unknown icon for $category: $icon", isKnownAksaraIcon(icon))
@@ -159,10 +159,9 @@ class SettingsIconContractTest {
         assertEquals("chat", SettingsCategoryIcons["Chat & Lampiran"])
         assertEquals("shield",SettingsCategoryIcons["Privacy"])
         assertFalse(SettingsCategoryIcons.containsKey("Memori & Privasi"))
-        assertTrue(SettingsCategoryIcons.containsKey("Intelligence Inspector"))
+        assertFalse(SettingsCategoryIcons.containsKey("Intelligence Inspector"))
         assertFalse(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
         assertFalse(SettingsCategoryIcons.containsKey("Advanced Settings"))
-        assertFalse("Inspector icon must be unique", SettingsCategoryIcons.values.filter { it == "benchmark-neural" }.size > 1)
         assertTrue(isKnownAksaraIcon("settings"))
         assertTrue(isKnownAksaraIcon("home"))
         assertTrue(isKnownAksaraIcon("track-lock"))
@@ -174,7 +173,7 @@ class SettingsIconContractTest {
     @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard"),
+            listOf("Camera Vision","Photos","Documents","Connector","Web Search","Shared Workspace","Smart Clipboard"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)

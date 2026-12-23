@@ -23,6 +23,7 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
     AttachmentMenuItem("Connector","Connectors","attachment-connector"),
     AttachmentMenuItem("Web Search","WebSearch","search-module"),
+    AttachmentMenuItem("Shared Workspace","SharedWorkspace","folder"),
     AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
 )
 
@@ -36,13 +37,14 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={}) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={},onSharedWorkspace:()->Unit={}) {
     AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
         when(item.category) {
             "SmartClipboard" -> onSmartClipboard()
             "Connectors" -> onConnectors()
             "CameraVision" -> { onDismiss(); onCameraVision() }
             "WebSearch" -> onWebSearch()
+            "SharedWorkspace" -> onSharedWorkspace()
             else -> { onDismiss(); onPick(item.category) }
         }
     }

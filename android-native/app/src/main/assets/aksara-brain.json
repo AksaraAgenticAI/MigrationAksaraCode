@@ -203,7 +203,7 @@
    "domain": "ecosystem",
    "title": "Dashboard dan Aksara Browser",
    "gist": "apa ada dalam Dashboard, Explore AKSARA, panel kiri, buka Studio, Browser terbina dalam, Aksara Hub | Dashboard contents, Explore AKSARA panel, in-app browser",
-   "text": "DASHBOARD ialah panel kaca di sebelah kiri Main Chat, dibuka dengan ikon menu dan ditutup dengan Back atau leret ke kiri. Tajuknya Explore AKSARA, dengan kad Mochy, Stream, Editor, Studio, Today, Weather, Open Hikes, Browser, Warden, Episteme, Platen dan Literature. Kad aplikasi hanya muncul jika modul itu ada dalam build. Di bawahnya: Words of Wisdom, Puisi Gaya Bebas, Beyond the Code, kemudian perbualan Pinned dan Chats, dengan New Chat tetap di bawah. Aksara HUB sudah tiada. Cortex, Shared Workspace dan System Monitor dibuka melalui Settings. Aksara Browser ialah WebView dalam aplikasi untuk melayari laman, dan arahan aksara-browser membukanya dari Cortex; ia bukan Web Reader AI. Connectors berada dalam Attachment dan Settings/Privacy. Cortex HUB dalam Code berbeza: SSH, GitHub, Packages, Doctor dan Storage."
+   "text": "DASHBOARD ialah panel kaca di sebelah kiri Main Chat, dibuka dengan ikon menu dan ditutup dengan Back atau leret ke kiri. Tajuknya Explore AKSARA, dengan kad Mochy, Stream, Editor, Studio, Today, Weather, Open Hikes, Browser, Warden, Episteme, Platen dan Literature. Kad aplikasi hanya muncul jika modul itu ada dalam build. Di bawahnya: Words of Wisdom, Puisi Gaya Bebas, Beyond the Code, kemudian perbualan Pinned dan Chats, dengan New Chat tetap di bawah. Aksara HUB sudah tiada. Cortex dibuka dengan pemilih Code di atas Main Chat, Shared Workspace melalui Attachment, dan System Monitor dalam Settings Cortex. Aksara Browser ialah WebView dalam aplikasi untuk melayari laman, dan arahan aksara-browser membukanya dari Cortex; ia bukan Web Reader AI. Connectors berada dalam Attachment dan Settings/Privacy. Cortex HUB dalam Code berbeza: SSH, GitHub, Packages, Doctor dan Storage."
   },
   {
    "id": "studio-antara",
@@ -273,7 +273,7 @@
    "domain": "ecosystem",
    "title": "Dokumen, lampiran dan Smart Clipboard",
    "gist": "baca PDF, DOCX, lampiran, OCR, Smart Clipboard, had fail | documents, attachments, PDF reading, OCR limits",
-   "text": "DOCUMENT INTELLIGENCE: Attachment mengandungi Camera Vision, Photos, Documents, Connector, Web Search dan Smart Clipboard. DOCX dan teks diekstrak secara lokal; OCR Latin bagi PDF imbasan terhad kepada 22 MiB dan tiga halaman pertama. Bahagian dokumen boleh diranking dengan E5-Small apabila runtime tersedia. Ini retrieval mengikut lampiran, bukan indeks kekal untuk semua fail. Jangan dakwa OCR sempurna atau semua halaman diproses."
+   "text": "DOCUMENT INTELLIGENCE: Attachment mengandungi Camera Vision, Photos, Documents, Connector, Web Search, Shared Workspace dan Smart Clipboard. DOCX dan teks diekstrak secara lokal; OCR Latin bagi PDF imbasan terhad kepada 22 MiB dan tiga halaman pertama. Bahagian dokumen boleh diranking dengan E5-Small apabila runtime tersedia. Ini retrieval mengikut lampiran, bukan indeks kekal untuk semua fail. Jangan dakwa OCR sempurna atau semua halaman diproses."
   },
   {
    "id": "web-research",
@@ -322,7 +322,7 @@
    "domain": "intelligence",
    "title": "Intelligence Inspector",
    "gist": "benchmark, latency, metrik, Intelligence Inspector, ujian provider | benchmark, performance metrics, response details",
-   "text": "INTELLIGENCE INSPECTOR ialah satu skrin diagnostik dengan tiga bahagian: Inspector, Evaluation dan Benchmark. Buka dengan tekan lama satu mesej lalu pilih Details, atau melalui Settings, Intelligence Inspector. Inspector menunjukkan metadata bagi satu mesej sahaja; dari Settings tiada mesej dipilih, jadi ia kosong. Evaluation dan Benchmark merangkumi seluruh aplikasi. Evaluation: permintaan terkini (provider, model, evidence, RTT, request duration, first-token, bilangan permintaan), carian memori dan dokumen serta maklum balas pemilik. Benchmark: sejarah benchmark, prestasi On-Device LLM dan keadaan peranti. Hanya nilai yang benar-benar direkodkan dipaparkan; yang tiada ditandakan Not measured atau Not reported. Membuka skrin atau menukar bahagian tidak memulakan apa-apa ujian; ujian hanya bermula dengan arahan benchmark thinking, benchmark model atau benchmark providers dalam Chat. Benchmark bukan skor IQ."
+   "text": "INTELLIGENCE INSPECTOR ialah satu skrin diagnostik dengan tiga bahagian: Inspector, Evaluation dan Benchmark. Buka dengan tekan lama satu mesej lalu pilih Details. Inspector menunjukkan metadata bagi mesej itu sahaja. Evaluation dan Benchmark merangkumi seluruh aplikasi. Evaluation: permintaan terkini (provider, model, evidence, RTT, request duration, first-token, bilangan permintaan), carian memori dan dokumen serta maklum balas pemilik. Benchmark: sejarah benchmark, prestasi On-Device LLM dan keadaan peranti. Hanya nilai yang benar-benar direkodkan dipaparkan; yang tiada ditandakan Not measured atau Not reported. Membuka skrin atau menukar bahagian tidak memulakan apa-apa ujian; ujian hanya bermula dengan arahan benchmark thinking, benchmark model atau benchmark providers dalam Chat. Benchmark bukan skor IQ."
   },
   {
    "id": "privacy-data",

@@ -50,9 +50,11 @@ test("panel content follows the approved order with only New Chat fixed",()=>{
 test("Main Chat has only Dashboard and Settings, and every moved entry has exactly one home",()=>{
  const top=screen.split('testTagCompat("topbar")')[1].split("WorkspaceIslandSlot(false,state,onStop)")[0];
  assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("([^"]+)","([^"]+)"/g)].map(m=>m[2]),["Dashboard","Settings"]);
- for(const route of ["linux-page","explorer","monitor"])assert.ok(settings.includes('onOpen("'+route+'")'),route);
+ // Settings opens no other screen of the app: Shared Workspace is in Attachment, Cortex on the selector below.
+ assert.doesNotMatch(settings,/onOpen\(/);
+ assert.match(screen,/onSharedWorkspace=\{open\("explorer"\)\}/);
  for(const route of ["today","browser","literary-notice"]){
-  assert.ok(modules.includes('_ROUTE="'+route+'"'),route);assert.ok(!settings.includes('onOpen("'+route+'")'),route);
+  assert.ok(modules.includes('_ROUTE="'+route+'"'),route);
  }
  assert.doesNotMatch(screen,/"portal"|"search-hub"/);
  for(const gone of ["AksaraHub.kt","AksaraSearchHub.kt"])assert.ok(!fs.existsSync(path.join(root,main,"feature/chat",gone)),gone);

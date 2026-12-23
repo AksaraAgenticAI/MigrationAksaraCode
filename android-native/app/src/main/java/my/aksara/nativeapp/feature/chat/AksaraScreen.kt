@@ -87,7 +87,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 /** Overlay pages that rebuild completely from their route after process death. */
 internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","literature","library","quote-library","gutenberg","beyond-the-code","studio","studio-video","writing","weather","maps")
 
-/** Pages that remember whether the Dashboard, Settings or the chat opened them. */
+/** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
 internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice:") || kind in setOf(
     "literature","library","quote-library","gutenberg","beyond-the-code","novel","studio","studio-video","writing","weather","maps",
     "explorer","monitor","research","media","linux-observe","studio-observe"
@@ -1027,7 +1027,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             return
         }
         if(value=="library-shortcut"||value=="literary-notice"||overlayPage(value)){
-            if(overlay==null||!overlayPage(overlay!!))pageParent=overlay?.let{if(it=="dashboard")it else if(it=="settings"||it.startsWith("settings:"))"settings" else null}
+            if(overlay==null||!overlayPage(overlay!!))pageParent=overlay?.let{if(it=="dashboard"||it=="attachments")it else if(it=="settings"||it.startsWith("settings:"))"settings" else null}
         }
         if(value=="library-shortcut"){literatureChild=false;literarySearchId=-1;overlay="library";return}
         if(value.startsWith("literary-notice:")){
@@ -1398,7 +1398,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                 if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive,onClose={dismissOverlay()},onNavigate={open(it)},
                     onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},
                     onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession)
-                else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")})
+                else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }

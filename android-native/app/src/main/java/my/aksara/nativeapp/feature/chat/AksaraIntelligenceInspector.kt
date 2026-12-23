@@ -15,7 +15,7 @@ import my.aksara.nativeapp.core.storage.Message
 internal enum class InspectorSection(val label:String){INSPECTOR("Inspector"),EVALUATION("Evaluation"),BENCHMARK("Benchmark")}
 
 /**
- * The single Intelligence Inspector, opened from a message's Details and from Settings. Inspector describes [answer];
+ * The single Intelligence Inspector, opened from a message's Details. Inspector describes [answer];
  * Evaluation and Benchmark describe the whole app. It only reads recorded values: opening it or changing section never
  * starts an evaluation, a benchmark or a request.
  */

@@ -23,8 +23,7 @@ internal val SettingsCategoryIcons = mapOf(
     "Chat & Lampiran" to "chat",
     "Voice & Audio" to "voice",
     "Privacy" to "shield",
-    "Tentang Aksara" to "home",
-    "Intelligence Inspector" to "benchmark-neural"
+    "Tentang Aksara" to "home"
 )
 
 /** P3 + P4 user-facing settings. Controls here are wired to real storage/backend metadata. */
@@ -43,7 +42,7 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onOpen:(String)->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
+    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -88,13 +87,11 @@ internal fun AksaraSettings(
                 )
                 Spacer(Modifier.height(10.dp))
                 key(expanded,privacyPage,advancedPage,customizePage,memoryPage) {
-                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=!advancedPage&&expanded!="Intelligence Inspector") {
+                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=!advancedPage) {
                     if(expanded=="account") {
                         LocalAccountSettings()
                     } else if(expanded=="customize") {
                         AksaraCustomize(customizePage,onPage={customizePage=it})
-                    } else if(expanded=="Intelligence Inspector") {
-                        AksaraIntelligenceInspector(state,answer=null)
                     } else if(privacyPage) {
                         AksaraPrivacyDataControl(onErase=onErase,enabled=state.loaded&&!state.busy)
                     } else if(advancedPage) {
@@ -111,12 +108,6 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster {
                             AksaraSettingsAlignedRow("Audio",{notice="";expanded="Voice & Audio"},icon={AksaraIcon("headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)})
                             AksaraSettingsRow("Chat","chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
-                            AksaraSettingsRow("Intelligence Inspector","benchmark-neural",{notice="";expanded="Intelligence Inspector"})
-                        }
-                        AksaraSettingsCluster {
-                            AksaraSettingsRow("Cortex","cortex",{onOpen("linux-page")},navigationInk=true)
-                            AksaraSettingsRow(uiLabel("Shared Workspace","Ruang Kerja Dikongsi"),"attachment-folder-open",{onOpen("explorer")})
-                            AksaraSettingsRow(uiLabel("System Monitor","Pemantau Sistem"),"activity",{onOpen("monitor")})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})

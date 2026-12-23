@@ -530,9 +530,9 @@
    },
    "ranked": [
     "reverse-gravity",
+    "aksara-dashboard",
     "linux-agent",
-    "liquid-touch",
-    "conversation-history"
+    "liquid-touch"
    ]
   },
   {
@@ -799,7 +799,8 @@
    },
    "ranked": [
     "linux-agent",
-    "default-journey"
+    "default-journey",
+    "aksara-dashboard"
    ]
   },
   {

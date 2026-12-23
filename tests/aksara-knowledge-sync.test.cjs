@@ -112,10 +112,10 @@ test("every client route uses the shared Brain and leaves the user's words uncha
 
 test("knowledge matches the implemented product",()=>{
  const all=B.CORE+"\n"+B.SECTIONS.map(s=>s.text).join("\n");
- // Dashboard and Settings entries that replaced the Hub are described where they really are.
+ // Dashboard entries and the screens that replaced the Hub are described where they really are.
  const panel=read(app+"feature/dashboard/DashboardPanel.kt"),settings=read(app+"feature/chat/AksaraSettings.kt"),dashboard=section("aksara-dashboard").text;
  for(const name of ["Words of Wisdom","Puisi Gaya Bebas","Beyond the Code","New Chat","Pinned","Chats"]){assert.ok(panel.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
- for(const name of ["Cortex","Shared Workspace","System Monitor"]){assert.ok(settings.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
+ for(const name of ["Cortex","Shared Workspace","System Monitor"]){assert.ok(!settings.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
  const cards=read(app+"feature/dashboard/DashboardModules.kt");
  for(const name of ["Browser","Literature","Today"]){assert.ok(cards.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
  assert.match(dashboard,/Aksara HUB sudah tiada/);

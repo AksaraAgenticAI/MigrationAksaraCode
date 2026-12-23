@@ -8,10 +8,11 @@ const settings=read(chat+"AksaraSettings.kt"),overlay=read(chat+"AksaraOverlay.k
 const directory=between(settings,"} else if(expanded.isBlank()) {","when(expanded) {");
 const sources=()=>["main","cortex"].flatMap(set=>fs.readdirSync(path.join(app,set,"java"),{recursive:true}).filter(f=>f.endsWith(".kt")).map(f=>read(set+"/java/"+f)));
 
-test("Settings and message Details open the same inspector",()=>{
- assert.match(directory,/AksaraSettingsRow\("Intelligence Inspector",[^\n]*expanded="Intelligence Inspector"\}/);
- assert.equal(directory.split("Intelligence Inspector\",\"").length-1,1,"one entry");
- assert.match(settings,/expanded=="Intelligence Inspector"\) \{\s*AksaraIntelligenceInspector\(state,answer=null\)/);
+test("only message Details opens the inspector",()=>{
+ // Settings holds settings; tools and other screens have their own way in.
+ for(const elsewhere of ["Intelligence Inspector","Cortex","Shared Workspace","System Monitor"])assert.ok(!settings.includes(elsewhere),elsewhere);
+ assert.match(read(chat+"AttachmentsPopover.kt"),/"SharedWorkspace" -> onSharedWorkspace\(\)/);
+ assert.match(read(chat+"AksaraScreen.kt"),/onSharedWorkspace=\{open\("explorer"\)\}/);
  assert.match(overlay,/"response-details" -> AksaraIntelligenceInspector\(state,selectedAnswer\)/);
  assert.match(read(chat+"AksaraScreen.kt"),/selectedResponseId=message\.id\s*open\("response-details"\)/);
  const all=sources();
@@ -28,7 +29,6 @@ test("the three sections say what they describe and keep their state",()=>{
  assert.match(inspector,/uiLabel\("This message","Mesej ini"\)/);
  assert.match(inspector,/uiLabel\("No message selected\./);
  // The page scrolls below the selector, so its host must not add a second scroll around it.
- assert.match(settings,/enabled=!advancedPage&&expanded!="Intelligence Inspector"/);
  assert.doesNotMatch(overlay,/enabled=kind in setOf\([^)]*"response-details"/);
 });
 

@@ -131,7 +131,7 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach {
+        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Shared Workspace","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         listOf("Record Video","Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }

@@ -75,7 +75,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 |---|---|---|---|
 | D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper hidup di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper beku |
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
-| D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard; kemudian Settings → Cortex, Shared Workspace, System Monitor | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
+| D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard; kemudian Attachment (+) → Shared Workspace | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
 | D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
 | D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
@@ -125,14 +125,14 @@ Belum satu pun baris ini diuji pada telefon.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio**, **Chat** dan **Intelligence Inspector** dalam kedua-dua bahasa; tiada Evaluation & Benchmark | Nama lama masih ada |
+| F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio** dan **Chat** dalam kedua-dua bahasa; tiada Cortex, Shared Workspace, System Monitor, Intelligence Inspector atau Evaluation & Benchmark | Nama lama masih ada |
 | F2 | Lihat hujung kanan setiap baris: Settings, Settings → Customize, dan Settings dalam Cortex | Ikon putih dan nama sahaja, sebaris dan sama jarak | Developer, Unverified, tema, bahasa atau status lain di hujung baris |
 | F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, Overall status dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
-| F6 | Settings → Intelligence Inspector | Bahagian Inspector menyatakan tiada mesej dipilih | Metadata mesej lama, atau skrin kosong tanpa penjelasan |
+| F6 | Attachment (+) → Shared Workspace, kemudian Back | Kembali ke Attachment | Kembali ke tempat lain, atau skrin kosong |
 | F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
-| F8 | Dari F6 dan F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
+| F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |
 | F10 | Skrol separuh dalam Evaluation, tukar bahagian dan kembali, kemudian putar telefon | Bahagian dan kedudukan skrol kekal | Kembali ke Inspector atau ke atas |
 | F11 | F1, F2 dan F8 dalam landskap, tablet dan split screen | Semua baris boleh dicapai dengan skrol; pemilih bahagian sentiasa nampak | Baris terpotong, termasuk Settings dalam Cortex |
