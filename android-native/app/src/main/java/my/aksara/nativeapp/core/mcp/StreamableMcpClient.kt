@@ -75,10 +75,10 @@ internal class StreamableMcpClient(
             val agreed = result.optString("protocolVersion")
             require(agreed in SUPPORTED_PROTOCOL_VERSIONS) {
                 "MCP server negotiated an unsupported protocol version."
+            }
             negotiatedProtocol = agreed
             initialized = true
             notification("notifications/initialized")
-            }
 
             val parsed = linkedMapOf<String, Tool>()
             var cursor: String? = null
