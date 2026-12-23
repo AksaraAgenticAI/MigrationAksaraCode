@@ -2,8 +2,8 @@
 """Checks out each integrated upstream at its pinned commit and applies the Aksara changes.
 
 A Git commit ID addresses the whole tree, so a successful checkout is also the integrity check.
-Everything that differs from upstream is in this folder: `overlay/` replaces files, `patches/`
-edits them, and the two mechanical rewrites below adapt Gradle names. `checkouts/` is generated.
+Everything that differs from upstream is in this folder: `removed.txt` drops files, `patches/`
+edits them, `overlay/` replaces them, and the two mechanical rewrites below adapt Gradle names. `checkouts/` is generated.
 """
 import hashlib
 import json
@@ -159,6 +159,10 @@ def prepare(name, spec):
     git("clean", "-qfd", "-e", "engine-cache", "-e", "build", cwd=root)
     if git("rev-parse", "HEAD", cwd=root) != commit:
         raise SystemExit(f"{name}: checkout does not match the pinned commit")
+    removed = HERE / name / "removed.txt"
+    if removed.is_file():
+        for file in removed.read_text().splitlines():
+            (root / file).unlink()
     for patch in sorted((HERE / name / "patches").glob("*.patch")):
         git("apply", "--whitespace=nowarn", str(patch), cwd=root)
     overlay = HERE / name / "overlay"
@@ -169,13 +173,35 @@ def prepare(name, spec):
     adapt_gradle(root, spec)
     marker.write_text(wanted)
     print(f"Prepared {name} at {commit[:12]}")
+    return True
+
+
+NOTIFICATION = re.compile(r"\b(\w*(?:NOTIFICATION|PROGRESS|DONE)_ID|Notification(?:Id|ID)|NoticeId)\s*(?::\s*Int\s*)?=\s*(0x[0-9A-Fa-f]+|\d+)\b")
+
+
+def check_notifications():
+    """All apps notify as one package, where a second app's equal ID replaces the first app's notification."""
+    used = {}
+    for source in CHECKOUTS.glob("*/**/src/main/**/*"):
+        if source.suffix not in (".kt", ".java"):
+            continue
+        app = source.relative_to(CHECKOUTS).parts[0]
+        for name, number in NOTIFICATION.findall(source.read_text(errors="replace")):
+            used.setdefault(int(number, 0), {}).setdefault(app, f"{source.name} {name}")
+    clashes = {number: apps for number, apps in used.items() if len(apps) > 1}
+    if clashes:
+        raise SystemExit(f"Notification IDs used by more than one integrated app: {clashes}")
+    return used
 
 
 if __name__ == "__main__":
     upstreams = json.loads((HERE / "upstreams.json").read_text())
     CHECKOUTS.mkdir(exist_ok=True)
+    changed = False
     for name in sys.argv[1:] or upstreams:
         try:
-            prepare(name, upstreams[name])
+            changed = prepare(name, upstreams[name]) or changed
         except subprocess.CalledProcessError as failure:
             raise SystemExit(f"{name}: {' '.join(failure.cmd)}\n{failure.stderr}")
+    if changed:
+        check_notifications()

@@ -138,14 +138,7 @@ private val panelRadius=28.dp
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
         item("heading",span=fullRow){DashboardHeading()}
         items(modules,key={"module-"+it.id},contentType={"module"}){module->
-            DashboardCard(module){
-                if(module.route!=null)onNavigate(module.route)
-                else module.activity?.let{name->
-                    // The class resolved when the grid was built; a failure here means the module refused to start.
-                    runCatching{context.startActivity(moduleIntent(context,name))}
-                        .onFailure{android.util.Log.w("AksaraDashboard","Module did not start: ${module.id}",it)}
-                }
-            }
+            DashboardCard(module){openModule(context,module,onNavigate)}
         }
         item("shortcuts",span=fullRow){
             Column(Modifier.fillMaxWidth().padding(top=6.dp)) {

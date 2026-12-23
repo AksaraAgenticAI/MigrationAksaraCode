@@ -1,0 +1,16 @@
+One package holds every integrated app, so a notification ID may be used by one of them only.
+
+diff --git a/app/src/main/java/us/shandian/giga/service/DownloadManagerService.java b/app/src/main/java/us/shandian/giga/service/DownloadManagerService.java
+--- a/app/src/main/java/us/shandian/giga/service/DownloadManagerService.java
++++ b/app/src/main/java/us/shandian/giga/service/DownloadManagerService.java
+@@ -67,8 +67,8 @@
+     public static final int MESSAGE_ERROR = 3;
+     public static final int MESSAGE_DELETED = 4;
+ 
+-    private static final int FOREGROUND_NOTIFICATION_ID = 1000;
+-    private static final int DOWNLOADS_NOTIFICATION_ID = 1001;
++    private static final int FOREGROUND_NOTIFICATION_ID = 0x4E500001;
++    private static final int DOWNLOADS_NOTIFICATION_ID = 0x4E500002;
+ 
+     private static final String EXTRA_URLS = "DownloadManagerService.extra.urls";
+     private static final String EXTRA_KIND = "DownloadManagerService.extra.kind";

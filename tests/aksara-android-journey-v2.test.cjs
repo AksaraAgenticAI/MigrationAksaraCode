@@ -248,7 +248,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.doesNotMatch(screen,/opening\?\.replyContext\(/);
   const effect=screen.slice(screen.indexOf("val ambientEligible"),screen.indexOf("val motionLifecycle="));
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.nextIsland\(/);
-  assert.match(effect,/liveActivity\.isEmpty\(\)/);
+  assert.match(effect,/liveActivity\.all\{it\.background\}/);
   assert.match(effect,/if\(!ambientEligible\)/);
   assert.match(effect,/keyboardOpen/);
   assert.match(ambient,/markIslandDisplayed\(epoch\)/);

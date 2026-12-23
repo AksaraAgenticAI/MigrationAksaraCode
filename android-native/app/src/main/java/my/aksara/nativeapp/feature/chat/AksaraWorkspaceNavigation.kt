@@ -35,13 +35,14 @@ import androidx.compose.ui.platform.LocalContext
 internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     var requestedSlot by mutableStateOf<String?>(null)
         private set
-    /** Set by a workspace without its own Dashboard; Main Chat opens the panel and clears it. */
-    var dashboardRequested by mutableStateOf(false)
+    /** Set outside Main Chat; Main Chat opens this page of its own and clears it. */
+    var requestedPage by mutableStateOf<String?>(null)
         private set
     fun today(){ requestedSlot=null; navigate(0) }
     fun chat(){ requestedSlot=null; navigate(1) }
-    fun dashboard(){ dashboardRequested=true; chat() }
-    fun consumeDashboard(){dashboardRequested=false}
+    fun page(route:String){ requestedPage=route; chat() }
+    fun dashboard()=page("dashboard")
+    fun consumePage(){requestedPage=null}
     fun linux(slot:String?=null) { requestedSlot=slot; navigate(2) }
     fun consumeSlot(){requestedSlot=null}
 }
@@ -96,7 +97,11 @@ internal data class WorkspaceActivity(
     val identity:UnifiedNotificationEngine.Identity=UnifiedNotificationEngine.Identity.CORTEX,
     val progress:UnifiedNotificationEngine.Progress?=null,
     val startedAtElapsedMs:Long?=null,
-    val compactDownloadStatus:String?=null
+    val compactDownloadStatus:String?=null,
+    /** The Dashboard module that owns this work, so that its row in Live Execution opens it. */
+    val module:String?=null,
+    /** Runs until switched off: listed in Live Execution, but it does not hold the island open. */
+    val background:Boolean=false
 )
 internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
@@ -193,6 +198,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Generate Video",when(phase){"queued","submitting"->"Submitting Video";"downloading"->"Downloading Video";"validating"->"Validating Video";else->"Generating Video"},
             progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},startedAtElapsedMs=runtime.latest["video.generate"]?.startedAtElapsedMs?.takeIf{it>0}))
     }
+    if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Platen","Exporting document",module="writing"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt"))
     when(runtime.latest["studio.speech"]?.status){
         "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio"))
@@ -290,7 +296,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
     val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
-    val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
+    val operations=(extra+LocalWorkspaceActivity.current.filterNot{it.background}).distinctBy{it.label}.let { entries ->
         if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",chatOperationStatus(current,uiLabel("en","ms")=="en"),startedAtElapsedMs=current.operationStartedElapsedMs))+entries else entries
     }
     var expanded by remember { mutableStateOf(false) }
@@ -416,7 +422,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
-@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit){
+@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit,onOpenModule:(String)->Unit={}){
     val cancellations=LocalWorkspaceCancellation.current
     AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -425,11 +431,12 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 if(chat.busy) LiveExecutionCard(chat,onStop)
                 if(!chat.busy&&operations.isEmpty())AksaraText(uiLabel("No active activity","Tiada aktiviti aktif"),Modifier.fillMaxWidth().padding(vertical=12.dp),size=13f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 operations.filterNot{it.label=="Chat"&&chat.busy}.forEach { operation ->
-                    Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+                    val module=operation.module?.let{id->my.aksara.nativeapp.feature.dashboard.DashboardModules.all.firstOrNull{it.id==id}}
+                    Column(Modifier.fillMaxWidth().then(if(module!=null)Modifier.aksaraBouncyClick{onOpenModule(module.id)} else Modifier).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth().then(if(module!=null)Modifier.heightIn(min=40.dp) else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            AksaraIcon(module?.icon?:"activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                             AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550)
-                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),size=11f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
+                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f,fill=false),size=11f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             if(cancellations?.available(operation.label)==true) WorkspaceStopControl{cancellations.stop(operation.label)}
                         }
                         operation.progress?.let { progress ->

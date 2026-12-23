@@ -43,6 +43,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
@@ -194,7 +195,8 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
         if(busy)return
         busy=true
         scope.launch{
-            try{work();onDone()}catch(e:CancellationException){throw e}catch(_:Exception){model.problem=WritingProblem.EXPORT;onDone()}finally{busy=false}
+            NativeRuntimeBus.publish("writing.export","running")
+            try{work();onDone()}catch(e:CancellationException){throw e}catch(_:Exception){model.problem=WritingProblem.EXPORT;onDone()}finally{busy=false;NativeRuntimeBus.publish("writing.export","idle")}
         }
     }
     fun save(format:WritingFormat,target:Uri?){if(target!=null)run{WritingExport.save(context,document,format,target)}}

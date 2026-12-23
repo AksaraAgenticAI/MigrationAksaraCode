@@ -59,3 +59,11 @@ internal fun moduleIntent(context:Context,activity:String):Intent=Intent().setCl
 /** True only for an activity this very package declares and can start. */
 internal fun moduleResolves(context:Context,activity:String):Boolean =
     runCatching{context.packageManager.resolveActivity(moduleIntent(context,activity),0)!=null}.getOrDefault(false)
+/** Opens a card's module, wherever it is named: the Dashboard and the Dynamic Island. */
+internal fun openModule(context:Context,module:DashboardModule,onRoute:(String)->Unit) {
+    if(module.route!=null)return onRoute(module.route)
+    val activity=module.activity?:return
+    // The class resolved when it was offered; a failure here means the module refused to start.
+    runCatching{context.startActivity(moduleIntent(context,activity))}
+        .onFailure{android.util.Log.w("AksaraDashboard","Module did not start: ${module.id}",it)}
+}

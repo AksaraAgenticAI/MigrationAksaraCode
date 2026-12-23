@@ -165,10 +165,12 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
     }
     val activityEnglish=uiLabel("en","ms")=="en"
-    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,state.executionTools,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
+    val integratedActivity=my.aksara.nativeapp.feature.dashboard.rememberIntegratedActivities()
+    val liveActivity=remember(integratedActivity,activityEnglish,state.busy,state.responsePhase,state.executionTools,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
+        addAll(integratedActivity)
     }}
     var exportSelectedSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     val exportPicker = rememberLauncherForActivityResult(
@@ -433,7 +435,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
     // Navigation/modal eligibility controls selection, never the lifetime of a published message.
-    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!cameraVisionOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.isEmpty()&&!registeredFocusVisible)
+    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!cameraVisionOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
     LaunchedEffect(ambientPresentation){
         val event=ambientPresentation?:return@LaunchedEffect
         kotlinx.coroutines.delay(event.remaining(android.os.SystemClock.elapsedRealtime()))
@@ -646,7 +648,10 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
       AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
       BackHandler(enabled=islandOpen){islandOpen=false}
       if(islandOpen) CompositionLocalProvider(LocalBackdrop provides islandScene) {
-          WorkspaceExecutionDialog(liveActivity,state,vm::stop,onClose={islandOpen=false})
+          WorkspaceExecutionDialog(liveActivity,state,vm::stop,onClose={islandOpen=false},onOpenModule={id->
+              islandOpen=false
+              my.aksara.nativeapp.feature.dashboard.DashboardModules.all.firstOrNull{it.id==id}?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
+          })
       }
       }
       }
@@ -1087,8 +1092,9 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             else->if(overlay?.let(::overlayPage)==true)pageParent.also{pageParent=null} else null
         }
     }
-    LaunchedEffect(workspaceNavigation?.dashboardRequested,screenActive){
-        if(screenActive&&workspaceNavigation?.dashboardRequested==true){workspaceNavigation.consumeDashboard();open("dashboard")}
+    LaunchedEffect(workspaceNavigation?.requestedPage,screenActive){
+        val page=workspaceNavigation?.requestedPage
+        if(screenActive&&page!=null){workspaceNavigation.consumePage();open(page)}
     }
     fun startNewChat() {
         if(startingNewSession||!state.loaded||state.busy)return
