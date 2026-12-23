@@ -36,6 +36,16 @@ Continuous execution means finishing authorized work, not generating extra work.
 - Reuse valid prior inspection and verification evidence. Do not repeat deep audits after routine commits or unchanged results; revisit only affected evidence.
 - Existing explicitly approved audits and mandatory CI, Forge, security, privacy and UI compliance gates remain binding. This standard changes discretionary investigation depth, not required verification or approval boundaries.
 
+## Single-User Development Policy (owner-locked, 2026-12-23)
+
+Aksara has one user: its owner and developer. Clean architecture over legacy compatibility. Effective for all development, pull requests, builds, audits and releases until the owner revokes or amends it.
+
+- Accepted, needing no further approval: fresh installations, uninstalling earlier APKs, loss of the chat history, memory, settings and preferences of an earlier installation, reconfiguring API keys and connectors, downloading models and assets again, reinstalling Cortex Ubuntu, and incompatibility with earlier APKs.
+- Do not add legacy data migration layers, backward compatibility mechanisms, backup and restoration systems, legacy signing or application ID compatibility, or architectural compromises whose only purpose is to preserve an existing installation.
+- Do not repeatedly warn about these conditions, ask for them to be confirmed again, or delay development, merging or releases solely because of them.
+- Priorities, in order: clean architecture; correctness and functionality; stability; security and privacy; performance and efficiency; native integration; UI and UX quality; maintainability; consistent official release signing.
+- Boundary: normal application operation must still preserve user data correctly. This policy permits intentional clean installations during development. It does not authorize arbitrary data deletion during ordinary use, and it does not replace the separate approvals for merging, publishing or changing signing credentials.
+
 ## Principles
 1. Proportionate inspection before implementation; deeper audit only when justified.
 2. Root cause before repair.

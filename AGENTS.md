@@ -16,6 +16,10 @@ The handoff must include PR link, actual HEAD, completed scope, persisted commit
 
 Apply [Scope-Proportional Engineering & Audit Governance](forge/CONSTITUTION.md#scope-proportional-engineering--audit-governance-owner-locked-2026-12-12). Default to targeted inspection, implementation and affected verification. Do not perform routine reverse engineering, unsolicited full-repository/global audits, or speculative refactoring. Escalate only for approved scope, concrete evidence, technical risk or mandatory gates; preserve valid evidence and finish when the approved scope is complete.
 
+## Single-user development policy (owner-locked, 2026-12-23)
+
+Aksara's only user is its owner. Apply the [Single-User Development Policy](forge/CONSTITUTION.md#single-user-development-policy-owner-locked-2026-12-23): clean architecture over legacy compatibility. Fresh installations, uninstalling and loss of earlier installation data are accepted; do not build migration, backward compatibility or backup layers for them, warn about them repeatedly, or delay work because of them. Normal operation must still preserve user data correctly.
+
 ## Mandatory Global UI Compliance Audit
 
 Before adding or changing any Android UI, read [Aksara Global UI Design Contract](docs/GLOBAL_UI_DESIGN_CONTRACT.md). Use the existing shared Liquid Glass, Liquid Glass Focus, AksaraMotion, typography and shared local vector icon registry and protected identity artwork. Do not introduce gold, white optical outlines, symbol/emoji icons, remote icon URLs or independent modal engines.
