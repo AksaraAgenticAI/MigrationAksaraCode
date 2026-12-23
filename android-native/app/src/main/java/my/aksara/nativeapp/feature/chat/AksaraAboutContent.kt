@@ -2,7 +2,8 @@ package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -12,6 +13,7 @@ import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 
 @Composable internal fun AksaraAboutContent(state:ChatState){
+    var notices by rememberSaveable{mutableStateOf(false)}
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
             Image(
@@ -27,4 +29,7 @@ import my.aksara.nativeapp.core.design.*
             AksaraText("Developed by Shaiful Ridhwan",size=10.5f,weight=550,color=AksaraColors.foregroundInk)
         }
     }
+    Spacer(Modifier.height(10.dp))
+    AksaraButton(uiLabel("Open source licences","Lesen sumber terbuka"),{notices=!notices},Modifier.fillMaxWidth(),height=38.dp)
+    if(notices){Spacer(Modifier.height(10.dp));OpenSourceNotices()}
 }

@@ -66,3 +66,28 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 |---|---|---|---|
 | 25 | Connectors → GitHub | Variable `AKSARA_GITHUB_MCP_CLIENT_ID` (sudah digunakan sekarang) | Hanya connector GitHub tidak tersedia |
 | 26 | BYOK atau ChatGPT / Codex | API key atau akaun kau sendiri | Adaptive percuma masih berfungsi |
+
+## D. Dashboard dan aplikasi bersepadu
+
+Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEATURE_PARITY.md](integrations/FEATURE_PARITY.md).
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper hidup di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper beku |
+| D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
+| D3 | Settings → Cortex, Today, Browser, Literature, System Monitor | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
+| D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
+| D5 | Tayang: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
+| D6 | Suntingan: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
+| D7 | Episteme Reader: buka PDF, EPUB dan DOCX; highlight; tutup dan buka semula | Kedudukan bacaan dan highlight kekal | Fail tidak dibuka |
+| D8 | Warden: buka, jangan hidupkan | Tiada ikon VPN | Perlindungan hidup sendiri |
+| D9 | Warden: hidupkan, sekat satu aplikasi, kemudian guna chat, connector dan Cortex | Dialog VPN Android muncul; hanya aplikasi itu disekat | Aksara hilang internet |
+| D10 | Warden: hidupkan Tor atau WireGuard untuk satu aplikasi | Aplikasi itu sahaja melalui laluan tersebut | Trafik terus biasa apabila Tor belum sedia |
+| D11 | OpenHikes: rakam berjalan 15 minit dengan skrin mati; cuba juga tutup paksa ketika merakam | Jarak dan masa munasabah, rakaman boleh dipulihkan | Garis lurus panjang, rakaman hilang |
+| D12 | OpenHikes: rancang laluan ikut denai, simpan peta luar talian, hidupkan airplane mode | Laluan dan peta kekal; amaran simpang kedengaran ketika mengikut denai | Peta kosong |
+| D13 | OpenHikes: import dan eksport GPX | Fail dibuka dalam aplikasi lain | Titik atau tempat hilang |
+| D14 | Weather: tukar hari, gerakkan jam, tolak izin lokasi | Ramalan sebenar; masih boleh pilih tempat sendiri | Suhu tidak berubah |
+| D15 | Platen: menaip dengan papan kekunci skrin dan Bluetooth, kongsi PDF, tutup paksa | Draf kekal, PDF sama dengan kertas | Huruf hilang |
+| D16 | Gutenberg, Words of Wisdom, Puisi | Rupa baharu, semua kandungan lama masih ada | Kulit buku tidak muncul ketika ada internet |
+| D17 | Tablet, foldable atau split screen | Susun atur berubah tanpa memulakan semula kerja | Kandungan terpotong |
+| D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
