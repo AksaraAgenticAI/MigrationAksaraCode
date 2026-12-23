@@ -31,6 +31,17 @@ wait_transport() {
   echo "Emulator transport did not recover" >&2
   return 1
 }
+# On the CI image Wi-Fi came back after this script had turned it off (wifi_on=2, on in airplane mode), so one request
+# is not enough. Asks again until the service says it is off; visual-offline.sh still decides whether to go on.
+wifi_off() {
+  for ((attempt=1;attempt<=30;attempt++)); do
+    a shell svc wifi disable || true
+    sleep 2
+    if grep -Fxq 'Wifi is disabled' <<< "$(a shell cmd wifi status 2>/dev/null | tr -d '\r')"; then return 0; fi
+  done
+  echo "Wi-Fi did not turn off" >&2
+  return 1
+}
 cleanup() {
   code=$?
   trap - EXIT
@@ -54,7 +65,7 @@ done
 [[ "$(a shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo "Emulator boot incomplete" >&2; exit 1; }
 a shell input keyevent 82
 a shell cmd connectivity airplane-mode enable
-a shell svc wifi disable
+wifi_off
 a shell svc data disable
 # Do not overwrite wifi_on: the Wi-Fi service owns the persisted state.
 a shell settings put global mobile_data 0
@@ -78,6 +89,7 @@ if [[ "$upgrade" != none ]]; then
 fi
 [[ "$app" != none ]] || exit "$upgrade_failed"
 wait_transport
+wifi_off
 FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-5554 "$app" "$test" "$capture"
 # The neutral layout capture disables global animations for deterministic geometry.
 # Restore them for the workspace’s separately recorded motion and lifecycle regression evidence.
