@@ -357,6 +357,7 @@ def main():
     ap.add_argument('--source-commit',required=True)
     ap.add_argument('--require-workstation-manifest',action='store_true',help='Require Full Cortex APK and matching rootfs archive')
     ap.add_argument('--allow-external-workstation',action='store_true',help='Require Basic descriptor instead of embedded rootfs; verify identical manifest/archive provenance')
+    ap.add_argument('--workstation-tag',help='Release that carries the external workstation; defaults to a release of the source commit')
     ap.add_argument('--collect-rootfs-copyright',action='store_true',help='Export exact copyright documents by SHA-256 for source review')
     ap.add_argument('--output',type=pathlib.Path,required=True)
     a=ap.parse_args()
@@ -381,7 +382,8 @@ def main():
                     if embedded or 'assets/workstation-download.json' not in z.namelist():
                         raise SystemExit('Basic APK must use an external workstation descriptor')
                     descriptor=json.loads(z.read('assets/workstation-download.json'))
-                    pattern=r'https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/cortex-qa-'+a.source_commit+r'-[0-9]+-[0-9]+/bootstrap-arm64[.]tar[.]zst'
+                    expected=re.escape(a.workstation_tag) if a.workstation_tag else 'aksara-'+a.source_commit+'-[0-9]+-[0-9]+'
+                    pattern=r'https://github[.]com/AksaraAgenticAI/MigrationAksaraCode/releases/download/'+expected+r'/bootstrap-arm64[.]tar[.]zst'
                     if not re.fullmatch(pattern,descriptor.get('url','')):
                         raise SystemExit('Basic workstation descriptor source mismatch')
                 elif not embedded or embedded['sha256']!=inputs[-1]['sha256'] or embedded['bytes']!=inputs[-1]['bytes']:

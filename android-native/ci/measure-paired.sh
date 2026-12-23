@@ -11,8 +11,8 @@ mkdir -p "$out"
 install_pair() {
   local root=$1
   # Disposable CI emulator only. Independent builds use different debug keys.
-  adb uninstall my.aksara.nativeapp.test >/dev/null 2>&1 || true
-  adb uninstall my.aksara.nativeapp >/dev/null 2>&1 || true
+  adb uninstall io.renaissance.dev.test >/dev/null 2>&1 || true
+  adb uninstall io.renaissance.dev >/dev/null 2>&1 || true
   # First-run permission dialogs are not the startup workload. Grant runtime
   # permissions equally for A, B and A on this guarded disposable emulator.
   adb install -g "$root/outputs/apk/debug/app-debug.apk"
@@ -27,7 +27,7 @@ measure android-native/baseline-artifact baseline-before
 measure android-native/build-artifact final
 measure android-native/baseline-artifact baseline-after
 install_pair android-native/build-artifact
-adb shell am start -W -n my.aksara.nativeapp/.MainActivity > "$out/final-installed-launch.txt"
+adb shell am start -W -n io.renaissance.dev/my.aksara.nativeapp.MainActivity > "$out/final-installed-launch.txt"
 python3 - "$out" <<'PY'
 import json,pathlib,statistics,sys
 root=pathlib.Path(sys.argv[1])

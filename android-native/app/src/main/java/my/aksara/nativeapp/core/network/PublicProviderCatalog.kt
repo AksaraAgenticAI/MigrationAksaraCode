@@ -96,8 +96,6 @@ internal object PublicProviderCatalog {
             limits=listOf(Limit(10,MINUTE,basis=Basis.LOCAL_PACING),Limit(100,HOUR,basis=Basis.LOCAL_PACING)),maxOutputTokens=4_096,catalogTtlMs=10*MINUTE)
     )
     val ids:Set<String> = providers.mapTo(LinkedHashSet()){it.id}
-    /** The only entry already named in the owner's existing Adaptive approval. */
-    val previouslyApproved:Set<String> = setOf("apisfreellm")
     fun provider(id:String):Provider=providers.first{it.id==id}
     /** Prompts of this endpoint reach volunteers or further operators. */
     fun standaloneOnly(id:String)=providers.firstOrNull{it.id==id}?.conversationContext==false

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Runtime permissions are checked at Aksara entry; location remains foreground-only. -->
+    <!-- Features ask for runtime permissions when used (AksaraPermissions); location remains foreground-only. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -19,7 +19,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Cortex workspace: shared-storage access is asked for only from Cortex Storage. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
@@ -40,6 +42,12 @@
                 <data android:scheme="my.aksara.nativeapp.mcp" />
             </intent-filter>
         </activity>
+        <activity android:name=".core.linux.CortexBrowserActivity" android:exported="false" android:theme="@style/Theme.Aksara" />
+        <service android:name=".feature.chat.AksaraRuntimeService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-visible interactive Linux terminal session continuity with explicit Stop action" />
+        </service>
+        <!-- ONNX Runtime would load its native library and set up Microsoft telemetry on every launch. -->
+        <provider android:name="ai.onnxruntime.TelemetryInitializer" android:authorities="${applicationId}.onnxruntime_telemetry_initializer" tools:node="remove" />
         <activity android:name=".feature.browser.AksaraBrowserActivity" android:exported="false" android:theme="@style/Theme.Aksara" />
         <service android:name=".AksaraQuickTile" android:label="Aksara" android:icon="@drawable/aksara_icon_transparent" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <receiver android:name=".AksaraTodayWidget" android:label="Aksara Today" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_today_widget_info" /></receiver>

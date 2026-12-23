@@ -96,7 +96,7 @@ internal fun publishedApkStatus(root:JSONObject,sha:String,ci:String):String {
         val release=releases.optJSONObject(i)?:continue
         val tag=release.optString("tag_name")
         if(release.optBoolean("draft")||release.optString("target_commitish")!=sha||
-            !tag.startsWith("cortex-qa-$sha-")||release.optString("published_at").isBlank()||release.isNull("published_at"))continue
+            listOf("aksara-","cortex-qa-").none{tag.startsWith("$it$sha-")}||release.optString("published_at").isBlank()||release.isNull("published_at"))continue
         val assets=release.optJSONArray("assets")?:continue
         for(j in 0 until assets.length()){
             val asset=assets.optJSONObject(j)?:continue

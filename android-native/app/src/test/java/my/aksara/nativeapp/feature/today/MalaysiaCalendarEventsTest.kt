@@ -26,12 +26,6 @@ END:VCALENDAR"""
         assertEquals("Christmas Day",MalaysiaCalendarEvents.next(events,LocalDate.of(2026,12,25))?.title)
         assertNull(MalaysiaCalendarEvents.next(events,LocalDate.of(2027,1,2)))
     }
-    @Test fun excludesPersonalCalendars(){
-        assertTrue(MalaysiaCalendarEvents.isMalaysiaHolidayCalendar("Holidays in Malaysia",""))
-        assertTrue(MalaysiaCalendarEvents.isMalaysiaHolidayCalendar("Cuti Malaysia",""))
-        assertFalse(MalaysiaCalendarEvents.isMalaysiaHolidayCalendar("Personal","person@example.com"))
-        assertFalse(MalaysiaCalendarEvents.isMalaysiaHolidayCalendar("Malaysia work","person@example.com"))
-    }
     @Test fun holidayCountdownUsesActualCalendarDaysAndLanguage(){
         val holiday=TodayHoliday(LocalDate.of(2026,12,25),"Christmas Day",false)
         assertEquals("Christmas Day · 13 days away",holidayCountdownLabel(holiday,LocalDate.of(2026,12,12),true))

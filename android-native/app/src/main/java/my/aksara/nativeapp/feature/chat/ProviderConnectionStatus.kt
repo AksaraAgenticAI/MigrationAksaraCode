@@ -5,8 +5,6 @@ object ProviderConnectionStatus {
     /** Every Free Fallback provider in display order. Display order never influences routing. */
     val expected = listOf("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm",
         "llmfaucet", "kilo", "ai_horde", "ovhcloud", "blockrun")
-    /** Providers the gateway serves and can report on; the rest are contacted by this device. */
-    val gateway = expected.filter { it in my.aksara.nativeapp.core.network.AdaptiveCredentialProviders.chatIds }
     fun state(status: String, http: Int = 0, reason: String = ""): String {
         val value = status.trim().lowercase(java.util.Locale.ROOT)
         if (reason == "cooldown" && http == 0) return "cooldown"
@@ -31,8 +29,6 @@ object ProviderConnectionStatus {
         if (backend != null) return if (backend.startsWith("Backend unreachable")) "Backend unreachable" else "Status unavailable"
         if (providers.isEmpty()) return "Unverified"
         val evaluated = expected.filter { id -> id in listOf("gemini","groq","workers_ai","openrouter") || providers.any { p -> p.first == id } }
-            // A provider the owner has not approved is neither failing nor part of the pool.
-            .filterNot { id -> providers.any { it.first == id && it.second == PublicProviderStatus.APPROVAL_REQUIRED } }
         val statuses = evaluated.map { id -> providers.firstOrNull { it.first == id }?.second?.trim()?.lowercase() ?: "unknown" }
         val failing = statuses.count { it in setOf("offline", "off", "error", "unavailable", "misconfigured", "rate limited", "degraded", "auth error", "cooldown") }
         val online = statuses.count { it == "online" }

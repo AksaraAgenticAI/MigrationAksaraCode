@@ -1,15 +1,13 @@
 package my.aksara.nativeapp.feature.today
 
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.AksaraPermissions
+import my.aksara.nativeapp.rememberAksaraPermission
 import my.aksara.nativeapp.core.runCatchingCancellable
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
-import androidx.core.content.ContextCompat
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -168,15 +166,7 @@ internal object TodayMapConfig {
     val navigationActive=session.active
     val navProgress=session.progress
     var savedRouteAvailable by remember { mutableStateOf(TodaySavedRoute.load(context)!=null) }
-    val fineGranted=ContextCompat.checkSelfPermission(context,
-        Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
-    val finePrompt=rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-        if(permissions[Manifest.permission.ACCESS_FINE_LOCATION]==true) {
-            runCatching { TodayNavigationService.start(context) }
-                .onFailure { error="Gagal menghidupkan navigasi: "+it.message }
-        } else error="Navigasi skrin terkunci memerlukan lokasi tepat."
-    }
+    val preciseLocation=rememberAksaraPermission(AksaraPermission.PRECISE_LOCATION)
     LaunchedEffect(session.routeEpoch) {
         if(session.routeEpoch>0L)TodaySavedRoute.load(context)?.let {
             route=it
@@ -404,12 +394,12 @@ internal object TodayMapConfig {
                             val currentRoute=route
                             if(currentRoute==null || !TodaySavedRoute.save(context,currentRoute)) {
                                 error="Tidak dapat menyimpan laluan untuk navigasi."
-                            } else if(fineGranted) {
-                                runCatching { TodayNavigationService.start(context) }
-                                    .onFailure { error="Gagal memulakan navigasi: "+it.message }
-                            } else {
-                                finePrompt.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,
-                                    Manifest.permission.ACCESS_FINE_LOCATION))
+                            } else preciseLocation.request(true) { granted ->
+                                if(granted) {
+                                    runCatching { TodayNavigationService.start(context) }
+                                        .onSuccess { AksaraPermissions.offerNotifications(context) }
+                                        .onFailure { error="Gagal memulakan navigasi: "+it.message }
+                                } else error="Navigasi skrin terkunci memerlukan lokasi tepat."
                             }
                         }
                     },Modifier.fillMaxWidth(),height=38.dp,size=11f)

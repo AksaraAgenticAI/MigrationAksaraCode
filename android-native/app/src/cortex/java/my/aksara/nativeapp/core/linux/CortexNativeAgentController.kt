@@ -314,7 +314,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         jobs[slot]=job
         NativeRuntimeBus.cancellations.register(activityLabel,cancellationOwner){cancel(slot)}
-        AksaraRuntimeService.start(app);changed();job.start()
+        AksaraRuntimeService.start(app);my.aksara.nativeapp.AksaraPermissions.offerNotifications(app);changed();job.start()
         return true
     }
     private suspend fun persistHistory(slot:CortexSlot){

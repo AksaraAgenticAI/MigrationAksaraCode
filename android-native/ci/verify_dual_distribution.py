@@ -4,8 +4,11 @@ import hashlib
 import json
 import re
 import sys
+import urllib.request
 import zipfile
 from pathlib import Path
+
+from stage_online_workstation import ARCHIVE, PUBLISHED_TAG, RELEASES
 
 PAYLOAD = "assets/bootstrap-arm64.tar.zst"
 DOWNLOAD = "assets/workstation-download.json"
@@ -45,26 +48,46 @@ def verify(full_path, basic_path, tag):
     )
     print("Basic/Full application parity and pinned workstation verified")
 
-def release_tag(basic_path, archive_path, manifest_path, source_sha, run_id):
-    """Use the actual APK build attempt even if only release-apk is rerun."""
-    assert re.fullmatch(r"[a-f0-9]{40}", source_sha)
-    assert re.fullmatch(r"[0-9]+", run_id)
+def bound_workstation(basic_path):
+    """The release tag, manifest bytes and manifest the APK itself will use to download its workstation."""
     with zipfile.ZipFile(basic_path) as basic:
         assert PAYLOAD not in basic.namelist(), "Basic APK must not embed the workstation"
         assert len([n for n in basic.namelist() if n == DOWNLOAD]) == 1
         assert len([n for n in basic.namelist() if n == MANIFEST]) == 1
         url = json.loads(basic.read(DOWNLOAD))["url"]
         manifest_bytes = basic.read(MANIFEST)
-    prefix = "https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases/download/"
-    match = re.fullmatch(re.escape(prefix) +
-        r"(cortex-qa-" + source_sha + "-" + run_id + r"-[0-9]+)/bootstrap-arm64[.]tar[.]zst", url)
-    assert match, "Basic APK release URL does not belong to this source and run"
+    match = re.fullmatch(re.escape(RELEASES) + "(" + PUBLISHED_TAG.pattern + ")/" + re.escape(ARCHIVE), url)
+    assert match, "Workstation is not downloaded from an Aksara release"
+    return match.group(1), manifest_bytes, json.loads(manifest_bytes)
+
+def published_tag(basic_path, archive_path, manifest_path):
+    """The release this APK depends on, once the APK, manifest and archive are proven to agree."""
+    tag, manifest_bytes, manifest = bound_workstation(basic_path)
     assert Path(manifest_path).read_bytes() == manifest_bytes, "Release manifest differs from Basic APK"
-    manifest = json.loads(manifest_bytes)
     assert Path(archive_path).stat().st_size == manifest["payloadBytes"], "Release payload size mismatch"
     with open(archive_path, "rb") as stream:
         assert hashlib.file_digest(stream, "sha256").hexdigest() == manifest["payloadSha256"], "Release payload hash mismatch"
-    return match.group(1)
+    return tag
+
+def release_tag(basic_path, archive_path, manifest_path, source_sha, run_id):
+    """Use the actual APK build attempt even if only the publication job is rerun."""
+    assert re.fullmatch(r"[a-f0-9]{40}", source_sha)
+    assert re.fullmatch(r"[0-9]+", run_id)
+    tag, _, _ = bound_workstation(basic_path)
+    assert re.fullmatch("aksara-" + source_sha + "-" + run_id + "-[0-9]+", tag), "Basic APK release URL does not belong to this source and run"
+    return published_tag(basic_path, archive_path, manifest_path)
+
+def verify_download(basic_path, open_url=urllib.request.urlopen):
+    """Download the workstation exactly as a phone does: from the URL in the APK, with no credentials."""
+    tag, _, manifest = bound_workstation(basic_path)
+    digest_value, size = hashlib.sha256(), 0
+    with open_url(RELEASES + tag + "/" + ARCHIVE, timeout=120) as response:
+        while chunk := response.read(1 << 20):
+            digest_value.update(chunk)
+            size += len(chunk)
+    assert size == manifest["payloadBytes"], f"Downloaded {size} bytes, expected {manifest['payloadBytes']}"
+    assert digest_value.hexdigest() == manifest["payloadSha256"], "Downloaded workstation hash mismatch"
+    return f"{RELEASES}{tag}/{ARCHIVE}\n{size} bytes, SHA-256 {digest_value.hexdigest()}, downloaded without credentials"
 
 GITHUB_ASSET_LIMIT = 2 * 1024**3
 
@@ -85,5 +108,9 @@ if __name__ == "__main__":
         print(publication_mode(*sys.argv[2:]))
     elif len(sys.argv)>1 and sys.argv[1]=="--release-tag":
         print(release_tag(*sys.argv[2:]))
+    elif len(sys.argv)>1 and sys.argv[1]=="--published-tag":
+        print(published_tag(*sys.argv[2:]))
+    elif len(sys.argv)>1 and sys.argv[1]=="--download":
+        print(verify_download(*sys.argv[2:]))
     else:
         verify(*sys.argv[1:])

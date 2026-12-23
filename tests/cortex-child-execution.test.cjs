@@ -51,7 +51,7 @@ test('Cortex exposes Git to gh and opens queued browser requests in the built-in
  const build=fs.readFileSync('android-native/scripts/build-cortex-workstation.sh','utf8');
  const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
  const screen=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
- const manifest=fs.readFileSync('android-native/app/src/cortex/AndroidManifest.xml','utf8');
+ const manifest=fs.readFileSync('android-native/app/src/main/AndroidManifest.xml','utf8');
  const browser=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexBrowserActivity.kt','utf8');
   const sharedBrowser=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/browser/AksaraBrowserActivity.kt','utf8');
  assert.match(build,/ln -sfn \/usr\/bin\/git "\$root\/usr\/local\/bin\/git"/);

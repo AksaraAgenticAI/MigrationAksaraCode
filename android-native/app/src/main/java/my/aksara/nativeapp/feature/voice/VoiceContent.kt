@@ -1,10 +1,9 @@
 package my.aksara.nativeapp.feature.voice
 
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.rememberAksaraPermission
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -138,15 +137,28 @@ private fun voiceStyleInstruction():String=
     val latestClose by rememberUpdatedState(onClose)
     val endSession:()->Unit={if(!ended){ended=true;closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");latestClose()}}
     my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Voice",!ended&&state.phase in setOf("connecting","reconnecting","listening","thinking","speaking","paused"),endSession)
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        if (!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
-            if(!startVoice())return@rememberLauncherForActivityResult
-            client.refreshAudioRoute()
-            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S &&
-                results[Manifest.permission.BLUETOOTH_CONNECT]==false)
-                permissionError="Kebenaran Bluetooth tidak diberikan. Earphone mungkin tidak boleh digunakan untuk Voice."
-            else permissionError=null
-        } else permissionError="Izin mikrofon ditolak. Tiada audio dihantar."
+    val microphone=rememberAksaraPermission(AksaraPermission.MICROPHONE)
+    val bluetooth=rememberAksaraPermission(AksaraPermission.BLUETOOTH)
+    fun requestVoice(explicit:Boolean) {
+        microphone.request(explicit) { granted ->
+            if(ended)return@request
+            if(!granted) {
+                permissionError=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Microphone permission denied. No audio is sent.","Kebenaran mikrofon ditolak. Tiada audio dihantar.")
+                return@request
+            }
+            permissionError=null
+            if(!startVoice())return@request
+            // Only a connected Bluetooth headset, or the route picker, needs the Nearby devices permission.
+            if(!bluetooth.granted&&(initialRoutePicker||(VoiceAudioPreferences.bluetoothConnected(context)&&
+                    !preferences.getBoolean("bluetooth_permission_requested",false)))) {
+                preferences.edit().putBoolean("bluetooth_permission_requested",true).apply()
+                bluetooth.request(false) { allowed ->
+                    if(ended)return@request
+                    if(allowed)client.refreshAudioRoute()
+                    else permissionError=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Bluetooth permission denied. A Bluetooth headset may not work for Voice.","Kebenaran Bluetooth ditolak. Fon kepala Bluetooth mungkin tidak berfungsi untuk Voice.")
+                }
+            }
+        }
     }
     val owner=LocalLifecycleOwner.current
     DisposableEffect(owner,client){
@@ -154,27 +166,15 @@ private fun voiceStyleInstruction():String=
             when(event){
                 Lifecycle.Event.ON_STOP -> {closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
                 Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startVoice()
-                Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){closeLive();permissionError="Izin mikrofon diperlukan."}
+                Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){closeLive();permissionError=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Microphone permission required.","Kebenaran mikrofon diperlukan.")}
                 else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
         onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
     }
-    LaunchedEffect(client){
-        val required=buildList {
-            if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
-                add(Manifest.permission.RECORD_AUDIO)
-            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.S &&
-                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED &&
-                (initialRoutePicker || !preferences.getBoolean("bluetooth_permission_requested",false))) {
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-                preferences.edit().putBoolean("bluetooth_permission_requested",true).apply()
-            }
-        }
-        if(!ended){if(required.isEmpty())startVoice() else permission.launch(required.toTypedArray())}
-    }
-    VoiceScreen(state,onClose=endSession,actionableError=permissionError,onMic={client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,
+    LaunchedEffect(client){if(!ended)requestVoice(false)}
+    VoiceScreen(state,onClose=endSession,actionableError=permissionError,onMic={if(microphone.granted)client.setMic(!state.mic) else requestVoice(true)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,
         onPushToTalk={enabled->
             client.setPushToTalk(enabled)
             preferences.edit().putBoolean("push_to_talk",enabled).apply()

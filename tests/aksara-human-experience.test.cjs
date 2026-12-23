@@ -131,22 +131,11 @@ test("Dreaming queues successful assistant IDs locally after archive save and ke
  assert.match(policy,/AksaraMemoryProfile\.isProviderEvidence\(it\)/);
 });
 
-test("Cortex preview and stable use the same Android speech implementation and variant",()=>{
- const gradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
- const workflow=fs.readFileSync(path.join(__dirname,"../.github/workflows/aksara-cortex-preview.yml"),"utf8");
- assert.match(workflow,/tasks=\(assembleDebug\)/);
- assert.match(workflow,/-PaksaraPreviewSuffix=[\s\S]*-PaksaraStableCortex=true[\s\S]*-PenableCortexPreview=true/);
- assert.match(gradle,/getByName\("debug"\)[\s\S]*applicationIdSuffix = "\.cortex"[\s\S]*applicationIdSuffix = aksaraPreviewSuffix/);
+test("every build variant uses the one Android speech implementation",()=>{
  const input=read("feature/voice/AksaraSpeechInput.kt");
  assert.doesNotMatch(input,/BuildConfig\.|\.packageName|\.applicationId/);
  assert.match(input,/VoiceCaptureOwner.lease.release\(this\)/);
  assert.match(input,/object SpeechRestartPolicy/);
-});
-
-test("combined QA selects the shared Android input without Cortex-specific source overrides",()=>{
- const qa=fs.readFileSync(path.join(__dirname,"../.github/workflows/android-source-check.yml"),"utf8");
- assert.match(qa,/qa\/native-askesis-dreaming/);
- assert.match(qa,/"-PaksaraPreviewSuffix=\$suffix" :app:assembleDebug/);
  const src=path.join(__dirname,"../android-native/app/src");
  for(const variant of ["cortex","noCortex","debug","release"]){
    assert.ok(!fs.existsSync(path.join(src,variant,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt")));

@@ -1,10 +1,9 @@
 package my.aksara.nativeapp.feature.today
 
-import android.Manifest
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.rememberAksaraPermission
 import android.content.Context
 import android.location.Location
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -195,14 +194,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     var consumedRefreshEpoch by remember { mutableIntStateOf(0) }
     val dashboard=androidx.lifecycle.viewmodel.compose.viewModel<TodayDashboardViewModel>()
     var clock by remember { mutableStateOf(ZonedDateTime.now(malaysiaZone)) }
-    val todayPermissionPrompt=rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        permissionLocation=hasTodayLocationPermission(context) ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION]==true ||
-            grants[Manifest.permission.ACCESS_FINE_LOCATION]==true
-        epoch++
-    }
-    // Startup owns the automatic permission prompt; the weather card remains a manual retry.
+    val todayLocationPermission=rememberAksaraPermission(AksaraPermission.LOCATION)
     LaunchedEffect(resumed) {
         if(resumed) permissionLocation=hasTodayLocationPermission(context)
     }
@@ -554,10 +546,10 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 Modifier.weight(1f),height=42.dp,size=10.5f)
                             AksaraButton(uiLabel("Allow location","Benarkan lokasi"),{
                                 detailWindow=null
-                                todayPermissionPrompt.launch(arrayOf(
-                                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                                    Manifest.permission.ACCESS_FINE_LOCATION
-                                ))
+                                todayLocationPermission.request(true) {
+                                    permissionLocation=hasTodayLocationPermission(context)
+                                    epoch++
+                                }
                             },Modifier.weight(1f),height=42.dp,size=10.5f)
                         }
                     }

@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(root+p,'utf8');
 test('access lock has a distinct capture policy and shared selector',()=>{
  const a=read('MainActivity.kt'),s=read('feature/chat/AksaraSettings.kt');
  assert.match(a,/VaultCapturePolicy\.blocks\(vaultLocked\.value,vaultAuthentication\.value,captureOwners\.isNotEmpty\(\)/);
- assert.match(a,/setVaultLocked\(false\);refreshEntryPermissions\(\)/);
+ assert.match(a,/AksaraPermissionHost\(this\)\{!vaultLocked\.value\}/);
  const privacy=read('feature/chat/AksaraPrivacyDataControl.kt');
  assert.match(privacy,/AksaraCompactSelector\(uiLabel\("Access Lock","Kunci Akses"\),listOf\(on,off\),if\(lockedEnabled\)on else off,enabled=enabled&&!authenticating/);
  assert.match(privacy,/activity\.setVaultEnabled\(choice==on\)/);

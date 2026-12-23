@@ -191,8 +191,7 @@ test("App-owned native modals register with the workspace and never enable cross
   assert.match(screen,/LocalAksaraModalRegistry provides modalRegistry/);
   assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\)/);
   assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
-  assert.match(activity,/if\(showStorage\) AksaraNativeGlassDialog/);
-  assert.doesNotMatch(activity,/storageBackdrop/);
+  assert.doesNotMatch(activity,/Dialog\(/);
   assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
   for(const file of [main+"feature/chat/AutonomousVideoCard.kt",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexArtifacts.kt",

@@ -5,6 +5,8 @@ const read=p=>fs.readFileSync(p,'utf8');
 const root='android-native/app/src/cortex/';
 const build=read('android-native/scripts/build-cortex-workstation.sh');
 const wf=read('.github/workflows/aksara-cortex-preview.yml');
+const stage=read('android-native/ci/stage_online_workstation.py');
+const gradle=read('android-native/app/build.gradle.kts');
 const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
 const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
 test('workstation uses arm64 sealed payload, network-isolated checks, online APK budget',()=>{
@@ -14,15 +16,18 @@ test('workstation uses arm64 sealed payload, network-isolated checks, online APK
   assert.match(build,/apt-mark hold libc6 libc-bin/);
   assert.match(build,/zstd -t/);
   assert.match(wf,/ubuntu-24\.04-arm/);
-  assert.match(wf,/integration\/cortex-full-workstation/);
-  assert.match(wf,/payloadSha256/);
+  assert.match(wf,/^    branches: \[main\]$/m);
+  assert.match(stage,/sha256\(archive\) == manifest\["payloadSha256"\]/);
   assert.match(wf,/os\.path\.getsize\(sys\.argv\[1\]\) < 1000000000/);
   assert.match(wf,/APK exceeds distribution budget/);
 });
 test('single online APK delivers the entire verified workstation without a Full build toggle',()=>{
   assert.doesNotMatch(wf,/AKSARA_BUILD_FULL/);
-  assert.ok(wf.includes('-PaksaraCortexBasic=true'));
-  assert.ok(wf.includes("(out/p.name).unlink(missing_ok=True)"));
+  assert.match(gradle,/enableCortexPreview = [^\n]*\?: true$/m);
+  assert.match(gradle,/cortexBasic = enableCortexPreview && [^\n]*\?: true\)$/m);
+  assert.doesNotMatch(wf,/-P(enableCortexPreview|aksaraCortexBasic|aksaraStableCortex|aksaraPreviewSuffix)/);
+  assert.ok(wf.includes('stage_online_workstation.py release workstation-payload'));
+  assert.ok(stage.includes('(assets / ARCHIVE).unlink(missing_ok=True)'));
   assert.ok(wf.includes("assert 'assets/bootstrap-arm64.tar.zst' not in names"));
   assert.ok(wf.includes("assert 'assets/workstation-download.json' in names"));
   assert.ok(wf.includes('--allow-external-workstation'));
@@ -161,13 +166,13 @@ test('Android excludes only incompatible CUDA accelerator before sealing and ret
   assert.match(build,/test "\$bytes" -lt 2100000000/);
   assert.doesNotMatch(build,/test "\$bytes" -lt 1800000000/);
   assert.ok(2100000000 < 2 ** 31);
-  assert.match(wf,/manifest\['payloadBytes'\] < 2147483648/);
+  assert.match(stage,/GITHUB_ASSET_LIMIT = 2 \* 1024\*\*3/);
 });
 
 test('PPTX uses the active apt Python site and a checksum-verified repair asset',()=>{
   assert.match(build,/--target "\$python_site"/);
   assert.match(build,/numpy\.__file__/);
-  assert.match(wf,/shutil\.copyfile\(src\/wheel,out\/wheel\)/);
+  assert.match(stage,/"python_pptx-1\.0\.2-py3-none-any\.whl": WHEEL_SHA256/);
   assert.match(wf,/z\.read\('assets\/python_pptx-1\.0\.2-py3-none-any\.whl'\)/);
   assert.match(runtime,/stageRepairWheel/);
   assert.match(runtime,/MessageDigest\.getInstance\("SHA-256"\)/);
@@ -317,7 +322,7 @@ test('Hermes bytecode uses canonical installed path and retains isolated compila
 test('Final Cortex APK verifies the approved native inference payload before publication',()=>{
   assert.ok(wf.includes('python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > delivery/local-generative-apk.json'));
   assert.ok(wf.includes('SOURCE-COMMIT.txt local-generative-apk.json'));
-  assert.ok(wf.includes('cp "$apk" delivery/Aksara-Basic-arm64.apk'));
+  assert.ok(wf.includes('cp "$apk" delivery/Aksara-unsigned.apk'));
   assert.doesNotMatch(wf,/basic-local-generative-apk\.json/);
 });
 
@@ -359,15 +364,63 @@ test('tar build dependencies cannot replace GNU coreutils in the delivered root'
   assert.match(build,/CORTEX_TAR_COMPAT_OK/);
 });
 
-test('tar builder hotfix runs cold QA without release publication and verifies the sealed archive',()=>{
-  const branches=wf.match(/branches: \[([^\n]+)\]/)[1].split(',').map(s=>s.trim());
-  const release=wf.slice(wf.indexOf('  release-apk:')).split('runs-on:')[0];
-  for(const branch of ['fix/cortex-tar-builder-isolation','fix/cortex-tar-unprivileged-builder']){
-    assert.ok(branches.includes(branch),branch);
-    assert.ok(!release.includes(branch),branch);
-  }
+const jobs=Object.fromEntries(wf.slice(wf.indexOf('\njobs:\n')).split(/\n(?=  [a-z-]+:\n)/).slice(1).map(job=>[job.trim().split(':')[0],job]));
+test('the workstation is sealed with tar evidence and only an explicit request on main can publish',()=>{
   assert.match(build,/final-tar-compatibility-smoke\.txt/);
   assert.match(wf,/final-tar-compatibility-smoke\.txt > WORKSTATION-SHA256SUMS/);
+  assert.deepEqual(Object.keys(jobs),['request','workstation','cortex','qa-apk','sign-apk','release-apk']);
+  assert.match(jobs['release-apk'],/^    if: github\.ref == 'refs\/heads\/main' && inputs\.action == 'Publish release'$/m);
+  for(const [name,job] of Object.entries(jobs)){
+    assert.equal(/contents: write/.test(job),name==='release-apk',name+' may write to the repository only to publish');
+    assert.equal(/gh release (create|upload|edit)/.test(job),name==='release-apk',name);
+  }
+  // Building and testing privately is the default, so a hurried click publishes nothing.
+  assert.match(wf,/action:\n[^\n]*\n        type: choice\n        default: Build and verify only\n/);
+  assert.match(wf,/certificate:\n[^\n]*\n        type: choice\n        default: QA certificate\n/);
+});
+
+test('the signing key reaches only main, and the job that signs cannot publish',()=>{
+  const secrets=['CORTEX_KEYSTORE_B64','CORTEX_KEYSTORE_PASSWORD','CORTEX_KEY_ALIAS','CORTEX_KEY_PASSWORD'];
+  for(const [name,job] of Object.entries(jobs))for(const secret of secrets)
+    assert.equal(job.includes('${{ secrets.'+secret+' }}'),['request','sign-apk'].includes(name),name+' '+secret);
+  assert.match(jobs['sign-apk'],/^    if: github\.ref == 'refs\/heads\/main' && \(/m);
+  const configuration=jobs.request.slice(jobs.request.indexOf('name: Require complete release signing'));
+  assert.match(configuration,/^        if: github\.ref == 'refs\/heads\/main' && \(/m);
+  assert.match(jobs['sign-apk'],/sign_release_apk\.py sign/);
+  assert.match(jobs['release-apk'],/needs: \[cortex, sign-apk\]/);
+  const publication=['verify-native-gateway.cjs --contract-only','sign_release_apk.py verify','gh release create'].map(step=>jobs['release-apk'].indexOf(step));
+  assert.ok(publication[0]>0&&publication[0]<publication[1]&&publication[1]<publication[2],String(publication));
+  assert.doesNotMatch(jobs['release-apk'],/Aksara-unsigned/);
+  assert.match(jobs.cortex,/:app:assembleRelease /);
+  assert.doesNotMatch(wf,/app-debug\.apk|assembleDebug|Preview|aksaraMinify/);
+});
+
+test('a private build is installable, cannot be mistaken for a release and can obtain its workstation',()=>{
+  const qa=jobs['qa-apk'];
+  assert.match(qa,/if: inputs\.action == 'Build and verify only' && inputs\.certificate == 'QA certificate'/);
+  assert.match(qa,/sign_release_apk\.py qa/);
+  assert.match(qa,/OU=Not for release/);
+  assert.match(qa,/upload-artifact@/);
+  assert.match(jobs.cortex,/stage_online_workstation\.py published/);
+  assert.match(jobs.cortex,/verify_dual_distribution\.py --download "\$apk"/);
+  // The application accepts exactly the release names the build can bind to; the hash is what it trusts.
+  assert.match(stage,/PUBLISHED_TAG = re\.compile\(r"\(\?:aksara\|cortex-qa\)-\[a-f0-9\]\{40\}-\[0-9\]\+-\[0-9\]\+"\)/);
+  assert.match(runtime,/releases\/download\/\(\?:aksara\|cortex-qa\)-\[a-f0-9\]\{40\}-\[0-9\]\+-\[0-9\]\+\/bootstrap-arm64/);
+  assert.match(runtime,/check\(LinuxPayloadDownload\.verify\(archive, spec\)\)/);
+});
+
+test('every pull request validates the Cortex application without signing secrets',()=>{
+  const source=read('.github/workflows/android-source-check.yml');
+  const compile=source.slice(source.indexOf('\n  android-compile:'));
+  assert.match(compile,/prepare_cortex_online\.sh/);
+  assert.match(compile,/:app:assembleRelease/);
+  assert.match(compile,/sign_release_apk\.py check/);
+  assert.match(compile,/test_sign_release_apk\.py/);
+  assert.match(compile,/check_e5_tokenizer_alignment\.py/);
+  // GitHub counts a skipped required check as passed: only an explicit prose-only decision may skip.
+  assert.match(compile,/if: \$\{\{ !cancelled\(\) && [^\n]*needs\.scope\.outputs\.build != 'false' \}\}/);
+  assert.doesNotMatch(source,/secrets\./);
+  assert.doesNotMatch(source,/enableCortexPreview=false/);
 });
 
 test('GNU tar package configure runs without root in the disposable builder',()=>{

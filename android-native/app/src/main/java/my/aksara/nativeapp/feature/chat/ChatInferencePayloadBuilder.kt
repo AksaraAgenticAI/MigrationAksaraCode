@@ -60,7 +60,7 @@ internal class ChatInferencePayloadBuilder(
             ambientReply=ambientReply,
             semanticFactTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticFactTopics
         )
-        val adaptiveContextAllowed=AdaptivePoolConsent.allowed(app)
+        val adaptiveContextAllowed=AdaptiveContextSharing.allowed(app)
         val attachmentMedia=actionOffer.attachmentMediaOnly&&actionOffer.personalMedia&&!publicOnly&&!hasEpisode
         val semanticRouting=(nativeEligible||attachmentMedia)&&!hasEpisode
         if(semanticRouting){

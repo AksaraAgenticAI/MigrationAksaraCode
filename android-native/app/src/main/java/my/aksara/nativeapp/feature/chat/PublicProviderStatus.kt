@@ -11,14 +11,13 @@ internal interface DirectProviderStatus{
     val ids:Set<String>
     fun rows():List<ProviderHealthDetail>
     fun capabilities():List<ProviderCapabilityGroup>
-    /** Synthetic check of one provider, or of every approved one when [target] is blank. */
+    /** Synthetic check of one provider, or of every one when [target] is blank. */
     suspend fun probe(target:String)
 }
 
-internal class PublicProviderStatus(private val engine:PublicInferenceEngine,private val approved:(String)->Boolean):DirectProviderStatus{
+internal class PublicProviderStatus(private val engine:PublicInferenceEngine):DirectProviderStatus{
     override val ids=PublicProviderCatalog.ids
     override fun rows()=PublicProviderCatalog.providers.map{p->
-        if(!approved(p.id))return@map ProviderHealthDetail(p.id,p.name,APPROVAL_REQUIRED,"",null,null,APPROVAL_REQUIRED,emptyList())
         val v=engine.health.view(p.id)
         val capacity=engine.capacity(p.id)
         // An endpoint that answered can still have no model left to ask: each one has its own allowance.
@@ -31,18 +30,17 @@ internal class PublicProviderStatus(private val engine:PublicInferenceEngine,pri
         val v=engine.health.view(p.id)
         val capacity=engine.capacity(p.id)
         ProviderCapabilityGroup(p.id,listOfNotNull(
-            ProviderCapabilityDetail("chat",true,approved(p.id),"direct_public_endpoint",v.verifiedAt!=null,v.model.takeIf{v.verifiedAt!=null}.orEmpty(),v.verifiedAt),
+            ProviderCapabilityDetail("chat",true,true,"direct_public_endpoint",v.verifiedAt!=null,v.model.takeIf{v.verifiedAt!=null}.orEmpty(),v.verifiedAt),
             // Listed as reading images is a claim; an answered image is the proof.
-            if(capacity.vision==0)null else ProviderCapabilityDetail("vision",true,approved(p.id),"direct_public_endpoint",capacity.visionProven!=null,capacity.visionProven.orEmpty())),engine.modelCount(p.id))
+            if(capacity.vision==0)null else ProviderCapabilityDetail("vision",true,true,"direct_public_endpoint",capacity.visionProven!=null,capacity.visionProven.orEmpty())),engine.modelCount(p.id))
     }
     override suspend fun probe(target:String):Unit=coroutineScope{
-        PublicProviderCatalog.providers.filter{approved(it.id)&&(target.isBlank()||it.id==target)}
+        PublicProviderCatalog.providers.filter{target.isBlank()||it.id==target}
             // A provider that answered within the last minutes needs no second proof and keeps its allowance.
             .filter{target.isNotBlank()||engine.health.view(it.id).status!="online"}
             .forEach{p->launch{withTimeoutOrNull(PROBE_TIMEOUT_MS){engine.probe(p.id)}}}
     }
     companion object{
-        const val APPROVAL_REQUIRED="approval required"
         private const val PROBE_TIMEOUT_MS=25_000L
     }
 }

@@ -80,7 +80,7 @@ internal object AutonomousTaskQueue {
     }
     fun canRecover(c:Context,id:String)=runCatching{
         val q=load(c,id)
-        q.state in setOf("queued","running")&&!paused(c,id)&&AutonomousWorkspace.automaticRoute(q.routeBinding)&&AdaptivePoolConsent.allowed(c)
+        q.state in setOf("queued","running")&&!paused(c,id)&&AutonomousWorkspace.automaticRoute(q.routeBinding)&&AdaptiveContextSharing.allowed(c)
     }.getOrDefault(false)
     fun canResume(c:Context,id:String)=runCatching{
         val q=load(c,id)

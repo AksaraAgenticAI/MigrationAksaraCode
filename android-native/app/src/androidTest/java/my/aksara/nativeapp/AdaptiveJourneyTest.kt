@@ -37,19 +37,19 @@ class AdaptiveJourneyTest {
 
     @Test fun openAksaraAndStartChatting() {
         assumeTrue("Live journey not requested", InstrumentationRegistry.getArguments().getString("aksaraLive") == "1")
-        // Only the recorded provider approval is cleared: a new installation has none.
+        // A new installation has no recorded privacy choice.
         context.getSharedPreferences("aksara_adaptive_pool_approval", Context.MODE_PRIVATE).edit().clear().commit()
         val launched = System.currentTimeMillis(); fun ms() = System.currentTimeMillis() - launched
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         await(By.desc("Write a message to Aksara"), 240_000); note("chatReadyMs", ms())
-        assertFalse("Main Chat opens without a provider question", device.wait(Until.hasObject(By.text("Allow All 13")), 8_000) == true)
+        assertFalse("Main Chat opens without a provider question", device.wait(Until.hasObject(By.textContains("Allow")), 8_000) == true)
         shot("j1-main-chat")
         val asked = System.currentTimeMillis()
         ask("Kenapa langit berwarna biru? Jawab dalam satu ayat pendek.")
         shot("j2-asked")
         val reply = await(By.textContains("cahaya"), 240_000)
         note("firstAnswerMs", System.currentTimeMillis() - asked); note("reply", reply.text.take(300)); shot("j3-answer")
-        assertFalse("Nor while chatting", device.hasObject(By.text("Allow All 13")))
+        assertFalse("Nor while chatting", device.hasObject(By.textContains("Allow")))
         note("health", health().take(4_000))
     }
 }

@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.AksaraPermission
+import my.aksara.nativeapp.rememberAksaraPermission
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -169,7 +171,7 @@ internal fun AksaraDeepResearch() {
     val scope=rememberCoroutineScope()
     // Evidence comes from the gateway, which searches and reports its sources. Writing it up is ordinary inference.
     val api=remember{ChatApi(BuildConfig.API_ORIGIN)}
-    val synthesisApi=remember(context){ChatApi(BuildConfig.API_ORIGIN).withPublicInference(AdaptivePoolConsent.engine(context))}
+    val synthesisApi=remember(context){ChatApi(BuildConfig.API_ORIGIN).withPublicInference(AdaptiveContextSharing.engine(context))}
     val checkpoint=remember(context){ResearchCheckpoint(context)}
     var topic by remember{mutableStateOf("")}
     var activeTopic by remember{mutableStateOf("")}
@@ -182,7 +184,7 @@ internal fun AksaraDeepResearch() {
     var persist by remember{mutableStateOf(false)}
     var notify by remember{mutableStateOf(false)}
     var checkpointStatus by remember{mutableStateOf("")}
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->notify=granted}
+    val notifications=rememberAksaraPermission(AksaraPermission.NOTIFICATIONS)
     LaunchedEffect(checkpoint){
         try {
             val saved=withContext(Dispatchers.IO){checkpoint.load()}
@@ -288,8 +290,7 @@ internal fun AksaraDeepResearch() {
         },Modifier.weight(1f),height=34.dp,enabled=job==null)
         AksaraButton(if(notify)uiLabel("Notifications: On","Notifikasi ON") else uiLabel("Notifications: Off","Notifikasi OFF"),{
             if(notify){notify=false;ResearchNotifications.clear(context)}
-            else if(android.os.Build.VERSION.SDK_INT>=33&&!ResearchNotifications.allowed(context))permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            else notify=ResearchNotifications.allowed(context)
+            else notifications.request(true){notify=ResearchNotifications.allowed(context)}
         },Modifier.weight(1f),height=34.dp,enabled=job==null)
     }
     if(checkpointStatus.isNotBlank())AksaraText(checkpointStatus,size=10f,color=AksaraColors.muted)

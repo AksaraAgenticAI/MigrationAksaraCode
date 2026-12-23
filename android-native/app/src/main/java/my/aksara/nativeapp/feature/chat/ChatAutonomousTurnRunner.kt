@@ -105,6 +105,7 @@ internal object ChatAutonomousTurnRunner {
                         "Selesai: "+report.completed+" · Separa: "+report.partial+" · Tidak tersedia: "+report.unavailable+"\n\n"+report.text to !unavailableOutcome
                 }else{
                 responseTool="autonomous.artifact"
+                my.aksara.nativeapp.AksaraPermissions.offerNotifications(ctx)
                 val file=AutonomousCore.execute(ctx,api,assistantId,task,progress,approve=approve)
                 val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")"Kod sumber sahaja, tidak dijalankan.\n" else ""
                 val partial=detail.startsWith("Projek separa siap")

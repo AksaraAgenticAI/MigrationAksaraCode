@@ -14,7 +14,7 @@ function fixture(change) {
   try {
     const put=(name,value)=>fs.writeFileSync(path.join(root,name),value);
     for(const mode of ["cold","warm","hot"])for(let i=1;i<=10;i++)
-      put(mode+"-"+i+".txt","Status: ok\nActivity: my.aksara.nativeapp/.MainActivity\n"+(mode==="hot"&&i===1?"":"TotalTime: 100\n"));
+      put(mode+"-"+i+".txt","Status: ok\nActivity: io.renaissance.dev/my.aksara.nativeapp.MainActivity\n"+(mode==="hot"&&i===1?"":"TotalTime: 100\n"));
     for(let i=1;i<=10;i++){
       put("warm-pid-before-"+i+".txt","123\n");put("warm-pid-after-"+i+".txt","123\n");
     }

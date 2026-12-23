@@ -1,10 +1,13 @@
 import hashlib
+import io
 import json
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 import importlib.util
+sys.path.insert(0, str(Path(__file__).parent))
 spec = importlib.util.spec_from_file_location('dual', Path(__file__).with_name('verify_dual_distribution.py'))
 dual = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dual)
@@ -41,7 +44,7 @@ class DistributionTest(unittest.TestCase):
     def test_release_retry_uses_embedded_build_attempt_and_exact_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             sha="a"*40
-            tag="cortex-qa-"+sha+"-123-1"
+            tag="aksara-"+sha+"-123-1"
             full,basic=self.make(directory,tag=tag)
             archive=Path(directory)/"bootstrap-arm64.tar.zst"
             manifest=Path(directory)/"workstation-manifest.json"
@@ -54,6 +57,39 @@ class DistributionTest(unittest.TestCase):
             archive.write_bytes(b"z"*8192)
             with self.assertRaisesRegex(AssertionError,"hash mismatch"):
                 dual.release_tag(basic,archive,manifest,sha,"123")
+    def test_private_build_names_the_release_it_depends_on(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tag="cortex-qa-"+"b"*40+"-7-1"
+            full,basic=self.make(directory,tag=tag)
+            archive=Path(directory)/"bootstrap-arm64.tar.zst"
+            manifest=Path(directory)/"workstation-manifest.json"
+            with zipfile.ZipFile(full) as z:
+                archive.write_bytes(z.read(dual.PAYLOAD))
+                manifest.write_bytes(z.read(dual.MANIFEST))
+            self.assertEqual(dual.published_tag(basic,archive,manifest),tag)
+            # An older release may feed a private build, but can never be republished as this source.
+            with self.assertRaisesRegex(AssertionError,"source and run"):
+                dual.release_tag(basic,archive,manifest,"b"*40,"7")
+            manifest.write_bytes(b"{}")
+            with self.assertRaisesRegex(AssertionError,"manifest differs"):
+                dual.published_tag(basic,archive,manifest)
+
+    def test_workstation_download_is_checked_as_a_phone_would_fetch_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _,basic=self.make(directory,tag="cortex-qa-"+"b"*40+"-7-1")
+            asked=[]
+            def serve(body):
+                return lambda url,timeout: asked.append(url) or io.BytesIO(body)
+            self.assertIn("8192 bytes",dual.verify_download(basic,serve(b"x"*8192)))
+            self.assertEqual(asked,[dual.RELEASES+"cortex-qa-"+"b"*40+"-7-1/bootstrap-arm64.tar.zst"])
+            with self.assertRaisesRegex(AssertionError,"hash mismatch"):
+                dual.verify_download(basic,serve(b"z"*8192))
+            with self.assertRaisesRegex(AssertionError,"expected 8192"):
+                dual.verify_download(basic,serve(b"x"*100))
+            _,foreign=self.make(directory,tag="validation-build")
+            with self.assertRaisesRegex(AssertionError,"not downloaded from an Aksara release"):
+                dual.verify_download(foreign,serve(b"x"*8192))
+
     def test_publication_mode_keeps_oversized_full_in_verified_ci_artifact(self):
         with tempfile.TemporaryDirectory() as directory:
             basic,full,payload=[Path(directory)/name for name in ("basic.apk","full.apk","bootstrap.tar.zst")]

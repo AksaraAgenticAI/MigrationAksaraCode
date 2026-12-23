@@ -7,3 +7,4 @@ local.properties
 build-artifact/
 .kotlin/
 /app/src/main/jniLibs/
+.cxx/
