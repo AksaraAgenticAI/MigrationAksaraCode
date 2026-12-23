@@ -1,6 +1,9 @@
 package my.aksara.nativeapp
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.view.TextureView
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -118,7 +121,8 @@ class VisualEffectsTest {
     @Test fun aLowBatteryAndBatterySaverChangeNeitherSetting(){
         aksara.shell("cmd battery unplug");aksara.shell("cmd battery set level 5");aksara.shell("settings put global low_power 1")
         aksara.until("Battery Saver is on"){aksara.app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode}
-        assertEquals(5,NativeResourceGovernor.batteryPercent(aksara.app))
+        // A shell can change what Android reports to apps, not the battery's own gauge.
+        aksara.until("Android reports 5%"){aksara.app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1)==5}
         assertFalse("Other optional work still rests",NativeResourceGovernor.allowExtraWork(aksara.app))
         conversation()
         waterMoves();listeners(1)
@@ -129,6 +133,8 @@ class VisualEffectsTest {
         // The end of Battery Saver does not switch anything on by itself either.
         aksara.shell("cmd battery reset");aksara.shell("settings put global low_power 0")
         aksara.until("Battery Saver is off"){!aksara.app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode}
+        // Night mode ends with Battery Saver, so Android rebuilds the window; this host does not draw the app by itself.
+        aksara.show()
         waterRests();listeners(1)
     }
 
