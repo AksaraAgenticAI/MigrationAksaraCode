@@ -24,6 +24,7 @@ const emulator = [
   ['build configuration', 'android-native/app/build.gradle.kts'],
   ['the journeys themselves', 'android-native/app/src/androidTest/java/my/aksara/nativeapp/ChatJourneyTest.kt'],
   ['the emulator script', 'forge/visual-ci.sh'],
+  ['the shared build setup', '.github/actions/android-build-setup/action.yml'],
 ];
 const compileOnly = [
   ['gateway', 'gateway/netlify/functions/aksara-adaptive-mesh.js'],

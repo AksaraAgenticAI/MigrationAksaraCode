@@ -20,6 +20,7 @@ const emulator = [
   /^contracts\//,
   /^forge\//,
   /^\.github\/workflows\/android-source-check\.yml$/,
+  /^\.github\/actions\/android-build-setup\//,
   /^scripts\/ci-scope\.cjs$/,
 ];
 const upgrade = [
@@ -32,6 +33,7 @@ const upgrade = [
   /^android-native\/ci\/(validate_upgrade|sign_release_apk)\.py$/,
   /^forge\/visual-ci\.sh$/,
   /^\.github\/workflows\/android-source-check\.yml$/,
+  /^\.github\/actions\/android-build-setup\//,
   /^scripts\/ci-scope\.cjs$/,
 ];
 

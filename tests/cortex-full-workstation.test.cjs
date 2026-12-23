@@ -410,8 +410,15 @@ test('a private build is installable, cannot be mistaken for a release and can o
 
 test('every pull request validates the Cortex application without signing secrets',()=>{
   const source=read('.github/workflows/android-source-check.yml');
-  const compile=source.slice(source.indexOf('\n  android-compile:'));
-  assert.match(compile,/prepare_cortex_online\.sh/);
+  const compile=source.slice(source.indexOf('\n  android-debug:'));
+  const setup=read('.github/actions/android-build-setup/action.yml');
+  assert.match(setup,/prepare_cortex_online\.sh/);
+  assert.equal(compile.match(/uses: \.\/\.github\/actions\/android-build-setup/g).length,2);
+  // main requires android-compile, so it has to wait for every part and accept no failed or missing one.
+  const gate=compile.slice(compile.indexOf('\n  android-compile:'));
+  assert.match(gate,/needs: \[scope, android-debug, android-release, android-device\]/);
+  assert.match(gate,/\[\[ "\$DEBUG" == success && "\$RELEASE" == success \]\]/);
+  assert.match(gate,/"\$DEVICE" == success \|\| \( "\$EMULATOR" == false && "\$DEVICE" == skipped \)/);
   assert.match(compile,/:app:assembleRelease/);
   assert.match(compile,/sign_release_apk\.py check/);
   assert.match(compile,/test_sign_release_apk\.py/);
