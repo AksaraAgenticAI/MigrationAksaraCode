@@ -138,11 +138,12 @@ const checks=[
     ]
   ],
   [
-    "Search and History",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt",
+    "Dashboard and History",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt",
     [
-      "aksaraBouncyClick(enabled = canManage)",
-      "onRestoreSession(session.startId)"
+      "aksaraBouncyClick(onClick=onClick)",
+      "aksaraMotionCombinedClick(enabled=enabled",
+      "onRestore(session.startId)"
     ]
   ],
   [

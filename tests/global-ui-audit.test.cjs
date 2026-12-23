@@ -123,7 +123,7 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(glass,/MAX_COPY_EDGE=480/);
   assert.match(glass,/Image\(sample\.image,contentDescription=null,modifier=modifier\.hazeSource\(backdrop\)/);
   assert.match(glass,/Box\(modifier\.clip\(shape\)\)/);
-  assert.match(glass,/hazeEffect\(haze,style\)/);
+  assert.match(glass,/hazeBlur\(HazeInput\.Sources\(haze\),style,HazePerformanceMode\.Quality\)/);
   assert.match(glass,/fun tint\(\):Color=Color\.Black\.copy\(alpha=\.24f\)/);
   const chrome=glass.slice(glass.indexOf("internal fun CameraGlassChrome"));
   assert.doesNotMatch(chrome,/AksaraGlassSurface\(|Modifier\.shadow|refractionScale/);
@@ -137,7 +137,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const mcp=read(main+"feature/chat/McpAdaptiveContent.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
-  const hub=read(main+"feature/chat/AksaraHub.kt");
+  const utility=read(main+"feature/chat/AksaraUtilityPage.kt");
   const camera=require("./lib/ui-source.cjs").cameraVision();
   assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP"'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
@@ -165,17 +165,19 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
-  assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
+  assert.ok(utility.includes('AksaraModalPages(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp))'));
   assert.ok(camera.includes('if(effects.isEmpty()) effects.add(CameraLiveFilter.ORIGINAL.videoEffect())'));
   assert.ok(camera.includes('ownedEffect?.setEffects(listOf(liveVideoFilter.videoEffect()))'));
   assert.ok(camera.includes('if (liveRequested && recording == null) liveVideoEnabled = false'));
 });
 
-test("Fixed Hub directory fits its content",()=>{
-  const hub=read(main+"feature/chat/AksaraHub.kt");
-  assert.match(hub,/preferredHeight=androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
-  assert.match(hub,/Box\(Modifier\.fillMaxWidth\(\)\.padding\(AksaraSpacing\.dialogPadding\)\)/);
-  assert.match(hub,/AksaraModalPages\(Modifier\.fillMaxWidth\(\),[^\n]*enabled=false/);
+test("Dashboard uses the shared glass, motion and focus and has no card chevrons or decoration",()=>{
+  const panel=read(main+"feature/dashboard/DashboardPanel.kt");
+  assert.match(panel,/role=LiquidGlassRole\.Modal,border=Color\.Transparent/);
+  assert.match(panel,/role=LiquidGlassRole\.Row,border=Color\.Transparent/);
+  assert.match(panel,/AksaraModalFocusLayer\(dialogScene,dialogFocus/);
+  assert.match(panel,/fluidityBackProgress\(/);
+  assert.doesNotMatch(panel,/arrow-right|chevron|Haze(?:Blur)?Style|RuntimeShader|Dialog\(onDismissRequest/);
 });
 
 test("App-owned native modals register with the workspace and never enable cross-window blur",()=>{
@@ -341,7 +343,7 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
   assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode" to "Routing"'));
-  assert.ok(!read(main+"feature/chat/AksaraHub.kt").includes('HubDestination("Connectors"'));
+  assert.ok(!read(main+"feature/dashboard/DashboardModules.kt").includes('"Connectors"'));
 });
 
 

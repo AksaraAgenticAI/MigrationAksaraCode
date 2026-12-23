@@ -12,7 +12,7 @@ Developed by **Shaiful Ridhwan** · Android 12+ · ARM64 · Kotlin · Jetpack Co
 
 1. Download `Aksara-Basic-arm64.apk` from a Cortex release and install it on an ARM64 Android device.
 2. Open **Chat** to start a conversation. Choose **Quick Thinking**, **Autonomous** or **Deep Reasoning** to set the level of reasoning.
-3. For a Linux workspace, open **Code** and select **Install Ubuntu**. Aksara downloads and verifies the matching workstation package. You can use Chat without installing Ubuntu.
+3. For a Linux workspace, open **Settings**, **Cortex** and select **Install Ubuntu**. Aksara downloads and verifies the matching workstation package. You can use Chat without installing Ubuntu.
 
 ## What you can do
 
@@ -21,11 +21,13 @@ Developed by **Shaiful Ridhwan** · Android 12+ · ARM64 · Kotlin · Jetpack Co
 | Chat | Ask questions, work with documents and images, search the web, use Camera Vision and run Deep Research. |
 | Memory | Keep facts and preferences on the device across sessions and providers. Review, correct or delete them in Memory Summary. |
 | Voice | Dictate messages, hold a live Voice Chat, record Voice Notes, listen to replies in Listening Mode and use Live Translation. Speech recognition uses the Android Speech Engine or the offline Sherpa ONNX Engine. |
-| Aksara HUB | Browser, Literature, Generate Image and Generate Video. |
+| Dashboard | A glass panel beside the live wallpaper with cards for Studio (image and video generation), Weather and Maps, reading shortcuts, and pinned and recent chats. New Chat stays fixed below. Cards for other application modules appear only when the module is part of the build. |
 | Reading | Words of Wisdom, free-verse poetry, a novel and the 30 chapters of Beyond the Code, available offline. |
-| Dashboard | Clock and calendar, weather, prayer times, crypto market, GitHub activity and home-screen widgets. |
+| Today | Opened from Settings: clock and calendar, weather, prayer times, crypto market, GitHub activity and home-screen widgets. |
 | Connectors | GitHub, Netlify, Sentry and Notion. Actions that change data ask for approval. |
-| Code | An optional Ubuntu workstation called Cortex, with one Terminal, OpenCode, Hermes Agent and SSH workspaces. |
+| Cortex | An optional Ubuntu workstation opened from Settings, with one Terminal, OpenCode, Hermes Agent and SSH workspaces. |
+
+Settings also opens Browser, Literature (with the library and Project Gutenberg), the shared workspace and System Monitor. Every screen follows portrait, landscape, tablet, foldable and split-screen windows.
 
 The Liquid Glass interface, Dynamic Island, themes, icon and font colours, and photo or video wallpapers are shared across the app.
 

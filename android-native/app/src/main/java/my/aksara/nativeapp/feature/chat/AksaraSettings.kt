@@ -43,7 +43,7 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
+    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onOpen:(String)->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -68,7 +68,7 @@ internal fun AksaraSettings(
     AksaraGlassModal(onClose = {back()},
         imeAware=memoryPage=="summary",
         refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage&&!evaluationPage,
-        preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
+        preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage&&!evaluationPage->840.dp; else->620.dp }) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
                 AksaraDialogHeader(
                     when {
@@ -89,7 +89,7 @@ internal fun AksaraSettings(
                 )
                 Spacer(Modifier.height(10.dp))
                 key(expanded,privacyPage,evaluationPage,advancedPage,customizePage,memoryPage) {
-                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
+                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=!advancedPage) {
                     if(expanded=="account") {
                         LocalAccountSettings()
                     } else if(expanded=="customize") {
@@ -113,6 +113,14 @@ internal fun AksaraSettings(
                             AksaraSettingsAlignedRow(uiLabel("Voice & Audio","Suara & Audio"),{notice="";expanded="Voice & Audio"},icon={AksaraIcon("headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)})
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
                             AksaraSettingsRow(uiLabel("Evaluation & Benchmark","Penilaian & Penanda Aras"),"benchmark-neural",{notice="";evaluationPage=true})
+                        }
+                        AksaraSettingsCluster {
+                            AksaraSettingsRow("Cortex","cortex",{onOpen("linux-page")},navigationInk=true)
+                            AksaraSettingsRow(uiLabel("Today","Hari Ini"),"calendar",{onOpen("today")})
+                            AksaraSettingsRow(uiLabel("Browser","Pelayar"),"browser",{onOpen("browser")},navigationInk=true)
+                            AksaraSettingsRow(uiLabel("Literature","Sastera"),"sastera",{onOpen("literary-notice")},navigationInk=true)
+                            AksaraSettingsRow(uiLabel("Shared Workspace","Ruang Kerja Dikongsi"),"attachment-folder-open",{onOpen("explorer")})
+                            AksaraSettingsRow(uiLabel("System Monitor","Pemantau Sistem"),"activity",{onOpen("monitor")})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})

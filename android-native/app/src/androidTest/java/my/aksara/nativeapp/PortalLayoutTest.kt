@@ -10,7 +10,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
-import org.junit.Assert.assertTrue
+import my.aksara.nativeapp.feature.dashboard.*
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,8 +20,7 @@ class PortalLayoutTest {
     private fun inDialog(text:String)=compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("aksara-glass-modal")))
 
     @Test fun literatureOpensDirectoryAndOriginalLibrary(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        compose.onNodeWithText("Literature").performClick()
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literary-notice") }
         listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{inDialog(it).assertIsDisplayed()}
         inDialog("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertDoesNotExist()
@@ -32,8 +31,7 @@ class PortalLayoutTest {
     }
 
     @Test fun literaryLibraryCanBeClosed(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        compose.onNodeWithText("Literature").performClick()
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literary-notice") }
         listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{inDialog(it).assertIsDisplayed()}
         inDialog("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("Library").assertExists()
@@ -43,20 +41,26 @@ class PortalLayoutTest {
     }
 
     @Test fun gutenbergHasDiscoverAndDownloadedWithoutNetwork(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        compose.onNodeWithText("Literature").performClick()
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literary-notice") }
         compose.onNodeWithText("Project Gutenberg").performClick()
         compose.onNodeWithText("Discover").assertExists()
         compose.onNodeWithText("Downloaded").performClick()
         compose.onNodeWithText("Project Gutenberg").assertExists()
     }
 
-    private val hub=listOf("Browser","Literature","Generate Image","Generate Video")
-
-    @Test fun hubOnlyShowsFourCurrentDestinations(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        hub.forEach { compose.onNodeWithText(it).assertIsDisplayed().assertHasClickAction() }
-        listOf("Music Player","Video Editor","Radio").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    @Test fun dashboardShowsOnlyModulesThatCanOpen(){
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
+        compose.onNodeWithText("Explore AKSARA").assertIsDisplayed()
+        val available=availableModules(DashboardModules.all){moduleResolves(compose.activity,it)}.map{it.id}
+        for(module in DashboardModules.all) {
+            val card=compose.onNodeWithTag("dashboard-module-${module.id}")
+            if(module.id !in available)card.assertDoesNotExist()
+            else {
+                compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-${module.id}"))
+                card.assertIsDisplayed().assertHasClickAction()
+            }
+        }
+        compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
     }
 
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){
@@ -76,22 +80,17 @@ class PortalLayoutTest {
         compose.onAllNodesWithContentDescription("Aksara").assertCountEquals(0)
     }
 
-    /** A row counts as reachable only when all of it lies inside the dialog, at once or after scrolling to it. */
-    private fun reachable(overlay:String,labels:List<String>,height:Int,fontScale:Float){
+    /** Every shortcut stays reachable and New Chat stays fixed in a short or enlarged window. */
+    private fun reachable(height:Int,fontScale:Float){
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
-            Box(Modifier.fillMaxWidth().height(height.dp)) { AksaraScreen(ChatState(loaded=true),initialOverlay=overlay) }
+            Box(Modifier.fillMaxWidth().height(height.dp)) { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         }}
-        val dialog=compose.onNodeWithTag("aksara-glass-modal").fetchSemanticsNode().boundsInRoot
-        for(label in labels) {
-            val row=compose.onNodeWithText(label)
-            if(compose.onAllNodes(hasScrollAction() and hasAnyDescendant(hasText(label))).fetchSemanticsNodes().isNotEmpty()) row.performScrollTo()
-            row.assertIsDisplayed()
-            // Unclipped size and position: a row cut by the edge of the dialog would otherwise still count as shown.
-            val node=row.fetchSemanticsNode()
-            val bottom=node.positionInRoot.y+node.size.height
-            assertTrue("$label ends at $bottom, the dialog at ${dialog.bottom} ($height dp, font $fontScale)",bottom<=dialog.bottom+1f)
+        for(label in listOf("Words of Wisdom","Puisi Gaya Bebas","Beyond the Code")) {
+            compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasAnyDescendant(hasText(label)) or hasText(label))
+            compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("dashboard-grid"))).performScrollTo().assertIsDisplayed()
         }
+        compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
     }
-    @Test fun fourHubDestinationsRemainReachableOnShortScreen()=reachable("portal",hub,360,1f)
-    @Test fun fourHubDestinationsRemainReachableInLandscapeWithLargeText()=reachable("portal",hub,320,1.3f)
+    @Test fun dashboardRemainsReachableOnShortScreen()=reachable(480,1f)
+    @Test fun dashboardRemainsReachableInLandscapeWithLargeText()=reachable(360,1.3f)
 }

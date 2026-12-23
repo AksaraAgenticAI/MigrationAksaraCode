@@ -1,7 +1,6 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.storage.Message
-import my.aksara.nativeapp.feature.chat.findUnifiedHistory
 import my.aksara.nativeapp.feature.chat.groupSessions
 import my.aksara.nativeapp.feature.chat.planSessionRemoval
 import org.junit.Assert.*
@@ -17,29 +16,6 @@ class UnifiedHistoryTest {
         Message("a3", "assistant", "Entropi menyentuh masa", 600)
     )
     private val boundaries = listOf("s1", "s2", "s3")
-    private val sessions = groupSessions(archive, boundaries).asReversed()
-
-    @Test fun universalSearchMatchesSessionTitlesAndMessageContents() {
-        val matches = findUnifiedHistory(sessions, "CoDe")
-        assertEquals(listOf("s1"), matches.sessions.map { it.startId })
-        assertEquals(listOf("s1", "a1"), matches.messages.map { it.second.id })
-        val hidden = findUnifiedHistory(sessions, "tidak wujud")
-        assertTrue(hidden.sessions.isEmpty())
-        assertTrue(hidden.messages.isEmpty())
-    }
-
-    @Test fun emptyQueryShowsRecentSessionsWithoutCopyingWholeMessageIndex() {
-        val results = findUnifiedHistory(sessions, "   ")
-        assertEquals(listOf("s3", "s2", "s1"), results.sessions.map { it.startId })
-        assertTrue(results.messages.isEmpty())
-    }
-
-    @Test fun searchHonorsResultCapAndDoesNotMutateArchive() {
-        val result = findUnifiedHistory(sessions, "a", maxResults = 1)
-        assertEquals(1, result.sessions.size)
-        assertEquals(1, result.messages.size)
-        assertEquals(archive.size, archive.count())
-    }
 
     @Test fun deletingOneSessionKeepsOtherSessionIdsAndMessages() {
         val removal = planSessionRemoval(archive, boundaries, "s2")!!

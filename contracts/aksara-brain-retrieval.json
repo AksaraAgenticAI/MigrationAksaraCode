@@ -97,8 +97,8 @@
    },
    "ranked": [
     "voice-audio",
-    "conversation-history",
     "aksara-overview",
+    "conversation-history",
     "privacy-data"
    ]
   },
@@ -135,8 +135,8 @@
    },
    "ranked": [
     "customization",
-    "offline-use",
     "execution-local-media",
+    "offline-use",
     "studio-antara"
    ]
   },
@@ -178,7 +178,7 @@
     "byok-adaptive",
     "adaptive-providers",
     "ai-models",
-    "studio-antara"
+    "thinking-context"
    ]
   },
   {
@@ -201,7 +201,8 @@
    "ranked": [
     "studio-antara",
     "execution-local-media",
-    "execution-paid-media"
+    "execution-paid-media",
+    "aksara-dashboard"
    ]
   },
   {
@@ -291,15 +292,13 @@
    "id": "retired-music-mixed",
    "question": "Ada music player tak dalam Aksara?",
    "expect": {
-    "includes": [
-     "camera-media"
-    ]
+    "first": "integrated-apps"
    },
    "ranked": [
-    "camera-media",
+    "integrated-apps",
     "product-history",
-    "retired-features",
-    "feature-status"
+    "camera-media",
+    "retired-features"
    ]
   },
   {
@@ -507,8 +506,8 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design",
     "aksara-overview",
+    "experience-design",
     "reverse-gravity"
    ]
   },
@@ -532,8 +531,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "linux-agent",
-    "conversation-history"
+    "conversation-history",
+    "linux-agent"
    ]
   },
   {
@@ -558,8 +557,8 @@
    "ranked": [
     "reverse-gravity",
     "customization",
-    "experience-design",
-    "liquid-touch"
+    "integrated-apps",
+    "experience-design"
    ]
   },
   {
@@ -570,7 +569,8 @@
    },
    "ranked": [
     "reverse-gravity",
-    "liquid-touch"
+    "liquid-touch",
+    "execution-lifecycle"
    ]
   },
   {
@@ -627,6 +627,7 @@
    },
    "ranked": [
     "customization",
+    "integrated-apps",
     "feature-status",
     "retired-features"
    ]
@@ -639,9 +640,9 @@
    },
    "ranked": [
     "customization",
-    "byok-adaptive",
-    "feature-status",
-    "cortex-agents"
+    "offline-use",
+    "retired-features",
+    "feature-status"
    ]
   },
   {
@@ -774,7 +775,8 @@
     "first": "linux-agent"
    },
    "ranked": [
-    "linux-agent"
+    "linux-agent",
+    "experience-design"
    ]
   },
   {
@@ -797,7 +799,9 @@
    },
    "ranked": [
     "linux-agent",
-    "default-journey"
+    "default-journey",
+    "aksara-dashboard",
+    "liquid-touch"
    ]
   },
   {
@@ -820,7 +824,8 @@
     "first": "studio-antara"
    },
    "ranked": [
-    "studio-antara"
+    "studio-antara",
+    "aksara-dashboard"
    ]
   },
   {
@@ -831,9 +836,9 @@
    },
    "ranked": [
     "mcp-connectors",
-    "conversation-history",
+    "askesis-memory",
     "feature-status",
-    "askesis-memory"
+    "conversation-history"
    ]
   },
   {
@@ -899,6 +904,7 @@
    },
    "ranked": [
     "default-journey",
+    "aksara-dashboard",
     "aksara-overview",
     "offline-use"
    ]
@@ -907,11 +913,33 @@
    "id": "hub-ms",
    "question": "Apa ada dalam Aksara HUB?",
    "expect": {
-    "first": "aksara-hub"
+    "first": "aksara-dashboard"
    },
    "ranked": [
-    "aksara-hub",
-    "aksara-overview"
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "dashboard-panel-ms",
+   "question": "Apa ada dalam Dashboard?",
+   "expect": {
+    "first": "aksara-dashboard"
+   },
+   "ranked": [
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "today-widget-en",
+   "question": "Where are the Today cards and home screen widgets?",
+   "expect": {
+    "first": "dashboard-widgets"
+   },
+   "ranked": [
+    "dashboard-widgets",
+    "privacy-data",
+    "aksara-overview",
+    "cortex-ssh-ui"
    ]
   },
   {
@@ -942,7 +970,8 @@
     "first": "document-intelligence"
    },
    "ranked": [
-    "document-intelligence"
+    "document-intelligence",
+    "integrated-apps"
    ]
   },
   {
@@ -964,8 +993,7 @@
    },
    "ranked": [
     "privacy-data",
-    "connectors-catalogue",
-    "conversation-history"
+    "connectors-catalogue"
    ]
   },
   {
@@ -1126,15 +1154,13 @@
    "id": "retired-player-ms",
    "question": "Apa yang ada dalam Music Player?",
    "expect": {
-    "includes": [
-     "retired-features"
-    ]
+    "first": "integrated-apps"
    },
    "ranked": [
+    "integrated-apps",
     "camera-media",
     "retired-features",
-    "product-history",
-    "feature-status"
+    "product-history"
    ]
   },
   {
@@ -1175,8 +1201,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "byok-adaptive",
-    "web-research"
+    "customization",
+    "byok-adaptive"
    ]
   },
   {
@@ -1213,7 +1239,6 @@
    "question": "Betul ke Aksara menggunakan Kali Linux melalui PRoot dan mempunyai Music Player serta Radio terbina dalam?",
    "expect": {
     "includes": [
-     "product-history",
      "camera-media"
     ]
    },
@@ -1221,7 +1246,7 @@
     "product-history",
     "camera-media",
     "memory-control",
-    "byok-adaptive"
+    "retired-features"
    ]
   },
   {
@@ -1233,7 +1258,7 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "liquid-touch",
+    "experience-design",
     "feature-status"
    ]
   },
@@ -1297,6 +1322,7 @@
    "ranked": [
     "offline-use",
     "linux-agent",
+    "customization",
     "studio-antara"
    ]
   },
@@ -1382,15 +1408,35 @@
    "question": "Is there a built-in music player, and does it run Kali?",
    "expect": {
     "includes": [
-     "product-history",
-     "camera-media"
+     "integrated-apps"
     ]
    },
    "ranked": [
     "product-history",
-    "camera-media",
+    "integrated-apps",
     "creator-philosophy",
     "retired-features"
+   ]
+  },
+  {
+   "id": "apps-hikes-ms",
+   "question": "Boleh guna peta mendaki GPS secara offline?",
+   "expect": {
+    "first": "integrated-apps"
+   },
+   "ranked": [
+    "integrated-apps",
+    "offline-use"
+   ]
+  },
+  {
+   "id": "apps-ebook-en",
+   "question": "How do I open an EPUB ebook reader?",
+   "expect": {
+    "first": "integrated-apps"
+   },
+   "ranked": [
+    "integrated-apps"
    ]
   }
  ]

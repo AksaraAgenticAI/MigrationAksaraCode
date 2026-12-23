@@ -2,10 +2,9 @@
     <application>
         <!-- Fixtures are installed by ComposeTestRule, not onCreate. A pending
              rotation from a preceding test must not recreate this empty host
-             and discard the installed composition. Match the launcher posture. -->
+             and discard the installed composition. -->
         <activity android:name=".VisualTestActivity" android:exported="false"
             android:theme="@style/Theme.Aksara" android:windowSoftInputMode="adjustResize"
-            android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />
     </application>
 </manifest>

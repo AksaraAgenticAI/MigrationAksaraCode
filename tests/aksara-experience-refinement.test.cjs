@@ -112,7 +112,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
  assert.doesNotMatch(component,/placeholder:|height: Dp/);
- for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','chat/AksaraOverlay.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+ for(const file of ['chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
@@ -152,7 +152,7 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  // Do not require obsolete per-frame coordinate writes from the message list.
  assert.doesNotMatch(screen,/thinkingAnchorBottom|thinkingRootTop/);
  assert.match(screen,/BoxWithConstraints\(Modifier.fillMaxSize\(\).imePadding\(\)\)/);
- assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
+ assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.widthIn\(max=WorkspaceContentMaxWidth\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
 test('Approved UI label removals and compact voice selectors remain enforced',()=>{
@@ -199,9 +199,8 @@ test('Dashboard Search migration preserves independent prayer zone input and cry
  assert.match(crypto,/MarketPriceChart\(prices\)/);
 });
 
-test('Device feedback: Message title, stable IME handoff and content-fitting Guest bubbles',()=>{
- const screen=read(chat+'AksaraScreen.kt'),hub=read(chat+'AksaraSearchHub.kt');
- assert.match(hub,/else uiLabel\("Message","Mesej"\)/);
+test('Device feedback: stable IME handoff and content-fitting Guest bubbles',()=>{
+ const screen=read(chat+'AksaraScreen.kt');
  assert.match(screen,/focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true/);
  assert.match(screen,/composerThinkingPending&&!imeOpen/);
  assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);

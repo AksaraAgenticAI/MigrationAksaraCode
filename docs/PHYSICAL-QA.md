@@ -23,7 +23,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
 | 8 | Attachments → Camera Vision, benarkan | Preview hidup dalam beberapa saat, ambil gambar berjaya | "Preview is not active yet." kekal walaupun preview hidup, skrin hitam, atau crash |
 | 9 | Dalam kamera: Home, kembali, tukar kamera depan/belakang, tutup, buka semula | Preview kembali setiap kali; titik hijau Android hilang bila kamera ditutup | Kamera kekal dipakai di belakang, atau tak hidup semula |
-| 10 | Code → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
+| 10 | Settings → Cortex → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
 | 11 | Terminal: `uname -m`, `cat /etc/os-release`, `python3 --version`, `git --version` | `aarch64`, Ubuntu 26.04, dan versi sebenar | "Exec format error", "not found", atau terminal mati |
 | 12 | `sudo apt update && sudo apt install -y tree`, kemudian `tree --version` | Pakej dipasang dan boleh dijalankan | Ralat dpkg atau pakej separuh dipasang |
 | 13 | `echo ok > ~/ujian.txt`, tutup paksa aplikasi, buka semula, `cat ~/ujian.txt` | `ok`, tanpa pasang semula Ubuntu | Fail hilang atau Ubuntu diminta semula |
@@ -38,9 +38,11 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 17 | AI Models → Askesis / Dreaming Memory: muat turun (±105 MB), aktifkan, airplane mode, tanya "hai" | Status jadi Active, jawapan ringkas pada peranti. Perlahan itu biasa | Tersekat pada Validating, atau crash |
 | 18 | "Ingat, projek aku bernama Angsana". Perbualan baharu: "Apa nama projek aku?" | Angsana. Berfungsi tanpa Askesis | Tidak ingat, atau meminta Askesis |
 | 19 | Skrin Askesis / Dreaming Memory | Dreaming Active, E5 On Demand atau Installed, tiada baris Hybrid atau Qwen | Status bercanggah |
-| 20 | Ambil gambar HDR, dan satu gambar dengan telefon melintang | Hasil HDR wajar. Aplikasi berkunci portrait, jadi semak orientasi gambar melintang dan catat | Gambar rosak, atau hilang |
+| 20 | Ambil gambar HDR, dan satu gambar dengan telefon melintang | Hasil HDR wajar, dan gambar melintang disimpan melintang | Gambar rosak, atau hilang |
 | 21 | Usap wallpaper dalam Main Chat | Air bergerak dan reda sendiri | Skrin beku, atau scroll terganggu |
 | 22 | Goncang telefon dalam Main Chat, tunggu 2 saat | Bubble jatuh, kemudian kembali ke tempat asal | Bubble hilang atau tersusun salah |
+| 22a | Buka Dashboard (ikon menu), kemudian tekan bahagian kanan, leret ke kiri, dan Back | Panel 65% di kiri dengan wallpaper tajam di kanan; ketiga-tiga cara menutupnya | Wallpaper kabur, atau panel tersekat |
+| 22b | Putar telefon ketika menaip draf dengan lampiran, ketika jawapan sedang dijana, dan dalam Cortex | Draf, lampiran, jawapan dan terminal kekal; tiada kandungan di bawah notch | Kandungan hilang, terpotong atau tidak boleh ditekan |
 | 23 | Bila ada build kedua dengan sijil **sama** (Release certificate), pasang di atas | Data, tetapan dan Ubuntu kekal | "App not installed" atau data hilang |
 
 ## Penutup P1.5: dua skop terakhir
@@ -49,7 +51,7 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| P1 | Buka Code dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
+| P1 | Buka Settings → Cortex dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
 | P2 | Tekan composer, taip `ls`, hantar, kemudian tutup keyboard | Composer duduk di atas keyboard, output terakhir masih nampak, dan composer kembali ke tempat asal | Composer terlindung, melompat, atau ada ruang kosong |
 | P3 | Hidupkan Terminal Extra Keys dalam Cortex HUB | Extra keys di antara terminal dan composer | Bertindih |
 | P4 | Settings → Customize | Kumpulan **Visual Effects**: Liquid Touch dan Gravity Chat, kedua-duanya On | Tiada, atau Off pada pemasangan baharu |

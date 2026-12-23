@@ -73,7 +73,7 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
  assert.doesNotMatch(s,/CortexAction\("Paste"/);
  assert.doesNotMatch(s,/CortexAction\("Enter"/);
- assert.match(s,/AksaraWorkspaceSwitch\(true/);
+ assert.match(s,/WorkspaceChatReturn\(/);
  assert.match(s,/CortexSlot.MAIN/);
  assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
 });
@@ -230,9 +230,9 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
  assert.match(header,/modifier\.fillMaxWidth\(\)\.padding\(top=5\.dp\)\.height\(58\.dp\)/);
  assert.doesNotMatch(s,/Spacer\(Modifier\.height\(5\.dp\)\)\s*WorkspaceHeaderRow/);
  assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
- assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
+ assert.match(cortexTop,/WorkspaceChatReturn\(Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
- assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
+ assert.match(mainTop,/Spacer\(Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(s,/CortexCompactMetrics/);
  assert.doesNotMatch(s,/Row\(Modifier\.fillMaxWidth\(\)\.padding\(horizontal=3\.dp,vertical=3\.dp\),verticalAlignment=Alignment\.CenterVertically,horizontalArrangement=Arrangement\.spacedBy\(6\.dp\)\) \{\s*Cortex/);
  assert.match(s,/if\(\(project==null && !mainSelected && vm\.raw\(selectedSlot\)\) \|\| hasProjectTerminal\)/);

@@ -2,11 +2,12 @@ package my.aksara.nativeapp.feature.chat
 import org.junit.Assert.*
 import org.junit.Test
 import my.aksara.nativeapp.core.design.isKnownAksaraIcon
+import my.aksara.nativeapp.feature.dashboard.DashboardModules
 
 class NativeEvolutionContractTest{
- @Test fun hubDestinationsHaveUniqueKnownIcons(){
-  val entries=AksaraHubDestinations
-  assertEquals(4,entries.size);assertEquals(entries.size,entries.map{it.icon}.toSet().size);assertEquals(entries.size,entries.map{it.route}.toSet().size)
-  assertTrue(entries.all{isKnownAksaraIcon(it.icon)&&it.title.isNotBlank()})
+ @Test fun dashboardModulesHaveUniqueKnownIcons(){
+  val entries=DashboardModules.all
+  assertEquals(9,entries.size);assertEquals(entries.size,entries.map{it.icon}.toSet().size);assertEquals(entries.size,entries.map{it.id}.toSet().size)
+  assertTrue(entries.all{isKnownAksaraIcon(it.icon)&&it.primary.isNotBlank()&&it.secondary.isNotBlank()})
  }
 }

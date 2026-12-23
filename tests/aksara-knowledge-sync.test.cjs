@@ -73,7 +73,7 @@ test("the feature inventory matches the source, the owning section and the core"
 test("the assembled system context always describes the whole product, not one module",()=>{
  // No section selected at all: the case that used to leave only a Linux-heavy fragment.
  for(const prompt of [systemFor("What can this app do?"),systemFor("Siapa kau?",{knowledgeIds:[]})])
-  for(const part of ["Adaptive AI","BYOK","Unified Memory","Voice Notes","Live Translation","Aksara HUB","Words of Wisdom","Beyond the Code","Dashboard","Dynamic Island","Connector","Cortex hanya satu bahagian"])
+  for(const part of ["Adaptive AI","BYOK","Unified Memory","Voice Notes","Live Translation","Browser","Generate Image","Words of Wisdom","Beyond the Code","Dashboard","Dynamic Island","Connector","Cortex hanya satu bahagian"])
    assert.ok(prompt.includes(part),part);
  for(const {question} of fixture.filter(c=>c.id.startsWith("broad-"))){
   const prompt=systemFor(question);
@@ -112,9 +112,11 @@ test("every client route uses the shared Brain and leaves the user's words uncha
 
 test("knowledge matches the implemented product",()=>{
  const all=B.CORE+"\n"+B.SECTIONS.map(s=>s.text).join("\n");
- const hub=[...read(app+"feature/chat/AksaraHub.kt").matchAll(/^\s+HubDestination\("([^"]+)"/gm)].map(m=>m[1]);
- assert.ok(hub.length>=4);
- for(const name of hub){assert.ok(section("aksara-hub").text.includes(name),name);assert.ok(B.CORE.includes(name),name);}
+ // Dashboard and Settings entries that replaced the Hub are described where they really are.
+ const panel=read(app+"feature/dashboard/DashboardPanel.kt"),settings=read(app+"feature/chat/AksaraSettings.kt"),dashboard=section("aksara-dashboard").text;
+ for(const name of ["Words of Wisdom","Puisi Gaya Bebas","Beyond the Code","New Chat","Pinned","Chats"]){assert.ok(panel.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
+ for(const name of ["Cortex","Today","Browser","Literature","System Monitor"]){assert.ok(settings.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
+ assert.match(dashboard,/Aksara HUB sudah tiada/);
  // The provider list, its order and the spelling come from the registry every screen reads.
  const {providers}=JSON.parse(fs.readFileSync(path.join(root,"contracts/aksara-providers.json"),"utf8"));
  const names=Object.fromEntries(providers.map(p=>[p.id,p.name])),listed=providers.map(p=>p.id);
@@ -149,8 +151,9 @@ test("knowledge matches the implemented product",()=>{
 });
 
 test("retired features are described as retired and planned ones as not active",()=>{
- assert.match(section("feature-status").text,/Dibuang: Music Player, Radio dan Video Editor sudah tiada/);
- for(const s of B.SECTIONS)for(const m of s.text.matchAll(/[^.]*(?:Music Player|Video Editor)[^.]*\./g))assert.match(m[0],/dibuang|Dibuang|sudah tiada/,s.id);
+ assert.match(section("feature-status").text,/Dibuang: Radio, serta Music Player dan Video Editor versi lama yang kini digantikan oleh Mochy dan Suntingan/);
+ // Every mention names either the retired version or the integrated application that replaced it.
+ for(const s of B.SECTIONS)for(const m of s.text.matchAll(/[^.]*(?:Music Player|Video Editor)[^.]*\./g))assert.match(m[0],/versi lama|Mochy|Suntingan/,s.id);
  assert.match(section("feature-status").text,/Alibaba Cloud ialah entri Incoming sahaja/);
  // Askesis is a usable download, not an experiment; its status comes from the installed model.
  assert.doesNotMatch(JSON.stringify(B.SECTIONS)+B.CORE,/Evaluating/);
