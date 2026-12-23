@@ -63,12 +63,10 @@ class VisualEffectsTest {
 
     /** One answered question, so Main Chat has bubbles that could fall. */
     private fun conversation(){
+        aksara.useFixedKeyboard()
         aksara.open()
-        aksara.tap(aksara.composer){aksara.find(By.clazz("android.widget.EditText"))!=null}
-        aksara.see(By.clazz("android.widget.EditText")).text="Apa khabar ${aksara.marker}"
-        aksara.tap(By.desc("Hantar soalan")){aksara.vm.state.value.messages.isNotEmpty()}
-        aksara.server.next().answer("Baik.")
-        aksara.until("the answer"){aksara.vm.state.value.let{!it.busy&&it.messages.lastOrNull()?.text=="Baik."}}
+        aksara.ask("Apa khabar").answer("Baik.")
+        aksara.until("the answer",detail=aksara::situation){aksara.vm.state.value.let{!it.busy&&it.messages.lastOrNull()?.text=="Baik."}}
         if(aksara.keyboardHeight()>0)aksara.device.pressBack()
         aksara.until("the keyboard closes"){aksara.keyboardHeight()==0}
     }

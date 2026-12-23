@@ -109,6 +109,26 @@ internal class AppOnScreen:AutoCloseable {
             while(!done()&&SystemClock.uptimeMillis()<next)SystemClock.sleep(100)
         }
     }
+    /** Asks [text] in Main Chat and returns it as it reached the far end. Only this question counts as sent. */
+    fun ask(text:String):ScriptedInferenceServer.Exchange{
+        val question="$text $marker"
+        val field=By.clazz("android.widget.EditText");val send=By.desc("Hantar soalan")
+        tap(composer){find(field)!=null}
+        see(field).text=question
+        see(send)
+        until("the question \"$question\" is sent",detail=::situation){
+            // The keyboard still moves the composer at first, so only a button that stands still is tapped.
+            if(vm.state.value.messages.none{it.role=="user"&&it.text==question})runCatching{
+                val place=find(send)?.visibleBounds
+                SystemClock.sleep(300)
+                find(send)?.takeIf{it.visibleBounds==place}?.click()
+                SystemClock.sleep(700)
+            }
+            vm.state.value.messages.any{it.role=="user"&&it.text==question}
+        }
+        return try{server.next()}catch(e:AssertionError){shot("missing");throw AssertionError("${e.message}; ${situation()}")}
+    }
+    fun situation()=vm.state.value.let{"busy=${it.busy}, error=${it.error}, messages="+it.messages.map{m->m.role+": "+m.text.take(120)}}
     fun <T:View> view(kind:Class<T>):T?{
         fun search(view:View):T?=if(kind.isInstance(view))kind.cast(view) else (view as? ViewGroup)?.children?.firstNotNullOfOrNull(::search)
         var found:T?=null

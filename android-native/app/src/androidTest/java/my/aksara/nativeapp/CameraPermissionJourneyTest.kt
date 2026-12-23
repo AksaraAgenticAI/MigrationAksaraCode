@@ -40,7 +40,22 @@ class CameraPermissionJourneyTest {
     private fun see(what:String,selectors:List<BySelector>,ms:Long=60_000)=find(selectors,ms)?:run{
         val folder=File(app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
         device.takeScreenshot(folder.resolve("camera-missing.png"))
-        throw AssertionError("Not shown: $what")
+        throw AssertionError("Not shown: $what; on screen: "+device.findObjects(By.textContains("")).mapNotNull{runCatching{it.applicationPackage+" "+it.text}.getOrNull()}.take(20))
+    }
+    /** Answers Android's own dialog. It slides in, so a tap counts only once that dialog is gone. */
+    private fun answer(what:String,id:String){
+        see(what,listOf(button(id)))
+        val end=SystemClock.uptimeMillis()+60_000
+        while(true){
+            val place=find(listOf(button(id)),1_000)?:break
+            assertTrue("Still open after tapping: $what",SystemClock.uptimeMillis()<end)
+            runCatching{
+                val before=place.visibleBounds
+                SystemClock.sleep(300)
+                if(place.visibleBounds==before)place.click()
+            }
+            device.wait(Until.gone(button(id)),3_000)
+        }
     }
     private fun open(fresh:Boolean)=app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if(fresh)Intent.FLAG_ACTIVITY_CLEAR_TASK else 0))
@@ -72,12 +87,13 @@ class CameraPermissionJourneyTest {
             if(choice!=null){choice.click();break}
             assertTrue("Camera Vision was not offered",SystemClock.uptimeMillis()<deadline)
         }
-        see("the camera permission request",listOf(button("permission_deny_button"))).click()
+        answer("the camera permission request","permission_deny_button")
+        assertNull("Asked again by itself after a denial",find(listOf(button("permission_deny_button")),2_000))
         val allow=see("a way to allow the camera after a denial",named("Allow camera|Benarkan kamera"))
         assertFalse(granted());assertFalse(holdsCamera())
 
         allow.click()
-        see("the second request",listOf(button("permission_allow_foreground_only_button"))).click()
+        answer("the second request","permission_allow_foreground_only_button")
         camera(true,"after it was allowed on the same screen")
         assertTrue(granted())
 
