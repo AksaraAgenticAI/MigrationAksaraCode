@@ -79,13 +79,13 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
 | D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
 | D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
-| D7 | Episteme Reader: buka PDF, EPUB dan DOCX; highlight; tutup dan buka semula | Kedudukan bacaan dan highlight kekal | Fail tidak dibuka |
+| D7 | Episteme: buka PDF, EPUB dan DOCX; highlight; tutup dan buka semula | Kedudukan bacaan dan highlight kekal | Fail tidak dibuka |
 | D8 | Warden: buka, jangan hidupkan | Tiada ikon VPN | Perlindungan hidup sendiri |
 | D9 | Warden: hidupkan, sekat satu aplikasi, kemudian guna chat, connector dan Cortex | Dialog VPN Android muncul; hanya aplikasi itu disekat | Aksara hilang internet |
 | D10 | Warden: hidupkan Tor atau WireGuard untuk satu aplikasi | Aplikasi itu sahaja melalui laluan tersebut | Trafik terus biasa apabila Tor belum sedia |
-| D11 | OpenHikes: rakam berjalan 15 minit dengan skrin mati; cuba juga tutup paksa ketika merakam | Jarak dan masa munasabah, rakaman boleh dipulihkan | Garis lurus panjang, rakaman hilang |
-| D12 | OpenHikes: rancang laluan ikut denai, simpan peta luar talian, hidupkan airplane mode | Laluan dan peta kekal; amaran simpang kedengaran ketika mengikut denai | Peta kosong |
-| D13 | OpenHikes: import dan eksport GPX | Fail dibuka dalam aplikasi lain | Titik atau tempat hilang |
+| D11 | Open Hikes: rakam berjalan 15 minit dengan skrin mati; cuba juga tutup paksa ketika merakam | Jarak dan masa munasabah, rakaman boleh dipulihkan | Garis lurus panjang, rakaman hilang |
+| D12 | Open Hikes: rancang laluan ikut denai, simpan peta luar talian, hidupkan airplane mode | Laluan dan peta kekal; amaran simpang kedengaran ketika mengikut denai | Peta kosong |
+| D13 | Open Hikes: import dan eksport GPX | Fail dibuka dalam aplikasi lain | Titik atau tempat hilang |
 | D14 | Weather: tukar hari, gerakkan jam, tolak izin lokasi | Ramalan sebenar; masih boleh pilih tempat sendiri | Suhu tidak berubah |
 | D15 | Platen: menaip dengan papan kekunci skrin dan Bluetooth, kongsi PDF, tutup paksa | Draf kekal, PDF sama dengan kertas | Huruf hilang |
 | D16 | Gutenberg, Words of Wisdom, Puisi | Rupa baharu, semua kandungan lama masih ada | Kulit buku tidak muncul ketika ada internet |

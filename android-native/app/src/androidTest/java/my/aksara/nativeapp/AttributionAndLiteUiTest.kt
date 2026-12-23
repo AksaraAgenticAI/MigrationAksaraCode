@@ -276,7 +276,7 @@ class AttributionAndLiteUiTest {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
         compose.onNodeWithTag("input").performClick().assertIsFocused()
         compose.onNodeWithContentDescription("Dashboard").performClick()
-        listOf("Studio","Weather","OpenHikes").forEach {
+        listOf("Studio","Weather","Open Hikes").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         listOf("Image Generation","Game · Linux","Play Station","Main Website","Laman Utama","System Monitor","Security Lab").forEach {

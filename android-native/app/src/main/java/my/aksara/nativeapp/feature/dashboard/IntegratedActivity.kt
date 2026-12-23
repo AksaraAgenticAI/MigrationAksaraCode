@@ -86,7 +86,7 @@ internal fun hikeActivity(state:HikeSessionState):WorkspaceActivity? {
         else->"Following trail · "+HikeFormat.distance((following!!.length-following.along).coerceAtLeast(0.0))
     }
     val progress=following?.takeIf{it.length>0}?.let{UnifiedNotificationEngine.Progress((it.along/it.length*100).toInt().coerceIn(0,100),100)}
-    return WorkspaceActivity("OpenHikes",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,module="maps")
+    return WorkspaceActivity("Open Hikes",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,module="maps")
 }
 
 /** Settings' page for the updater, whose work the island follows but never starts. */

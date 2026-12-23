@@ -190,7 +190,7 @@ internal object TrackEditView {
 
 @Composable private fun ColumnScope.LibraryPanel(model: HikesModel, hikes: List<HikeSummary>?, session: HikeSessionState, send: (String, String?, String?) -> Unit) {
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) model.import(it) }
-    AksaraText("OpenHikes", Modifier.semantics { heading() }, size = 20f, weight = 650, color = AksaraUnifiedGlass.primary)
+    AksaraText("Open Hikes", Modifier.semantics { heading() }, size = 20f, weight = 650, color = AksaraUnifiedGlass.primary)
     if (session.recoverable) {
         Note(uiLabel("A recording was interrupted. Its track is safe.", "Rakaman terganggu. Jejaknya selamat."))
         Actions {

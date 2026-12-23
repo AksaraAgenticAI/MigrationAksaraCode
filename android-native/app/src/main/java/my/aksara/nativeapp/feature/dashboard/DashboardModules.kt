@@ -38,10 +38,10 @@ internal object DashboardModules {
         DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE),
         DashboardModule("today","Today","Prayer Times & Calendar","calendar",route=TODAY_ROUTE),
         DashboardModule("weather","Weather","Weather Forecast","weather",route=WEATHER_ROUTE),
-        DashboardModule("maps","OpenHikes","Maps & Navigation","map-route",route=MAPS_ROUTE),
+        DashboardModule("maps","Open Hikes","Maps & Navigation","map-route",route=MAPS_ROUTE),
         DashboardModule("browser","Browser","Web Browsing","browser",route=BROWSER_ROUTE),
         DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY),
-        DashboardModule("reader","Episteme Reader","Books & Documents","book",activity=READER_ACTIVITY),
+        DashboardModule("reader","Episteme","Books & Documents","book",activity=READER_ACTIVITY),
         DashboardModule("writing","Platen","Typewriter & Drafts","typewriter",route=WRITING_ROUTE),
         DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE)
     )

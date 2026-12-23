@@ -9,8 +9,8 @@ class DashboardModulesTest {
             "Mochy" to "Music Player","Stream" to "Video Streaming",
             "Editor" to "Video Editor","Studio" to "Generative Media",
             "Today" to "Prayer Times & Calendar","Weather" to "Weather Forecast",
-            "OpenHikes" to "Maps & Navigation","Browser" to "Web Browsing",
-            "Warden" to "Network Protection","Episteme Reader" to "Books & Documents",
+            "Open Hikes" to "Maps & Navigation","Browser" to "Web Browsing",
+            "Warden" to "Network Protection","Episteme" to "Books & Documents",
             "Platen" to "Typewriter & Drafts","Literature" to "Poetry & Classics"
         ),DashboardModules.all.map{it.primary to it.secondary})
     }
