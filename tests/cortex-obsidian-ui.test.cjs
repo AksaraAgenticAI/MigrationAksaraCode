@@ -154,7 +154,7 @@ test('The Cortex Dashboard holds the Hub cards in the owner order, then the tuto
   assert.ok(s.includes('"'+route.replace("Settings:","")+'" -> '),label+" opens a page");
   assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
  }
- const order=['DashboardHeading("Cortex Hub")','itemsIndexed(cortexHubModules','item("shortcuts"','DashboardSection("Tutorial")','items(subjects','"cortex-dashboard-search"'].map(x=>dashboard.indexOf(x));
+ const order=['DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','item("shortcuts"','DashboardSection("Tutorial")','items(subjects','"cortex-dashboard-search"'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
  assert.deepEqual([...dashboard.matchAll(/Triple\("([^"]+)",R\.drawable\.\w+,"([^"]+)"\)/g)].map(m=>m.slice(1)),[["Ubuntu","Settings:Ubuntu"],["OpenCode","Settings:OpenCode"]]);

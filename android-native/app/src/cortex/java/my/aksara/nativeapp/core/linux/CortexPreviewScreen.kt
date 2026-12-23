@@ -181,7 +181,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         // Outside the terminal's box: extra keys, notice and composer are the dock below it.
         if((project==null||projectTerminalVisible) && extraKeys && !nativeSelected && !taskInFront && vm.session?.isRunning==true) CortexExtraKeys(vm)
         if(!sshAuthentication&&!projectTerminalVisible)CortexComposerNotice(vm,input){setInput("")}
-        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Cortex Hub.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Cortex Hub."),color=uiAccent(),fontSize=11.sp)
+        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Explore Cortex.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Explore Cortex."),color=uiAccent(),fontSize=11.sp)
         else if(!projectTerminalVisible&&(project!=null||vm.session!=null||vm.status=="Ready")) CortexCommandBar(
             value=input,
             enabled=if(project!=null)vm.ssh.canReview(selectedSlot,input,vm.automaticEngineering,vm::sshReady) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),

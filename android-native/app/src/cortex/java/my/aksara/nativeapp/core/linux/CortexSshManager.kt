@@ -471,7 +471,7 @@ internal class CortexSshManager(
         Text(target.label,color=uiAccent(),fontSize=12.sp)
         if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=11.sp)
         val available=manager.canSubmit(if(automatic)manager.automaticSlot()?:slot else slot)
-        if(target.remote&&!manager.isVerified(target))Text("Verify this SSH connection in Cortex Hub before sending tasks.",color=uiAccent(),fontSize=12.sp)
+        if(target.remote&&!manager.isVerified(target))Text("Verify this SSH connection in Explore Cortex before sending tasks.",color=uiAccent(),fontSize=12.sp)
         AgentButton(uiLabel("Project Files","Fail Projek"),available,onProjectFiles)
         AgentButton("Project Terminal",!manager.taskLocked,onTerminal)
         AgentButton(uiLabel("MCP Plugins","Plugin MCP"),!manager.taskLocked,onMcp)

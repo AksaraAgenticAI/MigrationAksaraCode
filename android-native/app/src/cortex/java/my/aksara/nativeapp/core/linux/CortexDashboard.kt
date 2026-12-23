@@ -15,7 +15,7 @@ import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.dashboard.*
 
-/** The Cortex Hub cards in display order. A route is the workspace dialog the card opens. Keyboard is in Settings too. */
+/** The Explore Cortex cards in display order. A route is the workspace dialog the card opens. Keyboard is in Settings too. */
 internal val cortexHubModules=listOf(
     DashboardModule("cortex-ssh","SSH","Remote Access","ssh",route="SSH",artwork=R.drawable.dashboard_ssh),
     DashboardModule("cortex-github","GitHub","Repositories","github",route="GitHub",artwork=R.drawable.dashboard_github),
@@ -46,7 +46,7 @@ internal fun isCortexHubPage(dialog:String)=
             LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize().testTag("cortex-dashboard-grid"),state=scroll,
                 contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=14.dp,bottom=12.dp),
                 horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
-                item("heading",span=fullRow){DashboardHeading("Cortex Hub")}
+                item("heading",span=fullRow){DashboardHeading("Explore Cortex")}
                 itemsIndexed(cortexHubModules,key={_,it->it.id},contentType={_,_->"module"}){index,module->
                     DashboardCard(module,heights[index]){module.route?.let(onOpen)}
                 }

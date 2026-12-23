@@ -14,7 +14,7 @@ test("the Dashboard opens the shared browser directly",()=>{
  assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
 });
 
-test("Cortex Hub has no Browser card and the terminal keeps its browser",()=>{
+test("Explore Cortex has no Browser card and the terminal keeps its browser",()=>{
  const hub=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
  assert.doesNotMatch(hub,/"Browser"|aksara-browser/);
  const terminal=read("cortex/java/my/aksara/nativeapp/core/linux","CortexBrowserActivity.kt");
