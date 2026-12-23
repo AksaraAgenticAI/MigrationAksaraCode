@@ -36,14 +36,14 @@ internal object DashboardModules {
         DashboardModule("streaming","Stream","Video Streaming","film",activity=STREAMING_ACTIVITY),
         DashboardModule("editor","Editor","Video Editor","video-editor",activity=EDITOR_ACTIVITY),
         DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE),
+        DashboardModule("today","Today","Prayer Times & Calendar","calendar",route=TODAY_ROUTE),
         DashboardModule("weather","Weather","Weather Forecast","weather",route=WEATHER_ROUTE),
         DashboardModule("maps","OpenHikes","Maps & Navigation","map-route",route=MAPS_ROUTE),
+        DashboardModule("browser","Browser","Web Browsing","browser",route=BROWSER_ROUTE),
+        DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY),
         DashboardModule("reader","Episteme Reader","Books & Documents","book",activity=READER_ACTIVITY),
         DashboardModule("writing","Platen","Typewriter & Drafts","typewriter",route=WRITING_ROUTE),
-        DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY),
-        DashboardModule("browser","Browser","Web Browsing","browser",route=BROWSER_ROUTE),
-        DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE),
-        DashboardModule("today","Today","Prayer Times & Calendar","calendar",route=TODAY_ROUTE)
+        DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE)
     )
 }
 
