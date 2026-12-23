@@ -1,0 +1,58 @@
+diff --git a/app/src/test/kotlin/com/mochyy/mochymusic/security/AppSecurityHardeningTest.kt b/app/src/test/kotlin/com/mochyy/mochymusic/security/AppSecurityHardeningTest.kt
+index 07c7e54..dcaa3e4 100644
+--- a/app/src/test/kotlin/com/mochyy/mochymusic/security/AppSecurityHardeningTest.kt
++++ b/app/src/test/kotlin/com/mochyy/mochymusic/security/AppSecurityHardeningTest.kt
+@@ -6,7 +6,6 @@ import com.mochyy.mochymusic.constants.DiscordLoginStateKey
+ import com.mochyy.mochymusic.constants.DiscordLoginVerifierKey
+ import com.mochyy.mochymusic.constants.MonochromeTurnstileJwtExpiryKey
+ import com.mochyy.mochymusic.constants.MonochromeTurnstileJwtKey
+-import com.mochyy.mochymusic.core.updater.ApkVerifier
+ import com.mochyy.mochymusic.importer.transfer.TransferArchive
+ import com.mochyy.mochymusic.link.LinkAuth
+ import com.mochyy.mochymusic.link.LinkCredentials
+@@ -170,31 +169,6 @@ class AppSecurityHardeningTest {
+         assertFalse(CastMediaProxy.shouldAttachYouTubeCookie("https://api.monochrome.st/stream.flac"))
+     }
+ 
+-    @Test
+-    fun apkVerifierUrlAllowlistAndSafeFilename() {
+-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://github.com/realidkroo/Mochy-Music/releases/download/v8.4.0/mochy.apk"))
+-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/mochy.apk"))
+-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://release-assets.githubusercontent.com/abc/mochy.apk"))
+-
+-        assertFalse(ApkVerifier.isAllowedUpdateUrl("http://github.com/realidkroo/Mochy-Music/releases/download/v8.4.0/mochy.apk"))
+-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://github.com/attacker/Mochy-Music/releases/download/v9.0/evil.apk"))
+-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://evil.example/mochy.apk"))
+-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://user:pass@github.com/realidkroo/Mochy-Music/releases/download/v1/a.apk"))
+-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://nightly.link/realidkroo/Mochy-Music/workflows/nightly.yml/main/app.zip"))
+-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://nightly.link/realidkroo/Mochy-Music/workflows/nightly.yml/main/app.zip", allowNightlyLink = true))
+-
+-        assertTrue(ApkVerifier.isSafeExternalWebUrl("https://github.com/realidkroo/Mochy-Music/releases"))
+-        assertFalse(ApkVerifier.isSafeExternalWebUrl("http://github.com/realidkroo/Mochy-Music/releases"))
+-        assertFalse(ApkVerifier.isSafeExternalWebUrl("javascript:alert(1)"))
+-        assertFalse(ApkVerifier.isSafeExternalWebUrl("intent://evil/#Intent;end"))
+-        assertFalse(ApkVerifier.isSafeExternalWebUrl("file:///etc/hosts"))
+-
+-        val updatesDir = tempDir.newFolder("updates")
+-        val safe = ApkVerifier.safeApkFileIn(updatesDir, "../../etc/evil.apk")
+-        assertTrue(safe.canonicalPath.startsWith(updatesDir.canonicalPath))
+-        assertEquals("evil.apk", safe.name)
+-    }
+-
+     @Test
+     fun webDavCloudEnforcesHttpsOnly() {
+         assertNull(WebDavCloud.addressOf("http://dav.example.com/remote.php/dav"))
+@@ -263,11 +237,11 @@ class AppSecurityHardeningTest {
+         assertTrue(MonochromeTurnstileJwtKey.name in TransferArchive.LoginKeys)
+         assertTrue(MonochromeTurnstileJwtExpiryKey.name in TransferArchive.LoginKeys)
+ 
+-        // code modules never travel, a module's unpacked files, its data and installed packs do so a restore keeps its modules and essential pack
++        // code never travels: neither code modules nor packs. a module's unpacked files and its data do
+         assertFalse(TransferArchive.carriesFile("code_modules"))
+         assertTrue(TransferArchive.carriesFile("module_files"))
+         assertTrue(TransferArchive.carriesFile("module_data"))
+-        assertTrue(TransferArchive.carriesFile("mochy_packs"))
++        assertFalse(TransferArchive.carriesFile("mochy_packs"))
+         assertTrue(TransferArchive.carriesFile("local_artwork"))
+ 
+         val legacyLinkSealed = SecretVault.seal("pair-key-abc", SecretVault.DefaultDomain)

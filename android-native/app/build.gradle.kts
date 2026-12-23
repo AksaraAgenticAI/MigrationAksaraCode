@@ -471,6 +471,11 @@ val buildRustTokenizer = tasks.register<Exec>("buildRustTokenizer") {
 }
 tasks.named("preBuild").configure { dependsOn(buildRustTokenizer) }
 
+// The runtime classpath resolves to Kotlin 2.5, whose metadata the reader bundled with Hilt 2.60.1 refuses.
+configurations.configureEach {
+    if (name.startsWith("hiltAnnotationProcessor")) resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // Offline Tesseract OCR (Apache-2.0) with packaged tessdata_fast models.

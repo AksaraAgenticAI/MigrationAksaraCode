@@ -1574,9 +1574,9 @@ index 478b357..c6465df 100644
 -                    socials.get().pushListeningTimeSoon()
 -                    sharedPlaylists.get().start()
 -                    sharedPlaylists.get().syncAllSoon()
-+                    graph.socials().get().pushListeningTimeSoon()
-+                    graph.sharedPlaylists().get().start()
-+                    graph.sharedPlaylists().get().syncAllSoon()
++                    graph.lazySocials().get().pushListeningTimeSoon()
++                    graph.lazySharedPlaylists().get().start()
++                    graph.lazySharedPlaylists().get().syncAllSoon()
                  }
              }
              androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
@@ -2082,9 +2082,9 @@ index 0000000..8e9c469
 +    // only built once a phone or computer is paired, it pulls in the downloads
 +    fun phoneLink(): Lazy<PhoneLinkHost>
 +
-+    fun socials(): Lazy<Socials>
++    fun lazySocials(): Lazy<Socials>
 +
-+    fun sharedPlaylists(): Lazy<SharedPlaylists>
++    fun lazySharedPlaylists(): Lazy<SharedPlaylists>
 +}
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/di/CloudBackupEntryPoint.kt b/app/src/main/kotlin/com/mochyy/mochymusic/di/CloudBackupEntryPoint.kt
 index e3e53a2..b2ceeb1 100644
