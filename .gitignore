@@ -45,4 +45,3 @@ local.properties
 *.gguf
 delivery/
 modern-probe/
-verified-kali-release/

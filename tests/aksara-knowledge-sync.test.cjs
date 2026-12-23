@@ -107,7 +107,6 @@ test("every client route uses the shared Brain and leaves the user's words uncha
  assert.match(builder,/val promptQuestion = if\(publicOnly\) publicQuestion else question\n/);
  // Wording must not decide whether product knowledge or capabilities are supplied.
  assert.doesNotMatch(read(app+"feature/chat/ChatGptPlanRouting.kt"),/capabilityQuestion/);
- assert.doesNotMatch(read(app+"feature/chat/LinuxMigrationContext.kt"),/concernsLinux|runtimeInstruction/);
  assert.doesNotMatch(read(app+"core/network/AksaraBrain.kt"),/memoryNotes|MemoryStore/,"application knowledge is independent of user memory");
 });
 

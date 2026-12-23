@@ -12,13 +12,12 @@ const foundation='android-native/app/src/cortex/assets/cortex-foundation/';
 const read=p=>fs.readFileSync(p,'utf8');
 const latch=read(main+'core/linux/TerminalModifierLatch.kt');
 const screen=read(cortex+'CortexPreviewScreen.kt');
-const legacy=read(main+'core/linux/AksaraLinuxViewModel.kt');
 
-test('extra-key Ctrl/Alt are one-shot latches consumed where input is delivered, in both terminals',()=>{
+test('extra-key Ctrl/Alt are one-shot latches consumed where input is delivered',()=>{
   assert.match(latch,/fun onCodePoint\(\) = release\(\)/);
   assert.match(latch,/event\.metaState or meta/);
   assert.match(latch,/if \(action == KeyEvent\.ACTION_MULTIPLE && keyCode == KeyEvent\.KEYCODE_UNKNOWN\) \{ release\(\); return null \}/);
-  for(const source of [screen,legacy]) {
+  for(const source of [screen]) {
     assert.match(source,/TerminalModifierLatch\(\)/);
     assert.match(source,/override fun readControlKey\(\) ?= ?modifiers\.ctrl/);
     assert.match(source,/override fun onCodePoint\([^)]*\): Boolean \{ ?modifiers\.onCodePoint\(\); ?return false ?\}/);
@@ -27,7 +26,7 @@ test('extra-key Ctrl/Alt are one-shot latches consumed where input is delivered,
   }
   // The old per-screen flags and fixed escape-string key map are gone.
   assert.ok(!fs.existsSync(main+'core/linux/LinuxTerminalKeyMap.kt'));
-  assert.doesNotMatch(screen+legacy,/var (extraCtrl|extraAlt|ctrlDown|altDown)\b/);
+  assert.doesNotMatch(screen,/var (extraCtrl|extraAlt|ctrlDown|altDown)\b/);
   // No typed-text inspection: nothing filters or rewrites characters to work around the bug.
   assert.doesNotMatch(latch,/Regex|replace\(|codePoint ?== ?'?[cC]/);
 });

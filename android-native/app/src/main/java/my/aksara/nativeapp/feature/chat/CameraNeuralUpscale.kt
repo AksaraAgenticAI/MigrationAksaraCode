@@ -2,10 +2,8 @@ package my.aksara.nativeapp.feature.chat
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.PowerManager
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +11,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.FloatBuffer
 import java.security.MessageDigest
 import kotlin.math.*
 
@@ -39,7 +36,7 @@ internal object CameraNeuralUpscale {
     private const val HASH = "85f36ff88cc504a24af5e0602148bc56a8aa09a58eca8c0da2756f3e8186035e"
     suspend fun process(context: Context, uri: Uri, destination: File) = withContext(Dispatchers.Default) {
         val power = context.getSystemService(PowerManager::class.java)
-        fun thermal() { require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." } }
+        fun thermal() { require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." } }
         thermal()
         val data = context.assets.open("camera-neural/super-resolution-10.onnx").use { it.readBytes() }
         val sha = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it.toInt() and 255) }

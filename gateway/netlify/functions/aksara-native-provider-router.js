@@ -496,10 +496,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="openrouter")routingState.recentOpenRouter={model:data.model||body.model,at:Date.now()};
    if(provider.id==="workers_ai")routingState.recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
-   if(healthCache.value){
-    healthCache.value=healthCache.value.map(x=>x.id===provider.id?{...x,status:"online",model:data.model||body.model,latencyMs:Date.now()-attemptStarted,retryAfterSeconds:0}:x);
-    healthCache.time=Date.now();
-   }
    }
    return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
@@ -636,73 +632,6 @@ async function freeCatalog({cachedOnly=false}={}){
  try{return await freeCatalogCache.pending;}finally{freeCatalogCache.pending=null;}
 }
 
-// Live health checks use harmless short prompts, never any user's conversation.
-const healthCache=Credentials.scoped(()=>({time:0,value:null,pending:null}));
-function reflectCooldown(checks){
- return checks.map(item=>{
-  const seconds=Math.max(0,Math.ceil((cooldownUntil(item.id)-Date.now())/1000));
-  const quota=seconds>0&&(freeQuotaFailures.get(item.id)||0)>Date.now();
-  return quota?{...item,status:"offline",reason:"free_quota_exhausted",http:402}:seconds?{...item,status:"offline",reason:"cooldown",retryAfterSeconds:seconds}:item;
- });
-}
-async function checkStatus(cloudflareAI=null){
- // A recent success probe can turn stale immediately if a real chat hits quota.
- if(healthCache.value&&Date.now()-healthCache.time<90000)return reflectCooldown(healthCache.value);
- if(healthCache.pending)return healthCache.pending;
- healthCache.pending=(async()=>{
-  const checks=await Promise.all(PROVIDERS.map(async provider=>{
-   const active=configured(cloudflareAI).some(p=>p.id===provider.id);
-   if(!active)return {id:provider.id,status:"off"};
-   if(Date.now()<cooldownUntil(provider.id))return (freeQuotaFailures.get(provider.id)||0)>Date.now()?{id:provider.id,status:"offline",reason:"free_quota_exhausted",http:402}:{id:provider.id,status:"offline",reason:"cooldown",retryAfterSeconds:Math.max(1,Math.ceil((cooldownUntil(provider.id)-Date.now())/1000))};
-   const started=Date.now(),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5000);
-   try{
-    if(provider.id==="workers_ai"){
-     if(Date.now()-routingState.recentWorkersAI.at<90000)return {id:provider.id,status:"online",model:routingState.recentWorkersAI.model,reason:"recent_reply"};
-     return {id:provider.id,status:"ready",model:provider.model,reason:"binding_configured"};
-    }
-    if(provider.id==="openrouter"){
-     if(Date.now()-routingState.recentOpenRouter.at<90000)return {id:provider.id,status:"online",model:routingState.recentOpenRouter.model,reason:"recent_reply"};
-     // Account authentication does not consume the shared inference quota.
-     const response=await fetch("https://openrouter.ai/api/v1/key",{
-      method:"GET",headers:{Authorization:"Bearer "+Credentials.env()[provider.key]},signal:ctrl.signal,redirect:"error"
-     });
-     if(!response.ok){
-      // Metadata health checks never mutate inference cooldown.
-      return {id:provider.id,status:"offline",http:response.status};
-     }
-     const body=await response.json();
-     if(!body?.data||typeof body.data!=="object")return {id:provider.id,status:"offline"};
-     return {id:provider.id,status:"ready",reason:"key_verified",latencyMs:Date.now()-started};
-    }
-    const headers={"Content-Type":"application/json",...(provider.key?{"Authorization":"Bearer "+String(Credentials.env()[provider.key]||"").trim()}:{})};
-    const probeBody={model:provider.model,messages:[{role:"user",content:"Jawab OK sahaja."}],max_tokens:512};
-    if(provider.id==="openrouter")openRouterBody(probeBody);
-    if(provider.id==="groq"){probeBody.reasoning_effort="low";probeBody.include_reasoning=false;}
-    Mesh.applyBody(provider.id,probeBody,"low");
-    if(provider.id==="crowllm"&&!await Mesh.crowFree(provider.model,{signal:ctrl.signal}))return {id:provider.id,status:"ready",reason:"free_price_unverified"};
-    const response=await fetch(provider.url,{method:"POST",headers,body:JSON.stringify(probeBody),signal:ctrl.signal,redirect:"error"});
-    if(!response.ok){
-     // A daily quota is not a transient five-second outage. Respect its reset.
-     const details=response.status===429?await response.json().catch(()=>({})):null;
-     const kind=quotaKind(String(details?.error?.message||details?.message||""));
-     const wait=response.status===429?retrySeconds(response,kind==="daily"?3600:30)*1000:errorToCooldown(response.status);
-     // Health checks report upstream rejection without opening the inference circuit.
-     return {id:provider.id,status:"offline",http:response.status,...(response.status===429?{reason:"quota",quotaKind:kind,retryAfterSeconds:Math.ceil(wait/1000)}:{})};
-    }
-    const data=await response.json(),content=data?.choices?.[0]?.message?.content;
-    const valid=typeof content==="string"?content.trim().length>0:Array.isArray(content)&&content.some(x=>x?.type==="text"&&String(x.text||"").trim());
-    const online=valid&&!classifierModel(data.model)&&!classifierReply(content);
-    return {id:provider.id,status:online?"online":"ready",model:data.model||provider.model,http:response.status,latencyMs:Date.now()-started,...(!online?{finishReason:data?.choices?.[0]?.finish_reason||"",outputTokens:data?.usage?.completion_tokens,reasoningTokens:data?.usage?.completion_tokens_details?.reasoning_tokens}:{})};
-   }catch(_){
-    return {id:provider.id,status:"offline"};
-   }finally{clearTimeout(timer);}
-  }));
-  // Health-only observations never alter inference preference.
-  healthCache.time=Date.now();healthCache.value=checks;
-  return reflectCooldown(checks);
- })();
- try{return await healthCache.pending;}finally{healthCache.pending=null;}
-}
 // Match the verified function transports above. Neither an anonymous text endpoint
 // nor a free pool with an unknown model can receive a protected catalogue.
 async function eligibleMcpModel(provider,model,signal,vision=false){
@@ -759,4 +688,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  }
  return null;
 }
-module.exports={unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
+module.exports={unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};

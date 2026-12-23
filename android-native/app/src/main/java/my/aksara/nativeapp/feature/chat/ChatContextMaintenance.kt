@@ -4,7 +4,6 @@ import android.app.Application
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.core.storage.*
 import org.json.JSONObject
@@ -38,8 +37,8 @@ internal class ChatContextMaintenance(
         }
     }
 
-    /** Reuse the optional local runtime and canonical memory transaction.
-     * No additional provider request, model download, or separate store. */
+    /** Reuse the chat route's proposal and the canonical memory transaction.
+     * No model download or separate store. */
     suspend fun synthesizeOwnerFact(question:String,sourceAt:Long,sourceMessageId:String,
                             providerProposal:(suspend (String)->String?)?=null,isCurrentRequest:()->Boolean):Boolean {
         val before=savedContext
@@ -51,18 +50,11 @@ internal class ChatContextMaintenance(
             if(savedContext!=before||!isCurrentRequest())return false
             val prompt=AksaraMemoryProfile.synthesisPrompt(slice)
             if(prompt==null)return false
-            // Prefer already-authorized generative intelligence, with local
-            // inference as an optional fallback rather than a prerequisite.
             val remote=try{withTimeoutOrNull(25_000L){providerProposal?.invoke(prompt)}}
                 catch(e:CancellationException){throw e}catch(_:Exception){null}
             if(savedContext!=before||!isCurrentRequest())return false
-            val proposal=remote?.takeIf{AksaraMemoryProfile.groundedProposal(slice,it)}
-                ?:if(NativeResourceGovernor.allowExtraWork(app))try{
-                    withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}
-                }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
-            if(savedContext!=before||!isCurrentRequest())return false
-            if(proposal.isNullOrBlank()||!AksaraMemoryProfile.groundedProposal(slice,proposal))return false
-            proposals.add(proposal)
+            if(remote.isNullOrBlank()||!AksaraMemoryProfile.groundedProposal(slice,remote))return false
+            proposals.add(remote)
         }
         // A multi-slice source is a single transaction. A failed later slice
         // must not resolve the pending ID or report an explicit save as complete.
@@ -142,25 +134,10 @@ internal class ChatContextMaintenance(
                 }
             }
         }
-        val remaining=eligible.filter{it.id in next.learning.pendingMemorySources}
-        if(remaining.isNotEmpty()&&NativeResourceGovernor.allowExtraWork(app)){
-            val result=try{withTimeoutOrNull(30_000L){
-                LocalChatRuntime.memoryBatchProposal(app,remaining.map{it.id to it.text})
-            }}catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
-            if(!isCurrent()||savedContext!=before)return null
-            if(result!=null){
-                val proposals=AksaraMemoryProfile.deferredResults(result.second,result.first.toSet())
-                remaining.forEach{row->proposals[row.id]?.let{proposal->
-                    if(AksaraMemoryProfile.groundedProposal(row.text,proposal)&&
-                        (row.id !in cloudPairs||providerProposal==null||AksaraMemoryProfile.proposalHasFacts(proposal)))
-                        next=applyDeferredProposal(next,row.text,row.at,row.id,proposal)
-                }}
-            }
-        }
         return (before to next).takeIf{next!=before&&savedContext==before&&isCurrent()}
     }
 
-    /** Assistant evidence uses its own IDs, a local-only interpreter and the
+    /** Assistant evidence uses its own IDs, on-device extraction and the
      * same canonical transaction. It never enters the owner fact ledger. */
     suspend fun prepareDreamingKnowledge(archive:List<Message>,
         extract:suspend (DreamingKnowledge.Turn)->List<DreamingKnowledge.Entry>?,isCurrent:()->Boolean
@@ -180,20 +157,7 @@ internal class ChatContextMaintenance(
             val question=archive.getOrNull(index-1)?.takeIf{it.role=="user"&&!it.incomplete}?.text.orEmpty()
             val extracted=extract(DreamingKnowledge.Turn(source,question,before.memoryNotes))?:return null
             if(!isCurrent()||savedContext!=before)return null
-            // A selected local interpreter can refine ambiguous spans. It cannot
-            // replace better coverage or write data on a skipped recall turn.
-            val proposal=if(extracted.any{it.slot.isBlank()&&it.kind!=DreamingKnowledge.Kind.FICTION}&&
-                DreamingAvailability.idle&&NativeResourceGovernor.allowExtraWork(app))try{
-                withContext(Dispatchers.Default){
-                    withTimeoutOrNull(2_500L){
-                        if(!LocalChatRuntime.legacyMemorySelected(app))return@withTimeoutOrNull null
-                        val prompt=DreamingKnowledge.proposalPrompt(source)
-                        if(prompt.isBlank())return@withTimeoutOrNull null
-                        LocalChatRuntime.memoryProposal(app,prompt)?.let{DreamingKnowledge.parseProposal(source,it)}
-                    }
-                }
-            }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
-            DreamingKnowledge.refine(extracted,proposal.orEmpty())
+            extracted
         }
         if(!isCurrent()||savedContext!=before)return null
         val remaining=live.drop(1)
@@ -235,20 +199,11 @@ internal class ChatContextMaintenance(
         return next.copy(learning=next.learning.copy(pendingMemorySources=next.learning.pendingMemorySources.filterNot{it==sourceId}))
     }
 
-    /** General edit proposal via the already installed local model. The model
+    /** Only the explicit command is passed to the already selected chat route. The model
      * never writes memory, and unsupported inference never becomes a receipt. */
     suspend fun proposeManagement(question:String,before:SavedConversationContext,
         providerProposal:(suspend (String)->String?)?,isCurrent:()->Boolean):String? {
         if(!before.memoryEnabled||!isCurrent())return null
-        val prompt=AksaraMemoryProfile.managementPrompt(before.memoryNotes,question)?:return null
-        val proposal=if(NativeResourceGovernor.allowExtraWork(app))try{
-            withTimeoutOrNull(8000L){LocalChatRuntime.memoryProposal(app,prompt)}
-        }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
-        if(savedContext!=before||!isCurrent())return null
-        val local=proposal?.let{AksaraMemoryProfile.applyManagement(before.memoryNotes,question,it)}
-        if(local!=null)return local
-        // Optional local inference must not be a mandatory dependency. Only
-        // the explicit command is passed to the already selected chat route.
         val commandPrompt=AksaraMemoryProfile.managementCommandPrompt(question)?:return null
         val remote=try{withTimeoutOrNull(25_000L){providerProposal?.invoke(commandPrompt)}}
             catch(e:CancellationException){throw e}catch(_:Exception){null}
@@ -317,7 +272,6 @@ internal class ChatContextMaintenance(
     ) {
         // Review is separate from the answer: no replacement of a successful reply.
         val contextAtStart=savedContext
-        val archiveAtStart=mutable.value.archive
         val prepared=withContext(Dispatchers.Default) {
             val audit=AksaraReflection.audit(question,finished)
             val candidate=AksaraReflection.record(contextAtStart,audit)

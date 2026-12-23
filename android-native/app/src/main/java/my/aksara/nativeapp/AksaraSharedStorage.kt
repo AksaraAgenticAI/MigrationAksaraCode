@@ -9,7 +9,7 @@ import java.nio.file.LinkOption
 /** Idempotent, private-home shortcuts to user-granted Android shared storage. */
 internal object AksaraSharedStorage {
     @Synchronized fun initialize(context: Context) {
-        if (!BuildConfig.CORTEX_PREVIEW || !Environment.isExternalStorageManager()) return
+        if (!Environment.isExternalStorageManager()) return
         val root = File(context.filesDir, "cortex").canonicalFile
         val home = File(root, "home")
         if (!home.isDirectory || Files.isSymbolicLink(home.toPath()) || home.canonicalFile.parentFile != root) return

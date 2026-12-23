@@ -1,7 +1,5 @@
 name: Cortex Hermes preflight
 on:
-  push:
-    branches: [fix/hermes-native-completion-lock]
   pull_request:
     paths:
       - 'android-native/app/src/cortex/assets/cortex-foundation/**'

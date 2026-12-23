@@ -37,7 +37,7 @@ internal object CameraObjectVision {
         return ObjectDetector.createFromOptions(context,options)
     }
     suspend fun detect(context: Context, uri: Uri): List<CameraObjectRegion> = withContext(Dispatchers.Default) {
-        require(context.getSystemService(PowerManager::class.java).currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+        require(context.getSystemService(PowerManager::class.java).currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
         val bitmap = CameraImagePipeline.decode(context,uri,960,921_600)
         try {
             open(context).use { detector ->

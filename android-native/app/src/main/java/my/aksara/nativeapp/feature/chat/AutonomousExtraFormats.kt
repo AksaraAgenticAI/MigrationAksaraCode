@@ -33,13 +33,13 @@ internal object AutonomousExtraFormats {
         return List(a.length()){i->
             val row=a.getJSONArray(i)
             require(row.length() in 1..128)
-            if(i==0)columns=row.length() else require(row.length()==columns){"Bilangan kolum tidak konsisten."}
+            if(i==0)columns=row.length() else require(row.length()==columns){"Column count is inconsistent."}
             List(columns){j->when(val v=row.get(j)){
                 JSONObject.NULL->null
                 is Number->{require(v.toDouble().isFinite());v}
                 is Boolean->v
                 is String->{require(v.length<=16000);v}
-                else->error("Nilai jadual tidak sah.")
+                else->error("Table value is invalid.")
             }}
         }
     }
@@ -127,7 +127,7 @@ internal object AutonomousExtraFormats {
             }
             AutonomousCore.Kind.XLSX->xlsx(content,output)
             AutonomousCore.Kind.PPTX->pptx(content,output)
-            else->error("Format tambahan tidak disokong.")
+            else->error("Additional format is not supported.")
         }
         require(output.isFile&&output.length()>0)
     }

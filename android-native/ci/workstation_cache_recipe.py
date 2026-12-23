@@ -6,10 +6,15 @@ from pathlib import Path
 import subprocess
 
 WORKFLOW = ".github/workflows/aksara-cortex-preview.yml"
-BASE = "660f4fd5b05ff6a48b054d76e726f1f0caa34775"
-LEGACY_KEY = "cortex-workstation-arm64-v2-7d52e482114a3852801c0a143645ac1413b79db76719c170fced3a42ff7c72f6-47724561434-1"
+# The verified main build whose cache entry predates the explicit input list below.
+BASE = "fd3809fab6eee3952accf6e51a4778e76fc80235"
+LEGACY_KEY = "cortex-workstation-arm64-v2-23db139d97032e08cecdd9a10375cd6f6362bcb8cca5006728e0c652f279311f-701a2a24a6908afdf8c2b0f9e1bc277df9b12a6fc5b1883f4cb7e0dd8c4bb401-51076300128-1"
+# Exactly what the workstation is built from; an unrelated file must not cause a rebuild.
 INPUTS = [
-    "android-native/scripts",
+    *("android-native/scripts/" + name for name in (
+        "build-cortex-workstation.sh", "check-bootstrap-snapshot.py", "install-cortex-dev-overlay.py",
+        "patch-cortex-tar-source.py", "prepare-cortex-preview.sh", "test-cortex-tar.py",
+        "verify-cortex-command-evidence.sh", "verify-cortex-package-db.sh")),
     "android-native/tools/cortex-gh-safeexec",
     "android-native/app/src/cortex/assets/cortex-foundation",
 ]
@@ -24,9 +29,14 @@ def recipe(source):
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
+def inputs_fingerprint():
+    """Paths, modes and contents of every committed input."""
+    return hashlib.sha256(git("ls-tree", "-r", "HEAD", "--", *INPUTS).encode()).hexdigest()
+
 def main():
     current = recipe(Path(WORKFLOW).read_text())
     print("recipe=" + current)
+    print("inputs=" + inputs_fingerprint())
     legacy = ""
     # Migrate only the verified main cache, and only for identical payload inputs
     # and recipe. A failed fetch or changed source is a safe cache miss.

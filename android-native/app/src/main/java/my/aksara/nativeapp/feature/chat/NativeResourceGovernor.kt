@@ -93,7 +93,6 @@ internal object NativeResourceGovernor{
             }
         }.conflate().map { withContext(Dispatchers.IO){allowExtraWork(app)} }.distinctUntilChanged()
 
-    fun allowModelWork(context:Context,requiredAvailableBytes:Long):Boolean=requiredAvailableBytes>0&&allowWork(context,requiredAvailableBytes)
     private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=runCatching{
         val am=context.getSystemService(ActivityManager::class.java)
         val power=context.getSystemService(PowerManager::class.java)

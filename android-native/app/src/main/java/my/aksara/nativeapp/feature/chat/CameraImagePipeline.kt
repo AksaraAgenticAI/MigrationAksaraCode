@@ -116,7 +116,7 @@ internal object CameraImagePipeline {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             val w = info.size.width
             val h = info.size.height
-            require(w in 1..32000 && h in 1..32000) { "Dimensi imej tidak sah." }
+            require(w in 1..32000 && h in 1..32000) { "Image dimensions are invalid." }
             val factor = minOf(1.0, maxEdge.toDouble() / max(w, h), sqrt(maxPixels.toDouble() / (w.toLong() * h)))
             decoder.setTargetSize(max(1, (w * factor).toInt()), max(1, (h * factor).toInt()))
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -144,10 +144,10 @@ internal object CameraImagePipeline {
     }
     suspend fun process(context: Context, uri: Uri, effect: CameraImageEffect, destination: File) = withContext(Dispatchers.Default) {
         val power = context.getSystemService(PowerManager::class.java)
-        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+        require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
         val activity = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { activity.getMemoryInfo(it) }
-        require(!memory.lowMemory) { "Memori tersedia tidak mencukupi." }
+        require(!memory.lowMemory) { "Not enough free memory." }
         if (effect == CameraImageEffect.VULKAN_SR || effect == CameraImageEffect.HALIDE) {
             CameraAccelerators.process(context,uri,effect,destination)
             return@withContext
@@ -190,7 +190,7 @@ internal object CameraImagePipeline {
             try {
                 for (y in 0 until h) {
                     currentCoroutineContext().ensureActive()
-                    if (y % 128 == 0) require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                    if (y % 128 == 0) require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                     CameraImageMath.transformRow(previous.takeIf{y>0},current,next.takeIf{y<h-1},row,effect,low,high,threshold)
                     out.setPixels(row, 0, w, 0, y, w, 1)
                     val reuse=previous;previous=current;current=next;next=reuse

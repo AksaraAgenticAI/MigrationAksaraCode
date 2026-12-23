@@ -23,8 +23,7 @@ test('workstation uses arm64 sealed payload, network-isolated checks, online APK
 });
 test('single online APK delivers the entire verified workstation without a Full build toggle',()=>{
   assert.doesNotMatch(wf,/AKSARA_BUILD_FULL/);
-  assert.match(gradle,/enableCortexPreview = [^\n]*\?: true$/m);
-  assert.match(gradle,/cortexBasic = enableCortexPreview && [^\n]*\?: true\)$/m);
+  assert.match(gradle,/cortexBasic = [^\n]*\?: true$/m);
   assert.doesNotMatch(wf,/-P(enableCortexPreview|aksaraCortexBasic|aksaraStableCortex|aksaraPreviewSuffix)/);
   assert.ok(wf.includes('stage_online_workstation.py release workstation-payload'));
   assert.ok(stage.includes('(assets / ARCHIVE).unlink(missing_ok=True)'));
@@ -320,7 +319,7 @@ test('Hermes bytecode uses canonical installed path and retains isolated compila
 });
 
 test('Final Cortex APK verifies the approved native inference payload before publication',()=>{
-  assert.ok(wf.includes('python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > delivery/local-generative-apk.json'));
+  assert.ok(wf.includes('python3 android-native/ci/verify_local_generative_apk.py "$apk" > delivery/local-generative-apk.json'));
   assert.ok(wf.includes('SOURCE-COMMIT.txt local-generative-apk.json'));
   assert.ok(wf.includes('cp "$apk" delivery/Aksara-unsigned.apk'));
   assert.doesNotMatch(wf,/basic-local-generative-apk\.json/);
@@ -420,7 +419,6 @@ test('every pull request validates the Cortex application without signing secret
   // GitHub counts a skipped required check as passed: only an explicit prose-only decision may skip.
   assert.match(compile,/if: \$\{\{ !cancelled\(\) && [^\n]*needs\.scope\.outputs\.build != 'false' \}\}/);
   assert.doesNotMatch(source,/secrets\./);
-  assert.doesNotMatch(source,/enableCortexPreview=false/);
 });
 
 test('GNU tar package configure runs without root in the disposable builder',()=>{

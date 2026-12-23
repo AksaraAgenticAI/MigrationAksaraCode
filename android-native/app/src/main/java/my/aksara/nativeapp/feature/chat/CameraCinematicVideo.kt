@@ -95,7 +95,7 @@ internal object CameraCinematicVideo {
             require((output.parentFile?.usableSpace?:0L).toDouble()>=required){"Insufficient storage for video export"}
             val effect: GlEffect = if (mode == CameraVideoFocusMode.TRACKED) {
                 val keys=withContext(Dispatchers.Default) { scan(context,uri) }
-                require(keys.size>=2) { "Subjek video tidak dapat dijejaki." }
+                require(keys.size>=2) { "Video subject could not be tracked." }
                 FocusEffect(keys)
             } else CameraDenseDepthVideo.effect(context,uri,mode == CameraVideoFocusMode.DEPTH_MAP)
             val hasAudio=source.hasAudio
@@ -147,7 +147,7 @@ internal object CameraCinematicVideo {
             CameraObjectVision.open(context).use { detector ->
                 for(ms in CameraVideoTimeline.sampleTimes(duration,750L)) {
                     currentCoroutineContext().ensureActive()
-                    require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                    require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                     val ratio=minOf(1f,640f/maxOf(w,h))
                     val bitmap=retriever.getScaledFrameAtTime(ms*1000L,MediaMetadataRetriever.OPTION_CLOSEST,
                         (w*ratio).toInt().coerceAtLeast(1),(h*ratio).toInt().coerceAtLeast(1)) ?: continue
@@ -201,7 +201,7 @@ internal object CameraCinematicVideo {
         }
         override fun drawFrame(inputTexId:Int,presentationTimeUs:Long) {
             try {
-                check(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                check(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                 val k=if(live!=null)live.invoke() else CameraCinematicMath.at(keys,presentationTimeUs)
                 program.use()
                 program.setBufferAttribute("aPosition",floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f),2)

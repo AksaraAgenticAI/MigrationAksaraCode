@@ -29,7 +29,6 @@ import androidx.compose.ui.layout.ContentScale
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.R
 
-
 /**
  * Safe glass-frame gutters for immersive Android screens.
  *
@@ -62,7 +61,6 @@ data class AksaraDeviceMargins(val horizontal: Dp, val top: Dp, val bottom: Dp)
 
 /** Shared glass dimensions: pill controls stay equal within their respective rows. */
 object AksaraGlassTokens {
-    val capsuleHeight = 40.dp
     val capsuleBlur = 16.dp
     /** Shared backdrop blur for Main Chat, OpenCode and Hermes message bubbles. */
     val bubbleBlur = 3.dp
@@ -75,10 +73,8 @@ object AksaraGlassTokens {
     val wallpaperOpticalTint get() = Color(0x140A1722)
     val wallpaperOpticalBlur = 1.dp
     const val modalFlatOpacity = .97f
-    val capsuleRadius = 999.dp
     val controlHeight = 42.dp
     val controlRadius = 17.dp
-    val panelRadius = 20.dp
 }
 object AksaraColors {
     val text get()=if(AksaraThemeState.isDefault)Color(0xFFFFF4E4) else AksaraThemeState.foreground
@@ -126,7 +122,6 @@ object AksaraTypography {
 object AksaraSemanticColour {
     val primary get()=AksaraUnifiedGlass.primary
     val secondary get()=AksaraUnifiedGlass.secondary
-    val tertiary get()=AksaraUnifiedGlass.muted
     private val lightInk get()=AksaraUnifiedGlass.primary.luminance()>.5f
     val success get()=if(lightInk)Color(0xFF87D6AD) else Color(0xFF176B43)
     val error get()=if(lightInk)Color(0xFFF1A5A1) else Color(0xFFA52D32)
@@ -195,8 +190,6 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared theme palette.
 val LocalGlassOutlineAccent = staticCompositionLocalOf<Color?> { null }
-// Paint between the nearest backdrop root and a descendant filter, e.g. the status bar tint.
-val LocalBackdropPaints=staticCompositionLocalOf<List<HazeState>>{emptyList()}
 /** CSS gradient angles use physical viewport geometry, rather than corner-to-corner offsets. */
 fun cssGradient(degrees:Float,colors:List<Color>):Brush=object:ShaderBrush(){
     override fun createShader(size:androidx.compose.ui.geometry.Size):Shader{
@@ -212,11 +205,6 @@ val GlassGradient: Brush get() = when {
     AksaraThemeState.isDefault -> cssGradient(145f,listOf(Color(255,247,224,9),Color(125,167,205,5)))
     AksaraThemeState.isLight -> cssGradient(145f,listOf(AksaraThemeState.surface.copy(alpha=.93f),AksaraThemeState.secondarySurface.copy(alpha=.90f)))
     else -> cssGradient(145f,listOf(Color(0,0,0,238),Color(18,18,18,230)))
-}
-val DialogGradient: Brush get() = when {
-    AksaraThemeState.isDefault -> cssGradient(150f,listOf(Color(23,31,45,92),Color(9,14,24,110)))
-    AksaraThemeState.isLight -> cssGradient(150f,listOf(AksaraThemeState.surface.copy(alpha=.97f),AksaraThemeState.background.copy(alpha=.96f)))
-    else -> cssGradient(150f,listOf(Color(0,0,0,248),Color(16,16,16,244)))
 }
 /** Optical material roles: content is not a second floating lens. */
 enum class LiquidGlassRole { Auto, Floating, Content, Modal, Row, Bubble }
@@ -356,9 +344,6 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
             if (label.isNotEmpty()) AksaraText(label, size = size, line = size*1.4f, weight = 500, color = contentColor)
         }
     }
-}
-@Composable fun AksaraBackground(modifier: Modifier = Modifier) {
-    Box(modifier.background(AksaraThemeState.background))
 }
 internal fun isKnownAksaraIcon(name: String): Boolean =
     AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(name)) || HumanisticArtwork.usesAuthoredColor(name)

@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.MainActivity
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.backgroundUiLabel
@@ -25,7 +24,6 @@ class AksaraRuntimeService : Service() {
         @Volatile private var releaseRequested = false
         internal var stopTerminal: (() -> Unit)? = null
         internal fun start(context: Context) {
-            if (!BuildConfig.CORTEX_PREVIEW) return
             releaseRequested = false
             if (instance != null) return
             runCatching { context.startForegroundService(Intent(context, AksaraRuntimeService::class.java)) }
@@ -43,7 +41,6 @@ class AksaraRuntimeService : Service() {
             service.stopForeground(STOP_FOREGROUND_REMOVE)
             service.stopSelf()
         }
-        internal fun updateTerminal(active: Boolean) = updateTerminalCount(if(active) 1 else 0)
         internal fun updateTerminalCount(count: Int) {
             terminalCount = count.coerceAtLeast(0)
             instance?.let { service -> Handler(Looper.getMainLooper()).post { service.refresh() } }

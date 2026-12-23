@@ -94,8 +94,6 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 
  const provider=read("feature/chat/ProviderHealthContent.kt");
  assert.doesNotMatch(provider,/opencode|hermes/i);
- const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
- assert.match(termux,/android:fillColor="#FF000000"/);
  assert.match(provider,/Modifier\.size\(ProviderListIconSize\)/);
  const brand=read("feature/chat/ProviderBrandIcon.kt");
  assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
@@ -326,9 +324,8 @@ test("MCP approval is bound to the selected registration and cancellable transpo
 
 test("media engine uses the selected existing runtime and retains bounded fixed FFmpeg arguments",()=>{
  const e=read("core/linux/AksaraMediaEngine.kt");
- assert.match(e,/val cortex=BuildConfig\.CORTEX_PREVIEW/);
- assert.match(e,/if\(cortex\) CortexAgentRuntime\.installed\(context\) else AksaraLinuxRuntime\.installed\(context\)/);
- assert.match(e,/if\(cortex\) CortexAgentRuntime\.builder\(context,folder,arguments\) else/);
+ assert.match(e,/CortexAgentRuntime\.installed\(context\)/);
+ assert.match(e,/CortexAgentRuntime\.builder\(context,folder,arguments\)/);
  assert.match(e,/"-protocol_whitelist","file,pipe"/);assert.match(e,/"-format_whitelist"/);
  assert.match(e,/WorkspaceOperations\.copyBounded/);assert.match(e,/waitFor\(120,TimeUnit\.SECONDS\)/);assert.match(e,/destroyForcibly\(\)/);
 });
@@ -336,7 +333,7 @@ test("media engine uses the selected existing runtime and retains bounded fixed 
 test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
  assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
- assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw if\(observeHermes\)HermesOutcomeUnverified\(\) else OpenCodeOutcomeUnverified\(\)/);
+ assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw if\(hermes\)HermesOutcomeUnverified\(\) else OpenCodeOutcomeUnverified\(\)/);
  assert.match(core,/catch\(e:AgentOutcomeUnverified\)\{outcome="unknown"/);
  assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)&&approvalNonce\.isEmpty\(\)/);
  assert.match(events,/pending\[call\]=key/);
@@ -347,7 +344,7 @@ test("Main Chat and Code share finite Hermes stream arguments and verified recei
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
  assert.match(core,/EngineeringRoutePolicy\.hermesStreamArgs\(folder\.absolutePath\)/);
  assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
- assert.match(core,/running\.outputStream\.use\{if\(observeHermes\)it\.write/);
+ assert.match(core,/running\.outputStream\.use\{if\(hermes\)it\.write/);
  assert.match(events,/hermesResultSeen\|\|identity\?\.accepts\(session\)!=true/);
  assert.match(events,/EngineeringRoutePolicy\.completedHermesResult\(j\.opt\("exit_code"\)\)/);
  assert.match(policy,/exitCode is Int&&exitCode==0/);

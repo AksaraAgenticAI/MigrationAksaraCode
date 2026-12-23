@@ -19,7 +19,6 @@ FILES = {
     "dpkg-audit.txt", "hermes-toolsets.txt", "python_pptx-1.0.2-py3-none-any.whl",
     "pnpm-10.34.7.tgz", "gh-linux-arm64", "tar-cortex-source.tar.gz", "tar-compatibility-smoke.txt", "final-tar-compatibility-smoke.txt",
 }
-INPUT_PATHS = [*INPUTS, "android-native/ci/workstation_cache_recipe.py"]
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -98,7 +97,7 @@ def matching_source(sha, current_recipe):
         if subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"],
                           capture_output=True, timeout=15).returncode:
             command("git", "fetch", "--no-tags", "--depth=1", "origin", sha, timeout=60)
-        same = subprocess.run(["git", "diff", "--quiet", sha, "HEAD", "--", *INPUT_PATHS],
+        same = subprocess.run(["git", "diff", "--quiet", sha, "HEAD", "--", *INPUTS],
                               timeout=30).returncode == 0
         return same and recipe(command("git", "show", sha + ":" + WORKFLOW)) == current_recipe
     except (OSError, subprocess.SubprocessError, IndexError, StopIteration):

@@ -12,33 +12,18 @@ import kotlinx.coroutines.sync.withLock
 internal object LocalChatRuntime {
     private val owner = Mutex()
     private var cleanupPending=false
-    private fun releasePreferences(app:Application)=app.getSharedPreferences("aksara_local_release_policy",android.content.Context.MODE_PRIVATE)
-    private fun excludedMemoryModels(app:Application)=releasePreferences(app).getStringSet("deactivated_models",emptySet()).orEmpty().toSet()
-    private suspend fun rememberExcludedModels(app:Application,hashes:Set<String>):Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-        releasePreferences(app).edit().putStringSet("deactivated_models",hashes).commit()
-    }
-    private fun modelManager(app:Application,candidates:List<LocalModelCandidate>):LocalModelManager =
-        LocalModelManager(AndroidLocalInference.privateModelRoot(app),LocalModelCatalog(candidates.map {
+    private suspend fun manager(app:Application)=
+        LocalModelManager(AndroidLocalInference.privateModelRoot(app),LocalModelCatalog(LocalModelUiCatalog.read(app).map {
             LocalModelManifest(it.id,it.revision,it.url,it.license,it.sha256,it.bytes,it.contextTokens)
         }))
-    private suspend fun manager(app:Application)=modelManager(app,LocalModelUiCatalog.read(app).candidates)
-    // Existing on-disk memory compatibility only. Not downloadable or selectable
-    // here, and experimental Askesis weights are never used by Dreaming Memory.
-    private suspend fun legacyMemoryManager(app:Application)=
-        modelManager(app,listOfNotNull(LocalModelUiCatalog.read(app).legacyMemory))
     private fun outcome(result:LocalInferenceResult<*>):String?=when(result){
         is LocalInferenceResult.Success -> null
         is LocalInferenceResult.Failure -> result.message ?: result.code.name
     }
 
-    suspend fun legacyMemorySelected(app:Application):Boolean=owner.withLock {
-        legacyMemoryManager(app).selectedDescriptor()!=null
-    }
-
     suspend fun models(app:Application):List<LocalModelUiRow> = owner.withLock {
-        val snapshot=LocalModelUiCatalog.read(app)
-        val rows=modelManager(app,snapshot.candidates).states().associateBy{it.manifest.modelId}
-        snapshot.candidates.map{
+        val rows=manager(app).states().associateBy{it.manifest.modelId}
+        LocalModelUiCatalog.read(app).map{
             val state=rows[it.id]
             LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="Evaluating")
         }
@@ -51,49 +36,11 @@ internal object LocalChatRuntime {
         outcome(manager(app).select(modelId))
     }
     suspend fun deactivate(app:Application):String?=owner.withLock {
-        val models=manager(app)
-        val legacyHash=legacyMemoryManager(app).selectedDescriptor()?.expectedSha256
-        if(legacyHash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)+legacyHash))
-            return@withLock "Memory model policy could not be saved"
-        val cleared=outcome(models.clearSelection())
-        if(cleared!=null)cleared else releaseModel("deactivate")
+        outcome(manager(app).clearSelection())?:releaseModel("deactivate")
     }
     suspend fun remove(app:Application,modelId:String):String?=owner.withLock {
         outcome(manager(app).remove(modelId))
     }
-
-    /** Local memory inference is independent of the user's chat-provider choice.
-     * The caller checks Memory ON, source eligibility and resource admission.
-     * No selection marker is written and no model is downloaded. */
-    suspend fun memoryProposal(app:Application,prompt:String):String? =
-        my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
-            GlobalModelExecution.run { owner.withLock {
-                if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=legacyMemoryManager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
-                infer(app,model,{prompt},(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
-            } }
-        }
-
-    /** Batch fitting uses the installed model's actual context window. The
-     * conservative byte estimate reserves completion and template space. */
-    suspend fun memoryBatchProposal(app:Application,rows:List<Pair<String,String>>):Pair<List<String>,String>? =
-        my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
-            GlobalModelExecution.run { owner.withLock {
-                if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=legacyMemoryManager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
-                val output=(model.contextTokens/4).coerceAtMost(1024)
-                if(output<128)return@withLock null
-                val budget=model.contextTokens-output-256
-                val selected=mutableListOf<Pair<String,String>>()
-                for(row in rows){
-                    val trial=selected+row
-                    if(AksaraMemoryProfile.deferredPrompt(trial).toByteArray(Charsets.UTF_8).size<=budget)selected.add(row)
-                }
-                if(selected.isEmpty())return@withLock null
-                val result=infer(app,model,{AksaraMemoryProfile.deferredPrompt(selected)},output,0f){}.answer
-                result?.takeIf{it.isNotBlank()}?.let{selected.map{row->row.first} to it}
-            } }
-        }
 
     suspend fun generate(app: Application, promptForContext: (Int)->String,onPhase:(String)->Unit={}, onDelta: (String) -> Unit): LocalChatRoute.Result =
         GlobalModelExecution.run { owner.withLock {
@@ -130,7 +77,7 @@ internal object LocalChatRuntime {
         if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
             return LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
         if (!LlamaCppNative.isAvailable())
-            return LocalChatRoute.Result(error = "Runtime setempat tidak tersedia.")
+            return LocalChatRoute.Result(error = "Local runtime is unavailable.")
         return try {
             if(cleanupPending){val failed=releaseModel("retry-before-load");if(failed!=null)return LocalChatRoute.Result(error="Local model cleanup incomplete; try again.")}
             AndroidLocalInference.configure(app,chatTrial)
@@ -143,7 +90,7 @@ internal object LocalChatRuntime {
             }
             val loaded = CpuLocalInferenceEngine.loadModel(model)
             if (loaded is LocalInferenceResult.Failure)
-                return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
+                return LocalChatRoute.Result(error = "Local model failed to load: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
             android.util.Log.i("AksaraLocalMemory","loaded pssKiB="+android.os.Debug.getPss())
             val admittedContext=CpuLocalInferenceEngine.currentContextTokens()?:model.contextTokens
             val prompt=promptForContext(admittedContext)
@@ -173,10 +120,10 @@ internal object LocalChatRuntime {
                 LocalChatTelemetry.generated(output.value.promptTokens,output.value.generatedTokens,android.os.SystemClock.elapsedRealtime()-generationStarted)
             when (output) {
                 is LocalInferenceResult.Success -> LocalChatRoute.Result(answer = output.value.text)
-                is LocalInferenceResult.Failure -> LocalChatRoute.Result(error = "Inferens setempat gagal: " + output.code.name)
+                is LocalInferenceResult.Failure -> LocalChatRoute.Result(error = "Local inference failed: " + output.code.name)
             }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { LocalChatRoute.Result(error = "Runtime setempat gagal.") }
+        catch (_: Exception) { LocalChatRoute.Result(error = "Local runtime failed.") }
         finally {
             // Joining/cleanup is independent of the cancelled request.
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {

@@ -30,13 +30,6 @@ function offered(provider,{question="",hasLink=false,search=false,calculate=fals
   }
   return tools;
 }
-const FUNCTION_NAME="knowledge_search";
-const KNOWLEDGE_DECLARATION={name:FUNCTION_NAME,description:"Cari petikan sebenar daripada indeks karya awam AKSARA apabila pengguna meminta penemuan atau perbandingan karya.",parameters:{type:"OBJECT",properties:{query:{type:"STRING",description:"Topik atau judul karya yang diminta."}},required:["query"]}};
-function geminiFunctions({question="",hasLink=false,sensitive=false,attachment=false,works=false}={},env=Credentials.env()){
-  if(!yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true)||!works||hasLink||sensitive||attachment)return [];
-  if(!/(?:cari|carikan|temukan|jumpa|petikan|banding|senarai).{0,80}(?:puisi|sajak|karya|trilogi|tetralogi)|(?:puisi|sajak|karya).{0,40}(?:cari|petikan|banding)/i.test(question))return [];
-  return [{functionDeclarations:[KNOWLEDGE_DECLARATION]}];
-}
 function executed(provider,data){
   const result=[];
   const message=data?.choices?.[0]?.message||{};
@@ -86,4 +79,4 @@ function urlTrace(data,offeredTools=[],targetUrl=null){
   status:succeeded?"success":statuses.length?"failed":all.length&&target?"target_not_reported":"not_reported",
   retrievalStatuses:statuses,targetMatched:!!target&&scoped.length>0};
 }
-module.exports={safePublicUrl,webEligible,offered,executed,manifest,geminiFunctions,urlTrace,FUNCTION_NAME};
+module.exports={safePublicUrl,webEligible,offered,executed,manifest,urlTrace};

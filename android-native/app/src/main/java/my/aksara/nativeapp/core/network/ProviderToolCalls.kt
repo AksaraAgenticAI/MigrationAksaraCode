@@ -25,8 +25,6 @@ internal class ProviderToolCalls(private val provider:String) {
     private val reasoning=StringBuilder()
     private var geminiCalls=0
 
-    val reasoningText:String get()=reasoning.toString()
-
     // ---- OpenAI-compatible -------------------------------------------------------------------------------
     fun openAiDelta(delta:JSONObject){
         (delta.opt("reasoning_content") as? String)?.let{appendBounded(reasoning,it,200_000)}

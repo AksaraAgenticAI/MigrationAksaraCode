@@ -19,12 +19,12 @@ import kotlin.math.*
 internal object CameraSubjectEffects {
     suspend fun process(context: Context, uri: Uri, effect: CameraImageEffect, destination: File) = withContext(Dispatchers.Default) {
         val power = context.getSystemService(PowerManager::class.java)
-        fun guard() { require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." } }
+        fun guard() { require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." } }
         guard()
         val subject = CameraObjectVision.detect(context,uri).maxByOrNull { it.confidence }
-            ?: error("Subjek tidak dikesan.")
+            ?: error("No subject was detected.")
         currentCoroutineContext().ensureActive()
-        check(OpenCVLoader.initLocal()) { "OpenCV tidak tersedia." }
+        check(OpenCVLoader.initLocal()) { "OpenCV is unavailable." }
         val bitmap = CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=96L)
         val mats = mutableListOf<Mat>()
         fun mat() = Mat().also { mats.add(it) }
@@ -45,7 +45,7 @@ internal object CameraSubjectEffects {
             Core.compare(mask,Scalar(Imgproc.GC_PR_FGD.toDouble()),probable,Core.CMP_EQ)
             Core.bitwise_or(sure,probable,alpha)
             val area = Core.countNonZero(alpha).toDouble()/(w.toLong()*h)
-            require(area in 0.01..0.95) { "Segmentasi subjek tidak meyakinkan." }
+            require(area in 0.01..0.95) { "Subject segmentation is not reliable enough." }
             Imgproc.GaussianBlur(alpha,alpha,Size(15.0,15.0),0.0)
             guard(); currentCoroutineContext().ensureActive()
             if (effect == CameraImageEffect.SUBJECT_BLUR) {

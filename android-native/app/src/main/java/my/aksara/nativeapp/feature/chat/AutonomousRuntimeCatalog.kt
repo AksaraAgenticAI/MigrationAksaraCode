@@ -2,15 +2,12 @@ package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
 import kotlinx.coroutines.*
-import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.AdaptiveCredentialProviders
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
 import org.json.JSONObject
 import java.io.File
-import java.nio.file.Files
 
 /** Runtime capability metadata, not an authority to execute arbitrary commands. */
 internal object AutonomousRuntimeCatalog {
@@ -33,9 +30,9 @@ internal object AutonomousRuntimeCatalog {
         Skill("opencode","OpenCode Agent",listOf("usr/local/bin/opencode"),emptyList())
     )
     fun available(context:Context,skill:Skill):Boolean {
-        if(!(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context)))return false
-        val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
-        if(BuildConfig.CORTEX_PREVIEW && skill.id in setOf("hermes","opencode")) return CortexAgentRuntime.detected(context,skill.id)
+        if(!CortexAgentRuntime.installed(context))return false
+        val root=CortexAgentRuntime.root(context)
+        if(skill.id in setOf("hermes","opencode")) return CortexAgentRuntime.detected(context,skill.id)
         return skill.paths.any{File(root,it).exists()}
     }
     fun inventory(context:Context):String = skills.joinToString("\n"){s->
@@ -103,7 +100,7 @@ internal object AutonomousRuntimeCatalog {
     }
     fun setupWarning(context:Context,task:AutonomousCore.Task):String? {
         if(task.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(task.objective))return null
-        val linux=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))
+        val linux=CortexAgentRuntime.installed(context)
         fun detected(id:String)=linux&&skills.firstOrNull{it.id==id}?.let{available(context,it)}==true
         return setupWarning(task,linux,detected("hermes"),detected("opencode"),detected("python"),detected("ffmpeg"))
     }
@@ -177,22 +174,13 @@ internal object AutonomousRuntimeCatalog {
     }
     suspend fun setup(context:Context,requested:String,emit:(String,String)->Unit):String=withContext(Dispatchers.IO){
         val packages=packages(requested)
-        require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))){"Linux belum dipasang."}
+        require(CortexAgentRuntime.installed(context)){"Linux belum dipasang."}
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mencukupi."}
-        val root=if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.root(context) else AksaraLinuxRuntime.rootfs(context)
-        val l2s=File(root,".l2s")
-        if(!BuildConfig.CORTEX_PREVIEW){require(!Files.isSymbolicLink(l2s.toPath())&&(l2s.isDirectory||l2s.mkdirs()));android.system.Os.chmod(l2s.absolutePath,0x1c0)}
+        val root=CortexAgentRuntime.root(context)
         val log=File.createTempFile("autonomous-setup-",".log",context.cacheDir)
         var process:Process?=null
         suspend fun apt(args:List<String>){
-            val prefix=if(BuildConfig.CORTEX_PREVIEW) emptyList() else listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,"-b","/dev","-b","/proc","-b","/sys","-w","/root","/usr/bin/apt-get")
-            val builder=(if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),listOf("sudo","apt-get")+args) else ProcessBuilder(prefix+args)).redirectErrorStream(true).redirectOutput(log)
-            if(!BuildConfig.CORTEX_PREVIEW) builder.environment().apply{
-                clear();put("HOME","/root");put("PATH","/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
-                put("LANG","C.UTF-8");put("DEBIAN_FRONTEND","noninteractive")
-                put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_NO_SECCOMP","1")
-                put("PROOT_TMP_DIR",context.cacheDir.absolutePath);put("PROOT_L2S_DIR",l2s.absolutePath)
-            }
+            val builder=CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),listOf("sudo","apt-get")+args).redirectErrorStream(true).redirectOutput(log)
             AutonomousProcessSupervisor.release(process)
             val running=AutonomousProcessSupervisor.track(builder.start(),"APT");process=running;running.outputStream.close()
             val started=android.os.SystemClock.elapsedRealtime()
@@ -207,7 +195,7 @@ internal object AutonomousRuntimeCatalog {
         try{
             emit("autonomous.setup","running")
             apt(listOf("update"))
-            apt(listOf("install","-y","--no-install-recommends")+(if(BuildConfig.CORTEX_PREVIEW) listOf("--no-remove") else emptyList())+packages)
+            apt(listOf("install","-y","--no-install-recommends","--no-remove")+packages)
             emit("autonomous.setup","returned")
             "APT exit 0. Pakej diminta: "+packages.joinToString()+"\n\n"+inventory(context)
         }finally{

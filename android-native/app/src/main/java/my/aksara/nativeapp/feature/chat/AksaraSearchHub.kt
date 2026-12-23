@@ -3,17 +3,12 @@ package my.aksara.nativeapp.feature.chat
 import android.content.Intent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
@@ -59,11 +54,9 @@ internal fun AksaraSearchHub(
     val terms = query.trim()
     val commands=remember {
         buildList {
-            if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
-                add(Triple("Launch Ubuntu","terminal","launch-ubuntu"))
-                add(Triple("Launch OpenCode","code","launch-opencode"))
-                add(Triple("Launch Hermes","brain","launch-hermes"))
-            } else add(Triple("Launch Linux","terminal","linux-page"))
+            add(Triple("Launch Ubuntu","terminal","launch-ubuntu"))
+            add(Triple("Launch OpenCode","code","launch-opencode"))
+            add(Triple("Launch Hermes","brain","launch-hermes"))
             add(Triple("Generate Image","image","studio"))
             add(Triple("Generate Video","generate-video","studio-video"))
             add(Triple("Literature","book","literary-notice"))

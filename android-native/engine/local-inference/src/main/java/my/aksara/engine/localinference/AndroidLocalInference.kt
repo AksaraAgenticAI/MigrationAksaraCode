@@ -27,5 +27,4 @@ object AndroidLocalInference {
         CpuLocalInferenceEngine.configure(privateModelRoot(app),chatTrial) { resources(app) }
     }
 
-    fun modelStore(context: Context): LocalModelStore = LocalModelStore(privateModelRoot(context))
 }

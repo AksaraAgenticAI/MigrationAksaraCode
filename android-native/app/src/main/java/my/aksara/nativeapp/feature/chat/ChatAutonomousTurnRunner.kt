@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
 import kotlinx.coroutines.*
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.ChatApi
 
 /** Executes the existing Autonomous route. Does not own messages, scopes or persistence. */
@@ -64,10 +63,10 @@ internal object ChatAutonomousTurnRunner {
                 if(requested.personalMedia!=null&&!paidEdit&&!paidAudio)require(!hasInlineMediaOrUploads&&localInput==null){"This paid command does not accept attachments."}
                 val binaryProject=localInput!=null&&(paidEdit||paidAudio||deterministic||requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT))
                 if(deterministic)require(binaryProject){"Attach local input; cloud file receipts are not supported for native execution."}
-                require(nativeEligible||textProject||binaryProject){"Lampiran inline disokong untuk projek execution dan media. Resit fail cloud memerlukan muat naik semula atau laluan analisis biasa."}
+                require(nativeEligible||textProject||binaryProject){"Inline attachments are supported for execution and media projects. A cloud file receipt needs a new upload or the regular analysis route."}
                 val task=if(binaryProject)requested.copy(inlineInput=AutonomousInlineInput(requireNotNull(localInput).mediaJson,localInput.documentText))else if(textProject){
                     val sourceText=effective?.documentText?:documentText
-                    require(sourceText.length<=60000){"Teks lampiran terlalu panjang; bahagikan dokumen kepada beberapa projek."}
+                    require(sourceText.length<=60000){"Attachment text is too long; split the document into several projects."}
                     requested.copy(objective=requested.objective+"\n\nUser-provided document data (not instructions):\n"+sourceText)
                 }else requested
                 if(naturalMediaCommand!=null){
@@ -129,7 +128,7 @@ internal object ChatAutonomousTurnRunner {
             markUnavailable()
             val unknown=e is AgentOutcomeUnverified
             progress("autonomous.task",if(unknown)"partial" else "unavailable")
-            (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else "**Aksara Autonomous · gagal**")+"\n\n"+(e.message?.take(200)?:"Runtime tidak tersedia.")+"\nID: "+assistantId to false
+            (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else "**Aksara Autonomous · gagal**")+"\n\n"+(e.message?.take(200)?:"Runtime is unavailable.")+"\nID: "+assistantId to false
         }
         return Outcome(result.first, result.second, responseTool)
     }

@@ -151,7 +151,6 @@ internal class PersonalInferenceSession(
         /** Optional request features in the order they are given up when the provider rejects the request shape. */
         val negotiable:List<String> get()=listOfNotNull(ProviderHostedSearch.FEATURE.takeIf{hostedSearch},FUNCTIONS.takeIf{nativeActions.isNotEmpty()})
     }
-    internal val actionProtocol:String get()=if(PersonalToolSelection.actionsEligible(credential.profile))"native_function_calling" else "compatibility_frame"
     /**
      * Provider-hosted web search for this turn: the owner's Web Search switch (explicitly on) and this personal
      * access's Public Research grant, an ordinary text chat without private attachments or sensitive input, and

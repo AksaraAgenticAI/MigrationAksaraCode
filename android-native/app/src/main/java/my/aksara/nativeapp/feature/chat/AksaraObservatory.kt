@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
+import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -71,8 +71,8 @@ internal object ObservatoryPolicy {
     val local by produceState<String?>(null,route,context){
         value=withContext(Dispatchers.IO){
             when(route){
-                "linux-observe"->if(AksaraLinuxRuntime.installed(context))"Kali disahkan dipasang" else "Kali belum disahkan"
-                "explorer"->if(File(context.filesDir,"linux-workspace").isDirectory)"Direktori workspace tersedia" else "Workspace belum tersedia"
+                "linux-observe"->if(CortexAgentRuntime.installed(context))"linux-installed" else "linux-missing"
+                "explorer"->if(File(CortexAgentRuntime.home(context),"aksara-agent-workspace").isDirectory)"Direktori workspace tersedia" else "Workspace belum tersedia"
                 "studio-observe","studio"->runCatchingCancellable{my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).list().size.toString()+" rekod imej setempat"}.getOrElse{"Sejarah tidak dapat dibaca"}
                 else->null
             }
@@ -87,8 +87,8 @@ internal object ObservatoryPolicy {
             if(ids.isNotEmpty())ObservationFact(uiLabel("Last activity","Aktiviti terakhir"),observationDisplay(ObservatoryPolicy.summary(route,state.executionTools,runtime)))
             local?.let{snapshot->
                 val display=when {
-                    snapshot=="Kali disahkan dipasang"->uiLabel("Linux installation detected","Pemasangan Linux dikesan")
-                    snapshot=="Kali belum disahkan"->uiLabel("Linux installation not verified","Pemasangan Linux belum disahkan")
+                    snapshot=="linux-installed"->uiLabel("Linux installation detected","Pemasangan Linux dikesan")
+                    snapshot=="linux-missing"->uiLabel("Linux is not installed yet","Linux belum dipasang")
                     snapshot=="Direktori workspace tersedia"->uiLabel("Workspace directory available","Direktori workspace tersedia")
                     snapshot=="Workspace belum tersedia"->uiLabel("Workspace unavailable","Workspace belum tersedia")
                     snapshot=="Sejarah tidak dapat dibaca"->uiLabel("History unreadable","Sejarah tidak dapat dibaca")
@@ -109,7 +109,7 @@ internal object ObservatoryPolicy {
                 "explorer"->AksaraText(uiLabel("Workspace → Inventory → Observation. Request a file list in Chat; select a workspace to manage files.","Workspace → Inventori → Pemerhatian. Minta senarai fail dalam chat; pilih workspace untuk pengurusan fail."),size=10f,line=15f,color=AksaraColors.muted)
                 "monitor"->AksaraText(uiLabel("Resource observation through Native System Bridge; device snapshot below.","Pemerhatian sumber melalui Native System Bridge; snapshot peranti di bawah."),size=10f,line=15f,color=AksaraColors.muted)
                 "media"->AksaraText(uiLabel("File selection → Local FFmpeg → Output. Select the file and operation explicitly.","Pemilihan fail → FFmpeg setempat → Output. Fail dan jenis operasi mesti dipilih secara eksplisit."),size=10f,line=15f,color=AksaraColors.muted)
-                "linux-observe"->AksaraText(uiLabel("Kali → Package inventory → Binary diagnostics. The terminal remains separate; no automatic shell commands.","Kali → Inventori pakej → Diagnostik binari. Terminal kekal berasingan; tiada arahan shell automatik."),size=10f,line=15f,color=AksaraColors.muted)
+                "linux-observe"->AksaraText(uiLabel("Ubuntu → Package inventory → Binary diagnostics. The terminal remains separate; no automatic shell commands.","Ubuntu → Inventori pakej → Diagnostik binari. Terminal kekal berasingan; tiada arahan shell automatik."),size=10f,line=15f,color=AksaraColors.muted)
                 "studio-observe","studio"->AksaraText(uiLabel("Prompt → Gateway → FLUX → History. Request an image in Chat or open the creative workspace.","Prompt → Gateway → FLUX → Sejarah. Minta imej melalui chat atau buka workspace kreatif."),size=10f,line=15f,color=AksaraColors.muted)
                 "router","network"->{
                     ObservationFact(uiLabel("Last provider","Provider terakhir"),state.lastProvider.ifBlank{uiLabel("Not reported","Belum dilaporkan")})

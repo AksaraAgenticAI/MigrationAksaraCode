@@ -24,7 +24,7 @@ internal class AesGcmArchiveCipher(private val key: () -> SecretKey) : ArchiveCi
         return byteArrayOf(FORMAT) + cipher.iv + cipher.doFinal(plain)
     }
     override fun open(blob: ByteArray, aad: ByteArray): ByteArray {
-        require(blob.size > 29 && blob[0] == FORMAT) { "Format sesi tidak dikenali." }
+        require(blob.size > 29 && blob[0] == FORMAT) { "Session format is not recognised." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, blob, 1, 12))
         cipher.updateAAD(aad)

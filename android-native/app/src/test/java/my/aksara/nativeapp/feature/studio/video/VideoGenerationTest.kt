@@ -57,7 +57,6 @@ class VideoGenerationTest {
         assertNotNull(VideoOutputPolicy.validate(0, 0))
         assertEquals(720 to 1280, VideoOutputPolicy.requested)
         assertFalse(caps.copy(supportsPortraitNineSixteen = false).compatible)
-        assertEquals(720, caps.copy(maxWidth = 1080, maxHeight = 1920).outputWidth)
     }
 
     @Test fun validationFollowsProviderCapabilitiesAndRequiresAProvider() {

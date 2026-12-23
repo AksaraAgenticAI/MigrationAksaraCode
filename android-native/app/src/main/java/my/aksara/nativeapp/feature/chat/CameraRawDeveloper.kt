@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.PowerManager
@@ -22,7 +21,7 @@ internal object CameraRawDeveloper {
     suspend fun develop(context: Context, source: File, output: File, ev: Float, cameraWb: Boolean) =
         withContext(Dispatchers.Default) {
             lock.withLock {
-                require(ready) { "LibRaw tidak tersedia pada ABI ini." }
+                require(ready) { "LibRaw is unavailable on this ABI." }
                 require(source.isFile && source.extension == "dng" && source.length()>0L)
                 require(source.canonicalFile.parentFile == File(context.cacheDir,"camera-vision").canonicalFile)
                 require(output.canonicalFile.parentFile == source.canonicalFile.parentFile && output != source)
@@ -32,11 +31,11 @@ internal object CameraRawDeveloper {
                 val runtime=Runtime.getRuntime()
                 val javaBytes=(runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())).coerceAtLeast(0L)
                 require(workingBytes>0&&javaBytes>0){"Insufficient memory for RAW development"}
-                require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                 try {
-                    val data = decodeNative(source.absolutePath,ev,cameraWb,workingBytes,javaBytes) ?: error("RAW development gagal.")
+                    val data = decodeNative(source.absolutePath,ev,cameraWb,workingBytes,javaBytes) ?: error("RAW development failed.")
                     currentCoroutineContext().ensureActive()
-                    require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                    require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                     require(data.size >= 3 && data[0] > 0 && data[1] > 0 && data[0].toLong()*data[1] == data.size.toLong()-2)
                     val bitmap = Bitmap.createBitmap(data,2,data[0],data[0],data[1],Bitmap.Config.ARGB_8888)
                     try { output.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG,96,it)) } }

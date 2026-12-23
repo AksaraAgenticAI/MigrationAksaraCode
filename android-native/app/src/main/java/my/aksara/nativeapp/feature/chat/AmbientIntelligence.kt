@@ -4,18 +4,10 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import my.aksara.nativeapp.core.design.aksaraMotionEntrance
-import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.today.TodayParsers
 import my.aksara.nativeapp.feature.today.TodayRepository
 import kotlinx.coroutines.CancellationException
@@ -84,7 +76,6 @@ internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long
     val revealed:Int=0,val consumed:Boolean=false) {
     val visible:List<AmbientBubble> get()=bubbles.take(revealed)
     val typing:Boolean get()=!consumed&&revealed<bubbles.size
-    fun freezeRevealed():AmbientOpening = if(typing&&revealed>0)copy(bubbles=visible)else this
     fun replyContext(anchorId:String?,question:String):String {
         if(consumed||anchor!=anchorId||visible.isEmpty()||question.isBlank()||question.trimStart().startsWith("/")||
             question.trimStart().startsWith("CAMERA_VISION_SEARCH:",true))return ""
@@ -406,23 +397,6 @@ internal class AmbientController(private val app:Application) {
         latestEpoch=epoch
         mutable.value=AmbientOpening(epoch,anchor,System.currentTimeMillis(),bubbles)
     }
-    fun reveal(epoch:Long) {
-        val current=mutable.value?:return
-        if(current.epoch!=epoch||!current.typing)return
-        val next=current.copy(revealed=current.revealed+1)
-        mutable.value=next
-        val id=next.visible.last().id
-        if(id=="fallback")return
-        val ids=prefs.getString("recent",null).orEmpty().split(',').filter{it.isNotBlank()}
-        prefs.edit().putString("recent",(ids.filterNot{it==id}+id).takeLast(180).joinToString(",")).apply()
-    }
-    /** A menu visit must not resume an unseen tail of the same opening. Keep the visible reply context. */
-    fun freezeVisible(epoch:Long) {
-        val current=mutable.value?:return
-        if(current.epoch==epoch&&current.typing&&current.revealed>0){
-            mutable.value=current.freezeRevealed()
-        }
-    }
     fun consume(epoch:Long) {
         val current=mutable.value?:return
         if(current.epoch==epoch)mutable.value=current.copy(consumed=true)
@@ -460,17 +434,3 @@ internal class AmbientController(private val app:Application) {
     }
 }
 
-/** Render in the existing list slot; never add an indexed transcript row. */
-@Composable internal fun AmbientBubbles(opening:AmbientOpening,fixedTimestamp:Long?) {
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        opening.visible.forEach { bubble ->
-            androidx.compose.runtime.key(bubble.id) {
-                Column(Modifier.fillMaxWidth().aksaraMotionEntrance(bubble.id)) {
-                    AksaraChatBubble(Message("welcome-ambient-"+bubble.id,"assistant",bubble.text,opening.at),
-                        fixedTimestamp=fixedTimestamp,initial=true)
-                }
-            }
-        }
-        if(opening.typing) AksaraChatBubble(Message("welcome-ambient-typing","assistant","",opening.at),fixedTimestamp=fixedTimestamp,initial=true)
-    }
-}

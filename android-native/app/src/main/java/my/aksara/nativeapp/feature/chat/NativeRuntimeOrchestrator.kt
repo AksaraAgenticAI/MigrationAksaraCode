@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SavedConversationContext
-import my.aksara.nativeapp.core.linux.AksaraLinuxRuntime
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
-import my.aksara.nativeapp.BuildConfig
 import java.io.File
 import java.util.Locale
 
@@ -134,28 +132,24 @@ internal object NativeLinuxProbe {
         "ffmpeg" to listOf("/usr/bin/ffmpeg","-version"),"tmux" to listOf("/usr/bin/tmux","-V"))
     fun supported(name:String)=name in commands
     suspend fun run(context:Context,name:String):String=withContext(Dispatchers.IO){
-        val cortex=BuildConfig.CORTEX_PREVIEW
-        require(if(cortex)CortexAgentRuntime.installed(context)else AksaraLinuxRuntime.installed(context)){
+        require(CortexAgentRuntime.installed(context)){
             "Runtime Linux aktif belum dipasang/disahkan"
         }
-        require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mengizinkan diagnostik"}
+        require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not allow diagnostics"}
         val command=requireNotNull(commands[name])
-        val root=if(cortex)CortexAgentRuntime.root(context)else AksaraLinuxRuntime.rootfs(context)
+        val root=CortexAgentRuntime.root(context)
         val guest=File(root,command.first().removePrefix("/"))
-        require(guest.exists()||java.nio.file.Files.isSymbolicLink(guest.toPath())){"Binari tidak ditemui"}
+        require(guest.exists()||java.nio.file.Files.isSymbolicLink(guest.toPath())){"Binary not found"}
         val output=File.createTempFile("native-probe-",".txt",context.cacheDir)
         var process:Process?=null
         val started=SystemClock.elapsedRealtime()
         try {
-            val builder=if(cortex)CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),command)
-                else ProcessBuilder(listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","-r",root.absolutePath,"-w","/")+command).apply{
-                    environment().apply{clear();put("PATH","/usr/bin:/bin");put("HOME","/root");put("LANG","C");put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_TMP_DIR",context.cacheDir.absolutePath);put("PROOT_NO_SECCOMP","1")}
-                }
+            val builder=CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),command)
             process=builder.redirectErrorStream(true).redirectOutput(output).start()
             val p=checkNotNull(process)
             p.outputStream.close()
             while(p.isAlive&&SystemClock.elapsedRealtime()-started<8000&&output.length()<65536){delay(50)}
-            if(p.isAlive||output.length()>65536){if(p.isAlive)p.destroyForcibly();error("Diagnostik melebihi had masa atau output")}
+            if(p.isAlive||output.length()>65536){if(p.isAlive)p.destroyForcibly();error("Diagnostics exceeded the time or output limit")}
             val result=output.inputStream().use{val b=ByteArray(8192);val n=it.read(b);if(n<=0)"" else String(b,0,n,Charsets.UTF_8)}
             "Exit code: "+p.exitValue()+" · "+(SystemClock.elapsedRealtime()-started)+" ms\nstdout/stderr gabungan:\n"+result
         }finally{process?.destroyForcibly();output.delete()}

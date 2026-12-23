@@ -115,8 +115,6 @@ const checks=[
     "Active-only header motion and send",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt",
     [
-      "iconPhase(motionVisible && active, 800)",
-      "status in setOf(VoiceLinkState.LIVE,VoiceLinkState.CONNECTING)",
       "aksaraMotionClick(enabled=enabled,hapticFeedback=false,onClick=onClick)",
       "if (!enabled || !allowMotion) return rememberUpdatedState(0f)"
     ]
@@ -162,9 +160,6 @@ const checks=[
     [
       "aksaraMotionChange(live)",
       "aksaraMotionEntrance(s.status)",
-      "aksaraMotionProgress(progress?:0f)",
-      "360f*easedProgress",
-      "completed.toFloat()/stages.size"
     ]
   ]
 ];

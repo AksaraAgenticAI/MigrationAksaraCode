@@ -16,7 +16,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.network.awaitBoundedText
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -110,12 +109,11 @@ internal fun publishedApkStatus(root:JSONObject,sha:String,ci:String):String {
 private fun todayPullRequestNumber(message:String):Int?=Regex("^Merge pull request #([0-9]+)(?:\\s|$)")
     .find(message)?.groupValues?.get(1)?.toIntOrNull()?.takeIf{it>0}
 
-
 internal object TodayParsers {
     fun weather(text:String):TodayWeather {
         val root=JSONObject(text)
         val now=root.getJSONObject("current")
-        require(now.has("temperature_2m")) { "Suhu tiada dalam respons cuaca" }
+        require(now.has("temperature_2m")) { "No temperature in the weather response" }
         val rain=root.optJSONObject("daily")?.optJSONArray("precipitation_probability_max")
             ?.takeIf { it.length()>0 && !it.isNull(0) }?.optInt(0)
         val hourly=root.optJSONObject("hourly")
@@ -151,7 +149,7 @@ internal object TodayParsers {
     internal fun normalizePrayerPayload(text:String,zone:String,requested:LocalDate):String {
         val root=JSONObject(text)
         val entries=root.optJSONArray("prayers") ?: return text
-        require(root.optString("zone").uppercase(Locale.US)==zone) { "Zon jadual tidak sepadan" }
+        require(root.optString("zone").uppercase(Locale.US)==zone) { "Timetable zone does not match" }
         require(root.optInt("year")==requested.year && root.optInt("month_number")==requested.monthValue) {
             "Bulan atau tahun jadual tidak sepadan"
         }
@@ -163,7 +161,7 @@ internal object TodayParsers {
             val row=JSONObject().put("date",day.toString()).put("hijri",entry.optString("hijri"))
             for(key in listOf("fajr","dhuhr","asr","maghrib","isha")){
                 val time=java.time.Instant.ofEpochSecond(entry.getLong(key)).atZone(malaysia)
-                require(time.toLocalDate()==day) { "Tarikh epoch jadual tidak sepadan" }
+                require(time.toLocalDate()==day) { "Timetable epoch date does not match" }
                 row.put(key,time.format(DateTimeFormatter.ofPattern("HH:mm",Locale.US)))
             }
             rows.put(row)
@@ -174,13 +172,13 @@ internal object TodayParsers {
     fun prayer(text:String,zone:String,today:LocalDate=LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"))):TodayPrayer {
         val root=JSONObject(text)
         val reportedZone=root.optString("zone").uppercase(Locale.US)
-        require(reportedZone.isBlank() || reportedZone==zone) { "Zon jadual tidak sepadan" }
-        val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data") ?: throw IllegalArgumentException("Jadual solat tidak tersedia")
-        require(rows.length()>0) { "Waktu solat tidak tersedia" }
+        require(reportedZone.isBlank() || reportedZone==zone) { "Timetable zone does not match" }
+        val rows=root.optJSONArray("prayerTime") ?: root.optJSONObject("data")?.optJSONArray("prayerTime") ?: root.optJSONArray("data") ?: throw IllegalArgumentException("Prayer times are unavailable")
+        require(rows.length()>0) { "Prayer time is unavailable" }
         val indexed=(0 until rows.length()).map { rows.getJSONObject(it) }
         // For week responses, never silently use yesterday's or tomorrow's timetable.
         val item=indexed.firstOrNull { jakimDate(it.optString("date"))==today }
-            ?: throw IllegalArgumentException("Jadual JAKIM tidak sepadan dengan tarikh hari ini")
+            ?: throw IllegalArgumentException("The JAKIM timetable does not match today's date")
         val fields=listOf("Subuh" to "fajr","Zohor" to "dhuhr","Asar" to "asr",
             "Maghrib" to "maghrib","Isyak" to "isha")
         val values=fields.map { (name,key) -> name to item.optString(key).take(5) }
@@ -203,7 +201,7 @@ internal object TodayParsers {
             root.optString("jakimCode"),nested?.optString("jakimCode").orEmpty(),zoneObject?.optString("code").orEmpty())
             .map { it.trim().uppercase(Locale.US) }.firstOrNull { it.matches(Regex("[A-Z]{3}0[1-9]")) }
         return value
-            ?: throw IllegalArgumentException("Zon solat tidak ditemui")
+            ?: throw IllegalArgumentException("Prayer zone not found")
     }
 
     fun coins(text:String):List<TodayCoin> {
@@ -213,7 +211,7 @@ internal object TodayParsers {
             val quote=item.getJSONObject("quotes").getJSONObject("USD")
             TodayCoin(item.getString("symbol"),quote.getDouble("price"),
                 quote.getDouble("percent_change_24h"),item.optString("last_updated"))
-        }.also { require(it.isNotEmpty()) { "Harga aset tidak tersedia" } }
+        }.also { require(it.isNotEmpty()) { "Asset price is unavailable" } }
     }
 
     fun commit(text:String):TodayCommit {
@@ -224,7 +222,7 @@ internal object TodayParsers {
         val details=commit.getJSONObject("commit")
         val message=details.optString("message").lineSequence().firstOrNull().orEmpty()
         val date=details.optJSONObject("committer")?.optString("date").orEmpty()
-        require(sha.length>=7 && message.isNotBlank()) { "Commit tidak lengkap" }
+        require(sha.length>=7 && message.isNotBlank()) { "Commit is incomplete" }
         val runs=root.optJSONArray("workflow_runs")
         var ci="Belum disahkan"
         var ciUrl:String?=null
@@ -399,7 +397,7 @@ internal class TodayRepository(context:Context) {
             if(e is CancellationException) throw e
             TodayFeed(previous,previous!=null,updated.takeIf { it>0L },
                 if(previous==null)TodayFreshness.UNAVAILABLE else TodayFreshness.STALE,
-                e.message?.take(100) ?: "Sumber tidak tersedia")
+                e.message?.take(100) ?: "Source is unavailable")
         }
     }
 
@@ -409,18 +407,6 @@ internal class TodayRepository(context:Context) {
                 || it.startsWith("prayer-v3:") || it.startsWith("prayer-zone:")
         }
         prefs.edit().apply { keys.forEach { remove(it) } }.apply()
-    }
-
-    /** Called only after explicit disclosure consent. No coordinate or alert response cache here. */
-    suspend fun officialWarnings(context:Context):List<OfficialWeatherWarning> = withContext(Dispatchers.IO){
-        val fix=requireNotNull(todayLocation(context))
-        fun authorized()=hasTodayLocationPermission(context)&&System.currentTimeMillis()-fix.time in 0L..600_000L&&
-            fix.hasAccuracy()&&fix.accuracy in 1f..4900f
-        require(authorized())
-        val point=String.format(Locale.US,"%.3f,%.3f",fix.latitude,fix.longitude)
-        val payload=request("https://api.weather.gov/alerts/active?point="+point)
-        require(authorized())
-        OfficialWeatherWarning.parse(payload,fix.latitude,fix.longitude,fix.accuracy.toDouble()+90,java.time.Instant.now())
     }
 
     suspend fun weather(location:Location,force:Boolean=false):TodayFeed<TodayWeather> {
@@ -471,7 +457,7 @@ internal class TodayRepository(context:Context) {
                 }
             }catch(e:Exception){if(e is CancellationException)throw e;lastError=e}
         }
-        return best ?: throw (lastError ?: IllegalStateException("Jadual solat tidak tersedia"))
+        return best ?: throw (lastError ?: IllegalStateException("Prayer times are unavailable"))
     }
 
     // Zone detection needs ~10 m precision near JAKIM boundaries; coordinates go only to the zone service.
@@ -538,7 +524,7 @@ internal class TodayRepository(context:Context) {
         return cached(if(branch==TodayDevelopmentSource.ANDROID_BRANCH)"github-android-main-current" else "github-native-gateway-current",TodayRefreshCoordinator.GITHUB_TTL_MS,force,TodayParsers::commit) {
             val base=if(branch==TodayDevelopmentSource.ANDROID_BRANCH) TodayDevelopmentSource.ANDROID_REPO else TodayDevelopmentSource.WEB_REPO
             val commits=JSONArray(request(base+"/commits?sha="+encoded+"&per_page=1"))
-            require(commits.length()>0) { "Tiada commit" }
+            require(commits.length()>0) { "No commits" }
             // CI may be temporarily unavailable; preserve the real commit and mark CI unknown.
             val runs=runCatchingCancellable {
                 JSONObject(request(base+"/actions/runs?branch="+encoded+"&head_sha="+commits.getJSONObject(0).getString("sha")+"&per_page=30"))

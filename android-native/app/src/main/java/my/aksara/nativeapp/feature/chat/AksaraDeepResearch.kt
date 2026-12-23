@@ -31,12 +31,12 @@ internal object DeepResearchEngine {
         suspend fun answer(events:Flow<ChatEvent>):ChatEvent.Done{
             var done:ChatEvent.Done?=null
             events.collect { if(it is ChatEvent.Done) done=it }
-            return checkNotNull(done){"Backend tidak memberikan laporan lengkap."}
+            return checkNotNull(done){"Backend did not return a complete report."}
         }
         val result=api.withTaskInferencePayload(payload){request->
             searched(api,answer(if(publicEvidence&&api.usesPersonalInference())api.publicEvidenceChat(question)else api.chat(request)),::answer)
         }
-        check(result.nativeAction==null){"Gateway memulangkan arahan modul, bukan dapatan kajian."}
+        check(result.nativeAction==null){"Gateway returned a module instruction instead of research findings."}
         return result
     }
     /**
@@ -188,7 +188,7 @@ internal fun AksaraDeepResearch() {
     LaunchedEffect(checkpoint){
         try {
             val saved=withContext(Dispatchers.IO){checkpoint.load()}
-            if(saved!=null&&job==null){topic=saved.topic;activeTopic=saved.topic;findings=saved.findings;summary=saved.synthesis;failures=saved.failures;persist=true;status="Checkpoint dipulihkan · Retry untuk sambung"}
+            if(saved!=null&&job==null){topic=saved.topic;activeTopic=saved.topic;findings=saved.findings;summary=saved.synthesis;failures=saved.failures;persist=true;status="Checkpoint restored · Retry to continue"}
         }catch(e:CancellationException){throw e}catch(e:Exception){checkpointStatus="Checkpoint tidak dapat dibaca; fail asal dikekalkan."}
     }
     suspend fun saveProgress(){
@@ -203,11 +203,11 @@ internal fun AksaraDeepResearch() {
             try {
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(report.toByteArray(Charsets.UTF_8))}
-                        ?:error("Destinasi tidak tersedia.")
+                        ?:error("Destination is unavailable.")
                 }
                 status="Laporan dieksport."
             } catch(e:CancellationException){throw e}
-            catch(e:Exception){status="Eksport gagal."}
+            catch(e:Exception){status="Export failed."}
         }
     }
     fun start(retry:Boolean){
@@ -237,10 +237,10 @@ internal fun AksaraDeepResearch() {
                             try {
                                 val result=withTimeout(150_000){DeepResearchEngine.query(api,DeepResearchEngine.prompt(input,angle))}
                                 findings=findings+DeepResearchEngine.Finding(angle,result)
-                                if(result.sources.isEmpty()||result.evidenceLevel in setOf("no_external_evidence","links_only")) failures=failures+(angle+": bukti luar belum mencukupi")
+                                if(result.sources.isEmpty()||result.evidenceLevel in setOf("no_external_evidence","links_only")) failures=failures+(angle+": not enough external evidence yet")
                             }catch(e:CancellationException){
                                 if(e is TimeoutCancellationException)failures=failures+(angle+": timeout") else throw e
-                            }catch(e:Exception){failures=failures+(angle+": permintaan gagal")}
+                            }catch(e:Exception){failures=failures+(angle+": request failed")}
                         }}.awaitAll()
                     }
                     saveProgress()
@@ -251,19 +251,19 @@ internal fun AksaraDeepResearch() {
                 if(findings.isNotEmpty()){
                     NativeRuntimeBus.publish("research.workspace.phase","synthesizing")
                     if(notify)runCatching{ResearchNotifications.status(context,"Menyusun sintesis bukti",true)}
-                    status="Menyusun sintesis daripada hasil yang diterima"
+                    status="Building a synthesis from the results received"
                     try {
                         val evidence=findings.joinToString("\n\n"){f->f.angle+"\n"+f.answer.reply.take(6500)+"\n"+f.answer.sources.joinToString("\n"){it.second}}.take(24000)
                         summary=withTimeout(150_000){DeepResearchEngine.query(synthesisApi,
                             "Sintesis dapatan berikut untuk topik "+input+". Nyatakan konflik, kekurangan bukti dan kesimpulan. Jangan tambah fakta/pautan yang tidak disokong. Dapatan:\n"+evidence,synthesis=true)}
                     }catch(e:CancellationException){if(e is TimeoutCancellationException)failures=failures+"Sintesis: timeout" else throw e}
-                    catch(e:Exception){failures=failures+"Sintesis: permintaan gagal"}
+                    catch(e:Exception){failures=failures+"Synthesis: request failed"}
                 }
-                status=if(findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())"Laporan tersedia · semak bukti" else "Laporan separa · boleh cuba semula"
+                status=if(findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())"Laporan tersedia · semak bukti" else "Partial report · you can try again"
                 NativeRuntimeBus.publish("research.workspace",if(findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())"ok" else if(findings.isEmpty())"unavailable" else "partial",android.os.SystemClock.elapsedRealtime()-started,true)
                 if(findings.size==DeepResearchEngine.angles.size&&summary!=null&&failures.isEmpty())NativeEcosystemBridge.researchCompleted()
-            }catch(e:CancellationException){status="Dihentikan · hasil yang diterima dikekalkan";NativeRuntimeBus.publish("research.workspace","cancelled");throw e}
-            catch(_:Exception){status="Kajian gagal · hasil tersedia dikekalkan";NativeRuntimeBus.publish("research.workspace","unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
+            }catch(e:CancellationException){status="Stopped · results received so far are kept";NativeRuntimeBus.publish("research.workspace","cancelled");throw e}
+            catch(_:Exception){status="Research failed · available results are kept";NativeRuntimeBus.publish("research.workspace","unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
             finally{
                 withContext(NonCancellable){saveProgress()}
                 NativeRuntimeBus.publish("research.workspace.progress","idle")

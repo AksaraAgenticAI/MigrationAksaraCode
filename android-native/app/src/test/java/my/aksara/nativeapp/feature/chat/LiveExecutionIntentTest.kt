@@ -6,7 +6,7 @@ import org.junit.Test
 class LiveExecutionIntentTest {
     @Test fun naturalWordingNeverPlansANativeToolLocally(){
         // Malay, English, mixed, informal and typo'd requests all go to the selected model, which proposes a typed action.
-        for(q in listOf("Audit peranti aku dan Linux","Please check my device","semak semua compiler dalam Kali aku",
+        for(q in listOf("Audit peranti aku dan Linux","Please check my device","semak semua compiler dalam Ubuntu aku",
             "wakti solat seterusnya","cuaca esok kat KL?","harga btc skrg","refresh provider","status peranti","hasilkan imej bulan emas"))
             assertNull(q,NativeRuntimePlanner.plan(q))
     }

@@ -56,11 +56,11 @@ internal class ChatDeviceLinkController(
                     if(canPoll()&&linkJob?.isActive!=true){
                         val job=deviceLink.poll()
                         if(job!=null){
-                            if(job.optBoolean("approval"))linkNotice("Remote Android: "+job.optString("tool")+" · "+job.optString("arg").take(180)+". Taip /remote approve untuk luluskan tindakan dan penghantaran hasil.")
+                            if(job.optBoolean("approval"))linkNotice("Remote Android: "+job.optString("tool")+" · "+job.optString("arg").take(180)+". Type /remote approve to allow the action and send its result.")
                             else if(NativeResourceGovernor.allowExtraWork(app))linkNotice(deviceLink.execute(job,false,nativeBridge))
                         }
                     }
-                }catch(e:CancellationException){throw e}catch(_:Exception){linkNotice("Remote Android tergendala. Semak sambungan atau /remote off.")}
+                }catch(e:CancellationException){throw e}catch(_:Exception){linkNotice("Android remote is interrupted. Check the connection or use /remote off.")}
                 delay(6000)
             }
         }
@@ -69,30 +69,34 @@ internal class ChatDeviceLinkController(
         val q=question.trim()
         val command=ChatDeviceLinkCommands.command(q)
         if(!ChatDeviceLinkCommands.recognizes(q))return false
-        if(linkJob?.isActive==true){linkNotice("Device Link sedang memproses arahan.");return true}
+        if(!DeviceLinkOrigin.supported(BuildConfig.NATIVE_API_ORIGIN.trimEnd('/'))){
+            linkNotice("Device Link is not available in this build because its gateway does not provide it. Nothing was sent.")
+            return true
+        }
+        if(linkJob?.isActive==true){linkNotice("Device Link is processing an instruction.");return true}
         val arg=q.substringAfter(' ',"").trim()
         linkJob=scope.launch {
             try{
                 check(DeviceLinkForeground.active.value)
                 when(command){
-                    "/link"->{remoteJob?.cancel();deviceLink.pause();deviceLink.pair(arg);linkNotice("Android dipasangkan. Sesi maksimum 8 jam; /shared on dan /remote on untuk mengaktifkan fungsi.")}
-                    "/unlink"->{remoteEpoch++;remoteJob?.cancel();deviceLink.unlink();linkNotice("Android dinyahpaut dan nota bersama dipadam.")}
+                    "/link"->{remoteJob?.cancel();deviceLink.pause();deviceLink.pair(arg);linkNotice("Android paired. Sessions last at most 8 hours; use /shared on and /remote on to turn features on.")}
+                    "/unlink"->{remoteEpoch++;remoteJob?.cancel();deviceLink.unlink();linkNotice("Android unpaired and shared notes deleted.")}
                     "/shared"->when(arg){
-                        "on"->{check(memoryEnabled()&&contextReadable());deviceLink.enableShared();linkNotice("Nota bersama ON. Gunakan /remember nama teks. Nota peribadi asal tidak disalin.")}
-                        "off","clear"->{deviceLink.disableShared();linkNotice("Nota bersama dipadam dan dimatikan.")}
-                        "list"->{check(memoryEnabled()&&deviceLink.shared);linkNotice(deviceLink.notes().ifBlank{"Tiada nota bersama."})}
+                        "on"->{check(memoryEnabled()&&contextReadable());deviceLink.enableShared();linkNotice("Shared notes ON. Use /remember name text. Your personal notes are not copied.")}
+                        "off","clear"->{deviceLink.disableShared();linkNotice("Shared notes deleted and turned off.")}
+                        "list"->{check(memoryEnabled()&&deviceLink.shared);linkNotice(deviceLink.notes().ifBlank{"No shared notes."})}
                         else->linkNotice("/shared on | off | list | clear")
                     }
-                    "/remember","/forget"->{check(memoryEnabled()&&deviceLink.shared);deviceLink.request(if(command=="/remember")"remember" else "forget",arg);linkNotice("Nota bersama dikemas kini.")}
+                    "/remember","/forget"->{check(memoryEnabled()&&deviceLink.shared);deviceLink.request(if(command=="/remember")"remember" else "forget",arg);linkNotice("Shared notes updated.")}
                     "/remote"->when(arg){
-                        "on"->{deviceLink.enableRemote();startRemotePolling();linkNotice("Remote aktif ketika aplikasi di hadapan sahaja. Diagnostik berjalan automatik; tindakan sensitif memerlukan kelulusan.")}
-                        "off"->{remoteEpoch++;remoteJob?.cancel();deviceLink.disableRemote();linkNotice("Remote dimatikan.")}
-                        "approve"->{val job=deviceLink.pending?:error("Tiada tugasan");check(job.optBoolean("approval"));remoteJob?.cancelAndJoin();linkNotice(deviceLink.execute(job,true,nativeBridge));if(deviceLink.remote&&DeviceLinkForeground.active.value)startRemotePolling()}
-                        "status"->linkNotice("Pairing: "+deviceLink.linked()+" · Remote: "+deviceLink.remote+" · Shared: "+deviceLink.shared+" · Pending: "+(deviceLink.pending?.optString("tool")?:"tiada"))
+                        "on"->{deviceLink.enableRemote();startRemotePolling();linkNotice("Remote is active only while the app is open. Diagnostics run automatically; sensitive actions need approval.")}
+                        "off"->{remoteEpoch++;remoteJob?.cancel();deviceLink.disableRemote();linkNotice("Remote turned off.")}
+                        "approve"->{val job=deviceLink.pending?:error("No task");check(job.optBoolean("approval"));remoteJob?.cancelAndJoin();linkNotice(deviceLink.execute(job,true,nativeBridge));if(deviceLink.remote&&DeviceLinkForeground.active.value)startRemotePolling()}
+                        "status"->linkNotice("Pairing: "+deviceLink.linked()+" · Remote: "+deviceLink.remote+" · Shared: "+deviceLink.shared+" · Pending: "+(deviceLink.pending?.optString("tool")?:"none"))
                         else->linkNotice("/remote on | off | status | approve")
                     }
                 }
-            }catch(e:CancellationException){throw e}catch(_:Exception){linkNotice("Device Link gagal atau arahan tidak dibenarkan. Semak pairing, memori dan sambungan.")}
+            }catch(e:CancellationException){throw e}catch(_:Exception){linkNotice("Device Link failed or the instruction is not allowed. Check pairing, memory and connection.")}
         }
         return true
     }

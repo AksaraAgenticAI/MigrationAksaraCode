@@ -3,7 +3,7 @@ const {execFileSync}=require("node:child_process");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",maxBuffer:32*1024*1024});
-const androidUi=/^android-native\/app\/src\/(?:main|cortex|noCortex)\/java\/.*\.kt$/;
+const androidUi=/^android-native\/app\/src\/(?:main|cortex)\/java\/.*\.kt$/;
 const rules=[
   ["gold-accent",/\b(?:AksaraColors\.gold|AksaraUnifiedGlass\.accent|Color\(0x(?:FF)?E6C58B\b|Color\.Yellow\b)/i],
   ["blue-indigo-accent",/\b(?:accent(?:Color)?|iconTint|iconColor|tint)\s*=\s*Color\(0x(?:FF)?(?:2196F3|3F51B5|6366F1|4F46E5|2563EB|3B82F6|1D4ED8|3730A3|4338CA|818CF8)\b/i],
@@ -21,8 +21,6 @@ function violations(file,line){
     if(!re.test(line))return false;
     if(id==="raw-dialog"){
       if(file.endsWith("/core/design/AksaraNativeGlassDialog.kt"))return false;
-      // Fullscreen camera is a capture surface, not a translucent modal.
-      if(file.endsWith("/feature/chat/CameraVisionDialog.kt")&&line.includes("usePlatformDefaultWidth = false"))return false;
     }
     return true;
   }).map(([id])=>id);

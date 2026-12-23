@@ -35,13 +35,6 @@ class StudioContractsTest {
         assertThrows(IllegalArgumentException::class.java) { StudioRules.prompt("a".repeat(1201)) }
         assertEquals("abcd",StudioRules.prompt(" abcd "))
     }
-    @Test fun offlineEnhancementNeverRequiresRemoteAccess() {
-        val original="A portrait in natural light"
-        val improved=StudioRules.lightEnhance(original)
-        assertTrue(improved.startsWith(original))
-        assertTrue(improved.contains("consistent lighting"))
-        assertFalse(StudioRules.presets.any { it.first=="antara" })
-    }
     @Test fun creativeCatalogueUsesSupportedCloudSettings(){
         val templates=my.aksara.nativeapp.feature.studio.StudioTemplates.all
         assertEquals(16,templates.size)

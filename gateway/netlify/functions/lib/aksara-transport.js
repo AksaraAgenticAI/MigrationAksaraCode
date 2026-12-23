@@ -41,13 +41,6 @@ function requestControl(timeoutMs,parent){
   clearTimeout(timer);timer=setTimeout(()=>controller.abort(),Math.max(1,ms));
  },close(){clearTimeout(timer);parent?.removeEventListener("abort",abort);}};
 }
-function waitFor(ms,signal){
- return new Promise((resolve,reject)=>{
-  const abort=()=>{clearTimeout(timer);signal?.removeEventListener("abort",abort);reject(new DOMException("Dihentikan","AbortError"));};
-  const timer=setTimeout(()=>{signal?.removeEventListener("abort",abort);resolve();},Math.max(0,ms));
-  if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
- });
-}
 async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}={}){
  const reader=body.getReader(),decoder=new TextDecoder();let buffer="",terminalDeadline=null;
  // Adapter streams (including an in-process Workers binding) are not
@@ -142,4 +135,4 @@ function finalizeReply(text,limit,partial=false,format="default"){
  const marker="\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]";
  return {reply:replyPrefix(text,limit-marker.length)+marker,partial:true};
 }
-module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,boundedText,boundedHistory,requestControl,readSSE,waitFor,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
+module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};

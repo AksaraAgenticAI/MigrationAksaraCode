@@ -1,23 +1,17 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal object AdaptiveMenuRoutes {
@@ -36,9 +30,7 @@ internal object AdaptiveMenuRoutes {
     fun isByokDetail(id:String)=id.startsWith(BYOK_DETAIL)
     fun byokProvider(id:String)=id.removePrefix(BYOK_DETAIL)
     private const val HYBRID_DETAIL="hybrid-provider:"
-    fun hybridDetail(id:String)=HYBRID_DETAIL+id
     fun isHybridDetail(id:String)=id.startsWith(HYBRID_DETAIL)
-    fun hybridProvider(id:String)=id.removePrefix(HYBRID_DETAIL)
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     const val DREAMING="adaptive-dreaming"
@@ -66,12 +58,7 @@ internal object AdaptiveMenuRoutes {
     }
 }
 
-@Composable internal fun AdaptiveAsset(drawable:Int,modifier:Modifier=Modifier.size(ProviderListIconSize)){
-    Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
-}
-
-internal fun dreamingDisplayStatus(memoryEnabled:Boolean,legacyMemorySelected:Boolean):String =
-    if(!memoryEnabled)"Off" else if(legacyMemorySelected)"Hybrid" else "Active"
+internal fun dreamingDisplayStatus(memoryEnabled:Boolean):String = if(memoryEnabled)"Active" else "Off"
 
 // Askesis is an explicit on-device model with no automatic download or activation.
 internal const val ON_DEVICE_MODEL_NAME="Askesis"
@@ -103,18 +90,13 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
 
 /** Five rows with one shared layout. Every value is a live runtime state. */
 @Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
-    val app=LocalContext.current.applicationContext as Application
-    var legacyMemorySelected by remember{mutableStateOf(false)}
-    LaunchedEffect(app){
-        try{legacyMemorySelected=LocalChatRuntime.legacyMemorySelected(app)}catch(e:CancellationException){throw e}catch(_:Exception){legacyMemorySelected=false}
-    }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
             val (icon,status)=when(id){
                 AdaptiveMenuRoutes.ALIBABA->"alibaba-cloud-navigation" to "Incoming"
                 AdaptiveMenuRoutes.CHATGPT->"chatgpt" to chatGptSyncStatus(ChatGptTrialOwner.status)
                 AdaptiveMenuRoutes.FREE->"free-fallback" to ProviderStatusPalette.overview(state.providerHealth)
-                AdaptiveMenuRoutes.DREAMING->"dreaming-memory" to dreamingDisplayStatus(state.memoryEnabled,legacyMemorySelected)
+                AdaptiveMenuRoutes.DREAMING->"dreaming-memory" to dreamingDisplayStatus(state.memoryEnabled)
                 else->"thinking-mode" to thinkingModeLabel(state.mode)
             }
             AdaptiveMenuRow(id,icon,status,enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}
@@ -146,13 +128,8 @@ internal object LocalModelOperationOwner {
     var downloadLease by mutableStateOf(0L);private set
     val progress=MutableStateFlow<Pair<Long,Long>?>(null)
     var networkWaiting by mutableStateOf(false);private set
-    private fun networkAllowed(app:Application):Boolean=runCatching{
-        val cm=app.getSystemService(android.net.ConnectivityManager::class.java)?:return@runCatching false
-        val capabilities=cm.getNetworkCapabilities(cm.activeNetwork)?:return@runCatching false
-        capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)&&!(cm.isActiveNetworkMetered&&cm.restrictBackgroundStatus==android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)
-    }.getOrDefault(false)
-    private fun publishNetwork(app:Application){
-        networkWaiting=!networkAllowed(app)
+    private fun publishNetwork(allowed:Boolean){
+        networkWaiting=!allowed
         val phase=if(networkWaiting)"waiting-network" else "downloading"
         if(NativeRuntimeBus.state.value.latest["model.operation"]?.status!=phase)NativeRuntimeBus.publish("model.operation",phase)
     }
@@ -180,20 +157,22 @@ internal object LocalModelOperationOwner {
         val next=scope.launch(start=CoroutineStart.LAZY){
             try{
                 if(action=="Download"){
-                    publishNetwork(app)
-                    while(networkWaiting){delay(750L);publishNetwork(app)}
-                    var observedNetworkLoss=false
-                    val monitor=launch{while(isActive){delay(750L);publishNetwork(app);if(networkWaiting)observedNetworkLoss=true}}
+                    val allowed=MutableStateFlow<Boolean?>(null)
+                    var networkLost=false
+                    val monitor=launch{my.aksara.nativeapp.core.network.DeviceNetwork.downloadable(app).collect{
+                        publishNetwork(it);if(!it)networkLost=true;allowed.value=it}}
                     try{
+                        allowed.first{it==true};networkLost=false
                         suspend fun attempt():String=try{block().orEmpty()}
                             catch(_:TimeoutCancellationException){"Model download timed out"}
                             catch(e:CancellationException){throw e}
                             catch(e:Exception){e.message?.take(120)?:"Model download failed"}
                         error=attempt()
                         // Retry an interrupted immutable transfer or an idempotent ML Kit pack only after network loss.
-                        if(error.isNotBlank()&&(observedNetworkLoss||!networkAllowed(app))&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))){
-                            while(!networkAllowed(app)){delay(750L);publishNetwork(app)}
-                            publishNetwork(app);error=attempt()
+                        // The transfer can notice the loss a moment before the system reports it.
+                        if(error.isNotBlank()&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))&&
+                            (networkLost||withTimeoutOrNull(2_000L){allowed.first{it!=true}}!=null)){
+                            allowed.first{it==true};error=attempt()
                         }
                     }finally{monitor.cancel()}
                 }else error=block().orEmpty()

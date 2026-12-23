@@ -44,10 +44,9 @@ internal class ChatInferencePayloadBuilder(
         val payload = WebBrainBridge.chatPayload(
             question = promptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
-                row.copy(text=LinuxMigrationContext.historyForInference(
-                    if(row.role=="assistant")NativeActionFrame.stripControl(row.text) else row.text))
+                if(row.role=="assistant")row.copy(text=NativeActionFrame.stripControl(row.text)) else row
             }, thoughtMode = mutable.value.mode,
-            summary = if(isolatedContext||!savedContext.memoryEnabled) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
+            summary = if(isolatedContext||!savedContext.memoryEnabled) "" else savedContext.summary, memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
             memoryNotes = if(isolatedContext||!savedContext.memoryEnabled) "" else inferenceMemoryNotes, thoughtLedger = if(isolatedContext||!savedContext.memoryEnabled) emptyList() else savedContext.thoughtLedger,
             documentText = documentTextForInference,
             documentName = (effective?.documentName ?: documentName),

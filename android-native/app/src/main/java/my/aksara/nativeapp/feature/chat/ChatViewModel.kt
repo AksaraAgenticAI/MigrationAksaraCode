@@ -102,7 +102,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val derivedContext = ChatDerivedContextCoordinator(
         app, viewModelScope,
         onEmbeddingPrepare = { mutable.update { it.copy(responsePhase = "embedding_prepare") } },
-        onClearFailure = { mutable.update { it.copy(error = "Indeks memori belum dapat dipadam. Cuba matikan memori semula.") } }
+        onClearFailure = { mutable.update { it.copy(error = "The memory index could not be deleted yet. Try turning memory off again.") } }
     )
     private suspend fun clearDerivedContext() = derivedContext.clearDerivedContext()
     private val sessionMutations = ChatSessionMutationCoordinator(
@@ -150,7 +150,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 catch (_: Exception) {
                     contextReadable = false
                     savedContext=SavedConversationContext(memoryEnabled=false)
-                    mutable.update { it.copy(error = "Tetapan konteks tersulit tidak dapat dibaca. Fail asal dikekalkan.") }
+                    mutable.update { it.copy(error = "Encrypted context settings could not be read. The original file is kept.") }
                 }
                 // Persist the local migration once using the existing encrypted store.
                 // A write failure is not a failed read: keep the recovered memory
@@ -165,18 +165,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext=savedContext.withoutRemovedSession(setOf(savedContext.sessionFirstId))
                     try { persistContext() }
                     catch(e:CancellationException){throw e}
-                    catch(_:Exception){mutable.update{it.copy(error="Ringkasan sesi lama belum dapat dipadam daripada storan.")}}
+                    catch(_:Exception){mutable.update{it.copy(error="The old session summary could not be deleted from storage yet.")}}
                 }
                 // Retry derived-index erasure after an interrupted opt-out. Do
                 // not touch unreadable canonical encrypted memory on startup.
                 if(contextReadable && !savedContext.memoryEnabled) {
                     try { clearDerivedContext() }
                     catch(e:CancellationException){throw e}
-                    catch(_:Exception){mutable.update{it.copy(error="Indeks memori belum dapat dipadam. Cuba lagi.")}}
+                    catch(_:Exception){mutable.update{it.copy(error="The memory index could not be deleted yet. Try again.")}}
                 }
                 val drafts=try { withContext(Dispatchers.IO) { pendingStore.load() } } catch(e:CancellationException){throw e} catch(_:Exception) {
                     pendingReadable=false
-                    mutable.update{it.copy(error="Draf tersulit tidak dapat dibaca. Fail asal dikekalkan.")}
+                    mutable.update{it.copy(error="The encrypted draft could not be read. The original file is kept.")}
                     emptyList()
                 }
                 val workspace=workspaceCheckpoint.restore()
@@ -196,7 +196,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 storageReadable = false
-                mutable.update { it.copy(error = "Sesi tersimpan belum dapat dibaca. Fail asal dikekalkan.", loaded = true) }
+                mutable.update { it.copy(error = "Saved sessions could not be read yet. The original file is kept.", loaded = true) }
             }
         }
         deviceLink.observeForeground()
@@ -211,7 +211,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(recovered!=before.archive){
                     val replacements=recovered.associateBy{it.id}
                     mutable.update{v->v.copy(archive=v.archive.map{replacements[it.id]?:it},messages=v.messages.map{m->replacements[m.id]?.takeIf{m.incomplete||m.text.isBlank()}?:m})}
-                    try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Hasil Autonomous tersedia tetapi sesi belum disimpan.")}}
+                    try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="The Autonomous result is ready but the session was not saved yet.")}}
                 }
             }
         }
@@ -263,7 +263,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             derivedContext.invalidateFingerprint()
             try { withContext(NonCancellable) { persistArchive() } }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { mutable.update { it.copy(error = "Transkrip suara belum berjaya disimpan. Teks kekal di skrin.") };return@launch }
+            catch (_: Exception) { mutable.update { it.copy(error = "The voice transcript was not saved yet. The text stays on screen.") };return@launch }
             // Natural owner statements only; never assistant output or raw recording.
             if(epoch==eraseEpoch&&!archiveMutation&&contextReadable&&savedContext.memoryEnabled&&!state.value.busy){
                 val old=savedContext
@@ -277,7 +277,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val next=AksaraContinuousLearning.sync(captured,"owner")
                     try{commitOwnerMemory(old,next);derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)}
                     catch(e:CancellationException){throw e}
-                    catch(_:Exception){mutable.update{it.copy(error="Gagal menyimpan memori suara.")}}
+                    catch(_:Exception){mutable.update{it.copy(error="Voice memory could not be saved.")}}
                 }
                 val voiceQuestion = messages.lastOrNull { it.role == "user" }?.text.orEmpty()
                 if (voiceQuestion.isNotBlank()) {
@@ -302,11 +302,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal fun clearMemory() = setMemoryInternal(false,"",true)
     private fun setMemoryInternal(enabled:Boolean,notes:String,clearGoals:Boolean) {
         if (!state.value.loaded || !contextReadable || state.value.busy || archiveMutation) {
-            mutable.update { it.copy(error = "Tetapan memori belum boleh disimpan. Fail asal dikekalkan.") }
+            mutable.update { it.copy(error = "Memory settings could not be saved yet. The original file is kept.") }
             return
         }
         if(enabled&&!AksaraContinuousLearning.canRepresentNotes(notes)){
-            mutable.update{it.copy(error="Rekod kemahiran tidak dapat diwakili tanpa kehilangan maklumat.")}
+            mutable.update{it.copy(error="The skill record cannot be stored without losing information.")}
             return
         }
         if(!enabled){
@@ -342,7 +342,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
         mutable.update { it.copy(memoryEnabled = enabled, memoryNotes = savedContext.memoryNotes,
-            personalGoals=if(enabled)savedContext.personalGoals else emptyList(),goalStatus="",
+            personalGoals=if(enabled)savedContext.personalGoals else emptyList(),
             learning=AksaraContinuousLearning.snapshot(savedContext),
             summaryStatus=if(beforeMemoryEdit.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus) }
         viewModelScope.launch {
@@ -359,42 +359,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext = beforeMemoryEdit
                     mutable.update { it.copy(memoryEnabled = beforeMemoryEdit.memoryEnabled,
                         memoryNotes = beforeMemoryEdit.memoryNotes,
-                        personalGoals=if(beforeMemoryEdit.memoryEnabled)beforeMemoryEdit.personalGoals else emptyList(),goalStatus="",
+                        personalGoals=if(beforeMemoryEdit.memoryEnabled)beforeMemoryEdit.personalGoals else emptyList(),
                         learning = AksaraContinuousLearning.snapshot(beforeMemoryEdit),
                         summaryStatus = beforeSummaryStatus,
-                        error = "Gagal menyimpan nota memori. Cuba lagi.") }
+                        error = "Memory notes could not be saved. Try again.") }
                 }
             }
-        }
-    }
-    internal fun savePersonalGoal(draft:PersonalGoalDraft) = mutatePersonalGoals("saved") { goals ->
-        PersonalGoals.save(goals,draft,System.currentTimeMillis())
-    }
-    internal fun deletePersonalGoal(id:String) = mutatePersonalGoals("deleted") { goals -> PersonalGoals.delete(goals,id) }
-    private fun mutatePersonalGoals(success:String,change:(List<PersonalGoal>)->List<PersonalGoal>) {
-        if(!state.value.loaded||state.value.busy||requestJob?.isActive==true||archiveMutation||!contextReadable||!storageReadable||!savedContext.memoryEnabled){
-            mutable.update{it.copy(goalStatus="unavailable")};return
-        }
-        archiveMutation=true
-        mutable.update{it.copy(goalStatus="saving")}
-        viewModelScope.launch {
-            try {
-                withContext(NonCancellable) {
-                    contextMutex.withLock {
-                        val before=savedContext
-                        check(contextReadable&&before.memoryEnabled)
-                        val goals=change(before.personalGoals)
-                        val next=before.copy(personalGoals=goals)
-                        contextStore.save(next)
-                        // Publish only after AtomicFile has committed the encrypted record.
-                        savedContext=next
-                        mutable.update{it.copy(personalGoals=goals,goalStatus=success)}
-                    }
-                }
-            } catch(e:CancellationException){throw e}
-            catch(_:IllegalArgumentException){mutable.update{it.copy(goalStatus="invalid")}}
-            catch(_:Exception){mutable.update{it.copy(goalStatus="failed")}}
-            finally{archiveMutation=false}
         }
     }
     private fun clearAnswerDiagnostics(value: ChatState) = value.copy(
@@ -442,13 +412,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val rows = try { withContext(Dispatchers.IO) { loadLocalJourneys(getApplication<Application>()) } }
             catch(e:CancellationException){throw e}
-            catch(_:Exception){mutable.update{it.copy(error="Words of Wisdom tidak dapat dibaca.")};return@launch}
+            catch(_:Exception){mutable.update{it.copy(error="Words of Wisdom could not be read.")};return@launch}
             val quote=rows.firstOrNull{it.group=="philosophy"&&it.question==question}?:return@launch
             if(state.value.busy||archiveMutation||epoch!=eraseEpoch||generation!=journeyGeneration||state.value.messages.map{it.id}!=original)return@launch
             val prior=state.value.messages
             val message=Message(UUID.randomUUID().toString(),"assistant",quote.answer,provider="aksara_local",model="local-philosophy-quote")
             mutable.update{it.copy(messages=prior+message,sessionStarts=if(prior.isEmpty())(it.sessionStarts+message.id).distinct() else it.sessionStarts,resumedFromHistory=false)}
-            try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
+            try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="The quote was not saved yet.")}}
         }
         return true
     }
@@ -493,7 +463,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     q.equals("/agent pause",true)->if(AutonomousMediaService.pauseQueue(true))"Queue dijeda selepas tugasan aktif." else "Tiada queue aktif."
                     q.equals("/agent continue",true)->if(AutonomousMediaService.pauseQueue(false))"Queue disambung." else "Tiada queue aktif."
                     else->AutonomousTaskQueue.status(app).take(350)
-                }}}catch(e:CancellationException){throw e}catch(e:Exception){e.message?.take(200)?:"Arahan queue gagal."}
+                }}}catch(e:CancellationException){throw e}catch(e:Exception){e.message?.take(200)?:"Queue instruction failed."}
                 mutable.update{it.copy(error=notice)}
             }
             return true
@@ -507,7 +477,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val publicOnly=publicPrefix!=null
         val publicQuestion=if(publicPrefix!=null)routeQuestion.trim().substring(publicPrefix.range.last+1).trim()else routeQuestion
         if(publicOnly && (publicQuestion.isBlank() || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length() ?: 0)>0 || (uploadedFiles?.length() ?: 0)>0)) {
-            mutable.update { it.copy(error="/umum hanya menerima satu soalan teks tanpa lampiran.") }
+            mutable.update { it.copy(error="/umum accepts one text question without attachments.") }
             return false
         }
         val planSelected=ChatGptTrialOwner.routeSelected
@@ -523,12 +493,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             (available?.let { AttachmentContinuity.shouldReuse(routeQuestion,it.names,immediateAttachment) } == true ||
                 (available==null && AttachmentContinuity.explicitReference(routeQuestion,historicalNames)))
         if (usesOld && available==null) {
-            mutable.update { it.copy(error="Rujukan lampiran terdahulu tidak lagi tersedia selepas sesi dimuat semula. Muat naik fail asal sekali lagi supaya AI dapat membacanya.") }
+            mutable.update { it.copy(error="The earlier attachment is no longer available after the session was reloaded. Upload the original file again so the AI can read it.") }
             return false
         }
         if (usesOld && available!=null && !AttachmentContinuity.receiptValid(available,now)) {
             activeAttachment=null
-            mutable.update { it.copy(error="Resit Gemini Files sudah menghampiri tamat tempoh. Muat naik semula fail sebelum meneruskan analisis.") }
+            mutable.update { it.copy(error="The Gemini Files receipt is about to expire. Upload the file again before continuing the analysis.") }
             return false
         }
         val effective = if(newAttachment) ActiveAttachment(
@@ -573,14 +543,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // Persist the user's prompt before any summarization or inference.
                 // Cancellation, process death or upstream failure must not erase this turn.
-                if (!storageReadable) throw java.io.IOException("Sesi asal tidak dapat dibaca. Mesej kekal di skrin; permintaan belum dihantar.")
+                if (!storageReadable) throw java.io.IOException("The original session could not be read. The message stays on screen; the request was not sent.")
                 try {
                     withContext(NonCancellable) {
                         persistArchive()
                     }
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
-                    throw java.io.IOException("Simpanan awal gagal. Mesej kekal di skrin; permintaan belum dihantar.", e)
+                    throw java.io.IOException("The first save failed. The message stays on screen; the request was not sent.", e)
                 }
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "context") }
@@ -771,7 +741,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     if(activeRequestId!=requestId)return@launch
                     val answer=result.answer
                     if(answer==null){
-                        mutable.update{v->v.copy(error=result.error?:"Inferens setempat gagal.",failedRequests=v.failedRequests+1,
+                        mutable.update{v->v.copy(error=result.error?:"Local inference failed.",failedRequests=v.failedRequests+1,
                             responsePhase="finalizing",messages=v.messages.map{row->
                                 if(row.id==assistant.id)row.copy(failureClass="local_inference")else row
                             })}
@@ -1097,7 +1067,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 // Explicit tutorial requests are read-only and resolved before native tools or cloud routing.
-                val tutorialAnswer=if(nativeEligible)my.aksara.nativeapp.feature.today.TutorialIntelligence.answer(routeQuestion)else null
+                val tutorialAnswer=if(nativeEligible)my.aksara.nativeapp.feature.today.TutorialIntelligence.answer(routeQuestion,
+                    my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),"en","ms")=="en")else null
                 if(tutorialAnswer!=null){
                     val model="tutorial-registry-"+my.aksara.nativeapp.feature.today.TutorialRegistry.VERSION.lowercase(java.util.Locale.ROOT)
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=tutorialAnswer,incomplete=false,provider="aksara_local",model=model)else it},lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
@@ -1310,7 +1281,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(reviewCommand!=null){
                     var reply=reviewCommand.reply
                     if(reviewCommand.updated!=null){
-                        check(contextReadable) { "Memori tersulit asal belum dapat dibaca." }
+                        check(contextReadable) { "The original encrypted memory could not be read yet." }
                         val old=savedContext
                         savedContext=AksaraContinuousLearning.sync(reviewCommand.updated,"approved")
                         try { persistContext();if(old.memoryNotes!=savedContext.memoryNotes)derivedContext.scheduleClear();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)} }
@@ -1324,7 +1295,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(learning!=null){
                     var reply=learning.reply
                     if(learning.notes!=null){
-                        check(contextReadable) { "Memori tersulit asal belum dapat dibaca." }
+                        check(contextReadable) { "The original encrypted memory could not be read yet." }
                         val old=savedContext
                         savedContext=AksaraContinuousLearning.sync(savedContext.copy(memoryNotes=learning.notes))
                         try {
@@ -1473,7 +1444,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         "task.run"->if(!nativeEligible)local("Tugasan autonomi memerlukan giliran tanpa lampiran atau Skill. Tiada tugasan dijalankan.")
                             else runCatching{AutonomousCore.typed(d.args.optString("mode"),d.prompt)}.fold(
                                 {task->outcome(runAutonomous(d.prompt,null,typedTask=task))},
-                                {local(it.message?:"Tugasan tidak sah. Tiada tugasan dijalankan.")})
+                                {local(it.message?:"Task is invalid. Nothing was run.")})
                         "media.generate"->{
                             if(!personalMediaOffer)return local("Tiada provider media peribadi yang dibenarkan. Tiada permintaan media dihantar.")
                             // Resolve an issued asset handle to real bytes; the operation becomes a genuine edit or
@@ -1812,7 +1783,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             commitOwnerMemory(old,next)
             derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)
         }catch(e:CancellationException){throw e}
-        catch(_:Exception){mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
+        catch(_:Exception){mutable.update{it.copy(error="Personal memory could not be saved.")};return OwnerCapture(failed=true)}
         return OwnerCapture(synthesis=memoryQuestion.takeIf{user.id in pending},receipt=true)
     }
 
@@ -1869,7 +1840,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         withContext(NonCancellable) {
             try {
-                check(storageReadable) { "Fail sesi asal belum dapat dibaca." }
+                check(storageReadable) { "The original session file could not be read yet." }
                 persistArchive()
                 // Queue only the archive ID; no extraction or inference on the answer path.
                 if(learnAnswer&&activeRequestId==requestId&&contextReadable&&savedContext.memoryEnabled&&
@@ -1882,7 +1853,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}
             } catch (_: Exception) {
                 mutable.update { current -> current.copy(error = current.error
-                    ?: "Sesi belum berjaya disimpan. Mesej kekal di skrin.") }
+                    ?: "The session was not saved yet. The message stays on screen.") }
             } finally {
                 if(activeRequestId==requestId){
                     activeRequestId=null
@@ -2003,7 +1974,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val snapshot = state.value
         val original = snapshot.messages.firstOrNull { it.id == userId } ?: return false
         if (!snapshot.loaded || snapshot.busy || archiveMutation || !storageReadable || !ChatBranching.editable(original)) {
-            mutable.update { it.copy(error = "Mesej ini tidak boleh diedit. Lampiran asal perlu dimuat naik semula.") }
+            mutable.update { it.copy(error = "This message cannot be edited. The original attachment must be uploaded again.") }
             return false
         }
         val question = revisedQuestion.trim()
@@ -2040,11 +2011,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val generation=++journeyGeneration
             val epoch=eraseEpoch
             viewModelScope.launch {
-                val rows=try{withContext(Dispatchers.IO){loadLocalJourneys(getApplication<Application>())}}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote tidak dapat dibaca.")};return@launch}
+                val rows=try{withContext(Dispatchers.IO){loadLocalJourneys(getApplication<Application>())}}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="The quote could not be read.")};return@launch}
                 val next=rows.filter{it.group=="philosophy"&&it.answer!=target.text}.randomOrNull()?:return@launch
                 if(generation!=journeyGeneration||epoch!=eraseEpoch||archiveMutation||state.value.busy||state.value.messages.lastOrNull()!=target)return@launch
                 mutable.update{it.copy(messages=it.messages.dropLast(1)+target.copy(text=next.answer))}
-                try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
+                try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="The quote was not saved yet.")}}
             }
             return true
         }
@@ -2061,7 +2032,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {
-            mutable.update { it.copy(error = "Jawapan ini tidak boleh dijana semula tanpa lampiran asal. Muat naik lampiran sekali lagi.") }
+            mutable.update { it.copy(error = "This reply cannot be regenerated without its original attachment. Upload the attachment again.") }
             return false
         }
         return forkAndSendFrom(question.id, question.text)
@@ -2079,7 +2050,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 persistArchive()
                 persistContext()
             } catch (_: Exception) {
-                mutable.update { it.copy(error = "Cabang baharu belum berjaya disimpan; teks masih ada di skrin.") }
+                mutable.update { it.copy(error = "The new branch was not saved yet; the text is still on screen.") }
             }
         }
         return true
@@ -2118,7 +2089,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             true
         } catch(e:Exception) {
             if(e is CancellationException)throw e
-            mutable.update{it.copy(error="Draf gagal disulitkan: "+(e.message?:"cuba lagi").take(110))}
+            mutable.update{it.copy(error="The draft could not be encrypted: "+(e.message?:"try again").take(110))}
             false
         }
     }
@@ -2134,7 +2105,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             true
         } catch(e:Exception) {
             if(e is CancellationException)throw e
-            mutable.update{it.copy(error="Draf gagal dipadam: "+(e.message?:"cuba lagi").take(110))}
+            mutable.update{it.copy(error="The draft could not be deleted: "+(e.message?:"try again").take(110))}
             false
         }
     }

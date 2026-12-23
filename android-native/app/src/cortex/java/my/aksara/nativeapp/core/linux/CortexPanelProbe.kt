@@ -18,7 +18,6 @@ internal object CortexPanelProbe {
     }
     internal fun packageQuery():List<String> = listOf("dpkg-query","-W",PACKAGE_FORMAT)+packageNames+"bind9-dnsutils"
     suspend fun packages(context:Context):Result = run(context,packageQuery(),20_000)
-    suspend fun fullInventory(context:Context):Result = run(context,listOf("dpkg-query","-W",PACKAGE_FORMAT),30_000,maxBytes=512*1024,maxLines=4000)
     suspend fun github(context:Context,verify:Boolean):Result = run(context,listOf("bash","-c",if(verify) GITHUB_REMOTE else GITHUB_LOCAL),35_000)
     /** Doctor's health overview: four categories of functional evidence, each check bounded in the guest. */
     suspend fun health(context:Context,onLines:(List<String>)->Unit={}):Result =

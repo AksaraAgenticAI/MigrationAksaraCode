@@ -6,7 +6,6 @@ import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import my.aksara.nativeapp.core.network.ProviderUsage
 import java.io.File
@@ -112,7 +111,7 @@ class SessionStore(context: Context) {
     }
     private fun readEncrypted(target: AtomicFile): String {
         val bytes = target.readFully()
-        require(bytes.size > 29 && bytes[0].toInt() == 1) { "Format sesi tidak dikenali." }
+        require(bytes.size > 29 && bytes[0].toInt() == 1) { "Session format is not recognised." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 1, 12))
         return String(cipher.doFinal(bytes, 13, bytes.size - 13), Charsets.UTF_8)
@@ -141,8 +140,6 @@ class SessionStore(context: Context) {
         val recovered = if (checkpoint == null) loaded.messages else loaded.messages.map { m -> if (checkpoint.appliesTo(m)) m.copy(text = checkpoint.text) else m }
         SessionSnapshot(recovered, loaded.starts, loaded.damagedSessions)
     }
-    /** Session list straight from the encrypted manifest; no message is read or decrypted. */
-    suspend fun sessionIndex(): List<SessionInfo> = withContext(Dispatchers.IO) { archive.index() }
     /** One session's messages, decrypted on demand. */
     suspend fun loadSession(startId: String): List<Message>? = withContext(Dispatchers.IO) { archive.loadSession(startId) }
     /** Only sessions whose messages changed are rewritten; see [SegmentedArchive]. */

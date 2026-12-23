@@ -77,7 +77,7 @@ test('Hermes is installed without manual setup, never verified without current m
 test('resilience contract never replays interrupted agent commands',()=>{
   const s=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
   assert.match(s,/cortex_session_lifecycle/);
-  assert.match(s,/tiada tugasan diulang automatik/);
+  assert.match(s,/no task is repeated automatically/);
   const d=fs.readFileSync(path.join(assets,'aksara-doctor'),'utf8');
   assert.match(d,/--repair-apt/);
   assert.match(d,/--no-remove -f install/);

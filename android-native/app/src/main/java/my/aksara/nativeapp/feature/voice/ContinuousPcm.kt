@@ -59,7 +59,6 @@ internal class PcmRing(private val capacity:Int){
         }
     }
     fun wake(){synchronized(lock){lock.notifyAll()}}
-    val isClosed:Boolean get()=synchronized(lock){closed}
 }
 
 /** Pure arithmetic for the recogniser hand-over; kept separate so it can be unit-tested. */

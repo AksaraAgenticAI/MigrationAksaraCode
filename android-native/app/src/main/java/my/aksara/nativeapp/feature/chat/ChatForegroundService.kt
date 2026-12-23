@@ -52,11 +52,10 @@ class ChatForegroundService:Service(){
             val startedAtWall=chatState.operationStartedElapsedMs?.let{started->
                 System.currentTimeMillis()-(AksaraMonotonicClock.nowMillis()-started).coerceAtLeast(0L)
             }
-            val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
             val activityStatus=ChatResponseLifecycle.label(chatState.responsePhase,english=true).ifBlank{"Working"}
             val notification=UnifiedNotificationEngine.build(this,CHANNEL,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
-                if(cortex)"Aksara · Cortex" else "Aksara",activityStatus,
-                identity=if(cortex)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+                "Aksara · Cortex",activityStatus,
+                identity=UnifiedNotificationEngine.Identity.CORTEX,
                 kind=UnifiedNotificationEngine.Kind.PROGRESS,ongoing=true,open=open,indeterminate=true,
                 actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_activity,"View Activity",open),
                     UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Stop",stop)),immediate=true,

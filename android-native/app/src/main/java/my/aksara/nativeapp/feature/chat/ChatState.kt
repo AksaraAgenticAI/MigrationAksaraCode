@@ -19,7 +19,7 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val lastRetrievalMs:Long?=null, val lastSemanticMatches:Int=0, val lastGraphMatches:Int=0,
     val lastDocumentRetrievalMs:Long?=null, val lastDocumentChunks:Int=0, val lastDocumentSelectedChunks:Int=0,
     val operationStartedElapsedMs:Long?=null,
-    val personalGoals:List<PersonalGoal> = emptyList(), val goalStatus:String="",
+    val personalGoals:List<PersonalGoal> = emptyList(),
     val dreamingExecutionStatus:String?=null, val executionToolNames:Map<String,Pair<String,String>> = emptyMap())
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
@@ -58,7 +58,7 @@ internal object ChatResponseLifecycle {
         "provider_connecting" -> "Menghubungi provider..."
         "researching" -> "Mencari maklumat..."
         "streaming" -> "Menjana respons"
-        "dreaming_memory" -> "Dreaming Memory sedang bekerja..."
+        "dreaming_memory" -> "Dreaming Memory is working..."
         "finalizing" -> "Menyimpan perbualan"
         "reflecting" -> "Menilai pengalaman"
         else -> ""

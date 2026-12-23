@@ -115,7 +115,7 @@ internal object AutonomousWorkspace {
             Step(row.getString("id"),Operation.valueOf(row.getString("operation")),row.getString("objective"),List(d.length()){d.getString(it)})
         })
     }
-    private fun uuid(id:String){require(UUID.fromString(id).toString()==id){"ID projek tidak sah."}}
+    private fun uuid(id:String){require(UUID.fromString(id).toString()==id){"Project ID is invalid."}}
     private fun root(context:Context)=File(context.filesDir,"autonomous-projects").also{require(!Files.isSymbolicLink(it.toPath())&&(it.isDirectory||it.mkdir()))}
     private fun dir(context:Context,id:String):File{uuid(id);return File(root(context),id).also{require(!Files.isSymbolicLink(it.toPath()))}}
     private fun write(file:File,obj:JSONObject){
@@ -165,11 +165,10 @@ internal object AutonomousWorkspace {
         artifact
     }.getOrNull()
     fun capabilities(context:Context):String {
-        val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
-        val installed=if(cortex)my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context) else my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.installed(context)
+        val installed=my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context)
         return buildString{
             append("Aksara Unified Execution Engine · existing Autonomous Workspace\nNative image resize: /agent resize image: 1024 px (one local JPEG/PNG/WebP; no Cortex or model inference required). Native image rotation: /agent rotate image by 90 degrees (90/180/270; source dimensions at most 2048 px each; PNG output). Native image crop: /agent crop image: 0,0,512,512 (x,y,width,height in decoded source pixels; source <=2048 each side). Local extracted-document export: /agent export attached text as pdf (or docx/txt); text only, no layout fidelity or full-document extraction claim. Local media: /agent mute video (H.264 MP4); /agent extract audio as m4a (AAC MP4/M4A); /agent trim audio from 5 to 10 seconds (AAC sample-boundary M4A, no re-encoding). One local attachment, <=3.6 MB, <=10 minutes. Remux only. Runtime acceptance pending.\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4 and project bundles.\n")
-            append(if(cortex)"Cortex Ubuntu: " else "Kali: ").append(if(installed)"installed" else "not installed").append("\n")
+            append("Cortex Ubuntu: ").append(if(installed)"installed" else "not installed").append("\n")
             append(AutonomousRuntimeCatalog.inventory(context)).append("\n")
             append("Project execution: software, code tests, media processing, data and other supported deliverables. Actual tools, provider and permissions determine availability.\n")
             append("Explicit paid media, matching BYOK/Hybrid credential required; no automatic fallback or replay: /agent run premiumimage: MODEL SIZE QUALITY: prompt; /agent run premiumedit: MODEL SIZE QUALITY: prompt (one image); /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt; /agent run premiumanimate: same video parameters (one image); /agent run recovervideo: LOCAL_TASK_UUID (read-only recovery when a receipt exists). Reference attachment is sent only to the selected provider. Provider entitlement and real response remain unverified.\n")
@@ -211,17 +210,6 @@ internal object AutonomousWorkspace {
                 receipts.optJSONObject(step.id)?.let{row->row.optBoolean("fullEvidence",true)&&receipt(context,row)!=null}==true
             }
     }.getOrDefault(false)
-    /** Read-only local checkpoint evidence for Your Day; no task is admitted or restarted. */
-    fun hasRecoverableProgress(context:Context):Boolean {
-        if(AutonomousMediaService.activeId()!=null)return false
-        return root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}
-            .sortedByDescending{it.lastModified()}.take(20).any{folder->runCatching{
-                val saved=read(File(folder,"project.json"))
-                val plan=decode(saved.getJSONObject("plan").toString())
-                val receipts=saved.getJSONObject("receipts").length()
-                restartSafe(plan,saved.optString("state"))&&receipts in 1 until plan.steps.size
-            }.getOrDefault(false)}
-    }
     fun knowledge(context:Context):String {
         val projects=root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}.sortedByDescending{it.lastModified()}.take(20)
         val rows=projects.mapNotNull{f->runCatching{
@@ -270,13 +258,13 @@ internal object AutonomousWorkspace {
                 val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle),publicEvidence=true)}
                 findings+=DeepResearchEngine.Finding(angle,answer)
                 savedSummary=null
-                if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only","not_checked",""))failures+=angle+": bukti belum mencukupi"
+                if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only","not_checked",""))failures+=angle+": not enough evidence yet"
                 persist()
             }catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+=angle+": timeout"}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(strictOwned)throw e;failures+=angle+": gagal"}
         }
-        require(findings.isNotEmpty()){"Tiada hasil penyelidikan diterima."}
+        require(findings.isNotEmpty()){"No research results were received."}
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
         val summary=savedSummary?:try{withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}
             .also{savedSummary=it;persist()}}catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(e:Exception){if(strictOwned)throw e;failures+="Sintesis gagal";null}
@@ -324,7 +312,7 @@ internal object AutonomousWorkspace {
             catch(e:CancellationException){throw e}
             catch(e:Exception){failure=e;NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
         }
-        throw IllegalStateException("Langkah "+step.id+" gagal selepas percubaan pengesahan.",failure)
+        throw IllegalStateException("Langkah "+step.id+" failed after a verification attempt.",failure)
     }
     suspend fun run(context:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit):File {
         if(task.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM))return AutonomousHeadlessAgent.runProject(context,outputId,task,emit)
@@ -432,7 +420,7 @@ internal object AutonomousWorkspace {
             }
             for(step in plan.steps)if(step.id !in completed&&step.id !in failed)emit("autonomous.project.step."+step.id,"unavailable")
             val state=if(completed.size==plan.steps.size&&plan.steps.all{receipts.optJSONObject(it.id)?.optBoolean("fullEvidence",true)==true})"complete" else "partial"
-            require(completed.isNotEmpty()){"Semua langkah gagal. Sambung projek dengan /agent projectresume: "+projectId}
+            require(completed.isNotEmpty()){"Every step failed. Continue the project with /agent projectresume: "+projectId}
             emit("autonomous.project.bundle","running")
             val file=withContext(Dispatchers.IO){bundle(context,outputId,projectId,plan,receipts,completed,state)}
             withContext(Dispatchers.IO){save(folder,plan,receipts,state,input,route)}
@@ -454,7 +442,7 @@ internal object AutonomousWorkspace {
                 state=="partial"&&j.optString("agentReview")=="unresolved"->"Projek separa siap; review Hermes belum lulus. Semak hasil dan AKSARA-REVIEW dalam bundle: "+id
                 state=="partial"->"Projek separa siap; sambung dengan /agent projectresume: "+id
                 state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
-                state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" fail diimport. Semak README, keputusan ujian dan manifest."
+                state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."
                 else->"Semak manifest projek."
             }
         }
@@ -472,7 +460,7 @@ internal object AutonomousWorkspace {
         val dir=outputFolder(context,outputId)
         val file=File(dir,"output.zip");var success=false
         try{
-            require(dir.usableSpace>size+1_000_000){"Storan tidak mencukupi."}
+            require(dir.usableSpace>size+1_000_000){"Not enough storage."}
             ZipOutputStream(file.outputStream().buffered()).use{zip->
                 val meta=JSONObject().put("projectId",projectId).put("title",plan.title).put("state",state).put("receipts",receipts).put("steps",JSONArray(plan.steps.map{JSONObject().put("id",it.id).put("operation",it.operation.name).put("status",if(it.id !in completed)"incomplete" else if(receipts.optJSONObject(it.id)?.optBoolean("fullEvidence",true)==false)"partial-evidence" else "complete")}))
                 zip.putNextEntry(ZipEntry("manifest.json"));zip.write(meta.toString(2).toByteArray());zip.closeEntry()

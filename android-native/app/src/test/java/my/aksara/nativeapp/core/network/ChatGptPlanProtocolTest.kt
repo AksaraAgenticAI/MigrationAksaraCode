@@ -61,11 +61,11 @@ class ChatGptPlanProtocolTest {
     @Test fun onlyCompletedTextStreamVerifiesInference(){
         val delta="""data: {"type":"response.output_text.delta","delta":"hello"}"""
         val complete="""data: {"type":"response.completed"}"""
-        assertEquals("hello",ChatGptPlanProtocol.completedText(sequenceOf(delta,complete)))
-        assertTrue(runCatching{ChatGptPlanProtocol.completedText(sequenceOf(delta))}.isFailure)
-        assertTrue(runCatching{ChatGptPlanProtocol.completedText(sequenceOf(delta,"data: [DONE]"))}.isFailure)
-        assertTrue(runCatching{ChatGptPlanProtocol.completedText(sequenceOf(delta,"""data: {"type":"response.failed"}""",complete))}.isFailure)
-        assertTrue(runCatching{ChatGptPlanProtocol.completedText(sequenceOf(complete))}.isFailure)
+        assertEquals("hello",ChatGptPlanProtocol.completedTurn(sequenceOf(delta,complete)).text)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(delta))}.isFailure)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(delta,"data: [DONE]"))}.isFailure)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(delta,"""data: {"type":"response.failed"}""",complete))}.isFailure)
+        assertTrue(runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(complete))}.isFailure)
     }
     @Test fun responseRequestIsStatelessAndStreaming(){
         val payload=ChatGptPlanProtocol.request("test-model",JSONArray())
@@ -77,7 +77,7 @@ class ChatGptPlanProtocolTest {
     @Test fun streamedQuotaFailureIsNotACompletedResponse(){
         val delta="""data: {"type":"response.output_text.delta","delta":"partial"}"""
         val failure="""data: {"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"private details"}}}"""
-        val e=runCatching{ChatGptPlanProtocol.completedText(sequenceOf(delta,failure))}.exceptionOrNull()
+        val e=runCatching{ChatGptPlanProtocol.completedTurn(sequenceOf(delta,failure))}.exceptionOrNull()
         assertTrue(e is ChatGptPlanFailure)
         assertEquals("Usage limit reached",(e as ChatGptPlanFailure).pause)
         assertFalse(e.message.orEmpty().contains("private details"))

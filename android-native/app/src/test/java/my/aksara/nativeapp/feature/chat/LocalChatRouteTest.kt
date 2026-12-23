@@ -23,11 +23,10 @@ class LocalChatRouteTest {
     @Test fun askesisAndDreamingReportIndependentStates(){
         assertEquals("Askesis",ON_DEVICE_MODEL_NAME)
         assertEquals("askesis-135m",LocalModelUiCatalog.ASKESIS_ID)
-        assertEquals("Active",dreamingDisplayStatus(true,false))
-        assertEquals("Hybrid",dreamingDisplayStatus(true,true))
-        assertEquals("Off",dreamingDisplayStatus(false,true))
+        assertEquals("Active",dreamingDisplayStatus(true))
+        assertEquals("Off",dreamingDisplayStatus(false))
         // Memory activity never makes the generative model look present, or the reverse.
-        val candidate=LocalModelUiCatalog.parse(java.io.File("src/main/assets/local-model-candidates.json").readText()).candidates.single()
+        val candidate=LocalModelUiCatalog.parse(java.io.File("src/main/assets/local-model-candidates.json").readText()).single()
         fun row(installed:Boolean,selected:Boolean=false,available:Boolean=true)=LocalModelUiRow(candidate,installed,selected,available)
         assertEquals("Checking",askesisDisplayStatus(null))
         assertEquals("Not Installed",askesisDisplayStatus(row(false)))
@@ -180,9 +179,8 @@ class LocalChatRouteTest {
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PRIMARY))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_FALLBACK))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PROVIDERS))
-        val hybrid=AdaptiveMenuRoutes.hybridDetail("openai")
+        val hybrid="hybrid-provider:openai"
         assertTrue(AdaptiveMenuRoutes.isHybrid(hybrid))
-        assertEquals("openai",AdaptiveMenuRoutes.hybridProvider(hybrid))
         assertEquals(AdaptiveMenuRoutes.HYBRID_PROVIDERS,AdaptiveMenuRoutes.parent(hybrid))
         assertNull(AdaptiveMenuRoutes.title("opencode"))
     }

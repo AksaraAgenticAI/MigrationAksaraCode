@@ -1,12 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
@@ -17,7 +13,7 @@ private val tools=listOf(
     HubTool("System Monitor","Runtime & resources","network","monitor"),
     HubTool("Deep Research","Kajian & sumber","research","research"),
     HubTool("Media Engine","FFmpeg","video","media"),
-    HubTool(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Aksara Linux Cortex" else "Aksara Kali Linux",if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Native ELF Loader · Ubuntu ARM64" else "Rootless · on-demand","terminal","linux-observe"),
+    HubTool("Aksara Linux Cortex","Native ELF Loader · Ubuntu ARM64","terminal","linux-observe"),
 )
 /** Hub is a launcher only; technical tools live in Settings. Order is owner-locked:
  * Browser, Literature, Generate Image, Generate Video. Music Player and Video Editor are retired. */

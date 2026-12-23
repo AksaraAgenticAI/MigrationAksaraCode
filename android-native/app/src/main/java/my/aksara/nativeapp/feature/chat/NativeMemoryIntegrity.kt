@@ -93,7 +93,7 @@ internal object NativeMemoryIntegrity{
     /** Voice shares the same quarantine policy as Chat without receiving the full ledger. */
     fun voiceNotes(notes:String,learning:LearningSnapshot):String {
         val excluded=learning.detail.filter{it.retired||it.negative>=2&&it.negative>it.positive}.map{it.topic.trim().lowercase(Locale.ROOT)}.toSet()
-        return consolidate(notes).lines().filter{line->!AksaraMemoryProfile.isProviderEvidence(line)&&eligibleNote(line)&&!NativeSemanticRetrieval.blocksMemory(line)&&!LinuxMigrationContext.obsoleteNote(line)&&!(line.startsWith(markers[0])&&(line.removePrefix(markers[0]).substringBefore(" => ").trim().lowercase(Locale.ROOT) in excluded||!NativeLearningQuality.safeLesson(line.removePrefix(markers[0]).substringBefore(" => ").trim(),line.substringAfter(" => ",""))))}.joinToString("\n")
+        return consolidate(notes).lines().filter{line->!AksaraMemoryProfile.isProviderEvidence(line)&&eligibleNote(line)&&!NativeSemanticRetrieval.blocksMemory(line)&&!(line.startsWith(markers[0])&&(line.removePrefix(markers[0]).substringBefore(" => ").trim().lowercase(Locale.ROOT) in excluded||!NativeLearningQuality.safeLesson(line.removePrefix(markers[0]).substringBefore(" => ").trim(),line.substringAfter(" => ",""))))}.joinToString("\n")
     }
     fun eligibleNote(line:String)=!injection.containsMatchIn(line)&&!line.any{it.isISOControl()}
     fun memoryBudget(question:String,historySize:Int):Int=when{

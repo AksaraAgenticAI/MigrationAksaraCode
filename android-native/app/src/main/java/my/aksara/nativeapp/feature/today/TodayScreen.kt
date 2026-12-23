@@ -28,7 +28,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
@@ -99,22 +98,16 @@ internal fun prayerTimelineProgress(prayer:TodayPrayer?, now:LocalTime):Float? {
     return if(next>previous) ((current-previous).toFloat()/(next-previous)).coerceIn(0f,1f) else null
 }
 
-
-private fun localIsoTime(iso:String):String?=runCatching {
-    Instant.parse(iso).atZone(malaysiaZone)
-        .format(DateTimeFormatter.ofPattern("dd MMM, HH:mm",malay))
-}.getOrNull()
-
 private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cached)TodayFreshness.CACHED else TodayFreshness.LIVE):String {
     val time=at?.let {
         Instant.ofEpochMilli(it).atZone(malaysiaZone)
             .format(DateTimeFormatter.ofPattern("dd MMM, HH:mm",malay))
-    } ?: "masa tidak tersedia"
+    } ?: "time unavailable"
     return when(freshness) {
         TodayFreshness.LIVE -> "Dikemas kini "+time
         TodayFreshness.CACHED -> "Dikemas kini "+time
         TodayFreshness.STALE -> "Data lama • "+time
-        TodayFreshness.UNAVAILABLE -> "Data tidak tersedia"
+        TodayFreshness.UNAVAILABLE -> "Data unavailable"
     }
 }
 
@@ -129,9 +122,6 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
 @Composable private fun TodayPending(message:String) {
     AksaraText(message,size=11.5f,line=17f,color=todayMuted)
 }
-/** The location education sheet is displayed on first entry, never as a surprise OS prompt. */
-internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boolean,introShown:Boolean):Boolean =
-    active && !permissionGranted && !introShown
 
 @Composable internal fun TodayScreen(
     active:Boolean,onBack:()->Unit,
@@ -362,7 +352,6 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             Column(Modifier.fillMaxSize().then(refreshModifier)
                 .padding(horizontal=15.dp,vertical=if(compact)4.dp else 8.dp),
                 verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
-
 
                 AksaraDialogHeader("Dashboard",onBack=onBack)
                 // Dashboard cards: clock, weather, prayer, crypto and GitHub.

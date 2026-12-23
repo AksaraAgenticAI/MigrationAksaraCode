@@ -24,7 +24,7 @@ internal object WorkspaceArchives {
     private class Budget {
         var entries=0
         var bytes=0L
-        fun entry(depth:Int){require(depth<=MAX_DEPTH&&++entries<=MAX_ENTRIES){"Had kedalaman atau jumlah item."}}
+        fun entry(depth:Int){require(depth<=MAX_DEPTH&&++entries<=MAX_ENTRIES){"Depth or item count limit reached."}}
         fun copy(input:InputStream,output:OutputStream){
             val buffer=ByteArray(65536)
             var fileBytes=0L
@@ -43,7 +43,7 @@ internal object WorkspaceArchives {
     internal fun segments(name:String):List<String>{
         val value=name.removeSuffix("/")
         val parts=value.split('/')
-        require(parts.size<=MAX_DEPTH&&parts.all(::safeSegment)){"Laluan arkib tidak selamat."}
+        require(parts.size<=MAX_DEPTH&&parts.all(::safeSegment)){"Archive path is unsafe."}
         return parts
     }
     private fun stage(context:Context)=Files.createTempDirectory(context.filesDir.toPath(),"aksara-explorer-").toFile()
@@ -109,9 +109,9 @@ internal object WorkspaceArchives {
                 }
                 walk(source,"",1)
             }
-            require(budget.entries>0){"Tiada fail yang layak."}
+            require(budget.entries>0){"No eligible file."}
             Files.move(temp,target.toPath())
-            return "ZIP: "+target.name+" · "+budget.entries+" item (credential lazim dan symlink dikecualikan)"
+            return "ZIP: "+target.name+" · "+budget.entries+" items (common credentials and symlinks are excluded)"
         }finally{Files.deleteIfExists(temp)}
     }
     fun importTree(context:Context,root:File,parts:List<String>,tree:Uri):String{
@@ -138,10 +138,10 @@ internal object WorkspaceArchives {
                         }else{
                             val uri=DocumentsContract.buildDocumentUriUsingTree(tree,id)
                             resolver.openInputStream(uri)?.use{input->Files.newOutputStream(file.toPath(),CREATE_NEW,WRITE).use{budget.copy(input,it)}}
-                                ?:error("Dokumen tidak dapat dibaca.")
+                                ?:error("Document could not be read.")
                         }
                     }
-                }?:error("Folder Android tidak dapat dibaca.")
+                }?:error("Android folder could not be read.")
             }
             walk(docId,temp,1)
             require(budget.entries>0){"Folder kosong."}
@@ -156,7 +156,7 @@ internal object WorkspaceArchives {
         val parent=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
         val label="aksara-export-"+UUID.randomUUID().toString().take(8)
         val dest=DocumentsContract.createDocument(resolver,parent,DocumentsContract.Document.MIME_TYPE_DIR,label)
-            ?:error("Folder destinasi tidak boleh dibuat.")
+            ?:error("Destination folder could not be created.")
         val budget=Budget()
         var success=false
         try{
@@ -171,13 +171,13 @@ internal object WorkspaceArchives {
                         budget.entry(depth)
                         if(Files.isDirectory(path,NOFOLLOW_LINKS)){
                             val child=DocumentsContract.createDocument(resolver,to,DocumentsContract.Document.MIME_TYPE_DIR,file.name)
-                                ?:error("Gagal cipta subfolder.")
+                                ?:error("Subfolder could not be created.")
                             walk(file,child,relative+"/",depth+1)
                         }else if(Files.isRegularFile(path,NOFOLLOW_LINKS)){
                             val child=DocumentsContract.createDocument(resolver,to,"application/octet-stream",file.name)
-                                ?:error("Gagal cipta dokumen.")
+                                ?:error("Document could not be created.")
                             resolver.openOutputStream(child,"w")?.use{out->Files.newInputStream(path,NOFOLLOW_LINKS).use{budget.copy(it,out)}}
-                                ?:error("Gagal tulis dokumen.")
+                                ?:error("Document could not be written.")
                         }
                     }
                 }

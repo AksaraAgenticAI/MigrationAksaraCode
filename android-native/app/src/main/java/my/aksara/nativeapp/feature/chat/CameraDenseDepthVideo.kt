@@ -73,7 +73,7 @@ internal object CameraDenseDepthVideo {
         val power=context.getSystemService(PowerManager::class.java)
         val mem=ActivityManager.MemoryInfo().also{context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}
         require(!mem.lowMemory && mem.availMem>=1024L*1024*1024){"Depth memerlukan RAM tersedia 1 GiB."}
-        require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"Peranti terlalu panas."}
+        require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"The device is too hot."}
     }
     suspend fun effect(context:Context,uri:Uri,mapOnly:Boolean):GlEffect=withContext(Dispatchers.Default){
         guard(context)
@@ -227,7 +227,7 @@ internal object CameraDenseDepthVideo {
         }
         override fun drawFrame(inputTexId:Int,presentationTimeUs:Long){
             try{
-                check(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"Peranti terlalu panas."}
+                check(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"The device is too hot."}
                 val current=live?.invoke()
                 val k=if(live==null)CameraDepthMath.bracket(times,presentationTimeUs) else CameraDepthBracket(0,0,0f)
                 val a=if(live==null)keys[k.a] else current

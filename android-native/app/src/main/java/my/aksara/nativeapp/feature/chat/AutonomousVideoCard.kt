@@ -8,14 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.storage.ArtifactReadPreview
 import my.aksara.nativeapp.core.storage.ArtifactTextPreview
@@ -70,7 +65,7 @@ import my.aksara.nativeapp.core.design.*
             try{
                 val f=withContext(Dispatchers.IO){AutonomousArtifactIndex.stageMember(context,file,member)}
                 memberPreview=f
-            }catch(e:CancellationException){throw e}catch(_:Exception){status="Fail individu tidak boleh dibuka."}
+            }catch(e:CancellationException){throw e}catch(_:Exception){status="The file could not be opened."}
             finally{openingMember=false}
         }
     }
@@ -80,8 +75,8 @@ import my.aksara.nativeapp.core.design.*
     val saveMember=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
         val name=selectedMember
         if(uri!=null&&name!=null)scope.launch{
-            status=try{withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri,"w")?.use{AutonomousArtifactIndex.exportMember(file,name,it)}?:error("Output tidak tersedia")};"Fail individu disimpan."}
-            catch(e:CancellationException){throw e}catch(_:Exception){"Eksport fail individu gagal."}
+            status=try{withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri,"w")?.use{AutonomousArtifactIndex.exportMember(file,name,it)}?:error("Output is unavailable")};"File saved."}
+            catch(e:CancellationException){throw e}catch(_:Exception){"File export failed."}
         }
     }
     val aspect by produceState(16f/9f,file){
@@ -99,10 +94,10 @@ import my.aksara.nativeapp.core.design.*
         if(uri!=null)scope.launch{
             status=try{
                 withContext(Dispatchers.IO){
-                    val source=AutonomousArtifacts.lookup(context,id)?.file?:error("Fail hilang")
-                    context.contentResolver.openOutputStream(uri,"w")?.use{out->source.inputStream().use{it.copyTo(out)}}?:error("Fail tidak boleh ditulis")
-                }; "Fail disimpan."
-            }catch(e:CancellationException){throw e}catch(_:Exception){"Eksport gagal."}
+                    val source=AutonomousArtifacts.lookup(context,id)?.file?:error("File is missing")
+                    context.contentResolver.openOutputStream(uri,"w")?.use{out->source.inputStream().use{it.copyTo(out)}}?:error("File could not be written")
+                }; "File saved."
+            }catch(e:CancellationException){throw e}catch(_:Exception){"Export failed."}
         }
     }
     if(preview){
@@ -117,7 +112,7 @@ import my.aksara.nativeapp.core.design.*
         LaunchedEffect(id,page){
             loading=true;failure=false
             try{
-                val f=withContext(Dispatchers.IO){AutonomousArtifacts.lookup(context,id)?.file?:error("Fail hilang")}
+                val f=withContext(Dispatchers.IO){AutonomousArtifacts.lookup(context,id)?.file?:error("File is missing")}
                 when(artifact.kind){
                     AutonomousCore.Kind.PDF->{val pdf=withContext(Dispatchers.IO){ArtifactReadPreview.pdf(f,page)};bitmap=pdf.bitmap;count=pdf.count}
                     AutonomousCore.Kind.IMAGE->{bitmap=withContext(Dispatchers.IO){ArtifactReadPreview.image(f)};failure=bitmap==null}
@@ -134,7 +129,7 @@ import my.aksara.nativeapp.core.design.*
                 if(renderHtml)ArtifactStaticHtml(raw) else ArtifactTextPreview(file.name,raw)
             }
             if(count>1)Row{TextButton(onClick={page--},enabled=page>0&&!loading){Text(uiLabel("Previous","Sebelumnya"))};Text((page+1).toString()+"/"+count);TextButton(onClick={page++},enabled=page<count-1&&!loading){Text(uiLabel("Next","Seterusnya"))}}
-        }},confirmButton={TextButton(onClick={preview=false}){Text(uiLabel("Close","Tutup"))}},dismissButton={TextButton(onClick={if(!openExternal())failure=true}){Text(uiLabel("Open With","Buka dengan"))}})
+        }},confirmButton={TextButton(onClick={preview=false}){Text(uiLabel("Close","Close"))}},dismissButton={TextButton(onClick={if(!openExternal())failure=true}){Text(uiLabel("Open With","Buka dengan"))}})
         zoomBitmap?.let{image->my.aksara.nativeapp.feature.studio.StudioViewer(image,filename){zoomBitmap=null}}
     }
     memberPreview?.let{member->
@@ -158,7 +153,7 @@ import my.aksara.nativeapp.core.design.*
             else if(member.name.endsWith(".gif",true))my.aksara.nativeapp.core.storage.ArtifactAnimatedGif(member)
             else if(bitmap!=null)Image(bitmap!!.asImageBitmap(),contentDescription=member.name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp).aksaraBouncyClick{zoomBitmap=bitmap},contentScale=ContentScale.Fit)
             else raw?.let{ArtifactTextPreview(member.name,it)}
-        }},confirmButton={TextButton(onClick={memberPreview=null}){Text(uiLabel("Close","Tutup"))}},dismissButton={TextButton(onClick={
+        }},confirmButton={TextButton(onClick={memberPreview=null}){Text(uiLabel("Close","Close"))}},dismissButton={TextButton(onClick={
             try{val uri=FileProvider.getUriForFile(context,context.packageName+".autonomous.files",member);context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open artifact"))}catch(_:Exception){failure=true}
         }){Text(uiLabel("Open With","Buka dengan"))}})
         zoomBitmap?.let{image->my.aksara.nativeapp.feature.studio.StudioViewer(image,member.name){zoomBitmap=null}}
@@ -174,9 +169,9 @@ import my.aksara.nativeapp.core.design.*
         }},modifier=Modifier.fillMaxWidth().aspectRatio(aspect),onRelease={it.stopPlayback()})
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             if(artifact.kind!=AutonomousCore.Kind.VIDEO)AksaraButton("Open",{
-                if(supportsPreview)preview=true else if(!openExternal())status="Tiada aplikasi untuk membuka fail ini."
+                if(supportsPreview)preview=true else if(!openExternal())status="No app can open this file."
             },Modifier.weight(1f),height=36.dp,size=11f)
-            if(artifact.kind==AutonomousCore.Kind.VIDEO||isAudio)AksaraButton(if(playing)if(isAudio)"Stop" else "Tutup" else "Play",{playing=!playing},Modifier.weight(1f),height=36.dp,size=11f)
+            if(artifact.kind==AutonomousCore.Kind.VIDEO||isAudio)AksaraButton(if(playing)if(isAudio)"Stop" else "Close" else "Play",{playing=!playing},Modifier.weight(1f),height=36.dp,size=11f)
             AksaraButton("Save",{save.launch(filename)},Modifier.weight(1f),height=36.dp,size=11f)
             AksaraButton("Share",{
                 try{
@@ -184,7 +179,7 @@ import my.aksara.nativeapp.core.design.*
                     val intent=Intent(Intent.ACTION_SEND).setType(artifact.kind.mime).putExtra(Intent.EXTRA_STREAM,uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     context.startActivity(Intent.createChooser(intent,"Share artifact"))
-                }catch(_:Exception){status="Share gagal."}
+                }catch(_:Exception){status="Share failed."}
             },Modifier.weight(1f),height=36.dp,size=11f)
         }
         if(onAttach!=null&&(artifact.kind.mime.startsWith("image/")||artifact.kind.mime.startsWith("video/")||isAudio||artifact.kind==AutonomousCore.Kind.TEXT)){
@@ -196,7 +191,7 @@ import my.aksara.nativeapp.core.design.*
             },Modifier.fillMaxWidth(),height=36.dp,size=11f)
         }
         if(artifact.kind==AutonomousCore.Kind.ZIP){
-            AksaraButton(if(expanded)"Tutup fail projek" else "Fail individu",{expanded=!expanded},Modifier.fillMaxWidth(),height=36.dp,size=11f)
+            AksaraButton(if(expanded)"Hide project files" else "Individual files",{expanded=!expanded},Modifier.fillMaxWidth(),height=36.dp,size=11f)
             if(expanded){
                 var page by remember(id){mutableIntStateOf(0)}
                 if(openingMember)Text("Preparing file…",fontSize=11.sp)

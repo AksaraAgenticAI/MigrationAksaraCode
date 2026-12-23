@@ -60,7 +60,7 @@ internal class AutonomousInlineInput(private val json:String,private val documen
             if(documentText.isNotBlank())File(folder,"document-extracted.txt").writeText(documentText)
             for(i in 0 until list.length()){
                 val row=list.getJSONObject(i)
-                val ext=requireNotNull(suffix[row.getString("mimeType")]){"Format input tidak disokong."}
+                val ext=requireNotNull(suffix[row.getString("mimeType")]){"Input format is not supported."}
                 val encoded=row.getString("data")
                 require(encoded.length in 1..4_800_010)
                 val bytes=Base64.decode(encoded,Base64.DEFAULT)

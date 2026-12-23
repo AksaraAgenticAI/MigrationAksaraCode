@@ -16,7 +16,7 @@ internal object AutonomousStudioArtifact {
     suspend fun create(context:Context,api:ChatApi,id:String,prompt:String,emit:(String,String)->Unit):File {
         require(UUID.fromString(id).toString()==id)
         val result=AksaraNativeSystemBridge(context,api).execute(NativeToolRouter.Request(NativeToolRouter.Tool.STUDIO_GENERATE,prompt),emit)
-        val imageId=requireNotNull(result.studioImageId){"Studio gagal menghasilkan imej."}
+        val imageId=requireNotNull(result.studioImageId){"Studio could not generate the image."}
         return importRecord(context,id,imageId)
     }
     internal suspend fun importRecord(context:Context,id:String,imageId:String):File {

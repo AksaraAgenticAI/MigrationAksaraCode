@@ -109,7 +109,7 @@ Provider latency is accepted by the owner and is not listed as debt.
 | ID | P | Evidence | Finding, root cause and impact | Action | Effort / risk | Verify | Benefit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | MEM-01 | P2 | Source-confirmed, `AksaraMemoryProfile` (795 lines) | Fast lexical templates and semantic extraction both propose facts; ordering rules are spread over three files | Document one precedence, then retire templates that the semantic path covers | M / M | Memory regression suite | One explanation for each stored fact |
-| MEM-02 | P2 | Source-confirmed | Hybrid Memory is only the previously selected `qwen35-08b` helper. New users cannot enable it, yet the interface showed a row for it | Row **removed in this PR**; plan the end of the legacy file format | S / M | Upgrade fixture | Honest interface |
+| MEM-02 | P2 | Source-confirmed | Hybrid Memory is only the previously selected `qwen35-08b` helper. New users cannot enable it, yet the interface showed a row for it | **Removed**, 2026-12-22: the interface, the catalogue entry and the helper calls. `io.renaissance` installs as a new app, so no installation can hold the old file | S / M | Unit tests, APK check | Honest interface |
 | MEM-03 | P3 | Observed | At least 29 separate preference files | Inventory with owner and retention | S / L | Erase test covers each | Complete deletion is easier to prove |
 
 Positive: one encrypted archive is canonical; vector and graph indexes are derived and rebuildable; E5 loads only when used.
@@ -162,7 +162,7 @@ Method: a Kotlin identifier scan over every source set, cross-checked with R8 re
 | --- | --- | --- |
 | 37 of 95 hand-placed drawables, 587 KB (`aksara_chat_wallpaper`, `aksara_duality_v2`, `aksara_glass_sigil`, `mcp_*_mark`, `ic_camera_ultimate_*` …) | Probably unused | Resource shrinker on the shipped variant |
 | 296 humanistic resources in `humanistic-android-resources.zip` | Conditional runtime dependency | Reached by name through `HumanisticArtwork`; needs a key usage check |
-| Legacy `qwen35-08b` entry | Compatibility dependency | Users who once selected it |
+| Legacy `qwen35-08b` entry | Removed 2026-12-22 | None: it was never downloadable in `io.renaissance` |
 | `RetiredCompanionCleanup`, `RetiredMediaCleanup` | Compatibility dependency | Remove two stable releases after DIST-01 |
 | Nine Python/shell utilities without a caller, for example `build-aksara-linux.sh` (235), `live-backend-smoke.mjs`, `check_e5_*.py` | Insufficient evidence | May be manual owner tools |
 

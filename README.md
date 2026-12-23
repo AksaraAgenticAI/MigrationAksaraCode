@@ -91,4 +91,4 @@ Edit [contracts/aksara-brain.json](contracts/aksara-brain.json), then run `node 
 | [gateway/](gateway/) | Native Gateway, provider routing and API handlers |
 | [contracts/](contracts/) | Shared product and knowledge definitions |
 | [forge/](forge/) | Development and verification tools kept outside the APK |
-| [docs/](docs/) | Engineering references and design notes |
+| [docs/](docs/README.md) | Engineering references and design notes |

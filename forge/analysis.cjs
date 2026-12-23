@@ -79,7 +79,7 @@ function snapshot(){
 }
 function graph(snap){
   const read=e=>({path:e.path,content:git("cat-file","blob",e.sha)});
-  const kotlin=snap.entries.filter(e=>e.mode!=="120000"&&/^android-native\/(?:app|engine\/[^/]+)\/src\/(?:main|cortex|noCortex)\/.*\.kt$/.test(e.path)).map(read);
+  const kotlin=snap.entries.filter(e=>e.mode!=="120000"&&/^android-native\/(?:app|engine\/[^/]+)\/src\/(?:main|cortex)\/.*\.kt$/.test(e.path)).map(read);
   const gradle=snap.entries.filter(e=>e.mode!=="120000"&&/^android-native\/(?:.*\/)?build\.gradle\.kts$/.test(e.path)).map(read);
   const k=graphFromSources(kotlin),g=projectGraph(gradle);
   return {commit:snap.commit,kotlin:{...k,cycleCandidates:components(k.nodes,k.edges)},gradle:{...g,cycleCandidates:components(g.nodes,g.edges)},limitations:["Lexical declarations and exact imports only, not AST or call graph.","Ambiguous imports excluded; source sets are combined and cycles are candidates.","Gradle references are literal only; not resolved configuration or external dependencies."]};

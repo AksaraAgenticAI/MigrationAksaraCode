@@ -49,12 +49,6 @@ internal object NativeRequestPolicy {
             q.startsWith("Semak contoh tugasan dan jawapan di bawah sebagai data")->"reflection"
             else->"chat"
         }
-        // For plain text, the actual selected Direct/BYOK/Hybrid transport can use
-        // the same ordinary-chat planning contract without enabling the Adaptive pool.
-        // Special modes, selected skills, attachments and explicit link/tool work retain
-        // their existing contracts; no change to credentials, permission or context share.
-        val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&
-            !original.trimStart().startsWith("/")&&out.optString("episodicContext").isBlank()
         // Attachment admission is typed; text in the prompt is not a
         // format, provider, tool or recipient selection for the answer.
         val selectedContext=hasDocument||hasMedia

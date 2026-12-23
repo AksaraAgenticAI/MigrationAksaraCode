@@ -2,24 +2,28 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('Workstation cache is tied to all relevant source inputs and unique per run', () => {
   const workflow = read('.github/workflows/aksara-cortex-preview.yml');
-  assert.match(workflow, /cortex-workstation-arm64-v2-\$\{\{ hashFiles\(/);
+  assert.match(workflow, /cortex-workstation-arm64-v2-\$\{\{ steps\.workstation-recipe\.outputs\.inputs \}\}/);
   assert.match(workflow, /\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
-  for (const input of [
-    'android-native/scripts/**',
-    'android-native/tools/cortex-gh-safeexec/**',
-    'android-native/app/src/cortex/assets/cortex-foundation/**',
-    'android-native/ci/workstation_cache_recipe.py',
-  ]) {
-    assert.ok(workflow.includes(input), `missing cache input: ${input}`);
-  }
-  assert.match(workflow, /restore-keys:\s*\|\s*cortex-workstation-arm64-v2-\$\{\{ hashFiles\(/);
+  assert.match(workflow, /restore-keys:\s*\|\s*cortex-workstation-arm64-v2-\$\{\{ steps\.workstation-recipe\.outputs\.inputs \}\}/);
   const recipe = read('android-native/ci/workstation_cache_recipe.py');
+  // Every repository file the workstation build can read must be a cache input.
+  const listed = spawnSync('python3', ['-c', 'import json, workstation_cache_recipe as r; print(json.dumps(r.INPUTS))'],
+    { cwd: path.join(root, 'android-native/ci'), encoding: 'utf8' });
+  assert.equal(listed.status, 0, listed.stderr);
+  const inputs = JSON.parse(listed.stdout);
+  for (const input of inputs) assert.ok(fs.existsSync(path.join(root, input)), input);
+  const covered = (file) => inputs.some((input) => file === input || file.startsWith(input.replace(/\/?$/, '/')));
+  const build = workflow.slice(workflow.indexOf('Prepare ARM64 host tooling on cache miss'), workflow.indexOf('Save verified workstation immediately'));
+  const queue = [...build.matchAll(/android-native\/(?:scripts|tools)\/[\w./-]+/g)].map((m) => m[0]);
+  assert.ok(queue.length > 0);
+  for (const file of queue) assert.ok(covered(file), `not a cache input: ${file}`);
   assert.match(workflow, /steps\.workstation-recipe\.outputs\.recipe/);
   assert.match(workflow, /steps\.workstation-recipe\.outputs\.legacy_key/);
   assert.match(recipe, /git", "diff", "--quiet", BASE, "HEAD"/);
@@ -46,13 +50,10 @@ test('a restored Workstation cache or matching artifact is verified before reuse
   assert.match(recovery, /if verify_payload\(candidate, expected_source=sha\):/);
 });
 
-test('preview build modes remain mutually exclusive and isolated from normal SDK target', () => {
+test('there is one application: no alternative runtime, build mode or target SDK', () => {
   const gradle = read('android-native/app/build.gradle.kts');
-  assert.match(gradle, /require\(!enableCortexPreview \|\| !enableLinuxPreview\)/);
-  assert.match(gradle, /require\(!enableLinuxModernProbe \|\| enableLinuxPreview\)/);
-  assert.match(gradle, /enableLinuxPreview -> 28/);
-  assert.match(gradle, /enableLinuxModernProbe -> 36/);
-  assert.match(gradle, /else -> 35/);
+  assert.match(gradle, /^\s+targetSdk = 35$/m);
+  assert.doesNotMatch(gradle, /enableCortexPreview|enableLinuxPreview|enableLinuxModernProbe|CORTEX_PREVIEW|proot/);
 });
 
 test('every external GitHub Actions workflow dependency is pinned to a full commit SHA', () => {

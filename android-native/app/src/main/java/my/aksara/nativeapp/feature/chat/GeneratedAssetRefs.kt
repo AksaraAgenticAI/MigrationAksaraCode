@@ -17,8 +17,6 @@ internal object GeneratedAssetRefs {
     private val handle=Regex("a[1-6]")
     data class Ref(val handle:String,val messageId:String,val kind:String)
 
-    fun validHandle(value:String)=value==ATTACHMENT||handle.matches(value)
-
     /** Newest first; only assistant messages of the visible session whose artifact is an image or video. */
     fun issue(messageIds:List<String>,kindOf:(String)->String?):List<Ref> =
         messageIds.asReversed().asSequence().mapNotNull{id->kindOf(id)?.let{id to it}}.take(MAX)

@@ -141,12 +141,6 @@ internal object ChatGptPlanProtocol {
         }
     }
 
-    fun completedText(lines:Sequence<String>,onDelta:(String)->Unit={}):String {
-        val turn=completedTurn(lines,onDelta)
-        if(turn.calls.isNotEmpty()||turn.text.isBlank())throw ChatGptStreamFailure("Completed response contained no final text")
-        return turn.text
-    }
-
     /** Completed items, not streaming argument fragments, are execution authority. */
     private fun toolCall(item:JSONObject):ToolCall{
         val type=item.getString("type")

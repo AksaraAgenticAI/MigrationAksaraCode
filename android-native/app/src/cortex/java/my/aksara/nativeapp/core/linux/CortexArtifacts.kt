@@ -189,7 +189,7 @@ internal object CortexArtifacts {
     suspend fun shareUri(context:Context,relative:String):android.net.Uri=withContext(Dispatchers.IO){
         val source=CortexPreviewRuntime.exportSource(context,relative)
         val limit=256L*1024*1024
-        require(source.length() in 0..limit){"Fail melebihi had preview 256 MiB."}
+        require(source.length() in 0..limit){"File exceeds the 256 MiB preview limit."}
         val cache=File(context.cacheDir,"cortex-open").apply{mkdirs()}
         // Only copies in our own private staging directory are exposed through FileProvider.
         cache.listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>24*60*60*1000L}?.forEach{it.deleteRecursively()}

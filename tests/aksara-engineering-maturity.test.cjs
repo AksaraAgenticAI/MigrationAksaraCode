@@ -22,7 +22,6 @@ test("Cortex refreshed engineering onboarding retains consent and content; quick
   for (const text of ["Ubuntu 26.04 ARM64 · Native ELF Loader","Install Ubuntu","Pasang Ubuntu","Downloading Ubuntu","Extracting filesystem","Configuring environment","Verifying runtime","Preparing workspace"]) assert.ok(s.includes(text),text);
   for (const removed of ["Your Engineering Workspace","Integrated Developer Toolchain","Agree & Install"]) assert.ok(!s.includes(removed),removed);
   assert.ok(s.includes('onAgree={vm.submit("agree")}'));
-  assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(500\)\)/);
 });
 test("Motion timing retains shared tokens and protected literary scope", () => {
@@ -40,9 +39,7 @@ test("V40 uses shared Inter for UI headers and preserves literary typography and
   // Prose uses the app font on every surface; monospace is for code only.
   assert.match(md,/family=FluidityTypography\.mono/);assert.doesNotMatch(md,/terminalOutput|jetbrains_mono_regular/);
 });
-test("Nous catalog retains provenance and uses distinct local Humanistic artwork",()=>{
-  const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/nous_research_mark.png"));
-  assert.equal(require("node:crypto").createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),"f915fdcfd2a290f7096871643f3638dbd8a8912c");
+test("Nous catalog uses distinct local Humanistic artwork",()=>{
   assert.match(read(main+"core/design/HumanisticArtwork.kt"),/"org-nous-research" to R\.drawable\.humanistic_org_nous_research/);
 });
 test("Resource-aware inference admission and release preserve cancellation",()=>{
@@ -136,17 +133,13 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.match(c,/enabled=screenActive && overlay!=null/);
 });
 test("Today tutorial and calendar use the new interaction system and current navigation guide",()=>{
-  const t=read(main+"feature/today/TutorialScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt"),r=read(main+"feature/today/TutorialRegistry.kt");
-  assert.doesNotMatch(t,/\bclickable\(/);
+  const d=read(main+"feature/today/TodayDetailWindows.kt"),r=read(main+"feature/today/TutorialRegistry.kt");
   assert.doesNotMatch(d,/\bclickable\(/);
-  assert.match(t,/aksaraBouncyClick\(onClick=onClick\)/);
   assert.match(d,/aksaraBouncyClick\(enabled=date!=null\)/);
-  assert.match(t,/AksaraDialogHeader\(/);
   assert.match(d,/AksaraDialogHeader\(/);
-  assert.match(t,/fluidityBackProgress\(enabled=true/);
   assert.match(r,/Tekan ikon menu di kiri header Chat untuk Dashboard\./);
   assert.match(r,/Gunakan tab Chat \| Code untuk bertukar ruang kerja\./);
-  assert.match(r,/Buka Tutorial Library daripada Dashboard\./);
+  assert.doesNotMatch(r,/Tutorial Library/);
   assert.match(r,/Buka kad waktu solat untuk countdown, progress/);
   assert.doesNotMatch(r,/Akses swipe Today ditangguhkan/);
 });
@@ -189,10 +182,9 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
   assert.match(m,/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(m,/Modifier.align\(Alignment.CenterStart\).size\(44.dp\).aksaraBouncyClick/);
   assert.match(m,/if\(dismiss==null\|\|!closeModal\)onBack\(\) else dismiss\(onBack\)/);
-  const voice=read(main+"feature/chat/VoiceUiFoundation.kt"),intelligence=read(main+"feature/chat/AksaraIntelligencePanel.kt");
+  const voice=read(main+"feature/chat/VoiceUiFoundation.kt");
   assert.match(voice,/closeModal=!showHistory/);
   assert.match(voice,/if\(notes&&showHistory\)\{listen.stop\(\);showHistory=false\}else onClose\(\)/);
-  assert.match(intelligence,/AksaraDialogHeader\(page,onBack=\{page=""\},closeModal=false\)/);
   assert.match(m,/AksaraIcon\("arrow-left",Modifier.size\(19.dp\)/);
   assert.match(s,/AksaraDialogHeader\(/);
   assert.match(s,/AksaraSettingsCluster \{/);
@@ -218,11 +210,10 @@ test("New Chat stays in Search while Session management is reached through Memor
 
 
 test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
-  const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),t=read(main+"feature/today/TutorialScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
+  const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
   assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true,onSettings:\(\(\)->Unit\)\?=null\)/);
   assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
   assert.doesNotMatch(h,/subtitle=tool\.description/);
-  assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);
   assert.doesNotMatch(o,/Autonomous reasoning, adaptive learning and code execution/);
   assert.match(o,/Preserve literary layout and dismissal; use the shared visual typography/);
   assert.match(o,/AudioControl\("arrow-left",uiLabel\("Back","Kembali"\),requestClose,diameter=37.dp\)/);
@@ -260,9 +251,6 @@ test("Studio and Voice pickers have exclusive presentation state",()=>{
 
 test("appearance separates icon color from accent and preserves semantic status",()=>{
   const r=read(main+"feature/chat/ReactiveControls.kt"),d=read(main+"core/design/AksaraDesign.kt"),a=read(main+"core/design/AksaraAppearance.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt");
-  assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
-  assert.match(r,/drawLine\(ink,/);
-  assert.match(r,/val gold = uiIconAccent\(\)/);
   assert.match(r,/AksaraIcon\("adaptive-intelligence-pulse",Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
@@ -280,15 +268,12 @@ test("appearance separates icon color from accent and preserves semantic status"
 
 test("Cortex UI accent follows preferences without replacing status and terminal syntax colors",()=>{
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
-  assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
   assert.ok(c.includes('AksaraSettingsRow("Storage","storage"'));
   const artwork=read(main+"core/design/HumanisticArtwork.kt");
    assert.match(artwork,/"cortex-folder" to "cortex-folder"/);
    assert.match(artwork,/"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(pale))'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
-  assert.match(c,/animateColorAsState\(AksaraSemanticColour\.status\(vm\.status\)/);
-  assert.match(c,/val color=AksaraSemanticColour\.status\(health\)/);
   const design=read(main+"core/design/AksaraDesign.kt");
   assert.match(design,/object AksaraSemanticColour/);
   assert.match(design,/"failed","error","offline"/);
@@ -484,19 +469,15 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   const doctor=read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor");
   assert.match(doctor,/aksara-doctor-functional full gh/);
   assert.match(read("android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor-functional"),/gh auth setup-git --hostname github\.com/);
-  assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
 
 // The app exposes the speech contract; the bundled Sherpa runtime is pinned.
-test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
+test("the engines stay separate modules and native speech binaries require an explicit source pin",()=>{
   const modules=["runtime","voice","knowledge-graph"];
   assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/engine/avatar")),"retired avatar module must not remain");
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
-  assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);
-  const gate='    if (enableLocalGenerative) implementation(project(":engine:local-inference"))';
-  assert.equal(gradle.split(gate).length,2);
-  assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:local-inference["']/);
+  assert.match(gradle,/implementation\(project\(":engine:local-inference"\)\)/);
   assert.match(gradle,/implementation\(project\(":engine:speech-local"\)\)/);
   const speech=read("android-native/engine/speech-local/build.gradle.kts");
   assert.ok(speech.includes('providers.gradleProperty("aksaraSherpaBundle")'));
@@ -505,7 +486,6 @@ test("local inference remains gated and native speech binaries require an explic
   assert.ok(build.includes("prepare_bundled_speech.py prepare"));
   assert.ok(build.includes("prepare_bundled_speech.py verify"));
   assert.doesNotMatch(build,/aksaraWhisperSource|whisper\.cpp/);
-  assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);
   for(const m of modules){
     assert.doesNotMatch(read("android-native/engine/"+m+"/build.gradle.kts"),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
   }

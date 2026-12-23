@@ -13,7 +13,6 @@ import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.BackendNetworkErrors
 import my.aksara.nativeapp.core.network.awaitBoundedText
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -30,14 +29,14 @@ internal object StudioGateway {
     data class HordeEdit(val mode:String,val image:String,val mask:String?=null)
     suspend fun generate(prompt:String,model:String,style:String,quality:String,ratio:String,seed:Long?=null,edit:HordeEdit?=null):Result = withContext(Dispatchers.IO) {
         require(prompt.trim().length in 4..1200) {"Prompt mesti 4 hingga 1200 aksara."}
-        require(model in setOf("schnell","klein","ovh","horde")) {"Model tidak disokong."}
-        require(style in setOf("none","antara","sastera","langit","falsafah","cinta","futuristik","realistic","illustration","minimal","fantasy")) {"Preset tidak disokong."}
-        require(quality in setOf("fast","balanced","detail")) {"Kualiti tidak disokong."}
-        require(ratio in setOf("1:1","4:5","9:16","16:9","3:2")) {"Nisbah tidak disokong."}
+        require(model in setOf("schnell","klein","ovh","horde")) {"Model is not supported."}
+        require(style in setOf("none","antara","sastera","langit","falsafah","cinta","futuristik","realistic","illustration","minimal","fantasy")) {"Preset is not supported."}
+        require(quality in setOf("fast","balanced","detail")) {"Quality is not supported."}
+        require(ratio in setOf("1:1","4:5","9:16","16:9","3:2")) {"Aspect ratio is not supported."}
         StudioRules.cloud(model,ratio,quality,seed)
         val body=JSONObject().put("prompt",prompt.trim()).put("model",model)
             .put("style",style).put("quality",if(model=="horde")"balanced" else quality).put("ratio",ratio).apply { if(seed!=null) put("seed",seed) }
-        if(edit!=null){require(model=="horde"&&edit.mode in setOf("img2img","inpainting")&&edit.image.length in 1..600000&&((edit.mode=="inpainting"&&edit.mask!=null&&edit.mask.length in 1..600000)||(edit.mode=="img2img"&&edit.mask==null))){"Edit Horde tidak sah."};body.put("hordeEdit",JSONObject().put("mode",edit.mode).put("image",edit.image).apply{edit.mask?.let{put("mask",it)}})}
+        if(edit!=null){require(model=="horde"&&edit.mode in setOf("img2img","inpainting")&&edit.image.length in 1..600000&&((edit.mode=="inpainting"&&edit.mask!=null&&edit.mask.length in 1..600000)||(edit.mode=="img2img"&&edit.mask==null))){"Horde edit is invalid."};body.put("hordeEdit",JSONObject().put("mode",edit.mode).put("image",edit.image).apply{edit.mask?.let{put("mask",it)}})}
         val origin=if(edit!=null)BackendRoutes.nativeGatewayOrigin else BackendRoutes.configuredOrigin
         val route=origin+BackendRoutes.STUDIO_IMAGE
         val request=Request.Builder().url(route).post(body.toString().toRequestBody("application/json".toMediaType()))
@@ -46,7 +45,7 @@ internal object StudioGateway {
         var response=try{client.newCall(request).awaitBoundedText(7_000_000)}catch(e:IOException){throw BackendNetworkErrors.translate(e,origin)}
         if(model=="horde"&&response.code==202){
             val ticket=JSONObject(response.text).optString("ticket")
-            require(ticket.isNotBlank()&&ticket.length<=160){"Tiket queue Horde tidak sah."}
+            require(ticket.isNotBlank()&&ticket.length<=160){"Horde queue ticket is invalid."}
             fun action(name:String)=Request.Builder().url(route)
                 .post(JSONObject().put("hordeAction",name).put("ticket",ticket).toString().toRequestBody("application/json".toMediaType()))
                 .header("Accept","application/json").header("Origin",origin).build()
@@ -56,7 +55,7 @@ internal object StudioGateway {
                     kotlinx.coroutines.delay(5000)
                     response=client.newCall(action("status")).awaitBoundedText(7_000_000)
                 }
-                if(response.code==202)throw IOException("Queue AI Horde belum siap selepas 4 minit. Cuba lagi kemudian.")
+                if(response.code==202)throw IOException("The AI Horde queue is not ready after 4 minutes. Try again later.")
                 completed=response.isSuccessful
             }finally{
                 if(!completed)kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+Dispatchers.IO){
@@ -66,16 +65,16 @@ internal object StudioGateway {
         }
         run {
             val raw=response.text.takeIf{it.isNotBlank()}
-                ?: throw IOException("Respons Studio kosong atau terlalu besar.")
-            val json=try{JSONObject(raw)}catch(_:Exception){throw IOException("Studio memulangkan respons yang tidak sah (HTTP "+response.code+").")}
+                ?: throw IOException("Studio response is empty or too large.")
+            val json=try{JSONObject(raw)}catch(_:Exception){throw IOException("Studio returned an invalid response (HTTP "+response.code+").")}
             if(!response.isSuccessful||!json.optBoolean("ok"))
-                throw IOException(json.optString("error","Studio gagal (HTTP "+response.code+")."))
+                throw IOException(json.optString("error","Studio failed (HTTP "+response.code+")."))
             val encoded=json.optString("image")
-            require(encoded.isNotBlank()&&encoded.length<=6_500_000) {"Data imej tidak sah."}
+            require(encoded.isNotBlank()&&encoded.length<=6_500_000) {"Image data is invalid."}
             val bytes=Base64.decode(encoded,Base64.DEFAULT)
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
             BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-            require(bounds.outWidth in 256..1920&&bounds.outHeight in 256..1920) {"Dimensi imej tidak sah."}
+            require(bounds.outWidth in 256..1920&&bounds.outHeight in 256..1920) {"Image dimensions are invalid."}
             // Preserve full ARGB fidelity; never perform density scaling on generated pixels.
             val decode=BitmapFactory.Options().apply {
                 inPreferredConfig=Bitmap.Config.ARGB_8888
@@ -83,7 +82,7 @@ internal object StudioGateway {
                 inMutable=false
             }
             val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,decode)
-                ?: throw IOException("Imej Studio tidak dapat dibaca.")
+                ?: throw IOException("The Studio image could not be read.")
             Result(bitmap,json.optString("modelName",model),json.optLong("durationMs",android.os.SystemClock.elapsedRealtime()-started),bounds.outWidth,bounds.outHeight)
         }
     }
@@ -95,11 +94,11 @@ internal object StudioGateway {
         val req=Request.Builder().url(origin+BackendRoutes.STUDIO_IMAGE).post(body.toString().toRequestBody("application/json".toMediaType())).header("Accept","application/json").header("Origin",origin).build()
         val response=client.newCall(req).awaitBoundedText(4_800_000)
         val json=JSONObject(response.text)
-        if(!response.isSuccessful||!json.optBoolean("ok"))throw IOException(json.optString("error","Audio gagal (HTTP "+response.code+")."))
+        if(!response.isSuccessful||!json.optBoolean("ok"))throw IOException(json.optString("error","Audio failed (HTTP "+response.code+")."))
         val encoded=json.optString("audio")
-        require(json.optString("mime")=="audio/wav"&&encoded.length in 1..4_700_000){"Audio tidak sah."}
+        require(json.optString("mime")=="audio/wav"&&encoded.length in 1..4_700_000){"Audio is invalid."}
         val bytes=Base64.decode(encoded,Base64.DEFAULT)
-        require(bytes.size in 44..3_500_000&&String(bytes,0,4,Charsets.US_ASCII)=="RIFF"&&String(bytes,8,4,Charsets.US_ASCII)=="WAVE"){"WAV tidak sah."}
+        require(bytes.size in 44..3_500_000&&String(bytes,0,4,Charsets.US_ASCII)=="RIFF"&&String(bytes,8,4,Charsets.US_ASCII)=="WAVE"){"WAV is invalid."}
         Speech(bytes,json.optString("modelName",provider))
     }
     suspend fun enhance(prompt:String):String = withContext(Dispatchers.IO) {
@@ -110,9 +109,9 @@ internal object StudioGateway {
             .header("Accept","application/json").build()
         client.newCall(req).awaitBoundedText(64_000).let { response ->
             val json=JSONObject(response.text)
-            if(!response.isSuccessful)throw IOException(json.optString("error","Perkemas A.I. gagal."))
+            if(!response.isSuccessful)throw IOException(json.optString("error","A.I. enhancement failed."))
             val enhanced=json.optString("prompt")
-            require(enhanced.length in 4..1200) {"Draf A.I. tidak sah."}
+            require(enhanced.length in 4..1200) {"The A.I. draft is invalid."}
             enhanced
         }
     }
@@ -126,12 +125,12 @@ internal object StudioGateway {
         }
         val resolver=context.contentResolver
         val uri=resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)
-            ?: throw IOException("Gagal mencipta fail galeri.")
+            ?: throw IOException("Gallery file could not be created.")
         try{
             resolver.openOutputStream(uri)?.use{ out->
-                if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,out))throw IOException("Gagal menulis imej.")
-            } ?: throw IOException("Storan galeri tidak tersedia.")
-            check(resolver.update(uri,ContentValues().apply{put(MediaStore.Images.Media.IS_PENDING,0)},null,null)>0) { "Gagal menerbitkan imej galeri." }
+                if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,out))throw IOException("Image could not be written.")
+            } ?: throw IOException("Gallery storage is unavailable.")
+            check(resolver.update(uri,ContentValues().apply{put(MediaStore.Images.Media.IS_PENDING,0)},null,null)>0) { "Gallery image could not be published." }
             name
         }catch(e:Exception){resolver.delete(uri,null,null);throw e}
     }

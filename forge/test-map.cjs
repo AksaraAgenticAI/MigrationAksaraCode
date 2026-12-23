@@ -7,13 +7,12 @@ const root=path.resolve(__dirname,"..");
 const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",maxBuffer:64*1024*1024});
 function testKind(p){
   if(/\/src\/androidTest\/.*\.kt$/.test(p))return "android-instrumentation";
-  if(/\/src\/(?:cortexTest|noCortexTest)\/.*\.kt$/.test(p))return "variant-jvm";
+  if(/\/src\/cortexTest\/.*\.kt$/.test(p))return "variant-jvm";
   if(/\/src\/test\/.*\.kt$/.test(p))return "jvm";
   if(/(?:^|\/)(?:tests?|forge)\/.*\.test\.(?:cjs|mjs|js|ts)$/.test(p))return "node";
   if(/(?:^|\/)test[_-][^/]+\.py$/.test(p))return "python";
   return null;
 }
-function sourceSet(p){return /^android-native\/(?:app|engine\/[^/]+)\/src\/([^/]+)\//.exec(p)?.[1]||null;}
 function mapTests(ast,tests){
   const byPath=new Map(),bySymbol=new Map(),byBase=new Map();
   const append=(m,k,v)=>{if(!m.has(k))m.set(k,new Set());m.get(k).add(v);};
@@ -28,8 +27,6 @@ function mapTests(ast,tests){
     const candidates=new Map(),ambiguous=[],unresolvedLiterals=[];
     const add=(p,reason)=>{
       if(!byPath.has(p))return;
-      const variant=sourceSet(t.path),target=sourceSet(p);
-      if((variant==="cortexTest"&&target==="noCortex")||(variant==="noCortexTest"&&target==="cortex"))return;
       append(candidates,p,reason);
     };
     const kind=testKind(t.path);
@@ -54,10 +51,7 @@ function mapTests(ast,tests){
         const hits=[...(bySymbol.get(pkg+"."+word)||[])];
         if(hits.length===1)add(hits[0],"same-package-name-candidate");
         if(explicitNames.has(word)||hits.length)continue;
-        const imported=[...new Set(wildcardPackages.flatMap(p=>[...(bySymbol.get(p+"."+word)||[])]))].filter(p=>{
-          const variant=sourceSet(t.path),target=sourceSet(p);
-          return !((variant==="cortexTest"&&target==="noCortex")||(variant==="noCortexTest"&&target==="cortex"));
-        });
+        const imported=[...new Set(wildcardPackages.flatMap(p=>[...(bySymbol.get(p+"."+word)||[])]))];
         if(imported.length===1)add(imported[0],"wildcard-import-name-candidate");
         else if(imported.length>1)ambiguous.push({kind:"wildcard-import",name:word,paths:imported.sort()});
       }

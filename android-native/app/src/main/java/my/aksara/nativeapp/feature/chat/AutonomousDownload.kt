@@ -31,7 +31,7 @@ internal object AutonomousDownload {
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/")
             put(MediaStore.MediaColumns.IS_PENDING,1)
         }
-        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)){"Download tidak tersedia."}
+        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)){"Downloads is unavailable."}
         var published=false
         try{
             val expected=file.length()
@@ -46,7 +46,7 @@ internal object AutonomousDownload {
                         out.write(buffer,0,n);written+=n
                     }
                 }
-            }?:error("Download tidak boleh ditulis.")
+            }?:error("Download could not be written.")
             require(written==expected&&expected>0)
             currentCoroutineContext().ensureActive()
             require(resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)==1)

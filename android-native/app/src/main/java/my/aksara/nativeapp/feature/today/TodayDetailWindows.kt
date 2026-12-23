@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.today
 
-import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -25,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.BuildConfig
@@ -73,7 +71,6 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
     }.getOrElse { iso.take(19) }
 }
 private fun formatNumber(num:Double):String=String.format(Locale.US,"%.1f",num)
-private fun shortWeatherTime(s:String)=s.takeLast(5)
 /** Show only one detail at a time; network requests are launched in the selected window. */
 @Composable internal fun TodayDetailWindow(
     kind:String,onClose:()->Unit,clock:java.time.ZonedDateTime,

@@ -258,14 +258,12 @@ test("retired neural overview stays removed while mounted provider glyph and vec
  const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
  const provider=read(main+"feature/chat/ProviderHealthContent.kt");
  const screen=read(main+"feature/chat/AksaraScreen.kt");
- const linux=read(main+"core/linux/AksaraLinuxScreen.kt");
  assert.equal(fs.existsSync(path.join(root,main+"feature/chat/AdaptiveNeuralMotion.kt")),false);
  assert.doesNotMatch(glyph,/AdaptiveOrbitMotion|AdaptiveNeuralOverview|excursionGroup/);
  assert.match(glyph,/selectedProviderGlyph\(id,lastProvider,busy\)/);
  assert.match(provider,/AdaptiveProviderGlyph\(id,normalized,state\.providerRefreshing,state\.lastProvider,state\.busy,/);
  assert.match(screen,/AksaraIcon\("attach",Modifier\.size\(14\.dp\)/);
  assert.match(screen,/icon="arrow-right",size=11f,height=37\.dp/);
- assert.match(linux,/testTag\("linux-close-session-\$index"\)[\s\S]{0,400}AksaraIcon\("close"/);
 });
 
 test("retired text icon and thinking icon helpers cannot re-enter the active controls",()=>{

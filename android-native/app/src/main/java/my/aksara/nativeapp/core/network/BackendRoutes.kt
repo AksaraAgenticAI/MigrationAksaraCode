@@ -44,6 +44,6 @@ object BackendNetworkErrors {
     fun translate(error: Throwable, origin: String): Throwable {
         if(error is ApiFailure || !transportFailed(error))return error
         val host=runCatching{java.net.URI(origin).host}.getOrNull()?:"production backend"
-        return IOException("Backend unreachable ("+host+"). Semak internet/DNS dan cuba semula.",error)
+        return IOException("Backend unreachable ("+host+"). Check the internet connection or DNS and try again.",error)
     }
 }

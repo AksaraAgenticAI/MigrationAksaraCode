@@ -62,7 +62,7 @@ internal class ChatSessionPersistence(
         }
     }
     suspend fun persistArchive() = archiveMutex.withLock {
-        check(storageReadable()) { "Fail sesi asal belum dapat dibaca." }
+        check(storageReadable()) { "The original session file could not be read yet." }
         val snapshot = mutable.value
         val (combined, published) = withContext(Dispatchers.Default) {
             val combined = mergeActiveSessionArchive(snapshot.archive, snapshot.messages, snapshot.sessionStarts)

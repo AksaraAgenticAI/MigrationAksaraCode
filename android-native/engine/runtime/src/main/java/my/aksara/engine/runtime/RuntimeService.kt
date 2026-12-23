@@ -28,7 +28,7 @@ class RuntimeService:Service() {
         }
         if(message.what!=1 || reply==null || id<=0)return@Handler false
         if(activeId!=null){
-            runCatching{reply.send(Message.obtain(null,1,id,0).apply{data=Bundle().apply{putString("error","Runtime sedang digunakan. Cuba lagi selepas tugasan selesai.")}})}
+            runCatching{reply.send(Message.obtain(null,1,id,0).apply{data=Bundle().apply{putString("error","The runtime is busy. Try again when the task finishes.")}})}
             return@Handler true
         }
         activeId=id
@@ -36,7 +36,7 @@ class RuntimeService:Service() {
         val code=message.data.getString("code").orEmpty();val language=message.data.getString("language").orEmpty()
         val timeout=Runnable {
             if(activeId==id && activeOwner==reply.binder){
-                try{runCatching{reply.send(Message.obtain(null,1,id,0).apply{data=Bundle().apply{putString("error","Masa runtime tamat. Proses diasingkan telah ditamatkan.")}})}}
+                try{runCatching{reply.send(Message.obtain(null,1,id,0).apply{data=Bundle().apply{putString("error","The runtime timed out. Its isolated process was ended.")}})}}
                 finally{process?.destroyForcibly();Process.killProcess(Process.myPid())}
             }
         }
@@ -44,7 +44,7 @@ class RuntimeService:Service() {
         worker.submit {
             val data=Bundle()
             try {
-                check(!destroyed) { "Runtime telah ditutup." }
+                check(!destroyed) { "Runtime is closed." }
                 require(code.toByteArray().size<=100_000){"Had kod 100 KB."}
                 val output=when(language){
                     "javascript" -> JavaScriptEngine.execute(code)
@@ -52,7 +52,7 @@ class RuntimeService:Service() {
                         val child=ProcessBuilder("/system/bin/sh","-c",code).redirectErrorStream(true).start()
                         process=child
                         // onDestroy can run between start() and publication of this handle.
-                        if(destroyed){child.destroyForcibly();error("Runtime telah ditutup.")}
+                        if(destroyed){child.destroyForcibly();error("Runtime is closed.")}
                         val bytes=child.inputStream.use{it.readBounded(80_001)}
                         require(bytes.size<=80_000){"Output melebihi 80 KB."}
                         child.waitFor();String(bytes)+"\n[exit ${child.exitValue()}]"
@@ -67,7 +67,7 @@ class RuntimeService:Service() {
                             }
                         }}
                     }
-                    else -> error("Runtime $language belum tersedia secara native.")
+                    else -> error("Runtime $language is not available natively yet.")
                 }
                 data.putString("output",output)
             }catch(e:Throwable){data.putString("error","$language: ${e.message?:e.javaClass.simpleName}")}

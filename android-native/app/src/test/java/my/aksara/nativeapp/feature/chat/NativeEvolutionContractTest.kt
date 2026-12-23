@@ -4,9 +4,9 @@ import org.junit.Test
 import my.aksara.nativeapp.core.design.isKnownAksaraIcon
 
 class NativeEvolutionContractTest{
- @Test fun catalogueHasNineUniqueKnownIcons(){
-  val entries=IntelligenceCatalogue.entries
-  assertEquals(8,entries.size);assertEquals(entries.size,entries.map{it.icon}.toSet().size);assertFalse(entries.any{it.title=="Skill Intelligence"})
-  assertTrue(entries.all{isKnownAksaraIcon(it.icon)&&it.subtitle.isNotBlank()})
+ @Test fun hubDestinationsHaveUniqueKnownIcons(){
+  val entries=AksaraHubDestinations
+  assertEquals(4,entries.size);assertEquals(entries.size,entries.map{it.icon}.toSet().size);assertEquals(entries.size,entries.map{it.route}.toSet().size)
+  assertTrue(entries.all{isKnownAksaraIcon(it.icon)&&it.title.isNotBlank()})
  }
 }

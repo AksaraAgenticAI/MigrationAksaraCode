@@ -20,7 +20,7 @@ internal object TodayNavigationMath {
         return 12_742_000.0*asin(sqrt(hav.coerceIn(0.0,1.0)))
     }
     fun progress(route:TodayRoute,position:RouteCoordinate,lastIndex:Int):TodayNavProgress {
-        require(route.points.isNotEmpty()) { "Tiada geometri laluan" }
+        require(route.points.isNotEmpty()) { "No route geometry" }
         // Search all geometry so reroutes or GPS jumps cannot produce a false arrival.
         var best=0
         var closest=Double.POSITIVE_INFINITY

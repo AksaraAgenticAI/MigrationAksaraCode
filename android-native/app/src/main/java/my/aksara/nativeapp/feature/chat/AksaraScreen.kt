@@ -4,10 +4,8 @@ import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.AksaraPermissions
 import my.aksara.nativeapp.rememberAksaraPermission
 import my.aksara.nativeapp.core.runCatchingCancellable
-import my.aksara.nativeapp.BuildConfig
 
 import android.content.Intent
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,9 +34,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +42,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -56,7 +51,6 @@ import io.noties.markwon.ext.tables.TablePlugin
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.NativeLaunch
 import my.aksara.nativeapp.feature.today.TodayScreen
-import my.aksara.nativeapp.core.linux.AksaraLinuxScreen
 import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.storage.Message
@@ -90,7 +84,6 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
     "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","connectors","connection","thinking","quote-library","gutenberg"
 )
 
-const val WelcomeText = "Good to see you, curious mind."
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
@@ -177,10 +170,10 @@ const val WelcomeText = "Good to see you, curious mind."
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri,"wt")?.use {
                         it.write(plain.toByteArray(Charsets.UTF_8))
-                    } ?: error("Fail eksport tidak boleh dibuka.")
+                    } ?: error("Export file could not be opened.")
                 }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ARCHIVE_EXPORTED)
-            } catch(e:Exception) { attachmentError="Eksport gagal: "+(e.message?:"cuba lagi") }
+            } catch(e:Exception) { attachmentError="Export failed: "+(e.message?:"try again") }
         }
     }
     val importPicker = rememberLauncherForActivityResult(
@@ -195,16 +188,16 @@ const val WelcomeText = "Good to see you, curious mind."
                             val count=stream.read(buffer)
                             if(count<0)break
                             require(output.size()+count<=SessionTransferCodec.MAX_BYTES) {
-                                "Fail import melebihi 12 MB."
+                                "Import file exceeds 12 MB."
                             }
                             if(count>0)output.write(buffer,0,count)
                         }
                         output.toString("UTF-8")
-                    } ?: error("Fail import tidak boleh dibuka.")
+                    } ?: error("Import file could not be opened.")
                 }
                 val count=vm.importSessions(data)
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ARCHIVE_IMPORTED)
-            } catch(e:Exception) { attachmentError="Import gagal: "+(e.message?:"format tidak sah") }
+            } catch(e:Exception) { attachmentError="Import failed: "+(e.message?:"invalid format") }
         }
     }
     var pendingRemoteSelection by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -237,7 +230,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     for(uri in uris){
                         val details=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){AttachmentReader.inspect(context,uri)}
                         val large=AttachmentReader.needsLargeUpload(details)
-                        require(!large || remoteApproved) { "Fail memerlukan kelulusan upload." }
+                        require(!large || remoteApproved) { "This file needs upload approval." }
                         val file=if(large){
                             uploadStatus="Preparing upload"
                             uploader.upload(context,uri,details){ percent ->
@@ -263,16 +256,16 @@ const val WelcomeText = "Good to see you, curious mind."
                     val encoded=selected.sumOf{it.media?.optString("data")?.length?:0}
                     val textSize=selected.sumOf{it.text.length}
                     require(encoded<=5_000_000 && textSize<=250_000) {
-                        "Gabungan lampiran terlalu besar. Had payload backend mesti dipatuhi."
+                        "The combined attachments are too large for one request."
                     }
                     attachments=selected
                     committed=true
                     if(cameraHandoff) cameraVisionPrompt=prompt?.takeIf { it.isNotBlank() }
                     attachmentError=null
                 }catch(_:CancellationException){
-                    attachmentError="Muat naik dibatalkan."
+                    attachmentError="Upload cancelled."
                 }catch(e:Exception){
-                    attachmentError=e.message?:"Lampiran gagal dimuat naik."
+                    attachmentError=e.message?:"Attachment could not be uploaded."
                 }finally{
                     if(!committed) {
                         // Only discard receipts acquired in this failed batch; never prior selections.
@@ -381,7 +374,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 navigation.navigate(chatPage)
                 if(request.uris.isNotEmpty()){
                     if(!attachmentLoading && pendingRemoteSelection.isEmpty() && attachments.size+request.uris.size<=4) pendingRemoteSelection=request.uris
-                    else attachmentError="Lampiran kongsi tidak dimuatkan; selesaikan pilihan semasa dahulu."
+                    else attachmentError="Shared attachment was not loaded; finish the current selection first."
                 }
                 chatLaunch=request.copy(uris=emptyList())
                 onNativeConsumed(request.id)
@@ -516,9 +509,7 @@ const val WelcomeText = "Good to see you, curious mind."
       Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=1f) else Modifier).aksaraModalForeground(islandFocusVisible&&!flatTheme)) {
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
-        if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
-            my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
-        } else AksaraLinuxScreen(onBack={ navigation.chat() },onDialogVisibilityChange={ linuxDialogVisible=it })
+        my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
       } else {
         AksaraScreen(workspaceChatState, onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
@@ -540,7 +531,7 @@ const val WelcomeText = "Good to see you, curious mind."
             attachmentError = null
 
         } else {
-            attachmentError = vm.state.value.error ?: "Mesej belum dihantar. Cuba lagi selepas sambungan sedia."
+            attachmentError = vm.state.value.error ?: "Message not sent yet. Try again once connected."
         }
         accepted
     }, onQuote=vm::selectQuote, onStop = vm::stop, onRefresh = { vm.refreshProviders(probe=true) }, onMode = vm::setMode,
@@ -615,7 +606,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     availableAttachmentSlots=if (attachmentLoading || pendingRemoteSelection.isNotEmpty()) 0 else (4-attachments.size).coerceAtLeast(0),
                     onCaptured={ uris, prompt ->
                         if (attachmentLoading || pendingRemoteSelection.isNotEmpty() || attachments.size + uris.size > 4) {
-                            attachmentError="Selesaikan lampiran semasa dahulu."
+                            attachmentError="Finish the current attachment first."
                             false
                         } else {
                             val requiresApproval=uris.any { uri ->
@@ -648,7 +639,7 @@ const val WelcomeText = "Good to see you, curious mind."
       }
     }
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
-    // One stable presentation above the registered modal stack; native Camera owns its separate window.
+    // One stable presentation above the registered modal stack; the full-display camera hides it.
     if(!cameraVisionOpen&&!islandOpen) {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
         val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
@@ -1035,17 +1026,8 @@ const val WelcomeText = "Good to see you, curious mind."
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
-            val slot=value.removePrefix("launch-")
-            if(slot=="ubuntu"){
-                workspaceNavigation?.linux("ubuntu") ?: onOpenLinux()
-            }else if(BuildConfig.CORTEX_PREVIEW){
-                // CortexPreviewScreen consumes requestedSlot and selects its native agent panel.
-                workspaceNavigation?.linux(slot) ?: onOpenLinux()
-            }else{
-                // Legacy Kali screen consumes the explicit AksaraLinuxRuntime request.
-                my.aksara.nativeapp.core.linux.AksaraLinuxRuntime.requestAgent(slot)
-                workspaceNavigation?.linux() ?: onOpenLinux()
-            }
+            // CortexPreviewScreen consumes requestedSlot and selects its native agent panel.
+            workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
             return
         }
         if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();listen.stop();listeningMode=false}
@@ -1575,15 +1557,6 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                 }
             }
         }
-    }
-}
-/** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
-@Composable private fun AksaraBrandAvatar() {
-    val shape=CircleShape
-    Box(Modifier.size(13.dp).clip(shape)) {
-        Image(painter=painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
-            contentDescription=uiLabel("Aksara circular avatar","Avatar bulat Aksara"),modifier=Modifier.fillMaxSize(),
-            contentScale=ContentScale.FillBounds)
     }
 }
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {

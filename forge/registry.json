@@ -238,14 +238,6 @@
       ]
     },
     {
-      "prefix": "android-native/app/src/noCortex/",
-      "skills": [
-        "root-audit",
-        "ui-device",
-        "validation"
-      ]
-    },
-    {
       "prefix": "android-native/app/src/cortexTest/",
       "skills": [
         "runtime-security",

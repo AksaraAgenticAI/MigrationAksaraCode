@@ -38,14 +38,14 @@ internal object SessionTransferCodec {
 
     fun decode(text: String): SessionSnapshot {
         require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) {
-            "Fail import melebihi 12 MB."
+            "Import file exceeds 12 MB."
         }
         val root=try { JSONObject(text) } catch(e: Exception) {
-            throw IllegalArgumentException("Fail bukan JSON arkib AKSARA yang sah.",e)
+            throw IllegalArgumentException("File is not a valid AKSARA archive in JSON.",e)
         }
         require(root.optString("format")==FORMAT) { "Format arkib bukan AKSARA v1." }
         val sessions=root.getJSONArray("conversations")
-        require(sessions.length() in 1..1000) { "Jumlah sesi dalam arkib tidak sah." }
+        require(sessions.length() in 1..1000) { "The number of sessions in the archive is invalid." }
         val messages=ArrayList<Message>()
         val starts=ArrayList<String>()
         for(i in 0 until sessions.length()) {
@@ -57,7 +57,7 @@ internal object SessionTransferCodec {
             for(j in 0 until rows.length()) {
                 val row=rows.getJSONObject(j)
                 val role=row.getString("role")
-                require(role=="user" || role=="assistant") { "Peranan mesej tidak sah." }
+                require(role=="user" || role=="assistant") { "Message role is invalid." }
                 val content=row.getString("text")
                 require(content.length <= 100_000) { "Mesej melebihi had import." }
                 val id=UUID.randomUUID().toString()

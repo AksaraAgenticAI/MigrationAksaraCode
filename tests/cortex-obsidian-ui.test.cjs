@@ -79,7 +79,7 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
 });
 
 test('Enter icon has no separate circle, border or background',()=>{
- const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
+ const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexModalAction('));
  const start=dock.lastIndexOf('Box(Modifier.size(40.dp)');
  assert.ok(start>=0,'Aligned Enter control must exist');
  const enter=dock.slice(start);
@@ -192,7 +192,7 @@ test('Smart Clipboard shares the same UI, pastes without sending and can clear',
 
 test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizing',()=>{
  assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
- const command=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
+ const command=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexModalAction('));
  assert.match(command,/if\(adaptive\)[\s\S]*heightIn\(min=48\.dp,max=164\.dp\)/);
  assert.match(command,/return[\s\S]*height\(48\.dp\)/);
 });
@@ -269,19 +269,13 @@ test('Tutorial Library uses searchable scrollable cards and copyable code steps'
  assert.doesNotMatch(s,/CortexCommandEntry|cortexCommandLibrary/);
 });
 test('Cortex command dock has no separator before the placeholder',()=>{
- const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexAction('));
+ const dock=s.slice(s.indexOf('private fun CortexCommandBar('),s.indexOf('private fun CortexModalAction('));
  assert.doesNotMatch(dock,/Modifier\.width\(1\.dp\)\.height\(21\.dp\)/);
-});
-test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
- const linux=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxScreen.kt','utf8');
- assert.match(linux,/LocalGlassOutlineAccent provides null/);
- assert.doesNotMatch(linux,/\.border\(/);
 });
 
 
 test('One Terminal workspace replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
- assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
  assert.doesNotMatch(s,/contentDescription="Execution Environment: "\+label/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });

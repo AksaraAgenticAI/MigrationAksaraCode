@@ -59,7 +59,7 @@ class RuntimeClient(context:Context) {
         if(!continuation.isActive)return@suspendCancellableCoroutine
         try {
             bound=context.bindService(Intent(context,RuntimeService::class.java),connection,Context.BIND_AUTO_CREATE)
-            if(!bound&&continuation.isActive)continuation.resumeWithException(IllegalStateException("Runtime tidak dapat dimulakan."))
+            if(!bound&&continuation.isActive)continuation.resumeWithException(IllegalStateException("Runtime could not be started."))
         }catch(e:Exception){unbind();if(continuation.isActive)continuation.resumeWithException(e)}
     }
 }

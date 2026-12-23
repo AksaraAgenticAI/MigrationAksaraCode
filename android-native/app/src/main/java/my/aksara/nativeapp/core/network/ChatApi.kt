@@ -57,14 +57,14 @@ internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
 object Ndjson {
     fun parse(line: String): ChatEvent? {
         if (line.isBlank()) return null
-        if (line.length > NATIVE_FRAME_MAX_BYTES) throw IOException("Bingkai respons terlalu besar.")
+        if (line.length > NATIVE_FRAME_MAX_BYTES) throw IOException("Response frame is too large.")
         val item = try { JSONObject(line) } catch (e: Exception) { throw IOException("The response stream was malformed.", e) }
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
             "stage" -> item.optString("phase").takeIf{it in setOf("semantic_intent","provider_connecting","researching")}?.let{ChatEvent.Stage(it)}
             "done" -> {
                 val reply = item.optString("reply").ifBlank { throw IOException("The provider returned an empty answer.") }
-                if (reply.length > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.")
+                if (reply.length > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.")
                 val refs = item.optJSONArray("sources") ?: JSONArray()
                 val urls = (0 until minOf(refs.length(),40)).mapNotNull { i ->
                     refs.optJSONObject(i)?.let { s -> s.optString("url").takeIf { uri ->
@@ -323,7 +323,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(request?.tag(AdaptiveCredentialDispatch::class.java)!=null&&data.optInt("adaptiveCredentialRevision")!=1)
             throw IOException("Adaptive credential gateway unavailable")
         if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM) && data.optInt("nativeProtocol")!=1)
-            throw IOException("Native Gateway protocol tidak sepadan. Web Brain tidak digunakan.")
+            throw IOException("Native Gateway protocol does not match. Web Brain was not used.")
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */
@@ -420,7 +420,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(if(Dispatch.neverSent(call))NeverSentException(e) else e,targetOrigin(path))))}
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching {response.use { res ->
-                    val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend memulangkan JSON tidak sah.",e) else JSONObject()}
+                    val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend returned invalid JSON.",e) else JSONObject()}
                     if(!res.isSuccessful)throw ApiFailure(res.code,if(nativeCore && BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT && res.code==404) "Native Gateway belum dideploy. Web Brain tidak digunakan." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
                     verifyNative(data,path,prepared)
                     data
@@ -500,7 +500,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                             if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
                         }
                         val event = Ndjson.parse(line)
-                        if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.") }
+                        if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.") }
                         if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
                         if (event != null) send(event)
                         if (event is ChatEvent.Done) { done = true; break }

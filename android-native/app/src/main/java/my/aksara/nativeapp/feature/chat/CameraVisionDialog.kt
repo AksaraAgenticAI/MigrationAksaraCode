@@ -51,7 +51,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -65,10 +64,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -79,7 +74,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -99,8 +93,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import my.aksara.nativeapp.BuildConfig
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.platform.NativeLocalOcr
 import dev.chrisbanes.haze.HazeState
@@ -343,7 +335,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     fun fail(stage: String, failure: Throwable) {
         CameraVisionDiagnostics.recordHandled(context, stage, failure)
         diagnostic = CameraVisionDiagnostics.read(context)
-        error = failure.message ?: "Kamera tidak tersedia."
+        error = failure.message ?: "Camera is unavailable."
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -454,7 +446,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     }
     fun deliver(uri: Uri, prompt: String) {
         if (availableAttachmentSlots < 1) { error = "Maksimum 4 lampiran bagi satu mesej."; return }
-        if (!onCaptured(listOf(uri), prompt)) { error = "Lampiran belum diterima."; return }
+        if (!onCaptured(listOf(uri), prompt)) { error = "Attachment was not accepted yet."; return }
         // Transfer the selected cache file only after the chat accepts the handoff.
         rawBurstFiles.filter { it != selectedOwnedFile }.forEach { it.delete() }
         rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
@@ -467,9 +459,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
 
     fun deliverComparison(first: Uri, second: Uri) {
         if (first == second) return
-        if (availableAttachmentSlots < 2) { error = "Dua slot lampiran diperlukan."; return }
+        if (availableAttachmentSlots < 2) { error = "Two attachment slots are needed."; return }
         if (!onCaptured(listOf(first,second), "Bandingkan dua imej ini. Jelaskan persamaan, perbezaan dan bukti visual. Jangan reka identiti atau maklumat yang tidak dapat dilihat.")) {
-            error = "Lampiran belum diterima."; return
+            error = "Attachment was not accepted yet."; return
         }
         rawBurstFiles.filter { it != selectedOwnedFile && it != originalOwnedFile }.forEach { it.delete() }
         rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
@@ -549,7 +541,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     front && hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
                     back -> CameraSelector.DEFAULT_BACK_CAMERA
                     hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
-                    else -> kotlin.error("Tiada kamera pada peranti.")
+                    else -> kotlin.error("This device has no camera.")
                 }
                 // OEM computational modes are advertised only when verified for this lens.
                 val extensions = try { ExtensionsManager.getInstanceAsync(context, p).awaitCamera(context) }
@@ -718,7 +710,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 previewView.previewStreamState.observe(owner, streamObserver)
                 delay(8000)
                 if (session === token && !streaming) {
-                    if (error == null) fail("CameraX stream timeout", IllegalStateException("Pratonton belum aktif."))
+                    if (error == null) fail("CameraX stream timeout", IllegalStateException("Preview is not active yet."))
                     if (liveRequested && recording == null) liveVideoEnabled = false
                 }
                 awaitCancellation()
@@ -814,12 +806,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 val frames = mutableListOf<File>()
                 var retain = false
                 try {
-                    require(folder.usableSpace >= 512L*1024*1024) { "Storan tidak mencukupi." }
+                    require(folder.usableSpace >= 512L*1024*1024) { "Not enough storage." }
                     val power = context.getSystemService(android.os.PowerManager::class.java)
                     photo.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
                     repeat(3) {
-                        check(opened && session === token && streaming) { "Sesi kamera tamat." }
-                        check(power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                        check(opened && session === token && streaming) { "Camera session ended." }
+                        check(power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                         val id = UUID.randomUUID()
                         val raw = File(folder,"raw-$id.dng")
                         val jpeg = File(folder,"raw-$id.jpg")
@@ -868,8 +860,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         delay(600)
                     }
                     repeat(frameCount) { index ->
-                        check(opened && session === token && streaming) { "Sesi kamera tamat." }
-                        check(power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
+                        check(opened && session === token && streaming) { "Camera session ended." }
+                        check(power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) { "The device is too hot." }
                         if (focusStack && profile != null) {
                             val distance = profile.focusMax * index / (frameCount - 1)
                             CameraSensorControl.configure(boundCamera, null, null, distance, null).awaitCamera(context)
@@ -886,7 +878,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                     val result = if (bracket) CameraExposureFusion.merge(context, frames, fused)
                         else CameraBurstFusion.merge(context, frames, fused, focusStack = focusStack)
-                    check(opened && session === token) { "Sesi kamera tamat." }
+                    check(opened && session === token) { "Camera session ended." }
                     // Publish the full-resolution reference first; retain it for comparison.
                     publish(result.reference, false)
                     retained = result.reference
@@ -941,7 +933,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             }.onFailure { file.delete(); fail("Video URI", it) }
                         } else {
                             file.delete()
-                            fail("CameraX video", IllegalStateException("Rakaman gagal (${event.error})."))
+                            fail("CameraX video", IllegalStateException("Recording failed (${event.error})."))
                         }
                     } else if (session === token) {
                         if (event is VideoRecordEvent.Pause) paused = true
@@ -1103,14 +1095,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             fusionJob?.isActive==true -> fusionJob?.cancel()
         }
     }
-    Dialog(onDismissRequest = { if (!saving && !processing && !referenceBusy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        DisposableEffect(dialogWindow) {
-            val controller = dialogWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
-            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller?.hide(WindowInsetsCompat.Type.systemBars())
-            onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
-        }
+    // The modal engine keeps the activity's immersive window, so no second window needs its own system-bar handling.
+    AksaraNativeGlassDialog(onDismissRequest = { if (!saving && !processing && !referenceBusy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         CompositionLocalProvider(LocalBackdrop provides cameraBackdrop,
             LocalCameraGlassReady provides (glassEnabled && glassReady),
             LocalCameraGlassTint provides glassTint,
@@ -1216,7 +1202,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             tag = uri
                             setVideoURI(uri)
                             setOnPreparedListener { player -> player.isLooping = true; start() }
-                            setOnErrorListener { _, _, _ -> error = "Video tidak dapat dimainkan."; true }
+                            setOnErrorListener { _, _, _ -> error = "Video could not be played."; true }
                         } }, modifier = Modifier.fillMaxSize(), update = { player ->
                             if (player.tag != uri) { player.tag = uri; player.setVideoURI(uri); player.start() }
                         }, onRelease = { it.stopPlayback() })
@@ -1320,7 +1306,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             scope.launch {
                                 try {
                                     CameraVisualReferences.remember(context,uri)
-                                    referenceMessage = "Rujukan disimpan setempat"
+                                    referenceMessage = "Reference saved on this device"
                                     visualReferences = withContext(Dispatchers.IO) { CameraVisualReferences.list(context) }
                                 } catch (cancelled: CancellationException) { throw cancelled }
                                 catch (failure: Exception) { fail("Visual reference",failure) }
@@ -1950,7 +1936,7 @@ private suspend fun readCameraOcr(context: Context, uri: Uri): String = withCont
         "image/png" -> ".png"
         "image/webp" -> ".webp"
         "image/bmp", "image/x-ms-bmp" -> ".bmp"
-        else -> kotlin.error("Format OCR tidak disokong.")
+        else -> kotlin.error("OCR format is not supported.")
     }
     val temp = File.createTempFile("camera-ocr-", suffix, context.cacheDir)
     try {
@@ -1967,7 +1953,7 @@ private suspend fun readCameraOcr(context: Context, uri: Uri): String = withCont
                     output.write(buffer, 0, count)
                 }
             }
-        } ?: kotlin.error("Imej tidak dapat dibaca.")
+        } ?: kotlin.error("Image could not be read.")
         NativeLocalOcr.read(context, temp)
     } finally { temp.delete() }
 }
@@ -1983,11 +1969,11 @@ private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean, 
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) "Movies/Aksara" else "Pictures/Aksara")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }) ?: error("MediaStore tidak tersedia.")
+        }) ?: error("MediaStore is unavailable.")
     try {
         resolver.openInputStream(uri)?.use { input ->
-            resolver.openOutputStream(target)?.use { output -> input.copyTo(output) } ?: error("Gagal menulis media.")
-        } ?: error("Gagal membaca media.")
+            resolver.openOutputStream(target)?.use { output -> input.copyTo(output) } ?: error("Media could not be written.")
+        } ?: error("Media could not be read.")
         check(resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) > 0)
         target
     } catch (failure: Throwable) { resolver.delete(target, null, null); throw failure }

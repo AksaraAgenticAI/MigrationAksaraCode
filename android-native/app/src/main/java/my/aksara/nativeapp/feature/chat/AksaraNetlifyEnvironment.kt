@@ -24,11 +24,11 @@ import java.util.Date
             EnvironmentFact("Variable berdaftar",if(snapshot==null)"Belum dilaporkan" else rows.size.toString())
             EnvironmentFact("Kategori",groups.size.toString())
             EnvironmentFact("Explicit / Default / Invalid","$explicit / $defaults / $invalid")
-            EnvironmentFact("Snapshot",snapshot?.checkedAt?.let{DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(it))}?:"Belum disemak")
+            EnvironmentFact("Snapshot",snapshot?.checkedAt?.let{DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(it))}?:"Not checked yet")
         }
     }
     if(snapshot==null){
-        AksaraText("Manifest belum diterima.",size=11f,line=16f,color=AksaraColors.muted)
+        AksaraText("No manifest received yet.",size=11f,line=16f,color=AksaraColors.muted)
     }
     groups.forEach{(group,entries)->
         AksaraText(group,size=12f,weight=650,color=AksaraColors.foregroundInk)

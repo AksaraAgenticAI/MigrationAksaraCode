@@ -56,12 +56,12 @@ class SessionContextStore(context:Context) {
     suspend fun load():SavedConversationContext=withContext(Dispatchers.IO) {
         if(!file.baseFile.exists()&&!File(file.baseFile.path+".bak").exists())return@withContext SavedConversationContext()
         val bytes=file.readFully()
-        require(bytes.size>29&&bytes[0].toInt()==1){"Format konteks tersulit tidak dikenali."}
+        require(bytes.size>29&&bytes[0].toInt()==1){"Encrypted context format is not recognised."}
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(1,13)))
         val obj=JSONObject(String(cipher.doFinal(bytes.copyOfRange(13,bytes.size)),Charsets.UTF_8))
         val revision=obj.optInt("skillLedgerRevision",0)
-        require(revision in 0..1) { "Revisi ledger tidak dikenali." }
+        require(revision in 0..1) { "Ledger revision is not recognised." }
         val rawLedger=obj.optJSONObject("learning")
         val ledger=LearningLedger.decode(rawLedger)
         if(revision==1){

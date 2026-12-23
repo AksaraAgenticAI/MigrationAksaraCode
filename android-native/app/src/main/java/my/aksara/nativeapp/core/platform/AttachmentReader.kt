@@ -58,7 +58,7 @@ object AttachmentReader {
         val temp = java.io.File.createTempFile("aksara-document-", ".pdf", context.cacheDir)
         try {
             val input = context.contentResolver.openInputStream(uri)
-                ?: throw IllegalArgumentException("Dokumen PDF tidak boleh dibuka.")
+                ?: throw IllegalArgumentException("PDF document could not be opened.")
             input.use { source ->
                 temp.outputStream().use { output ->
                     val buffer = ByteArray(8192)
@@ -154,12 +154,12 @@ object AttachmentReader {
             else -> 100_000
         }
         val bytes=resolver.openInputStream(uri)?.use{it.readBounded(limit+1)}
-            ?:throw IllegalArgumentException("Fail tidak boleh dibaca.")
+            ?:throw IllegalArgumentException("File could not be read.")
         require(bytes.size<=limit) {
             when {
-                image -> "Gambar melebihi had 22 MB untuk pengecilan. Pilih gambar lebih kecil."
+                image -> "Image exceeds the 22 MB limit for resizing. Choose a smaller image."
                 pdf -> "PDF melebihi had OCR setempat 22 MB."
-                media -> "Lampiran melebihi had penghantaran terus 3.6 MB. Pilih klip atau fail lebih kecil."
+                media -> "Attachment exceeds the 3.6 MB direct limit. Choose a smaller clip or file."
                 docx -> "Dokumen DOCX melebihi had 3.6 MB."
                 else -> "Dokumen teks melebihi had 100 KB."
             }
@@ -187,12 +187,12 @@ object AttachmentReader {
                 require(mime.startsWith("text/")||mime=="application/json"||
                     mime=="application/octet-stream"&&extension in textExtensions||
                     extension in textExtensions){"Format fail ini belum disokong untuk analisis."}
-                require(!bytes.contains(0)){"Fail binari tidak boleh dibaca sebagai teks."}
+                require(!bytes.contains(0)){"Binary files cannot be read as text."}
                 val decoder=Charsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                 val content=try{decoder.decode(ByteBuffer.wrap(bytes)).toString()}
-                    catch(_:Exception){throw IllegalArgumentException("Fail teks mesti menggunakan UTF-8 yang sah.")}
+                    catch(_:Exception){throw IllegalArgumentException("Text files must use valid UTF-8.")}
                 Attachment(name,text=content)
             }
         }
@@ -208,13 +208,13 @@ object AttachmentReader {
         if(raw.size<=MAX_INLINE_BYTES && mime in inlineMedia && mime.startsWith("image/")) {
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
             BitmapFactory.decodeByteArray(raw,0,raw.size,bounds)
-            require(bounds.outWidth in 1..16_000 && bounds.outHeight in 1..16_000){"Gambar tidak sah atau dimensi tidak disokong."}
+            require(bounds.outWidth in 1..16_000 && bounds.outHeight in 1..16_000){"Image is invalid or its dimensions are not supported."}
             val detected=bounds.outMimeType.orEmpty()
-            require(detected==mime){"Jenis MIME gambar tidak sepadan dengan kandungan sebenar."}
+            require(detected==mime){"Image MIME type does not match its actual content."}
             return mime to raw
         }
-        require(mime!="image/gif") { "GIF animasi terlalu besar untuk dihantar terus (3.6 MB)." }
-        require(mime in supportedImages) { "Format gambar tidak disokong." }
+        require(mime!="image/gif") { "Animated GIF is too large to send directly (3.6 MB)." }
+        require(mime in supportedImages) { "Image format is not supported." }
         val dimensions=BitmapFactory.Options().apply { inJustDecodeBounds=true }
         BitmapFactory.decodeByteArray(raw,0,raw.size,dimensions)
         require(dimensions.outWidth in 1..16_000 && dimensions.outHeight in 1..16_000) {
@@ -224,7 +224,7 @@ object AttachmentReader {
         while(maxOf(dimensions.outWidth,dimensions.outHeight)/sample>2560)sample*=2
         val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.ARGB_8888 }
         val decoded=BitmapFactory.decodeByteArray(raw,0,raw.size,options)
-            ?:throw IllegalArgumentException("Gambar tidak dapat dibaca atau format tidak disokong.")
+            ?:throw IllegalArgumentException("Image could not be read or its format is not supported.")
         var image=decoded
         try {
             // JPEG/HEIC EXIF orientation must not be lost during recompression.
@@ -253,7 +253,7 @@ object AttachmentReader {
             for(round in 0..4) {
                 for(quality in intArrayOf(85,75,65,55)) {
                     val out=ByteArrayOutputStream()
-                    check(image.compress(Bitmap.CompressFormat.JPEG,quality,out)){"Gambar gagal dimampatkan."}
+                    check(image.compress(Bitmap.CompressFormat.JPEG,quality,out)){"Image could not be compressed."}
                     val processed=out.toByteArray()
                     if(processed.size<=MAX_INLINE_BYTES)return "image/jpeg" to processed
                 }
@@ -264,7 +264,7 @@ object AttachmentReader {
                     if(smaller!==image){image.recycle();image=smaller}
                 }
             }
-            throw IllegalArgumentException("Gambar terlalu besar selepas dimampatkan. Cuba gambar lebih kecil.")
+            throw IllegalArgumentException("Image is still too large after compression. Try a smaller image.")
         } finally { if(!image.isRecycled)image.recycle() }
     }
 }

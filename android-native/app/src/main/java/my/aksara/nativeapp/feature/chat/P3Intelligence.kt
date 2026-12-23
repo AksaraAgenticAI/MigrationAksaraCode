@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.storage.Message
 import org.json.JSONObject
-import java.util.Locale
 
 /**
  * P3 local inspection/preview only. Netlify Web Brain is authoritative for model
@@ -88,10 +87,6 @@ object P3Intelligence {
             if(id.isBlank() || model.isBlank())null else ModelInfo(id,model,status)
         }
     }
-
-    /** Read-only empirical hints for Adaptive Routing; never mutates provider order or initiates a request. */
-    internal fun observedRoutingHints(messages:List<Message>):List<ModelCapabilityProfiler.RoutingHint> =
-        ModelCapabilityProfiler.routingHints(messages)
 
     fun reviewLabel(reviewApplied:Boolean?,evidence:String):String {
         val review=when(reviewApplied) {

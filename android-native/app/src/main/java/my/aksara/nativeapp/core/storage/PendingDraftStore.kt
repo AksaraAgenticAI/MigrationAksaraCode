@@ -26,7 +26,7 @@ object OfflineDraftPolicy {
     fun add(existing:List<PendingDraft>,text:String,now:Long=System.currentTimeMillis()):List<PendingDraft> {
         val clean=text.trim()
         require(clean.isNotEmpty() && clean.length<=MAX_TEXT) { "Draf mesti 1–2400 aksara." }
-        require(!clean.contains("[Lampiran: ")) { "Lampiran mesti dipilih semula sebelum dihantar." }
+        require(!clean.contains("[Lampiran: ")) { "Choose the attachment again before sending." }
         return (existing.filterNot { it.text==clean }+PendingDraft(UUID.randomUUID().toString(),clean,now))
             .takeLast(MAX_COUNT)
     }
@@ -58,13 +58,13 @@ class PendingDraftStore(context:Context) {
             }
             output.toByteArray()
         }
-        require(data.size>29 && data[0].toInt()==1) { "Draf tersulit tidak boleh dibaca." }
+        require(data.size>29 && data[0].toInt()==1) { "Encrypted draft could not be read." }
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,secret(),GCMParameterSpec(128,data.copyOfRange(1,13)))
         val plaintext=cipher.doFinal(data.copyOfRange(13,data.size))
         require(plaintext.size<=OfflineDraftPolicy.MAX_BYTES) { "Arkib draf melebihi had." }
         val rows=JSONArray(String(plaintext,Charsets.UTF_8))
-        require(rows.length()<=OfflineDraftPolicy.MAX_COUNT) { "Terlalu banyak draf tersimpan." }
+        require(rows.length()<=OfflineDraftPolicy.MAX_COUNT) { "Too many saved drafts." }
         (0 until rows.length()).map { i ->
             val obj=rows.getJSONObject(i)
             PendingDraft(obj.getString("id").take(100),

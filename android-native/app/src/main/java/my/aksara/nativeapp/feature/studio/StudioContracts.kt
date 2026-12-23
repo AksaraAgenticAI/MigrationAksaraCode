@@ -10,10 +10,6 @@ internal object StudioRules {
     val cloudModels = setOf("klein", "schnell", "ovh", "horde")
     val cloudQualities = setOf("fast", "balanced", "detail")
     val cloudRatios = setOf("1:1", "4:5", "9:16", "16:9", "3:2")
-    val presets = listOf("none" to "Ikut prompt", "sastera" to "Sastera",
-        "langit" to "Langit", "falsafah" to "Falsafah", "cinta" to "Cinta",
-        "futuristik" to "Futuristik", "realistic" to "Realistik",
-        "illustration" to "Ilustrasi", "minimal" to "Minimal", "fantasy" to "Fantasi")
     fun prompt(value: String): String {
         val clean = value.trim()
         require(clean.length in 4..MAX_PROMPT) { "Prompt mesti 4 hingga 1200 aksara." }
@@ -22,7 +18,7 @@ internal object StudioRules {
     fun seed(raw: String): Long? {
         if (raw.isBlank()) return null
         val number = raw.trim().toLongOrNull()
-        require(number != null && number in 0..MAX_SEED) { "Seed mesti antara 0 dan 2147483647." }
+        require(number != null && number in 0..MAX_SEED) { "Seed must be between 0 and 2147483647." }
         return number
     }
         /**
@@ -42,14 +38,9 @@ internal object StudioRules {
         return ChatSettings(chosen, r, q, note)
     }
     fun cloud(model: String, ratio: String, quality: String, seed: Long?) {
-        require(model in cloudModels && ratio in cloudRatios && quality in cloudQualities) { "Tetapan Cloud tidak sah." }
+        require(model in cloudModels && ratio in cloudRatios && quality in cloudQualities) { "Cloud settings are invalid." }
         require(model == "klein" || (ratio == "1:1" && seed == null)) {
             "Schnell, OVH dan Horde hanya menyokong 1:1 tanpa seed."
         }
-    }
-    fun lightEnhance(prompt: String): String {
-        val clean = prompt.trim()
-        if (clean.length > 850) return clean
-        return clean + "\n\nClear subject, coherent composition, natural depth, consistent lighting and accurate details. Preserve the original intent."
     }
 }

@@ -4,21 +4,13 @@ import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.AksaraPermissions
 import my.aksara.nativeapp.rememberAksaraPermission
 import my.aksara.nativeapp.core.runCatchingCancellable
-import android.content.Context
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Looper
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.Bitmap
 import android.location.Location
 import android.net.Uri
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -26,10 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -51,7 +40,6 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.snapshotter.MapSnapshotter
 import java.util.Locale
 
 /** Public tiles, no paid key. Credits MUST remain visible in preview and full map. */
@@ -63,63 +51,6 @@ internal object TodayMapConfig {
         val a=String.format(Locale.US,"%.6f",lat)
         val b=String.format(Locale.US,"%.6f",lon)
         return Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$a%2C$b")
-    }
-}
-
-/**
- * Snapshot rather than a second live MapView, so TODAY's 40% cube stays light.
- * No request happens until location has been granted and its page becomes active.
- */
-@Composable internal fun TodayMiniMap(
-    location:Location?,city:String?,active:Boolean,retryNonce:Int,modifier:Modifier,onClick:()->Unit
-) {
-    val context=LocalContext.current
-    var bitmap by remember(location?.latitude,location?.longitude,retryNonce) { mutableStateOf<Bitmap?>(null) }
-    var failed by remember(location?.latitude,location?.longitude,retryNonce) { mutableStateOf(false) }
-    DisposableEffect(location?.latitude,location?.longitude,active,retryNonce) {
-        if(!active || location==null) return@DisposableEffect onDispose {}
-        val snap=runCatching {
-            MapLibre.getInstance(context.applicationContext)
-            MapSnapshotter(context.applicationContext,
-                MapSnapshotter.Options(320,320)
-                    .withStyleBuilder(Style.Builder().fromUri(TodayMapConfig.style))
-                    .withCameraPosition(CameraPosition.Builder()
-                        .target(LatLng(location.latitude,location.longitude))
-                        .zoom(12.5).build())
-            )
-        }.getOrNull()
-        var disposed=false
-        if(snap==null) failed=true
-        else snap.start(
-            { result -> if(!disposed) bitmap=result.bitmap },
-            { _ -> if(!disposed) failed=true }
-        )
-        onDispose {
-            disposed=true
-            snap?.cancel()
-        }
-    }
-    Box(modifier.clip(RoundedCornerShape(16.dp))
-        .semantics { contentDescription="Buka peta lokasi" }.clickable(onClick=onClick)) {
-        if(bitmap!=null)Image(bitmap!!.asImageBitmap(),contentDescription="Pratonton peta setempat",
-            modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        else Box(Modifier.fillMaxSize().background(Color(0xB4D5D9DA)),
-            contentAlignment=Alignment.Center) {
-            AksaraText(when {
-                location==null->"Benarkan lokasi"
-                failed->"Peta belum tersedia"
-                else->"Memuat peta…"
-            },size=10.5f,color=Color(0xFFE5C388))
-        }
-        if(location!=null)AksaraIcon("location",
-            Modifier.align(Alignment.Center).size(29.dp),Color(0xFFE5C388))
-        Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-            .background(Color(0xA9324149)).padding(horizontal=6.dp,vertical=5.dp)) {
-            Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                AksaraText(city ?: uiLabel("Current location","Lokasi semasa"),size=10f,weight=650)
-                AksaraText(TodayMapConfig.credits,size=7.5f,color=Color(0xFFD2DCEB))
-            }
-        }
     }
 }
 
@@ -229,7 +160,7 @@ internal object TodayMapConfig {
     }
     LaunchedEffect(mapView) {
         delay(12_000L)
-        if(!mapReady)error="Peta tidak dapat dimuatkan. Periksa sambungan dan cuba buka semula."
+        if(!mapReady)error="The map could not be loaded. Check the connection and open it again."
     }
     LaunchedEffect(route,mapReady) {
         val result=route
@@ -287,7 +218,7 @@ internal object TodayMapConfig {
                                             .getFromLocationName(query,1)?.firstOrNull()
                                     }.getOrNull()
                                 }
-                                if(result==null)error="Tempat tidak ditemui oleh geocoder peranti. Pilih terus pada peta."
+                                if(result==null)error="This device's geocoder did not find the place. Choose it on the map."
                                 else {
                                     destination=LatLng(result.latitude,result.longitude)
                                     focus=destination
@@ -316,7 +247,7 @@ internal object TodayMapConfig {
                             val point=saved.points.last()
                             destination=LatLng(point.latitude,point.longitude)
                             error=null
-                        } else error="Laluan tersimpan tidak tersedia."
+                        } else error="The saved route is unavailable."
                     },Modifier.fillMaxWidth(),height=35.dp,size=10f)
                 }
                 AksaraButton(if(routeLoading)uiLabel("Calculating route…","Mengira laluan…") else uiLabel("Calculate route","Kira laluan"),{
@@ -331,7 +262,7 @@ internal object TodayMapConfig {
                             }.onSuccess {
                                 route=it
                                 savedRouteAvailable=TodaySavedRoute.save(context,it)
-                            }.onFailure { error=it.message ?: "Laluan tidak tersedia." }
+                            }.onFailure { error=it.message ?: "Route is unavailable." }
                             routeLoading=false
                         }
                     }
@@ -369,7 +300,7 @@ internal object TodayMapConfig {
                                 val midpoint=current.points[current.points.size/2]
                                 runCatchingCancellable { trafficRepo.sample(midpoint,trafficKey) }
                                     .onSuccess { trafficFlow=it }
-                                    .onFailure { error="Trafik belum tersedia: "+it.message }
+                                    .onFailure { error="Traffic is not available yet: "+it.message }
                                 trafficLoading=false
                             }
                         }
@@ -393,12 +324,12 @@ internal object TodayMapConfig {
                         } else {
                             val currentRoute=route
                             if(currentRoute==null || !TodaySavedRoute.save(context,currentRoute)) {
-                                error="Tidak dapat menyimpan laluan untuk navigasi."
+                                error="The route could not be saved for navigation."
                             } else preciseLocation.request(true) { granted ->
                                 if(granted) {
                                     runCatching { TodayNavigationService.start(context) }
                                         .onSuccess { AksaraPermissions.offerNotifications(context) }
-                                        .onFailure { error="Gagal memulakan navigasi: "+it.message }
+                                        .onFailure { error="Navigation could not be started: "+it.message }
                                 } else error="Navigasi skrin terkunci memerlukan lokasi tepat."
                             }
                         }
@@ -439,7 +370,7 @@ internal object TodayMapConfig {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW,
                                 TodayMapConfig.navigationUri(point.latitude,point.longitude)))
-                        }.onFailure { error="Tiada aplikasi/pelayar navigasi tersedia." }
+                        }.onFailure { error="No navigation app or browser is available." }
                     },Modifier.weight(1f),height=38.dp,size=10.5f,
                         enabled=destination!=null)
                 }

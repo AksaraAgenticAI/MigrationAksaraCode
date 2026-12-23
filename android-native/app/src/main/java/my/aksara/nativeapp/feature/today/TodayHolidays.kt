@@ -5,7 +5,6 @@ import android.location.Geocoder
 import android.location.Location
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.time.LocalDate
@@ -21,7 +20,7 @@ internal fun nextStateHoliday(entries:List<TodayHoliday>,today:LocalDate):TodayH
 internal fun holidayCountdownLabel(event:TodayHoliday,today:LocalDate,english:Boolean):String {
     val days=java.time.temporal.ChronoUnit.DAYS.between(today,event.date).coerceAtLeast(0)
     val remaining=if(english)when(days){0L->"Today";1L->"1 day away";else->"$days days away"}
-        else when(days){0L->"Hari ini";else->"$days hari lagi"}
+        else when(days){0L->"Today";else->"In $days days"}
     return localizedHolidayName(event.name,english)+" · "+remaining
 }
 
@@ -73,7 +72,7 @@ internal class TodayHolidayRepository(context:Context) {
         .readTimeout(12,TimeUnit.SECONDS).callTimeout(18,TimeUnit.SECONDS).build()
 
     suspend fun fetch(year:Int,state:String):TodayHolidayFeed=withContext(Dispatchers.IO) {
-        require(year in 2000..2100 && state in MalaysiaHolidayStates.all) { "Negeri atau tahun tidak sah" }
+        require(year in 2000..2100 && state in MalaysiaHolidayStates.all) { "State or year is invalid" }
         val key=state+"_"+year
         val old=prefs.getString(key,null)
         val last=prefs.getLong(key+"_at",0L)
@@ -86,8 +85,8 @@ internal class TodayHolidayRepository(context:Context) {
                 "&state="+state
             client.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 check(response.isSuccessful) { "Cuti umum HTTP "+response.code }
-                val text=response.body?.string() ?: error("Tiada respons cuti")
-                check(text.length<250_000) { "Respons terlalu besar" }
+                val text=response.body?.string() ?: error("No holiday response")
+                check(text.length<250_000) { "Response is too large" }
                 val holidays=TodayHolidayParser.parse(text)
                 prefs.edit().putString(key,text).putLong(key+"_at",System.currentTimeMillis()).apply()
                 TodayHolidayFeed(holidays,false)

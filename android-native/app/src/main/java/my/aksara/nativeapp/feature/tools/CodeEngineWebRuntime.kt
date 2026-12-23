@@ -22,8 +22,8 @@ object CodeEngineWebRuntime {
     fun loadBundledPage(context:Context):String {
         val html=context.assets.open("aksara-code-engine.html").bufferedReader().use { it.readText() }
         val script=context.assets.open("aksara-code-runtime.js").bufferedReader().use { it.readText() }
-        require(html.contains(scriptTag)){"Versi runtime HTML dan JavaScript tidak sepadan."}
-        require(!script.contains("</script>",ignoreCase=true)){"Runtime tidak selamat untuk diselitkan."}
+        require(html.contains(scriptTag)){"HTML and JavaScript runtime versions do not match."}
+        require(!script.contains("</script>",ignoreCase=true)){"The runtime is unsafe to embed."}
         fun localArtwork(drawable:Int):String {
             val bytes=context.resources.openRawResource(drawable).use{it.readBytes()}
             return "data:image/webp;base64,"+android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
@@ -67,12 +67,12 @@ object CodeEngineWebRuntime {
     if(!webMode){
         RuntimeHealthContent(onNavigate)
         Spacer(Modifier.height(9.dp))
-        AksaraButton("Buka 5 Runtime Web · JS / Python / TS / SQL / C++20",
+        AksaraButton("Open 5 Web Runtimes · JS / Python / TS / SQL / C++20",
             {webMode=true},Modifier.fillMaxWidth())
     }else{
-        AksaraButton("Kembali ke Runtime Native",{webMode=false},Modifier.fillMaxWidth())
+        AksaraButton("Back to Native Runtime",{webMode=false},Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        AksaraText("Sandbox browser terasing. Python, TypeScript, SQLite dan Clang memerlukan CDN untuk komponen WebAssembly.",size=10.5f,color=AksaraColors.muted)
+        AksaraText("Isolated browser sandbox. Python, TypeScript, SQLite and Clang need a CDN for their WebAssembly components.",size=10.5f,color=AksaraColors.muted)
         Spacer(Modifier.height(8.dp))
         CodeWebView(Modifier.fillMaxWidth().weight(1f))
     }

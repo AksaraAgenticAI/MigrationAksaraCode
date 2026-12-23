@@ -14,6 +14,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal object DeviceLinkForeground {
     val active=MutableStateFlow(false)
 }
+/** Device Link exists only on the gateway deployment that carries its function. */
+internal object DeviceLinkOrigin {
+    private const val HOST="native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app"
+    fun supported(origin:String):Boolean=origin.startsWith("https://")&&runCatching{java.net.URI(origin).host}.getOrNull()==HOST
+}
 internal class DeviceLinkSession {
     private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8,TimeUnit.SECONDS)
         .callTimeout(12,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
@@ -36,13 +41,13 @@ internal class DeviceLinkSession {
             if(approved)payload.put("approved",true)
             if(op=="result")payload.put("result",result.take(3000)).put("resultStatus",status)
             val origin=BuildConfig.NATIVE_API_ORIGIN.trimEnd('/')
-            require(origin.startsWith("https://")&&java.net.URI(origin).host=="native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app")
+            require(DeviceLinkOrigin.supported(origin))
             val call=client.newCall(Request.Builder().url(origin+"/.netlify/functions/aksara-device-link")
                 .post(payload.toString().toRequestBody("application/json".toMediaType())).build())
             suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { call.cancel() }
                 call.enqueue(object:Callback{
-                    override fun onFailure(call:Call,e:IOException){if(cont.isActive)cont.resumeWith(Result.failure(IOException("Device Link tidak dapat dicapai.")))}
+                    override fun onFailure(call:Call,e:IOException){if(cont.isActive)cont.resumeWith(Result.failure(IOException("Device Link could not be reached.")))}
                     override fun onResponse(call:Call,response:Response){
                         val parsed=runCatching{response.use{r->
                             val data=JSONObject(r.body?.string().orEmpty())
@@ -89,7 +94,7 @@ internal class DeviceLinkSession {
             "weather"->NativeToolRouter.Tool.WEATHER;"forecast"->NativeToolRouter.Tool.FORECAST
             "prayer"->NativeToolRouter.Tool.PRAYER;"explorer"->NativeToolRouter.Tool.EXPLORER
             "research"->NativeToolRouter.Tool.RESEARCH;"generate"->NativeToolRouter.Tool.STUDIO_GENERATE
-            "probe"->NativeToolRouter.Tool.LINUX_PROBE;else->error("Tool tidak dikenali")
+            "probe"->NativeToolRouter.Tool.LINUX_PROBE;else->error("Tool is not recognised")
         }
         val requires=name in setOf("weather","forecast","prayer","explorer","research","generate","probe")
         check(!requires||approved)
