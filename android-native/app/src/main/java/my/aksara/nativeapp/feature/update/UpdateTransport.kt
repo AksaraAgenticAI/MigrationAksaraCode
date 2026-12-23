@@ -66,7 +66,7 @@ internal class UpdateTransport(
     suspend fun latest(installed:Long,sdk:Int,abis:List<String>):UpdateRelease? {
         // GitHub's own "latest" skips drafts and prereleases, and answers 404 when nothing else exists.
         val newest=api("latest"){if(it.code==404)null else JSONArray().put(JSONObject(it.text(API_LIMIT)))}?:return null
-        val recent=api(null){JSONArray(it.text(API_LIMIT))}?:JSONArray()
+        val recent=api(null){JSONArray(it.text(API_LIMIT))}
         val releases=(UpdateMetadata.stable(recent)+UpdateMetadata.stable(newest)).distinctBy{it.id}
         val results=releases.take(MAX_RELEASES).map{listed->
             try{

@@ -65,7 +65,7 @@ class UpdateEngineTest {
     private fun engine()=UpdateEngine(UpdateTransport(http,web.url("/releases"),METADATA,UpdateFixtures.PACKAGE,{allowed(it)}),files,device,UpdateFixtures.PACKAGE,key,scope)
     private suspend inline fun <reified T:UpdateState> UpdateEngine.await():T=withTimeout(10_000){state.first{it is T} as T}
     private suspend fun UpdateEngine.offered():UpdateState.Available{releases=listOf(listed(1,base,bytes));check();return await()}
-    private fun run(block:suspend CoroutineScope.()->Unit)=runBlocking{block()}
+    private fun run(block:suspend CoroutineScope.()->Unit)=runBlocking(block=block)
 
     @Test fun noStableReleaseIsSaidPlainly()=run{
         releases=listOf(listed(1,base,bytes,prerelease=true),listed(2,base,bytes,draft=true))
@@ -95,7 +95,7 @@ class UpdateEngineTest {
         assertEquals(61_000L,UpdateTransport.retryAt("60",null,null,1_000));assertNull(UpdateTransport.retryAt(null,"5","99",0))
     }
     @Test fun aFailedCheckIsNeverUpToDate()=run{
-        web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest)=MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)}
+        web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest)=MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)}
         val engine=engine();engine.check()
         assertEquals(UpdateProblem.NETWORK,engine.await<UpdateState.Failed>().problem)
         web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest)=MockResponse().setBody("<html>")}
@@ -104,7 +104,6 @@ class UpdateEngineTest {
         web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest)=MockResponse().setResponseCode(500)}
         engine.check()
         withTimeout(10_000){engine.state.first{it is UpdateState.Failed&&it.problem==UpdateProblem.SERVER}}
-        Unit
     }
     @Test fun aReleaseWithoutMetadataIsIncomplete()=run{
         releases=listOf(listed(1,base,bytes,assets=arrayOf(APK)))

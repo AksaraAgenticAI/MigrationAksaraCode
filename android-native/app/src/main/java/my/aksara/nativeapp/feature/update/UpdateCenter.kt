@@ -40,8 +40,8 @@ internal object UpdateCenter {
     private fun engine(context:Context):UpdateEngine=engine?:synchronized(this){
         engine?:run{
             val app=context.applicationContext
-            val android=AndroidUpdateDevice(app).also{device=it}
-            UpdateEngine(UpdateTransport(),UpdateFiles(directory(app)),android,BuildConfig.RELEASE_APPLICATION_ID,
+            val phone=AndroidUpdateDevice(app).also{device=it}
+            UpdateEngine(UpdateTransport(),UpdateFiles(directory(app)),phone,BuildConfig.RELEASE_APPLICATION_ID,
                 BuildConfig.RELEASE_CERTIFICATE_SHA256,scope,report={android.util.Log.w("AksaraUpdate","Update step failed",it)}).also{created->
                 engine=created
                 scope.launch{created.state.collect{mutable.value=it}}

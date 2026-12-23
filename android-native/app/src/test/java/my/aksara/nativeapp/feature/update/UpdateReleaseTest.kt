@@ -14,8 +14,9 @@ import org.junit.Test
 class UpdateReleaseTest {
     private val abis=listOf("arm64-v8a")
     private fun problem(block:()->Any?)=assertThrows(UpdateException::class.java){block()}.problem
-    private fun choose(vararg results:Result<UpdateRelease>,installed:Long=1)=UpdateMetadata.choose(results.toList(),installed,34,abis)
-    private fun broken(problem:UpdateProblem=UpdateProblem.MALFORMED)=Result.failure<UpdateRelease>(UpdateException(problem))
+    /** Newest first; a problem stands for a release that could not be read. */
+    private fun choose(vararg results:Any,installed:Long=1)=UpdateMetadata.choose(results.map{
+        if(it is UpdateRelease)Result.success(it) else Result.failure(UpdateException(it as UpdateProblem))},installed,34,abis)
 
     @Test fun draftsAndPrereleasesAreNeverOffered(){
         val list=JSONArray(listOf(
@@ -26,32 +27,32 @@ class UpdateReleaseTest {
         assertEquals(UpdateProblem.MALFORMED,problem{UpdateMetadata.stable(JSONArray("[{\"id\":1}]"))})
     }
     @Test fun versionCodeAloneDecidesTheOrder(){
-        assertEquals(12L,choose(Result.success(release(9)),Result.success(release(12)),Result.success(release(10)))!!.versionCode)
+        assertEquals(12L,choose(release(9),release(12),release(10))!!.versionCode)
         assertNull(choose())
     }
     @Test fun aSecondReleaseWithTheSameNameIsAnUpdate(){
         val first=release(5);val second=release(6)
         assertEquals(first.name,second.name)
-        assertEquals(6L,choose(Result.success(second),Result.success(first),installed=5)!!.versionCode)
-        assertEquals(6L,choose(Result.success(second),Result.success(first),installed=6)!!.versionCode)
+        assertEquals(6L,choose(second,first,installed=5)!!.versionCode)
+        assertEquals(6L,choose(second,first,installed=6)!!.versionCode)
     }
     @Test fun aBrokenReleaseNeverHidesAnUpdateOrPretendsToBeUpToDate(){
-        assertEquals(3L,choose(broken(),Result.success(release(3)))!!.versionCode)
-        assertEquals(UpdateProblem.MALFORMED,problem{choose(broken(),Result.success(release(1)))})
-        assertEquals(UpdateProblem.MISSING_ASSET,problem{choose(broken(UpdateProblem.MISSING_ASSET))})
-        assertEquals(1L,choose(Result.success(release(1)),broken())!!.versionCode)
+        assertEquals(3L,choose(UpdateProblem.MALFORMED,release(3))!!.versionCode)
+        assertEquals(UpdateProblem.MALFORMED,problem{choose(UpdateProblem.MALFORMED,release(1))})
+        assertEquals(UpdateProblem.MISSING_ASSET,problem{choose(UpdateProblem.MISSING_ASSET)})
+        assertEquals(1L,choose(release(1),UpdateProblem.MALFORMED)!!.versionCode)
     }
     @Test fun anotherAbiOrANewerAndroidIsIncompatible(){
         val x86=UpdateMetadata.parse(metadata(3){put("abis",JSONArray(listOf("x86_64")))}.toString(),UpdateFixtures.url)
         val future=UpdateMetadata.parse(metadata(3){put("minSdk",99)}.toString(),UpdateFixtures.url)
         for(unfit in listOf(x86,future)){
-            assertEquals(UpdateProblem.INCOMPATIBLE,problem{choose(Result.success(unfit))})
-            assertEquals(UpdateProblem.INCOMPATIBLE,problem{choose(Result.success(unfit),Result.success(release(1)))})
+            assertEquals(UpdateProblem.INCOMPATIBLE,problem{choose(unfit)})
+            assertEquals(UpdateProblem.INCOMPATIBLE,problem{choose(unfit,release(1))})
         }
     }
     @Test fun metadataIsReadExactly(){
         val parsed=release(7,byteArrayOf(1,2,3))
-        assertEquals(listOf(7L,3L,31),listOf(parsed.versionCode,parsed.bytes,parsed.minSdk))
+        assertEquals(listOf(7L,3L,31L),listOf(parsed.versionCode,parsed.bytes,parsed.minSdk.toLong()))
         assertEquals(listOf("Fixture note"),parsed.notes)
         assertTrue(UpdateMetadata.parse(metadata{put("notes",JSONArray())}.toString(),UpdateFixtures.url).notes.isEmpty())
     }

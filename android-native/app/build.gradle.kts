@@ -21,7 +21,7 @@ val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId"
 val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull?.toBooleanStrict() ?: true
 // One permanent production identity. Development builds install beside it and can never replace it.
 val releaseIdentity = groovy.json.JsonSlurper().parseText(providers.fileContents(
-    rootProject.layout.projectDirectory.file("../contracts/aksara-release.json")).asText.get()) as Map<*, *>
+    rootProject.layout.projectDirectory.file("../contracts/aksara-release.json")).asText.get()) as Map<String, Any>
 val productionApplicationId = releaseIdentity.getValue("applicationId").toString()
 // Cortex payloads are ARM64-only. x86_64 is added for UI tests on an emulator, never for distribution.
 val emulatorTestAbi = providers.gradleProperty("aksaraEmulatorAbi").orNull == "true"
