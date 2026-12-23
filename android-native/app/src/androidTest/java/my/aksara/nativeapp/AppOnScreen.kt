@@ -29,8 +29,25 @@ import my.aksara.nativeapp.core.network.PublicInferenceWire
 import my.aksara.nativeapp.core.network.PublicModelDirectory
 import my.aksara.nativeapp.core.network.PublicProviderHealth
 import my.aksara.nativeapp.feature.chat.AksaraApp
+import my.aksara.nativeapp.feature.chat.ChatRuntimeOwner
 import my.aksara.nativeapp.feature.chat.ChatViewModel
 import org.junit.Assert.assertTrue
+
+/**
+ * Opens the app's own chat model and waits until it has read the saved sessions. The app has one for the whole process;
+ * a test that uses its own has two. The first question starts [ChatRuntimeOwner]'s through the foreground service, and while
+ * that one reads the folder it clears unfinished files, among them the question the other is just saving.
+ */
+internal fun settleProcessChat(){
+    val instrumentation=InstrumentationRegistry.getInstrumentation()
+    lateinit var own:ChatViewModel
+    instrumentation.runOnMainSync{own=ChatRuntimeOwner.model(instrumentation.targetContext.applicationContext as Application)}
+    val end=SystemClock.uptimeMillis()+60_000
+    while(!own.state.value.loaded){
+        if(SystemClock.uptimeMillis()>end)throw AssertionError("The app's own chat never read the saved sessions")
+        SystemClock.sleep(50)
+    }
+}
 
 /** The whole app in the test window, with a scripted far end, used as a person uses it. */
 internal class AppOnScreen:AutoCloseable {
@@ -64,6 +81,7 @@ internal class AppOnScreen:AutoCloseable {
         val client=server.client{ScriptedInferenceServer.GATEWAY}
         val directory=PublicModelDirectory({emptyList()},CoroutineScope(Dispatchers.IO))
         val engine=PublicInferenceEngine({_,_,_,_,_->"Aksara"},PublicProviderHealth(),directory,PublicInferenceWire(client),emptyList())
+        settleProcessChat()
         main{vm=ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}
         until("saved sessions are read"){vm.state.value.loaded}
         main{assertTrue(vm.clearScreen())}

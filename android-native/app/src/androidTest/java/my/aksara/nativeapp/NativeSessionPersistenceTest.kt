@@ -72,6 +72,7 @@ class NativeSessionPersistenceTest {
         } catch(e:TimeoutCancellationException) {
             throw AssertionError("Memory integration stage timed out: "+name,e)
         }
+        settleProcessChat()
         val archive=SessionStore(context)
         val contexts=SessionContextStore(context)
         val originalArchive=archive.loadSnapshot()
