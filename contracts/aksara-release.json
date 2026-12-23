@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "product": "Aksara",
+  "releaseName": "Andromeda",
+  "developmentProject": "Renaissance",
+  "applicationId": "io.renaissance",
+  "repository": "AksaraAgenticAI/MigrationAksaraCode",
+  "apkAsset": "Aksara-Basic-arm64.apk",
+  "metadataAsset": "aksara-release.json",
+  "certificateSha256": "26c98b75bf48ca6509c5c9fc7fe05aa49de6d414e09f37699ce71de8958a1c82"
+}

@@ -21,6 +21,8 @@
     <!-- Cortex workspace: shared-storage access is asked for only from Cortex Storage. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Update page only: Android asks for "install unknown apps" when a verified download is about to be installed. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
@@ -28,6 +30,8 @@
     <application android:name=".AksaraApplication" android:extractNativeLibs="true" android:label="Aksara" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true">
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.autonomous.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/autonomous_file_paths" /></provider>
         <service android:name=".feature.chat.ModelDownloadForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
+        <service android:name=".feature.update.UpdateDownloadService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
+        <receiver android:name=".feature.update.UpdateReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
         <service android:name=".feature.hikes.HikeService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />

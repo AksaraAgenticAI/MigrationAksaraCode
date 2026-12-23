@@ -20,7 +20,9 @@ val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId"
 // The distributed application downloads the workstation; false embeds the archive in the APK.
 val cortexBasic = providers.gradleProperty("aksaraCortexBasic").orNull?.toBooleanStrict() ?: true
 // One permanent production identity. Development builds install beside it and can never replace it.
-val productionApplicationId = "io.renaissance"
+val releaseIdentity = groovy.json.JsonSlurper().parseText(providers.fileContents(
+    rootProject.layout.projectDirectory.file("../contracts/aksara-release.json")).asText.get()) as Map<*, *>
+val productionApplicationId = releaseIdentity.getValue("applicationId").toString()
 // Cortex payloads are ARM64-only. x86_64 is added for UI tests on an emulator, never for distribution.
 val emulatorTestAbi = providers.gradleProperty("aksaraEmulatorAbi").orNull == "true"
 val nativeAbis = listOf("arm64-v8a") + if (emulatorTestAbi) listOf("x86_64") else emptyList()
@@ -303,6 +305,11 @@ android {
         versionCode = 5 // Development builds only; a release must supply its own (see onVariants).
         versionName = "Aksara-Beta-Cortex-Engine"
         buildConfigField("String", "BUILD_RUN_NUMBER", quotedBuildConfig(providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }.orEmpty()))
+        mapOf("RELEASE_PRODUCT" to "product", "RELEASE_NAME" to "releaseName", "RELEASE_APPLICATION_ID" to "applicationId",
+            "RELEASE_REPOSITORY" to "repository", "RELEASE_METADATA_ASSET" to "metadataAsset",
+            "RELEASE_CERTIFICATE_SHA256" to "certificateSha256").forEach { (field, key) ->
+            buildConfigField("String", field, quotedBuildConfig(releaseIdentity.getValue(key).toString()))
+        }
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))

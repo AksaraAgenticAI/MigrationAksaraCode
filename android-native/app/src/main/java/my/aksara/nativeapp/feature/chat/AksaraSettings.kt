@@ -62,6 +62,7 @@ internal fun AksaraSettings(
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
     fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara")
@@ -125,6 +126,7 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
                             AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)
+                            AksaraSettingsRow("Update","download",{notice="";expanded="Update"})
                             AksaraSettingsRow(uiLabel("About","Tentang"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 

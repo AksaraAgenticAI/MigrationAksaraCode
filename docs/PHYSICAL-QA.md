@@ -91,3 +91,24 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D16 | Gutenberg, Words of Wisdom, Puisi | Rupa baharu, semua kandungan lama masih ada | Kulit buku tidak muncul ketika ada internet |
 | D17 | Tablet, foldable atau split screen | Susun atur berubah tanpa memulakan semula kerja | Kandungan terpotong |
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
+
+## E. Update
+
+Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluaran *Stable* bertandatangan rasmi: pasang yang pertama, kemudian terbitkan yang kedua. Bandingkan data sebelum dan selepas.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| E1 | Settings → Update, dan Cortex Settings → Update | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release | Skrin berbeza, badge, atau nombor teknikal |
+| E2 | Buka Update dalam build QA atau pembangunan | Mesej jelas bahawa build ini tidak boleh dikemas kini; tiada butang muat turun | Ralat pelik, atau muat turun bermula |
+| E3 | Build rasmi, belum ada keluaran *Stable*: Check for Updates | "No official release is available yet." | Prerelease ditawarkan |
+| E4 | Ada keluaran *Stable* lebih baharu dengan nama yang sama | Available release, What's New yang ditulis pemilik, Download & Install | "Up to date" kerana nama sama |
+| E5 | Airplane mode, kemudian Check for Updates | Mesej sambungan dan cara cuba lagi | "Up to date" |
+| E6 | Download & Install; pusing telefon, tukar antara Main Chat dan Cortex, tekan Home | Muat turun terus berjalan; saiz, baki dan kelajuan betul; ada notifikasi | Bermula semula atau berhenti |
+| E7 | Tekan Cancel di tengah, kemudian Download & Install lagi | Berhenti serta-merta, kemudian bersambung dari tempat yang sama | Bermula dari kosong |
+| E8 | Tutup paksa Aksara di tengah muat turun; buka Update; tekan Download & Install | Keluaran masih ditunjukkan dan bersambung | Bermula dari kosong |
+| E9 | Pasang kali pertama tanpa kebenaran "install unknown apps" | Kebenaran ditanya hanya selepas pengesahan; selepas dibenarkan pemasangan bersambung, atau selepas buka semula Update jika Aksara dimulakan semula | Ditanya ketika menyemak, atau muat turun hilang |
+| E10 | Batalkan dialog pemasangan Android; cuba juga tekan di luar dialog | Boleh cuba lagi tanpa muat turun semula | Tersekat pada Installing |
+| E11 | Terima pemasangan | Aksara ditutup dan diganti; chat, tetapan, kunci API dan Ubuntu kekal; Update kemudian kata sudah terkini | "App not installed", atau data hilang |
+| E12 | Selepas E11, semak storan aplikasi | Fail muat turun ±560 MB sudah dibuang | Storan kekal bertambah |
+| E13 | Kurangkan ruang kosong bawah 1.3 GB, kemudian Download & Install | Mesej ruang tidak mencukupi sebelum muat turun | Gagal di tengah |
+| E14 | Landskap, tablet dan split screen; juga tema Light dan Dark | Semua kandungan boleh dicapai dengan scroll; butang selebar kandungan | Butang terpotong |

@@ -13,15 +13,16 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 | `ACCESS_COARSE_LOCATION` | Weather, prayer times and place questions in Today; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
 | `ACCESS_FINE_LOCATION` | OpenHikes and the map: recording, following a trail, navigation | Recording, following or navigation is started | The map and manual search still work | All | First launch |
 | `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |
-| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model downloads, navigation, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
+| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model and update downloads, navigation, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
 
-Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media, accessibility, exact alarm and package installation permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
+Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media, accessibility and exact alarm permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
 
 ## Special access
 
 | Access | Owner | Asked when | If refused |
 |---|---|---|---|
 | `MANAGE_EXTERNAL_STORAGE` | Cortex Storage, and a Cortex command that asks for it | The user presses Allow Access in Cortex Storage; Android Settings owns the switch | Cortex keeps its private workspace; Android's file picker still works everywhere else |
+| `REQUEST_INSTALL_PACKAGES` ("install unknown apps") | Update, in Settings and Cortex Settings | A verified Aksara release is about to be installed and the user presses Allow Installation; Android Settings owns the switch, and Android asks again before each installation | Nothing is installed; the verified download stays for a later attempt |
 
 ## Dashboard applications
 
@@ -49,7 +50,7 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `USE_BIOMETRIC` | Access Lock |
 | `MODIFY_AUDIO_SETTINGS` | Voice output routing |
 | `FOREGROUND_SERVICE`, `WAKE_LOCK` | Work the user started that continues off screen |
-| `FOREGROUND_SERVICE_DATA_SYNC` | Chat response, model download |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Chat response, model download, update download |
 | `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Media generation |
 | `FOREGROUND_SERVICE_LOCATION` | Hike recording, following a trail or navigation in progress |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |
