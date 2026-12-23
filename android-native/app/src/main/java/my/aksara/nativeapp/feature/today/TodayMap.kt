@@ -171,7 +171,7 @@ internal object TodayMapConfig {
                 if(path.size>=2) {
                     @Suppress("DEPRECATION")
                     drawnRoute=map.addPolyline(PolylineOptions().addAll(path)
-                        .color(android.graphics.Color.rgb(229,195,136)).width(6f))
+                        .color(android.graphics.Color.rgb(46,160,90)).width(6f))
                     val bounds=LatLngBounds.Builder().includes(path).build()
                     map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds,55),600)
                 }
