@@ -6,6 +6,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles;
+import org.jetbrains.kotlin.cli.CompilerConfigurationCreationKt;
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment;
 import org.jetbrains.kotlin.config.CompilerConfiguration;
 import org.jetbrains.kotlin.com.intellij.openapi.Disposable;
@@ -73,7 +74,9 @@ public final class KotlinAst {
         String[] entries=git(root,"ls-tree","-r","--name-only","-z",commit).split("\u0000");
         Disposable disposable=Disposer.newDisposable();
         try {
-            KotlinCoreEnvironment env=KotlinCoreEnvironment.createForProduction(disposable,new CompilerConfiguration(),EnvironmentConfigFiles.JVM_CONFIG_FILES);
+            CompilerConfiguration configuration=new CompilerConfiguration();
+            CompilerConfigurationCreationKt.registerExtensionStorage(configuration);
+            KotlinCoreEnvironment env=KotlinCoreEnvironment.createForProduction(disposable,configuration,EnvironmentConfigFiles.JVM_CONFIG_FILES);
             KtPsiFactory factory=new KtPsiFactory(env.getProject(),false);
             String fixture=analyze(factory.createFile("Fixture.kt","package fixture\nclass Thing { fun nested() { other() } }\nfun other() {}"),"fixture");
             if(!fixture.contains("\"callee\":\"other\"")||!fixture.contains("\"owner\":\"nested\"")||!fixture.contains("\"syntaxErrors\":0"))
