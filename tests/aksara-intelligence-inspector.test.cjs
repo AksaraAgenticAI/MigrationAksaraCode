@@ -81,6 +81,6 @@ test("Settings navigation rows carry no status and the detail pages do",()=>{
  for(const page of ["themes","language","colors","wallpaper"])assert.match(customize,new RegExp('AksaraSettingsRow\\(AksaraCustomizeTitle\\("'+page+'"\\),"\\w+",\\{onPage\\("'+page+'"\\)\\}\\)\\n'),page);
  for(const chosen of ['appearance.theme=="light"','appearance.language=="en"','appearance.wallpaper==id'])assert.ok(customize.includes("if("+chosen+')uiLabel("Selected","Dipilih")'),chosen);
  const menu=between(read(cortex+"CortexDialogs.kt"),"fun CortexDialogState.SettingsMenu()","private fun CortexAbout");
- assert.equal(menu.match(/AksaraSettingsRow\(/g).length,8);
+ for(const title of ["Keyboard","Ubuntu","OpenCode","Hermes","System Monitor"])assert.ok(menu.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.doesNotMatch(menu,/value=|Status|arrow|chevron/i);
 });
