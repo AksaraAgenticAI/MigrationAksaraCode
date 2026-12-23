@@ -89,6 +89,11 @@ for component in components:
             key = (license_name, digest)
             bundle = bundles.setdefault(key, {"name": license_name, "text": text, "used_by": set()})
             bundle["used_by"].add((name, version, purl))
+            # For reviewed missing metadata preserve the exact upstream evidence alongside the text.
+            url = license_data.get("url")
+            if url and any(prop.get("name") == "aksara:license-evidence" and prop.get("value") == url
+                           for prop in component.get("properties", [])):
+                bundle.setdefault("sources", set()).add(url)
         elif license_data.get("url"):
             references.append((name, version, license_name, license_data["url"], purl))
         elif component.get("group") == "com.termux.termux-app" and name in termux_library_overrides:

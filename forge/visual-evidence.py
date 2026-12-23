@@ -11,10 +11,10 @@ import tempfile
 import shutil
 
 VIEWPORTS = ((360,800),(390,844),(393,852),(412,915))
-SCREENS = ("welcome","connection","portal","thinking","attachments","voice-permission",
+SCREENS = ("welcome","connection","dashboard","thinking","attachments","voice-permission",
            "streaming","chat","composer-focused","voice","studio")
 CRITICAL = ("topbar","conversation","composer-form")
-PRESERVATION = ("welcome","connection","portal","thinking","attachments","streaming","chat")
+PRESERVATION = ("welcome","connection","dashboard","thinking","attachments","streaming","chat")
 
 def digest(p):
     with p.open("rb") as stream:

@@ -123,7 +123,7 @@ jobs:
           node scripts/global-ui-audit.cjs
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
-      - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py
+      - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py android-native/ci/test_check_e5_apk_assets.py
       - run: python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - run: python3 -m unittest android-native/ci/test_bootstrap_snapshot_check.py
       - run: python3 -m unittest android-native/ci/test_stage_online_workstation.py
@@ -304,8 +304,8 @@ jobs:
             echo "No Forge changes or master repair; skipping compiled bytecode report."
             exit 0
           fi
-          root="$GITHUB_WORKSPACE/android-native/app/build/tmp/kotlin-classes/debug"
-          test -d "$root"
+          root="$(python3 forge/kotlin-class-root.py "$GITHUB_WORKSPACE/android-native/app/build")"
+          echo "Indexing compiled debug Kotlin classes at $root"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast bytecodeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeBytecodeReport="$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl"
           ./android-native/gradlew --no-daemon -p forge/kotlin-ast typeGraph -PforgeCommit="$(git rev-parse HEAD)" -PforgeClassRoot="$root" -PforgeTypeReport="$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"
           python3 forge/bytecode-summary.py "$RUNNER_TEMP/forge-bytecode-evidence/bytecode.jsonl" "$RUNNER_TEMP/forge-bytecode-evidence/summary.json" --type-graph "$RUNNER_TEMP/forge-bytecode-evidence/type-graph.jsonl"

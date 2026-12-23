@@ -18,6 +18,7 @@ product = load("product-evidence")
 ir = load("ir-summary")
 visual = load("visual-evidence")
 mutation = load("provider-mutation")
+kotlin_classes = load("kotlin-class-root")
 
 class EvidenceTests(unittest.TestCase):
     def test_mutated_product_file_compiles_with_its_collaborators_only(self):
@@ -42,6 +43,28 @@ class EvidenceTests(unittest.TestCase):
 
     def summarize(self, commit, rows):
         return bytecode.summarize(map(json.dumps, rows), commit)
+
+    def test_builtin_kotlin_class_root_requires_real_nonempty_debug_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            legacy = build / "tmp/kotlin-classes/debug"
+            legacy.mkdir(parents=True)
+            (legacy / "Old.class").write_bytes(b"stale")
+            with self.assertRaisesRegex(SystemExit, "Compiled Kotlin debug classes missing"):
+                kotlin_classes.resolve(build)
+            release = build / "intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
+            release.mkdir(parents=True)
+            (release / "WrongVariant.class").write_bytes(b"release")
+            debug = build / "intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"
+            debug.mkdir(parents=True)
+            (debug / "README.txt").write_text("not bytecode")
+            (debug / "Empty.class").touch()
+            with self.assertRaises(SystemExit):
+                kotlin_classes.resolve(build)
+            package = debug / "example"
+            package.mkdir()
+            (package / "Fixture.class").write_bytes(b"fixture")
+            self.assertEqual(kotlin_classes.resolve(build), debug)
 
     def test_bytecode_resolution(self):
         commit, rows = self.fixture()
@@ -83,6 +106,33 @@ class EvidenceTests(unittest.TestCase):
             ir.summarize(map(json.dumps,[header,row]),"a"*40)
         with self.assertRaises(ValueError):
             ir.summarize(map(json.dumps,[header,row,{**end,"calls":2}]),"a"*40)
+
+    def test_dashboard_capture_contract_matches_instrumentation_and_comparator(self):
+        root = Path(__file__).resolve().parent.parent
+        emitter = (root / "android-native/app/src/androidTest/java/my/aksara/nativeapp/VisualParityTest.kt").read_text()
+        match = re.search(r'for\(name in listOf\(([^\n]+)\)\)', emitter)
+        self.assertIsNotNone(match)
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', match.group(1))), visual.SCREENS)
+        self.assertEqual(len(visual.VIEWPORTS) * len(visual.SCREENS), 44)
+        shell = (root / "forge/visual-offline.sh").read_text()
+        match = re.search(r'for screen in (.+); do', shell)
+        self.assertIsNotNone(match)
+        self.assertEqual(tuple(match.group(1).split()), visual.PRESERVATION)
+        comparator = (root / "android-native/visual-tests/compare-native-preservation.py").read_text()
+        match = re.search(r'for screen in \(([^\n]+)\):', comparator)
+        self.assertIsNotNone(match)
+        self.assertEqual(tuple(re.findall(r"'([^']+)'", match.group(1))), visual.PRESERVATION)
+        self.assertIn("dashboard", visual.PRESERVATION)
+        self.assertNotIn("portal", visual.SCREENS)
+
+    def test_old_portal_does_not_count_as_dashboard_capture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "360"
+            folder.mkdir()
+            (folder / "360-portal.png").write_bytes(b"legacy capture")
+            with self.assertRaises(FileNotFoundError):
+                visual.capture(root, 360, 800, "dashboard")
 
     def test_visual_parser_rejects_obstruction_and_clipping(self):
         # Deliberate synthetic header-only parser fixture, never device evidence.
