@@ -27,6 +27,9 @@ internal object DashboardModules {
     const val WEATHER_ROUTE="weather"
     const val MAPS_ROUTE="maps"
     const val WRITING_ROUTE="writing"
+    const val BROWSER_ROUTE="browser"
+    const val LITERATURE_ROUTE="literary-notice"
+    const val TODAY_ROUTE="today"
 
     val all=listOf(
         DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY),
@@ -37,7 +40,10 @@ internal object DashboardModules {
         DashboardModule("maps","OpenHikes","Maps & Navigation","map-route",route=MAPS_ROUTE),
         DashboardModule("reader","Episteme Reader","Books & Documents","book",activity=READER_ACTIVITY),
         DashboardModule("writing","Platen","Writing","typewriter",route=WRITING_ROUTE),
-        DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY)
+        DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY),
+        DashboardModule("browser","Browser","Web Browsing","browser",route=BROWSER_ROUTE),
+        DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE),
+        DashboardModule("today","Today","Daily Overview","calendar",route=TODAY_ROUTE)
     )
 }
 

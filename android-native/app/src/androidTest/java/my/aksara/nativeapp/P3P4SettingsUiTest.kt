@@ -11,9 +11,11 @@ class P3P4SettingsUiTest {
     @Test fun settingsKeepsTheEntriesThatLeftMainChat(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }
         compose.onNodeWithTag("aksara-glass-modal").assertExists()
-        listOf("Cortex","Today","Browser","Literature","Shared Workspace","System Monitor").forEach {
+        listOf("Cortex","Shared Workspace","System Monitor").forEach {
             compose.onNodeWithText(it).assertExists()
         }
+        // These open from their Dashboard cards.
+        listOf("Today","Browser","Literature").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
     }
 

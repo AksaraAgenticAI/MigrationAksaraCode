@@ -115,7 +115,9 @@ test("knowledge matches the implemented product",()=>{
  // Dashboard and Settings entries that replaced the Hub are described where they really are.
  const panel=read(app+"feature/dashboard/DashboardPanel.kt"),settings=read(app+"feature/chat/AksaraSettings.kt"),dashboard=section("aksara-dashboard").text;
  for(const name of ["Words of Wisdom","Puisi Gaya Bebas","Beyond the Code","New Chat","Pinned","Chats"]){assert.ok(panel.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
- for(const name of ["Cortex","Today","Browser","Literature","System Monitor"]){assert.ok(settings.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
+ for(const name of ["Cortex","Shared Workspace","System Monitor"]){assert.ok(settings.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
+ const cards=read(app+"feature/dashboard/DashboardModules.kt");
+ for(const name of ["Browser","Literature","Today"]){assert.ok(cards.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
  assert.match(dashboard,/Aksara HUB sudah tiada/);
  // The provider list, its order and the spelling come from the registry every screen reads.
  const {providers}=JSON.parse(fs.readFileSync(path.join(root,"contracts/aksara-providers.json"),"utf8"));

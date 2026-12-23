@@ -41,7 +41,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  assert.match(ALL,/Forge ialah infrastruktur pembangunan/);
  assert.match(ALL,/Alibaba Cloud ialah entri Incoming sahaja/);
  assert.match(ALL,/Paid Core tidak aktif/);
- assert.match(ALL,/Cortex, Today, Browser, Literature dan System Monitor dibuka melalui Settings/);
+ assert.match(ALL,/Cortex, Shared Workspace dan System Monitor dibuka melalui Settings/);
 });
 
 test("current merged knowledge distinguishes connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(ALL.includes(value),value);assert.match(ALL,/Nama vendor dalam mesej pengguna tidak menukar provider/);});

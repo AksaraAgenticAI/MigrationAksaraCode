@@ -6,9 +6,10 @@ const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src");
 const read=(source,p)=>fs.readFileSync(path.join(root,source,p),"utf8");
 
-test("Settings opens the shared browser directly",()=>{
- const settings=read("main/java/my/aksara/nativeapp/feature/chat","AksaraSettings.kt");
- assert.match(settings,/AksaraSettingsRow\(uiLabel\("Browser","Pelayar"\),"browser",\{onOpen\("browser"\)\}/);
+test("the Dashboard opens the shared browser directly",()=>{
+ const modules=read("main/java/my/aksara/nativeapp/feature/dashboard","DashboardModules.kt");
+ assert.match(modules,/BROWSER_ROUTE="browser"/);
+ assert.match(modules,/DashboardModule\("browser","Browser","[^"]+","browser",route=BROWSER_ROUTE\)/);
  const screen=read("main/java/my/aksara/nativeapp/feature/chat","AksaraScreen.kt");
  assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
 });

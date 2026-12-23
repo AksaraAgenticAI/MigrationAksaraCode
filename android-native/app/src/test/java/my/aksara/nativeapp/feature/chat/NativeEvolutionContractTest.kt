@@ -7,7 +7,7 @@ import my.aksara.nativeapp.feature.dashboard.DashboardModules
 class NativeEvolutionContractTest{
  @Test fun dashboardModulesHaveUniqueKnownIcons(){
   val entries=DashboardModules.all
-  assertEquals(9,entries.size);assertEquals(entries.size,entries.map{it.icon}.toSet().size);assertEquals(entries.size,entries.map{it.id}.toSet().size)
+  assertEquals(12,entries.size);assertEquals(entries.size,entries.map{it.icon}.toSet().size);assertEquals(entries.size,entries.map{it.id}.toSet().size)
   assertTrue(entries.all{isKnownAksaraIcon(it.icon)&&it.primary.isNotBlank()&&it.secondary.isNotBlank()})
  }
 }

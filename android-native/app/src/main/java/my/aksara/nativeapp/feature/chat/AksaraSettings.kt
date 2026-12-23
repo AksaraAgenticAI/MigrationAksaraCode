@@ -115,9 +115,6 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow("Cortex","cortex",{onOpen("linux-page")},navigationInk=true)
-                            AksaraSettingsRow(uiLabel("Today","Hari Ini"),"calendar",{onOpen("today")})
-                            AksaraSettingsRow(uiLabel("Browser","Pelayar"),"browser",{onOpen("browser")},navigationInk=true)
-                            AksaraSettingsRow(uiLabel("Literature","Sastera"),"sastera",{onOpen("literary-notice")},navigationInk=true)
                             AksaraSettingsRow(uiLabel("Shared Workspace","Ruang Kerja Dikongsi"),"attachment-folder-open",{onOpen("explorer")})
                             AksaraSettingsRow(uiLabel("System Monitor","Pemantau Sistem"),"activity",{onOpen("monitor")})
                         }

@@ -63,6 +63,15 @@ class PortalLayoutTest {
         compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
     }
 
+    @Test fun literatureOpenedFromTheDashboardReturnsThere(){
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
+        compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
+        compose.onNodeWithTag("dashboard-module-literature").performClick()
+        inDialog("Project Gutenberg").assertIsDisplayed()
+        compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-panel").fetchSemanticsNodes().isNotEmpty()}
+    }
+
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
         listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach { label ->

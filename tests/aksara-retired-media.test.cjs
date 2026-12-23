@@ -12,9 +12,9 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 
 test("the retired Hub launcher is gone and its four destinations stay reachable",()=>{
  assert.ok(!fs.existsSync(path.join(root,chat+"AksaraHub.kt")));
- const settings=read(chat+"AksaraSettings.kt"),overlay=read(chat+"AksaraOverlay.kt"),modules=read(app+"java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt");
- assert.match(settings,/onOpen\("browser"\)/);
- assert.match(settings,/onOpen\("literary-notice"\)/);
+ const overlay=read(chat+"AksaraOverlay.kt"),modules=read(app+"java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt");
+ assert.match(modules,/BROWSER_ROUTE="browser"/);
+ assert.match(modules,/LITERATURE_ROUTE="literary-notice"/);
  assert.match(modules,/DashboardModule\("studio","Studio","Generative Media"[^\n]*route=STUDIO_ROUTE\)/);
  // Image and video generation share Studio.
  assert.match(overlay,/"studio","studio-video" -> \{[\s\S]{0,400}AksaraGlobalSelector\(listOf\(image,video\)/);

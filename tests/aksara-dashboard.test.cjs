@@ -15,8 +15,9 @@ const settings=read(main+"feature/chat/AksaraSettings.kt");
 test("module identities live in one file, in the owner's order, without protected names",()=>{
  const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
  assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Video Streaming"],["Editor","Video Editor"],["Studio","Generative Media"],
-  ["Weather","Weather Forecast"],["OpenHikes","Maps & Navigation"],["Episteme Reader","Books & Documents"],["Platen","Writing"],["Warden","Network Protection"]]);
- for(const [name] of rows.filter(([n])=>!["Studio","Weather"].includes(n)))
+  ["Weather","Weather Forecast"],["OpenHikes","Maps & Navigation"],["Episteme Reader","Books & Documents"],["Platen","Writing"],["Warden","Network Protection"],
+  ["Browser","Web Browsing"],["Literature","Poetry & Classics"],["Today","Daily Overview"]]);
+ for(const [name] of rows.filter(([n])=>!["Studio","Weather","Browser","Literature","Today"].includes(n)))
   for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);
  // Upstream names stay in class names, never in a text a person reads.
  assert.doesNotMatch((modules+panel).replace(/_ACTIVITY="[\w.]+"/g,""),/NewPipe|"Concat/i);
@@ -46,10 +47,13 @@ test("panel content follows the approved order with only New Chat fixed",()=>{
  assert.match(panel,/fluidityBackProgress\(/);
 });
 
-test("Main Chat has only Dashboard and Settings, and moved entries stay in Settings",()=>{
+test("Main Chat has only Dashboard and Settings, and every moved entry has exactly one home",()=>{
  const top=screen.split('testTagCompat("topbar")')[1].split("WorkspaceIslandSlot(false,state,onStop)")[0];
  assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("([^"]+)","([^"]+)"/g)].map(m=>m[2]),["Dashboard","Settings"]);
- for(const route of ["linux-page","today","browser","literary-notice","explorer","monitor"])assert.ok(settings.includes('onOpen("'+route+'")'),route);
+ for(const route of ["linux-page","explorer","monitor"])assert.ok(settings.includes('onOpen("'+route+'")'),route);
+ for(const route of ["today","browser","literary-notice"]){
+  assert.ok(modules.includes('_ROUTE="'+route+'"'),route);assert.ok(!settings.includes('onOpen("'+route+'")'),route);
+ }
  assert.doesNotMatch(screen,/"portal"|"search-hub"/);
  for(const gone of ["AksaraHub.kt","AksaraSearchHub.kt"])assert.ok(!fs.existsSync(path.join(root,main,"feature/chat",gone)),gone);
  // Both workspaces carry the Chat | Code selector.
