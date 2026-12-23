@@ -22,7 +22,7 @@ val buildConfigGenerator by tasks.registering(Sync::class) {
 
         object BuildConfig {
             const val VERSION_NAME = "0.29.3"
-            const val APP_NAME = "Tayang"
+            const val APP_NAME = "Stream"
         }
     """.trimIndent()
     from(resources.text.fromString(rawClass)) {

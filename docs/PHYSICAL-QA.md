@@ -77,8 +77,8 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
 | D3 | Settings → Cortex, Today, Browser, Literature, System Monitor | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
-| D5 | Tayang: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
-| D6 | Suntingan: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
+| D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
+| D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
 | D7 | Episteme Reader: buka PDF, EPUB dan DOCX; highlight; tutup dan buka semula | Kedudukan bacaan dan highlight kekal | Fail tidak dibuka |
 | D8 | Warden: buka, jangan hidupkan | Tiada ikon VPN | Perlindungan hidup sendiri |
 | D9 | Warden: hidupkan, sekat satu aplikasi, kemudian guna chat, connector dan Cortex | Dialog VPN Android muncul; hanya aplikasi itu disekat | Aksara hilang internet |

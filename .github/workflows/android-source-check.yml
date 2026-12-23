@@ -129,6 +129,7 @@ jobs:
       - run: python3 -m unittest android-native/ci/test_stage_online_workstation.py
       - run: python3 -m unittest android-native/ci/test_validate_upgrade.py
       - run: python3 -m unittest android-native/ci/test_render_sbom_license_texts.py
+      - run: python3 android-native/tools/test_pinned_download.py
       - run: python3 -m unittest discover -s android-native/ci -p test_verify_retired_assets_apk.py
       - run: python3 -m unittest discover -s android-native/ci -p test_check_jni_classes.py
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py

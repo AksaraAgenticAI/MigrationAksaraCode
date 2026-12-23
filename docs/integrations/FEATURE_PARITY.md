@@ -9,7 +9,7 @@ Every row has one of four classes:
 - **Technical limit**: missing or reduced for the technical reason given.
 - **Licence or platform**: missing because of a licence, trademark or platform rule.
 
-## Tayang (Video Streaming, from NewPipe)
+## Stream (Video Streaming, from NewPipe)
 
 Upstream's own screens and code, compiled as a module.
 
@@ -23,7 +23,7 @@ Upstream's own screens and code, compiled as a module.
 | NewPipe name and logo | Licence or platform | Trademark policy: official builds only |
 | Update check, crash e-mail to the upstream team | Licence or platform | This is not an official build; reports go to the Aksara issue tracker |
 
-## Suntingan (Video Editor, from Concat)
+## Editor (Video Editor, from Concat)
 
 Upstream's Android application with its Rust engine built from source.
 

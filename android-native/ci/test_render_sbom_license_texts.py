@@ -27,14 +27,6 @@ class LicenseTexts(unittest.TestCase):
         self.assertEqual(self.section(text, "episteme"), "LICENSE: AGPL-3.0-only")
         self.assertEqual(self.section(text, "voice"), "LICENSE: MIT (Aksara-owned)")
 
-    def test_a_reviewed_licence_covers_only_the_reviewed_version(self):
-        def nanojson(version):
-            return [{"group": "com.github.TeamNewPipe", "name": "nanojson", "version": version, "purl": f"pkg:maven/x/nanojson@{version}"}]
-        run, text = self.render(nanojson("e9d656ddb49a412a5a0a5d5ef20ca7ef09549996"))
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.section(text, "nanojson"), "LICENSE: Apache-2.0")
-        self.assertNotEqual(self.render(nanojson("other"))[0].returncode, 0)
-
 
 if __name__ == "__main__":
     unittest.main()

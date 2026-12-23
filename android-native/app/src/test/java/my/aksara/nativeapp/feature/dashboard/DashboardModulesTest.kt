@@ -6,7 +6,7 @@ import org.junit.Test
 class DashboardModulesTest {
     @Test fun ownerOrderAndLabels() {
         assertEquals(listOf(
-            "Mochy" to "Music Player","Tayang" to "Video Streaming","Suntingan" to "Video Editor",
+            "Mochy" to "Music Player","Stream" to "Video Streaming","Editor" to "Video Editor",
             "Studio" to "Generative Media","Weather" to "Weather Forecast","OpenHikes" to "Maps & Navigation",
             "Episteme Reader" to "Books & Documents","Platen" to "Writing","Warden" to "Network Protection"
         ),DashboardModules.all.map{it.primary to it.secondary})

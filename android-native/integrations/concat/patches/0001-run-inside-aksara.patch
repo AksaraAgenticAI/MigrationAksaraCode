@@ -56,7 +56,7 @@ index 9d6c2fd..967660e 100644
  
 -val Context.concat: ConcatApplication get() = applicationContext as ConcatApplication
 +/** What this modified build calls itself: upstream's trademark policy reserves its own name. */
-+const val PRODUCT_NAME = "Suntingan"
++const val PRODUCT_NAME = "Editor"
 +
 +val Context.concat: ConcatApplication get() = ConcatApplication.of(this)
 diff --git a/android-native/app/src/main/java/app/concat/editor/MainActivity.kt b/android-native/app/src/main/java/app/concat/editor/MainActivity.kt

@@ -7,7 +7,8 @@ import json
 import os
 from pathlib import Path
 import tempfile
-import urllib.request
+
+import pinned_download
 
 
 def valid(path, expected):
@@ -28,16 +29,18 @@ def prepare(root, entries):
         os.close(fd)
         temp = Path(temp_name)
         try:
-            with urllib.request.urlopen(entry["url"], timeout=120) as response, gzip.GzipFile(fileobj=response) as src, temp.open("wb") as out:
-                remaining = entry["bytes"]
-                while remaining:
-                    chunk = src.read(min(65536, remaining))
-                    if not chunk:
-                        raise ValueError("Truncated model: " + entry["path"])
-                    out.write(chunk)
-                    remaining -= len(chunk)
-                if src.read(1):
-                    raise ValueError("Model size mismatch: " + entry["path"])
+            def save(response):
+                with gzip.GzipFile(fileobj=response) as src, temp.open("wb") as out:
+                    remaining = entry["bytes"]
+                    while remaining:
+                        chunk = src.read(min(65536, remaining))
+                        if not chunk:
+                            raise ValueError("Truncated model: " + entry["path"])
+                        out.write(chunk)
+                        remaining -= len(chunk)
+                    if src.read(1):
+                        raise ValueError("Model size mismatch: " + entry["path"])
+            pinned_download.fetch(entry["url"], 120, save)
             if not valid(temp, entry):
                 raise ValueError("Model checksum mismatch: " + entry["path"])
             os.replace(temp, dest)

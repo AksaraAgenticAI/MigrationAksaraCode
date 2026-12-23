@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Pinned independent NCNN and Halide AOT build. Linux x86_64 host; no compiler in APK."""
-import argparse, hashlib, pathlib, shutil, subprocess, tarfile, urllib.request, zipfile
+import argparse, hashlib, pathlib, shutil, subprocess, tarfile, zipfile
 from pathlib import Path
+import pinned_download
 
 NCNN = "https://github.com/Tencent/ncnn/releases/download/20260526/ncnn-20260526-android-vulkan.zip"
 HALIDE = "https://github.com/halide/Halide/releases/download/v21.0.0/Halide-21.0.0-x86-64-linux-b629c80de18f1534ec71fddd8b567aa7027a0876.tar.gz"
@@ -15,12 +16,14 @@ def fetch(url, path, limit, digest=None):
     path.parent.mkdir(parents=True,exist_ok=True)
     temp=path.with_suffix(path.suffix+".partial")
     try:
-        with urllib.request.urlopen(url,timeout=120) as src,temp.open("wb") as dst:
-            size=0
-            while chunk:=src.read(1024*1024):
-                size+=len(chunk)
-                if size>limit: raise RuntimeError("Download exceeds bound")
-                dst.write(chunk)
+        def save(src):
+            with temp.open("wb") as dst:
+                size=0
+                while chunk:=src.read(1024*1024):
+                    size+=len(chunk)
+                    if size>limit: raise RuntimeError("Download exceeds bound")
+                    dst.write(chunk)
+        pinned_download.fetch(url,120,save)
         if not ok(temp): raise RuntimeError("Pinned artifact digest mismatch: "+path.name)
         temp.replace(path)
     finally: temp.unlink(missing_ok=True)

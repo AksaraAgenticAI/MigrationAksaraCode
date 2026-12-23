@@ -40,7 +40,7 @@
     "resourcePrefix": "newpipe_",
     "rebrand": {
       "from": "NewPipe",
-      "to": "Tayang",
+      "to": "Stream",
       "keepNames": [
         "donation_encouragement",
         "website_encouragement",

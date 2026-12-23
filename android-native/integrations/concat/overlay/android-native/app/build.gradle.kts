@@ -140,7 +140,7 @@ abstract class ConcatLocales : DefaultTask() {
     /** A modified build may not carry the upstream name; "Concat Hub" is still their service. */
     private fun renamed(text: String) = text
         .replace("github.com/jub0t/concat", "github.com/AksaraAgenticAI/MigrationAksaraCode")
-        .replace(Regex("""\bConcat\b(?! Hub)"""), "Suntingan")
+        .replace(Regex("""\bConcat\b(?! Hub)"""), "Editor")
 
     private fun xml(text: String, formatted: Boolean): String {
         var out = text

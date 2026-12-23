@@ -67,6 +67,6 @@ for (const name of Object.keys(upstreams)) {
 }
 
 test('a reserved upstream name is not used as a product name', () => {
-  assert.equal(upstreams.newpipe.rebrand.to, 'Tayang');
-  assert.match(read('android-native/integrations/concat/patches/0001-run-inside-aksara.patch'), /PRODUCT_NAME = "Suntingan"/);
+  assert.equal(upstreams.newpipe.rebrand.to, 'Stream');
+  assert.match(read('android-native/integrations/concat/patches/0001-run-inside-aksara.patch'), /PRODUCT_NAME = "Editor"/);
 });

@@ -34,10 +34,10 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | Warden | Keeps the local VPN running. Granted at installation |
 | Usage access | Warden | Data use per application while protection is off. Android Settings owns the switch |
 | `CAMERA` | Warden | Scans a WireGuard QR code |
-| `RECORD_AUDIO` | Suntingan | Records a voiceover |
-| `SYSTEM_ALERT_WINDOW` | Tayang | Popup player. Android Settings owns the switch |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Tayang, Episteme Reader | Playback and reading aloud off screen. Granted at installation |
-| `WRITE_EXTERNAL_STORAGE` (Android 9 and older), `READ_EXTERNAL_STORAGE` (Android 12 and older) | Tayang, Episteme Reader | Downloads and opening books on older Android versions |
+| `RECORD_AUDIO` | Editor | Records a voiceover |
+| `SYSTEM_ALERT_WINDOW` | Stream | Popup player. Android Settings owns the switch |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Stream, Episteme Reader | Playback and reading aloud off screen. Granted at installation |
+| `WRITE_EXTERNAL_STORAGE` (Android 9 and older), `READ_EXTERNAL_STORAGE` (Android 12 and older) | Stream, Episteme Reader | Downloads and opening books on older Android versions |
 | `POST_NOTIFICATIONS` | All | Playback, downloads, exports, protection status |
 
 ## Granted at installation

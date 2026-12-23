@@ -24,7 +24,7 @@
             android:name="app.concat.editor.MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|locale|layoutDirection"
             android:exported="false"
-            android:label="Suntingan"
+            android:label="Editor"
             android:launchMode="singleTop"
             android:process=":concat"
             android:taskAffinity="${applicationId}.concat"

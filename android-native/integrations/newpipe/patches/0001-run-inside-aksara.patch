@@ -142,9 +142,9 @@ index 7db3439..e1c896d 100644
 -            android:name=".MainActivity"
 -            android:exported="true"
 +            android:name="org.schabi.newpipe.MainActivity"
-+            android:taskAffinity="${applicationId}.tayang"
++            android:taskAffinity="${applicationId}.stream"
 +            android:theme="@style/OpeningTheme"
-+            android:process=":tayang"
++            android:process=":stream"
 +            android:exported="false"
              android:label="@string/app_name"
              android:launchMode="singleTask">
@@ -158,7 +158,7 @@ index 7db3439..e1c896d 100644
  
          <receiver
              android:name="androidx.media.session.MediaButtonReceiver"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="true">
              <intent-filter>
                  <action android:name="android.intent.action.MEDIA_BUTTON" />
@@ -166,7 +166,7 @@ index 7db3439..e1c896d 100644
  
          <service
              android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
-+            android:process=":tayang"
++            android:process=":stream"
              android:enabled="false"
              android:exported="false">
              <meta-data
@@ -176,7 +176,7 @@ index 7db3439..e1c896d 100644
          <service
 -            android:name=".player.PlayerService"
 +            android:name="org.schabi.newpipe.player.PlayerService"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="true"
              android:foregroundServiceType="mediaPlayback">
              <intent-filter>
@@ -187,7 +187,7 @@ index 7db3439..e1c896d 100644
 -            android:name=".player.PlayQueueActivity"
 +            android:name="org.schabi.newpipe.player.PlayQueueActivity"
 +            android:theme="@style/OpeningTheme"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false"
              android:label="@string/title_activity_play_queue"
              android:launchMode="singleTask" />
@@ -196,7 +196,7 @@ index 7db3439..e1c896d 100644
 -            android:name=".settings.SettingsActivity"
 +            android:name="org.schabi.newpipe.settings.SettingsActivity"
 +            android:theme="@style/OpeningTheme"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false"
              android:label="@string/settings" />
  
@@ -204,14 +204,14 @@ index 7db3439..e1c896d 100644
 -            android:name=".about.AboutActivity"
 +            android:name="org.schabi.newpipe.about.AboutActivity"
 +            android:theme="@style/OpeningTheme"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false"
              android:label="@string/title_activity_about" />
  
          <service
 -            android:name=".local.feed.service.FeedLoadService"
 +            android:name="org.schabi.newpipe.local.feed.service.FeedLoadService"
-+            android:process=":tayang"
++            android:process=":stream"
              android:foregroundServiceType="dataSync" />
  
 -        <service
@@ -222,7 +222,7 @@ index 7db3439..e1c896d 100644
          <activity
 -            android:name=".PanicResponderActivity"
 +            android:name="org.schabi.newpipe.PanicResponderActivity"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="true"
              android:launchMode="singleInstance"
              android:noHistory="true"
@@ -232,7 +232,7 @@ index 7db3439..e1c896d 100644
          <activity
 -            android:name=".ExitActivity"
 +            android:name="org.schabi.newpipe.ExitActivity"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false"
              android:label="@string/general_error"
              android:theme="@android:style/Theme.NoDisplay" />
@@ -241,7 +241,7 @@ index 7db3439..e1c896d 100644
 -            android:name=".error.ErrorActivity"
 +            android:name="org.schabi.newpipe.error.ErrorActivity"
 +            android:theme="@style/OpeningTheme"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false" />
  
          <!-- giga get related -->
@@ -249,19 +249,19 @@ index 7db3439..e1c896d 100644
 -            android:name=".download.DownloadActivity"
 +            android:name="org.schabi.newpipe.download.DownloadActivity"
 +            android:theme="@style/OpeningTheme"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false"
              android:label="@string/app_name"
              android:launchMode="singleTask" />
  
          <service android:name="us.shandian.giga.service.DownloadManagerService"
-+            android:process=":tayang"
++            android:process=":stream"
              android:foregroundServiceType="dataSync" />
  
          <activity
 -            android:name=".util.FilePickerActivityHelper"
 +            android:name="org.schabi.newpipe.util.FilePickerActivityHelper"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="true"
              android:label="@string/app_name"
              android:theme="@style/FilePickerThemeDark">
@@ -272,14 +272,14 @@ index 7db3439..e1c896d 100644
 -            android:name=".error.ReCaptchaActivity"
 +            android:name="org.schabi.newpipe.error.ReCaptchaActivity"
 +            android:theme="@style/OpeningTheme"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false"
              android:label="@string/recaptcha" />
  
          <provider
 -            android:name="androidx.core.content.FileProvider"
-+            android:name="org.schabi.newpipe.util.external_communication.TayangFileProvider"
-+            android:process=":tayang"
++            android:name="org.schabi.newpipe.util.external_communication.StreamFileProvider"
++            android:process=":stream"
              android:authorities="${applicationId}.provider"
              android:exported="false"
              android:grantUriPermissions="true">
@@ -289,7 +289,7 @@ index 7db3439..e1c896d 100644
          <activity
 -            android:name=".RouterActivity"
 +            android:name="org.schabi.newpipe.RouterActivity"
-+            android:process=":tayang"
++            android:process=":stream"
              android:excludeFromRecents="true"
              android:exported="true"
              android:label="@string/preferred_open_action_share_menu_title"
@@ -299,7 +299,7 @@ index 7db3439..e1c896d 100644
          <service
 -            android:name=".RouterActivity$FetcherService"
 +            android:name="org.schabi.newpipe.RouterActivity$FetcherService"
-+            android:process=":tayang"
++            android:process=":stream"
              android:foregroundServiceType="dataSync"
              android:exported="false" />
  
@@ -435,7 +435,7 @@ index 3ca2595..c64efa3 100644
              private set
 +
 +        /** Suffix of the manifest process that holds the UI, the player and the downloads. */
-+        const val PROCESS = ":tayang"
++        const val PROCESS = ":stream"
 +
 +        /** Sets this process up, once. The host application calls it. */
 +        @JvmStatic
@@ -477,7 +477,7 @@ index 0000000..09331bf
 + * Older versions keep AppCompat's in-process behaviour.
 + */
 +object AppLanguage {
-+    private const val PREFS = "tayang_language"
++    private const val PREFS = "stream_language"
 +    private const val KEY = "tag"
 +    private val activities = mutableSetOf<Activity>()
 +    private val systemHandled = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
@@ -851,11 +851,11 @@ index 31d42d7..6e4468b 100644
  
      fun isLastUpdateCheckExpired(expiry: Long): Boolean {
          return Instant.ofEpochSecond(expiry) < Instant.now()
-diff --git a/app/src/main/java/org/schabi/newpipe/util/external_communication/TayangFileProvider.kt b/app/src/main/java/org/schabi/newpipe/util/external_communication/TayangFileProvider.kt
+diff --git a/app/src/main/java/org/schabi/newpipe/util/external_communication/StreamFileProvider.kt b/app/src/main/java/org/schabi/newpipe/util/external_communication/StreamFileProvider.kt
 new file mode 100644
 index 0000000..48c31a9
 --- /dev/null
-+++ b/app/src/main/java/org/schabi/newpipe/util/external_communication/TayangFileProvider.kt
++++ b/app/src/main/java/org/schabi/newpipe/util/external_communication/StreamFileProvider.kt
 @@ -0,0 +1,9 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
@@ -865,7 +865,7 @@ index 0000000..48c31a9
 +import androidx.core.content.FileProvider
 +
 +/** Its own subclass: one app can declare FileProvider only once. */
-+class TayangFileProvider : FileProvider()
++class StreamFileProvider : FileProvider()
 diff --git a/app/src/main/java/org/schabi/newpipe/util/text/TextLinkifier.java b/app/src/main/java/org/schabi/newpipe/util/text/TextLinkifier.java
 index da195d0..fac87e6 100644
 --- a/app/src/main/java/org/schabi/newpipe/util/text/TextLinkifier.java
@@ -2647,7 +2647,7 @@ index 528542c..701b03d 100644
      <string name="preferred_open_action_share_menu_title">@string/app_name</string>
      <string name="leakcanary">LeakCanary</string>
      <string name="caption_file_name">%1$s-%2$s</string>
-+    <string name="app_name">Tayang</string>
++    <string name="app_name">Stream</string>
  </resources>
 diff --git a/shared/src/androidMain/AndroidManifest.xml b/shared/src/androidMain/AndroidManifest.xml
 index ce49621..f445c83 100644
@@ -2657,7 +2657,7 @@ index ce49621..f445c83 100644
      <application>
          <activity
              android:name="net.newpipe.app.ComposeActivity"
-+            android:process=":tayang"
++            android:process=":stream"
              android:exported="false"
              android:windowSoftInputMode="adjustResize" />
      </application>

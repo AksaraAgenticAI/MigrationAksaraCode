@@ -185,8 +185,8 @@ private val panelRadius=28.dp
 }
 
 @Composable private fun DashboardCard(module:DashboardModule,onClick:()->Unit) {
-    val primary=uiLabel(module.primary,module.primaryMs)
-    val secondary=uiLabel(module.secondary,module.secondaryMs)
+    val primary=module.primary
+    val secondary=module.secondary
     // Two text lines each are reserved at the current font scale, so every card in a row has the same height.
     val height=(60f+72f*LocalDensity.current.fontScale).dp
     AksaraGlassSurface(Modifier.fillMaxWidth().height(height).aksaraBouncyClick(onClick=onClick)

@@ -1042,9 +1042,9 @@
    },
    "ranked": [
     "execution-editor-debugger",
-    "cortex-workstation",
     "product-history",
-    "feature-status"
+    "feature-status",
+    "retired-features"
    ]
   },
   {

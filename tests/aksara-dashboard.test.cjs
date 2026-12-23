@@ -14,7 +14,7 @@ const settings=read(main+"feature/chat/AksaraSettings.kt");
 
 test("module identities live in one file, in the owner's order, without protected names",()=>{
  const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
- assert.deepEqual(rows,[["Mochy","Music Player"],["Tayang","Video Streaming"],["Suntingan","Video Editor"],["Studio","Generative Media"],
+ assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Video Streaming"],["Editor","Video Editor"],["Studio","Generative Media"],
   ["Weather","Weather Forecast"],["OpenHikes","Maps & Navigation"],["Episteme Reader","Books & Documents"],["Platen","Writing"],["Warden","Network Protection"]]);
  for(const [name] of rows.filter(([n])=>!["Studio","Weather"].includes(n)))
   for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);

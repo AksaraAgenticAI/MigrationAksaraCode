@@ -63,8 +63,10 @@ val prepareOcrAssets = tasks.register("prepareOcrAssets") {
         val manifest = StringBuilder()
         models.forEach { (name, sha) ->
             val file = dir.resolve(name)
-            URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$name").openStream()
-                .use { input -> file.outputStream().use { input.copyTo(it) } }
+            val url = URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$name")
+            fun save() = url.openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+            // One dropped connection must not fail a build; the checksum below still decides.
+            runCatching { save() }.getOrElse { Thread.sleep(5000); save() }
             val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
             check(digest == sha) { "Checksum mismatch: $name" }
             manifest.append("$name\t${file.length()}\t$sha\n")
