@@ -71,6 +71,14 @@ cmp "$WORK/ort/jni/arm64-v8a/libonnxruntime.so" "$INSTALL/lib/libonnxruntime.so"
 TOOLCHAIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 READ_ELF="$TOOLCHAIN/llvm-readelf"
 NM="$TOOLCHAIN/llvm-nm"
+# Reads all of the output before searching it: "tool | grep -q" stops reading at the first match, and a
+# tool that is still writing then fails (LLVM exits with 74), so a passed check could end the build.
+assert_output_has() {
+  local expected="$1" output
+  shift
+  output="$("$@")"
+  grep -qF -- "$expected" <<< "$output"
+}
 assert_16k_alignment() {
   local file="$1"
   local alignments
@@ -84,11 +92,11 @@ assert_16k_alignment() {
   done
 }
 assert_16k_alignment "$WORK/ort/jni/arm64-v8a/libonnxruntime.so"
-"$READ_ELF" -h "$INSTALL/lib/libsherpa-onnx-jni.so" | grep -q 'AArch64'
+assert_output_has 'AArch64' "$READ_ELF" -h "$INSTALL/lib/libsherpa-onnx-jni.so"
 assert_16k_alignment "$INSTALL/lib/libsherpa-onnx-jni.so"
 assert_16k_alignment "$INSTALL/lib/libsherpa-onnx-c-api.so"
-"$READ_ELF" -d "$INSTALL/lib/libsherpa-onnx-c-api.so" | grep -q 'libonnxruntime.so'
-"$NM" -D --defined-only "$INSTALL/lib/libsherpa-onnx-c-api.so" | grep -q 'SherpaOnnxGetOnnxruntimeVersionStr'
+assert_output_has 'libonnxruntime.so' "$READ_ELF" -d "$INSTALL/lib/libsherpa-onnx-c-api.so"
+assert_output_has 'SherpaOnnxGetOnnxruntimeVersionStr' "$NM" -D --defined-only "$INSTALL/lib/libsherpa-onnx-c-api.so"
 
 cmake -S "$ROOT/android-native/engine/speech-local/src/main/cpp" \
   -B "$WORK/aksara-jni-build" \
@@ -102,8 +110,8 @@ cmake -S "$ROOT/android-native/engine/speech-local/src/main/cpp" \
   -DONNXRUNTIME_LIB_DIR="$WORK/ort/jni/arm64-v8a" \
   -DCMAKE_BUILD_TYPE=Release
 cmake --build "$WORK/aksara-jni-build" --parallel 2
-"$READ_ELF" -h "$WORK/aksara-jni-build/libaksara_speech_local_jni.so" | grep -q 'AArch64'
-"$READ_ELF" -d "$WORK/aksara-jni-build/libaksara_speech_local_jni.so" | grep -q 'libsherpa-onnx-c-api.so'
+assert_output_has 'AArch64' "$READ_ELF" -h "$WORK/aksara-jni-build/libaksara_speech_local_jni.so"
+assert_output_has 'libsherpa-onnx-c-api.so' "$READ_ELF" -d "$WORK/aksara-jni-build/libaksara_speech_local_jni.so"
 assert_16k_alignment "$WORK/aksara-jni-build/libaksara_speech_local_jni.so"
 
 mkdir -p "$ROOT/.native-build/artifacts/sherpa-onnx-arm64"
@@ -117,7 +125,7 @@ cp "$WORK/ort/jni/arm64-v8a/libonnxruntime.so" "$ROOT/.native-build/artifacts/sh
 cp "$WORK/aksara-jni-build/libaksara_speech_local_jni.so" "$ROOT/.native-build/artifacts/sherpa-onnx-arm64/"
 cp "$WORK/source/LICENSE" "$ROOT/.native-build/artifacts/sherpa-onnx-arm64/"
 ARTIFACT_DIR="$ROOT/.native-build/artifacts/sherpa-onnx-arm64"
-strings "$WORK/ort/jni/arm64-v8a/libonnxruntime.so" | grep -q "VERS_$ORT_VERSION"
+assert_output_has "VERS_$ORT_VERSION" strings "$WORK/ort/jni/arm64-v8a/libonnxruntime.so"
 printf 'ONNX Runtime Android %s\\n' "$ORT_VERSION" > "$ARTIFACT_DIR/ONNX-Runtime-version.txt"
 {
   for library in "$ARTIFACT_DIR"/*.so; do
