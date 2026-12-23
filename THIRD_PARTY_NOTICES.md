@@ -32,7 +32,7 @@ Material they carry:
 - **Episteme Reader**: PDFium (BSD-3-Clause and Apache-2.0), libmobi (LGPL-3.0-or-later), md4c (MIT), WOFF2 and Brotli (MIT), MathJax (Apache-2.0), Lato, Lexend, Lora and Merriweather (OFL-1.1), Roboto Mono (Apache-2.0). Its page textures have no licence file upstream and must be reviewed before a public release.
 - **OpenHikes**: map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap © OpenMapTiles, paths through the Overpass API, and heights from Open-Meteo made with Copernicus DEM data © DLR e.V. and © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA.
 
-Dashboard logos: the marks of Mochy (GPL-3.0), Warden (GPL-3.0), Episteme Reader (AGPL-3.0) and OpenHikes (MIT, `App_icon_1.4.png`) come from the pinned upstream sources and are shown on AKSARA's shared tile, scaled, with the background adjusted. They name those projects and imply no endorsement. The other eight logos are original AKSARA artwork; NewPipe's and Concat's marks are not used.
+Dashboard logos: the marks of Mochy (GPL-3.0), Warden (GPL-3.0), Episteme Reader (AGPL-3.0) and OpenHikes (MIT, `App_icon_1.4.png`) come from the pinned upstream sources and are shown on AKSARA's shared tile, scaled, with the background adjusted; Warden's shield and check also gain shading and rings. They name those projects and imply no endorsement. The other eight logos are original AKSARA artwork; NewPipe's and Concat's marks are not used.
 
 OpenHikes' MIT permission notice:
 
