@@ -21,6 +21,7 @@
    },
    "ranked": [
     "aksara-overview",
+    "dashboard-widgets",
     "feature-status",
     "forge-product"
    ]
@@ -846,6 +847,29 @@
    ]
   },
   {
+   "id": "writing-ms",
+   "question": "Macam mana nak guna mesin taip untuk tulis draf?",
+   "expect": {
+    "first": "writing-studio"
+   },
+   "ranked": [
+    "writing-studio",
+    "offline-use"
+   ]
+  },
+  {
+   "id": "writing-en",
+   "question": "How does the typewriter export a draft?",
+   "expect": {
+    "includes": [
+     "writing-studio"
+    ]
+   },
+   "ranked": [
+    "writing-studio"
+   ]
+  },
+  {
    "id": "history-delete-many",
    "question": "macam mana nak delete banyak chat sekali",
    "expect": {
@@ -887,8 +911,7 @@
    },
    "ranked": [
     "aksara-hub",
-    "aksara-overview",
-    "today-library"
+    "aksara-overview"
    ]
   },
   {
@@ -898,8 +921,7 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models",
-    "dashboard-widgets"
+    "ai-models"
    ]
   },
   {
@@ -920,8 +942,7 @@
     "first": "document-intelligence"
    },
    "ranked": [
-    "document-intelligence",
-    "execution-local-media"
+    "document-intelligence"
    ]
   },
   {
