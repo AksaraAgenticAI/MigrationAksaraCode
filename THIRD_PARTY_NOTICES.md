@@ -14,6 +14,7 @@ Pinned commits, name rules and status are in `docs/integrations/UPSTREAM_REGISTR
 
 | Application | Upstream and copyright | License |
 |---|---|---|
+| Mochy | realidkroo/mochy-music, its contributors | GPL-3.0 |
 | Warden | sammyZi/warden, its contributors | GPL-3.0 |
 | Editor | jub0t/concat, its contributors | AGPL-3.0-or-later |
 | Stream | TeamNewPipe/NewPipe, NewPipe contributors | GPL-3.0-or-later |
@@ -24,6 +25,7 @@ Stream and Editor are modified versions, not made or endorsed by NewPipe e.V. or
 
 Material they carry:
 
+- **Mochy**: Inter and BBH Bartle (OFL-1.1), Kuromoji with the IPADIC dictionary (Apache-2.0 and the NAIST licence), and the parts listed in its own `third_party_notices.txt`, which is in the APK and in its About screen.
 - **Warden**: Rubik and Pixelify Sans (OFL-1.1), Phosphor icons (MIT), 3dicons (CC0), Natural Earth (public domain), and IP geolocation by [DB-IP](https://db-ip.com) (CC BY 4.0).
 - **Editor**: FFmpeg built from source as LGPL-2.1-or-later without GPL or non-free parts, whisper.cpp (MIT), Silero VAD (MIT), DeepFilterNet 3 (MIT or Apache-2.0), Beat This (MIT), Bungee (MPL-2.0) and the OFL title fonts. Upstream's `THIRD_PARTY_NOTICES.md` and the licence beside each font give the full text.
 - **Stream**: the licence texts inside its About screen.

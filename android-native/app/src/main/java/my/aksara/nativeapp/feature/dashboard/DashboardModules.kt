@@ -14,7 +14,7 @@ internal object DashboardModules {
      * Launch Activity (fully qualified class name) of each integrated application module.
      * A card exists only while its class is declared in this package: there are no placeholder cards.
      */
-    val MUSIC_ACTIVITY:String?=null
+    const val MUSIC_ACTIVITY="com.mochyy.mochymusic.MainActivity"
     const val STREAMING_ACTIVITY="org.schabi.newpipe.MainActivity"
     const val EDITOR_ACTIVITY="app.concat.editor.MainActivity"
     const val READER_ACTIVITY="com.aryan.reader.MainActivity"

@@ -27,6 +27,15 @@ dependencyResolutionManagement {
             version("ksp", "2.3.12")
             version("composeMultiplatform", "1.12.2")
         }
+        create("mochyLibs") {
+            from(files(upstreams.resolve("checkouts/mochy/gradle/libs.versions.toml")))
+            version("kotlin", "2.4.21")
+            version("ksp", "2.3.12")
+            // One version of each library ends up in the APK, so upstream is compiled against that one.
+            version("compose", "1.12.1")
+            version("material3", "1.5.0-alpha17")
+            version("media3", "1.11.1")
+        }
         create("newpipeLibs") { from(files(upstreams.resolve("checkouts/newpipe/gradle/libs.versions.toml"))) }
     }
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -48,7 +57,8 @@ dependencyResolutionManagement {
         google()
         // Keep this before Maven Central so CI can resolve Kotlin compiler artifacts during rate limits.
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
-        mavenCentral()
+        // One of Mochy's libraries only exists on JitPack, and a rate limited Maven Central would end the search before it.
+        mavenCentral { content { excludeGroup("com.github.racra") } }
         maven { url = uri("https://jitpack.io") }
     }
 }
@@ -65,8 +75,9 @@ fun integrate(name: String, vararg modules: String) {
     include(":$name")
     project(":$name").projectDir = upstreams.resolve(name)
     modules.forEach { module ->
-        include(":$name:$module")
-        project(":$name:$module").projectDir = upstreams.resolve("checkouts/$name/$module")
+        val path = ":$name:${module.substringAfterLast('/')}"
+        include(path)
+        project(path).projectDir = upstreams.resolve("checkouts/$name/$module")
     }
 }
 integrate(
@@ -75,6 +86,8 @@ integrate(
 )
 integrate("newpipe", "app", "shared")
 integrate("episteme", "app", "shared")
+// Upstream groups its modules in folders; here they are all direct children of :mochy.
+integrate("mochy", "app", "providers/lastfm", "providers/shazamkit", "modules/api", "modules/pack", "modules/bridge", "modules/monochrome", "modules/jiosaavn")
 include(":concat")
 project(":concat").projectDir = upstreams.resolve("checkouts/concat/android-native/app")
 

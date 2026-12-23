@@ -9,6 +9,28 @@ Every row has one of four classes:
 - **Technical limit**: missing or reduced for the technical reason given.
 - **Licence or platform**: missing because of a licence, trademark or platform rule.
 
+## Mochy (Music Player, from Mochy Music)
+
+Upstream's own screens and code in its F-Droid flavour, compiled as a module. Its files, databases and preferences sit in a folder of its own.
+
+| Feature | Class | Note |
+|---|---|---|
+| Search, home, artists, albums, playlists, queue, library, history, recap | Awaiting device | |
+| Background playback, lock screen player, Android Auto, widgets | Awaiting device | |
+| Lyrics, floating lyrics, translation, equaliser, crossfade, USB audio | Awaiting device | |
+| Downloads, music on the phone, importing from other services | Awaiting device | Accounts are optional |
+| Profiles, transfer file, scheduled backup | Awaiting device | Upstream moves its whole application folder; here every move and delete is limited to Mochy's own files, which `HostFilesStayPutTest` in the module covers |
+| Landscape | Awaiting device | Always on; upstream hides it under Experimental |
+| Community packs and scripts | Awaiting device | They run in an isolated process without files, keys or network. Code signed by upstream gets no exception |
+| Modules installed as separate APKs, upstream's preinstalled pack | Licence or platform | No external installation, and no code inside the APK whose source is not in the pinned tree |
+| Last.fm, Discord, Dropbox and OneDrive sign-in | Licence or platform | Upstream's private application keys are not in its source |
+| Casting to Chromecast and DLNA devices | Awaiting device | Upstream's own open-source sender, without Play Services |
+| Upstream's donation prompt | Awaiting device | Kept as upstream wrote it |
+| Google Drive backup | Licence or platform | Proprietary Google SDK |
+| Friends and shared playlists at upstream's service | Licence or platform | The service refuses unofficial builds |
+| Alternative launcher icons, updater | Licence or platform | There is one application and one updater: Aksara's |
+| Television interface | Technical limit | Aksara has no television launcher |
+
 ## Stream (Video Streaming, from NewPipe)
 
 Upstream's own screens and code, compiled as a module.

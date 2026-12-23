@@ -34,10 +34,15 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | Warden | Keeps the local VPN running. Granted at installation |
 | Usage access | Warden | Data use per application while protection is off. Android Settings owns the switch |
 | `CAMERA` | Warden | Scans a WireGuard QR code |
-| `RECORD_AUDIO` | Editor | Records a voiceover |
-| `SYSTEM_ALERT_WINDOW` | Stream | Popup player. Android Settings owns the switch |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Stream, Episteme Reader | Playback and reading aloud off screen. Granted at installation |
-| `WRITE_EXTERNAL_STORAGE` (Android 9 and older), `READ_EXTERNAL_STORAGE` (Android 12 and older) | Stream, Episteme Reader | Downloads and opening books on older Android versions |
+| `RECORD_AUDIO` | Editor, Mochy | Records a voiceover; recognises a song when asked |
+| `SYSTEM_ALERT_WINDOW` | Stream, Mochy | Popup player and floating lyrics. Android Settings owns the switch |
+| `READ_MEDIA_AUDIO` | Mochy | Songs already on the phone |
+| `BLUETOOTH_CONNECT` | Mochy | Resumes on, and names, the connected headphones |
+| `ACCESS_LOCAL_NETWORK`, `CHANGE_WIFI_MULTICAST_STATE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | Mochy | The device link, off until a device is paired |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Mochy | Offered for playback that Android keeps stopping |
+| `POST_PROMOTED_NOTIFICATIONS` | Mochy | Lyrics as a live update on Android 16. Granted at installation |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Stream, Episteme Reader, Mochy | Playback and reading aloud off screen. Granted at installation |
+| `WRITE_EXTERNAL_STORAGE` (Android 9 and older), `READ_EXTERNAL_STORAGE` (Android 12 and older) | Stream, Episteme Reader, Mochy | Downloads, music and opening books on older Android versions |
 | `POST_NOTIFICATIONS` | All | Playback, downloads, exports, protection status |
 
 ## Granted at installation

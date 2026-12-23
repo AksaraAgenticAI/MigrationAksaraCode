@@ -64,5 +64,21 @@
       "shared"
     ],
     "resourcePrefix": "episteme_"
+  },
+  "mochy": {
+    "repository": "https://github.com/realidkroo/mochy-music",
+    "commit": "2f5b168ebb3bd595570271712cf32a6af675c806",
+    "catalog": "mochyLibs",
+    "modules": [
+      "app",
+      "providers/lastfm",
+      "providers/shazamkit",
+      "modules/api",
+      "modules/pack",
+      "modules/bridge",
+      "modules/monochrome",
+      "modules/jiosaavn"
+    ],
+    "resourcePrefix": "mochy_"
   }
 }

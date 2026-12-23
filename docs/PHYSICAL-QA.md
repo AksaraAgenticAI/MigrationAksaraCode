@@ -91,3 +91,8 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D16 | Gutenberg, Words of Wisdom, Puisi | Rupa baharu, semua kandungan lama masih ada | Kulit buku tidak muncul ketika ada internet |
 | D17 | Tablet, foldable atau split screen | Susun atur berubah tanpa memulakan semula kerja | Kandungan terpotong |
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
+| D19 | Mochy: cari dan mainkan lagu, kunci skrin, sambung fon kepala, muat turun satu lagu | Main di latar; Back kembali ke Aksara; lagu muat turun main tanpa internet | Senyap, crash, notifikasi hilang |
+| D20 | Mochy: tukar profil, pulihkan fail transfer; kemudian semak chat, Memory dan Cortex Aksara | Hanya data Mochy berubah | **Data Aksara hilang: hentikan ujian dan lapor segera** |
+| D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan tajuk; ikon henti menjeda; Live Execution membuka aplikasi itu | Island kosong atau tajuk lama kekal |
+| D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
+| D23 | Rakam pendakian, kemudian kembali ke chat | Island memaparkan jarak dan membuka peta | Tiada paparan |

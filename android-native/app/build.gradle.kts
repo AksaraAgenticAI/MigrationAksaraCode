@@ -8,6 +8,9 @@ import java.nio.file.StandardCopyOption
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    // An APK has one Hilt root. AksaraApplication is it, for Mochy, whose process alone builds anything with it.
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
 }
 // Studio V3 is Cloud-only.
 // Standalone Android: reject legacy website rollback explicitly.
@@ -484,6 +487,9 @@ dependencies {
     implementation(project(":concat"))
     implementation(project(":newpipe:app"))
     implementation(project(":episteme:app"))
+    implementation(project(":mochy:app"))
+    implementation("com.google.dagger:hilt-android:2.60.1")
+    ksp("com.google.dagger:hilt-android-compiler:2.60.1")
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom); androidTestImplementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
