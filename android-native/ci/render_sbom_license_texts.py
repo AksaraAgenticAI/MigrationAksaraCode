@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import pathlib
+import re
 import sys
 from collections import defaultdict
 
@@ -19,20 +20,57 @@ apache_license_path = pathlib.Path(__file__).parents[1] / "app/src/main/assets/l
 apache_license_text = apache_license_path.read_text(encoding="utf-8")
 aksara_license_path = pathlib.Path(__file__).parents[1] / "app/src/main/assets/licenses/AKSARA-MIT.txt"
 aksara_license_text = aksara_license_path.read_text(encoding="utf-8")
+licenses = apache_license_path.parent
+# Integrated applications are modules of this build but keep their upstream licence.
+integrated = {
+    "warden": ("GPL-3.0", "GPL-3.0.txt", "https://github.com/sammyZi/warden"),
+    "newpipe": ("GPL-3.0-or-later", "GPL-3.0.txt", "https://github.com/TeamNewPipe/NewPipe"),
+    "concat": ("AGPL-3.0-or-later", "AGPL-3.0.txt", "https://github.com/jub0t/concat"),
+    "episteme": ("AGPL-3.0-only", "AGPL-3.0.txt", "https://github.com/Aryan-Raj3112/episteme"),
+    "mochy": ("GPL-3.0", "GPL-3.0.txt", "https://github.com/realidkroo/mochy-music"),
+}
+# Published without licence metadata; read from the upstream source of the same version.
+undeclared = {
+    ("com.github.lisawray.groupie", "groupie-viewbinding", "2.10.1"): (
+        "MIT", pathlib.Path(__file__).parent / "sbom-metadata/licenses/groupie-MIT.txt",
+        "https://github.com/lisawray/groupie/blob/2.10.1/LICENSE.md"),
+    ("com.github.TeamNewPipe", "nanojson", "e9d656ddb49a412a5a0a5d5ef20ca7ef09549996"): (
+        "Apache-2.0", apache_license_path,
+        "https://github.com/TeamNewPipe/nanojson/blob/e9d656ddb49a412a5a0a5d5ef20ca7ef09549996/src/main/java/com/grack/nanojson/JsonParser.java"),
+    ("cz.adaptech.tesseract4android", "tesseract4android", "4.9.0"): (
+        "Apache-2.0", apache_license_path,
+        "https://github.com/adaptech-cz/Tesseract4Android/blob/4.9.0/LICENSE"),
+}
 bundles = {}
 references = []
 missing = []
+
+def add_known(license_name, path, origin, user):
+    text = path.read_text(encoding="utf-8")
+    key = (license_name, hashlib.sha256(text.encode("utf-8")).hexdigest())
+    bundle = bundles.setdefault(key, {"name": license_name, "text": text, "used_by": set()})
+    bundle["used_by"].add(user)
+    bundle.setdefault("sources", set()).add(origin)
 
 for component in components:
     name = component.get("name", "unknown")
     version = component.get("version", "unspecified")
     purl = component.get("purl", "")
     if purl.startswith("pkg:maven/AksaraNative"):
+        owner = next((part for part in re.split(r"[./@:?]", purl.removeprefix("pkg:maven/")) if part in integrated), None)
+        if owner:
+            license_name, file, origin = integrated[owner]
+            add_known(license_name, licenses / file, origin, (name, version, purl))
+            continue
         key = ("MIT (Aksara-owned)", hashlib.sha256(aksara_license_text.encode("utf-8")).hexdigest())
         bundle = bundles.setdefault(key, {"name": "MIT (Aksara-owned)", "text": aksara_license_text, "used_by": set(), "sources": set()})
         bundle["used_by"].add((name, version, purl))
         continue
     license_entries = component.get("licenses") or []
+    known = undeclared.get((component.get("group"), name, version))
+    if not license_entries and known:
+        add_known(*known, (name, version, purl))
+        continue
     if not license_entries:
         missing.append(f"{name}@{version}:no-license-metadata")
         continue
