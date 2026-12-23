@@ -123,7 +123,7 @@ jobs:
           node scripts/global-ui-audit.cjs
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
-      - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py
+      - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py android-native/ci/test_check_e5_apk_assets.py
       - run: python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - run: python3 -m unittest android-native/ci/test_bootstrap_snapshot_check.py
       - run: python3 -m unittest android-native/ci/test_stage_online_workstation.py
