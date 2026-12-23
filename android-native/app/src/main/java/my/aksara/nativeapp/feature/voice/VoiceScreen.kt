@@ -144,7 +144,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            // Three primary controls only. PTT and captions remain in Voice & Audio settings.
+            // Three primary controls only. PTT and captions remain in Settings > Audio.
             AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().height(76.dp),
                 radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                 Row(Modifier.align(Alignment.Center),horizontalArrangement=Arrangement.spacedBy(27.dp),

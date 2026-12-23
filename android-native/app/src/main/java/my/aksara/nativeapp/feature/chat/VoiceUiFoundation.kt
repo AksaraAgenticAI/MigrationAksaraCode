@@ -109,8 +109,8 @@ internal object TranscriptFollow{
     if(speech.recoveryPurpose!=purpose)return
     val context=LocalContext.current
     val allowed=my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(context)
-    if(!allowed)AksaraText(uiLabel("Your Android speech service may send audio online. Allow automatic system fallback for future microphone, notes and translation requests? You can revoke this in Voice & Audio.",
-        "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan sandaran automatik untuk mikrofon, nota dan terjemahan? Kebenaran boleh ditarik balik dalam Suara & Audio."),size=11f)
+    if(!allowed)AksaraText(uiLabel("Your Android speech service may send audio online. Allow automatic system fallback for future microphone, notes and translation requests? You can revoke this in Settings, Audio.",
+        "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan sandaran automatik untuk mikrofon, nota dan terjemahan? Kebenaran boleh ditarik balik dalam Tetapan, Audio."),size=11f)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraButton(uiLabel("Cancel","Batal"),{speech.declineSystemRecognition(purpose)},Modifier.weight(1f),height=36.dp)
         AksaraButton(if(allowed)uiLabel("Retry","Cuba semula") else uiLabel("Allow","Benarkan"),{speech.retryWithSystemRecognition(purpose)},Modifier.weight(1f),height=36.dp)

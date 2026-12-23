@@ -181,7 +181,7 @@ test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilit
  assert.equal(B.REVISION,24);
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
- for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
+ for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
   assert.ok(all.includes(fact),fact);
  assert.match(all,/Kilo digunakan oleh Adaptive dalam Chat; Hermes dalam Cortex mempunyai laluan Kilo sendiri/);
  // The Chat skill registry was retired; the brain must not advertise it.

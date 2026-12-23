@@ -13,6 +13,8 @@ import shutil
 VIEWPORTS = ((360,800),(390,844),(393,852),(412,915))
 SCREENS = ("welcome","connection","dashboard","thinking","attachments","voice-permission",
            "streaming","chat","composer-focused","voice","studio")
+# Captured in both orientations by the same instrumentation class; not part of the preservation comparison.
+ROTATED = ("main-settings","cortex-settings","inspector","evaluation","benchmark")
 CRITICAL = ("topbar","conversation","composer-form")
 PRESERVATION = ("welcome","connection","dashboard","thinking","attachments","streaming","chat")
 
@@ -20,8 +22,9 @@ def digest(p):
     with p.open("rb") as stream:
         return hashlib.file_digest(stream,"sha256").hexdigest()
 
-def capture(root,width,height,screen):
-    base=root/str(width)/f"{width}-{screen}"
+def capture(root,width,height,screen,folder=None):
+    folder=folder or width
+    base=root/str(folder)/f"{folder}-{screen}"
     png=base.with_suffix(".png")
     with png.open("rb") as f:
         h=f.read(24)
@@ -72,6 +75,9 @@ def manifest(root):
             raise ValueError(f"Instrumentation did not pass: {width}")
         for screen in SCREENS:
             rows.append(capture(root,width,height,screen))
+        for screen in ROTATED:
+            rows.append(capture(root,width,height,f"{screen}-portrait"))
+            rows.append(capture(root,height,width,f"{screen}-landscape",folder=width))
     return {"schema":1,"commit":commit,"deviceFingerprint":fingerprint,"api":int(api),
             "apkSha256":[line.split()[0] for line in apk],"captures":rows,
             "limitations":["Capture hashes and semantics checks, not a pixel decode or visual acceptance.",

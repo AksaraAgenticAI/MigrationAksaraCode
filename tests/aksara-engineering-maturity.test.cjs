@@ -329,10 +329,12 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/"connection"->connectionParent.also/);
   assert.match(o,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
   assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);
-  assert.doesNotMatch(o,/AdaptiveEntryRow\(state,showStatus=false\)/);
+  assert.doesNotMatch(o,/AdaptiveEntryRow/);
   const account=u.split('AksaraAccountEntry { expanded="account" }')[1].split('uiLabel("Customize"')[0];
-  assert.match(account,/AdaptiveEntryRow\(state,showStatus=true,onClick=onAdaptive\)/);
-  assert.match(r,/ProviderConnectionStatus.label\(state.providers\)/);
+  assert.match(account,/AdaptiveEntryRow\(onAdaptive\)/);
+  // Owner, 2026-12-23: the entry has no status label; the Free Fallback page shows it.
+  assert.doesNotMatch(r,/ProviderConnectionStatus/);
+  assert.match(read(main+"feature/chat/ProviderHealthContent.kt"),/ProviderConnectionStatus.label\(state.providers\)/);
   assert.doesNotMatch(r,/onLongClickLabel="Adaptive AI"|onAdaptive:\(/);
 });
 

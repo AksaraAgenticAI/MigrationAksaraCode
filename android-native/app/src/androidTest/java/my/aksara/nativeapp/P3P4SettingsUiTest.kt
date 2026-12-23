@@ -17,13 +17,17 @@ class P3P4SettingsUiTest {
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
     }
 
-    @Test fun evaluationBenchmarkIsAvailableBelowMemoryPrivacy() {
+    @Test fun intelligenceInspectorHoldsInspectionEvaluationAndBenchmark() {
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
-        compose.onNodeWithText("Memory & Privacy").assertExists()
-        compose.onNodeWithText("Evaluation & Benchmark").performClick()
-        compose.onNodeWithText("Latest request").assertExists()
-        compose.onNodeWithText("Retrieval benchmark").assertExists()
-        compose.onNodeWithText("No measured E5-Small retrieval benchmark is available yet.").assertExists()
+        compose.onNodeWithText("Evaluation & Benchmark").assertDoesNotExist()
+        compose.onNodeWithText("Intelligence Inspector").performScrollTo().performClick()
+        compose.onNodeWithText("No message selected.",substring=true).assertExists()
+        compose.onNodeWithText("Evaluation").performClick()
+        listOf("Whole app","Latest request","Memory retrieval","Document intelligence","Owner feedback").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("Benchmark").performClick()
+        listOf("Whole app","Benchmark history","On-Device LLM","Device").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("Inspector").performClick()
+        compose.onNodeWithText("No message selected.",substring=true).assertExists()
     }
     @Test fun advancedSettingsShowsEnvironmentWithoutTechnicalNavigation(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }
@@ -33,18 +37,11 @@ class P3P4SettingsUiTest {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
     }
-    @Test fun compactDirectoryAndProgressiveDetails(){
+    @Test fun directoryUsesTheCurrentNamesWithoutStatusLabels(){
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
-        val groups=listOf("Chat & Attachments","Voice & Audio","Memory & Privacy","Aksara Skill","Aksara Memory","About","Advanced Settings")
-        groups.forEach { compose.onNodeWithText(it).assertExists() }
-        compose.onNodeWithText("Kecerdasan & Model").assertDoesNotExist()
-        compose.onNodeWithText("Aksara Intelligence").assertDoesNotExist()
-        compose.onNodeWithText("Model Capability Registry").assertDoesNotExist()
-        compose.onNodeWithText("Voice & Audio").performClick()
-        compose.onNodeWithText("Buka Voice & pilih peranti").assertExists()
-        compose.onNodeWithText("‹").performClick()
-        compose.onNodeWithText("Aksara Skill").performClick()
-        compose.onNodeWithText("Learning activity").assertExists()
-        compose.onNodeWithText("Learning audit · 8 peristiwa terakhir").assertExists()
+        listOf("Account","AI Models","Audio","Chat","Intelligence Inspector","Privacy","About").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("Voice & Audio","Chat & Attachments","Developer","Unverified").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.onNodeWithText("Audio").performScrollTo().performClick()
+        compose.onNodeWithText("Microphone Mode").assertExists()
     }
 }

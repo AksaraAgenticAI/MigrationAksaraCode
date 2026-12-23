@@ -130,7 +130,7 @@ internal class AksaraLocalAccount(context:Context) {
 /** Shared account entry; the existing CompositionLocal is the only profile owner. */
 @Composable internal fun AksaraAccountEntry(onClick:()->Unit) {
     val account=LocalAksaraAccount.current
-    AksaraSettingsAlignedRow(uiLabel("Account","Akaun"),onClick,value=account?.name?:"Developer"){
+    AksaraSettingsAlignedRow(uiLabel("Account","Akaun"),onClick){
         if(account?.avatar!=null) LocalAccountAvatar(Modifier.size(20.dp))
         else AksaraIcon("user",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }

@@ -18,13 +18,13 @@ import my.aksara.nativeapp.core.design.*
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
-/** Every category has a distinct, present icon. Do not duplicate semantic identities. */
+/** Every category has a distinct, present icon. Keys are stable section ids, not the labels shown. */
 internal val SettingsCategoryIcons = mapOf(
     "Chat & Lampiran" to "chat",
     "Voice & Audio" to "voice",
     "Privacy" to "shield",
     "Tentang Aksara" to "home",
-    "Evaluation & Benchmark" to "benchmark-neural"
+    "Intelligence Inspector" to "benchmark-neural"
 )
 
 /** P3 + P4 user-facing settings. Controls here are wired to real storage/backend metadata. */
@@ -56,31 +56,29 @@ internal fun AksaraSettings(
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
     var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")"summary" else "") }
     var confirmClearMemory by remember { mutableStateOf(false) }
-    var evaluationPage by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara")
+    val compactDetail=!advancedPage&&!privacyPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara")
     AksaraGlassModal(onClose = {back()},
         imeAware=memoryPage=="summary",
-        refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage&&!evaluationPage,
-        preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage&&!evaluationPage->840.dp; else->620.dp }) {
+        refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage,
+        preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->840.dp; else->620.dp }) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
                 AksaraDialogHeader(
                     when {
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
-                        evaluationPage->uiLabel("Evaluation & Benchmark","Evaluation & Benchmark")
                         privacyPage->uiLabel("Privacy","Privasi")
                         advancedPage->advancedTitle?:uiLabel("Aksara Engineering","Kejuruteraan Aksara")
                         else->when(expanded){
-                            "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");"settings"->uiLabel("Memory Settings","Tetapan Memori");else->uiLabel("Chat & Attachments","Chat & Lampiran")}
+                            "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");"settings"->uiLabel("Memory Settings","Tetapan Memori");else->"Chat"}
                             "Tentang Aksara"->uiLabel("About","Tentang")
                             "Notification"->"Notification"
-                            "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
+                            "Voice & Audio"->"Audio"
                             "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
@@ -88,14 +86,14 @@ internal fun AksaraSettings(
                     },onBack={back()}
                 )
                 Spacer(Modifier.height(10.dp))
-                key(expanded,privacyPage,evaluationPage,advancedPage,customizePage,memoryPage) {
-                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=!advancedPage) {
+                key(expanded,privacyPage,advancedPage,customizePage,memoryPage) {
+                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=!advancedPage&&expanded!="Intelligence Inspector") {
                     if(expanded=="account") {
                         LocalAccountSettings()
                     } else if(expanded=="customize") {
                         AksaraCustomize(customizePage,onPage={customizePage=it})
-                    } else if(evaluationPage) {
-                        AksaraEvaluationBenchmark(state)
+                    } else if(expanded=="Intelligence Inspector") {
+                        AksaraIntelligenceInspector(state,answer=null)
                     } else if(privacyPage) {
                         AksaraPrivacyDataControl(onErase=onErase,enabled=state.loaded&&!state.busy)
                     } else if(advancedPage) {
@@ -103,16 +101,16 @@ internal fun AksaraSettings(
                     } else if(expanded.isBlank()) {
                         AksaraSettingsCluster {
                             AksaraAccountEntry { expanded="account" }
-                            AdaptiveEntryRow(state,showStatus=true,onClick=onAdaptive)
+                            AdaptiveEntryRow(onAdaptive)
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"customize",{expanded="customize";customizePage=""})
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsAlignedRow(uiLabel("Voice & Audio","Suara & Audio"),{notice="";expanded="Voice & Audio"},icon={AksaraIcon("headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)})
-                            AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
-                            AksaraSettingsRow(uiLabel("Evaluation & Benchmark","Penilaian & Penanda Aras"),"benchmark-neural",{notice="";evaluationPage=true})
+                            AksaraSettingsAlignedRow("Audio",{notice="";expanded="Voice & Audio"},icon={AksaraIcon("headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)})
+                            AksaraSettingsRow("Chat","chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
+                            AksaraSettingsRow("Intelligence Inspector","benchmark-neural",{notice="";expanded="Intelligence Inspector"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow("Cortex","cortex",{onOpen("linux-page")},navigationInk=true)
@@ -255,11 +253,11 @@ internal fun AksaraSettings(
 
 
 @Composable
-private fun SettingsLabel(text:String) =
+internal fun SettingsLabel(text:String) =
     AksaraText(text,size=12f,weight=600,color=AksaraColors.foregroundInk)
 
 @Composable
-private fun SettingsFact(name:String,value:String) {
+internal fun SettingsFact(name:String,value:String) {
     Row(Modifier.fillMaxWidth().padding(vertical=3.dp),
         horizontalArrangement=Arrangement.spacedBy(8.dp),
         verticalAlignment=Alignment.Top) {
@@ -336,76 +334,6 @@ internal fun AksaraIntelligenceDiagnostics(state:ChatState){
     }
     AksaraText(uiLabel("Counts co-occurrences in user messages only; not verified knowledge.","Hanya mengira sebutan bersama dalam mesej pengguna. Bukan pengetahuan yang terbukti."),
         size=9.5f,color=AksaraColors.muted)
-}
-
-
-@Composable
-private fun AksaraEvaluationBenchmark(state:ChatState) {
-    val context=LocalContext.current
-    val benchmarkRows=remember(context,state.completedRequests){NativeThinkingBenchmark(context).rows()}
-    val feedbackRows=remember(context,state.completedRequests){NativeQualityFeedback(context).rows()}
-    val latencies=benchmarkRows.map{it.ms}.sorted()
-    fun percentile(fraction:Double):Long? =
-        latencies.takeIf{it.isNotEmpty()}?.let { values -> values[((values.size-1)*fraction).toInt()] }
-    val passed=benchmarkRows.count{it.status=="LULUS"}
-    val pssMb=android.os.Debug.getPss().coerceAtLeast(0)/1024
-    SettingsLabel("Latest request")
-    SettingsFact("Provider",state.lastProvider.ifBlank { "Not reported" })
-    SettingsFact("Model",state.lastModel.ifBlank { "Not reported" })
-    SettingsFact("Evidence",state.lastEvidenceLevel.ifBlank { "Not reported" })
-    SettingsFact("Health RTT",state.healthRoundTripMs?.let { "$it ms" } ?: "Not measured")
-    SettingsFact("Request duration",state.lastRequestMs?.let { "$it ms" } ?: "Not measured")
-    SettingsFact("First token",state.lastFirstTokenMs?.let { "$it ms" } ?: "Not measured")
-    SettingsFact("Requests",state.completedRequests.toString()+" completed, "+state.failedRequests+" failed")
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel("Memory retrieval")
-    SettingsFact("Memory",if(state.memoryEnabled)"ON" else "OFF")
-    SettingsFact("E5-Small retrieval",state.lastRetrievalMs?.let { "$it ms" } ?: "Not measured")
-    SettingsFact("Semantic matches",state.lastSemanticMatches.toString())
-    SettingsFact("Graph matches",state.lastGraphMatches.toString())
-    SettingsFact("Stored notes",state.memoryNotes.length.toString()+" characters")
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel("Document intelligence")
-    SettingsFact("Indexed chunks",state.lastDocumentChunks.toString())
-    SettingsFact("Selected chunks",state.lastDocumentSelectedChunks.toString())
-    SettingsFact("Local retrieval",state.lastDocumentRetrievalMs?.let { "$it ms" } ?: "Not measured")
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel("On-Device LLM")
-    val local by LocalChatTelemetry.state.collectAsState()
-    fun measured(value:Any?,unit:String="")=value?.let{"$it$unit"}?:"Not measured"
-    SettingsFact("Model",local.modelName?:"Not measured")
-    SettingsFact("Runtime","llama.cpp")
-    SettingsFact("Execution",local.status)
-    SettingsFact("Available RAM at load",measured(local.availableRamMiB," MiB"))
-    SettingsFact("Model-load PSS delta",measured(local.modelLoadPssDeltaMiB," MiB"))
-    SettingsFact("Peak sampled app PSS",measured(local.peakSampledPssMiB," MiB"))
-    SettingsFact("Model loading time",measured(local.loadingMs," ms"))
-    SettingsFact("Prompt prefill",measured(local.prefillMs," ms"))
-    SettingsFact("First-token latency (runtime)",measured(local.firstTokenMs," ms"))
-    val rate=local.generationMs?.takeIf{it>0}?.let{ms->local.outputTokens?.let{tokens->tokens*1000.0/ms}}
-    SettingsFact("Output tokens/s (end-to-end)",rate?.let{String.format(java.util.Locale.ROOT,"%.2f",it)}?:"Not measured")
-    SettingsFact("Context window",measured(local.contextTokens," tokens"))
-    SettingsFact("Input tokens",measured(local.promptTokens))
-    SettingsFact("Output tokens",measured(local.outputTokens))
-    SettingsFact("Thermal status at load",measured(local.thermal))
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel("Benchmark history")
-    SettingsFact("Samples",benchmarkRows.size.toString())
-    SettingsFact("Pass rate",if(benchmarkRows.isEmpty())"Not measured" else passed.toString()+" / "+benchmarkRows.size.toString())
-    SettingsFact("P50 latency",percentile(0.50)?.let{"$it ms"}?:"Not measured")
-    SettingsFact("P95 latency",percentile(0.95)?.let{"$it ms"}?:"Not measured")
-    benchmarkRows.takeLast(4).asReversed().forEach { row ->
-        AksaraText(row.mode+" · "+row.fixture+" · "+row.status+" · "+row.ms+" ms",
-            size=10f,color=AksaraUnifiedGlass.secondary)
-    }
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel("Owner feedback")
-    SettingsFact("Recorded ratings",feedbackRows.size.toString())
-    SettingsFact("Positive",feedbackRows.count{it.good}.toString())
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel("Device")
-    SettingsFact("App memory",pssMb.toString()+" MB PSS")
-    SettingsFact("Resource governor",if(NativeResourceGovernor.allowExtraWork(context))"Normal" else "Restricted")
 }
 
 @Composable private fun MemoryNavigationRow(label:String,onClick:()->Unit,enabled:Boolean=true,destructive:Boolean=false){

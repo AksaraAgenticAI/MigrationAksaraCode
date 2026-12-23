@@ -32,8 +32,8 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| 14 | Tekan lama satu jawapan → Intelligence Inspector | Provider, model dan masa sebenar bagi jawapan itu | Kosong atau provider yang salah |
-| 15 | Voice & Audio: Android Speech, kemudian Sherpa dalam airplane mode | Kedua-duanya menyalin suara; Sherpa tanpa internet | Kosong, atau mikrofon kekal aktif |
+| 14 | Tekan lama satu jawapan → Details → Intelligence Inspector | Provider, model dan masa sebenar bagi jawapan itu | Kosong atau provider yang salah |
+| 15 | Settings → Audio: Android Speech, kemudian Sherpa dalam airplane mode | Kedua-duanya menyalin suara; Sherpa tanpa internet | Kosong, atau mikrofon kekal aktif |
 | 16 | Voice Chat | Perbualan dua hala; tamat bila ditutup | Audio atau mikrofon kekal selepas ditutup |
 | 17 | AI Models → Askesis / Dreaming Memory: muat turun (±105 MB), aktifkan, airplane mode, tanya "hai" | Status jadi Active, jawapan ringkas pada peranti. Perlahan itu biasa | Tersekat pada Validating, atau crash |
 | 18 | "Ingat, projek aku bernama Angsana". Perbualan baharu: "Apa nama projek aku?" | Angsana. Berfungsi tanpa Askesis | Tidak ingat, atau meminta Askesis |
@@ -91,3 +91,21 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D16 | Gutenberg, Words of Wisdom, Puisi | Rupa baharu, semua kandungan lama masih ada | Kulit buku tidak muncul ketika ada internet |
 | D17 | Tablet, foldable atau split screen | Susun atur berubah tanpa memulakan semula kerja | Kandungan terpotong |
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
+
+## F. Settings dan Intelligence Inspector
+
+Belum satu pun baris ini diuji pada telefon.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio**, **Chat** dan **Intelligence Inspector** dalam kedua-dua bahasa; tiada Evaluation & Benchmark | Nama lama masih ada |
+| F2 | Lihat hujung kanan setiap baris: Settings, Settings → Customize, dan Settings dalam Cortex | Ikon putih dan nama sahaja, sebaris dan sama jarak | Developer, Unverified, tema, bahasa atau status lain di hujung baris |
+| F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, Overall status dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
+| F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
+| F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
+| F6 | Settings → Intelligence Inspector | Bahagian Inspector menyatakan tiada mesej dipilih | Metadata mesej lama, atau skrin kosong tanpa penjelasan |
+| F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
+| F8 | Dari F6 dan F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
+| F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |
+| F10 | Skrol separuh dalam Evaluation, tukar bahagian dan kembali, kemudian putar telefon | Bahagian dan kedudukan skrol kekal | Kembali ke Inspector atau ke atas |
+| F11 | F1, F2 dan F8 dalam landskap, tablet dan split screen | Semua baris boleh dicapai dengan skrol; pemilih bahagian sentiasa nampak | Baris terpotong, termasuk Settings dalam Cortex |

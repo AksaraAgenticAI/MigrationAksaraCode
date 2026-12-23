@@ -26,7 +26,8 @@ class SettingsV2TechnicalRegistryTest {
         assertFalse(SettingsCategoryIcons.containsKey("Sistem & Diagnostik"))
         assertEquals(5, SettingsCategoryIcons.size)
         assertFalse(SettingsCategoryIcons.containsKey("Kecerdasan & Model"))
-        assertTrue(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
+        assertTrue(SettingsCategoryIcons.containsKey("Intelligence Inspector"))
+        assertFalse(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
         assertFalse(SettingsCategoryIcons.containsKey("Advanced Settings"))
         assertTrue(AksaraTechRegistry.groups.any { it.first == AksaraTechRegistry.DIAGNOSTICS })
         assertTrue(AksaraTechRegistry.modules.any {
