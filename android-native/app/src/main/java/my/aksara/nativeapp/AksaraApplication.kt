@@ -9,6 +9,7 @@ import androidx.work.WorkerParameters
 import android.content.Context
 import acr.browser.lightning.BrowserApp
 import com.mochyy.mochymusic.host.MochyHostApplication
+import my.aksara.nativeapp.core.design.browserLook
 import dagger.hilt.android.HiltAndroidApp
 import dev.warden.WardenApp
 import java.io.File
@@ -35,8 +36,8 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
             WardenApp.PROCESS -> WardenApp.start(this)
             NewPipeApp.PROCESS -> NewPipeApp.start(this)
             MochyApp.PROCESS -> MochyApp.start(this)
-            BrowserApp.PROCESS -> BrowserApp.start(this, incognito = false)
-            BrowserApp.INCOGNITO_PROCESS -> BrowserApp.start(this, incognito = true)
+            BrowserApp.PROCESS -> BrowserApp.start(this, incognito = false) { browserLook(this) }
+            BrowserApp.INCOGNITO_PROCESS -> BrowserApp.start(this, incognito = true) { browserLook(this) }
         }
     }
 

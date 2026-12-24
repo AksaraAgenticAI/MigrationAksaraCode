@@ -223,10 +223,25 @@ diff --git a/app/src/main/assets/google.png b/app/src/main/assets/browser/google
 similarity index 100%
 rename from app/src/main/assets/google.png
 rename to app/src/main/assets/browser/google.png
-diff --git a/app/src/main/html/homepage.html b/app/src/main/assets/browser/homepage.html
-similarity index 100%
-rename from app/src/main/html/homepage.html
-rename to app/src/main/assets/browser/homepage.html
+diff --git a/app/src/main/assets/browser/homepage.html b/app/src/main/assets/browser/homepage.html
+new file mode 100644
+index 0000000..852d746
+--- /dev/null
++++ b/app/src/main/assets/browser/homepage.html
+@@ -0,0 +1,13 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++    <meta charset="utf-8"/>
++    <title>${TITLE}</title>
++</head>
++<style>
++    body {
++        background: {COLOR};
++    }
++</style>
++<body></body>
++</html>
 diff --git a/app/src/main/html/list.html b/app/src/main/assets/browser/list.html
 similarity index 100%
 rename from app/src/main/html/list.html
@@ -254,11 +269,152 @@ diff --git a/app/src/main/assets/yandex.png b/app/src/main/assets/browser/yandex
 similarity index 100%
 rename from app/src/main/assets/yandex.png
 rename to app/src/main/assets/browser/yandex.png
+diff --git a/app/src/main/html/homepage.html b/app/src/main/html/homepage.html
+deleted file mode 100644
+index fdbf46b..0000000
+--- a/app/src/main/html/homepage.html
++++ /dev/null
+@@ -1,128 +0,0 @@
+-<!DOCTYPE html>
+-<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+-
+-<head>
+-    <meta content="en-us" http-equiv="Content-Language"/>
+-    <meta content="text/html; charset=utf-8" http-equiv="Content-Type"/>
+-    <meta name="viewport"
+-          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+-    <title>${TITLE}</title>
+-</head>
+-<style>
+-    :root {
+-        --body-bg: {COLOR}
+-        --box-bg: {COLOR}
+-        --box-txt: {COLOR}
+-    }
+-
+-    body {
+-        background: var(--body-bg);
+-        text-align: center;
+-        margin: 0px;
+-    }
+-
+-    input {
+-        color: var(--box-txt);
+-    }
+-    
+-    #search_input {
+-        height: 35px;
+-        width: 100%;
+-        outline: none;
+-        border: none;
+-        font-size: 16px;
+-        background-color: transparent;
+-    }
+-    
+-    span {
+-        display: block;
+-        overflow: hidden;
+-        padding-left: 5px;
+-        vertical-align: middle;
+-    }
+-    
+-    .search_bar {
+-        display: table;
+-        vertical-align: middle;
+-        width: 90%;
+-        height: 40px;
+-        max-width: 500px;
+-        margin: 0 auto;
+-        background-color: var(--box-bg);
+-        font-family: Arial;
+-        color: var(--box-txt);
+-        -moz-border-radius: 8px;
+-        -webkit-border-radius: 8px;
+-        border-radius: 8px;
+-    }
+-    
+-    #search_submit {
+-        outline: none;
+-        height: 37px;
+-        float: right;
+-        color: var(--box-txt);
+-        font-size: 16px;
+-        font-weight: bold;
+-        border: none;
+-        background-color: transparent;
+-    }
+-    
+-    .outer {
+-        display: table;
+-        position: absolute;
+-        height: 100%;
+-        width: 100%;
+-    }
+-    
+-    .middle {
+-        display: table-cell;
+-        vertical-align: middle;
+-    }
+-    
+-    .inner {
+-        margin-left: auto;
+-        margin-right: auto;
+-        margin-bottom: 10%;
+-        width: 100%;
+-    }
+-    
+-    img.smaller {
+-        width: 50%;
+-        max-width: 300px;
+-    }
+-
+-
+-</style>
+-
+-<body>
+-<div class="outer">
+-    <div class="middle">
+-        <div class="inner">
+-            <!--suppress HtmlUnknownTarget -->
+-            <img id="image_url" class="smaller" src="${IMAGE}">
+-            </br>
+-            </br>
+-            <form onsubmit="return search()" class="search_bar" autocomplete="off">
+-                <input type="submit" id="search_submit" value="Search">
+-                <span>
+-                        <input class="search" type="text" value="" id="search_input"/>
+-                    </span>
+-            </form>
+-            </br>
+-            </br>
+-        </div>
+-    </div>
+-</div>
+-<script type="text/javascript">
+-        function search() {
+-            if (document.getElementById("search_input").value != "") {
+-                window.location.href = "${BASE_URL}" + document.getElementById("search_input").value;
+-                document.getElementById("search_input").value = "";
+-            }
+-            return false;
+-        }
+-
+-</script>
+-</body>
+-
+-</html>
 diff --git a/app/src/main/java/acr/browser/lightning/BrowserApp.kt b/app/src/main/java/acr/browser/lightning/BrowserApp.kt
-index c99cece..c15c300 100644
+index c99cece..0e007a1 100644
 --- a/app/src/main/java/acr/browser/lightning/BrowserApp.kt
 +++ b/app/src/main/java/acr/browser/lightning/BrowserApp.kt
-@@ -7,37 +7,24 @@ import acr.browser.lightning.device.BuildInfo
+@@ -1,5 +1,6 @@
+ package acr.browser.lightning
+ 
++import acr.browser.lightning.aksara.BrowserLook
+ import acr.browser.lightning.concurrency.AppCoroutineScope
+ import acr.browser.lightning.database.bookmark.BookmarkExporter
+ import acr.browser.lightning.database.bookmark.BookmarkRepository
+@@ -7,37 +8,37 @@ import acr.browser.lightning.device.BuildInfo
  import acr.browser.lightning.device.BuildType
  import acr.browser.lightning.di.AppComponent
  import acr.browser.lightning.di.DaggerAppComponent
@@ -277,6 +433,7 @@ index c99cece..c15c300 100644
 +import android.database.sqlite.SQLiteDatabase
  import kotlinx.coroutines.launch
  import java.io.File
++import kotlinx.coroutines.flow.MutableStateFlow
  import javax.inject.Inject
 -import kotlin.system.exitProcess
  
@@ -289,7 +446,19 @@ index c99cece..c15c300 100644
 -
 -    @Inject
 -    internal lateinit var leakCanaryUtils: LeakCanaryUtils
-+class BrowserApp private constructor(private val host: Application) : Application() {
++class BrowserApp private constructor(
++    private val host: Application,
++    private val hostLook: () -> BrowserLook,
++) : Application() {
++
++    /** The theme and the wallpaper chosen in Aksara. */
++    val look = MutableStateFlow(hostLook())
++
++    /** Read again when the browser comes to the front. A look that did not change keeps its decoded picture. */
++    fun readLook() {
++        val now = hostLook()
++        if (now.theme != look.value.theme || now.wallpaperKey != look.value.wallpaperKey) look.value = now
++    }
  
      @Inject
      internal lateinit var bookmarkModel: BookmarkRepository
@@ -303,7 +472,7 @@ index c99cece..c15c300 100644
      @Inject
      internal lateinit var appCoroutineScope: AppCoroutineScope
  
-@@ -45,95 +32,69 @@ class BrowserApp : Application() {
+@@ -45,95 +46,70 @@ class BrowserApp : Application() {
      internal lateinit var bookmarkExporter: BookmarkExporter
  
      lateinit var applicationComponent: AppComponent
@@ -445,8 +614,9 @@ index c99cece..c15c300 100644
 +            File(host.dataDir, "app_webview_${INCOGNITO_PROCESS.drop(1)}").deleteRecursively()
 +        }
 +
-+        fun start(host: Application, incognito: Boolean) {
-+            current = BrowserApp(host).also { it.begin(incognito) }
++        fun start(host: Application, incognito: Boolean, look: () -> BrowserLook) {
++            current = BrowserApp(host, look)
++            current.begin(incognito)
 +        }
      }
  }
@@ -466,6 +636,23 @@ index 0000000..2c892fd
 +        const val AUTHORITY = ".browser.files"
 +    }
 +}
+diff --git a/app/src/main/java/acr/browser/lightning/ThemableActivity.kt b/app/src/main/java/acr/browser/lightning/ThemableActivity.kt
+index 460c2fa..1feab18 100644
+--- a/app/src/main/java/acr/browser/lightning/ThemableActivity.kt
++++ b/app/src/main/java/acr/browser/lightning/ThemableActivity.kt
+@@ -28,6 +28,12 @@ abstract class ThemableActivity : AppCompatActivity() {
+     @Named("black_status")
+     @Inject lateinit var useBlackStatusBarStateFlow: StateFlow<@JvmSuppressWildcards Boolean?>
+ 
++    override fun onStart() {
++        super.onStart()
++        // The theme or the wallpaper may have changed in Aksara since.
++        BrowserApp.current.readLook()
++    }
++
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+         enableEdgeToEdge()
 diff --git a/app/src/main/java/acr/browser/lightning/adblock/BloomFilterAdBlocker.kt b/app/src/main/java/acr/browser/lightning/adblock/BloomFilterAdBlocker.kt
 index a72f5c1..6132fe6 100644
 --- a/app/src/main/java/acr/browser/lightning/adblock/BloomFilterAdBlocker.kt
@@ -510,6 +697,526 @@ index e25ac44..503a736 100644
      }
  
  }
+diff --git a/app/src/main/java/acr/browser/lightning/browser/BrowserActivity.kt b/app/src/main/java/acr/browser/lightning/browser/BrowserActivity.kt
+index 5f95779..bce5eae 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/BrowserActivity.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/BrowserActivity.kt
+@@ -6,7 +6,6 @@ import acr.browser.lightning.ThemableActivity
+ import acr.browser.lightning.browser.keys.KeyEventAdapter
+ import acr.browser.lightning.browser.search.IntentExtractor
+ import acr.browser.lightning.browser.tab.TabPager
+-import acr.browser.lightning.browser.ui.TabConfiguration
+ import acr.browser.lightning.compose.BrowserTheme
+ import acr.browser.lightning.di.injector
+ import acr.browser.lightning.search.SuggestionsModel
+@@ -28,7 +27,6 @@ import androidx.core.view.WindowInsetsControllerCompat
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.collectLatest
+ import javax.inject.Inject
+-import javax.inject.Named
+ 
+ /**
+  * The base browser activity that governs the browsing experience for both default and incognito
+@@ -53,10 +51,6 @@ abstract class BrowserActivity : ThemableActivity(), BrowserContract.View {
+     @Inject
+     internal lateinit var intentExtractor: IntentExtractor
+ 
+-    @Named("tab")
+-    @Inject
+-    internal lateinit var tabConfigurationProvider: StateFlow<@JvmSuppressWildcards TabConfiguration?>
+-
+     @Inject
+     internal lateinit var suggestionsModel: SuggestionsModel
+ 
+@@ -83,7 +77,6 @@ abstract class BrowserActivity : ThemableActivity(), BrowserContract.View {
+ 
+             BrowserTheme(appThemeStateFlow) {
+                 BrowserScreen(
+-                    tabConfigurationProvider,
+                     useBlackStatusBarStateFlow,
+                     currentState,
+                     presenter,
+@@ -180,25 +173,4 @@ abstract class BrowserActivity : ThemableActivity(), BrowserContract.View {
+         }
+     }
+ 
+-    // TODO: Animate color change
+-//    private fun animateColorChange(color: Int) {
+-//        if (!userPreferencesDataStore.colorModeEnabled.get() || userPreferencesDataStore.useTheme.get() != AppTheme.LIGHT || isIncognito()) {
+-//            return
+-//        }
+-//        val adapter = tabsAdapter as? DesktopTabRecyclerViewAdapter
+-//        val colorAnimator = ColorAnimator(defaultColor)
+-//        binding.toolbar.startAnimation(
+-//            colorAnimator.animateTo(
+-//                color
+-//            ) { mainColor, secondaryColor ->
+-//                if (userPreferencesDataStore.tabConfiguration.get() != TabConfiguration.DESKTOP) {
+-//                    backgroundDrawable.color = mainColor
+-//                    window.setBackgroundDrawable(backgroundDrawable)
+-//                } else {
+-//                    adapter?.updateForegroundTabColor(mainColor)
+-//                }
+-//                binding.toolbar.setBackgroundColor(mainColor)
+-//                binding.searchContainer.background?.tint(secondaryColor)
+-//            })
+-//    }
+ }
+diff --git a/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt b/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt
+index bbc4d26..65d342e 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt
+@@ -16,7 +16,6 @@ import acr.browser.lightning.browser.tab.TabInitializer
+ import acr.browser.lightning.browser.tab.TabModel
+ import acr.browser.lightning.browser.tab.TabViewState
+ import acr.browser.lightning.browser.tab.UrlInitializer
+-import acr.browser.lightning.browser.ui.TabConfiguration
+ import acr.browser.lightning.browser.view.LongPress
+ import acr.browser.lightning.concurrency.BrowserCoroutineScope
+ import acr.browser.lightning.concurrency.CoroutineDispatchers
+@@ -47,6 +46,7 @@ import acr.browser.lightning.utils.isBookmarkUrl
+ import acr.browser.lightning.utils.isDownloadsUrl
+ import acr.browser.lightning.utils.isHistoryUrl
+ import acr.browser.lightning.utils.isSpecialUrl
++import acr.browser.lightning.utils.isStartPageUrl
+ import androidx.activity.result.ActivityResult
+ import androidx.compose.ui.graphics.asAndroidBitmap
+ import androidx.core.net.toUri
+@@ -175,6 +175,10 @@ class BrowserPresenter @Inject constructor(
+             }
+         }
+ 
++        browserCoroutineScope.launch {
++            state.map { it.bookmarks }.distinctUntilChanged().drop(1).collectLatest { loadStartPage() }
++        }
++
+         browserCoroutineScope.launch {
+             model.tabsListChanges().collectLatest { list ->
+                 list.subscribeToUpdates()
+@@ -208,6 +212,7 @@ class BrowserPresenter @Inject constructor(
+     fun onViewShown() {
+         browserCoroutineScope.launch {
+             currentTab?.foreground()
++            loadStartPage()
+         }
+     }
+ 
+@@ -419,9 +424,10 @@ class BrowserPresenter @Inject constructor(
+             tab.canGoBackChanges().onStart { emit(tab.canGoBack()) },
+             tab.canGoForwardChanges().onStart { emit(tab.canGoForward()) },
+             tab.urlChanges().onStart { emit(tab.url) }.map { bookmarkRepository.isBookmark(it) },
+-            tab.urlChanges().onStart { emit(tab.url) }.map(String::isSpecialUrl),
++            tab.urlChanges().onStart { emit(tab.url) }.map { it to adBlocking(it) },
+             tab.themeColorChanges().onStart { emit(tab.themeColor) }
+-        ) { sslState, title, url, progress, canGoBack, canGoForward, isBookmark, isSpecialUrl, themeColor ->
++        ) { sslState, title, url, progress, canGoBack, canGoForward, isBookmark, (page, adBlocking), themeColor ->
++            val isSpecialUrl = page.isSpecialUrl()
+             val displayContent = searchBoxModel.getDisplayContent(
+                 url = url,
+                 title = title,
+@@ -441,11 +447,19 @@ class BrowserPresenter @Inject constructor(
+                     progress = progress,
+                     isBookmarked = isBookmark,
+                     isBookmarkEnabled = !isSpecialUrl,
+-                    findInPage = tab.findQuery
++                    findInPage = tab.findQuery,
++                    isStartPage = page.isStartPageUrl(),
++                    adBlocking = adBlocking
+                 )
+             }
+         }.launchIn(browserCoroutineScope)
+ 
++        tabJobs += browserCoroutineScope.launch {
++            tab.urlChanges().onStart { emit(tab.url) }.collectLatest {
++                if (it.isStartPageUrl()) loadStartPage()
++            }
++        }
++
+         tabJobs += browserCoroutineScope.launch {
+             tab.downloadRequests().collectLatest {
+                 navigator.download(it)
+@@ -520,6 +534,29 @@ class BrowserPresenter @Inject constructor(
+         }
+     }
+ 
++    /** The first bookmarks outside a folder and the last pages visited. A private window records no visits and shows none. */
++    private suspend fun loadStartPage() {
++        val bookmarks = bookmarkRepository.getBookmarksFromFolderSorted(folder = null)
++            .filterIsInstance<Bookmark.Entry>()
++            .take(START_BOOKMARKS)
++            .map { BrowserViewState.Site(it, faviconModel.getFaviconPathForUrl(it.url)) }
++        val recent = if (incognitoMode) {
++            emptyList()
++        } else {
++            historyRepository.lastHundredVisitedHistoryEntries()
++                .distinctBy { it.title.ifBlank { it.url } }
++                .take(START_RECENT)
++                .map { BrowserViewState.Site(it, faviconModel.getFaviconPathForUrl(it.url)) }
++        }
++        state.updateSelf { copy(startBookmarks = bookmarks, recentPages = recent) }
++    }
++
++    private suspend fun adBlocking(url: String): BrowserViewState.AdBlocking = when {
++        !userPreferencesDataStore.adBlockEnabled.get() -> BrowserViewState.AdBlocking.DISABLED
++        allowListModel.isUrlAllowedAds(url) -> BrowserViewState.AdBlocking.OFF_HERE
++        else -> BrowserViewState.AdBlocking.ON
++    }
++
+     private fun List<TabModel>.subscribeToUpdates() {
+         allTabsJobMap.keys
+             .filter { id -> none { tabModel -> tabModel.id == id } }
+@@ -1059,6 +1096,8 @@ class BrowserPresenter @Inject constructor(
+         } else {
+             allowListModel.addUrlToAllowList(currentUrl)
+         }
++        val adBlocking = adBlocking(currentUrl)
++        state.updateSelf { copy(adBlocking = adBlocking) }
+         currentTab?.reload()
+     }
+ 
+@@ -1305,13 +1344,7 @@ class BrowserPresenter @Inject constructor(
+     }
+ 
+     private suspend fun onTabCountViewClick() {
+-        when (userPreferencesDataStore.tabConfiguration.get()) {
+-            TabConfiguration.DRAWER_SIDE -> state.updateSelf { copy(openTabs = true) }
+-
+-            TabConfiguration.DRAWER_BOTTOM -> state.updateSelf { copy(openTabs = !openTabs) }
+-
+-            else -> currentTab?.loadFromInitializer(homePageInitializer)
+-        }
++        state.updateSelf { copy(openTabs = !openTabs) }
+     }
+ 
+     private suspend fun onTabMenuClick() {
+@@ -1555,4 +1588,9 @@ class BrowserPresenter @Inject constructor(
+         val label: String,
+         val action: suspend () -> Unit,
+     )
++
++    private companion object {
++        const val START_BOOKMARKS = 8
++        const val START_RECENT = 5
++    }
+ }
+diff --git a/app/src/main/java/acr/browser/lightning/browser/BrowserScreen.kt b/app/src/main/java/acr/browser/lightning/browser/BrowserScreen.kt
+index 9b7cc99..3564ea9 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/BrowserScreen.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/BrowserScreen.kt
+@@ -1,26 +1,20 @@
+ package acr.browser.lightning.browser
+ 
+ import acr.browser.lightning.BrowserUiEvent
+-import acr.browser.lightning.browser.compose.BottomTabs
++import acr.browser.lightning.aksara.AksaraBrowser
+ import acr.browser.lightning.browser.compose.CustomView
+-import acr.browser.lightning.browser.compose.DesktopTabs
+-import acr.browser.lightning.browser.compose.DrawerTabs
+-import acr.browser.lightning.browser.ui.TabConfiguration
+ import acr.browser.lightning.search.SuggestionsModel
+ import android.widget.FrameLayout
+-import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.material3.SnackbarDuration
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.SnackbarResult
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+-import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.remember
+ import kotlinx.coroutines.flow.StateFlow
+ 
+ @Composable
+ fun BrowserScreen(
+-    tabConfigurationStateProvider: StateFlow<TabConfiguration?>,
+     useBlackStatusBarStateFlow: StateFlow<Boolean?>,
+     browserViewState: BrowserComposeState,
+     presenter: BrowserPresenter,
+@@ -41,7 +35,6 @@ fun BrowserScreen(
+             }
+         }
+     }
+-    val lazyListState = rememberLazyListState()
+     if (browserViewState.showCustomView) {
+         CustomView(
+             useBlackStatusBarStateFlow,
+@@ -50,41 +43,13 @@ fun BrowserScreen(
+             snackbarHostState
+         )
+     } else {
+-        val tabConfiguration = tabConfigurationStateProvider.collectAsState()
+-        when (tabConfiguration.value) {
+-            TabConfiguration.DESKTOP -> DesktopTabs(
+-                useBlackStatusBarStateFlow,
+-                browserFrameLayout,
+-                browserViewState,
+-                presenter,
+-                suggestionsModel,
+-                snackbarHostState,
+-                lazyListState,
+-            )
+-
+-            TabConfiguration.DRAWER_SIDE -> DrawerTabs(
+-                useBlackStatusBarStateFlow,
+-                browserFrameLayout,
+-                browserViewState,
+-                presenter,
+-                suggestionsModel,
+-                snackbarHostState,
+-                lazyListState,
+-            )
+-
+-            TabConfiguration.DRAWER_BOTTOM -> BottomTabs(
+-                useBlackStatusBarStateFlow,
+-                browserFrameLayout,
+-                browserViewState,
+-                presenter,
+-                suggestionsModel,
+-                snackbarHostState,
+-                lazyListState,
+-            )
+-
+-            null -> Unit
+-        }
++        AksaraBrowser(
++            useBlackStatusBarStateFlow,
++            browserFrameLayout,
++            browserViewState,
++            presenter,
++            suggestionsModel,
++            snackbarHostState,
++        )
+     }
+ }
+-
+-
+diff --git a/app/src/main/java/acr/browser/lightning/browser/BrowserViewState.kt b/app/src/main/java/acr/browser/lightning/browser/BrowserViewState.kt
+index 0cf85f4..701bad0 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/BrowserViewState.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/BrowserViewState.kt
+@@ -5,6 +5,7 @@ import acr.browser.lightning.browser.tab.TabViewState
+ import acr.browser.lightning.browser.view.LongPress
+ import acr.browser.lightning.database.Bookmark
+ import acr.browser.lightning.database.HistoryEntry
++import acr.browser.lightning.database.WebPage
+ import acr.browser.lightning.database.downloads.DownloadEntry
+ import acr.browser.lightning.ssl.SslCertificateInfo
+ import acr.browser.lightning.ssl.SslState
+@@ -93,8 +94,21 @@ data class BrowserViewState(
+     val scrollToTab: Int = -1,
+ 
+     val toolbarVisibility: ToolbarVisibility = ToolbarVisibility.FIXED,
++
++    // Start page
++    val isStartPage: Boolean = false,
++    val startBookmarks: List<Site> = emptyList(),
++    val recentPages: List<Site> = emptyList(),
++
++    val adBlocking: AdBlocking = AdBlocking.ON,
+ ) {
+ 
++    /** A page on the start page, with the path where its icon is or will be. */
++    data class Site(val page: WebPage, val icon: String?)
++
++    /** Ad blocking for the page that is open: on, off for this site, or off for every site in the settings. */
++    enum class AdBlocking { ON, OFF_HERE, DISABLED }
++
+     /**
+      * The visibility of the toolbar, representing whether the user wants it to show/hide when
+      * scrolling or remain fixed in place.
+@@ -230,6 +244,11 @@ class BrowserComposeState(
+ 
+     var toolbarVisibility: BrowserViewState.ToolbarVisibility by mutableStateOf(browserViewState.toolbarVisibility)
+ 
++    var isStartPage: Boolean by mutableStateOf(browserViewState.isStartPage)
++    var startBookmarks: List<BrowserViewState.Site> by mutableStateOf(browserViewState.startBookmarks)
++    var recentPages: List<BrowserViewState.Site> by mutableStateOf(browserViewState.recentPages)
++    var adBlocking: BrowserViewState.AdBlocking by mutableStateOf(browserViewState.adBlocking)
++
+     fun updateFrom(browserViewState: BrowserViewState) {
+         displayUrl = browserViewState.displayUrl
+         searchQuery = browserViewState.searchQuery
+@@ -257,5 +276,9 @@ class BrowserComposeState(
+         showCustomView = browserViewState.showCustomView
+         scrollToTab = browserViewState.scrollToTab
+         toolbarVisibility = browserViewState.toolbarVisibility
++        isStartPage = browserViewState.isStartPage
++        startBookmarks = browserViewState.startBookmarks
++        recentPages = browserViewState.recentPages
++        adBlocking = browserViewState.adBlocking
+     }
+ }
+diff --git a/app/src/main/java/acr/browser/lightning/browser/compose/BrowserSearch.kt b/app/src/main/java/acr/browser/lightning/browser/compose/BrowserSearch.kt
+index fab7402..fdaffc9 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/compose/BrowserSearch.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/compose/BrowserSearch.kt
+@@ -2,6 +2,8 @@ package acr.browser.lightning.browser.compose
+ 
+ import acr.browser.lightning.BrowserUiEvent
+ import acr.browser.lightning.R
++import acr.browser.lightning.aksara.AksaraIcons
++import acr.browser.lightning.aksara.BarButton
+ import acr.browser.lightning.browser.BrowserComposeState
+ import acr.browser.lightning.browser.BrowserPresenter
+ import acr.browser.lightning.database.Bookmark
+@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.wrapContentHeight
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.foundation.text.KeyboardActions
+ import androidx.compose.foundation.text.KeyboardOptions
+@@ -29,6 +33,7 @@ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SearchBar
++import androidx.compose.material3.SearchBarDefaults
+ import androidx.compose.material3.SearchBarState
+ import androidx.compose.material3.SearchBarValue
+ import androidx.compose.material3.Text
+@@ -43,7 +48,9 @@ import androidx.compose.runtime.rememberCoroutineScope
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.SolidColor
++import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.TextRange
+@@ -76,7 +83,7 @@ fun BrowserSearchSuggestions(
+         }
+     }
+     ExpandedFullScreenSearchBar(
+-        collapsedShape = MaterialTheme.shapes.small,
++        collapsedShape = CircleShape,
+         state = searchBarState,
+         inputField = {
+             var state by remember {
+@@ -217,12 +224,14 @@ fun RowScope.BrowserSearchBar(
+ ) {
+     val searchBarState = rememberSearchBarState()
+     SearchBar(
+-        shape = MaterialTheme.shapes.small,
++        shape = CircleShape,
++        colors = SearchBarDefaults.colors(containerColor = Color.Transparent),
++        tonalElevation = 0.dp,
++        shadowElevation = 0.dp,
+         state = searchBarState,
+         modifier = Modifier
+-            .padding(horizontal = 8.dp, vertical = 6.dp)
+-            .height(40.dp)
+-            .weight(1f, false),
++            .height(44.dp)
++            .weight(1f),
+         inputField = {
+             BrowserSearchBarInputField(browserViewState, presenter, searchBarState)
+         }
+@@ -241,6 +250,7 @@ fun BrowserSearchBarInputField(
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
++            .height(44.dp)
+             .clickable {
+                 coroutineScope.launch {
+                     searchBarState.animateToExpanded()
+@@ -250,70 +260,32 @@ fun BrowserSearchBarInputField(
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+         when (browserViewState.sslState) {
+-            is SslState.Invalid -> IconButton(
+-                modifier = Modifier.size(36.dp),
+-                onClick = { presenter.onEvent(BrowserUiEvent.SslIconClick) }
+-            ) {
+-                Icon(
+-                    modifier = Modifier
+-                        .padding(6.dp)
+-                        .size(24.dp),
+-                    tint = null,
+-                    painter = painterResource(R.drawable.ic_unsecured),
+-                    contentDescription = "SSL Cert is Invalid"
+-                )
+-            }
+-
+-            SslState.None -> if (browserViewState.displayUrl.isNotEmpty()) {
+-                Spacer(modifier = Modifier.padding(start = 16.dp))
+-            }
+-
+-            SslState.Valid -> IconButton(
+-                modifier = Modifier.size(36.dp),
+-                onClick = { presenter.onEvent(BrowserUiEvent.SslIconClick) }
+-            ) {
+-                Icon(
+-                    modifier = Modifier.padding(6.dp),
+-                    tint = null,
+-                    painter = painterResource(R.drawable.ic_secured),
+-                    contentDescription = "SSL Cert is Valid"
+-                )
+-            }
++            is SslState.Invalid -> SslButton(AksaraIcons.Unlocked, R.string.aksara_not_secure, MaterialTheme.colorScheme.error, presenter)
++            SslState.Valid -> SslButton(AksaraIcons.Lock, R.string.aksara_secure, MaterialTheme.colorScheme.onSurface, presenter)
++            SslState.None -> Spacer(modifier = Modifier.width(10.dp))
+         }
+-        if (browserViewState.displayUrl.isEmpty()) {
+-            Text(
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .padding(horizontal = 16.dp)
+-                    .weight(1f, false),
+-                maxLines = 1,
+-                overflow = TextOverflow.Clip,
+-                softWrap = false,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                text = stringResource(R.string.search_hint),
+-                style = MaterialTheme.typography.bodyLarge
+-            )
+-        } else {
+-            Text(
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .weight(1f, false),
+-                maxLines = 1,
+-                overflow = TextOverflow.Clip,
+-                softWrap = false,
+-                text = browserViewState.displayUrl,
+-                style = MaterialTheme.typography.bodyLarge
+-            )
+-        }
+-        IconButton(onClick = { presenter.onEvent(BrowserUiEvent.RefreshOrStopClick) }) {
+-            Icon(
+-                modifier = Modifier.size(24.dp),
+-                painter = when (browserViewState.isRefresh) {
+-                    true -> painterResource(R.drawable.ic_action_refresh)
+-                    false -> painterResource(R.drawable.ic_action_delete)
+-                },
+-                contentDescription = "refresh"
+-            )
++        Text(
++            modifier = Modifier.weight(1f),
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++            softWrap = false,
++            color = MaterialTheme.colorScheme.onSurface,
++            text = browserViewState.displayUrl.ifEmpty { stringResource(R.string.search_hint) },
++            style = MaterialTheme.typography.titleSmall
++        )
++        if (!browserViewState.isStartPage) {
++            BarButton(
++                if (browserViewState.isRefresh) AksaraIcons.Refresh else AksaraIcons.Close,
++                stringResource(if (browserViewState.isRefresh) R.string.aksara_reload else R.string.aksara_stop)
++            ) { presenter.onEvent(BrowserUiEvent.RefreshOrStopClick) }
+         }
+     }
+ }
++
++@Composable
++private fun SslButton(icon: ImageVector, description: Int, tint: Color, presenter: BrowserPresenter) = IconButton(
++    modifier = Modifier.size(36.dp),
++    onClick = { presenter.onEvent(BrowserUiEvent.SslIconClick) }
++) {
++    Icon(icon, contentDescription = stringResource(description), modifier = Modifier.size(18.dp), tint = tint)
++}
 diff --git a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt b/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt
 index 2869f06..1350bfd 100644
 --- a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt
@@ -653,6 +1360,310 @@ index 3503210..88df1b5 100644
                      file
                  )
                  intent.setDataAndType(contentUri, newMimeType)
+diff --git a/app/src/main/java/acr/browser/lightning/compose/Color.kt b/app/src/main/java/acr/browser/lightning/compose/Color.kt
+index 855ae35..d6d4d37 100644
+--- a/app/src/main/java/acr/browser/lightning/compose/Color.kt
++++ b/app/src/main/java/acr/browser/lightning/compose/Color.kt
+@@ -3,113 +3,8 @@ package acr.browser.lightning.compose
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.toArgb
+ 
+-val primaryLight = Color(0xFF0059BB)
+-val onPrimaryLight = Color(0xFFFFFFFF)
+-val primaryContainerLight = Color(0xFF0070EA)
+-val onPrimaryContainerLight = Color(0xFFFEFCFF)
+-val secondaryLight = Color(0xFF445E91)
+-val onSecondaryLight = Color(0xFFFFFFFF)
+-val secondaryContainerLight = Color(0xFFA9C4FD)
+-val onSecondaryContainerLight = Color(0xFF355082)
+-val tertiaryLight = Color(0xFF954A00)
+-val onTertiaryLight = Color(0xFFFFFFFF)
+-val tertiaryContainerLight = Color(0xFFFF8200)
+-val onTertiaryContainerLight = Color(0xFF5F2C00)
+-val errorLight = Color(0xFFB81311)
+-val onErrorLight = Color(0xFFFFFFFF)
+-val errorContainerLight = Color(0xFFDC3128)
+-val onErrorContainerLight = Color(0xFFFFFBFF)
+-val backgroundLight = Color(0xFFFDF8F8)
+-val onBackgroundLight = Color(0xFF1C1B1B)
+-val surfaceLight = Color(0xFFFDF8F8)
+-val onSurfaceLight = Color(0xFF1C1B1B)
+-val surfaceVariantLight = Color(0xFFE0E3E3)
+-val onSurfaceVariantLight = Color(0xFF444748)
+-val outlineLight = Color(0xFF747878)
+-val outlineVariantLight = Color(0xFFC4C7C7)
+-val scrimLight = Color(0xFF000000)
+-val inverseSurfaceLight = Color(0xFF313030)
+-val inverseOnSurfaceLight = Color(0xFFF4F0EF)
+-val inversePrimaryLight = Color(0xFFADC7FF)
+-val surfaceDimLight = Color(0xFFDDD9D8)
+-val surfaceBrightLight = Color(0xFFFDF8F8)
+-val surfaceContainerLowestLight = Color(0xFFFFFFFF)
+-val surfaceContainerLowLight = Color(0xFFF7F3F2)
+-val surfaceContainerLight = Color(0xFFF1EDEC)
+-val surfaceContainerHighLight = Color(0xFFEBE7E7)
+-val surfaceContainerHighestLight = Color(0xFFE5E2E1)
+ 
+-val primaryDark = Color(0xFFADC7FF)
+-val onPrimaryDark = Color(0xFF002E68)
+-val primaryContainerDark = Color(0xFF4A8EFF)
+-val onPrimaryContainerDark = Color(0xFF000516)
+-val secondaryDark = Color(0xFFADC7FF)
+-val onSecondaryDark = Color(0xFF102F5F)
+-val secondaryContainerDark = Color(0xFF2D487A)
+-val onSecondaryContainerDark = Color(0xFF9EB8F1)
+-val tertiaryDark = Color(0xFFFFB785)
+-val onTertiaryDark = Color(0xFF502400)
+-val tertiaryContainerDark = Color(0xFFFF8200)
+-val onTertiaryContainerDark = Color(0xFF5F2C00)
+-val errorDark = Color(0xFFFFB4A9)
+-val onErrorDark = Color(0xFF690002)
+-val errorContainerDark = Color(0xFFFF5545)
+-val onErrorContainerDark = Color(0xFF450001)
+-val backgroundDark = Color(0xFF141313)
+-val onBackgroundDark = Color(0xFFE5E2E1)
+-val surfaceDark = Color(0xFF141313)
+-val onSurfaceDark = Color(0xFFE5E2E1)
+-val surfaceVariantDark = Color(0xFF444748)
+-val onSurfaceVariantDark = Color(0xFFC4C7C7)
+-val outlineDark = Color(0xFF8E9192)
+-val outlineVariantDark = Color(0xFF444748)
+-val scrimDark = Color(0xFF000000)
+-val inverseSurfaceDark = Color(0xFFE5E2E1)
+-val inverseOnSurfaceDark = Color(0xFF313030)
+-val inversePrimaryDark = Color(0xFF005BC0)
+-val surfaceDimDark = Color(0xFF141313)
+-val surfaceBrightDark = Color(0xFF3A3939)
+-val surfaceContainerLowestDark = Color(0xFF0E0E0E)
+-val surfaceContainerLowDark = Color(0xFF1C1B1B)
+-val surfaceContainerDark = Color(0xFF201F1F)
+-val surfaceContainerHighDark = Color(0xFF2B2A2A)
+-val surfaceContainerHighestDark = Color(0xFF353434)
+ 
+-val primaryDarkHighContrast = Color(0xFFF0F0F0)
+-val onPrimaryDarkHighContrast = Color(0xFF000000)
+-val primaryContainerDarkHighContrast = Color(0xFFC2C2C2)
+-val onPrimaryContainerDarkHighContrast = Color(0xFF0B0B0B)
+-val secondaryDarkHighContrast = Color(0xFFF0F0F0)
+-val onSecondaryDarkHighContrast = Color(0xFF000000)
+-val secondaryContainerDarkHighContrast = Color(0xFFC2C2C2)
+-val onSecondaryContainerDarkHighContrast = Color(0xFF0B0B0B)
+-val tertiaryDarkHighContrast = Color(0xFFF0F0F0)
+-val onTertiaryDarkHighContrast = Color(0xFF000000)
+-val tertiaryContainerDarkHighContrast = Color(0xFFC2C2C2)
+-val onTertiaryContainerDarkHighContrast = Color(0xFF0B0B0B)
+-val errorDarkHighContrast = Color(0xFFFFECE9)
+-val onErrorDarkHighContrast = Color(0xFF000000)
+-val errorContainerDarkHighContrast = Color(0xFFFFAEA4)
+-val onErrorContainerDarkHighContrast = Color(0xFF220001)
+-val backgroundDarkHighContrast = Color(0xFF000000)
+-val onBackgroundDarkHighContrast = Color(0xFFE2E2E2)
+-val surfaceDarkHighContrast = Color(0xFF000000)
+-val onSurfaceDarkHighContrast = Color(0xFFFFFFFF)
+-val surfaceVariantDarkHighContrast = Color(0xFF000000)
+-val onSurfaceVariantDarkHighContrast = Color(0xFFFFFFFF)
+-val outlineDarkHighContrast = Color(0xFFF9EDEF)
+-val outlineVariantDarkHighContrast = Color(0xFFCBC0C1)
+-val scrimDarkHighContrast = Color(0xFF000000)
+-val inverseSurfaceDarkHighContrast = Color(0xFFE2E2E2)
+-val inverseOnSurfaceDarkHighContrast = Color(0xFF000000)
+-val inversePrimaryDarkHighContrast = Color(0xFF484848)
+-val surfaceDimDarkHighContrast = Color(0xFF000000)
+-val surfaceBrightDarkHighContrast = Color(0xFF000000)
+-val surfaceContainerLowestDarkHighContrast = Color(0xFF000000)
+-val surfaceContainerLowDarkHighContrast = Color(0xFF000000)
+-val surfaceContainerDarkHighContrast = Color(0xFF000000)
+-val surfaceContainerHighDarkHighContrast = Color(0xFF000000)
+-val surfaceContainerHighestDarkHighContrast = Color(0xFF000000)
+ 
+ /**
+  * Converts a [Color] to an RGB Hex String.
+diff --git a/app/src/main/java/acr/browser/lightning/compose/Theme.kt b/app/src/main/java/acr/browser/lightning/compose/Theme.kt
+index 6574aee..145705a 100644
+--- a/app/src/main/java/acr/browser/lightning/compose/Theme.kt
++++ b/app/src/main/java/acr/browser/lightning/compose/Theme.kt
+@@ -1,139 +1,22 @@
+ package acr.browser.lightning.compose
+ 
+ import acr.browser.lightning.AppTheme
++import acr.browser.lightning.aksara.LocalWallpaper
++import acr.browser.lightning.aksara.aksaraColors
++import acr.browser.lightning.aksara.aksaraTypography
++import acr.browser.lightning.aksara.currentLook
++import acr.browser.lightning.aksara.rememberWallpaper
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.darkColorScheme
+-import androidx.compose.material3.lightColorScheme
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.collectAsState
+ import kotlinx.coroutines.flow.StateFlow
+ 
+-private val lightScheme = lightColorScheme(
+-    primary = primaryLight,
+-    onPrimary = onPrimaryLight,
+-    primaryContainer = primaryContainerLight,
+-    onPrimaryContainer = onPrimaryContainerLight,
+-    secondary = secondaryLight,
+-    onSecondary = onSecondaryLight,
+-    secondaryContainer = secondaryContainerLight,
+-    onSecondaryContainer = onSecondaryContainerLight,
+-    tertiary = tertiaryLight,
+-    onTertiary = onTertiaryLight,
+-    tertiaryContainer = tertiaryContainerLight,
+-    onTertiaryContainer = onTertiaryContainerLight,
+-    error = errorLight,
+-    onError = onErrorLight,
+-    errorContainer = errorContainerLight,
+-    onErrorContainer = onErrorContainerLight,
+-    background = backgroundLight,
+-    onBackground = onBackgroundLight,
+-    surface = surfaceLight,
+-    onSurface = onSurfaceLight,
+-    surfaceVariant = surfaceVariantLight,
+-    onSurfaceVariant = onSurfaceVariantLight,
+-    outline = outlineLight,
+-    outlineVariant = outlineVariantLight,
+-    scrim = scrimLight,
+-    inverseSurface = inverseSurfaceLight,
+-    inverseOnSurface = inverseOnSurfaceLight,
+-    inversePrimary = inversePrimaryLight,
+-    surfaceDim = surfaceDimLight,
+-    surfaceBright = surfaceBrightLight,
+-    surfaceContainerLowest = surfaceContainerLowestLight,
+-    surfaceContainerLow = surfaceContainerLowLight,
+-    surfaceContainer = surfaceContainerLight,
+-    surfaceContainerHigh = surfaceContainerHighLight,
+-    surfaceContainerHighest = surfaceContainerHighestLight,
+-)
+-
+-private val darkScheme = darkColorScheme(
+-    primary = primaryDark,
+-    onPrimary = onPrimaryDark,
+-    primaryContainer = primaryContainerDark,
+-    onPrimaryContainer = onPrimaryContainerDark,
+-    secondary = secondaryDark,
+-    onSecondary = onSecondaryDark,
+-    secondaryContainer = secondaryContainerDark,
+-    onSecondaryContainer = onSecondaryContainerDark,
+-    tertiary = tertiaryDark,
+-    onTertiary = onTertiaryDark,
+-    tertiaryContainer = tertiaryContainerDark,
+-    onTertiaryContainer = onTertiaryContainerDark,
+-    error = errorDark,
+-    onError = onErrorDark,
+-    errorContainer = errorContainerDark,
+-    onErrorContainer = onErrorContainerDark,
+-    background = backgroundDark,
+-    onBackground = onBackgroundDark,
+-    surface = surfaceDark,
+-    onSurface = onSurfaceDark,
+-    surfaceVariant = surfaceVariantDark,
+-    onSurfaceVariant = onSurfaceVariantDark,
+-    outline = outlineDark,
+-    outlineVariant = outlineVariantDark,
+-    scrim = scrimDark,
+-    inverseSurface = inverseSurfaceDark,
+-    inverseOnSurface = inverseOnSurfaceDark,
+-    inversePrimary = inversePrimaryDark,
+-    surfaceDim = surfaceDimDark,
+-    surfaceBright = surfaceBrightDark,
+-    surfaceContainerLowest = surfaceContainerLowestDark,
+-    surfaceContainerLow = surfaceContainerLowDark,
+-    surfaceContainer = surfaceContainerDark,
+-    surfaceContainerHigh = surfaceContainerHighDark,
+-    surfaceContainerHighest = surfaceContainerHighestDark,
+-)
+-
+-private val highContrastDarkScheme = darkColorScheme(
+-    primary = primaryDarkHighContrast,
+-    onPrimary = onPrimaryDarkHighContrast,
+-    primaryContainer = primaryContainerDarkHighContrast,
+-    onPrimaryContainer = onPrimaryContainerDarkHighContrast,
+-    secondary = secondaryDarkHighContrast,
+-    onSecondary = onSecondaryDarkHighContrast,
+-    secondaryContainer = secondaryContainerDarkHighContrast,
+-    onSecondaryContainer = onSecondaryContainerDarkHighContrast,
+-    tertiary = tertiaryDarkHighContrast,
+-    onTertiary = onTertiaryDarkHighContrast,
+-    tertiaryContainer = tertiaryContainerDarkHighContrast,
+-    onTertiaryContainer = onTertiaryContainerDarkHighContrast,
+-    error = errorDarkHighContrast,
+-    onError = onErrorDarkHighContrast,
+-    errorContainer = errorContainerDarkHighContrast,
+-    onErrorContainer = onErrorContainerDarkHighContrast,
+-    background = backgroundDarkHighContrast,
+-    onBackground = onBackgroundDarkHighContrast,
+-    surface = surfaceDarkHighContrast,
+-    onSurface = onSurfaceDarkHighContrast,
+-    surfaceVariant = surfaceVariantDarkHighContrast,
+-    onSurfaceVariant = onSurfaceVariantDarkHighContrast,
+-    outline = outlineDarkHighContrast,
+-    outlineVariant = outlineVariantDarkHighContrast,
+-    scrim = scrimDarkHighContrast,
+-    inverseSurface = inverseSurfaceDarkHighContrast,
+-    inverseOnSurface = inverseOnSurfaceDarkHighContrast,
+-    inversePrimary = inversePrimaryDarkHighContrast,
+-    surfaceDim = surfaceDimDarkHighContrast,
+-    surfaceBright = surfaceBrightDarkHighContrast,
+-    surfaceContainerLowest = surfaceContainerLowestDarkHighContrast,
+-    surfaceContainerLow = surfaceContainerLowDarkHighContrast,
+-    surfaceContainer = surfaceContainerDarkHighContrast,
+-    surfaceContainerHigh = surfaceContainerHighDarkHighContrast,
+-    surfaceContainerHighest = surfaceContainerHighestDarkHighContrast,
+-)
+-
+-fun AppTheme.asColorScheme(systemDarkTheme: Boolean): ColorScheme = when (this) {
+-    AppTheme.LIGHT -> lightScheme
+-    AppTheme.DARK -> darkScheme
+-    AppTheme.BLACK -> highContrastDarkScheme
+-    AppTheme.SYSTEM -> if (systemDarkTheme) {
+-        darkScheme
+-    } else {
+-        lightScheme
+-    }
+-}
++/** Aksara's own colours. The system's night mode has no say: the theme is the one chosen in Aksara. */
++@Suppress("UNUSED_PARAMETER")
++fun AppTheme.asColorScheme(systemDarkTheme: Boolean): ColorScheme = aksaraColors()
+ 
+ fun AppTheme.isDark(systemDarkTheme: Boolean): Boolean = when (this) {
+     AppTheme.LIGHT -> false
+@@ -146,14 +29,8 @@ fun AppTheme.isDark(systemDarkTheme: Boolean): Boolean = when (this) {
+ fun BrowserTheme(
+     appThemeStateFlow: StateFlow<AppTheme?>,
+     darkTheme: Boolean = isSystemInDarkTheme(),
+-    // Dynamic color is available on Android 12+
+-    dynamicColor: Boolean = true,
+     content: @Composable () -> Unit
+ ) {
+-//        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+-//            val context = LocalContext.current
+-//            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+-//        }
+     val colorScheme = when (val appTheme = appThemeStateFlow.collectAsState().value) {
+         null -> null
+         else -> appTheme.asColorScheme(darkTheme)
+@@ -161,9 +38,13 @@ fun BrowserTheme(
+ 
+     if (colorScheme == null) return
+ 
+-    MaterialTheme(
+-        colorScheme = colorScheme,
+-        content = content
+-    )
++    val look = currentLook.collectAsState().value
++    CompositionLocalProvider(LocalWallpaper provides rememberWallpaper(look)) {
++        MaterialTheme(
++            colorScheme = colorScheme,
++            typography = aksaraTypography(look.font),
++            content = content
++        )
++    }
+ }
+ 
 diff --git a/app/src/main/java/acr/browser/lightning/database/adblock/HostsPreferenceStore.kt b/app/src/main/java/acr/browser/lightning/database/adblock/HostsPreferenceStore.kt
 index 748dd15..5b9a77c 100644
 --- a/app/src/main/java/acr/browser/lightning/database/adblock/HostsPreferenceStore.kt
@@ -687,11 +1698,43 @@ index 748dd15..5b9a77c 100644
          produceFile = {
              application.preferencesDataStoreFile(FILE_NAME)
          }
+diff --git a/app/src/main/java/acr/browser/lightning/device/ScreenSize.kt b/app/src/main/java/acr/browser/lightning/device/ScreenSize.kt
+deleted file mode 100644
+index 4b93a17..0000000
+--- a/app/src/main/java/acr/browser/lightning/device/ScreenSize.kt
++++ /dev/null
+@@ -1,19 +0,0 @@
+-package acr.browser.lightning.device
+-
+-import android.content.Context
+-import android.content.res.Configuration
+-import dagger.Reusable
+-import javax.inject.Inject
+-
+-/**
+- * A model used to determine the screen size info.
+- *
+- * Created by anthonycr on 2/19/18.
+- */
+-@Reusable
+-class ScreenSize @Inject constructor(private val context: Context) {
+-
+-    fun isTablet(): Boolean =
+-        context.resources.configuration.screenLayout and Configuration.SCREENLAYOUT_SIZE_MASK == Configuration.SCREENLAYOUT_SIZE_XLARGE
+-
+-}
 diff --git a/app/src/main/java/acr/browser/lightning/di/AppModule.kt b/app/src/main/java/acr/browser/lightning/di/AppModule.kt
-index 6a74b60..7063b0e 100644
+index 6a74b60..d2a4f06 100644
 --- a/app/src/main/java/acr/browser/lightning/di/AppModule.kt
 +++ b/app/src/main/java/acr/browser/lightning/di/AppModule.kt
-@@ -10,13 +10,8 @@ import acr.browser.lightning.concurrency.CoroutineDispatchers
+@@ -3,20 +3,14 @@ package acr.browser.lightning.di
+ import acr.browser.lightning.adblock.AdBlocker
+ import acr.browser.lightning.adblock.BloomFilterAdBlocker
+ import acr.browser.lightning.adblock.NoOpAdBlocker
+-import acr.browser.lightning.browser.ui.TabConfiguration
+ import acr.browser.lightning.concurrency.AppCoroutineScope
+ import acr.browser.lightning.concurrency.CoroutineDispatcherProvider
+ import acr.browser.lightning.concurrency.CoroutineDispatchers
  import acr.browser.lightning.device.BuildInfo
  import acr.browser.lightning.device.BuildType
  import acr.browser.lightning.extensions.preferredLocale
@@ -705,7 +1748,7 @@ index 6a74b60..7063b0e 100644
  import acr.browser.lightning.html.homepage.HomePageReader
  import acr.browser.lightning.js.InvertPage
  import acr.browser.lightning.js.TextReflow
-@@ -24,7 +19,6 @@ import acr.browser.lightning.js.ThemeColor
+@@ -24,7 +18,6 @@ import acr.browser.lightning.js.ThemeColor
  import acr.browser.lightning.log.AndroidLogger
  import acr.browser.lightning.log.Logger
  import acr.browser.lightning.log.NoOpLogger
@@ -713,7 +1756,7 @@ index 6a74b60..7063b0e 100644
  import acr.browser.lightning.preference.UserPreferencesDataStore
  import acr.browser.lightning.search.suggestions.RequestFactory
  import acr.browser.lightning.utils.FileUtils
-@@ -41,7 +35,6 @@ import android.net.ConnectivityManager
+@@ -41,7 +34,6 @@ import android.net.ConnectivityManager
  import android.net.TrafficStats
  import androidx.core.content.getSystemService
  import androidx.webkit.WebViewAssetLoader.InternalStoragePathHandler
@@ -721,7 +1764,7 @@ index 6a74b60..7063b0e 100644
  import dagger.Module
  import dagger.Provides
  import kotlinx.coroutines.CoroutineScope
-@@ -74,6 +67,9 @@ import javax.inject.Singleton
+@@ -74,6 +66,9 @@ import javax.inject.Singleton
  import kotlin.time.Duration
  import kotlin.time.Duration.Companion.days
  
@@ -731,7 +1774,7 @@ index 6a74b60..7063b0e 100644
  @Module
  class AppModule {
  
-@@ -217,32 +213,22 @@ class AppModule {
+@@ -217,32 +212,22 @@ class AppModule {
      }
  
      @Provides
@@ -770,6 +1813,33 @@ index 6a74b60..7063b0e 100644
  
      @Singleton
      @FilesDir
+@@ -362,15 +347,6 @@ class AppModule {
+         default = Dispatchers.Default
+     )
+ 
+-    @Named("tab")
+-    @Singleton
+-    @Provides
+-    fun providesTabConfigurationStateFlow(
+-        userPreferencesDataStore: UserPreferencesDataStore,
+-        appCoroutineScope: AppCoroutineScope,
+-    ): StateFlow<TabConfiguration?> = userPreferencesDataStore.tabConfiguration.values()
+-        .stateIn(appCoroutineScope, SharingStarted.Eagerly, null)
+-
+     @Named("black_status")
+     @Singleton
+     @Provides
+@@ -378,9 +354,7 @@ class AppModule {
+         userPreferencesDataStore: UserPreferencesDataStore,
+         appCoroutineScope: AppCoroutineScope
+     ): StateFlow<Boolean?> = userPreferencesDataStore.useBlackStatusBar.values()
+-        .combine(userPreferencesDataStore.tabConfiguration.values()) { a, b ->
+-            a || b == TabConfiguration.DESKTOP
+-        }.stateIn(appCoroutineScope, SharingStarted.Eagerly, null)
++        .stateIn(appCoroutineScope, SharingStarted.Eagerly, null)
+ 
+     @Singleton
+     @Provides
 diff --git a/app/src/main/java/acr/browser/lightning/di/DiExtensions.kt b/app/src/main/java/acr/browser/lightning/di/DiExtensions.kt
 index f4dc6b7..7f95b12 100644
 --- a/app/src/main/java/acr/browser/lightning/di/DiExtensions.kt
@@ -949,6 +2019,72 @@ index 0aa9533..0000000
 -        }
 -    }
 -}
+diff --git a/app/src/main/java/acr/browser/lightning/html/homepage/HomePageFactory.kt b/app/src/main/java/acr/browser/lightning/html/homepage/HomePageFactory.kt
+index 8e9a76e..6c31d12 100644
+--- a/app/src/main/java/acr/browser/lightning/html/homepage/HomePageFactory.kt
++++ b/app/src/main/java/acr/browser/lightning/html/homepage/HomePageFactory.kt
+@@ -8,14 +8,10 @@ import acr.browser.lightning.constant.UTF8
+ import acr.browser.lightning.di.GeneratedHtmlDir
+ import acr.browser.lightning.html.HtmlPageFactory
+ import acr.browser.lightning.html.jsoup.andBuild
+-import acr.browser.lightning.html.jsoup.body
+ import acr.browser.lightning.html.jsoup.charset
+-import acr.browser.lightning.html.jsoup.id
+ import acr.browser.lightning.html.jsoup.parse
+ import acr.browser.lightning.html.jsoup.style
+-import acr.browser.lightning.html.jsoup.tag
+ import acr.browser.lightning.html.jsoup.title
+-import acr.browser.lightning.search.SearchEngineProvider
+ import acr.browser.lightning.theme.ThemeProvider
+ import acr.browser.lightning.utils.ThreadSafeFileProvider
+ import android.app.Application
+@@ -25,11 +21,10 @@ import java.io.FileWriter
+ import javax.inject.Inject
+ 
+ /**
+- * A factory for the home page.
++ * The page behind the start page. The browser draws the start page itself, over this one.
+  */
+ class HomePageFactory @Inject constructor(
+     application: Application,
+-    private val searchEngineProvider: SearchEngineProvider,
+     private val homePageReader: HomePageReader,
+     private val themeProvider: ThemeProvider,
+     private val coroutineDispatchers: CoroutineDispatchers,
+@@ -40,32 +35,10 @@ class HomePageFactory @Inject constructor(
+ 
+     override suspend fun buildPage(): String = withContext(coroutineDispatchers.io) {
+         val colorScheme = themeProvider.colorScheme()
+-        val (iconUrl, queryUrl, _) = searchEngineProvider.provideSearchEngine()
+         val content = parse(homePageReader.provideHtml()) andBuild {
+             title { title }
+-            style { content ->
+-                content.replace(
+-                    "--body-bg: {COLOR}",
+-                    "--body-bg: #${colorScheme.surface.toRgbHexString()};"
+-                ).replace(
+-                    "--box-bg: {COLOR}",
+-                    "--box-bg: #${colorScheme.surfaceContainer.toRgbHexString()};"
+-                ).replace(
+-                    "--box-txt: {COLOR}",
+-                    "--box-txt: #${colorScheme.onSurfaceVariant.toRgbHexString()};"
+-                )
+-            }
++            style { it.replace("{COLOR}", "#${colorScheme.surface.toRgbHexString()}") }
+             charset { UTF8 }
+-            body {
+-                id("image_url") { attr("src", iconUrl) }
+-                tag("script") {
+-                    html(
+-                        html()
+-                            .replace($$"${BASE_URL}", queryUrl)
+-                            .replace("&", "\\u0026")
+-                    )
+-                }
+-            }
+         }
+         val page = createHomePage()
+         FileWriter(page, false).use {
 diff --git a/app/src/main/java/acr/browser/lightning/html/homepage/HomePageReader.kt b/app/src/main/java/acr/browser/lightning/html/homepage/HomePageReader.kt
 index a79e090..c7abcc9 100644
 --- a/app/src/main/java/acr/browser/lightning/html/homepage/HomePageReader.kt
@@ -1065,10 +2201,26 @@ index dac0c46..57fe76e 100644
              application.preferencesDataStoreFile(FILE_NAME)
          }
 diff --git a/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt b/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt
-index b91e656..6c95db8 100644
+index b91e656..b6458b4 100644
 --- a/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt
 +++ b/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt
-@@ -16,20 +16,13 @@ import acr.browser.lightning.icon.defaultIcon
+@@ -1,35 +1,25 @@
+ package acr.browser.lightning.preference
+ 
+-import acr.browser.lightning.AppTheme
+ import acr.browser.lightning.adblock.source.HostsSourcePreference
+ import acr.browser.lightning.browser.search.SearchBoxDisplayChoice
+ import acr.browser.lightning.browser.search.SearchBoxModel
+ import acr.browser.lightning.browser.tab.settings.RenderingMode
+ import acr.browser.lightning.browser.tab.settings.TextSize
+-import acr.browser.lightning.browser.ui.TabConfiguration
+ import acr.browser.lightning.constant.DEFAULT_ENCODING
+-import acr.browser.lightning.constant.SCHEME_BOOKMARKS
++import acr.browser.lightning.constant.SCHEME_HOMEPAGE
+ import acr.browser.lightning.device.BuildInfo
+-import acr.browser.lightning.device.ScreenSize
+ import acr.browser.lightning.icon.BrowserIcon
+ import acr.browser.lightning.icon.defaultIcon
  import acr.browser.lightning.preference.datastore.EnumPreferenceStore
  import acr.browser.lightning.preference.datastore.NonNullPreferenceStore
  import acr.browser.lightning.preference.datastore.NullablePreferenceStore
@@ -1089,7 +2241,11 @@ index b91e656..6c95db8 100644
  import androidx.datastore.preferences.core.booleanPreferencesKey
  import androidx.datastore.preferences.core.intPreferencesKey
  import androidx.datastore.preferences.core.stringPreferencesKey
-@@ -44,54 +37,6 @@ class UserPreferencesDataStore @Inject constructor(
+@@ -40,58 +30,9 @@ import javax.inject.Singleton
+ @Singleton
+ class UserPreferencesDataStore @Inject constructor(
+     private val application: Application,
+-    screenSize: ScreenSize,
      buildInfo: BuildInfo,
  ) {
      private val dataStore = PreferenceDataStoreFactory.create(
@@ -1144,7 +2300,7 @@ index b91e656..6c95db8 100644
          produceFile = {
              application.preferencesDataStoreFile(FILE_NAME)
          }
-@@ -112,7 +57,7 @@ class UserPreferencesDataStore @Inject constructor(
+@@ -112,7 +53,7 @@ class UserPreferencesDataStore @Inject constructor(
      val adBlockEnabled: NonNullPreferenceStore<Boolean> = NonNullPreferenceStore(
          key = booleanPreferencesKey(BLOCK_ADS),
          dataStore = dataStore,
@@ -1153,6 +2309,62 @@ index b91e656..6c95db8 100644
      )
  
      /**
+@@ -177,7 +118,7 @@ class UserPreferencesDataStore @Inject constructor(
+     val homepage: NonNullPreferenceStore<String> = NonNullPreferenceStore(
+         key = stringPreferencesKey(HOMEPAGE),
+         dataStore = dataStore,
+-        defaultValue = SCHEME_BOOKMARKS
++        defaultValue = SCHEME_HOMEPAGE
+     )
+ 
+     /**
+@@ -374,15 +315,6 @@ class UserPreferencesDataStore @Inject constructor(
+         defaultValue = SearchBoxDisplayChoice.DOMAIN
+     )
+ 
+-    /**
+-     * The index of the theme used by the application.
+-     */
+-    val useTheme: EnumPreferenceStore<AppTheme> = EnumPreferenceStore(
+-        key = intPreferencesKey(THEME),
+-        dataStore = dataStore,
+-        defaultValue = AppTheme.SYSTEM
+-    )
+-
+     /**
+      * The text encoding used by the browser.
+      */
+@@ -401,19 +333,6 @@ class UserPreferencesDataStore @Inject constructor(
+         defaultValue = false
+     )
+ 
+-    /**
+-     * The display configuration for the tabs. One of bottom, drawer, or desktop style.
+-     */
+-    val tabConfiguration: EnumPreferenceStore<TabConfiguration> = EnumPreferenceStore(
+-        key = intPreferencesKey(TAB_CONFIGURATION),
+-        dataStore = dataStore,
+-        defaultValue = if (!screenSize.isTablet()) {
+-            TabConfiguration.DRAWER_BOTTOM
+-        } else {
+-            TabConfiguration.DESKTOP
+-        }
+-    )
+-
+     /**
+      * True if the browser should send a do not track (DNT) header with every GET request, false
+      * otherwise.
+@@ -542,10 +461,8 @@ private const val RENDERING_MODE = "renderMode"
+ private const val BLOCK_THIRD_PARTY = "thirdParty"
+ private const val ENABLE_COLOR_MODE = "colorMode"
+ private const val URL_BOX_CONTENTS = "urlContent"
+-private const val THEME = "Theme"
+ private const val TEXT_ENCODING = "textEncoding"
+ private const val CLEAR_WEB_STORAGE_EXIT = "clearWebStorageExit"
+-private const val TAB_CONFIGURATION = "tabConfiguration"
+ private const val DO_NOT_TRACK = "doNotTrack"
+ private const val SAVE_DATA = "saveData"
+ private const val IDENTIFYING_HEADERS = "removeIdentifyingHeaders"
 diff --git a/app/src/main/java/acr/browser/lightning/search/engine/BaiduSearch.kt b/app/src/main/java/acr/browser/lightning/search/engine/BaiduSearch.kt
 index 405a295..0b0b95f 100644
 --- a/app/src/main/java/acr/browser/lightning/search/engine/BaiduSearch.kt
@@ -1353,13 +2565,16 @@ index f4c956a..7b9c8a7 100644
          )
      )
 diff --git a/app/src/main/java/acr/browser/lightning/settings/screens/DisplaySettingsScreen.kt b/app/src/main/java/acr/browser/lightning/settings/screens/DisplaySettingsScreen.kt
-index 75ef0f3..2c8677c 100644
+index 75ef0f3..6633e24 100644
 --- a/app/src/main/java/acr/browser/lightning/settings/screens/DisplaySettingsScreen.kt
 +++ b/app/src/main/java/acr/browser/lightning/settings/screens/DisplaySettingsScreen.kt
-@@ -4,10 +4,6 @@ import acr.browser.lightning.AppTheme
+@@ -1,29 +1,19 @@
+ package acr.browser.lightning.settings.screens
+ 
+-import acr.browser.lightning.AppTheme
  import acr.browser.lightning.R
  import acr.browser.lightning.browser.tab.settings.TextSize
- import acr.browser.lightning.browser.ui.TabConfiguration
+-import acr.browser.lightning.browser.ui.TabConfiguration
 -import acr.browser.lightning.device.BuildInfo
 -import acr.browser.lightning.icon.BrowserIcon
 -import acr.browser.lightning.icon.BrowserIconSelector
@@ -1367,8 +2582,8 @@ index 75ef0f3..2c8677c 100644
  import acr.browser.lightning.preference.UserPreferencesDataStore
  import acr.browser.lightning.resources.ResourceProvider
  import acr.browser.lightning.settings.framework.ClickableOnClick
-@@ -15,15 +11,12 @@ import acr.browser.lightning.settings.framework.ClickableState
- import acr.browser.lightning.settings.framework.SettingsBottomSheetChooserState
+ import acr.browser.lightning.settings.framework.ClickableState
+-import acr.browser.lightning.settings.framework.SettingsBottomSheetChooserState
  import acr.browser.lightning.settings.framework.SettingsFrameworkState
  import acr.browser.lightning.settings.framework.ToggleState
 -import androidx.core.graphics.drawable.toBitmap
@@ -1383,10 +2598,34 @@ index 75ef0f3..2c8677c 100644
  ) {
      fun createSettingsFrameworkState(): SettingsFrameworkState = SettingsFrameworkState(
          title = resourceProvider.stringResource(R.string.settings_display),
-@@ -116,46 +109,6 @@ class DisplaySettingsScreen @Inject constructor(
-                     }
-                 )
+@@ -92,97 +82,6 @@ class DisplaySettingsScreen @Inject constructor(
+                     null
+                 }
              ),
+-            ClickableState(
+-                title = resourceProvider.stringResource(R.string.theme),
+-                summary = {
+-                    userPreferencesDataStore.useTheme.get().toDisplayString(resourceProvider)
+-                },
+-                onClick = ClickableOnClick.ItemSelector(
+-                    produceState = {
+-                        SettingsBottomSheetChooserState(
+-                            title = resourceProvider.stringResource(R.string.theme),
+-                            values = AppTheme.entries.map {
+-                                SettingsBottomSheetChooserState.ChooserEntry(
+-                                    it.toDisplayString(resourceProvider)
+-                                )
+-                            },
+-                            selected = AppTheme.entries.indexOf(userPreferencesDataStore.useTheme.get()),
+-                        )
+-                    },
+-                    onSelected = {
+-                        ClickableOnClick.Action {
+-                            userPreferencesDataStore.useTheme.set(AppTheme.entries[it])
+-                        }
+-                    }
+-                )
+-            ),
 -            ClickableState(
 -                title = resourceProvider.stringResource(R.string.app_icon),
 -                summary = {
@@ -1427,9 +2666,59 @@ index 75ef0f3..2c8677c 100644
 -                    }
 -                )
 -            ),
+-            ClickableState(
+-                title = resourceProvider.stringResource(R.string.tab_style_title),
+-                summary = {
+-                    userPreferencesDataStore.tabConfiguration.get()
+-                        .toDisplayString(resourceProvider)
+-                },
+-                onClick = ClickableOnClick.ItemSelector(
+-                    produceState = {
+-                        SettingsBottomSheetChooserState(
+-                            title = resourceProvider.stringResource(R.string.tab_style_title),
+-                            values = TabConfiguration.entries.map {
+-                                SettingsBottomSheetChooserState.ChooserEntry(
+-                                    it.toDisplayString(resourceProvider)
+-                                )
+-                            },
+-                            selected = TabConfiguration.entries.indexOf(
+-                                userPreferencesDataStore.tabConfiguration.get()
+-                            )
+-                        )
+-                    },
+-                    onSelected = {
+-                        ClickableOnClick.Action {
+-                            userPreferencesDataStore.tabConfiguration.set(TabConfiguration.entries[it])
+-                        }
+-                    }
+-                )
+-            ),
              ClickableState(
-                 title = resourceProvider.stringResource(R.string.tab_style_title),
+                 title = resourceProvider.stringResource(R.string.title_text_size),
                  summary = {
+@@ -207,22 +106,3 @@ class DisplaySettingsScreen @Inject constructor(
+         )
+     )
+ }
+-
+-private fun AppTheme.toDisplayString(resourceProvider: ResourceProvider): String =
+-    resourceProvider.stringResource(
+-        when (this) {
+-            AppTheme.LIGHT -> R.string.light_theme
+-            AppTheme.DARK -> R.string.dark_theme
+-            AppTheme.BLACK -> R.string.black_theme
+-            AppTheme.SYSTEM -> R.string.system_theme
+-        }
+-    )
+-
+-private fun TabConfiguration.toDisplayString(resourceProvider: ResourceProvider): String =
+-    resourceProvider.stringResource(
+-        when (this) {
+-            TabConfiguration.DESKTOP -> R.string.tab_style_desktop
+-            TabConfiguration.DRAWER_SIDE -> R.string.tab_style_side_drawer
+-            TabConfiguration.DRAWER_BOTTOM -> R.string.tab_style_bottom_drawer
+-        }
+-    )
 diff --git a/app/src/main/java/acr/browser/lightning/settings/screens/RootSettingsScreen.kt b/app/src/main/java/acr/browser/lightning/settings/screens/RootSettingsScreen.kt
 index 6e5c135..d03a0af 100644
 --- a/app/src/main/java/acr/browser/lightning/settings/screens/RootSettingsScreen.kt
@@ -1465,6 +2754,52 @@ index c590236..44ed000 100644
              data = url.toUri()
          }
  
+diff --git a/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt b/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt
+index 50dc700..b845713 100644
+--- a/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt
++++ b/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt
+@@ -1,14 +1,15 @@
+ package acr.browser.lightning.theme
+ 
+ import acr.browser.lightning.AppTheme
++import acr.browser.lightning.aksara.currentLook
+ import acr.browser.lightning.compose.asColorScheme
+ import acr.browser.lightning.di.IncognitoMode
+-import acr.browser.lightning.preference.UserPreferencesDataStore
+ import android.app.Application
+ import android.content.res.Configuration
+ import androidx.compose.material3.ColorScheme
+ import kotlinx.coroutines.flow.Flow
+-import kotlinx.coroutines.flow.flowOf
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.map
+ import javax.inject.Inject
+ 
+ /**
+@@ -16,21 +17,12 @@ import javax.inject.Inject
+  */
+ class DefaultThemeProvider @Inject constructor(
+     @IncognitoMode private val isIncognitoMode: Boolean,
+-    private val userPreferencesDataStore: UserPreferencesDataStore,
+     private val application: Application,
+ ) : ThemeProvider {
+ 
+-    override fun appThemeValues(): Flow<AppTheme> = if (isIncognitoMode) {
+-        flowOf(AppTheme.DARK)
+-    } else {
+-        userPreferencesDataStore.useTheme.values()
+-    }
++    override fun appThemeValues(): Flow<AppTheme> = currentLook.map { it.appTheme(isIncognitoMode) }.distinctUntilChanged()
+ 
+-    override suspend fun appTheme(): AppTheme = if (isIncognitoMode) {
+-        AppTheme.DARK
+-    } else {
+-        userPreferencesDataStore.useTheme.get()
+-    }
++    override suspend fun appTheme(): AppTheme = currentLook.value.appTheme(isIncognitoMode)
+ 
+     override suspend fun colorScheme(): ColorScheme {
+         val appTheme = appTheme()
 diff --git a/app/src/main/java/acr/browser/lightning/utils/UrlUtils.kt b/app/src/main/java/acr/browser/lightning/utils/UrlUtils.kt
 index 9e71e78..a13ec0b 100644
 --- a/app/src/main/java/acr/browser/lightning/utils/UrlUtils.kt
@@ -1513,6 +2848,63 @@ index 70c5b6a..63413eb 100644
 +{"url": "https://www.wikipedia.org/", "title": "Wikipedia", "folder": "", "order": 0}
 +{"url": "https://github.com/", "title": "GitHub", "folder": "", "order": 1}
 +{"url": "https://duckduckgo.com/", "title": "DuckDuckGo", "folder": "", "order": 2}
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 147190a..dcd4239 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -32,7 +32,7 @@
+     <string name="size">Text size</string>
+     <string name="recommended">Recommended</string>
+     <string name="search">Search engine</string>
+-    <string name="search_hint">Search</string>
++    <string name="search_hint">Search or enter address</string>
+     <string name="wideViewPort">Use wide viewport</string>
+     <string name="overViewMode">Load pages in overview mode</string>
+     <string name="restore">Restore lost tabs on start</string>
+@@ -85,7 +85,7 @@
+     <string name="hint_url">URL</string>
+     <string name="title_edit_bookmark">Edit bookmark</string>
+     <string name="action_edit">Edit</string>
+-    <string name="action_incognito">New incognito tab</string>
++    <string name="action_incognito">New private tab</string>
+     <string name="action_homepage">Default</string>
+     <string name="action_back">Back</string>
+     <string name="action_find">Find in page</string>
+@@ -97,8 +97,8 @@
+     <string name="download_no_sdcard_dlg_msg">USB storage is required to download the file.</string>
+     <string name="download_sdcard_busy_dlg_title">USB storage unavailable</string>
+     <string name="download_sdcard_busy_dlg_msg">The storage is busy. To allow downloads, touch \'Turn Off USB Storage\' in the notification.</string>
+-    <string name="incognito_cookies">Enable cookies in incognito mode</string>
+-    <string name="incognito_cookies_pie">Incognito mode runs in a separate process that is reset after each session. Incognito cookie preferences are now controlled by the regular cookie preferences.</string>
++    <string name="incognito_cookies">Enable cookies in private mode</string>
++    <string name="incognito_cookies_pie">Private mode runs in a separate process that is reset after each session. Its cookies follow the regular cookie preferences.</string>
+     <string name="action_manual">Manual</string>
+     <string name="action_auto">Auto</string>
+     <string name="action_follow_me">Contact me</string>
+@@ -298,7 +298,7 @@
+     <string name="dialog_open_new_tab">Open in new tab</string>
+     <string name="dialog_open_background_tab">Open in background tab</string>
+     <string name="result_open_background_tab">Opened background tab</string>
+-    <string name="dialog_open_incognito_tab">Open in incognito tab</string>
++    <string name="dialog_open_incognito_tab">Open in private tab</string>
+     <string name="dialog_remove_bookmark">Remove bookmark</string>
+     <string name="dialog_edit_bookmark">Edit bookmark</string>
+     <string name="dialog_remove_from_history">Remove from history</string>
+@@ -333,11 +333,11 @@
+ 
+     <!-- Notifications -->
+     <plurals name="notification_incognito_running_title">
+-        <item quantity="one">%1$d incognito tab open</item>
+-        <item quantity="other">%1$d incognito tabs open</item>
++        <item quantity="one">%1$d private tab open</item>
++        <item quantity="other">%1$d private tabs open</item>
+     </plurals>
+     <string name="notification_incognito_running_message">Touch to open</string>
+-    <string name="notification_incognito_running_description">Ongoing incognito notification</string>
++    <string name="notification_incognito_running_description">Ongoing private notification</string>
+ 
+     <!--Ad block -->
+     <string name="ad_block_load_failure">Failed to load hosts from ad blocking source.</string>
 diff --git a/app/src/main/res/xml/filepaths.xml b/app/src/main/res/xml/filepaths.xml
 index 065dee8..5787c88 100644
 --- a/app/src/main/res/xml/filepaths.xml

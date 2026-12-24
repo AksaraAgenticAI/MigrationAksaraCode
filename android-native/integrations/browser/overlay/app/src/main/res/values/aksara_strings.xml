@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aksara_recent">Recent</string>
+    <string name="aksara_menu">Menu</string>
+    <string name="aksara_open_tabs">Tabs</string>
+    <string name="aksara_close_tabs">Back to the page</string>
+    <string name="aksara_reload">Reload</string>
+    <string name="aksara_stop">Stop loading</string>
+    <string name="aksara_secure">Connection details</string>
+    <string name="aksara_not_secure">Connection is not secure</string>
+    <string name="aksara_ad_blocking">Ad blocking</string>
+    <string name="aksara_ad_blocking_on">On for this site</string>
+    <string name="aksara_ad_blocking_off">Off for this site</string>
+    <string name="aksara_ad_blocking_disabled">Off in Settings</string>
+    <string name="aksara_desktop_site">Desktop or mobile site</string>
+    <string name="aksara_remove_bookmark">Remove bookmark</string>
+    <string name="aksara_start_empty">Pages you bookmark appear here.</string>
+</resources>

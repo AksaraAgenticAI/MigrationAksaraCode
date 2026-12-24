@@ -69,3 +69,13 @@ test("retired Studio local diffusion cannot return as an orphan runtime",()=>{
  assert.match(workspace,/record\.engine=="LOCAL"/);
  assert.doesNotMatch(workspace,/LocalSDTurboEngine|LocalModelManager|SDTurboSpec/);
 });
+
+test("the browser's start page, tabs and menu belong to one bar and follow Aksara's look",()=>{
+ const overlay=path.join(__dirname,"../android-native/integrations/browser/overlay/app/src/main/java/acr/browser/lightning/aksara");
+ const screen=fs.readFileSync(path.join(overlay,"AksaraBrowser.kt"),"utf8");
+ for(const part of ["AddressBar","StartPage","OpenTabs","BrowserMenu","AdBlockingRow"])assert.match(screen,new RegExp("fun "+part+"\\("));
+ const app=read("main/java/my/aksara/nativeapp","AksaraApplication.kt");
+ assert.equal((app.match(/BrowserApp\.start\(this, incognito = (?:true|false)\) \{ browserLook\(this\) \}/g)||[]).length,2);
+ const look=read("main/java/my/aksara/nativeapp/core/design","BrowserAppearance.kt");
+ assert.match(look,/aksara_appearance_v1/);
+});
