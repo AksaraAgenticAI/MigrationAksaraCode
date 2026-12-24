@@ -134,7 +134,9 @@ if [[ "$part" != capture ]]; then
     if timeout 360 adb -s emulator-5554 shell am instrument -w -r \
       -e class "my.aksara.nativeapp.$suite" io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
       && grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"; then
-      printf 'PASS %s\n' "$suite"
+      # How much memory the app held at the end: a suite that grows here is killed on a phone first.
+      held=$(timeout 15 adb -s emulator-5554 logcat -d -b events 2>/dev/null | grep -aE 'am_kill.*,io\.renaissance\.dev,.*finished inst,' | tail -1 | grep -oE '[0-9]+\]?$' | tr -d ']' || true)
+      printf 'PASS %s (%s MB)\n' "$suite" "$(( ${held:-0} / 1024 ))"
     else
       echo "::error::Android instrumentation failed: $suite"
       grep -E '^(Error in |There (was|were) |Tests run:|INSTRUMENTATION_STATUS: stack=)' "$out/$suite.txt" | head -15 || true

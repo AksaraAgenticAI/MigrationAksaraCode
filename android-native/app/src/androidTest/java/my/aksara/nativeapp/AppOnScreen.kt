@@ -10,7 +10,10 @@ import androidx.activity.compose.setContent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -22,7 +25,6 @@ import androidx.test.uiautomator.Until
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.PublicInferenceEngine
 import my.aksara.nativeapp.core.network.PublicInferenceWire
@@ -49,6 +51,10 @@ internal fun settleProcessChat(){
     }
 }
 
+/** Clearing [store] ends the chat model as Android does, which also releases its embedding model. */
+internal fun chatIn(store:ViewModelStore,make:()->ChatViewModel):ChatViewModel=
+    ViewModelProvider(store,viewModelFactory{initializer{make()}})[ChatViewModel::class.java]
+
 /** The whole app in the test window, with a scripted far end, used as a person uses it. */
 internal class AppOnScreen:AutoCloseable {
     val instrumentation=InstrumentationRegistry.getInstrumentation()
@@ -56,6 +62,7 @@ internal class AppOnScreen:AutoCloseable {
     val app get()=instrumentation.targetContext.applicationContext as Application
     val marker="ujian"+java.lang.Long.toString(System.currentTimeMillis(),36)
     val server=ScriptedInferenceServer(marker)
+    private val chats=ViewModelStore()
     lateinit var vm:ChatViewModel
     lateinit var screen:ActivityScenario<VisualTestActivity>
     val dp get()=app.resources.displayMetrics.density
@@ -82,7 +89,7 @@ internal class AppOnScreen:AutoCloseable {
         val directory=PublicModelDirectory({emptyList()},CoroutineScope(Dispatchers.IO))
         val engine=PublicInferenceEngine({_,_,_,_,_->"Aksara"},PublicProviderHealth(),directory,PublicInferenceWire(client),emptyList())
         settleProcessChat()
-        main{vm=ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}
+        main{vm=chatIn(chats){ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}}
         until("saved sessions are read"){vm.state.value.loaded}
         main{assertTrue(vm.clearScreen())}
         show()
@@ -169,7 +176,7 @@ internal class AppOnScreen:AutoCloseable {
             if('/' in before)shell("ime set $before")
             shell("settings delete secure show_ime_with_hard_keyboard")
         }
-        if(::vm.isInitialized)main{vm.viewModelScope.cancel()}
+        main{chats.clear()}
         if(::screen.isInitialized)screen.close()
         server.close()
     }

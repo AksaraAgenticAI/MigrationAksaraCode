@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.core.view.children
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -24,7 +24,6 @@ import java.io.File
 import java.util.regex.Pattern
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -58,6 +57,7 @@ class ChatJourneyTest {
     private lateinit var server:ScriptedInferenceServer
     private lateinit var health:PublicProviderHealth
     private var clock:()->Long={System.currentTimeMillis()}
+    private val chats=ViewModelStore()
     private lateinit var vm:ChatViewModel
     private lateinit var screen:ActivityScenario<VisualTestActivity>
     private val first="kilo";private val second="blockrun"
@@ -69,7 +69,7 @@ class ChatJourneyTest {
         server=ScriptedInferenceServer(marker)
     }
     @After fun stop(){
-        if(::vm.isInitialized)instrumentation.runOnMainSync{vm.viewModelScope.cancel()}
+        instrumentation.runOnMainSync{chats.clear()}
         if(::screen.isInitialized)screen.close()
         server.close()
     }
@@ -87,7 +87,7 @@ class ChatJourneyTest {
         // Background answers are measured too, in seconds on a slow device. The gaps are wide enough that they never change the order.
         repeat(12){health.success(first,"scripted/$first",100);health.success(second,"scripted/$second",60_000);health.success(PublicProviderHealth.GATEWAY,"m",1_200_000)}
         settleProcessChat()
-        instrumentation.runOnMainSync{vm=ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}
+        instrumentation.runOnMainSync{vm=chatIn(chats){ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}}
         state("saved sessions are read"){it.loaded}
         instrumentation.runOnMainSync{assertTrue(vm.clearScreen())}
         state("a new conversation"){it.messages.isEmpty()&&!it.busy}
@@ -244,7 +244,7 @@ class ChatJourneyTest {
         val after=answered("Cahaya biru lebih banyak tersebar.")
         assertEquals("One question, however often it was retried",1,after.questions().size);assertEquals(2,after.size)
         // What was said is still there when the app starts again.
-        instrumentation.runOnMainSync{vm.viewModelScope.cancel()};screen.close()
+        instrumentation.runOnMainSync{chats.clear()};screen.close()
         val before=after.map{it.role to it.text}
         val store=my.aksara.nativeapp.core.storage.SessionStore(app)
         val saved=runBlocking{withTimeout(60_000){store.load()}}.takeLast(2).map{it.role to it.text}
