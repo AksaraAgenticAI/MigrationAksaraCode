@@ -128,7 +128,7 @@ if [[ "$part" != capture ]]; then
   sleep 2
   suites=(VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
-    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest)
+    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest)
   for suite in "${suites[@]}"; do
     wait_transport
     if timeout 360 adb -s emulator-5554 shell am instrument -w -r \
