@@ -7,6 +7,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import android.content.Context
+import acr.browser.lightning.BrowserApp
 import com.mochyy.mochymusic.host.MochyHostApplication
 import dagger.hilt.android.HiltAndroidApp
 import dev.warden.WardenApp
@@ -27,12 +28,15 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         val process = processSuffix()
+        if (process == BrowserApp.INCOGNITO_PROCESS) BrowserApp.forgetIncognito(this)
         // Two processes may not share one WebView data directory.
         if (process.isNotEmpty() && Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(process.drop(1))
         when (process) {
             WardenApp.PROCESS -> WardenApp.start(this)
             NewPipeApp.PROCESS -> NewPipeApp.start(this)
             MochyApp.PROCESS -> MochyApp.start(this)
+            BrowserApp.PROCESS -> BrowserApp.start(this, incognito = false)
+            BrowserApp.INCOGNITO_PROCESS -> BrowserApp.start(this, incognito = true)
         }
     }
 

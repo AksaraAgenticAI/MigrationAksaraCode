@@ -19,6 +19,7 @@ internal val OpenSourceApplications=listOf(
     OpenSourceApplication("Stream","NewPipe contributors","GPL-3.0-or-later","https://github.com/TeamNewPipe/NewPipe/tree/da0f329abcd316aa57122bc96034376ab0a8926f"),
     OpenSourceApplication("Editor","Concat contributors","AGPL-3.0-or-later","https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25"),
     OpenSourceApplication("Warden","Warden contributors","GPL-3.0","https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4"),
+    OpenSourceApplication("Browser","Lightning Browser contributors","MPL-2.0","https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4"),
 )
 private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAksaraCode"
 
@@ -43,11 +44,11 @@ private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAks
                 AksaraButton(uiLabel("Source","Sumber"),{open(app.source)},height=36.dp)
             }
         }
-        AksaraText(uiLabel("Stream and Editor are modified versions of NewPipe and Concat. They are not made or endorsed by those projects.",
-            "Stream dan Editor ialah versi NewPipe dan Concat yang diubah suai. Ia bukan buatan atau disahkan oleh projek tersebut."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
+        AksaraText(uiLabel("Stream, Editor and Browser are modified versions of NewPipe, Concat and Lightning Browser. They are not made or endorsed by those projects.",
+            "Stream, Editor dan Browser ialah versi NewPipe, Concat dan Lightning Browser yang diubah suai. Ia bukan buatan atau disahkan oleh projek tersebut."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
         AksaraText(uiLabel("Maps: © OpenStreetMap contributors, OpenFreeMap, © OpenMapTiles. Weather and elevation: Open-Meteo. IP locations: DB-IP.",
             "Peta: © penyumbang OpenStreetMap, OpenFreeMap, © OpenMapTiles. Cuaca dan ketinggian: Open-Meteo. Lokasi IP: DB-IP."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
-        for((label,file) in listOf("GNU AGPL 3.0" to "AGPL-3.0.txt","GNU GPL 3.0" to "GPL-3.0.txt",uiLabel("Other components","Komponen lain") to "THIRD-PARTY-LICENSES.txt")){
+        for((label,file) in listOf("GNU AGPL 3.0" to "AGPL-3.0.txt","GNU GPL 3.0" to "GPL-3.0.txt","Mozilla Public License 2.0" to "MPL-2.0.txt",uiLabel("Other components","Komponen lain") to "THIRD-PARTY-LICENSES.txt")){
             AksaraButton(label,{reading=if(reading==file)null else file},Modifier.fillMaxWidth(),height=36.dp)
             // One text node per paragraph group keeps a long licence scrollable without a single huge layout.
             if(reading==file)text.chunked(4000).forEach{AksaraText(it,size=10f,line=14f,color=AksaraUnifiedGlass.secondary)}

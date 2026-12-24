@@ -48,7 +48,6 @@
                 <data android:scheme="my.aksara.nativeapp.mcp" />
             </intent-filter>
         </activity>
-        <activity android:name=".core.linux.CortexBrowserActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:exported="false" android:theme="@style/Theme.Aksara" />
         <service android:name=".feature.chat.AksaraRuntimeService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-visible interactive Linux terminal session continuity with explicit Stop action" />
         </service>
@@ -58,7 +57,6 @@
         </provider>
         <!-- ONNX Runtime would load its native library and set up Microsoft telemetry on every launch. -->
         <provider android:name="ai.onnxruntime.TelemetryInitializer" android:authorities="${applicationId}.onnxruntime_telemetry_initializer" tools:node="remove" />
-        <activity android:name=".feature.browser.AksaraBrowserActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:exported="false" android:theme="@style/Theme.Aksara" />
         <service android:name=".AksaraQuickTile" android:label="Aksara" android:icon="@drawable/aksara_icon_transparent" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <receiver android:name=".AksaraTodayWidget" android:label="Aksara Today" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_today_widget_info" /></receiver>
         <receiver android:name=".AksaraClockWidget" android:label="Aksara Jam" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_clock_widget_info" /></receiver>

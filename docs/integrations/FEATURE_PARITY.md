@@ -77,6 +77,15 @@ Upstream's Android application with its Rust engine built from source.
 | Filtering the traffic of Aksara itself | Technical limit | Android removes the VPN's own application from the tunnel, otherwise its traffic would loop. This also covers the other applications in the Dashboard, AI providers, connectors and Cortex |
 | Another VPN at the same time | Licence or platform | Android allows one active VPN |
 
+## Lightning Browser (Browser)
+
+| Feature | Class | Note |
+|---|---|---|
+| Tabs, bookmarks, history, incognito, downloads, search engines, find in page, reader and page settings | Awaiting device | |
+| Ad blocking | Awaiting device | On from the start here, off upstream. The list is StevenBlack/hosts instead of the unmaintained hpHosts |
+| Pages that exist only over http | Technical limit | Aksara permits no cleartext traffic. The browser asks for https and shows an error when a site has none |
+| Opening links of other apps, home screen icon choice, panic trigger | Left out | The browser is a part of Aksara and other apps cannot open it |
+
 ## Weather and Platen
 
 Both references are proprietary. These are independent implementations with no code, asset or sound from them, so parity cannot be claimed.

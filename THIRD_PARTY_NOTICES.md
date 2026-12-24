@@ -18,17 +18,19 @@ Pinned commits, name rules and status are in `docs/integrations/UPSTREAM_REGISTR
 | Warden | sammyZi/warden, its contributors | GPL-3.0 |
 | Editor | jub0t/concat, its contributors | AGPL-3.0-or-later |
 | Stream | TeamNewPipe/NewPipe, NewPipe contributors | GPL-3.0-or-later |
+| Browser | anthonycr/Lightning-Browser, A.C.R. Development and its contributors | MPL-2.0 |
 
-Stream and Editor are modified versions, not made or endorsed by NewPipe e.V. or the Concat project.
+Stream, Editor and Browser are modified versions, not made or endorsed by NewPipe e.V., the Concat project or Lightning Browser.
 
 Material they carry:
 
 - **Mochy**: Inter and BBH Bartle (OFL-1.1), Kuromoji with the IPADIC dictionary (Apache-2.0 and the NAIST licence), and the parts listed in its own `third_party_notices.txt`, which is in the APK and in its About screen.
 - **Warden**: Rubik and Pixelify Sans (OFL-1.1), Phosphor icons (MIT), 3dicons (CC0), Natural Earth (public domain), and IP geolocation by [DB-IP](https://db-ip.com) (CC BY 4.0).
 - **Editor**: FFmpeg built from source as LGPL-2.1-or-later without GPL or non-free parts, whisper.cpp (MIT), Silero VAD (MIT), DeepFilterNet 3 (MIT or Apache-2.0), Beat This (MIT), Bungee (MPL-2.0) and the OFL title fonts. Upstream's `THIRD_PARTY_NOTICES.md` and the licence beside each font give the full text.
+- **Browser**: the list of blocked hosts by [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (MIT, Copyright © Steven Black).
 - **Stream**: the licence texts inside its About screen.
 
-Dashboard logos: the marks of Mochy (GPL-3.0) and Warden (GPL-3.0) come from the pinned upstream sources and are shown on AKSARA's shared tile, scaled, with the background adjusted; Warden's shield and check also gain shading and rings. They name those projects and imply no endorsement. The other ten logos are original AKSARA artwork; NewPipe's and Concat's marks are not used.
+Dashboard logos: the marks of Mochy (GPL-3.0) and Warden (GPL-3.0) come from the pinned upstream sources and are shown on AKSARA's shared tile, scaled, with the background adjusted; Warden's shield and check also gain shading and rings. They name those projects and imply no endorsement. The other ten logos are original AKSARA artwork; The marks of NewPipe, Concat and Lightning Browser are not used.
 
 ## Android runtime dependency review
 

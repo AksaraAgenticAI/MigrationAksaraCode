@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.dashboard
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.DrawableRes
+import androidx.core.net.toUri
 import my.aksara.nativeapp.R
 
 /**
@@ -19,6 +20,7 @@ internal object DashboardModules {
     const val STREAMING_ACTIVITY="org.schabi.newpipe.MainActivity"
     const val EDITOR_ACTIVITY="app.concat.editor.MainActivity"
     const val FIREWALL_ACTIVITY="dev.warden.MainActivity"
+    const val BROWSER_ACTIVITY="acr.browser.lightning.DefaultBrowserActivity"
 
     /**
      * In-app routes, opened through AksaraScreen's `open(route)`.
@@ -26,7 +28,6 @@ internal object DashboardModules {
     const val STUDIO_ROUTE="studio"
     const val WEATHER_ROUTE="weather"
     const val WRITING_ROUTE="writing"
-    const val BROWSER_ROUTE="browser"
     const val LITERATURE_ROUTE="library-shortcut"
     const val GUTENBERG_ROUTE="gutenberg"
     const val PHILOSOPHY_ROUTE="quote-library"
@@ -39,7 +40,7 @@ internal object DashboardModules {
         DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE,artwork=R.drawable.dashboard_studio),
         DashboardModule("weather","Weather","Daily Forecast","weather",route=WEATHER_ROUTE,artwork=R.drawable.dashboard_weather),
         DashboardModule("today","Today","Prayer & Calendar","calendar",route=TODAY_ROUTE,artwork=R.drawable.dashboard_today),
-        DashboardModule("browser","Browser","Explore the Web","browser",route=BROWSER_ROUTE,artwork=R.drawable.dashboard_browser),
+        DashboardModule("browser","Browser","Explore the Web","browser",activity=BROWSER_ACTIVITY,artwork=R.drawable.dashboard_browser),
         DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY,artwork=R.drawable.dashboard_warden),
         DashboardModule("gutenberg","Gutenberg","Classic Books","book",route=GUTENBERG_ROUTE,artwork=R.drawable.dashboard_gutenberg),
         DashboardModule("philosophy","Philosophy","Words of Wisdom","journal",route=PHILOSOPHY_ROUTE,artwork=R.drawable.dashboard_wisdom),
@@ -64,6 +65,10 @@ internal fun availableModules(modules:List<DashboardModule>,resolves:(String)->B
 
 internal fun dashboardModule(id:String?):DashboardModule? = id?.let{wanted->DashboardModules.all.firstOrNull{it.id==wanted}}
 
+/** Aksara's own links and the terminal's sign-in pages open in the Browser card's app. */
+internal fun openInBrowser(context:Context,url:String) {
+    context.startActivity(moduleIntent(context,DashboardModules.BROWSER_ACTIVITY).setAction(Intent.ACTION_VIEW).setData(url.toUri()))
+}
 internal fun moduleIntent(context:Context,activity:String):Intent=Intent().setClassName(context,activity)
 /** True only for an activity this very package declares and can start. */
 internal fun moduleResolves(context:Context,activity:String):Boolean =

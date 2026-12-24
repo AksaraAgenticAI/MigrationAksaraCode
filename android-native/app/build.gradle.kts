@@ -501,6 +501,7 @@ dependencies {
     implementation(project(":concat"))
     implementation(project(":newpipe:app"))
     implementation(project(":mochy:app"))
+    implementation(project(":browser"))
     implementation("com.google.dagger:hilt-android:2.60.1")
     ksp("com.google.dagger:hilt-android-compiler:2.60.1")
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")

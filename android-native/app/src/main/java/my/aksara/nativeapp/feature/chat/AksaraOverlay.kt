@@ -25,7 +25,6 @@ import my.aksara.nativeapp.feature.voice.VoiceScreen
 import my.aksara.engine.voice.VoiceState
 import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.feature.studio.StudioContent
-import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
 import my.aksara.nativeapp.feature.library.LibraryContent
 import my.aksara.nativeapp.feature.library.NovelContent
 import my.aksara.nativeapp.feature.tools.*
@@ -42,15 +41,6 @@ import my.aksara.nativeapp.feature.tools.*
     onEraseLocal:suspend()->Boolean={false},
     onVoiceState:(String,Boolean)->Unit={_,_->},
     selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,literarySearchId:Int=-1,onAttachWorkspace:(android.net.Uri)->Unit={},onClearMemory:()->Unit={onMemory(false,"")}) {
-    // Shared browser is a native full-screen surface, launched directly.
-    if(kind=="browser") {
-        val context=LocalContext.current
-        LaunchedEffect(kind) {
-            runCatching { context.startActivity(Intent(context,AksaraBrowserActivity::class.java)) }
-            onClose()
-        }
-        return
-    }
     // Retired Music Player and Video Editor routes (stale deep links or restored state) close safely.
     if(kind in RetiredMediaRoutes) {
         LaunchedEffect(kind) { onClose() }

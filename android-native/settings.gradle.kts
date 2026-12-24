@@ -81,6 +81,8 @@ integrate("newpipe", "app", "shared")
 integrate("mochy", "app", "providers/lastfm", "providers/shazamkit", "modules/api", "modules/pack", "modules/bridge", "modules/monochrome", "modules/jiosaavn")
 include(":concat")
 project(":concat").projectDir = upstreams.resolve("checkouts/concat/android-native/app")
+include(":browser")
+project(":browser").projectDir = upstreams.resolve("checkouts/browser/app")
 
 // Hardware-only performance benchmarking, excluded from standard cloud preview CI.
 if (providers.gradleProperty("aksaraPerformanceBenchmarks").orNull == "true") {

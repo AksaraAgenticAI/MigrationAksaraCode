@@ -20,6 +20,7 @@ NOTICES = (
     # Combined APK now includes GPL/AGPL modules, not proprietary Google SDKs.
     "assets/licenses/AGPL-3.0.txt",
     "assets/licenses/GPL-3.0.txt",
+    "assets/licenses/MPL-2.0.txt",
     "assets/licenses/TERMUX-TERMINAL-LIBRARIES-SOURCE.md",
     "assets/licenses/THIRD-PARTY-LICENSES.txt",
     "assets/licenses/THIRD-PARTY-RUST-LICENSES.html",

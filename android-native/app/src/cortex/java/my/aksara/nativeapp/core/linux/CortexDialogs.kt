@@ -114,7 +114,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             Text(url,color=uiTextColor(AksaraUnifiedGlass.primary),maxLines=6,fontSize=12.sp)
             CortexModalAction("Open Cortex Browser","external") {
                 browserRequest=null
-                runCatching { context.startActivity(Intent(context,CortexBrowserActivity::class.java).putExtra(CortexBrowserActivity.EXTRA_URL,url)) }
+                runCatching { my.aksara.nativeapp.feature.dashboard.openInBrowser(context,url) }
             }
         }
     }

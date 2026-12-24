@@ -232,7 +232,6 @@ test("Global visual policy reaches real workspace backing, native text and metri
   const wallpaper=read(main+"feature/chat/ChatWallpaper.kt");
   const markdown=read(main+"core/design/FluidityMarkdown.kt");
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
-  const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
   for(const color of ["FFF5F1EB","FFFFFCF8","FFE9E2D9","FFD1C6B8","FF211E1B","FF514A43","FF554E47"])assert.ok(policy.includes("0x"+color),color);
   assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
@@ -240,7 +239,6 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(design,/optical=!locked&&selectedFamily!=FluidityTypography\.mono/);
   assert.match(markdown,/fontVariationSettings=AksaraVisualPolicy\.nativeBodyAxes/);
   assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
-  assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
 });
 
 test("Thinking Mode follows the owner-approved neutral status palette",()=>{
@@ -348,12 +346,9 @@ test("post-176 refinement reuses the global selector and retains privacy control
 
 
 test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>{
-  const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
   const voice=read(main+"feature/voice/VoiceScreen.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const privacy=read(main+"feature/chat/AksaraPrivacyDataControl.kt");
-  assert.ok(browser.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze),ocean=true)"));
-  assert.ok(browser.includes("LocalAksaraWallpaperPhoto provides wallpaperPhoto"));
   assert.ok(voice.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)"));
   assert.ok(!voice.includes("voiceGlassStyle"));
   const menu=settings.slice(settings.indexOf('uiLabel("Report a Problem"'),settings.indexOf('uiLabel("About Aksara"',settings.indexOf('uiLabel("Report a Problem"')));

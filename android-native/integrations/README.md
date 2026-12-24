@@ -3,7 +3,7 @@
 The Dashboard opens open-source Android apps that are compiled into the Aksara APK. Their source is not copied into this repository. Gradle settings run `prepare.py`, which:
 
 1. fetches the exact commit in `upstreams.json` (a Git commit ID addresses the whole tree, so the checkout is also the integrity check);
-2. applies `<name>/patches/*.patch`, then copies `<name>/overlay/` over the result;
+2. applies `<name>/patches/*.patch`, then copies `<name>/overlay/` over the result, and adds the `files` it names by URL and SHA-256;
 3. adds the upstream's prefix to every resource it defines, because one APK has one resource table;
 4. points its Gradle files at their own version catalog and module paths.
 

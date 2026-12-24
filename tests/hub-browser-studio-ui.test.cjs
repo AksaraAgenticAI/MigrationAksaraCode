@@ -6,33 +6,33 @@ const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src");
 const read=(source,p)=>fs.readFileSync(path.join(root,source,p),"utf8");
 
-test("the Dashboard opens the shared browser directly",()=>{
+test("the Browser card, Aksara's links and the terminal open one browser",()=>{
  const modules=read("main/java/my/aksara/nativeapp/feature/dashboard","DashboardModules.kt");
- assert.match(modules,/BROWSER_ROUTE="browser"/);
- assert.match(modules,/DashboardModule\("browser","Browser","[^"]+","browser",route=BROWSER_ROUTE,artwork=/);
- const screen=read("main/java/my/aksara/nativeapp/feature/chat","AksaraScreen.kt");
- assert.match(screen,/if\(value=="browser"\)\{context\.startActivity\(Intent\(context,AksaraBrowserActivity::class\.java\)\);return\}/);
+ assert.match(modules,/BROWSER_ACTIVITY="acr\.browser\.lightning\.DefaultBrowserActivity"/);
+ assert.match(modules,/DashboardModule\("browser","Browser","[^"]+","browser",activity=BROWSER_ACTIVITY,artwork=/);
+ assert.match(modules,/fun openInBrowser\(context:Context,url:String\)[\s\S]*?BROWSER_ACTIVITY\)\.setAction\(Intent\.ACTION_VIEW\)\.setData\(url\.toUri\(\)\)/);
+ assert.match(read("main/java/my/aksara/nativeapp/feature/chat","GutenbergLibrary.kt"),/openInBrowser\(context,/);
+ assert.match(read("cortex/java/my/aksara/nativeapp/core/linux","CortexDialogs.kt"),/openInBrowser\(context,url\)/);
+ const manifest=fs.readFileSync(path.join(root,"main/AndroidManifest.xml"),"utf8");
+ assert.doesNotMatch(manifest,/AksaraBrowserActivity|CortexBrowserActivity/);
+ assert.equal(fs.existsSync(path.join(root,"main/java/my/aksara/nativeapp/feature/browser")),false);
 });
 
-test("Explore Cortex has no Browser card and the terminal keeps its browser",()=>{
+test("Explore Cortex has no Browser card",()=>{
  const hub=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
  assert.doesNotMatch(hub,/"Browser"|aksara-browser/);
- const terminal=read("cortex/java/my/aksara/nativeapp/core/linux","CortexBrowserActivity.kt");
- assert.match(terminal,/AksaraBrowserActivity/);
 });
 
-test("Settings and Cortex use one shared browser activity and unified glass URL header",()=>{
- const shared=read("main/java/my/aksara/nativeapp/feature/browser","AksaraBrowserActivity.kt");
- const cortex=read("cortex/java/my/aksara/nativeapp/core/linux","CortexBrowserActivity.kt");
- const manifest=fs.readFileSync(path.join(root,"main/AndroidManifest.xml"),"utf8");
- assert.match(shared,/open class AksaraBrowserActivity/);
- assert.match(shared,/AksaraIcon\("globe", Modifier\.size\(20\.dp\), AksaraUnifiedGlass\.primary\)/);
- assert.match(shared,/AksaraIcon\("search", Modifier\.size\(17\.dp\)/);
- assert.match(shared,/\.safeDrawingPadding\(\)[\s\S]*?AksaraGlassSurface[\s\S]*?Box\(Modifier\.fillMaxWidth\(\)\.weight\(1f\)\)[\s\S]*?AndroidView/);
- assert.ok(shared.indexOf('BrowserDockAction("Pergi"')<shared.indexOf('Box(Modifier.fillMaxWidth().weight(1f))'));
- assert.ok(shared.indexOf('Box(Modifier.fillMaxWidth().weight(1f))')<shared.indexOf('BrowserDockAction("Kembali"'));
- assert.match(cortex,/CortexBrowserActivity : AksaraBrowserActivity\(\)/);
- assert.match(manifest,/\.feature\.browser\.AksaraBrowserActivity/);
+test("the browser blocks ads from the start, asks for https and keeps its files apart",()=>{
+ const patch=fs.readFileSync(path.join(__dirname,"../android-native/integrations/browser/patches/0001-run-inside-aksara.patch"),"utf8");
+ const spec=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/integrations/upstreams.json"),"utf8")).browser;
+ assert.match(patch,/key = booleanPreferencesKey\(BLOCK_ADS\),\n         dataStore = dataStore,\n-        defaultValue = false\n\+        defaultValue = true/);
+ assert.match(patch,/\+        webView\(\)\.loadUrl\(url\.secured\(\), requestHeaders\)/);
+ assert.match(patch,/\+        loadSecured\(view, request\) \|\| urlHandler/);
+ assert.match(patch,/\+    override fun getFilesDir\(\): File = File\(host\.filesDir, FOLDER\)/);
+ const hosts=spec.files["app/src/main/assets/browser/hosts.txt"];
+ assert.match(hosts.url,/^https:\/\/raw\.githubusercontent\.com\/StevenBlack\/hosts\/[0-9a-f]{40}\/hosts$/);
+ assert.match(hosts.sha256,/^[0-9a-f]{64}$/);
 });
 
 test("Studio image action, temporary TTS hiding, and AI Horde settings copy are UI-only",()=>{

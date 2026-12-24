@@ -35,7 +35,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
+import my.aksara.nativeapp.feature.dashboard.openInBrowser
 import my.aksara.nativeapp.feature.library.*
 
 private data class GutenbergBook(val id:Int,val title:String,val author:String){
@@ -57,10 +57,6 @@ private val gutenbergFeatured=listOf(
 private const val GUTENBERG_MAX_BYTES=16L*1024*1024
 private fun gutenbergFolder(context:Context)=File(context.filesDir,"gutenberg")
 private fun gutenbergFile(context:Context,id:Int)=File(gutenbergFolder(context),"$id.txt")
-
-private fun openGutenberg(context:Context,url:String){
-    context.startActivity(Intent(context,AksaraBrowserActivity::class.java).putExtra(AksaraBrowserActivity.EXTRA_URL,url))
-}
 
 private fun localGutenbergBooks(context:Context):List<GutenbergBook> =
     gutenbergFolder(context).listFiles().orEmpty().mapNotNull{file->
@@ -221,7 +217,7 @@ private fun gutenbergPages(text:String):List<String>{
             val book=find(detailId)
             Column(Modifier.fillMaxSize()){
                 EditorialHeader(uiLabel("Library","Perpustakaan"),{back()},Modifier.padding(horizontal=8.dp))
-                GutenbergBookDetail(book,saved.any{it.id==book.id},downloading,notice,onSource={openGutenberg(context,book.source)},onRead={read(book)},onDownload={download(book)})
+                GutenbergBookDetail(book,saved.any{it.id==book.id},downloading,notice,onSource={openInBrowser(context,book.source)},onRead={read(book)},onDownload={download(book)})
             }
         }else GutenbergShelf(tab,{tab=it;search="";notice=null},search,{search=it},saved,loaded,downloading,notice,onOpen={detailId=it.id;notice=null},onBack={back()})
     }

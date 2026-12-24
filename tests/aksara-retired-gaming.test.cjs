@@ -7,7 +7,7 @@ test("retired feature has no active Android module, bundled assets, host or laun
 test("current product facts exclude retired applications and keep media and source verification",()=>{
  assert.doesNotMatch(fs.readFileSync(app+"assets/aksara-brain.json","utf8"),/Play Station|Stockfish/);
  const modules=fs.readFileSync(app+"java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","utf8"),overlay=fs.readFileSync(chat+"AksaraOverlay.kt","utf8");
- for(const route of ["browser","library-shortcut"])assert.ok(modules.includes('_ROUTE="'+route+'"'),route);
+ assert.ok(modules.includes('LITERATURE_ROUTE="library-shortcut"'));
  assert.ok(overlay.includes('"studio","studio-video" -> {'));
 });
 test("release workflows do not build or ship the retired engine",()=>{

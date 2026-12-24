@@ -3,7 +3,7 @@
 
 A Git commit ID addresses the whole tree, so a successful checkout is also the integrity check.
 Everything that differs from upstream is in this folder: `removed.txt` drops files, `patches/`
-edits them, `overlay/` replaces them, and the mechanical rewrites below adapt names. `checkouts/` is generated.
+edits them, `overlay/` replaces them, `files` in upstreams.json adds data by URL and SHA-256, and the mechanical rewrites below adapt names. `checkouts/` is generated.
 """
 import hashlib
 import json
@@ -12,6 +12,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 CHECKOUTS = HERE / "checkouts"
@@ -28,6 +30,24 @@ def recipe(name, spec):
         digest.update(str(file.relative_to(HERE)).encode())
         digest.update(file.read_bytes())
     return digest.hexdigest()
+
+
+def add_files(root, spec):
+    """Data from another project, at an address that names its commit. Only the pinned bytes are accepted."""
+    for path, source in spec.get("files", {}).items():
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(source["url"], timeout=60) as response:
+                    data = response.read()
+                break
+            except OSError as failure:
+                if attempt == 3:
+                    raise SystemExit(f"{source['url']}: {failure}")
+                time.sleep(2 ** attempt)
+        if hashlib.sha256(data).hexdigest() != source["sha256"]:
+            raise SystemExit(f"{source['url']}: not the pinned file")
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(data)
 
 
 def adapt_gradle(root, spec):
@@ -180,6 +200,7 @@ def prepare(name, spec):
     overlay = HERE / name / "overlay"
     if overlay.is_dir():
         shutil.copytree(overlay, root, dirs_exist_ok=True)
+    add_files(root, spec)
     rename_packages(root, spec)
     rebrand(root, spec)
     prefix_resources(root, spec)
