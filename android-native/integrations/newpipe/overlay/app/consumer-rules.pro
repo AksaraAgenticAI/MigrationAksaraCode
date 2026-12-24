@@ -57,3 +57,6 @@
 
 # Made by name from the shared settings module.
 -keep class org.schabi.newpipe.settings.Compose* { *; }
+
+# Drawables that Aksara's look names in XML.
+-keep class org.schabi.newpipe.aksara.*Drawable { *; }

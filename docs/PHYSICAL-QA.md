@@ -80,6 +80,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
 | D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
+| D5a | Stream dalam Liquid Glass, Light dan Dark: senarai, carian, menu sisi, halaman video, mini player, dialog, muat turun, Settings; kemudian tukar tema dan wallpaper dalam Aksara dan buka semula Stream | Kaca dan wallpaper sama seperti Aksara, tulisan jelas, tatal lancar | Tulisan tidak nampak, senarai tersekat-sekat, tema lama kekal |
 | D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
 | D8 | Warden: buka, jangan hidupkan | Tiada ikon VPN | Perlindungan hidup sendiri |
 | D9 | Warden: hidupkan, sekat satu aplikasi, kemudian guna chat, connector dan Cortex | Dialog VPN Android muncul; hanya aplikasi itu disekat | Aksara hilang internet |

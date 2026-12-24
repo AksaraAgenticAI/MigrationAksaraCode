@@ -69,7 +69,7 @@ Later versions install from inside the app: open **Settings**, **Update** and se
 | Application | What it does |
 | --- | --- |
 | Mochy | Plays music from online sources and from the phone, with lyrics, a queue, downloads and background playback. |
-| Stream | Watches videos and channels, with subscriptions, playlists, a popup player and background audio. |
+| Stream | Watches videos and channels, with subscriptions, playlists, a popup player and background audio. Its screens follow Aksara's theme and wallpaper. |
 | Editor | Edits video on several tracks, with effects, transitions, captions and keyframes, and exports on the phone. |
 | Studio | Generates images from a prompt. Generating video needs a compatible provider. |
 | Weather | Shows the forecast as an animated scene, hour by hour and day by day. |

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <org.schabi.newpipe.views.ScrollableTabLayout
+        android:id="@+id/main_tab_layout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/aksara_bar"
+        app:tabRippleColor="?attr/colorControlHighlight"
+        app:tabIconTint="?android:attr/textColorPrimary"
+        app:tabIndicatorColor="@color/aksara_tab_color"
+        app:tabGravity="fill"
+        app:tabMinWidth="60dp"
+        app:tabIndicator="@drawable/aksara_tab"
+        app:tabIndicatorFullWidth="true"
+        app:tabIndicatorGravity="stretch" />
+    <androidx.viewpager.widget.ViewPager
+        android:id="@+id/pager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/main_tab_layout" />
+</RelativeLayout>

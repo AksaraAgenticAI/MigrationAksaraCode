@@ -17,6 +17,10 @@ The result is in `checkouts/`, which is generated and ignored by Git. It is prep
 - It has its own `FileProvider` subclass and authority.
 - It keeps the upstream license notice. An upstream that reserves its name gets a neutral product name here.
 
+## Stream's look
+
+Stream's screens are Aksara's. `newpipe/overlay/` holds the complete layouts, drawables and styles, and the glass itself in `org.schabi.newpipe.aksara` and `net.newpipe.app.aksara`; `patches/0004-aksara-look.patch` connects them to the upstream code. The files use upstream's names without a prefix, because the prefix is added after the overlay. `AksaraApplication` passes the theme, wallpaper and font. When a new pin changes a layout that the overlay replaces, carry its new views and ids over: view binding fails to compile if one is missing.
+
 ## Updating a pin
 
 Follow "Updating an upstream" in `docs/integrations/UPSTREAM_REGISTRY.md`. To remake a patch, check out the new commit in a separate clone, apply the old patch with `git apply --3way`, resolve it, and write `git diff --cached --binary` back to `patches/`.

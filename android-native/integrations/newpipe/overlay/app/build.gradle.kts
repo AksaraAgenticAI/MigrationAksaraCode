@@ -46,7 +46,8 @@ dependencies {
     coreLibraryDesugaring(libs.android.desugar)
 
     // NewPipe libraries
-    implementation(project(":newpipe:shared"))
+    // The host passes its theme and wallpaper through this module.
+    api(project(":newpipe:shared"))
     implementation(libs.newpipe.nanojson)
     implementation(libs.newpipe.extractor)
     implementation(libs.newpipe.filepicker)

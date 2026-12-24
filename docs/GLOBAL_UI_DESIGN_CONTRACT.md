@@ -117,3 +117,11 @@ Owner-approved 2026-12-24 (Liquid Glass 2.0, Dynamic Island 2.0 and Thinking Orb
 - The Thinking Orb is the mark at the island's left for AI work only; other work keeps its cover art or logo. It uses the plain text ink and has one shape per state. The words are Thinking, Searching, Remembering, Working, Writing and Listening (Berfikir, Mencari, Mengingat, Bekerja, Menulis, Mendengar).
 - Approvals that wait for the person, installing or loading a local model, and errors keep their full wording. Saving after a complete answer has no orb and does not hold the island open.
 - The technical stage names stay one tap away. The grown island lists each real stage and tool of the running answer with its measured time and a dot: green for done, red with "Failed" or "Timed out", pulsing for running, grey for stopped. The list holds names and times only, in memory only, and is dropped when the answer completes or its error is dismissed.
+
+Owner-approved 2026-12-24 (Stream in Aksara's own look):
+
+- Every Stream screen follows Aksara's theme and wallpaper. Default is Liquid Glass 2.0 over the chosen wallpaper: rows, cards, bars, the mini player, dialogs and menus are the same lens, with white text, Aksara's font and the letter shadow. Light and Dark use Aksara's flat colours. A live wallpaper is shown as its artwork.
+- All services share one green accent. Upstream's red, orange and grey service bars are not used; the live badge stays red because it is a status.
+- Corners are 26 dp on banners, 22 dp on cards and settings rows and 14 to 18 dp on pictures. Video itself stays rectangular over black.
+- Stream keeps its own Theme setting: "Same as Aksara" is the default, and Light, Dark or Black fix it for Stream alone.
+- Only the look and the layouts are Aksara's. Search, playback, subscriptions, playlists, downloads and settings are upstream's own code, and no function was removed.

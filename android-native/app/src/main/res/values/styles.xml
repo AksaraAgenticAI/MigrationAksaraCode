@@ -14,4 +14,13 @@
         <item name="android:windowSplashScreenAnimationDuration">650</item>
         <item name="android:windowBackground">@color/aksara_launch_midnight</item>
     </style>
+    <!-- Stream's own versions of these two have no font. These take their place and give it Aksara's. -->
+    <style name="AksaraType" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:fontFamily">@font/aksara_type</item>
+        <item name="fontFamily">@font/aksara_type</item>
+    </style>
+    <style name="AksaraDialogType" parent="Theme.AppCompat.DayNight.Dialog">
+        <item name="android:fontFamily">@font/aksara_type</item>
+        <item name="fontFamily">@font/aksara_type</item>
+    </style>
 </resources>
