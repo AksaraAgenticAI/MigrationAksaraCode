@@ -76,6 +76,8 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper hidup di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper beku |
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
 | D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
+| D3a | Browser: buka laman berita, buka tab kedua, simpan bookmark, muat turun satu fail, kemudian Incognito | Iklan disekat, muat turun siap, sejarah Incognito kosong selepas ditutup | Laman putih, iklan masih penuh, browser tertutup |
+| D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
 | D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
 | D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
