@@ -43,7 +43,8 @@ class CortexComposerPositionTest {
         }
     }
     @After fun stop(){
-        if(::shell.isInitialized)aksara.main{sessions().remove(CortexSlot.MAIN);shell.finishIfRunning()}
+        // A session that was never drawn has process ID 0, and the terminal library would send its kill to this whole process.
+        if(::shell.isInitialized)aksara.main{sessions().remove(CortexSlot.MAIN);if(shell.pid>0)shell.finishIfRunning()}
         input.edit().remove("extra_keys").commit()
         aksara.close()
     }

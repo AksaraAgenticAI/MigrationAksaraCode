@@ -138,6 +138,9 @@ if [[ "$part" != capture ]]; then
     else
       echo "::error::Android instrumentation failed: $suite"
       grep -E '^(Error in |There (was|were) |Tests run:|INSTRUMENTATION_STATUS: stack=)' "$out/$suite.txt" | head -15 || true
+      # A test process that is killed or stops leaves no failed test, only how it ended.
+      tail -8 "$out/$suite.txt" | cut -c1-400 || true
+      timeout 15 adb -s emulator-5554 logcat -d -b all -v time 2>/dev/null | grep -aE 'lowmemorykiller|lmkd|am_kill|am_proc_died|am_crash|am_anr|Fatal signal|Process io\.renaissance|Killing [0-9]+:io\.renaissance' | tail -25 | cut -c1-300 || true
       timeout 15 adb -s emulator-5554 logcat -d -t 4000 -s TestRunner AksaraChatTiming AndroidRuntime DEBUG concat | tail -70 || true
       timeout 30 adb -s emulator-5554 logcat -d -v time > "$out/$suite-logcat.txt" 2>&1 || true
       suite_failed=1
