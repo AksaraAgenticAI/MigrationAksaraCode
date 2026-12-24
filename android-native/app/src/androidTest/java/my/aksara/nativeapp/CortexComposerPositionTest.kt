@@ -70,9 +70,14 @@ class CortexComposerPositionTest {
         var last:Pair<Rect,Rect>?=null
         var since=0L
         aksara.until(what,detail={"terminal=${last?.first} composer=${last?.second} keyboard=${aksara.keyboardHeight()} island=${aksara.find(island)!=null} screen=${aksara.device.displayHeight}"}){
-            val now=terminal() to dock();val time=SystemClock.uptimeMillis()
-            if(now!=last||aksara.find(island)!=null){last=now;since=time}
-            time-since>=1_000&&test(now.first,now.second)
+            // One look can take longer than a second on a slow emulator, and the island can leave during it. The second
+            // therefore starts at the first measurement that was made after the island was seen to be away.
+            if(aksara.find(island)!=null){last=null;false}
+            else{
+                val now=terminal() to dock();val time=SystemClock.uptimeMillis()
+                if(now!=last){last=now;since=time}
+                time-since>=1_000&&test(now.first,now.second)
+            }
         }
         return last!!
     }
