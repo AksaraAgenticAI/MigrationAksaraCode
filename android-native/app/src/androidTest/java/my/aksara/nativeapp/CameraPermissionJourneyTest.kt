@@ -64,8 +64,8 @@ class CameraPermissionJourneyTest {
             device.wait(Until.gone(button(id)),3_000)
         }
     }
-    private fun open(fresh:Boolean)=app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if(fresh)Intent.FLAG_ACTIVITY_CLEAR_TASK else 0))
+    private fun open()=app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     private fun granted()=app.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
     /** The attachment sheet closes when the application is still settling, so its choice is offered again. */
     private fun chooseCamera(){
@@ -80,7 +80,7 @@ class CameraPermissionJourneyTest {
     @Test fun cameraAsksInContextSurvivesDenialAndOpensThePhoneCamera(){
         Configurator.getInstance().setWaitForIdleTimeout(0)
         assertFalse("This journey needs an installation where the camera was never allowed",granted())
-        open(fresh=true)
+        open()
         see("Main Chat",named("Attachments|Lampiran"),150_000)
         assertNull("A permission was asked at startup",device.wait(Until.findObject(By.pkg(controller)),5_000))
 
@@ -101,7 +101,11 @@ class CameraPermissionJourneyTest {
             assertTrue("$phoneCamera did not open; "+onScreen(),device.wait(Until.hasObject(By.pkg(phoneCamera)),60_000))
             device.takeScreenshot(File(app.getExternalFilesDir(null),"evidence").apply{mkdirs()}.resolve("phone-camera.png"))
         }
-        open(fresh=false)
-        see("Main Chat again",named("Attachments|Lampiran"))
+        // The camera opened inside Aksara's own task, so Back leaves it, as it does for a person.
+        val deadline=SystemClock.uptimeMillis()+60_000
+        while(find(named("Attachments|Lampiran"),5_000)==null){
+            assertTrue("Not shown: Main Chat again; "+onScreen(),SystemClock.uptimeMillis()<deadline)
+            if(device.currentPackageName!=app.packageName)device.pressBack()
+        }
     }
 }
