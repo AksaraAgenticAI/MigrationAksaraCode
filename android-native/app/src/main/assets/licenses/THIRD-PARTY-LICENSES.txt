@@ -2,7 +2,7 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 882
+Resolved components: 874
 Distinct embedded license texts: 22
 Upstream terms references without embedded text: 4
 
@@ -1599,7 +1599,9 @@ USED BY:
 - fragment-ktx 1.8.9 | pkg:maven/androidx.fragment/fragment-ktx@1.8.9?type=aar
 - fragment-ktx 1.9.1 | pkg:maven/androidx.fragment/fragment-ktx@1.9.1?type=aar
 - graphics-path 1.0.1 | pkg:maven/androidx.graphics/graphics-path@1.0.1?type=aar
+- graphics-shapes 1.0.1 | pkg:maven/androidx.graphics/graphics-shapes@1.0.1?type=pom
 - graphics-shapes 1.1.0 | pkg:maven/androidx.graphics/graphics-shapes@1.1.0?type=pom
+- graphics-shapes-android 1.0.1 | pkg:maven/androidx.graphics/graphics-shapes-android@1.0.1?type=aar
 - graphics-shapes-android 1.1.0 | pkg:maven/androidx.graphics/graphics-shapes-android@1.1.0?type=aar
 - gson 2.10.1 | pkg:maven/com.google.code.gson/gson@2.10.1?type=jar
 - guava 31.1-android | pkg:maven/com.google.guava/guava@31.1-android?type=jar
@@ -1849,27 +1851,17 @@ USED BY:
 - material-icons-extended 1.7.8 | pkg:maven/androidx.compose.material/material-icons-extended@1.7.8?type=pom
 - material-icons-extended-android 1.7.8 | pkg:maven/androidx.compose.material/material-icons-extended-android@1.7.8?type=aar
 - material-ripple 1.11.0-alpha03 | pkg:maven/org.jetbrains.compose.material/material-ripple@1.11.0-alpha03?type=pom
-- material-ripple 1.11.0-alpha05 | pkg:maven/androidx.compose.material/material-ripple@1.11.0-alpha05?type=pom
-- material-ripple 1.11.0-beta02 | pkg:maven/androidx.compose.material/material-ripple@1.11.0-beta02?type=pom
 - material-ripple 1.11.0-beta03 | pkg:maven/org.jetbrains.compose.material/material-ripple@1.11.0-beta03?type=pom
-- material-ripple 1.11.0-rc01 | pkg:maven/androidx.compose.material/material-ripple@1.11.0-rc01?type=pom
-- material-ripple 1.11.4 | pkg:maven/androidx.compose.material/material-ripple@1.11.4?type=pom
+- material-ripple 1.12.0-alpha03 | pkg:maven/androidx.compose.material/material-ripple@1.12.0-alpha03?type=pom
 - material-ripple 1.12.1 | pkg:maven/androidx.compose.material/material-ripple@1.12.1?type=pom
 - material-ripple 1.9.3 | pkg:maven/org.jetbrains.compose.material/material-ripple@1.9.3?type=pom
-- material-ripple-android 1.11.0-alpha05 | pkg:maven/androidx.compose.material/material-ripple-android@1.11.0-alpha05?type=aar
-- material-ripple-android 1.11.0-beta02 | pkg:maven/androidx.compose.material/material-ripple-android@1.11.0-beta02?type=aar
-- material-ripple-android 1.11.0-rc01 | pkg:maven/androidx.compose.material/material-ripple-android@1.11.0-rc01?type=aar
-- material-ripple-android 1.11.4 | pkg:maven/androidx.compose.material/material-ripple-android@1.11.4?type=aar
+- material-ripple-android 1.12.0-alpha03 | pkg:maven/androidx.compose.material/material-ripple-android@1.12.0-alpha03?type=aar
 - material-ripple-android 1.12.1 | pkg:maven/androidx.compose.material/material-ripple-android@1.12.1?type=aar
 - material3 1.10.0-alpha05 | pkg:maven/org.jetbrains.compose.material3/material3@1.10.0-alpha05?type=pom
 - material3 1.11.0-alpha03 | pkg:maven/org.jetbrains.compose.material3/material3@1.11.0-alpha03?type=pom
 - material3 1.11.0-alpha07 | pkg:maven/org.jetbrains.compose.material3/material3@1.11.0-alpha07?type=pom
-- material3 1.4.0 | pkg:maven/androidx.compose.material3/material3@1.4.0?type=pom
-- material3 1.5.0-alpha14 | pkg:maven/androidx.compose.material3/material3@1.5.0-alpha14?type=pom
-- material3 1.5.0-alpha17 | pkg:maven/androidx.compose.material3/material3@1.5.0-alpha17?type=pom
-- material3-android 1.4.0 | pkg:maven/androidx.compose.material3/material3-android@1.4.0?type=aar
-- material3-android 1.5.0-alpha14 | pkg:maven/androidx.compose.material3/material3-android@1.5.0-alpha14?type=aar
-- material3-android 1.5.0-alpha17 | pkg:maven/androidx.compose.material3/material3-android@1.5.0-alpha17?type=aar
+- material3 1.5.0-alpha22 | pkg:maven/androidx.compose.material3/material3@1.5.0-alpha22?type=pom
+- material3-android 1.5.0-alpha22 | pkg:maven/androidx.compose.material3/material3-android@1.5.0-alpha22?type=aar
 - material3-window-size-class-android 1.4.0 | pkg:maven/androidx.compose.material3/material3-window-size-class-android@1.4.0?type=aar
 - media 1.7.0 | pkg:maven/androidx.media/media@1.7.0?type=aar
 - media 1.7.1 | pkg:maven/androidx.media/media@1.7.1?type=aar
