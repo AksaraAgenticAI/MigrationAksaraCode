@@ -544,8 +544,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "experience-design",
-    "linux-agent"
+    "linux-agent",
+    "experience-design"
    ]
   },
   {
@@ -569,8 +569,7 @@
    },
    "ranked": [
     "reverse-gravity",
-    "liquid-touch",
-    "execution-lifecycle"
+    "liquid-touch"
    ]
   },
   {
@@ -775,8 +774,7 @@
     "first": "linux-agent"
    },
    "ranked": [
-    "linux-agent",
-    "experience-design"
+    "linux-agent"
    ]
   },
   {
@@ -1187,8 +1185,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "byok-adaptive",
-    "customization"
+    "customization",
+    "byok-adaptive"
    ]
   },
   {
@@ -1232,7 +1230,7 @@
     "product-history",
     "camera-media",
     "retired-features",
-    "byok-adaptive"
+    "experience-design"
    ]
   },
   {
@@ -1244,7 +1242,7 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "experience-design",
+    "liquid-touch",
     "feature-status"
    ]
   },

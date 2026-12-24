@@ -88,7 +88,7 @@ internal class ChatInferenceTransport(
         suspend fun consumeEvent(incoming:ChatEvent){
             if (!isCurrentRequest()) return
             if(incoming is ChatEvent.Stage){
-                if(!sawFirstDelta&&finishedEvent==null)mutable.update{it.copy(responsePhase=incoming.phase)}
+                if(!sawFirstDelta&&finishedEvent==null)mutable.update{(incoming.refused?.let{kind->ExecutionSteps.refused(it,kind==my.aksara.nativeapp.core.network.InferenceFailure.TIMEOUT,AksaraMonotonicClock.nowMillis())}?:it).copy(responsePhase=incoming.phase)}
                 return
             }
             // Typed handoffs never reach here: they are collected and executed by the action loop below.

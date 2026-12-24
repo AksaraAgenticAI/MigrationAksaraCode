@@ -91,7 +91,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
 | D19 | Mochy: cari dan mainkan lagu, import satu playlist dari servis lain, buka lirik, kunci skrin, sambung fon kepala, muat turun satu lagu | Kebanyakan lagu import dipadankan; lirik bergerak ikut lagu; main di latar; Back kembali ke Aksara; lagu muat turun main tanpa internet | Senyap, crash, notifikasi hilang |
 | D20 | Mochy: tukar profil, pulihkan fail transfer; kemudian semak chat, Memory dan Cortex Aksara | Hanya data Mochy berubah | **Data Aksara hilang: hentikan ujian dan lapor segera** |
-| D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan tajuk; ikon henti menjeda; Live Execution membuka aplikasi itu | Island kosong atau tajuk lama kekal |
+| D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan gambar dan tajuk; jeda dan main berfungsi; sentuh pill dan ia membesar di tempatnya dengan artis, masa, lagu sebelum dan seterusnya; sentuh gambar membuka aplikasi itu | Island kosong atau tajuk lama kekal |
 | D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
 | D23 | Rakam pendakian, kemudian kembali ke chat | Island memaparkan jarak dan membuka peta | Tiada paparan |
 
@@ -115,7 +115,7 @@ Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluar
 | E12 | Selepas E11, semak storan aplikasi | Fail muat turun ±560 MB sudah dibuang | Storan kekal bertambah |
 | E13 | Kurangkan ruang kosong bawah 1.5 GB, kemudian Download & Install | Mesej ruang tidak mencukupi sebelum muat turun | Gagal di tengah |
 | E14 | Landskap, tablet dan split screen; juga tema Light dan Dark | Semua kandungan boleh dicapai dengan scroll; butang selebar kandungan | Butang terpotong |
-| E15 | Mulakan muat turun dalam Update, kemudian kembali ke chat | Dynamic Island memaparkan peratus sebenar; Live Execution membuka semula Update; ikon henti membatalkan | Island kosong, atau peratus beku |
+| E15 | Mulakan muat turun dalam Update, kemudian kembali ke chat | Dynamic Island memaparkan peratus sebenar; sentuh pill, kemudian barisnya, membuka semula Update; ikon henti membatalkan | Island kosong, atau peratus beku |
 
 ## F. Settings dan Intelligence Inspector
 

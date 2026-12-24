@@ -35,10 +35,13 @@ test("physical verification hotfix preserves data/voice boundaries",()=>{
 
 test("Live Execution uses shared clock and real owner scheduling, not synthetic waiting",()=>{
  const live=read(main+"feature/chat/LiveExecution.kt");
- const card=live.slice(live.indexOf("fun LiveExecutionCard("),live.indexOf("fun LiveExecutionFeedback("));
+ const card=live.slice(live.indexOf("fun ExecutionStepList("),live.indexOf("fun LiveExecutionDreamingRow("));
  const owner=read(main+"feature/chat/ChatViewModel.kt");
  const island=read(main+"feature/chat/AksaraWorkspaceNavigation.kt");
- assert.match(card,/workspaceElapsedTimer\(state.operationStartedElapsedMs,state.busy,clockNow\)/);
+ // Steps are measured on the same monotonic clock and recorded from the published state, never scripted.
+ assert.match(card,/ExecutionStepList\(state\.executionSteps,active=true,clockNow=clockNow\)/);
+ assert.match(card,/clockNow:\(\)->Long=\{AksaraMonotonicClock\.nowMillis\(\)\}/);
+ assert.match(owner,/mutable:MutableStateFlow<ChatState> = ChatStateFlow\(MutableStateFlow\(ChatState\(/);
  assert.match(island,/workspaceElapsedTimer\(display.startedAtElapsedMs,active,clockNow\)/);
  assert.doesNotMatch(card,/Strategy:|Effort:/);
  assert.match(live,/"", "idle"->null/);
@@ -47,8 +50,8 @@ test("Live Execution uses shared clock and real owner scheduling, not synthetic 
  assert.match(owner,/if\(state\.value\.busy\|\|archiveMutation\|\|requestJob\?\.isActive==true\)return@launch/);
  assert.doesNotMatch(owner,/contextMaintenance\.synthesizeOwnerFact\(synthesisInput/);
  assert.match(owner,/busy=false,responsePhase="idle",executionTools=emptyMap\(\),executionToolNames=emptyMap\(\),dreamingExecutionStatus=null/);
- const modal=island.slice(island.indexOf("fun WorkspaceExecutionDialog("),island.indexOf("fun WorkspaceStopControl("));
- assert.ok(modal.indexOf("LiveExecutionDreamingRow(chat)")>modal.indexOf("operations.filterNot"));
+ const modal=island.slice(island.indexOf("fun WorkspaceIslandDetails("),island.indexOf("fun WorkspaceStopControl("));
+ assert.ok(modal.indexOf("LiveExecutionDreamingRow(busy)")>modal.indexOf("operations.filterNot"));
  assert.match(live,/fun LiveExecutionDreamingRow\(state:ChatState\)/);
  const inspector=read(main+"feature/chat/NativeRequestTrace.kt");
  assert.match(inspector,/label\("Effort","Usaha"\) to effort/);

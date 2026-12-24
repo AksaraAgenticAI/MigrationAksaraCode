@@ -145,19 +145,33 @@ class WorkspaceTouchRegressionTest {
         var chat by mutableStateOf(ChatState(busy=true,mode="gelap",responsePhase="streaming",
             operationStartedElapsedMs=AksaraMonotonicClock.nowMillis()-25000L,
             executionTools=linkedMapOf("mcp.scope" to "idle","mcp.public-exa.web_search_exa" to "returned"),
+            executionSteps=listOf(ExecutionStep("connecting",false,1_000L,2_200L,StepOutcome.FAILED),
+                ExecutionStep("mcp.public-exa.web_search_exa",true,2_200L,4_100L,StepOutcome.DONE),ExecutionStep("streaming",false,4_100L)),
             dreamingExecutionStatus="queued"))
         compose.setContent {
             GlassTestHost {
-                WorkspaceExecutionDialog(listOf(WorkspaceActivity("Ubuntu","Installing")),chat,onStop={},onClose={})
+                WorkspaceLiveActivity(false,chat,onStop={},extra=listOf(WorkspaceActivity("Chat","Writing",startedAtElapsedMs=chat.operationStartedElapsedMs,thought=ThoughtState.WRITING),
+                    WorkspaceActivity("Ubuntu","Installing")),forceVisible=true)
             }
         }
-        // The clickable glass modal merges descendant semantics. Inspect each rendered row.
+        // The clickable island merges descendant semantics. Inspect each rendered row.
         fun label(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
+        label("Writing").assertIsDisplayed()
+        compose.onNodeWithTag("thinking-orb-wave",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithTag("dynamic-island-second",useUnmergedTree=true).assertIsDisplayed()
+        label("Generating response").assertDoesNotExist()
+        val compact=compose.onNodeWithTag("dynamic-island-surface",useUnmergedTree=true).getUnclippedBoundsInRoot()
+        compose.onNodeWithContentDescription("Aksara Dynamic Island").performClick()
+        compose.waitForIdle()
+        val grown=compose.onNodeWithTag("dynamic-island-surface",useUnmergedTree=true).getUnclippedBoundsInRoot()
+        assertTrue("The same island grows in place",(grown.bottom-grown.top)>(compact.bottom-compact.top)&&(grown.right-grown.left)>(compact.right-compact.left)&&kotlin.math.abs((grown.top-compact.top).value)<1.5f)
         label("Generating response").assertIsDisplayed()
+        label("Connecting to backend").assertIsDisplayed()
+        label("Failed").assertIsDisplayed()
+        label("1.2 s").assertIsDisplayed()
         label("Deep Reasoning").assertIsDisplayed()
-        compose.onNodeWithTag("live-execution-timer", useUnmergedTree = true).assertIsDisplayed()
-        label("Exa").assertIsDisplayed()
-        label("Web search").assertIsDisplayed()
+        compose.onNodeWithTag("dynamic-island-timer", useUnmergedTree = true).assertIsDisplayed()
+        label("Exa · Web search").assertIsDisplayed()
         label("mcp.scope").assertDoesNotExist()
         compose.onNodeWithText("Strategy:",substring=true,useUnmergedTree=true).assertDoesNotExist()
         compose.onNodeWithText("Effort:",substring=true,useUnmergedTree=true).assertDoesNotExist()
@@ -170,6 +184,9 @@ class WorkspaceTouchRegressionTest {
         label("Waiting").assertDoesNotExist()
         compose.runOnIdle{chat=chat.copy(dreamingExecutionStatus=null)}
         label("Dreaming Memory").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Aksara Dynamic Island").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("dynamic-island-details",useUnmergedTree=true).assertDoesNotExist()
     }
     @Test fun dynamicIslandFitsShortStatusAndRetainsLongAmbientWidth(){
         var status by mutableStateOf<String?>("Working")

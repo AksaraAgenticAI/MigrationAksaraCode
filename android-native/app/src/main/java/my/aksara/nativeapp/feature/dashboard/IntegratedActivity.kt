@@ -16,6 +16,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.feature.chat.IslandMedia
+import my.aksara.nativeapp.feature.chat.IslandMediaControls
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 import my.aksara.nativeapp.feature.chat.WorkspaceActivity
@@ -37,7 +39,8 @@ internal data class IntegratedStatus(
     val playing:Boolean?=null,
     val progress:Int=0,
     val progressMax:Int=0,
-    val indeterminate:Boolean=false
+    val indeterminate:Boolean=false,
+    val media:IslandMedia?=null
 )
 
 private enum class IntegratedWork(val status:String){MEDIA("Playing"),EXPORT("Exporting"),DOWNLOAD("Downloading"),PROTECTION("Protection on")}
@@ -54,22 +57,23 @@ private val integratedChannels=mapOf(
 )
 internal val integratedChannelIds:Set<String> get()=integratedChannels.keys
 
-/** One line per app and kind of work. Paused media is not running work. */
-internal fun integratedActivity(status:IntegratedStatus):WorkspaceActivity? {
+/** One line per app and kind of work. Paused media is not running work; [held] keeps it a moment so it can go on. */
+internal fun integratedActivity(status:IntegratedStatus,held:Boolean=false):WorkspaceActivity? {
     val channel=integratedChannels[status.channel]?:return null
-    if(!status.ongoing&&status.playing!=true)return null
+    if(!status.ongoing&&status.playing!=true&&!held)return null
     val name=DashboardModules.all.first{it.id==channel.module}.primary
     val work=if(status.playing!=null)IntegratedWork.MEDIA else channel.work
-    if(work==IntegratedWork.MEDIA&&status.playing!=true)return null
+    if(work==IntegratedWork.MEDIA&&status.playing!=true&&!held)return null
     val title=status.title.takeIf{work==IntegratedWork.MEDIA&&it.isNotBlank()}
     val measured=work!=IntegratedWork.MEDIA&&status.progressMax>0&&!status.indeterminate
     return WorkspaceActivity(
         // The label also keys the Stop control, so playing and downloading in one app stay apart.
         if(work==IntegratedWork.DOWNLOAD)"$name Downloads" else name,
-        listOfNotNull(work.status,title).joinToString(" · "),UnifiedNotificationEngine.Identity.AKSARA,
+        listOfNotNull(if(work==IntegratedWork.MEDIA&&status.playing!=true)"Paused" else work.status,title).joinToString(" · "),UnifiedNotificationEngine.Identity.AKSARA,
         progress=if(measured)UnifiedNotificationEngine.Progress(status.progress.coerceIn(0,status.progressMax),status.progressMax) else null,
         module=channel.module,
-        background=work==IntegratedWork.PROTECTION)
+        background=work==IntegratedWork.PROTECTION,
+        media=if(work==IntegratedWork.MEDIA)(status.media?:IslandMedia(status.title)).copy(playing=status.playing==true) else null)
 }
 
 /** Settings' page for the updater, whose work the island follows but never starts. */
@@ -87,28 +91,105 @@ internal fun updateActivity(state:UpdateState):WorkspaceActivity? {
     return WorkspaceActivity("Update",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,page=UPDATE_PAGE)
 }
 
-private data class IntegratedEntry(val activity:WorkspaceActivity,val stop:(()->Unit)?)
+private data class IntegratedEntry(val activity:WorkspaceActivity,val stop:(()->Unit)?,val controls:IslandMediaControls?=null)
+
+/** Music paused a moment ago stays in the island, so that it can be played again from there. */
+internal class PausedMedia(private val holdMs:Long=20_000L) {
+    private val until=HashMap<String,Long>()
+    @Synchronized fun held(key:String,playing:Boolean?,now:Long):Boolean {
+        if(playing==true){until[key]=now+holdMs;return false}
+        return playing==false&&(until[key]?:0L)>now
+    }
+}
+private val pausedMedia=PausedMedia()
+
+/** Says that work ended well, once and briefly, and only when its own app reported exactly that. */
+internal class WorkCompletions(private val showMs:Long=4_000L,private val waitMs:Long=4_000L) {
+    private data class Seen(val startedWall:Long,val activity:WorkspaceActivity,var goneAt:Long=0L,var doneAt:Long=0L)
+    private val seen=HashMap<String,Seen>()
+    /** [finished]: the wall-clock time at which an app reported this work as completed. */
+    @Synchronized fun apply(activities:List<WorkspaceActivity>,finished:Map<String,Long>,now:Long,nowWall:Long):List<WorkspaceActivity> {
+        for(activity in activities)if(activity.label in completionStatus)
+            seen[activity.label]=seen[activity.label]?.takeIf{it.goneAt==0L}?:Seen(nowWall,activity)
+        val live=activities.map{it.label}.toSet()
+        val messages=ArrayList<WorkspaceActivity>()
+        val entries=seen.entries.iterator()
+        while(entries.hasNext()){
+            val (label,work)=entries.next()
+            if(label in live)continue
+            if(work.goneAt==0L)work.goneAt=now
+            if(work.doneAt==0L&&(finished[label]?:0L)>=work.startedWall)work.doneAt=now
+            if(if(work.doneAt>0L)now-work.doneAt>=showMs else now-work.goneAt>=waitMs){entries.remove();continue}
+            if(work.doneAt>0L)messages+=work.activity.copy(status=completionStatus.getValue(label),progress=null,finished=true)
+        }
+        return messages
+    }
+}
+private val completionStatus=mapOf("Stream Downloads" to "Download complete","Editor" to "Export complete")
+private val completions=WorkCompletions()
+/** NewPipe's own "downloads finished" notice. A failed download has another id. */
+private const val STREAM_DOWNLOADS_DONE=0x4E500002
+private const val EDITOR_EXPORT_ENDED=0x436F0002
+
+private val artwork=HashMap<String,Pair<String,android.graphics.Bitmap?>>()
+/** Android hands over a new copy on every read, so the copy of the same track is kept. */
+@Synchronized private fun artworkOf(channel:String,track:String,metadata:android.media.MediaMetadata?,notification:Notification,context:Context):android.graphics.Bitmap? {
+    artwork[channel]?.let{(known,image)->if(known==track&&image!=null)return image}
+    val source=listOf(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON,android.media.MediaMetadata.METADATA_KEY_ART,android.media.MediaMetadata.METADATA_KEY_ALBUM_ART).firstNotNullOfOrNull{metadata?.getBitmap(it)}
+        ?:runCatching{(notification.getLargeIcon()?.loadDrawable(context) as? android.graphics.drawable.BitmapDrawable)?.bitmap}.getOrNull()
+    val image=source?.let{full->
+        val side=maxOf(full.width,full.height)
+        if(side<=256)full else android.graphics.Bitmap.createScaledBitmap(full,(full.width*256/side).coerceAtLeast(1),(full.height*256/side).coerceAtLeast(1),true)
+    }
+    artwork[channel]=track to image
+    return image
+}
 
 private fun readIntegrated(context:Context):List<IntegratedEntry> {
     val manager=context.getSystemService(NotificationManager::class.java)?:return emptyList()
-    return runCatching{manager.activeNotifications}.getOrDefault(emptyArray()).mapNotNull{posted->
-        val notification=posted.notification
+    val posted=runCatching{manager.activeNotifications}.getOrDefault(emptyArray())
+    val now=SystemClock.elapsedRealtime()
+    val entries=posted.mapNotNull{row->
+        val notification=row.notification
         val channel=notification.channelId?.takeIf{it in integratedChannels}?:return@mapNotNull null
         val extras=notification.extras
         val controller=BundleCompat.getParcelable(extras,Notification.EXTRA_MEDIA_SESSION,MediaSession.Token::class.java)?.let{MediaController(context,it)}
-        val activity=integratedActivity(IntegratedStatus(channel,
-            extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),posted.isOngoing,
-            controller?.let{it.playbackState?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING)},
+        val playback=controller?.playbackState
+        val playing=controller?.let{playback?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING)}
+        val held=pausedMedia.held(channel,playing,now)
+        val title=extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val metadata=controller?.metadata
+        val media=controller?.let{
+            val actions=playback?.actions?:0L
+            IslandMedia(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.ifBlank{null}?:title,
+                metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+                playing==true,metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
+                playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
+                actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L,actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L)
+        }
+        val activity=integratedActivity(IntegratedStatus(channel,title,row.isOngoing,playing,
             extras.getInt(Notification.EXTRA_PROGRESS),extras.getInt(Notification.EXTRA_PROGRESS_MAX),
-            extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)))?:return@mapNotNull null
+            extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE),media),held)?:return@mapNotNull null
         val stop:(()->Unit)?=when{
             controller!=null->{{controller.transportControls.pause()}}
             // The export's one action is the app's own Cancel.
-            channel=="exports"->notification.actions?.singleOrNull()?.actionIntent?.let{cancel->{{runCatching{cancel.send()};Unit}}}
+            channel=="exports"->notification.actions?.singleOrNull()?.actionIntent?.let{cancel->{runCatching{cancel.send()};Unit}}
             else->null
         }
-        IntegratedEntry(activity,stop)
+        val controls=controller?.let{player->IslandMediaControls(artworkOf(channel,media?.title+"\n"+media?.artist,metadata,notification,context),
+            playPause={if(player.playbackState?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING))player.transportControls.pause() else player.transportControls.play()},
+            previous={player.transportControls.skipToPrevious()},next={player.transportControls.skipToNext()})}
+        IntegratedEntry(activity,stop,controls)
     }.distinctBy{it.activity.label}
+    val finished=buildMap{
+        for(row in posted){
+            if(row.notification.channelId=="newpipe"&&row.id==STREAM_DOWNLOADS_DONE)put("Stream Downloads",row.postTime)
+            // This id also reports a cancelled or failed export; only its own "saved" sentence means success.
+            if(row.notification.channelId=="exports"&&row.id==EDITOR_EXPORT_ENDED&&
+                row.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()==context.getString(app.concat.editor.R.string.concat_phoneExport_savedToMovies))put("Editor",row.postTime)
+        }
+    }
+    return entries+completions.apply(entries.map{it.activity},finished,now,System.currentTimeMillis()).map{IntegratedEntry(it,null)}
 }
 
 /** A firewall runs for days. The island says so when it starts, then keeps its place for work that ends. */
@@ -134,7 +215,7 @@ private val announcements=BackgroundAnnouncements()
                     val found=readIntegrated(context)
                     announcements.apply(found.map{it.activity},SystemClock.elapsedRealtime()).zip(found){activity,entry->entry.copy(activity=activity)}
                 }
-                if(read.map{it.activity}!=entries.map{it.activity})entries=read
+                if(read.map{it.activity to it.controls?.artwork}!=entries.map{it.activity to it.controls?.artwork})entries=read
                 delay(if(read.isEmpty())2_000L else 1_000L)
             }
         }
@@ -147,6 +228,15 @@ private val announcements=BackgroundAnnouncements()
                 val owner=Any()
                 NativeRuntimeBus.cancellations.register(entry.activity.label,owner){latest()}
                 onDispose{NativeRuntimeBus.cancellations.unregister(entry.activity.label,owner)}
+            }
+        }
+    }
+    entries.forEach{entry->
+        val controls=entry.controls
+        if(controls!=null)key("media",entry.activity.label){
+            DisposableEffect(controls){
+                NativeRuntimeBus.media[entry.activity.label]=controls
+                onDispose{if(NativeRuntimeBus.media[entry.activity.label]===controls)NativeRuntimeBus.media.remove(entry.activity.label)}
             }
         }
     }

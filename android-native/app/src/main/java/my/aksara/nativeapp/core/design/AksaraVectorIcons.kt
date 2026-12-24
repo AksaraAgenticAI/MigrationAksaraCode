@@ -148,6 +148,8 @@ internal object AksaraVectorIcons {
         "package" to listOf("M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"),
         "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z", "M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
         "pause" to listOf("M9 5v14M15 5v14"),
+        "media-next" to listOf("M6 6l9 6-9 6ZM18 6v12"),
+        "media-previous" to listOf("M18 6l-9 6 9 6ZM6 6v12"),
         "pencil" to listOf("M3 17l13-13 4 4L7 21l-4 1zM14 6l4 4"),
         "person-outline" to listOf("M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z", "M4 21v-2a8 8 0 0 1 16 0v2"),
         "photos" to listOf("M6 3h15v15H6zM3 6v15h15M8 15l4-4 3 3 2-2 2 3M11 7h.1"),

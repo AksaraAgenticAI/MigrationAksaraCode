@@ -152,7 +152,7 @@ class WorkspaceActivityPolicyTest {
     @Test fun idleDreamingAppearsOnlyWhileWorkIsReported(){
         val chat=ChatState(memoryEnabled=true)
         val running=snapshot("dreaming.memory" to "running")
-        assertEquals("Dreaming Memory is working...",activeWorkspaceOperations(chat,running,english=true).single().status)
+        assertEquals("Remembering",activeWorkspaceOperations(chat,running,english=true).single().status)
         assertTrue(activeWorkspaceOperations(chat.copy(memoryEnabled=false),running).isEmpty())
         assertTrue(activeWorkspaceOperations(chat,snapshot("dreaming.memory" to "idle")).isEmpty())
         assertEquals("Chat",activeWorkspaceOperations(chat.copy(busy=true),running).single().label)
@@ -160,9 +160,9 @@ class WorkspaceActivityPolicyTest {
 
     @Test fun connectorProgressUsesCurrentChatAndSeparateConfigurationState(){
         val queued=ChatState(busy=true,responsePhase="native_tool",executionTools=mapOf("mcp.disclosure" to "queued"))
-        assertEquals("Awaiting Data Approval",mcpWorkspaceStatus(queued.executionTools,true))
-        assertEquals("Running Connector Tool",mcpWorkspaceStatus(mapOf("mcp.connector-github.lookup" to "running"),true))
-        assertNull(mcpWorkspaceStatus(mapOf("mcp.discovery" to "returned"),true))
+        assertEquals("Awaiting Data Approval",approvalStatus(queued.executionTools,true))
+        assertNull("work in progress is said in one plain word",approvalStatus(mapOf("mcp.connector-github.lookup" to "running"),true))
+        assertNull(approvalStatus(mapOf("mcp.discovery" to "returned"),true))
         val active=activeWorkspaceOperations(queued,snapshot("connector.configuration" to "authorizing"),english=true)
         assertEquals(listOf(WorkspaceActivity("Chat","Awaiting Data Approval"),WorkspaceActivity("Connector","Authorizing Connector")),active)
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("connector.configuration" to "idle")).isEmpty())

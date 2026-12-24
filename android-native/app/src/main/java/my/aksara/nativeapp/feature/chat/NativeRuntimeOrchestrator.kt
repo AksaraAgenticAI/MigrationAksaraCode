@@ -17,6 +17,8 @@ import java.util.Locale
 internal object NativeRuntimeBus {
     // Owner-scoped UI stop callbacks; never persisted or used to execute new work.
     internal val cancellations=WorkspaceCancellationRegistry()
+    /** Transport controls and cover art of the players the island follows, by activity label. */
+    internal val media=androidx.compose.runtime.mutableStateMapOf<String,IslandMediaControls>()
     data class Signal(val module:String,val status:String,val at:Long,val elapsedMs:Long=0,val startedAtElapsedMs:Long=0)
     data class Metric(val calls:Int=0,val success:Int=0,val lastMs:Long=0)
     data class Snapshot(val latest:Map<String,Signal> = emptyMap(),val metrics:Map<String,Metric> = emptyMap(),val recent:List<Signal> = emptyList())

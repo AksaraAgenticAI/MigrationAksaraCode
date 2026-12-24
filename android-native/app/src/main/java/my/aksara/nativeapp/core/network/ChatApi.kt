@@ -41,7 +41,8 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
 }
 sealed interface ChatEvent {
     data class Delta(val text: String) : ChatEvent
-    data class Stage(val phase:String):ChatEvent
+    /** [refused]: why the attempt before this stage ended, when another route is asked instead. */
+    data class Stage(val phase:String,val refused:InferenceFailure?=null):ChatEvent
     data class Done(val reply: String, val provider: String, val sources: List<Pair<String, String>>,
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",

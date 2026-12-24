@@ -27,6 +27,31 @@ class IntegratedActivityTest {
         assertEquals("Dimainkan · Song",localizedUiStatus(playing.status,true))
     }
 
+    @Test fun musicPausedAMomentAgoStaysSoItCanGoOn() {
+        val paused=PausedMedia(20_000)
+        assertFalse("never played here",paused.held("mochy_playback",false,1_000))
+        assertFalse(paused.held("mochy_playback",true,2_000))
+        assertTrue(paused.held("mochy_playback",false,3_000))
+        assertFalse(paused.held("mochy_playback",false,22_001))
+        val held=integratedActivity(IntegratedStatus("mochy_playback","Song",false,false),held=true)!!
+        assertEquals("Paused · Song",held.status)
+        assertFalse(held.media!!.playing)
+    }
+
+    @Test fun completionIsSaidOnlyWhenTheAppReportsIt() {
+        val work=listOf(read("newpipe","Downloading")!!)
+        val quiet=WorkCompletions(showMs=4_000,waitMs=3_000)
+        assertTrue(quiet.apply(work,mapOf("Stream Downloads" to 500L),1_000,1_000).isEmpty())
+        assertTrue("an older notice is not this download",quiet.apply(emptyList(),mapOf("Stream Downloads" to 500L),2_000,2_000).isEmpty())
+        assertTrue(quiet.apply(emptyList(),emptyMap(),9_000,9_000).isEmpty())
+        val done=WorkCompletions(showMs=4_000,waitMs=3_000)
+        done.apply(work,emptyMap(),1_000,1_000)
+        val message=done.apply(emptyList(),mapOf("Stream Downloads" to 1_800L),2_000,2_000).single()
+        assertEquals("Download complete" to true,message.status to message.finished)
+        assertEquals(1,done.apply(emptyList(),mapOf("Stream Downloads" to 1_800L),5_000,5_000).size)
+        assertTrue(done.apply(emptyList(),mapOf("Stream Downloads" to 1_800L),6_000,6_000).isEmpty())
+    }
+
     @Test fun measuredWorkShowsItsRealProgressAndUnmeasuredWorkShowsNone() {
         assertEquals(42,read("exports",progress=420,max=1000)!!.progress!!.percent)
         assertNull(read("exports",max=1000,indeterminate=true)!!.progress)

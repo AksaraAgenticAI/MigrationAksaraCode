@@ -91,7 +91,7 @@ test("Header lens is scoped and Code content sits on the shared wallpaper like M
   assert.match(c,/Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\) \{\s+Column\(Modifier\.fillMaxSize\(\)\.padding\(horizontal=13\.dp,vertical=4\.dp\)\)/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
-  assert.match(f,/band\*0.72\*bevel\*strength/);
+  assert.match(f,/band\*1\.25\*bevel\*strength/);
 });
 test("Cortex header carries no engine selector; tasks and environment live inside the Terminal; press feedback stays shared",()=>{
   const s=cortexWorkspace(), m=read(main+"core/design/AksaraMotion.kt");

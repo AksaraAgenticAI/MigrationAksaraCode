@@ -52,7 +52,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private var savedContext = SavedConversationContext()
     private var contextReadable = true
     private val thinkingPrefs=app.getSharedPreferences("aksara_native_thinking",android.content.Context.MODE_PRIVATE)
-    private val mutable = MutableStateFlow(ChatState(mode=thinkingPrefs.getString("mode","adaptive")?.takeIf{it in setOf("cahaya","adaptive","gelap")} ?: "adaptive"))
+    private val mutable:MutableStateFlow<ChatState> = ChatStateFlow(MutableStateFlow(ChatState(mode=thinkingPrefs.getString("mode","adaptive")?.takeIf{it in setOf("cahaya","adaptive","gelap")} ?: "adaptive")))
     val state = mutable.asStateFlow()
     private var requestJob: Job? = null
     private val sentUndoMutable=MutableStateFlow<SentTurnUndo?>(null)

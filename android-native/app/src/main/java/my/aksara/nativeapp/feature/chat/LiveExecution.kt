@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,11 +60,6 @@ internal fun liveDreamingStatus(state:ChatState,english:Boolean):String? {
     return if(status=="running")if(english)"Processing" else "Memproses" else liveExecutionStatusLabel(status,english)
 }
 
-internal fun liveExecutionTools(tools:Map<String,String>):List<Map.Entry<String,String>> =
-    tools.entries.filter{(_,status)->status.isNotBlank()&&status!="idle"}.sortedBy{(_,status)->
-        when(status){"running","processing"->0;"failed","error","unavailable","partial"->1;"queued","waiting"->2;else->3}
-    }
-
 private fun friendlyExecutionName(value:String,sentenceCase:Boolean=false):String =
     value.split('.','_','-').filter{it.isNotBlank()}.mapIndexed{index,part->
         when(part.lowercase()){
@@ -111,99 +107,137 @@ internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english
     }
 }
 
-/** Current request only. No percentages, simulated provider events or cross-request bus leakage. */
-@Composable internal fun LiveExecutionCard(state:ChatState,onStop:(()->Unit)?=null,clockNow:()->Long={AksaraMonotonicClock.nowMillis()}){
-    if(!state.busy)return
+/** Names of the native, web and Cortex tools a request can run. */
+internal fun liveToolPresentation(id:String,identity:Pair<String,String>?,english:Boolean):LiveToolPresentation {
+    fun label(en:String,ms:String)=if(english)en else ms
+    liveMcpPresentation(id,identity,english)?.let{return it}
+    val name=when(id){
+        "autonomous.project.plan"->"Workspace · dependency plan"
+        "autonomous.project.bundle"->"Workspace · verify & export"
+        "autonomous.research"->"Workspace · research evidence"
+        "autonomous.team.plan"->"Cortex · team planning"
+        "autonomous.team.review"->"Cortex · project review"
+        "autonomous.team.repair"->"Cortex · project repair"
+        "autonomous.plan"->label("Autonomous · planning","Autonomous · perancangan")
+        "autonomous.content"->label("Autonomous · content","Autonomous · kandungan")
+        "autonomous.hermes"->"Cortex · headless"
+        "autonomous.opencode"->"Cortex · headless"
+        "autonomous.export"->label("Artifact · build and verify","Artifact · bina dan sahkan fail")
+        "autonomous.recover"->label("Autonomous · render recovery","Autonomous · pemulihan render")
+        "autonomous.task"->label("Autonomous · task result","Autonomous · hasil tugasan")
+        "autonomous.python"->"Linux · Python Runtime"
+        "autonomous.scene"->label("Autonomous · visual planning","Autonomous · rancang visual")
+        "autonomous.prepare"->label("Autonomous · scene preparation","Autonomous · sediakan scene")
+        "autonomous.render"->"Linux · FFmpeg rendering"
+        "autonomous.verify"->label("Autonomous · verify MP4","Autonomous · sahkan MP4")
+        "linux.inventory"->label("Linux · inventory","Linux · inventori")
+        "linux.probe"->label("Linux · binary diagnostics","Linux · diagnostik binari")
+        "native_web_read"->label("Read web page","Baca laman web")
+        "native_web_crawl"->label("Crawl web pages","Teroka halaman web")
+        "google_search"->"Google Search Grounding"
+        "tavily_search"->"Tavily Search"
+        "tavily_extract"->label("Tavily · read page","Tavily · baca laman")
+        "brave_search"->"Brave Search"
+        "browser_search"->"Groq Browser Search"
+        "url_context"->"Gemini URL Context"
+        "code_execution"->"Gemini Code Execution"
+        "code_interpreter"->"Groq Code Interpreter"
+        "native_calculator"->"Native Calculator"
+        "native_function_calculator"->"Native Function Calling"
+        "gateway_function_calculator"->"Gateway Function Calling"
+        "consented_image_fallback"->label("Vision · consented fallback","Vision · fallback dengan izin")
+        "workers_ai_rerank"->"Workers AI · reranking"
+        "nvidia_public_embeddings"->"NVIDIA · public embeddings"
+        "deep_research"->"Deep Research"
+        "research.synthesis"->label("Research synthesis","Sintesis kajian")
+        "system.monitor"->"System Monitor"
+        "today.weather"->label("Weather","Cuaca")
+        "today.prayer"->label("Prayer times","Waktu solat")
+        "today.github"->"GitHub · commit"
+        "studio.generate"->label("Studio · image generation","Studio · penjanaan imej")
+        "provider.health"->label("Adaptive AI · provider health","Adaptive AI · kesihatan provider")
+        "explorer.list"->label("Explorer · inventory","Explorer · inventori")
+        "system.registry"->label("System registry","Registry sistem")
+        else->if(id.startsWith("autonomous.project.step."))"Workspace · "+id.substringAfterLast('.') else if(id.startsWith("research.angle."))label("Research angle ","Sudut kajian ")+id.substringAfterLast('.') else friendlyExecutionName(id)
+    }
+    val parts=name.split(" · ",limit=2)
+    return LiveToolPresentation(parts[0],parts.getOrNull(1),if(id.startsWith("skill"))"skills" else "activity")
+}
+
+/** The stage or tool as it was always named: this is where the technical wording lives now. */
+internal fun executionStepLabel(step:ExecutionStep,english:Boolean):String =
+    if(step.tool)liveToolPresentation(step.key,step.name,english).let{listOfNotNull(it.title,it.subtitle).joinToString(" · ")}
+    else ChatResponseLifecycle.label(step.key,english).trimEnd('.').ifBlank{if(english)"Processing request" else "Memproses permintaan"}
+
+/** Measured time, to a tenth while it is short enough for that to matter. */
+internal fun executionStepDuration(ms:Long):String = when{
+    ms<10_000L->"%.1f s".format(java.util.Locale.ROOT,ms/1000.0)
+    ms<60_000L->"${ms/1000L} s"
+    else->workspaceElapsedText(1L,ms+1L).orEmpty()
+}
+
+/** Only what a dot cannot say by itself. */
+internal fun executionStepNote(outcome:StepOutcome,english:Boolean):String? {
+    fun label(en:String,ms:String)=if(english)en else ms
+    return when(outcome){
+        StepOutcome.FAILED->label("Failed","Gagal")
+        StepOutcome.TIMED_OUT->label("Timed out","Tamat masa")
+        StepOutcome.STOPPED->label("Stopped","Dihentikan")
+        StepOutcome.PARTIAL->label("Partial","Separa")
+        StepOutcome.WAITING->label("Waiting","Menunggu")
+        StepOutcome.RUNNING,StepOutcome.DONE->null
+    }
+}
+
+@Composable private fun ExecutionStepDot(outcome:StepOutcome){
+    val color=when(outcome){
+        StepOutcome.DONE->AksaraSemanticColour.done
+        StepOutcome.FAILED,StepOutcome.TIMED_OUT->AksaraSemanticColour.failure
+        StepOutcome.RUNNING->AksaraUnifiedGlass.primary
+        StepOutcome.STOPPED,StepOutcome.PARTIAL,StepOutcome.WAITING->AksaraUnifiedGlass.secondary.copy(alpha=.5f)
+    }
+    val pulse:State<Float> =if(outcome==StepOutcome.RUNNING&&aksaraMotionAllowed())
+        rememberInfiniteTransition(label="step").animateFloat(1f,.3f,infiniteRepeatable(tween(700),RepeatMode.Reverse),label="running step")
+        else remember{mutableFloatStateOf(1f)}
+    androidx.compose.foundation.Canvas(Modifier.size(8.dp)){drawCircle(color.copy(alpha=color.alpha*pulse.value))}
+}
+
+/** Every stage of the running answer so far, with its measured time. No percentages and no simulated provider events. */
+@Composable internal fun ExecutionStepList(steps:List<ExecutionStep>,active:Boolean,clockNow:()->Long={AksaraMonotonicClock.nowMillis()}){
     val english=uiLabel("en","ms")=="en"
-    val elapsed=workspaceElapsedTimer(state.operationStartedElapsedMs,state.busy,clockNow)
-    val mode=state.nativeTrace?.mode?.takeIf{it in thinkingModeIds}?:state.mode.takeIf{it in thinkingModeIds}
-    val tools=liveExecutionTools(state.executionTools)
-    Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraIcon("activity",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                AksaraText(chatOperationStatus(state,english),size=14f,weight=650,line=19f,
-                    color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
-                mode?.let{AksaraText(thinkingModeLabel(it),size=11.5f,weight=500,line=16f,
-                    color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
-            }
-            elapsed?.let{AksaraText(it,Modifier.semantics{testTag="live-execution-timer"},size=12f,weight=550,
-                maxLines=1,softWrap=false,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
-            if(onStop!=null) WorkspaceStopControl(onStop)
-        }
-        if(tools.isNotEmpty()){
-            HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.16f))
-        }
-        tools.forEach{(id,status)->
-            key(id){
-                val mcp=liveMcpPresentation(id,state.executionToolNames[id],english)
-                val presentation=if(mcp!=null)mcp else {
-                    val label=when(id){
-                        "autonomous.project.plan"->"Workspace · dependency plan"
-                        "autonomous.project.bundle"->"Workspace · verify & export"
-                        "autonomous.research"->"Workspace · research evidence"
-                        "autonomous.team.plan"->"Cortex · team planning"
-                        "autonomous.team.review"->"Cortex · project review"
-                        "autonomous.team.repair"->"Cortex · project repair"
-                        "autonomous.plan"->uiLabel("Autonomous · planning","Autonomous · perancangan")
-                        "autonomous.content"->uiLabel("Autonomous · content","Autonomous · kandungan")
-                        "autonomous.hermes"->"Cortex · headless"
-                        "autonomous.opencode"->"Cortex · headless"
-                        "autonomous.export"->uiLabel("Artifact · build and verify","Artifact · bina dan sahkan fail")
-                        "autonomous.recover"->uiLabel("Autonomous · render recovery","Autonomous · pemulihan render")
-                        "autonomous.task"->uiLabel("Autonomous · task result","Autonomous · hasil tugasan")
-                        "autonomous.python"->"Linux · Python Runtime"
-                        "autonomous.scene"->uiLabel("Autonomous · visual planning","Autonomous · rancang visual")
-                        "autonomous.prepare"->uiLabel("Autonomous · scene preparation","Autonomous · sediakan scene")
-                        "autonomous.render"->"Linux · FFmpeg rendering"
-                        "autonomous.verify"->uiLabel("Autonomous · verify MP4","Autonomous · sahkan MP4")
-                        "linux.inventory"->uiLabel("Linux · inventory","Linux · inventori")
-                        "linux.probe"->uiLabel("Linux · binary diagnostics","Linux · diagnostik binari")
-                        "native_web_read"->uiLabel("Read web page","Baca laman web")
-                        "native_web_crawl"->uiLabel("Crawl web pages","Teroka halaman web")
-                        "google_search"->"Google Search Grounding"
-                        "tavily_search"->"Tavily Search"
-                        "tavily_extract"->uiLabel("Tavily · read page","Tavily · baca laman")
-                        "brave_search"->"Brave Search"
-                        "browser_search"->"Groq Browser Search"
-                        "url_context"->"Gemini URL Context"
-                        "code_execution"->"Gemini Code Execution"
-                        "code_interpreter"->"Groq Code Interpreter"
-                        "native_calculator"->"Native Calculator"
-                        "native_function_calculator"->"Native Function Calling"
-                        "gateway_function_calculator"->"Gateway Function Calling"
-                        "consented_image_fallback"->uiLabel("Vision · consented fallback","Vision · fallback dengan izin")
-                        "workers_ai_rerank"->"Workers AI · reranking"
-                        "nvidia_public_embeddings"->"NVIDIA · public embeddings"
-                        "deep_research"->"Deep Research"
-                        "research.synthesis"->uiLabel("Research synthesis","Sintesis kajian")
-                        "system.monitor"->"System Monitor"
-                        "today.weather"->uiLabel("Weather","Cuaca")
-                        "today.prayer"->uiLabel("Prayer times","Waktu solat")
-                        "today.github"->"GitHub · commit"
-                        "studio.generate"->uiLabel("Studio · image generation","Studio · penjanaan imej")
-                        "provider.health"->uiLabel("Adaptive AI · provider health","Adaptive AI · kesihatan provider")
-                        "explorer.list"->uiLabel("Explorer · inventory","Explorer · inventori")
-                        "system.registry"->uiLabel("System registry","Registry sistem")
-                        else->if(id.startsWith("autonomous.project.step."))"Workspace · "+id.substringAfterLast('.') else if(id.startsWith("research.angle."))uiLabel("Research angle ","Sudut kajian ")+id.substringAfterLast('.') else friendlyExecutionName(id)
-                    }
-                    val parts=label.split(" · ",limit=2)
-                    LiveToolPresentation(parts[0],parts.getOrNull(1),if(id.startsWith("skill"))"skills" else "activity")
-                }
-                liveExecutionStatusLabel(status,english)?.let{LiveExecutionDetailRow(presentation,it,status)}
+    val clock by rememberUpdatedState(clockNow)
+    val running=active&&steps.any{it.outcome.open}
+    var now by remember{mutableLongStateOf(clockNow())}
+    LaunchedEffect(running,steps.size){while(running){now=clock();delay(200L)}}
+    ExecutionSteps.visible(steps).forEachIndexed{index,step->
+        key(step.key,step.startedAtMs,index){
+            val note=executionStepNote(step.outcome,english)
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){testTag="execution-step"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                ExecutionStepDot(step.outcome)
+                AksaraText(executionStepLabel(step,english),Modifier.weight(1f),size=12.5f,weight=500,line=17f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+                note?.let{AksaraText(it,size=11.5f,weight=550,maxLines=1,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))}
+                if(step.outcome!=StepOutcome.WAITING)AksaraText(executionStepDuration(step.durationMs(now.coerceAtLeast(step.startedAtMs))),size=11.5f,maxLines=1,softWrap=false,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
             }
         }
     }
 }
 
-/** Last detail in both expanded surfaces, even when other workspace operations are present. */
+/** The running answer inside the expanded island. The word, time and Stop are already in the island's own row. */
+@Composable internal fun LiveExecutionCard(state:ChatState,clockNow:()->Long={AksaraMonotonicClock.nowMillis()}){
+    if(!state.busy)return
+    val mode=state.nativeTrace?.mode?.takeIf{it in thinkingModeIds}?:state.mode.takeIf{it in thinkingModeIds}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        mode?.let{AksaraText(thinkingModeLabel(it),size=11.5f,weight=500,line=16f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
+        ExecutionStepList(state.executionSteps,active=true,clockNow=clockNow)
+    }
+}
+
+/** Last detail of the expanded island, even when other workspace operations are present. */
 @Composable internal fun LiveExecutionDreamingRow(state:ChatState){
     val english=uiLabel("en","ms")=="en"
     val dreaming=liveDreamingStatus(state,english)?:return
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        if(liveExecutionTools(state.executionTools).isEmpty()){
-            HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.16f))
-        }
+        HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.16f))
         LiveExecutionDetailRow(LiveToolPresentation("Dreaming Memory",icon="dreaming-memory"),dreaming,state.dreamingExecutionStatus.orEmpty())
     }
 }

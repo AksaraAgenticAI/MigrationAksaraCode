@@ -609,31 +609,35 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       }
       AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
       BackHandler(enabled=islandOpen){islandOpen=false}
-      if(islandOpen) CompositionLocalProvider(LocalBackdrop provides islandScene) {
-          WorkspaceExecutionDialog(liveActivity,state,vm::stop,onClose={islandOpen=false},onOpen={activity->
-              islandOpen=false
-              val page=activity.page
-              if(page!=null)navigation.page(page)
-              else my.aksara.nativeapp.feature.dashboard.dashboardModule(activity.module)?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
-          })
-      }
       }
       }
     }
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
-    // One stable presentation above the registered modal stack.
-    if(!islandOpen) {
+    // Touching anywhere else shrinks the grown island again.
+    if(islandOpen)Box(Modifier.fillMaxSize().clickable(remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){islandOpen=false}.testTagCompat("dynamic-island-outside"))
+    // One stable presentation above the registered modal stack: the same surface, small or grown.
+    run {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
         val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
+        LaunchedEffect(modalActive){if(modalActive)islandOpen=false}
+        // The space kept for the island is that of its small form; growing covers the page instead of moving it.
+        var presentedHeight by remember{mutableIntStateOf(0)}
+        LaunchedEffect(presentedHeight,islandFocusVisible){if(!islandFocusVisible)islandHeight=presentedHeight}
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
             val headerTop=aksaraDeviceMargins().top+if(page==chatPage&&workspaceHeaderHidden(keyboardOpen))0.dp else 63.dp
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
-                .onSizeChanged{islandHeight=it.height}) {
+                .onSizeChanged{presentedHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,
-                    allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it})
+                    allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it},
+                    expandedByHost=islandOpen,onCollapse={islandOpen=false},onOpen={activity->
+                        islandOpen=false
+                        val target=activity.page
+                        if(target!=null)navigation.page(target)
+                        else my.aksara.nativeapp.feature.dashboard.dashboardModule(activity.module)?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
+                    })
             }
         }
-    } else SideEffect{islandHeight=0}
+    }
     }
 
     }

@@ -283,7 +283,8 @@ class InferenceRecoveryTest {
         val events=mutableListOf<ChatEvent>()
         val job=launch(Dispatchers.Default){engine.chat(question(),unusedGateway).collect{events+=it}}
         withTimeout(10_000){reached.await()};job.cancelAndJoin()
-        assertEquals(listOf("$first/a:free","$second/b"),asked.toList());assertTrue(events.isEmpty())
+        assertEquals(listOf("$first/a:free","$second/b"),asked.toList())
+        assertEquals("Only the refused route is told, never an answer",listOf(ChatEvent.Stage("provider_connecting",refused=InferenceFailure.PROVIDER_FAILED)),events.toList())
         answers.clear();clock+=60_000;asked.clear()
         assertNotNull("The stopped provider is free again",ask().answer);assertEquals(1,asked.size)
     }
@@ -291,7 +292,10 @@ class InferenceRecoveryTest {
     @Test fun whenNothingCanAnswerTheOwnerIsToldOnceAndNothingLoops(){
         answers[first]={MockResponse().setResponseCode(503)};answers[second]={MockResponse().setResponseCode(429)}
         val turn=ask()
-        assertTrue(turn.events.isEmpty());assertTrue(turn.failure is ApiFailure)
+        assertTrue(turn.failure is ApiFailure)
+        assertEquals("Each route left behind is told once, and never an answer",
+            setOf(InferenceFailure.PROVIDER_FAILED,InferenceFailure.RATE_LIMITED),turn.events.map{(it as ChatEvent.Stage).refused}.toSet())
+        assertEquals("The last refusal is the failure itself",2,turn.events.size)
         assertEquals("Every route once",setOf("$first/a:free","$second/b","gateway"),asked.toSet());assertEquals(3,asked.size)
     }
     @Test fun aRequestCutWhileBeingWrittenWasNeverDelivered(){

@@ -17,8 +17,6 @@ class LiveExecutionPresentationTest {
         assertEquals("Waiting",liveExecutionStatusLabel("queued",true))
         assertEquals("Status unavailable",liveExecutionStatusLabel("unknown",true))
         assertEquals("Result received",liveExecutionStatusLabel("returned",true))
-        assertEquals(listOf("mcp.public-exa.web_search_exa","native_calculator"),
-            liveExecutionTools(linkedMapOf("mcp.scope" to "idle","native_calculator" to "returned","mcp.public-exa.web_search_exa" to "running")).map{it.key})
     }
     @Test fun connectorNamesUseKnownCatalogueOrActualRegistration(){
         assertEquals(LiveToolPresentation("MCP","Preparing tools","network"),liveMcpPresentation("mcp.scope",null,true))
@@ -43,8 +41,8 @@ class LiveExecutionPresentationTest {
     }
     @Test fun actualChatPhaseTakesPrecedenceOverPastToolEntries(){
         val state=ChatState(busy=true,responsePhase="native_tool",executionTools=mapOf("mcp.scope" to "running"))
-        assertEquals("Preparing Tools",chatOperationStatus(state,true))
-        assertEquals("Dreaming Memory is working...",chatOperationStatus(state.copy(responsePhase="dreaming_memory"),true))
-        assertEquals("Generating response",chatOperationStatus(state.copy(responsePhase="streaming"),true))
+        assertEquals("Working",chatOperationStatus(state,true))
+        assertEquals("Remembering",chatOperationStatus(state.copy(responsePhase="dreaming_memory"),true))
+        assertEquals("Writing",chatOperationStatus(state.copy(responsePhase="streaming"),true))
     }
 }
