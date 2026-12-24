@@ -22,6 +22,6 @@ plugins {
 // screen fails with NoSuchMethodError when it is opened. ci/check_dex_linkage.py checks the result in the built APK.
 subprojects {
     configurations.configureEach {
-        resolutionStrategy.force("androidx.compose.material3:material3:1.5.0-alpha22", "androidx.compose.material3:material3-android:1.5.0-alpha22")
+        resolutionStrategy.force("androidx.compose.material3:material3:1.5.0-alpha22", "androidx.compose.material3:material3-android:1.6.0-alpha03")
     }
 }
