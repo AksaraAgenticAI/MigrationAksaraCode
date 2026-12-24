@@ -9,6 +9,9 @@ import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +27,15 @@ class AksaraMacrobenchmark {
         packageName = PACKAGE,
         metrics = listOf(StartupTimingMetric()),
         compilationMode = CompilationMode.Partial(),
+        startupMode = StartupMode.COLD,
+        iterations = 6
+    ) { startActivityAndWait() }
+
+    /** The same start without the baseline profile, for comparison on one device. */
+    @Test fun coldStartupUncompiled() = benchmark.measureRepeated(
+        packageName = PACKAGE,
+        metrics = listOf(StartupTimingMetric()),
+        compilationMode = CompilationMode.None(),
         startupMode = StartupMode.COLD,
         iterations = 6
     ) { startActivityAndWait() }
@@ -66,19 +78,44 @@ class AksaraMacrobenchmark {
 }
 
 /**
- * Capture on a real, non-debuggable, unminified target with
- * -PaksaraGenerateBaseline=true. Commit the generated profile only after capture.
+ * Records which code a person's first minutes run, so that Android compiles it ahead of time instead of interpreting it.
+ * Needs a non-debuggable, unminified target: -PaksaraGenerateBaseline=true. Commit only a captured profile.
  */
 @LargeTest
 @RunWith(AndroidJUnit4::class)
 class AksaraBaselineProfileGenerator {
     @get:Rule val profile = BaselineProfileRule()
-    @Test fun mainJourneys() = profile.collect(packageName = PACKAGE) {
-        startActivityAndWait()
-        val y = device.displayHeight / 2
-        device.swipe(device.displayWidth / 5, y, device.displayWidth * 4 / 5, y, 25)
-        device.waitForIdle()
-        device.swipe(device.displayWidth * 4 / 5, y, device.displayWidth / 5, y, 25)
-        device.waitForIdle()
+    @Test fun mainJourneys() {
+        // The application animates continuously, so a wait for an idle screen always takes its full timeout.
+        Configurator.getInstance().waitForIdleTimeout = 500
+        profile.collect(packageName = PACKAGE, maxIterations = 8) {
+            startActivityAndWait()
+            fun find(selector: BySelector) = device.wait(Until.findObject(selector), 20_000)
+                ?: throw AssertionError("Missing in the main journey: $selector")
+            fun pause() = Thread.sleep(1_500)
+            fun back() {
+                device.pressBack()
+                pause()
+                if (!device.hasObject(By.pkg(PACKAGE))) startActivityAndWait()
+            }
+            for (page in listOf("Settings", "Dashboard")) {
+                find(By.desc(page)).click()
+                pause()
+                val x = device.displayWidth / 2
+                device.swipe(x, device.displayHeight * 3 / 5, x, device.displayHeight * 2 / 5, 20)
+                pause()
+                back()
+            }
+            // Without a network the question stays unanswered; writing and sending it is what is recorded.
+            find(By.clazz("android.widget.EditText")).apply { click(); text = "Terangkan relativiti" }
+            find(By.desc("Hantar soalan")).click()
+            pause()
+            back()
+            val y = device.displayHeight / 2
+            device.swipe(device.displayWidth / 5, y, device.displayWidth * 4 / 5, y, 25)
+            pause()
+            device.swipe(device.displayWidth * 4 / 5, y, device.displayWidth / 5, y, 25)
+            pause()
+        }
     }
 }
