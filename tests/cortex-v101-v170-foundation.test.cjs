@@ -664,3 +664,12 @@ test('Locked provider-language surfaces use paired locale labels for sensitive c
  assert.ok(health.includes('uiLabel("CAPABILITY","KEUPAYAAN")'));
  assert.ok(health.includes('uiLabel("Gateway validation","Pengesahan Gateway")'));
 });
+
+test('Aksara header and prompt use their own two colours, so command output keeps the standard ones',()=>{
+ const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'../android-native/app/src/cortex');
+ const script=fs.readFileSync(path.join(root,'assets/cortex-foundation/aksara-signature-terminal'),'utf8');
+ const style=fs.readFileSync(path.join(root,'java/my/aksara/nativeapp/core/linux/CortexTerminalStyle.kt'),'utf8');
+ assert.doesNotMatch(script,/\[3[0-7]m/);
+ const used=new Set([...script.matchAll(/38;5;(\d+)m/g)].map(m=>m[1]));
+ assert.deepEqual([...used].sort(),[style.match(/STATUS_INDEX = (\d+)/)[1],style.match(/SIGNATURE_INDEX = (\d+)/)[1]].sort());
+});

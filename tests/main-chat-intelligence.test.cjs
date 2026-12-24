@@ -174,9 +174,9 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
 test("The Art of Returning is the default and retired wallpapers stay removed",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="the_art_of_returning"/);
- assert.match(appearance,/prefs\.getString\("wallpaper","the_art_of_returning"\)/);
- assert.match(appearance,/\?:"the_art_of_returning"/);
+ assert.match(appearance,/wallpaper:String=defaultWallpaperId/);
+ assert.match(appearance,/prefs\.getString\("wallpaper",defaultWallpaperId\)/);
+ assert.match(appearance,/SDK_INT>=33\)"live:the_art_of_returning" else "the_art_of_returning"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
  assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"the_art_of_returning" to "The Art of Returning"/);
  assert.match(customize,/"veil_of_clouds" to "Veil of Clouds"/);

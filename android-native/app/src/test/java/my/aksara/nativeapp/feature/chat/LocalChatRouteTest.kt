@@ -42,7 +42,7 @@ class LocalChatRouteTest {
         for(kept in listOf("Checking","Installed","Active","Unavailable","Downloading 42%","Waiting for network","Validating"))
             assertEquals(kept,askesisRowStatus(kept))
         assertEquals("Unavailable",e5DisplayStatus(false,true))
-        assertEquals("Installed",e5DisplayStatus(true,true))
+        assertEquals("Active",e5DisplayStatus(true,true))
         assertEquals("On Demand",e5DisplayStatus(true,false))
     }
 

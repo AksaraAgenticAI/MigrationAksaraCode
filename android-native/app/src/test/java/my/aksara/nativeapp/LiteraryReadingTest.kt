@@ -39,6 +39,14 @@ class LiteraryReadingTest {
         assertEquals("#77",generatedCover(77,"","").title)
         assertTrue((1..200).map{generatedCover(it,"T$it","").let{c->c.cloth to c.motif}}.distinct().size>20)
     }
+    @Test fun everyPoemKeepsItsOwnDrawnCover(){
+        assertEquals(poemCover(4),poemCover(4));assertEquals(PoemMotif.MOON,poemCover(4).motif)
+        // Neighbours on the shelf never share both picture and colour, and a poem added later still gets a cover.
+        val covers=(1..33).map(::poemCover)
+        assertEquals(33,covers.distinct().size);covers.zipWithNext().forEach{(a,b)->assertNotEquals(a.top,b.top);assertNotEquals(a.motif,b.motif)}
+        assertTrue(poemCover(900).motif in PoemMotif.entries)
+        assertEquals("Yang Tinggal Hanya Masa",poemCoverTitle("YANG TINGGAL HANYA MASA"));assertEquals("Antara Dosa dan Taubat",poemCoverTitle("ANTARA DOSA DAN TAUBAT"))
+    }
     @Test fun coversAreDownsampledAndTheDiskCacheIsBounded(){
         assertEquals(4,coverSampleSize(1600,2400,360,540));assertEquals(1,coverSampleSize(200,300,360,540));assertEquals(1,coverSampleSize(0,0,10,10))
         val files=listOf(Triple("new",10L,3L),Triple("old",10L,1L),Triple("mid",10L,2L))

@@ -3,6 +3,13 @@ app/src/LightningPlus/AndroidManifest.xml
 app/src/debug/java/acr/browser/lightning/utils/LeakCanaryUtils.kt
 app/src/main/assets/hosts.txt
 app/src/main/assets/lightning.png
+app/src/main/java/acr/browser/lightning/browser/compose/BottomTabs.kt
+app/src/main/java/acr/browser/lightning/browser/compose/BrowserOverflowMenu.kt
+app/src/main/java/acr/browser/lightning/browser/compose/DesktopTabs.kt
+app/src/main/java/acr/browser/lightning/browser/compose/DrawerTabs.kt
+app/src/main/java/acr/browser/lightning/browser/compose/Shapes.kt
+app/src/main/java/acr/browser/lightning/browser/compose/TabCountButton.kt
+app/src/main/java/acr/browser/lightning/browser/ui/TabConfiguration.kt
 app/src/main/java/acr/browser/lightning/favicon/FaviconCleanup.kt
 app/src/main/java/acr/browser/lightning/icon/BrowserIconSelector.kt
 app/src/main/java/acr/browser/lightning/migration/Cleanup.kt

@@ -26,10 +26,14 @@ class PortalLayoutTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
     @Test fun literatureOpensTheOriginalLibraryAndCloses(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="library") }
-        compose.onNodeWithText("Library").assertExists()
+        compose.waitUntil(5_000L){compose.onAllNodesWithText("Tragedi Seseorang Mencintaimu").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("Tragedi Seseorang Mencintaimu").performClick()
         compose.waitUntil(5_000L){compose.onAllNodesWithText("TRAGEDI SESEORANG MENCINTAIMU").fetchSemanticsNodes().isNotEmpty()}
+        // Back leaves the poem first, then the shelf.
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Library").assertDoesNotExist()
+        compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
+        compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000L){compose.onAllNodesWithText("Puisi Gaya Bebas").fetchSemanticsNodes().isEmpty()}
     }
 
     @Test fun gutenbergHasDiscoverAndDownloadedWithoutNetwork(){
@@ -58,7 +62,7 @@ class PortalLayoutTest {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
         compose.onNodeWithTag("dashboard-module-literature").performClick()
-        compose.onNodeWithText("Library").assertExists()
+        compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-panel").fetchSemanticsNodes().isNotEmpty()}
     }
