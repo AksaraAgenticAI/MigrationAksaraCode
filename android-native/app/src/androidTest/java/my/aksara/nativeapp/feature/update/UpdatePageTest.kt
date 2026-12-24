@@ -23,6 +23,7 @@ class UpdatePageTest {
             compose.waitForIdle()
             compose.onNodeWithText("Update").assertIsDisplayed()
             compose.onNodeWithText(ReleaseIdentity.name).assertExists()
+            if(next=="update-available")compose.onNodeWithText("Available release · Build 899").assertExists()
             compose.onNodeWithTag("update-action").performScrollTo().assert(hasText(label) or hasAnyDescendant(hasText(label))).performClick()
         }
         compose.runOnIdle{assertEquals(listOf("check","download","cancel","check"),taps)}

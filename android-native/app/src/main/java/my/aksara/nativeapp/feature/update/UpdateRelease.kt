@@ -11,6 +11,8 @@ import org.json.JSONObject
 internal object ReleaseIdentity {
     val wordmark get()=BuildConfig.RELEASE_PRODUCT.uppercase(java.util.Locale.ROOT)
     val name get()=BuildConfig.RELEASE_NAME
+    /** The release workflow's run number, or null for a build made elsewhere. */
+    val build:Long? get()=BuildConfig.BUILD_RUN_NUMBER.toLongOrNull()
 }
 
 internal enum class UpdateProblem {
@@ -27,7 +29,10 @@ internal data class UpdateRelease(
     val url:HttpUrl,
     /** The metadata exactly as published, so an interrupted download can be continued after a restart. */
     val metadata:String
-)
+){
+    /** The same number as [ReleaseIdentity.build], read back from versionCode = 10000 + run x 100 + attempt. */
+    val build:Long? get()=((versionCode-10_000)/100).takeIf{it>0}
+}
 
 /** A stable GitHub release: its assets by name. */
 internal data class ListedRelease(val id:Long,val assets:Map<String,ListedAsset>)

@@ -36,6 +36,10 @@ class UpdateReleaseTest {
         assertEquals(6L,choose(second,first,installed=5)!!.versionCode)
         assertEquals(6L,choose(second,first,installed=6)!!.versionCode)
     }
+    @Test fun theBuildNumberTellsReleasesWithTheSameNameApart(){
+        assertEquals(listOf(781L,782L,782L),listOf(88_101L,88_201L,88_202L).map{release(it).build})
+        assertEquals(listOf(null,null,1L),listOf(5L,10_001L,10_101L).map{release(it).build})
+    }
     @Test fun aBrokenReleaseNeverHidesAnUpdateOrPretendsToBeUpToDate(){
         assertEquals(3L,choose(UpdateProblem.MALFORMED,release(3))!!.versionCode)
         assertEquals(UpdateProblem.MALFORMED,problem{choose(UpdateProblem.MALFORMED,release(1))})

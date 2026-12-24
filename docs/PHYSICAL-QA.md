@@ -102,10 +102,10 @@ Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluar
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| E1 | Settings → Update, dan Cortex Settings → Update | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release | Skrin berbeza, badge, atau nombor teknikal |
+| E1 | Settings → Update, dan Cortex Settings → Update | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release · Build | Skrin berbeza, badge, atau nombor teknikal selain Build |
 | E2 | Buka Update dalam build QA atau pembangunan | Mesej jelas bahawa build ini tidak boleh dikemas kini; tiada butang muat turun | Ralat pelik, atau muat turun bermula |
 | E3 | Build rasmi, belum ada keluaran *Stable*: Check for Updates | "No official release is available yet." | Prerelease ditawarkan |
-| E4 | Ada keluaran *Stable* lebih baharu dengan nama yang sama | Available release, What's New yang ditulis pemilik, Download & Install | "Up to date" kerana nama sama |
+| E4 | Ada keluaran *Stable* lebih baharu dengan nama yang sama | Available release dengan nombor Build lebih tinggi, What's New yang ditulis pemilik, Download & Install | "Up to date" kerana nama sama |
 | E5 | Airplane mode, kemudian Check for Updates | Mesej sambungan dan cara cuba lagi | "Up to date" |
 | E6 | Download & Install; pusing telefon, tukar antara Main Chat dan Cortex, tekan Home | Muat turun terus berjalan; saiz, baki dan kelajuan betul; ada notifikasi | Bermula semula atau berhenti |
 | E7 | Tekan Cancel di tengah, kemudian Download & Install lagi | Berhenti serta-merta, kemudian bersambung dari tempat yang sama | Bermula dari kosong |

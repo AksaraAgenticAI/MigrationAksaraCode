@@ -41,7 +41,7 @@ test('both settings open the same Update page, directly above About', () => {
   }
 });
 
-test('the page keeps the feature names in English and shows no technical detail', () => {
+test('the page keeps the feature names in English and the build number as its only technical detail', () => {
   const page = read(app + 'feature/update/UpdatePage.kt');
   assert.match(page, /AksaraDialogHeader\("Update",onClose\)/);
   assert.match(page, /UpdateAction\("Download & Install",/);
@@ -50,6 +50,11 @@ test('the page keeps the feature names in English and shows no technical detail'
   const sections = read(app + 'feature/update/UpdateRelease.kt').split('fun releaseNoteSections')[1];
   assert.match(sections, /add\("What's New" to news\)[\s\S]*add\("Fix" to fixes/);
   assert.doesNotMatch(page, /sha256|versionCode|versionName|\.commit\b|certificateSha/i);
+  // The build number is the one exception: releases share a name. It is read back from the workflow's formula.
+  assert.match(page, /withBuild\(uiLabel\("Current release",[^\n]*ReleaseIdentity\.build\)/);
+  assert.match(page, /withBuild\(uiLabel\("Available release",[^\n]*release\.build\)/);
+  assert.match(workflow, /code=\$\(\(10000 \+ GITHUB_RUN_NUMBER \* 100 \+ GITHUB_RUN_ATTEMPT\)\)/);
+  assert.match(read(app + 'feature/update/UpdateRelease.kt'), /\(versionCode-10_000\)\/100/);
   // Emulator pictures use fixtures that exist only in the test sources.
   assert.doesNotMatch(page, /fixture/i);
   const order = ['Current release', 'Available release', 'releaseNoteSections('].map((text) => page.indexOf(text));
