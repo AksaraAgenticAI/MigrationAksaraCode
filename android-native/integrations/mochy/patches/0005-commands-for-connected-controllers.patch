@@ -1,0 +1,30 @@
+Media3 1.7.1, which Mochy was written for, answered super.onConnect with every default command. The 1.11.1 that Aksara
+builds with answers with none, so the notification saw an empty queue and never appeared. The same defaults, by name.
+
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
+@@ -96,13 +96,12 @@
+         session: MediaSession,
+         controller: MediaSession.ControllerInfo,
+     ): MediaSession.ConnectionResult {
+-        val connectionResult = super.onConnect(session, controller)
+         if (controller.packageName == OriginCard.Package) {
+             originCardConnections += controller
+             connectOriginCard(session as MediaLibrarySession)
+         }
+         return MediaSession.ConnectionResult.accept(
+-            connectionResult.availableSessionCommands
++            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                 .buildUpon()
+                 .add(MediaSessionConstants.CommandToggleLike)
+                 .add(MediaSessionConstants.CommandToggleStartRadio)
+@@ -111,7 +110,7 @@
+                 .add(MediaSessionConstants.CommandToggleRepeatMode)
+                 .add(OriginCard.PlayModeCommand)
+                 .build(),
+-            connectionResult.availablePlayerCommands,
++            MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
+         )
+     }
+ 
