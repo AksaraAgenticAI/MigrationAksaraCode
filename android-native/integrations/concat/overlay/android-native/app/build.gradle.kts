@@ -98,8 +98,9 @@ val concatEngine = tasks.register<ConcatEngine>("concatEngine") {
     crates.set(layout.projectDirectory.dir("../../src/crates"))
     workspace.from(layout.projectDirectory.files("../../src/Cargo.toml", "../../src/Cargo.lock"))
     onnxRuntime.from(onnxRuntimeAar)
-    // Phones only. The emulator build used in CI has no x86_64 engine, and the editor says so there.
-    abis.set(listOf("arm64-v8a"))
+    // Phones are arm64. The debug build that CI opens on an emulator also carries the engine for it; nothing distributed does.
+    val emulator = providers.gradleProperty("aksaraEmulatorAbi").orNull == "true" && !providers.gradleProperty("aksaraTestBuildType").isPresent
+    abis.set(listOf("arm64-v8a") + if (emulator) listOf("x86_64") else emptyList())
     ndk.set(androidComponents.sdkComponents.ndkDirectory)
     libraries.set(layout.buildDirectory.dir("generated/concatEngine/jniLibs"))
     bindings.set(layout.buildDirectory.dir("generated/concatEngine/kotlin"))

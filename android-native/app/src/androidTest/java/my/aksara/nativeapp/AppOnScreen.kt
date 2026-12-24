@@ -95,7 +95,8 @@ internal class AppOnScreen:AutoCloseable {
         see(composer)
     }
     fun <T> main(work:()->T):T{var result:Result<T>?=null;instrumentation.runOnMainSync{result=runCatching(work)};return result!!.getOrThrow()}
-    fun shell(command:String):String=ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use{it.readBytes().decodeToString()}
+    fun shell(command:String):String=shellBytes(command).decodeToString()
+    fun shellBytes(command:String):ByteArray=ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use{it.readBytes()}
     fun until(what:String,ms:Long=120_000,detail:()->String={""},test:()->Boolean){
         val end=SystemClock.uptimeMillis()+ms
         while(!test()){

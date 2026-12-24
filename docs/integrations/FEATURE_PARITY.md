@@ -31,7 +31,7 @@ Upstream's own screens and code in its F-Droid flavour, compiled as a module. It
 | Alternative launcher icons, updater | Licence or platform | There is one application and one updater: Aksara's |
 | Television interface | Technical limit | Aksara has no television launcher |
 
-## Stream (Video Streaming, from NewPipe)
+## Stream (from NewPipe)
 
 Upstream's own screens and code, compiled as a module.
 
@@ -83,7 +83,7 @@ Upstream's open-source edition.
 | Filtering the traffic of Aksara itself | Technical limit | Android removes the VPN's own application from the tunnel, otherwise its traffic would loop. This also covers the other applications in the Dashboard, AI providers, connectors and Cortex |
 | Another VPN at the same time | Licence or platform | Android allows one active VPN |
 
-## OpenHikes (Maps & Navigation)
+## Open Hikes
 
 Upstream is an iPhone application written in Swift, so nothing of it can run on Android. This is a Kotlin port of its recording, route, junction and GPX logic with screens written for Aksara. It is **not** full parity.
 

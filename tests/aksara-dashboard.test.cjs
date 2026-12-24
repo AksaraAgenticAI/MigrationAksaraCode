@@ -14,8 +14,8 @@ const settings=read(main+"feature/chat/AksaraSettings.kt");
 
 test("module identities live in one file, in the owner's order, without protected names",()=>{
  const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
- assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Video Streaming"],["Editor","Video Editor"],["Studio","Generative Media"],
-  ["Today","Prayer Times & Calendar"],["Weather","Weather Forecast"],["Open Hikes","Maps & Navigation"],["Browser","Web Browsing"],
+ assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Videos & Channels"],["Editor","Video Projects"],["Studio","Generative Media"],
+  ["Today","Prayer & Calendar"],["Weather","Daily Forecast"],["Open Hikes","Trails & Navigation"],["Browser","Explore the Web"],
   ["Warden","Network Protection"],["Episteme","Books & Documents"],["Platen","Typewriter & Drafts"],["Literature","Poetry & Classics"]]);
  for(const [name] of rows.filter(([n])=>!["Studio","Weather","Browser","Literature","Today"].includes(n)))
   for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);
@@ -103,4 +103,13 @@ test('Applications built together share one media button receiver and one Materi
 test('MapLibre starts before its HTTP client is set',()=>{
  const maps=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayOfflineMaps.kt','utf8');
  assert.ok(maps.indexOf('MapLibre.getInstance(')>0&&maps.indexOf('MapLibre.getInstance(')<maps.indexOf('HttpRequestUtil.setOkHttpClient('));
+});
+
+test('A card never says its own name twice',()=>{
+ const sources=['android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt',
+  'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
+ const cards=[...sources.matchAll(/DashboardModule\("[^"]+","([^"]+)","([^"]+)"/g)];
+ assert.equal(cards.length,18);
+ const stem=word=>word.toLowerCase().slice(0,5);
+ for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
 });

@@ -6,10 +6,10 @@ import org.junit.Test
 class DashboardModulesTest {
     @Test fun ownerOrderAndLabels() {
         assertEquals(listOf(
-            "Mochy" to "Music Player","Stream" to "Video Streaming",
-            "Editor" to "Video Editor","Studio" to "Generative Media",
-            "Today" to "Prayer Times & Calendar","Weather" to "Weather Forecast",
-            "Open Hikes" to "Maps & Navigation","Browser" to "Web Browsing",
+            "Mochy" to "Music Player","Stream" to "Videos & Channels",
+            "Editor" to "Video Projects","Studio" to "Generative Media",
+            "Today" to "Prayer & Calendar","Weather" to "Daily Forecast",
+            "Open Hikes" to "Trails & Navigation","Browser" to "Explore the Web",
             "Warden" to "Network Protection","Episteme" to "Books & Documents",
             "Platen" to "Typewriter & Drafts","Literature" to "Poetry & Classics"
         ),DashboardModules.all.map{it.primary to it.secondary})

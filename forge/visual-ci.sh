@@ -138,7 +138,7 @@ if [[ "$part" != capture ]]; then
     else
       echo "::error::Android instrumentation failed: $suite"
       grep -E '^(Error in |There (was|were) |Tests run:|INSTRUMENTATION_STATUS: stack=)' "$out/$suite.txt" | head -15 || true
-      timeout 15 adb -s emulator-5554 logcat -d -t 2000 -s TestRunner AksaraChatTiming AndroidRuntime | tail -40 || true
+      timeout 15 adb -s emulator-5554 logcat -d -t 4000 -s TestRunner AksaraChatTiming AndroidRuntime DEBUG concat | tail -70 || true
       timeout 30 adb -s emulator-5554 logcat -d -v time > "$out/$suite-logcat.txt" 2>&1 || true
       suite_failed=1
     fi
