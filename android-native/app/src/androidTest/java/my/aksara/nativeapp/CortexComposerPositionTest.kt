@@ -2,6 +2,7 @@ package my.aksara.nativeapp
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.SystemClock
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.test.uiautomator.By
 import com.termux.terminal.TerminalSession
@@ -62,14 +63,16 @@ class CortexComposerPositionTest {
     /** The composer row, from its two buttons. */
     private fun dock():Rect=Rect(aksara.see(paste).visibleBounds).apply{union(aksara.see(enter).visibleBounds)}
     /**
-     * Waits until the workspace stands still, so a moving keyboard is never measured. Work in the background, such as
-     * Dreaming Memory, can bring the island back at any time, so a position counts only while the island is away.
+     * Waits until the workspace has stood still for a second with the island away. Work in the background, such as Dreaming
+     * Memory, can bring the island back at any time, and its row is reserved before its text appears and until it has left.
      */
     private fun settled(what:String,test:(Rect,Rect)->Boolean):Pair<Rect,Rect>{
         var last:Pair<Rect,Rect>?=null
-        aksara.until(what,detail={"terminal=${last?.first} composer=${last?.second} keyboard=${aksara.keyboardHeight()} screen=${aksara.device.displayHeight}"}){
-            val now=terminal() to dock();val still=now==last;last=now
-            still&&test(now.first,now.second)
+        var since=0L
+        aksara.until(what,detail={"terminal=${last?.first} composer=${last?.second} keyboard=${aksara.keyboardHeight()} island=${aksara.find(island)!=null} screen=${aksara.device.displayHeight}"}){
+            val now=terminal() to dock();val time=SystemClock.uptimeMillis()
+            if(now!=last||aksara.find(island)!=null){last=now;since=time}
+            time-since>=1_000&&test(now.first,now.second)
         }
         return last!!
     }

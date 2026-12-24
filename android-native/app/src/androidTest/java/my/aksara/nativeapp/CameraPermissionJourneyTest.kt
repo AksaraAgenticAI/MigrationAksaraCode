@@ -53,9 +53,13 @@ class CameraPermissionJourneyTest {
             val place=find(listOf(button(id)),1_000)?:break
             assertTrue("Still open after tapping: $what",SystemClock.uptimeMillis()<end)
             runCatching{
+                // A tap while the dialog is still moving lands on the button next to this one.
                 val before=place.visibleBounds
-                SystemClock.sleep(300)
-                if(place.visibleBounds==before)place.click()
+                val still=(1..5).all{
+                    SystemClock.sleep(200)
+                    find(listOf(button(id)),500)?.visibleBounds==before
+                }
+                if(still)place.click()
             }
             device.wait(Until.gone(button(id)),3_000)
         }
