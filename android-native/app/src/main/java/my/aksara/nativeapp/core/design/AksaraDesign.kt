@@ -69,11 +69,13 @@ object AksaraGlassTokens {
     // One modal material for sheets, settings, approvals and registered dialogs.
     val modalBlur = 8.dp
     val modalWallpaperFocusBlur = 20.dp
-    // Owner-approved post-build #754: the wallpaper optical tint is 8% (was about 21%), so glass reads as clear
-    // glass over bright wallpapers. Flat Light/Dark keep their own tokens. White ink stays readable through the
-    // adaptive text contrast policy, never through an extra dark layer.
-    val wallpaperOpticalTint get() = Color(0x140A1722)
-    val wallpaperOpticalBlur = 1.dp
+    // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint at all where the lens draws the glass. Its thick rim shows
+    // the shape; white ink stays readable through its weight and the adaptive contrast policy, never a dark layer.
+    // Android 12 and older have no lens, so there the earlier 8% still marks where the glass is.
+    val wallpaperOpticalTint get() = opticalTint(android.os.Build.VERSION.SDK_INT >= 33)
+    internal fun opticalTint(lens:Boolean) = if(lens) Color.Transparent else Color(0x140A1722)
+    // Settles busy wallpaper behind text without hiding it.
+    val wallpaperOpticalBlur = 3.dp
     const val modalFlatOpacity = .97f
     val controlHeight = 42.dp
     val controlRadius = 17.dp
@@ -112,7 +114,7 @@ object AksaraTypography {
         val strength=AksaraVisualPolicy.shadowAlpha(risk,readable)
         if(strength==0f)return null
         return Shadow(color=(if(lightInk)Color.Black else Color.White).copy(alpha=strength),
-            offset=Offset(0f,.5f*density),blurRadius=density)
+            offset=Offset(0f,.75f*density),blurRadius=2.5f*density)
     }
     fun style(size: Float = 14f, line: Float = size * 1.6f, weight: Int = 400, color: Color = AksaraColors.text, optical:Boolean=true) = TextStyle(
         color = if(optical)liquidGlassOrdinaryTextInk(color) else color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(if(optical)AksaraVisualPolicy.opticalWeight(weight) else weight),
@@ -126,6 +128,9 @@ object AksaraSemanticColour {
     val secondary get()=AksaraUnifiedGlass.secondary
     private val lightInk get()=AksaraUnifiedGlass.primary.luminance()>.5f
     val success get()=if(lightInk)Color(0xFF87D6AD) else Color(0xFF176B43)
+    /** Filled marks, which have to hold over any wallpaper without a shadow. */
+    val done get()=Color(0xFF22B573)
+    val failure get()=Color(0xFFEF4444)
     val error get()=if(lightInk)Color(0xFFF1A5A1) else Color(0xFFA52D32)
     val warning get()=if(lightInk)Color(0xFFFFC5A8) else Color(0xFF9A461C)
     val information get()=if(lightInk)Color(0xFFB7D88D) else Color(0xFF456C28)
@@ -301,8 +306,8 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
                 this.shape=opticalShape;clip=true
                 // Tilt moves the specular light; the press drives the local compression. Both are read here only.
-                renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale,
-                    // Protected surfaces (physics=false) never read tilt, so tilting does not invalidate or rebuild them.
+                renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,density,refractionScale,
+                    // Surfaces with physics=false share the glass but never read tilt, so tilting does not rebuild them.
                     lightX=if(physics) AksaraTilt.x*.9f else 0f,lightY=if(physics) 1f-AksaraTilt.y*.5f else 1f,
                     touchX=touchPoint[0],touchY=touchPoint[1],touchAmount=touchPress?.value?:0f,physics=physics)
             } else Modifier

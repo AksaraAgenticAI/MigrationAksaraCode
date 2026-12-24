@@ -13,7 +13,11 @@ internal object AksaraVisualPolicy {
     val lightPrimary=Color(0xFF211E1B)
     val lightSecondary=Color(0xFF514A43)
     val lightMuted=Color(0xFF554E47)
-    fun opticalWeight(requested:Int):Int = when(requested){
+    /** Owner-approved 2026-12-24: over clear glass the white ink is one 50-unit step heavier; flat themes are not. */
+    fun opticalWeight(requested:Int):Int = opticalWeight(requested,AksaraThemeState.isDefault)
+    fun opticalWeight(requested:Int,glass:Boolean):Int =
+        baseOpticalWeight(requested).let{if(glass&&requested in 400..650)minOf(it+50,700) else it}
+    private fun baseOpticalWeight(requested:Int):Int = when(requested){
         400->500
         450->550
         500->600
@@ -22,8 +26,9 @@ internal object AksaraVisualPolicy {
         else->requested.coerceIn(1,1000)
     }
     /** One 50-unit optical weight step for secondary UI ink; no size or line-height change. */
-    fun secondaryOpticalWeight(requested:Int,secondary:Boolean):Int =
-        (opticalWeight(requested)+if(secondary)50 else 0).coerceAtMost(1000)
+    fun secondaryOpticalWeight(requested:Int,secondary:Boolean):Int = secondaryOpticalWeight(requested,secondary,AksaraThemeState.isDefault)
+    fun secondaryOpticalWeight(requested:Int,secondary:Boolean,glass:Boolean):Int =
+        (opticalWeight(requested,glass)+if(secondary)50 else 0).coerceAtMost(1000)
     /** One bounded precision pass over existing UI sizes; never rescale reading/terminal text. */
     fun precisionSize(size:Float,protected:Boolean=false):Float = when {
         protected || size<9f || size>=15f -> size
@@ -46,15 +51,14 @@ internal object AksaraVisualPolicy {
         return if(contrastRatio(lightSecondary,surface)>=4.5f)lightSecondary else lightPrimary
     }
     /**
-     * Contrast for light ink over a bright wallpaper: a tight (1dp) glyph shadow, never a dark layer. The glass tint
-     * is 8% (post-build #754), so the shadow starts at a lower wallpaper brightness and reaches a little further than
-     * it did over the former 21% tint. Owner-approved 2026-12-23: denser, so white ink holds over bright sand and sky.
-     * It stays a per-glyph edge, not a halo.
+     * Contrast for light ink over a bright wallpaper: a soft glyph shadow, never a dark layer. The risk is the
+     * wallpaper's average brightness, so a sea with a bright beach is only halfway up the scale; the threshold is low
+     * enough for it. Owner-approved 2026-12-24 for clear glass: a stronger shadow, and never tint, holds white ink.
      */
     fun shadowAlpha(risk:Float,readable:Boolean=false):Float {
-        val threshold=if(readable).45f else .60f
+        val threshold=if(readable).32f else .40f
         if(risk<=threshold)return 0f
-        return .36f+.20f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
+        return .48f+.16f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
     }
 }
 // Preserve literary and terminal content without changing its existing motion or palette.

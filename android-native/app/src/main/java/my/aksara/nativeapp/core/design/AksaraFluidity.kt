@@ -44,7 +44,7 @@ internal class FluidityLens {
      * [lightX]/[lightY] is the tilt-driven light direction in -1..1; [touchX]/[touchY] are local pixels and
      * [touchAmount] the spring-driven press (0 = released). Quantised so a still device never rebuilds the effect.
      */
-    fun effect(w:Float,h:Float,r:Float,refractionScale:Float=1f,lightX:Float=0f,lightY:Float=1f,
+    fun effect(w:Float,h:Float,r:Float,density:Float,refractionScale:Float=1f,lightX:Float=0f,lightY:Float=1f,
                touchX:Float=0f,touchY:Float=0f,touchAmount:Float=0f,physics:Boolean=true):RenderEffect? {
         if(Build.VERSION.SDK_INT < 33 || w <= 1f || h <= 1f) return null
         val activeShader = shader ?: return null
@@ -52,7 +52,7 @@ internal class FluidityLens {
         val amount=refractionScale.coerceIn(0f,1f)
         fun q(v:Float,step:Float)=kotlin.math.round(v/step)*step
         val press=q(touchAmount.coerceIn(0f,1f),.01f)
-        val next=listOf(w,h,corner,amount,q(lightX,.02f),q(lightY,.02f),if(press>0f)q(touchX,1f) else 0f,if(press>0f)q(touchY,1f) else 0f,press,if(physics)1f else 0f)
+        val next=listOf(w,h,corner,amount,q(lightX,.02f),q(lightY,.02f),if(press>0f)q(touchX,1f) else 0f,if(press>0f)q(touchY,1f) else 0f,press,if(physics)1f else 0f,density)
         if(next == key) return cached
         key=next
         cached=runCatching {
@@ -62,6 +62,7 @@ internal class FluidityLens {
             activeShader.setFloatUniform("light",next[4],next[5])
             activeShader.setFloatUniform("touch",next[6],next[7],if(physics)press else 0f)
             activeShader.setFloatUniform("physics",next[9])
+            activeShader.setFloatUniform("unit",density)
             android.graphics.RenderEffect.createRuntimeShaderEffect(activeShader,"backdrop").asComposeRenderEffect()
         }.getOrNull()
         return cached
@@ -74,21 +75,25 @@ internal class FluidityLens {
             uniform float strength;
             uniform float2 light;
             uniform float3 touch;
-            // 0 reproduces the earlier pass-through lens exactly (protected surfaces such as the Dynamic Island).
+            // 0 for glass that does not react to touch and has no colour separation.
             uniform float physics;
+            // Pixels per dp: the rim is as thick on every screen.
+            uniform float unit;
             half4 main(float2 p) {
                 float2 center = extent*0.5;
                 float2 local = p-center;
                 float2 q = abs(local) - (center-float2(corner));
-                float2 outside = max(q,float2(0.0));
-                float distance = -(length(outside)+min(max(q.x,q.y),0.0)-corner);
-                float band = clamp(min(extent.x,extent.y)*0.23, 4.0, 36.0);
-                float falloff = 1.0-smoothstep(0.0,band,distance);
-                float2 normal = length(outside)>0.001 ? normalize(outside)*sign(local) :
-                    (q.x>q.y ? float2(sign(local.x),0.0) : float2(0.0,sign(local.y)));
-                float bevel = falloff*falloff;
-                // Rim refraction: the curved edge bends the scene inward.
-                float2 bend = -normal*band*0.72*bevel*strength;
+                float distance = -(length(max(q,float2(0.0)))+min(max(q.x,q.y),0.0)-corner);
+                float inner = min(extent.x,extent.y)*0.5;
+                float band = clamp(inner*0.53, 4.0*unit, 41.0*unit);
+                // The rim turns the corner on a radius at least as wide as itself, so its light has no seam there.
+                float2 turn = abs(local) - (center-float2(min(max(corner,band),inner)));
+                float2 outside = max(turn,float2(0.0));
+                float2 normal = length(outside)>0.001 ? normalize(outside)*sign(local) : float2(0.0);
+                // A rounded, thick edge: nearly flat inside, steep at the rim.
+                float rise = clamp(1.0-distance/band, 0.0, 1.0);
+                float bevel = 1.0-sqrt(max(1.0-rise*rise, 0.0));
+                float2 bend = -normal*band*1.25*bevel*strength;
                 // Touch: a local, spring-driven compression magnifies the scene under the finger.
                 float2 toTouch = p-touch.xy;
                 float reach = max(min(extent.x,extent.y)*0.55, 24.0);
@@ -98,18 +103,15 @@ internal class FluidityLens {
                 half4 scene = backdrop.eval(samplePoint);
                 // Dispersion lives only inside the bevel: red bends slightly more than blue, never in the interior.
                 if (physics > 0.5 && bevel > 0.002) {
-                    half red = backdrop.eval(clamp(p+bend*1.035, float2(0.5),extent-float2(0.5))).r;
-                    half blue = backdrop.eval(clamp(p+bend*0.965, float2(0.5),extent-float2(0.5))).b;
-                    scene.rgb = mix(scene.rgb, half3(red, scene.g, blue), half(bevel*0.55*strength));
+                    scene.r = backdrop.eval(clamp(p+bend*1.06, float2(0.5),extent-float2(0.5))).r;
+                    scene.b = backdrop.eval(clamp(p+bend*0.94, float2(0.5),extent-float2(0.5))).b;
                 }
-                // Adaptive luminance: very bright scene regions are compressed by at most 5% (owner-approved, post-build
-                // #754; was 20%) so the glass stays clear; white ink readability comes from the text contrast policy.
-                half luminance = dot(scene.rgb, half3(0.2126,0.7152,0.0722));
-                scene.rgb *= half(1.0) - half(0.05*physics)*smoothstep(half(0.6),half(1.0),luminance);
-                // Specular: soft white light on the rim facing the tilt-driven light, plus a faint touch sheen.
-                float facing = clamp(dot(normal, -normalize(light+float2(0.0001))), 0.0, 1.0);
-                half sheen = half((pow(facing,3.0)*bevel*0.11*strength + pressure*0.035)*physics);
-                scene.rgb = min(scene.rgb + half3(sheen)*scene.a, half3(scene.a));
+                // Light stays inside the bevel and fades with it: brighter towards the light, fainter opposite, no outline.
+                float facing = dot(normal, -normalize(light+float2(0.0001)));
+                float near = max(facing,0.0);
+                float far = max(-facing,0.0);
+                half sheen = half((near*near*0.34 + far*far*0.16)*bevel*strength + pressure*0.035*physics + 0.012);
+                scene.rgb = min(scene.rgb*half(1.03) + half3(sheen)*scene.a, half3(scene.a));
                 return scene;
             }
         """

@@ -6,16 +6,17 @@ import org.junit.Test
 class GlobalVisualPolicyTest {
     @Test fun weightsRetainHierarchy(){
         val p=AksaraVisualPolicy
-        assertEquals(listOf(500,550,600,650,700,700,700),listOf(400,450,500,550,600,650,700).map(p::opticalWeight))
+        assertEquals(listOf(500,550,600,650,700,700,700),listOf(400,450,500,550,600,650,700).map{p.opticalWeight(it,false)})
+        assertEquals("one step over glass, never past bold",listOf(550,600,650,700,700,700,700),listOf(400,450,500,550,600,650,700).map{p.opticalWeight(it,true)})
         assertEquals(300,p.opticalWeight(300))
-        assertTrue(p.nativeBodyAxes.contains("'wght' 500"))
+        assertTrue(p.nativeBodyAxes.contains("'wght' 550"))
         assertEquals(0f,p.trackingSp(11f),.001f)
     }
     @Test fun secondaryInkAddsOnlyOneOpticalWeightStep(){
         val p=AksaraVisualPolicy
-        assertEquals(550,p.secondaryOpticalWeight(400,true))
-        assertEquals(650,p.secondaryOpticalWeight(500,true))
-        assertEquals(500,p.secondaryOpticalWeight(400,false))
+        assertEquals(550,p.secondaryOpticalWeight(400,true,false))
+        assertEquals(650,p.secondaryOpticalWeight(500,true,false))
+        assertEquals(500,p.secondaryOpticalWeight(400,false,false))
         assertEquals(1000,p.secondaryOpticalWeight(1000,true))
     }
     @Test fun precisionSizeHasOneBoundedPassAndPreservesProtectedText(){
@@ -48,21 +49,21 @@ class GlobalVisualPolicyTest {
     }
     @Test fun shadowOnlyAtHighRisk(){
         val p=AksaraVisualPolicy
-        assertEquals(0f,p.shadowAlpha(.5f),.001f)
-        assertEquals(0f,p.shadowAlpha(.6f),.001f)
+        assertEquals("a dark wallpaper needs none",0f,p.shadowAlpha(.3f),.001f)
+        assertTrue("the default wallpaper averages about .53",p.shadowAlpha(.53f)>=.48f)
         assertTrue(p.shadowAlpha(.9f)>0f)
         assertTrue(p.shadowAlpha(.67f)>=.36f)
-        assertTrue(p.shadowAlpha(1f,true)<=.561f)
-        assertTrue("readable text starts earlier", p.shadowAlpha(.5f,true)>0f)
+        assertTrue(p.shadowAlpha(1f,true)<=.641f)
+        assertTrue("readable text starts earlier", p.shadowAlpha(.35f,true)>0f)
     }
     @Test fun modalGlassTokensAreGlobalAndSeparateFromBubbleMaterial(){
         assertEquals(8f,AksaraGlassTokens.modalBlur.value,0f)
         assertEquals(20f,AksaraGlassTokens.modalWallpaperFocusBlur.value,0f)
         assertEquals(3f,AksaraGlassTokens.bubbleBlur.value,0f)
-        // Owner-approved post-build #754: 8% optical tint (0x14 = 20/255).
-        assertEquals(Color(0x140A1722),AksaraGlassTokens.wallpaperOpticalTint)
-        assertEquals(.08f,AksaraGlassTokens.wallpaperOpticalTint.alpha,.005f)
-        assertEquals(1f,AksaraGlassTokens.wallpaperOpticalBlur.value,0f)
+        // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint under the lens; the earlier 8% where there is none.
+        assertEquals(0f,AksaraGlassTokens.opticalTint(true).alpha,0f)
+        assertEquals(Color(0x140A1722),AksaraGlassTokens.opticalTint(false))
+        assertEquals(3f,AksaraGlassTokens.wallpaperOpticalBlur.value,0f)
         assertEquals(.97f,AksaraGlassTokens.modalFlatOpacity,0f)
     }
 }
