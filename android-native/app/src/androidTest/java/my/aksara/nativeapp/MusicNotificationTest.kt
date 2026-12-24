@@ -20,7 +20,6 @@ import kotlin.math.sin
 import my.aksara.nativeapp.feature.dashboard.DashboardModules
 import my.aksara.nativeapp.feature.dashboard.moduleIntent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What stays outside Mochy while it plays. */
@@ -39,15 +38,17 @@ class MusicNotificationTest {
         fun state()=notices.activeNotifications.joinToString("\n"){"${it.id} ${it.notification.channelId} ongoing=${it.isOngoing} ${it.notification.extras}"}+
             "\nenabled=${notices.areNotificationsEnabled()}\n"+app.shell("dumpsys activity services com.mochyy").take(6_000)+
             "\n"+app.shell("dumpsys media_session").take(4_000)+"\n"+app.shell("logcat -d -v brief *:W").takeLast(8_000)
-        val connected=CountDownLatch(1)
+        val answered=CountDownLatch(1)
         lateinit var browser:MediaBrowser
         app.main{
             browser=MediaBrowser(app.app,ComponentName(app.app,"com.mochyy.mochymusic.playback.MusicService"),object:MediaBrowser.ConnectionCallback(){
-                override fun onConnected()=connected.countDown()
+                override fun onConnected()=answered.countDown()
+                override fun onConnectionFailed()=answered.countDown()
             },null)
             browser.connect()
         }
-        assertTrue("Mochy's service does not answer\n${state()}",connected.await(60,TimeUnit.SECONDS))
+        val inTime=answered.await(60,TimeUnit.SECONDS)
+        if(!inTime||!browser.isConnected)throw AssertionError("Mochy's service ${if(inTime)"refused the connection" else "does not answer"}\n${state()}")
         var found:String?=null
         app.until("the shared song is in Mochy's library",60_000,::state){
             val answer=CountDownLatch(1)

@@ -61,7 +61,10 @@ class CortexComposerPositionTest {
     }
     /** The composer row, from its two buttons. */
     private fun dock():Rect=Rect(aksara.see(paste).visibleBounds).apply{union(aksara.see(enter).visibleBounds)}
-    /** Waits until the workspace stands still, so a moving keyboard is never measured. */
+    /**
+     * Waits until the workspace stands still, so a moving keyboard is never measured. Work in the background, such as
+     * Dreaming Memory, can bring the island back at any time, so a position counts only while the island is away.
+     */
     private fun settled(what:String,test:(Rect,Rect)->Boolean):Pair<Rect,Rect>{
         var last:Pair<Rect,Rect>?=null
         aksara.until(what,detail={"terminal=${last?.first} composer=${last?.second} keyboard=${aksara.keyboardHeight()} screen=${aksara.device.displayHeight}"}){
