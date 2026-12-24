@@ -34,6 +34,12 @@ OPTIONAL = {
     "Lcom/google/mediapipe/proto/": "MediaPipe's own diagnostics",
 }
 
+# Library classes nothing here uses, whose own dependency is left out on purpose. Only calls made by these classes are
+# excused: the same missing target reached from anywhere else is still reported.
+UNUSED = {
+    "Landroidx/room/paging/LimitOffsetDataSource;": "Room: paged queries, for applications that add the Paging library",
+}
+
 
 class Dex:
     def __init__(self, data):
@@ -205,8 +211,13 @@ def scan(apk):
 
 
 def breaks(found):
-    """What would stop the application: everything unresolved that is not one of the optional parts."""
-    return {key: callers for key, callers in found.items() if not key[1].startswith(tuple(OPTIONAL))}
+    """What would stop the application: everything unresolved that is not an optional part or an unused class."""
+    result = {}
+    for key, callers in found.items():
+        used = {caller for caller in callers if caller.split("->")[0] not in UNUSED}
+        if used and not key[1].startswith(tuple(OPTIONAL)):
+            result[key] = used
+    return result
 
 
 if __name__ == "__main__":
