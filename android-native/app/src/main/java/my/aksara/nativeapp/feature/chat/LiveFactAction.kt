@@ -27,8 +27,8 @@ internal object LiveFactAction {
     }
     suspend fun fetch(api:ChatApi,d:NativeActionDirective,webSearchEnabled:Boolean,zone:String?=null):ChatEvent.Done {
         fun local(text:String)=ChatEvent.Done(text,"aksara_local",emptyList(),model="native-action-v1",researchStatus="native_unavailable")
-        if(!webSearchEnabled)return local("Web Search dimatikan dalam tetapan. Tiada fakta langsung diambil.")
-        val request=request(d,zone)?:return local("Nyatakan nama tempat untuk fakta langsung ini.")
+        if(!webSearchEnabled)return local("Web Search is off in Settings. No live fact was fetched.")
+        val request=request(d,zone)?:return local("Name a place for this live fact.")
         val data=api.post(BackendRoutes.CHAT,request)
         // Same validated wire parser as streamed answers (HTTPS-only sources, bounded fields).
         return (runCatching{Ndjson.parse(data.put("type","done").toString())}.getOrNull() as? ChatEvent.Done)

@@ -47,7 +47,7 @@ class LiquidTouchUiTest {
         compose.setContent {
             val haze = remember { HazeState() }
             if (shown) Box(Modifier.fillMaxSize().padding(end = end)) {
-                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze), ocean = true)
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
                 LiquidTouchLayer(liquid, true, active, haze, Modifier.fillMaxSize())
                 list = rememberLazyListState()
                 Box(Modifier.fillMaxSize().testTag("surface").liquidTouchSource(liquid)) {

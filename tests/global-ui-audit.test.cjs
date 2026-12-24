@@ -104,7 +104,6 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const mcp=read(main+"feature/chat/McpAdaptiveContent.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
-  const utility=read(main+"feature/chat/AksaraUtilityPage.kt");
   assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP"'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
   assert.match(mcp,/if \(customOpen\) Modifier\.fillMaxHeight\(\)\.verticalScroll\(rememberScrollState\(\)\) else Modifier/);
@@ -131,7 +130,6 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
-  assert.ok(utility.includes('AksaraModalPages(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp))'));
 });
 
 test("Dashboard uses the shared glass, motion and focus and has no card chevrons or decoration",()=>{
@@ -312,7 +310,7 @@ test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>
   const voice=read(main+"feature/voice/VoiceScreen.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const privacy=read(main+"feature/chat/AksaraPrivacyDataControl.kt");
-  assert.ok(voice.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)"));
+  assert.ok(voice.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))"));
   assert.ok(!voice.includes("voiceGlassStyle"));
   const menu=settings.slice(settings.indexOf('uiLabel("Report a Problem"'),settings.indexOf('uiLabel("About Aksara"',settings.indexOf('uiLabel("Report a Problem"')));
   assert.ok(menu.includes('uiLabel("Privacy"'));

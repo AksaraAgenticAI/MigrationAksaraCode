@@ -158,7 +158,7 @@ class VisualEffectsTest {
         aksara.screen.onActivity{it.setContent{CompositionLocalProvider(LocalAksaraAppearance provides appearance){
             val haze=remember{HazeState()}
             Box(Modifier.fillMaxSize()){
-                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze),ocean=true)
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
                 LiquidTouchLayer(liquid,appearance.state.liquidTouch,true,haze,Modifier.fillMaxSize())
                 val gravity=rememberChatGravity(appearance.state.gravityChat,true,Unit){false}
                 Box(Modifier.fillMaxSize().liquidTouchSource(liquid).gravitySurface(gravity))

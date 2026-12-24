@@ -1,18 +1,12 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.Image
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import my.aksara.nativeapp.core.design.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -24,20 +18,20 @@ import dev.chrisbanes.haze.HazeState
 internal val LocalWorkspaceWallpaperBackdrop=staticCompositionLocalOf<HazeState?>{null}
 internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{null}
 
-/** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
-@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
+/** The wallpaper the person chose, or the plain background of the Light and Dark themes. */
+@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier) {
     // Keep the source modifier on one layout node when the inner wallpaper changes kind.
     Box(modifier){
         // Gyroscope parallax: the scene moves a few dp behind the glass while foreground content stays still.
         // Liquid Glass only; flat themes, reduced motion and protected literary screens keep a fixed wallpaper.
-        val parallax=ocean&&AksaraThemeState.isDefault&&aksaraMotionAllowed()
+        val parallax=AksaraThemeState.isDefault&&aksaraMotionAllowed()
         if(parallax)AksaraTilt.Provide()
         val depth=if(parallax)Modifier.graphicsLayer{
             val shift=10.dp.toPx()
             scaleX=1.06f;scaleY=1.06f
             translationX=AksaraTilt.x*shift;translationY=AksaraTilt.y*shift
         } else Modifier
-        ChatWallpaperContent(Modifier.fillMaxSize().then(depth),ocean)
+        ChatWallpaperContent(Modifier.fillMaxSize().then(depth))
         if(AksaraThemeState.isDefault) {
             val optical=Color.Transparent
             Box(Modifier.matchParentSize().background(optical))
@@ -45,7 +39,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     }
 }
 
-@Composable private fun ChatWallpaperContent(modifier:Modifier,ocean:Boolean){
+@Composable private fun ChatWallpaperContent(modifier:Modifier){
     val appearance=LocalAksaraAppearance.current
     val requestedWallpaper=appearance?.state?.wallpaper ?: "the_art_of_returning"
     val imported=requestedWallpaper=="custom"||requestedWallpaper=="video"
@@ -57,7 +51,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
         Box(modifier.background(background))
         return
     }
-    if(ocean && !LocalAksaraMotionLocked.current) {
+    if(!LocalAksaraMotionLocked.current) {
         val appearance=LocalAksaraAppearance.current
         val state=appearance?.state
         if(state?.wallpaper=="custom" && appearance!=null) {
@@ -82,42 +76,9 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             return
         }
     }
-    if(ocean) {
-        // Built-in wallpaper assets are local Android resources; display names live in Customize.
-        val wallpaperId=if(imported)lastBuiltIn else requestedWallpaper
-        // The live wallpaper on protected literary screens shows its static artwork.
-        val resource=wallpaperResource(wallpaperId)
-        Image(painterResource(resource),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        return
-    }
-    BoxWithConstraints(modifier.background(Color(0xFF080C17))) {
-        val wallpaper = painterResource(if (maxWidth > 760.dp) R.drawable.aksara_cinematic_desktop else R.drawable.aksara_cinematic_mobile)
-        // Fill tall/rounded device edges without cropping the approved original composition.
-        Image(wallpaper, null,
-            Modifier.fillMaxSize().blur(24.dp), alignment = Alignment.Center, contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(5,8,16,48)))
-        Image(wallpaper, null,
-            Modifier.fillMaxSize().blur(3.dp)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithCache {
-                    // Cache the size-dependent feather brush, preserving the same stops and blend.
-                    val feather = Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        .10f to Color.Transparent,
-                        .25f to Color.White,
-                        .75f to Color.White,
-                        .90f to Color.Transparent,
-                        1f to Color.Transparent
-                    )
-                    onDrawWithContent {
-                        drawContent()
-                        drawRect(feather, blendMode = BlendMode.DstIn)
-                    }
-                },
-            alignment = Alignment.Center, contentScale = ContentScale.Fit)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color(0xA0040810), .18f to Color(0x33040810), .55f to Color(0x17040810), .86f to Color(0x47040810), 1f to Color(0xA0040810))))
-    }
+    // Built-in wallpaper assets are local Android resources; display names live in Customize.
+    // The live wallpaper on protected literary screens shows its static artwork.
+    Image(painterResource(wallpaperResource(if(imported)lastBuiltIn else requestedWallpaper)),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
 }
 
 /** Packaged artwork resource for a static or live wallpaper id. */

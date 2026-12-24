@@ -86,7 +86,7 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint/);
-  assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\),ocean=true\)/);
+  assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\)\)/);
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
   assert.doesNotMatch(voice, /voiceGlassStyle/);
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");

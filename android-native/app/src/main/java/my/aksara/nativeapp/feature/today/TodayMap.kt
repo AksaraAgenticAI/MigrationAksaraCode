@@ -337,7 +337,7 @@ internal object TodayMapConfig {
                                     runCatching { TodayNavigationService.start(context) }
                                         .onSuccess { AksaraPermissions.offerNotifications(context) }
                                         .onFailure { error="Navigation could not be started: "+it.message }
-                                } else error="Navigasi skrin terkunci memerlukan lokasi tepat."
+                                } else error=backgroundUiLabel(context,"Locked-screen navigation needs precise location.","Navigasi skrin terkunci memerlukan lokasi tepat.")
                             }
                         }
                     },Modifier.fillMaxWidth(),height=38.dp,size=11f)

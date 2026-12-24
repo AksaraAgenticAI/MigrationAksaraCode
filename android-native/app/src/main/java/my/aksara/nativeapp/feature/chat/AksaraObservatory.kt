@@ -23,8 +23,7 @@ internal object ObservatoryPolicy {
         "monitor"->setOf("system.monitor")
         "research"->setOf("deep_research","research.workspace","research")
         "media"->setOf("media.process")
-        "linux-observe"->setOf("linux.inventory","linux.probe")
-        "studio-observe","studio"->setOf("studio.generate","studio.history")
+        "studio"->setOf("studio.generate","studio.history")
         "router","network"->setOf("provider.health")
         "voice"->setOf("voice")
         "device-link"->setOf("device.link","device.remote","device.shared")
@@ -71,9 +70,8 @@ internal object ObservatoryPolicy {
     val local by produceState<String?>(null,route,context){
         value=withContext(Dispatchers.IO){
             when(route){
-                "linux-observe"->if(CortexAgentRuntime.installed(context))"linux-installed" else "linux-missing"
                 "explorer"->if(File(CortexAgentRuntime.home(context),"aksara-agent-workspace").isDirectory)"Direktori workspace tersedia" else "Workspace belum tersedia"
-                "studio-observe","studio"->runCatchingCancellable{my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).list().size.toString()+" rekod imej setempat"}.getOrElse{"Sejarah tidak dapat dibaca"}
+                "studio"->runCatchingCancellable{my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).list().size.toString()+" rekod imej setempat"}.getOrElse{"Sejarah tidak dapat dibaca"}
                 else->null
             }
         }
@@ -87,8 +85,6 @@ internal object ObservatoryPolicy {
             if(ids.isNotEmpty())ObservationFact(uiLabel("Last activity","Aktiviti terakhir"),observationDisplay(ObservatoryPolicy.summary(route,state.executionTools,runtime)))
             local?.let{snapshot->
                 val display=when {
-                    snapshot=="linux-installed"->uiLabel("Linux installation detected","Pemasangan Linux dikesan")
-                    snapshot=="linux-missing"->uiLabel("Linux is not installed yet","Linux belum dipasang")
                     snapshot=="Direktori workspace tersedia"->uiLabel("Workspace directory available","Direktori workspace tersedia")
                     snapshot=="Workspace belum tersedia"->uiLabel("Workspace unavailable","Workspace belum tersedia")
                     snapshot=="Sejarah tidak dapat dibaca"->uiLabel("History unreadable","Sejarah tidak dapat dibaca")
@@ -109,8 +105,7 @@ internal object ObservatoryPolicy {
                 "explorer"->AksaraText(uiLabel("Workspace → Inventory → Observation. Request a file list in Chat; select a workspace to manage files.","Workspace → Inventori → Pemerhatian. Minta senarai fail dalam chat; pilih workspace untuk pengurusan fail."),size=10f,line=15f,color=AksaraColors.muted)
                 "monitor"->AksaraText(uiLabel("Resource observation through Native System Bridge; device snapshot below.","Pemerhatian sumber melalui Native System Bridge; snapshot peranti di bawah."),size=10f,line=15f,color=AksaraColors.muted)
                 "media"->AksaraText(uiLabel("File selection → Local FFmpeg → Output. Select the file and operation explicitly.","Pemilihan fail → FFmpeg setempat → Output. Fail dan jenis operasi mesti dipilih secara eksplisit."),size=10f,line=15f,color=AksaraColors.muted)
-                "linux-observe"->AksaraText(uiLabel("Ubuntu → Package inventory → Binary diagnostics. The terminal remains separate; no automatic shell commands.","Ubuntu → Inventori pakej → Diagnostik binari. Terminal kekal berasingan; tiada arahan shell automatik."),size=10f,line=15f,color=AksaraColors.muted)
-                "studio-observe","studio"->AksaraText(uiLabel("Prompt → Gateway → FLUX → History. Request an image in Chat or open the creative workspace.","Prompt → Gateway → FLUX → Sejarah. Minta imej melalui chat atau buka workspace kreatif."),size=10f,line=15f,color=AksaraColors.muted)
+                "studio"->AksaraText(uiLabel("Prompt → Gateway → FLUX → History. Request an image in Chat or open the creative workspace.","Prompt → Gateway → FLUX → Sejarah. Minta imej melalui chat atau buka workspace kreatif."),size=10f,line=15f,color=AksaraColors.muted)
                 "router","network"->{
                     ObservationFact(uiLabel("Last provider","Provider terakhir"),state.lastProvider.ifBlank{uiLabel("Not reported","Belum dilaporkan")})
                     ObservationFact(uiLabel("Last model","Model terakhir"),state.lastModel.ifBlank{uiLabel("Not reported","Belum dilaporkan")})

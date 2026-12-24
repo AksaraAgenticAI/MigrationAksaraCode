@@ -332,7 +332,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     CompositionLocalProvider(LocalBackdrop provides wallpaperBackdrop,LocalFluidityEnabled provides true,LocalFluidityIme provides imeOpen) {
         Box(Modifier.fillMaxSize()) {
             // The detail modal samples wallpaper, not dashboard cards.
-            if(modalBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop),ocean=true)
+            if(modalBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop))
             Box(Modifier.fillMaxSize().then(if(flatTheme && active && (detailWindow!=null || detailFocus>.001f)) Modifier.hazeSource(scene) else Modifier).aksaraModalForeground(!flatTheme && active && (detailWindow!=null || detailFocus>.001f))) {
             val refreshModifier=Modifier.pointerInput(active,detailWindow) {
                 if(active && detailWindow==null) {

@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.*
-import java.time.format.DateTimeFormatter
 
 /** Only move the chat by the actual overflow, never an arbitrary huge distance. */
 internal fun visibleMessageOverflow(
@@ -85,9 +84,9 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather")
 
 /** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
-internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice:") || kind in setOf(
+internal fun overlayPage(kind:String):Boolean = kind in setOf(
     "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather",
-    "explorer","monitor","research","media","linux-observe","studio-observe"
+    "explorer"
 )
 
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
@@ -496,7 +495,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         Box(Modifier.fillMaxSize().then(if(flatTheme && dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(flatTheme && (overlayVisible || linuxDialogVisible)) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
-                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop))
                     LiquidTouchLayer(liquidTouch,on=visualEffects?.liquidTouch!=false,active=chatExposed,backdrop=workspaceBackdrop,modifier=Modifier.fillMaxSize())
                 }
             }
@@ -979,11 +978,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             if(overlay==null||!overlayPage(overlay!!))pageParent=overlay?.let{if(it=="dashboard"||it=="attachments")it else if(it=="settings"||it.startsWith("settings:"))"settings" else null}
         }
         if(value=="library-shortcut"){literarySearchId=-1;overlay="library";return}
-        if(value.startsWith("literary-notice:")){
-            literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
-            overlay="library"
-            return
-        }
         if(value=="novel"){overlay="library";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
@@ -1103,7 +1097,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             val viewportHeight = maxHeight
             // Flat themes retain the foreground scene; wallpaper mode keeps it out of the optical source.
             Box(Modifier.fillMaxSize().then(if(flatTheme && (focusVisible||thinkingFocusVisible)) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
-            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
+            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground((focusVisible||thinkingFocusVisible) && !flatTheme)
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -1303,7 +1297,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                 }
             }
             AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
-            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","literary-notice","quote-library","terminal"))) {
+            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","quote-library","terminal"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
@@ -1392,8 +1386,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     }
 }
 private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
-private val ChatDateFormatter = DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
-private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,

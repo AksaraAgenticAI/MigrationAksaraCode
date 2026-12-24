@@ -74,7 +74,7 @@ class PortalLayoutTest {
         compose.setContent {
             val scene=remember{HazeState()}
             Box(Modifier.fillMaxSize()) {
-                ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene),ocean=true)
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
                 CompositionLocalProvider(LocalBackdrop provides scene) {
                     CortexDashboard(rememberLazyGridState(),onClose={dialogs.closeDialog()},onOpen={dialogs.openFromDashboard(it)},
                         onTutorials={dialogs.openFromDashboard("Tutorial Library",it)})

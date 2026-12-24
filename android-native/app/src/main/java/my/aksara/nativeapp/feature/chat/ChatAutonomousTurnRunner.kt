@@ -37,7 +37,7 @@ internal object ChatAutonomousTurnRunner {
             }else if(typedTask==null&&AutonomousCore.isStatus(question)&&nativeEligible){
                 "**Aksara Autonomous · workspace**\n\n"+withContext(Dispatchers.IO){
                     when(AutonomousCore.statusMode(question)){
-                        "stop"->if(AutonomousMediaService.stop(ctx))"Stop dihantar kepada tugasan aktif." else "Tiada tugasan aktif."
+                        "stop"->if(AutonomousMediaService.stop(ctx))"Stop sent to the active task." else "No active task."
                         "queue status"->AutonomousTaskQueue.status(ctx)
                         "pause"->if(AutonomousMediaService.pauseQueue(true))"Queue akan dijeda selepas tugasan aktif." else "Tiada queue aktif."
                         "continue"->if(AutonomousMediaService.pauseQueue(false))"Queue disambung." else "Tiada queue aktif."

@@ -38,7 +38,7 @@ class SessionMarksTest {
         assertEquals(listOf("a"),conversationList(ChatState(archive=saved,sessionStarts=listOf("a"),messages=saved)).map{it.startId})
     }
     @Test fun onlyFullPagesRememberWhereTheyWereOpened() {
-        for(page in listOf("gutenberg","literary-notice:3","studio","explorer","monitor"))assertTrue(page,overlayPage(page))
+        for(page in listOf("gutenberg","studio","explorer"))assertTrue(page,overlayPage(page))
         for(other in listOf("dashboard","settings","attachments","message-actions","voice"))assertFalse(other,overlayPage(other))
         assertFalse("portal" in RestorableOverlayRoutes)
         assertTrue("dashboard" in RestorableOverlayRoutes)

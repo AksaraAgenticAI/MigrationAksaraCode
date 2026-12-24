@@ -41,7 +41,7 @@ const checks=[
       "Lifecycle.State.RESUMED",
       "LocalAksaraMotionBudget provides motionBudget",
       "LocalAksaraMotionBudget provides (destinationReady && motionBudget)",
-      "LocalAksaraPrecisionProtected provides (overlay in setOf(\"library\",\"novel\",\"literary-notice\",\"quote-library\",\"terminal\"))"
+      "LocalAksaraPrecisionProtected provides (overlay in setOf(\"library\",\"novel\",\"quote-library\",\"terminal\"))"
     ]
   ],
   [

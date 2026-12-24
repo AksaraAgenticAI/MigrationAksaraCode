@@ -11,7 +11,7 @@ test("Ocean is the original packaged image",()=>{
   const a=fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg"));
   const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/aksara_ocean.jpg"));
   assert.deepEqual(a,b);
-  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/if\(ocean\)/);
+  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/"ocean" -> R\.drawable\.aksara_ocean/);
 });
 test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
@@ -26,7 +26,6 @@ test("optical shader preserves one material across IME states",()=>{
   assert.match(d,/val wallpaperOpticalTint get\(\) = Color\(0x140A1722\)/);
   assert.doesNotMatch(d,/!useShader && optical|if\(useShader\).*Tint/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
-  assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);
 });
 test("shared Markdown and code controls remain selectable",()=>{
   const m=read(main+"core/design/FluidityMarkdown.kt");
@@ -99,7 +98,7 @@ test("V3 shares scene without recursively recording tinted glass and differentia
  assert.match(d,/enum class LiquidGlassRole/);
  assert.match(d,/if\(depth == 0\) LiquidGlassRole.Floating else LiquidGlassRole.Row/);
  assert.doesNotMatch(d,/hazeSource\(surfaceBackdrop\)/);
- assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\),ocean=true\)/);
+ assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\)\)/);
  assert.ok(s.indexOf('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)')<s.indexOf('workspaceState.SaveableStateProvider(page)'));
  assert.match(s,/if\(rootBackdrop==null\) ChatWallpaper/);
  assert.match(m,/LocalBackdrop provides haze/);

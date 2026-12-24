@@ -50,7 +50,7 @@ class ChatGravityUiTest {
         messages = initial
         compose.setContent {
             val haze = remember { HazeState() }
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze), ocean = true)
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
             CompositionLocalProvider(LocalBackdrop provides haze) { if (shown) Box(Modifier.fillMaxSize().padding(bottom = bottom, end = side)) {
                 list = rememberLazyListState()
                 gravity = rememberChatGravity(true, available, listOf(messages.size, messages.lastOrNull()?.text?.length, messages.firstOrNull()?.id)) { list.isScrollInProgress }

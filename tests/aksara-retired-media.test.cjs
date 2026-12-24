@@ -53,7 +53,7 @@ test("Camera Vision is gone and the phone's own camera takes the photo",()=>{
 test("stale retired routes close safely and app-private state is cleaned once without touching user media",()=>{
  const overlay=read(chat+"AksaraOverlay.kt");
  assert.match(overlay,/if\(kind in RetiredMediaRoutes\) \{\s*LaunchedEffect\(kind\) \{ onClose\(\) \}\s*return/);
- assert.match(read(chat+"AksaraUtilityPage.kt"),/RetiredMediaRoutes=setOf\("music-player","video-editor"\)/);
+ assert.match(overlay,/RetiredMediaRoutes=setOf\("music-player","video-editor"\)/);
  const cleanup=read(app+"java/my/aksara/nativeapp/core/storage/RetiredMediaCleanup.kt");
  assert.match(cleanup,/"aksara_music_preferences", "aksara_music_discovery_v3"/);
  assert.match(cleanup,/deleteSharedPreferences/);

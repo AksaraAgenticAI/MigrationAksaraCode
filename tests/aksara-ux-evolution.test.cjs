@@ -22,7 +22,7 @@ test('tilt uses sensor fusion with lifecycle-bounded registration and a still fa
   assert.match(t, /isAtLeast\(Lifecycle\.State\.RESUMED\) && aksaraAnimationsEnabled\(\)/);
   assert.match(t, /unregisterListener\(listener\)/);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(w, /val parallax=ocean&&AksaraThemeState\.isDefault&&aksaraMotionAllowed\(\)/);
+  assert.match(w, /val parallax=AksaraThemeState\.isDefault&&aksaraMotionAllowed\(\)/);
 });
 
 test('live wallpapers render in Compose (sampled by the Haze source) and pause with the lifecycle', () => {
@@ -32,7 +32,7 @@ test('live wallpapers render in Compose (sampled by the Haze source) and pause w
   assert.ok(l.includes('"live:the_art_of_returning" -> RETURNING'));
   assert.doesNotMatch(l, /purple|gold|neon/i);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\),ocean\)/);
+  assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\)\)/);
 });
 
 test('video wallpaper: one shared silent player, poster underneath, video-only import with size limit', () => {

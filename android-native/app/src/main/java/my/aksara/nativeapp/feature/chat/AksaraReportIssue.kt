@@ -45,7 +45,7 @@ private object AksaraReportClient {
                 val body=response.body?.string().orEmpty()
                 val json=runCatching{JSONObject(body)}.getOrDefault(JSONObject())
                 if(!response.isSuccessful || !json.optBoolean("success")){
-                    throw IllegalStateException(json.optString("error").ifBlank{"Laporan gagal dihantar. Cuba lagi."})
+                    throw IllegalStateException(json.optString("error").ifBlank{"The report could not be sent. Try again."})
                 }
                 val url=json.optString("url")
                 require(url.startsWith("https://github.com/AksaraAgenticAI/MigrationAksaraCode/issues/")) {
