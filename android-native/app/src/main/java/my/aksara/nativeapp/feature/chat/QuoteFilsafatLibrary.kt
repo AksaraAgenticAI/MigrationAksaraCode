@@ -29,11 +29,12 @@ import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.library.*
 
-/** Shelf order of the seven sourced categories, each with its own drawn motif and cloth. */
+/** Shelf order of the eight sourced categories, each with its own drawn motif and cloth. */
 private val wisdomShelves=listOf(
     Triple("Stoicism",EditorialMotif.COLUMNS,0xFF39424C),
     Triple("Existentialism",EditorialMotif.HORIZON,0xFF5A2A2C),
     Triple("Absurdism",EditorialMotif.SPIRAL,0xFF4B3A2E),
+    Triple("Islamic Philosophy",EditorialMotif.STAR,0xFF24484C),
     Triple("Eastern Philosophy",EditorialMotif.ENSO,0xFF2E4238),
     Triple("Classical Philosophy",EditorialMotif.MEANDER,0xFF6A4534),
     Triple("Modern Philosophy",EditorialMotif.PRISM,0xFF303030),

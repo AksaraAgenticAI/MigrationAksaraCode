@@ -1,6 +1,6 @@
 # Philosophy of Love | Romantic edition
 
-The 300 offline readings are new Malaysian Malay renderings of poems about attraction, tenderness, courtship, longing and growing older together. The first-person voice uses aku and kau. Wording is idiomatic and occasionally condensed. The named authors wrote the source passages. The Malay adaptations were prepared for Aksara.
+The 300 offline readings are new Malaysian Malay renderings of poems about attraction, tenderness, courtship, longing and growing older together. The first-person voice uses aku and kamu, in the literary register the owner chose on 24 December 2026. Wording is idiomatic and occasionally condensed. The named authors wrote the source passages. The Malay adaptations were prepared for Aksara.
 
 ## Editions
 

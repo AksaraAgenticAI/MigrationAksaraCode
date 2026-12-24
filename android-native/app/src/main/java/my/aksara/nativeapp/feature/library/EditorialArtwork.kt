@@ -31,19 +31,21 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Authored line motifs shared by generated covers and the Words of Wisdom categories. */
-internal enum class EditorialMotif { COLUMNS, HORIZON, SPIRAL, ENSO, MEANDER, PRISM, ORBITS }
+internal enum class EditorialMotif { COLUMNS, HORIZON, SPIRAL, ENSO, MEANDER, PRISM, ORBITS, STAR }
 
 /** Cloth and ink of one generated cover. Both are fixed colours: a book keeps its binding in every theme. */
 internal data class CoverDesign(val cloth:Long,val ink:Long,val motif:EditorialMotif,val title:String,val author:String)
 
 private val coverCloths=longArrayOf(0xFF2E4238,0xFF5A2A2C,0xFF39424C,0xFF4B3A2E,0xFF46344A,0xFF303030,0xFF505437,0xFF6A4534)
 private const val COVER_INK=0xFFF1E9DC
+// A cover follows from its position here, so a motif added for the wisdom shelves stays out.
+private val coverMotifs=EditorialMotif.entries-EditorialMotif.STAR
 
 /** The same book always gets the same cover; nothing on it claims to be the original binding. */
 internal fun generatedCover(id:Int,title:String,author:String):CoverDesign {
     val seed=(id*31+title.fold(7){sum,letter->sum*31+letter.code}).ushr(1)
     return CoverDesign(coverCloths[seed%coverCloths.size],COVER_INK,
-        EditorialMotif.entries[(seed/coverCloths.size)%EditorialMotif.entries.size],
+        coverMotifs[(seed/coverCloths.size)%coverMotifs.size],
         title.trim().ifBlank{"#$id"},author.trim())
 }
 
@@ -102,6 +104,14 @@ internal fun DrawScope.drawEditorialMotif(motif:EditorialMotif,ink:Color,center:
         EditorialMotif.ORBITS->{
             drawCircle(ink,radius*.6f,center+Offset(-radius*.34f,0f),style=line)
             drawCircle(ink,radius*.6f,center+Offset(radius*.34f,0f),style=line)
+            drawCircle(ink,radius*.07f,center)
+        }
+        EditorialMotif.STAR->{
+            // Two squares, one turned an eighth of a circle: the star of Islamic geometry.
+            for(turn in floatArrayOf(0f,45f))drawPath(Path().apply{
+                for(corner in 0..3){val p=polar((corner*90f+turn)*PI.toFloat()/180f,radius*.95f);if(corner==0)moveTo(p.x,p.y) else lineTo(p.x,p.y)};close()
+            },ink,style=line)
+            drawCircle(ink,radius*.5f,center,style=line)
             drawCircle(ink,radius*.07f,center)
         }
     }
