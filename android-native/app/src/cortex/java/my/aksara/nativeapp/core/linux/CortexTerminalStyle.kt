@@ -25,6 +25,21 @@ internal object CortexTerminalStyle {
     const val SHADOW_OFFSET_DP = .5f
     const val SHADOW_COLOR = 0xA6000000.toInt()
 
+    /** Palette entries that `aksara-signature-terminal` prints Aksara's header and prompt with. Both are reds in any terminal. */
+    const val SIGNATURE_INDEX = 88
+    const val STATUS_INDEX = 124
+
+    /**
+     * Owner decision 2026-12-24: red over a wallpaper, where the former green sank into the sea. A deep red over a
+     * bright picture and a light one over a dark picture; the flat themes keep their green.
+     */
+    fun signatureColor(theme: String, wallpaperLuminance: Float): Int = when {
+        theme == "light" -> 0xFF155D55.toInt()
+        theme == "dark" -> 0xFF9BE3D6.toInt()
+        wallpaperLuminance > .5f -> 0xFFB3001B.toInt()
+        else -> 0xFFFF6B6B.toInt()
+    }
+
     fun apply(view: TerminalView, theme: String) {
         val context = view.context
         view.setBackgroundColor(android.graphics.Color.TRANSPARENT)

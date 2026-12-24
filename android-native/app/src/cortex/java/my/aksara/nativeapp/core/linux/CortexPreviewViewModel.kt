@@ -612,12 +612,14 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     private var paletteEmulator:com.termux.terminal.TerminalEmulator?=null
     private var paletteTheme:String?=null
+    private var paletteSignature=0
     private fun applyTerminalPalette(){
         val emulator=session?.emulator?:return
         val theme=AksaraThemeState.theme
-        if(paletteEmulator===emulator&&paletteTheme==theme)return
-        val colors=emulator.mColors.mCurrentColors
         val light=theme=="light"
+        val signature=CortexTerminalStyle.signatureColor(theme,AksaraThemeState.wallpaperLuminance)
+        if(paletteEmulator===emulator&&paletteTheme==theme&&paletteSignature==signature)return
+        val colors=emulator.mColors.mCurrentColors
         val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
             // Wallpaper/Dark: every ANSI colour is light enough to read over a bright wallpaper with only a glyph shadow
             // (post-build #754 audit raised the low-contrast grey, black-as-grey and green entries); hues are unchanged.
@@ -625,9 +627,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         palette.copyInto(colors)
         colors[256]=if(light)0xFF211E1B.toInt() else 0xFFFFFFFF.toInt() // default foreground: solid white over the wallpaper
         colors[257]=if(light)0xFFF5F1EB.toInt() else 0xFF101010.toInt() // inverse-video/default background
+        // Only Aksara's own header and prompt print with these two; the output of commands keeps its colours.
+        colors[CortexTerminalStyle.SIGNATURE_INDEX]=signature
+        colors[CortexTerminalStyle.STATUS_INDEX]=if(theme=="light"||theme=="dark")palette[2] else signature
         colors[258]=colors[256] // cursor follows the readable terminal foreground
         // Keep the existing transparent terminal host and PTY unchanged.
-        paletteEmulator=emulator;paletteTheme=theme
+        paletteEmulator=emulator;paletteTheme=theme;paletteSignature=signature
         terminal?.invalidate()
     }
 
