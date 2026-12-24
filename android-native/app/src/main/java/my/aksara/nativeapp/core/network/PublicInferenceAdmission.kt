@@ -13,8 +13,6 @@ internal object PublicInferenceAdmission{
     enum class GatewayOnly(val kind:Kind){
         /** The gateway itself searches and reads pages, and returns verified sources with the answer. */
         GATEWAY_RESEARCH(Kind.PROTOCOL),
-        /** The picture is described and then searched for inside one gateway request. */
-        CAMERA_SEARCH(Kind.PROTOCOL),
         /** The answer is a deterministic receipt computed by the gateway, not by a model. */
         CALCULATOR_RECEIPT(Kind.PROTOCOL),
         /** The reply is the gateway's intent record, which has no meaning in the chat completion protocol. */
@@ -50,8 +48,7 @@ internal object PublicInferenceAdmission{
     fun gatewayOnly(prepared:JSONObject):GatewayOnly?{
         val plan=prepared.getJSONObject("nativePlan")
         fun has(key:String)=prepared.has(key)&&!prepared.isNull(key)
-        if(plan.optBoolean("visionSearch")||prepared.optBoolean("cameraVisionSearch"))return GatewayOnly.CAMERA_SEARCH
-        if(plan.optBoolean("search")||prepared.optBoolean("publicEvidence"))return GatewayOnly.GATEWAY_RESEARCH
+        if(prepared.optBoolean("publicEvidence"))return GatewayOnly.GATEWAY_RESEARCH
         if(prepared.optBoolean("calculatorOnly"))return GatewayOnly.CALCULATOR_RECEIPT
         if(prepared.optBoolean("nativeIntentOnly")||prepared.optString("nativeIntentImageContext").isNotBlank())return GatewayOnly.INTENT_RECORD
         if(listOf("nativeResults","nativeMcpProtocol","nativeAction").any(::has))return GatewayOnly.GATEWAY_CONTINUATION

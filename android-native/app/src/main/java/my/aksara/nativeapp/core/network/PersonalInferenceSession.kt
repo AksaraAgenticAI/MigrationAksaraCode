@@ -148,7 +148,7 @@ internal class PersonalInferenceSession(
      * 2. the validated compatibility frame inside the ordinary reply, for models without it.
      * Neither adds a classification request. [nativeActions] and [frame] are mutually exclusive.
      */
-    private class Prepared(val request:Request,val research:Boolean,val frame:NativeActionFrame?,val nativeActions:List<String>,val hostedSearch:Boolean=false){
+    private class Prepared(val request:Request,val frame:NativeActionFrame?,val nativeActions:List<String>,val hostedSearch:Boolean=false){
         /** Optional request features in the order they are given up when the provider rejects the request shape. */
         val negotiable:List<String> get()=listOfNotNull(ProviderHostedSearch.FEATURE.takeIf{hostedSearch},FUNCTIONS.takeIf{nativeActions.isNotEmpty()})
     }
@@ -168,8 +168,6 @@ internal class PersonalInferenceSession(
         val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
         if(prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
             throw ApiFailure(400,"Personal provider does not support gateway file receipts. No data was sent.")
-        if(prepared.optBoolean("cameraVisionSearch"))
-            throw ApiFailure(400,"Camera Vision Search memerlukan laluan carian awam Adaptive. Tiada imej dihantar.")
         val profile=credential.profile
         val rows=prepared.optJSONArray("media")
         val extended=PersonalInferenceWire.requiresInlineMedia(rows)||profile.provider=="openrouter"&&(rows?.length()?:0)>0
@@ -201,17 +199,16 @@ internal class PersonalInferenceSession(
         // The actual wire body limit and the provider context response remain authoritative.
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia,nativeActions=nativeActions,actionAssets=assets,actionConnectors=connectors,hostedSearch=hosted)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
-        val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
-        return Prepared(request,researchRequested,frame,nativeActions,hosted)
+        return Prepared(request,frame,nativeActions,hosted)
     }
-    private fun done(reply:String,model:String,researchRequested:Boolean,truncated:Boolean=false,usage:ProviderUsage?=null,citations:ProviderHostedSearch.Citations?=null):ChatEvent.Done{
+    private fun done(reply:String,model:String,truncated:Boolean=false,usage:ProviderUsage?=null,citations:ProviderHostedSearch.Citations?=null):ChatEvent.Done{
         val searched=citations?.searched==true
         val sources=if(searched)citations!!.withQueries(credential.profile.provider) else emptyList()
         val tools=if(searched)listOf(ProviderHostedSearch.toolId(credential.profile.provider)) else emptyList()
         return ChatEvent.Done(if(truncated)reply+"\n\n[Provider output limit reached.]" else reply,providerId,sources,model=model,
             usage=usage,toolsUsed=tools,
             evidenceLevel=EvidenceIntegrity.normalizeLevel(if(credential.profile.provider=="gemini")"grounded_search" else "search_excerpt",tools,sources.size),
-            researchStatus=if(searched)"provider-search" else if(researchRequested)"research_unavailable"else "not_requested",
+            researchStatus=if(searched)"provider-search" else "not_requested",
             nativeAudit=mapOf("Access mode" to access.mode,"Transport" to "Direct personal provider",
                 "Requested model" to modelId,
                 "Output limit reached" to truncated.toString(),
@@ -251,13 +248,13 @@ internal class PersonalInferenceSession(
         val citations=ProviderHostedSearch.Citations().also{if(prepared.hostedSearch)it.response(credential.profile.provider,data)}
         if(prepared.nativeActions.isNotEmpty()){
             val (text,model,tools)=PersonalInferenceWire.parseTurn(credential.profile,data)
-            val result=done(text,model,prepared.research,usage=ProviderUsage.fromProvider(credential.profile.provider,data),citations=citations)
+            val result=done(text,model,usage=ProviderUsage.fromProvider(credential.profile.provider,data),citations=citations)
             return withCalls(prepared.request,prepared.nativeActions,result,tools,text)
         }
         val answer=PersonalInferenceWire.parse(credential.profile,data)
         if(credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0&&(data.optString("model")!=modelId||answer.second!=modelId))
             throw ApiFailure(502,"Media response model did not match the selected model.")
-        return framed(prepared,done(answer.first,answer.second,prepared.research,usage=ProviderUsage.fromProvider(credential.profile.provider,data),citations=citations))
+        return framed(prepared,done(answer.first,answer.second,usage=ProviderUsage.fromProvider(credential.profile.provider,data),citations=citations))
     }
     /** Attach this turn's validated function calls and a continuation that replays Android's results. */
     private fun withCalls(request:Request,offered:List<String>,result:ChatEvent.Done,tools:ProviderToolCalls,text:String):ChatEvent.Done {
@@ -276,12 +273,12 @@ internal class PersonalInferenceSession(
         val stream=PersonalInferenceWire.streaming(request)
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         if(stream)emitAll(PersonalInferenceWire.streamTurn(request,credential.profile){d->
-            withCalls(request,offered,done(d.text,d.model,false,d.truncated,d.usage,d.citations),d.tools,d.text)})
+            withCalls(request,offered,done(d.text,d.model,d.truncated,d.usage,d.citations),d.tools,d.text)})
         else {
             val data=PersonalInferenceWire.send(request,provider,longInference=true)
             val (text,model,tools)=PersonalInferenceWire.parseTurn(credential.profile,data)
             val citations=ProviderHostedSearch.Citations().also{it.response(provider,data)}
-            emit(withCalls(request,offered,done(text,model,false,usage=ProviderUsage.fromProvider(provider,data),citations=citations),tools,text))
+            emit(withCalls(request,offered,done(text,model,usage=ProviderUsage.fromProvider(provider,data),citations=citations),tools,text))
         }
     }
     /** Turn a framed reply into a typed handoff, an honest rejection, or the ordinary answer. */
@@ -307,11 +304,11 @@ internal class PersonalInferenceSession(
         val filter=next?:NativeActionFrame(emptyList())
         fun finish(done:ChatEvent.Done)=if(next!=null)framedReply(next,request,done) else done.copy(reply=NativeActionFrame.stripControl(done.reply))
         if(PersonalInferenceWire.streaming(request)){
-            emitAll(NativeTurnProtocol.filtered(PersonalInferenceWire.streamTurn(request,credential.profile){d->done(d.text,d.model,false,d.truncated,d.usage,d.citations)},filter,::finish))
+            emitAll(NativeTurnProtocol.filtered(PersonalInferenceWire.streamTurn(request,credential.profile){d->done(d.text,d.model,d.truncated,d.usage,d.citations)},filter,::finish))
         }else{
             val data=PersonalInferenceWire.send(request,provider,longInference=true)
             val answer=PersonalInferenceWire.parse(credential.profile,data)
-            emit(finish(done(answer.first,answer.second,false,usage=ProviderUsage.fromProvider(provider,data))))
+            emit(finish(done(answer.first,answer.second,usage=ProviderUsage.fromProvider(provider,data))))
         }
     }
     fun stream(payload:JSONObject):Flow<ChatEvent> = flow{
@@ -341,10 +338,10 @@ internal class PersonalInferenceSession(
         if(prepared.nativeActions.isNotEmpty()){
             // Native function calling: text streams untouched; call fragments are accumulated by the decoder.
             emitAll(PersonalInferenceWire.streamTurn(prepared.request,credential.profile){d->
-                withCalls(prepared.request,prepared.nativeActions,done(d.text,d.model,prepared.research,d.truncated,d.usage,d.citations),d.tools,d.text)})
+                withCalls(prepared.request,prepared.nativeActions,done(d.text,d.model,d.truncated,d.usage,d.citations),d.tools,d.text)})
             return@flow
         }
-        val events=PersonalInferenceWire.streamTurn(prepared.request,credential.profile){d->done(d.text,d.model,prepared.research,d.truncated,d.usage,d.citations)}
+        val events=PersonalInferenceWire.streamTurn(prepared.request,credential.profile){d->done(d.text,d.model,d.truncated,d.usage,d.citations)}
         if(frame==null){emitAll(events);return@flow}
         emitAll(NativeTurnProtocol.filtered(events,frame){framed(prepared,it)})
     }

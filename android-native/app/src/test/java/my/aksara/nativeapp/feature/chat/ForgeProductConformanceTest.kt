@@ -210,7 +210,7 @@ class ForgeProductConformanceTest {
             val payload=org.json.JSONObject().put("question",question).put("contextFallback",true)
             val plan=my.aksara.nativeapp.core.network.NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
             assertTrue(question,plan.getBoolean("private"))
-            assertFalse(question,plan.getBoolean("search"))
+            assertFalse(question,plan.has("search"))
             assertFalse(question,plan.getBoolean("contextFallback"))
             assertTrue(question,plan.isNull("publicQuery"))
             assertEquals(question,1,plan.getJSONArray("providers").length())
