@@ -126,8 +126,10 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
         AksaraText(release.name,size=15f,weight=600,color=AksaraColors.foregroundInk)
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        AksaraText("What's New",size=13f,weight=600,color=AksaraColors.foregroundInk)
-        release.notes.forEach{AksaraText(it,size=12f,line=17f,color=AksaraUnifiedGlass.secondary)}
+        for((heading,lines) in releaseNoteSections(release.notes)){
+            AksaraText(heading,size=13f,weight=600,color=AksaraColors.foregroundInk)
+            lines.forEach{AksaraText(it,size=12f,line=17f,color=AksaraUnifiedGlass.secondary)}
+        }
         if(release.notes.isEmpty())AksaraText(uiLabel("No release notes were provided.","Tiada nota keluaran diberikan."),size=12f,line=17f,color=AksaraUnifiedGlass.secondary)
     }
 }

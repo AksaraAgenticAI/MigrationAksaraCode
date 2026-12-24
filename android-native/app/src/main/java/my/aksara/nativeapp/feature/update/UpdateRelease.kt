@@ -123,3 +123,13 @@ internal object UpdateTrust {
         else->null
     }
 }
+
+/** A line that starts with "Fixed:" belongs under Fix. The metadata keeps one list, which installed copies already read. */
+internal fun releaseNoteSections(notes:List<String>):List<Pair<String,List<String>>>{
+    val (fixes,news)=notes.partition{it.startsWith(FIXED,ignoreCase=true)}
+    return buildList{
+        if(news.isNotEmpty()||fixes.isEmpty())add("What's New" to news)
+        if(fixes.isNotEmpty())add("Fix" to fixes.map{it.drop(FIXED.length).trim()})
+    }
+}
+private const val FIXED="Fixed:"

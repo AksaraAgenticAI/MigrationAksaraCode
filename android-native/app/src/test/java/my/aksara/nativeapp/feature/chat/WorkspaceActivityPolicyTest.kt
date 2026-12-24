@@ -102,7 +102,7 @@ class WorkspaceActivityPolicyTest {
     @Test fun workOwnedByACardCarriesThatCardsLogo(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","video.generate" to "running","studio.enhance" to "running",
             "studio.speech" to "playing","writing.export" to "running","today.navigation" to "active","media.process" to "running")).associateBy{it.label}
-        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Studio Audio" to "studio","Platen" to "writing","Navigation" to "today")) {
+        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Studio Audio" to "studio","Typewriter" to "writing","Navigation" to "today")) {
             assertEquals(label,module,active.getValue(label).module)
             assertNotNull(label,my.aksara.nativeapp.feature.dashboard.dashboardModule(module)?.artwork)
         }

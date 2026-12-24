@@ -215,7 +215,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Generate Video",when(phase){"queued","submitting"->"Submitting Video";"downloading"->"Downloading Video";"validating"->"Validating Video";else->"Generating Video"},
             progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},startedAtElapsedMs=runtime.latest["video.generate"]?.startedAtElapsedMs?.takeIf{it>0},module="studio",page="studio-video"))
     }
-    if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Platen","Exporting document",module="writing"))
+    if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Typewriter","Exporting document",module="writing"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt",module="studio"))
     when(runtime.latest["studio.speech"]?.status){
         "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio",module="studio"))

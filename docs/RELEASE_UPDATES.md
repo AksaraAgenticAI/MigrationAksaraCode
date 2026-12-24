@@ -32,7 +32,7 @@ Every published release carries `aksara-release.json`, generated from the finish
 
 1. *action*: Publish release.
 2. *channel*: **Prerelease** (default) or **Stable**. The application ignores prereleases and drafts, so only Stable reaches installed copies.
-3. *release_notes*: your own short lines, separated by `|`.
+3. *release_notes*: your own short lines, separated by `|`. A line that starts with `Fixed:` appears under **Fix**, the others under **What's New**. At most 12 lines together.
 
 A release published before this pipeline has no metadata asset. Marking one as stable by hand makes the application report an incomplete release.
 

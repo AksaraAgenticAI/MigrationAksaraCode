@@ -29,6 +29,10 @@ class NotesTest(unittest.TestCase):
                                  capture_output=True, text=True, check=True).stdout
         self.assertEqual(printed, "No release notes were provided.\n")
 
+    def test_fixes_have_their_own_heading(self):
+        self.assertEqual(metadata.page(["New", "Fixed: Idle close"]), "What's New\n\n- New\n\nFix\n\n- Idle close")
+        self.assertEqual(metadata.page(["New"]), "What's New\n\n- New")
+
     def test_limits(self):
         for text in ("|".join(["x"] * 13), "x" * 201, "a\x07b"):
             with self.assertRaises(release.ReleaseError):

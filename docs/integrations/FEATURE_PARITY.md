@@ -86,14 +86,14 @@ Upstream's Android application with its Rust engine built from source.
 | Pages that exist only over http | Technical limit | Aksara permits no cleartext traffic. The browser asks for https and shows an error when a site has none |
 | Opening links of other apps, home screen icon choice, panic trigger | Left out | The browser is a part of Aksara and other apps cannot open it |
 
-## Weather and Platen
+## Weather and Typewriter
 
-Both references are proprietary. These are independent implementations with no code, asset or sound from them, so parity cannot be claimed.
+Both references, (Not Boring) Weather and Platen, are proprietary. These are independent implementations with no code, asset or sound from them, so parity cannot be claimed.
 
 | Feature | Class | Note |
 |---|---|---|
 | Weather: reading the forecast, day selection, conditions | Verified | `WeatherModelTest` |
 | Weather: animated scene, hourly graph, gestures | Awaiting device | |
-| Platen: carriage, strike-over, sheets, drafts, text and PDF content | Verified | `TypewriterEditingTest`, `WritingDocumentTest` |
-| Platen: appearance, sound, haptics, real keyboards, share sheet | Awaiting device | |
+| Typewriter: carriage, strike-over, sheets, drafts, text and PDF content | Verified | `TypewriterEditingTest`, `WritingDocumentTest` |
+| Typewriter: appearance, sound, haptics, real keyboards, share sheet | Awaiting device | |
 | Original artwork, 3D scenes, sounds and typefaces | Licence or platform | Proprietary |

@@ -44,7 +44,7 @@ internal object DashboardModules {
         DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY,artwork=R.drawable.dashboard_warden),
         DashboardModule("gutenberg","Gutenberg","Classic Books","book",route=GUTENBERG_ROUTE,artwork=R.drawable.dashboard_gutenberg),
         DashboardModule("philosophy","Philosophy","Words of Wisdom","journal",route=PHILOSOPHY_ROUTE,artwork=R.drawable.dashboard_wisdom),
-        DashboardModule("writing","Platen","Typewriter & Drafts","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_platen),
+        DashboardModule("writing","Typewriter","Drafts & Pages","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_typewriter),
         DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature)
     )
 }
