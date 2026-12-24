@@ -1,0 +1,25 @@
+diff --git a/app/src/main/java/com/aryan/reader/MediaButtonRoutingReceiver.kt b/app/src/main/java/com/aryan/reader/MediaButtonRoutingReceiver.kt
+--- a/app/src/main/java/com/aryan/reader/MediaButtonRoutingReceiver.kt
++++ b/app/src/main/java/com/aryan/reader/MediaButtonRoutingReceiver.kt
+@@ -29,7 +29,13 @@
+     val AUDIOBOOK_SERVICE_CLASS_NAME: String = AudiobookPlaybackService::class.java.name
+     val MEDIA_OVERLAY_SERVICE_CLASS_NAME: String = MediaOverlayPlaybackService::class.java.name
+ 
++    /** Aksara's MediaButtonRouter reads this from another process, where these preferences could be out of date. */
++    private fun leaveForAksara(context: Context, serviceClassName: String) {
++        runCatching { java.io.File(context.filesDir, "last-media-service").writeText(serviceClassName) }
++    }
++
+     fun recordPlaybackService(context: Context, serviceClass: Class<*>) {
++        leaveForAksara(context, serviceClass.name)
+         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+             .edit()
+             .putString(KEY_LAST_PLAYBACK_SERVICE, serviceClass.name)
+@@ -38,6 +44,7 @@
+     }
+ 
+     fun recordPlaybackService(context: Context, serviceClassName: String) {
++        leaveForAksara(context, serviceClassName)
+         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+             .edit()
+             .putString(KEY_LAST_PLAYBACK_SERVICE, serviceClassName)

@@ -121,7 +121,7 @@ class PortalLayoutTest {
 
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
-        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Shared Workspace","Smart Clipboard").forEach { label ->
+        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach { label ->
             compose.onNodeWithText(label).assertIsDisplayed()
         }
     }

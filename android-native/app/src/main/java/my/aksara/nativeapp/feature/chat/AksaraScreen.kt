@@ -38,8 +38,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -484,10 +482,12 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),
         permitted=currentPage==chatPage || (motionBudget && renderBudget))
     val workspaceChatState=if(attachmentError==null)state else remember(state,attachmentError){state.copy(error=attachmentError)}
-    val islandSlotHeight by androidx.compose.animation.core.animateDpAsState(
+    val islandSlotSpring by androidx.compose.animation.core.animateDpAsState(
         if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp,
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),
         label="island-space")
+    // The spring runs a little past its target. Past zero that is a negative height, which layout refuses with a crash.
+    val islandSlotHeight=islandSlotSpring.coerceAtLeast(0.dp)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),
         label="shared workspace selection")
@@ -811,8 +811,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         }
     }
     val thinkingFocus by aksaraModalFocusProgress(composerThinkingOpen)
-    // Beside the Dashboard panel the live wallpaper stays sharp, so only flat themes put it behind a focus layer.
-    val modalFocus by aksaraModalFocusProgress(overlay!=null&&(overlay!="dashboard"||flatTheme))
+    val modalFocus by aksaraModalFocusProgress(overlay!=null)
     val focusVisible=overlay!=null || modalFocus>.001f
     val thinkingFocusVisible=composerThinkingOpen||thinkingFocus>.001f
     LaunchedEffect(focusVisible,thinkingFocusVisible) { onOverlayVisibilityChange(focusVisible||thinkingFocusVisible) }
@@ -1214,39 +1213,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
-                            }
-                            if(state.messages.isEmpty()) BoxWithConstraints(
-                                Modifier.fillMaxWidth().testTagCompat("thinking-suggestion-row").padding(horizontal=8.dp,vertical=4.dp)) {
-                                val shortcuts=listOf(
-                                    Triple("Beyond the Code","Siapa sebenarnya kau?","person-outline"),
-                                    Triple("Words of Wisdom","Words of Wisdom","aksara-book-mark"),
-                                    Triple("Puisi Gaya Bebas","Puisi Gaya Bebas","novel"))
-                                val measure=rememberTextMeasurer()
-                                val style=aksaraResolvedTextStyle(11.5f,16.1f,500,AksaraColors.text)
-                                val total=shortcuts.sumOf{measure.measure(AnnotatedString(it.first),style=style,softWrap=false,maxLines=1).size.width}
-                                val available=with(LocalDensity.current){(maxWidth-66.dp).toPx()}
-                                @Composable fun widthAt(scale:Float):Int=aksaraResolvedTextStyle(11.5f*scale,16.1f*scale,500,AksaraColors.text).let{fitted->
-                                    shortcuts.sumOf{measure.measure(AnnotatedString(it.first),style=fitted,softWrap=false,maxLines=1).size.width}}
-                                // The shared type policy rounds small sizes, so one proportional step can still be too wide.
-                                var fit=(available/total.coerceAtLeast(1)).coerceIn(.35f,1f)
-                                var fitted=if(fit==1f)total else widthAt(fit)
-                                while(fitted>available&&fit>.35f){fit=(fit-.02f).coerceAtLeast(.35f);fitted=widthAt(fit)}
-                                // Spend only the remaining horizontal space on the owner-approved 16dp gap.
-                                val itemGap=with(LocalDensity.current){
-                                    val chrome=shortcuts.size*(12.dp.roundToPx()+4.dp.roundToPx()+2*1.dp.roundToPx())
-                                    (maxWidth.roundToPx()-chrome-fitted).coerceAtLeast(0).toDp()/(shortcuts.size-1)
-                                }.coerceIn(0.dp,16.dp)
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(itemGap,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
-                                    shortcuts.forEach { (title,question,artwork) ->
-                                        Box(Modifier.height(37.dp)
-                                            .aksaraBouncyClick { when(title){"Words of Wisdom"->open("quote-library");"Puisi Gaya Bebas"->open("library-shortcut");"Beyond the Code"->open("beyond-the-code");else->Unit} }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
-                                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                                AksaraIcon(artwork,Modifier.size(12.dp),AksaraUnifiedGlass.primary)
-                                                AksaraText(title,size=11.5f*fit,line=16.1f*fit,weight=500,color=AksaraColors.text,maxLines=1,softWrap=false)
-                                            }
-                                        }
-                                    }
-                                }
                             }
                             val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
                             if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(

@@ -169,18 +169,6 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.doesNotMatch(s,/thinkingAnchorBottom|thinkingRootTop/);
 });
 
-test("welcome footer spacing preserves typography",()=>{
- const s=read(main+"feature/chat/AksaraScreen.kt");
- const footer=s.slice(s.indexOf('testTagCompat("thinking-suggestion-row")'),s.indexOf("val quoteContinuation="));
- assert.match(footer,/var fit=\(available\/total.coerceAtLeast\(1\)\).coerceIn\(\.35f,1f\)/);
- assert.match(footer,/while\(fitted>available&&fit>\.35f\)/,"the row shrinks until it really fits");
- assert.match(footer,/\.coerceIn\(0.dp,16.dp\)/);
- assert.match(footer,/Arrangement.spacedBy\(itemGap,Alignment.CenterHorizontally\)/);
- assert.match(footer,/Arrangement.spacedBy\(4.dp\)/);
- assert.match(footer,/AksaraText\(title,size=11.5f\*fit,line=16.1f\*fit,weight=500/);
- assert.match(footer,/Triple\("Beyond the Code"[\s\S]*Triple\("Words of Wisdom"[\s\S]*Triple\("Puisi Gaya Bebas"/);
-});
-
 test("appearance preview reuses the idle composer and current navigation labels",()=>{
  const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=require("./lib/ui-source.cjs").cortexWorkspace();
  const preview=c.slice(c.indexOf("fun AppearancePreview()"),c.indexOf("fun ColorEditor("));

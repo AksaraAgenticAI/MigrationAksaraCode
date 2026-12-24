@@ -132,6 +132,7 @@ jobs:
       - run: python3 android-native/tools/test_pinned_download.py
       - run: python3 -m unittest discover -s android-native/ci -p test_verify_retired_assets_apk.py
       - run: python3 -m unittest discover -s android-native/ci -p test_check_jni_classes.py
+      - run: python3 -m unittest discover -s android-native/ci -p test_check_dex_linkage.py
       - run: python3 -m unittest android-native/ci/test_review_ubuntu_source_evidence.py android-native/ci/test_verify_dual_distribution.py
       - run: node scripts/sync-android-voice-brain.cjs --check
       - run: node scripts/sync-aksara-brain.cjs --check
@@ -273,6 +274,8 @@ jobs:
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
+      - name: Verify that no packaged call has lost its target
+        run: python3 android-native/ci/check_dex_linkage.py android-native/app/build/outputs/apk/debug/app-debug.apk
       - name: Verify retired Voice renderer is absent from assembled APK
         run: python3 android-native/ci/verify_retired_assets_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk
       - name: Validate actual Android compiler IR evidence
@@ -386,6 +389,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace :app:assembleRelease
           python3 ci/sign_release_apk.py check app/build/outputs/apk/release/app-release-unsigned.apk --version-code 1
           python3 ci/check_e5_apk_assets.py app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 ci/check_dex_linkage.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 ci/check_e5_tokenizer_alignment.py app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Save the native Rust builds
         if: ${{ !cancelled() && steps.setup.outputs.rust-cache-hit != 'true' && hashFiles('android-native/integrations/checkouts/concat/engine-cache/bin/.cargo-ndk-*') != '' }}

@@ -131,7 +131,7 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Shared Workspace","Smart Clipboard").forEach {
+        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         listOf("Record Video","Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
@@ -164,10 +164,11 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithText("Camera Vision").assertExists()
     }
 
-    @Test fun currentWelcomeStartersAndIdleComposer() {
+    @Test fun anEmptyChatShowsOnlyTheIdleComposer() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
+        compose.onNodeWithTag("input").assertExists()
         listOf("Beyond the Code","Words of Wisdom","Puisi Gaya Bebas").forEach {
-            compose.onNodeWithText(it).assertExists()
+            compose.onNodeWithText(it).assertDoesNotExist()
         }
         compose.onNodeWithText("The Coder Poet").assertDoesNotExist()
         compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()

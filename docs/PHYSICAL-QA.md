@@ -75,7 +75,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 |---|---|---|---|
 | D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper hidup di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper beku |
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
-| D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard; kemudian Attachment (+) → Shared Workspace | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
+| D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
 | D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
 | D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
@@ -130,7 +130,7 @@ Belum satu pun baris ini diuji pada telefon.
 | F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, Overall status dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
-| F6 | Attachment (+) → Shared Workspace, kemudian Back | Kembali ke Attachment | Kembali ke tempat lain, atau skrin kosong |
+| F6 | Buka Attachment (+) | Camera Vision, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
 | F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
 | F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |

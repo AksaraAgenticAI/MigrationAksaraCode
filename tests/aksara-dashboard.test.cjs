@@ -50,7 +50,7 @@ test("panel content follows the approved order with only New Chat fixed",()=>{
 test("Main Chat has only Dashboard and Settings, and every moved entry has exactly one home",()=>{
  const top=screen.split('testTagCompat("topbar")')[1].split("WorkspaceIslandSlot(false,state,onStop)")[0];
  assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("([^"]+)","([^"]+)"/g)].map(m=>m[2]),["Dashboard","Settings"]);
- // Settings opens no other screen of the app: Shared Workspace is in Attachment, Cortex on the selector below.
+ // Settings opens no other screen of the app, and Attachment offers no entry for Shared Workspace: Cortex has Storage for that.
  assert.doesNotMatch(settings,/onOpen\(/);
  assert.match(screen,/onSharedWorkspace=\{open\("explorer"\)\}/);
  for(const route of ["today","browser","literary-notice"]){
@@ -79,4 +79,28 @@ test("pins and names are encrypted beside the archive and never enter an export"
  assert.match(read(main+"feature/chat/ChatLocalEraseCoordinator.kt"),/SessionMarks/);
  const actions=read(main+"feature/chat/ChatSessionActions.kt");
  for(const label of ["Pin","Unpin","Rename","Share","Export JSON","Delete"])assert.ok(actions.includes('"'+label),label);
+});
+
+test("the space kept for the Dynamic Island never becomes negative while its spring settles",()=>{
+ assert.match(screen,/val islandSlotHeight=islandSlotSpring\.coerceAtLeast\(0\.dp\)/);
+ assert.match(screen,/LocalWorkspaceIslandHeight provides islandSlotHeight/);
+});
+
+test("Global Focus covers the wallpaper beside the Dashboard in Main Chat and in Cortex",()=>{
+ assert.match(screen,/val modalFocus by aksaraModalFocusProgress\(overlay!=null\)/);
+ assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/val modalFocus by aksaraModalFocusProgress\(open\)/);
+});
+
+test('Applications built together share one media button receiver and one Material library',()=>{
+ const manifest=fs.readFileSync('android-native/app/src/main/AndroidManifest.xml','utf8');
+ // Media3 refuses to start a playback service when the package declares two of these.
+ assert.equal((manifest.match(/<action android:name="android\.intent\.action\.MEDIA_BUTTON"/g)||[]).length,1);
+ assert.match(manifest,/com\.aryan\.reader\.MediaButtonRoutingReceiver"\s+tools:node="remove"/);
+ const version=fs.readFileSync('android-native/settings.gradle.kts','utf8').match(/material3[^\n]*?(1\.\d+\.\d+(?:-alpha\d+)?)/)[1];
+ assert.ok(fs.readFileSync('android-native/build.gradle.kts','utf8').includes(version));
+});
+
+test('MapLibre starts before its HTTP client is set',()=>{
+ const maps=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayOfflineMaps.kt','utf8');
+ assert.ok(maps.indexOf('MapLibre.getInstance(')>0&&maps.indexOf('MapLibre.getInstance(')<maps.indexOf('HttpRequestUtil.setOkHttpClient('));
 });

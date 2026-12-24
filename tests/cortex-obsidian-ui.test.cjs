@@ -219,19 +219,11 @@ test('Cortex header drops the selector; remaining chrome keeps its geometry',()=
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
  assert.doesNotMatch(provider,/hermes/i);
 });
-test('First journey prompts stand alone without glass or shadow',()=>{
+test('Nothing sits above the empty composer; the reading rows live in the Dashboard',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
- const prompts=main.slice(main.indexOf('if(state.messages.isEmpty()) BoxWithConstraints'),main.indexOf('if(state.messages.isNotEmpty() &&'));
- assert.match(prompts,/AksaraIcon\(artwork,Modifier\.size\(12\.dp\),AksaraUnifiedGlass\.primary\)/);
- for(const entry of ['Triple("Beyond the Code","Siapa sebenarnya kau?","person-outline")','Triple("Words of Wisdom","Words of Wisdom","aksara-book-mark")','Triple("Puisi Gaya Bebas","Puisi Gaya Bebas","novel")'])assert.ok(prompts.includes(entry),entry);
- assert.doesNotMatch(prompts,/AksaraIcon\("arrow-right"/);
- assert.doesNotMatch(prompts,/AksaraText\("↗"|AksaraColors\.gold/);
- assert.match(prompts,/AksaraText\(title,size=11\.5f\*fit,line=16\.1f\*fit,weight=500,color=AksaraColors\.text,maxLines=1,softWrap=false\)/);
- assert.doesNotMatch(prompts,/Modifier\.shadow|\.shadow\(/);
- assert.ok(prompts.includes('"Words of Wisdom"->open("quote-library")'));
- assert.ok(prompts.includes('"Puisi Gaya Bebas"->open("library-shortcut")'));
- assert.ok(prompts.includes('"Beyond the Code"->open("beyond-the-code")'));
- assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
+ assert.doesNotMatch(main,/thinking-suggestion-row|Siapa sebenarnya kau\?/);
+ const panel=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt","utf8");
+ for(const route of ["quote-library","library-shortcut","beyond-the-code"])assert.ok(panel.includes(`onNavigate("${route}")`),route);
 });
 test('Cortex top bar matches Main Chat geometry and the session header stays minimal',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");

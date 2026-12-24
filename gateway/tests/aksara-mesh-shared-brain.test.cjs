@@ -41,7 +41,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  assert.match(ALL,/Forge ialah infrastruktur pembangunan/);
  assert.match(ALL,/Alibaba Cloud ialah entri Incoming sahaja/);
  assert.match(ALL,/Paid Core tidak aktif/);
- assert.match(ALL,/Cortex dibuka dengan pemilih Code di atas Main Chat, Shared Workspace melalui Attachment, dan System Monitor dalam Settings Cortex/);
+ assert.match(ALL,/Cortex dibuka dengan pemilih Code di atas Main Chat, fail Linux melalui Storage dalam Cortex, dan System Monitor dalam Settings Cortex/);
  assert.match(ALL,/Cortex ada Dashboard sendiri/);
 });
 

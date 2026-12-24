@@ -113,7 +113,7 @@ internal object TutorialRegistry {
         )),
         Category("diagnostics","Explorer & Diagnostics","diagnostics",listOf(
             l("monitor","System Monitor","Snapshot RAM, storan, heap, bateri dan thermal.","Buka System Monitor dalam Settings Cortex atau taip status peranti. Diagnostik Autonomous melaporkan runtime dan proses yang dikesan.","Android sampler",native,listOf(e("status peranti",Route.CHAT),e("/agent diagnostics",Route.STATUS))),
-            l("explorer","Workspace Explorer","Semak senarai folder dan fail Linux.","Buka Shared Workspace dalam Attachment; status workspace hanya snapshot, bukan membaca semua kandungan.","File bridge",native,listOf(e("status workspace",Route.CHAT),e("senaraikan fail workspace",Route.CHAT))),
+            l("explorer","Workspace Explorer","Semak senarai folder dan fail Linux.","Buka Storage dalam Cortex; status workspace hanya snapshot, bukan membaca semua kandungan.","File bridge",native,listOf(e("status workspace",Route.CHAT),e("senaraikan fail workspace",Route.CHAT))),
             l("runtime-status","Runtime & Native Bridge","Lihat capability dan prestasi yang dilaporkan.","Gunakan arahan status, metrics dan native bridge; refresh provider jika perlu.","Runtime telemetry",native,listOf(e("/agent status",Route.STATUS),e("/agent metrics",Route.STATUS),e("/agent capabilities",Route.STATUS),e("status native bridge",Route.CHAT)),"Tiada sampel bermaksud belum diukur, bukan semestinya offline.")
         )),
         Category("today","Dashboard & Widgets","today",listOf(

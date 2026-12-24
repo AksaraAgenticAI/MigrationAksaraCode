@@ -1,0 +1,15 @@
+diff --git a/app/src/main/java/org/schabi/newpipe/player/PlayerService.java b/app/src/main/java/org/schabi/newpipe/player/PlayerService.java
+--- a/app/src/main/java/org/schabi/newpipe/player/PlayerService.java
++++ b/app/src/main/java/org/schabi/newpipe/player/PlayerService.java
+@@ -95,7 +95,10 @@
+         mediaBrowserImpl = new MediaBrowserImpl(this, this::notifyChildrenChanged);
+ 
+         // see https://developer.android.com/training/cars/media#browser_workflow
+-        mediaSession = new MediaSessionCompat(this, "MediaSessionPlayerServ");
++        mediaSession = new MediaSessionCompat(this, "MediaSessionPlayerServ",
++                // Named: looked up by action it would be the one Aksara keeps for its other players.
++                new android.content.ComponentName(this, androidx.media.session.MediaButtonReceiver.class),
++                null);
+         setSessionToken(mediaSession.getSessionToken());
+         sessionConnector = new MediaSessionConnector(mediaSession);
+         sessionConnector.setMetadataDeduplicationEnabled(true);

@@ -1,0 +1,12 @@
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
+@@ -3795,6 +3795,8 @@
+     }
+ 
+     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
++        // Aksara's MediaButtonRouter starts this service again from the headset button after it was the last to play.
++        if (playWhenReady) runCatching { java.io.File(filesDir, "last-media-service").writeText(MusicService::class.java.name) }
+ 
+         if (playWhenReady && castConnectionHandler?.isCasting?.value == true) {
+             player.pause()

@@ -87,8 +87,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
     val flatTheme=aksaraFlatTheme()
-    // The Dashboard keeps the wallpaper beside it sharp in the default theme, as in Main Chat.
-    val modalFocus by aksaraModalFocusProgress(open&&(dialog!=CortexDialogState.DASHBOARD||flatTheme))
+    val modalFocus by aksaraModalFocusProgress(open)
     val dashboardScroll=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val focusVisible=open || modalFocus>.001f
     LaunchedEffect(focusVisible){onDialogVisibilityChange(focusVisible)}

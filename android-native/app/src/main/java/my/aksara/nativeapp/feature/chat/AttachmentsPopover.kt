@@ -23,7 +23,6 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
     AttachmentMenuItem("Connector","Connectors","attachment-connector"),
     AttachmentMenuItem("Web Search","WebSearch","search-module"),
-    AttachmentMenuItem("Shared Workspace","SharedWorkspace","folder"),
     AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
 )
 

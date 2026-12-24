@@ -54,8 +54,9 @@ import my.aksara.nativeapp.feature.library.EditorialAction
 import my.aksara.nativeapp.feature.library.EditorialHeader
 
 /**
- * The machine. The line being typed stays at one height just above the platen: the paper is fed up behind it, the
- * carriage shifts against the caret, and the typebar strikes at the caret. All of it follows the real text layout.
+ * The machine. The sheet fills the space above the platen and is written from its top; once the line being typed
+ * reaches the platen it stays there and the paper is fed up behind it. The type guide follows the caret. All of it
+ * follows the real text layout.
  */
 @Composable internal fun TypewriterEditor(model:WritingViewModel,document:WritingDocument,untitled:String,onBack:()->Unit,onRename:()->Unit,onExport:()->Unit) {
     val context=LocalContext.current;val view=LocalView.current;val density=LocalDensity.current
@@ -79,12 +80,6 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
         else result.getLineForOffset(field.selection.end) to result.getCursorRect(field.selection.end)
     }
     val line=caret?.first
-    LaunchedEffect(line,lineHeight,document.id,model.sheet){
-        val top=layout?.takeIf{line!=null&&line<it.lineCount}?.getLineTop(line!!)?:return@LaunchedEffect
-        val target=top.toInt()
-        // Opening a sheet places it at once; typing feeds it.
-        if(motion&&model.lastKey.second!=TypeKey.NONE)scroll.animateScrollTo(target,spring(dampingRatio=.86f,stiffness=420f)) else scroll.scrollTo(target)
-    }
     val caretX=caret?.second?.left
     val width=layout?.size?.width?.toFloat()?.coerceAtLeast(1f)
     LaunchedEffect(caretX,width,motion){
@@ -115,12 +110,12 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
     }
     fun composes()=composesCharacters(context.getSystemService(InputMethodManager::class.java)?.currentInputMethodSubtype?.languageTag)
     BoxWithConstraints(Modifier.fillMaxSize()){val surface=maxHeight;Column(Modifier.fillMaxSize()){
-        EditorialHeader(document.displayTitle(untitled),onBack,Modifier.padding(horizontal=8.dp)){
+        EditorialHeader(document.title.ifBlank{untitled},onBack,Modifier.padding(horizontal=8.dp)){
             EditorialAction("pencil",uiLabel("Rename","Namakan semula"),onRename)
             EditorialAction("share",uiLabel("Share and export","Kongsi dan eksport"),onExport)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            AksaraText("${model.words} "+uiLabel("words","perkataan"),Modifier.weight(1f),size=12f,line=16f,color=AksaraUnifiedGlass.secondary,tabularNums=true)
+            AksaraText("${model.words} "+uiLabel(if(model.words==1)"word" else "words","perkataan"),Modifier.weight(1f),size=12f,line=16f,color=AksaraUnifiedGlass.secondary,tabularNums=true)
             AksaraText(when(model.saveState){SaveState.SAVED->uiLabel("Saved","Disimpan");SaveState.PENDING->uiLabel("Saving…","Menyimpan…");SaveState.FAILED->uiLabel("Not saved","Belum disimpan")},
                 size=12f,line=16f,color=if(model.saveState==SaveState.FAILED)AksaraSemanticColour.error else AksaraUnifiedGlass.secondary)
         }
@@ -130,8 +125,17 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
             val platen=26.dp
             val platenPx=with(density){platen.toPx()}
             val lineDp=with(density){lineHeight.toDp()}
-            // Everything above the platen is paper already typed; the current line is the last one before it.
+            // The lowest place for the line being typed: just above the platen.
             val anchor=(maxHeight-platen-lineDp-10.dp).coerceAtLeast(0.dp)
+            val head=minOf(30.dp,anchor)
+            val headPx=with(density){head.toPx()};val anchorPx=with(density){anchor.toPx()}
+            // Also when the keyboard changes the height, and when typing goes on after the sheet was scrolled by hand.
+            LaunchedEffect(line,lineHeight,anchorPx,document.id,model.sheet,model.lastKey){
+                val top=layout?.takeIf{line!=null&&line<it.lineCount}?.getLineTop(line!!)?:return@LaunchedEffect
+                val target=(headPx+top-anchorPx).toInt().coerceAtLeast(0)
+                // Opening a sheet places it at once; typing feeds it.
+                if(motion&&model.lastKey.second!=TypeKey.NONE)scroll.animateScrollTo(target,spring(dampingRatio=.86f,stiffness=420f)) else scroll.scrollTo(target)
+            }
             val margin=(maxWidth*.085f).coerceIn(18.dp,54.dp)
             val paperWidth=minOf(maxWidth-24.dp,720.dp)
             val travel=with(density){minOf(46.dp,maxWidth*.09f).toPx()}*(if(motion)1f else 0f)
@@ -141,10 +145,9 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
             @OptIn(ExperimentalFoundationApi::class)
             CompositionLocalProvider(LocalBringIntoViewSpec provides PlatenHoldsTheLine)
             {Box(Modifier.fillMaxSize().verticalScroll(scroll).pointerInput(Unit){detectTapGestures{focus.requestFocus()}},contentAlignment=Alignment.TopCenter){
-                val head=30.dp
-                Box(Modifier.padding(top=(anchor-head).coerceAtLeast(0.dp)).width(paperWidth).graphicsLayer{translationX=(.5f-carriage.value)*2f*travel}
-                    .clip(RoundedCornerShape(topStart=5.dp,topEnd=5.dp)).drawBehind{drawPaper(document.paper,lineHeight,minOf(head,anchor).toPx()+lineHeight*.98f)}
-                    .padding(start=margin,end=margin,top=minOf(head,anchor),bottom=bed-anchor).heightIn(min=bed)){
+                Box(Modifier.width(paperWidth).heightIn(min=bed)
+                    .clip(RoundedCornerShape(topStart=5.dp,topEnd=5.dp)).drawBehind{drawPaper(document.paper,lineHeight,headPx+lineHeight*.98f)}
+                    .padding(start=margin,end=margin,top=head,bottom=bed-anchor)){
                     val selection=TextSelectionColors(style.color,style.color.copy(alpha=.24f))
                     CompositionLocalProvider(LocalTextSelectionColors provides selection){
                         BasicTextField(field,{model.edit(it,composes())},Modifier.fillMaxWidth().focusRequester(focus).drawWithContent{
@@ -165,8 +168,11 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
             val ink=style.color
             Canvas(Modifier.fillMaxSize().clearAndSetSemantics{}){
                 val left=(size.width-paperWidth.toPx())/2f+margin.toPx();val inner=paperWidth.toPx()-margin.toPx()*2f
-                val x=left+inner*carriage.value+(.5f-carriage.value)*2f*travel
-                drawPlaten(viewport-platenPx,platenPx,x,anchor.toPx()+lineHeight,strike.value,ink,(carriage.value-.5f)*travel*2f)
+                val x=left+inner*carriage.value
+                val baseline=line?.let{headPx+(layout?.takeIf{result->it<result.lineCount}?.getLineTop(it)?:0f)-scroll.value+lineHeight}?:anchorPx+lineHeight
+                // The typebar only reaches a line that lies against the platen.
+                val struckNow=if(baseline>anchorPx)strike.value else 0f
+                drawPlaten(viewport-platenPx,platenPx,x,baseline,struckNow,ink,(carriage.value-.5f)*travel*2f)
             }
         }
         if(styling)StylePanel(model,document,(surface*.38f).coerceIn(96.dp,300.dp))

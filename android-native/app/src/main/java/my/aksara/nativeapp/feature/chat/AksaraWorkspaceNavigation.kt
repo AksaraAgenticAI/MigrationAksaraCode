@@ -55,8 +55,9 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     // Keep the allocated header slot and its center; narrow only the glass and its hit area.
+    // 42 dp a side is one header icon and its gap: the selector keeps the width it had when Search and Hub stood there.
     Box(modifier,contentAlignment=Alignment.Center) {
-    AksaraGlassSurface(Modifier.fillMaxWidth(.88f).widthIn(max=280.dp).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+    AksaraGlassSurface(Modifier.padding(horizontal=42.dp).fillMaxWidth(.88f).widthIn(max=280.dp).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
         val sharedPosition=LocalWorkspaceSelection.current
         val hapticContext=androidx.compose.ui.platform.LocalContext.current

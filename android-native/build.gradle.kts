@@ -17,3 +17,11 @@ plugins {
     id("androidx.room3") version "3.0.3" apply false
     id("io.insert-koin.compiler.plugin") version "1.2.3" apply false
 }
+
+// One Material 3 ends up in the APK and its alphas change signatures. Every module is compiled against that one, or a
+// screen fails with NoSuchMethodError when it is opened. ci/check_dex_linkage.py checks the result in the built APK.
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.force("androidx.compose.material3:material3:1.5.0-alpha22", "androidx.compose.material3:material3-android:1.5.0-alpha22")
+    }
+}

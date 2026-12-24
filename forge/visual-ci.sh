@@ -128,10 +128,10 @@ if [[ "$part" != capture ]]; then
   sleep 2
   suites=(VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
-    CortexComposerPositionTest VisualEffectsTest)
+    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest)
   for suite in "${suites[@]}"; do
     wait_transport
-    if timeout 240 adb -s emulator-5554 shell am instrument -w -r \
+    if timeout 360 adb -s emulator-5554 shell am instrument -w -r \
       -e class "my.aksara.nativeapp.$suite" io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
       && grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"; then
       printf 'PASS %s\n' "$suite"

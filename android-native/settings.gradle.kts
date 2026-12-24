@@ -33,7 +33,7 @@ dependencyResolutionManagement {
             version("ksp", "2.3.12")
             // One version of each library ends up in the APK, so upstream is compiled against that one.
             version("compose", "1.12.1")
-            version("material3", "1.5.0-alpha17")
+            version("material3", "1.5.0-alpha22")
             version("media3", "1.11.1")
         }
         create("newpipeLibs") { from(files(upstreams.resolve("checkouts/newpipe/gradle/libs.versions.toml"))) }

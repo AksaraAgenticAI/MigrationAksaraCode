@@ -48,7 +48,7 @@
     "aksara-overview",
     "product-history",
     "linux-agent",
-    "feature-status"
+    "aksara-dashboard"
    ]
   },
   {
@@ -335,7 +335,8 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "retired-features"
+    "retired-features",
+    "aksara-dashboard"
    ]
   },
   {
