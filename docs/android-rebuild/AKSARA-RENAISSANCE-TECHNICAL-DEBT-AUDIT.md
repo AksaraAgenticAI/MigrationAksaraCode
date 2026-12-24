@@ -3,6 +3,8 @@
 Baseline: `main` at `be032dd46149b6f9db11ed2eb6b95b1026da86a5` (merge of PR #272), audited 2026-12-22.
 Mode: read-only. Nothing listed here was changed by the audit; every action is a proposal for a later, separately approved PR.
 
+> **Since then (2026-12-24).** The first five findings are closed: releases are signed with one certificate and update in place, the minified release builds in every pull request, pull requests compile the application with Cortex, the Kali/PRoot runtime is gone, `ChatViewModel.send` is split into small parts, and Camera Vision is removed. The rest of this report is a record of 22 December and is not updated.
+
 ## How to read this report
 
 **Evidence class.** *Observed*: seen directly in source, an artifact or a log. *Reproduced*: executed in this audit. *Source-confirmed*: every reference was traced. *Inferred*: strongly suggested, not proven. *Needs investigation* and *Needs device* mean what they say.
