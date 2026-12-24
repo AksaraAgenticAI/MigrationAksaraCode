@@ -6,6 +6,7 @@ title:  print the public release title.
 notes:  print the release notes for the GitHub page.
 
 Release notes come from a person, in RELEASE_NOTES: one short line each, separated by "|" or a new line.
+A line that starts with "Fixed:" is listed under Fix, here and in the application.
 Nothing is written on their behalf; without notes the release says so.
 """
 import argparse
@@ -20,6 +21,7 @@ from sign_release_apk import CERTIFICATE, IDENTITY, ReleaseError, certificate, r
 
 SCHEMA = 1
 MAX_LINES, MAX_LENGTH = 12, 200
+FIXED = "fixed:"
 
 
 def notes(text):
@@ -30,6 +32,13 @@ def notes(text):
     if any(not line.isprintable() for line in lines):
         raise ReleaseError("Release notes contain a control character")
     return lines
+
+
+def page(lines):
+    fixes = [line[len(FIXED):].strip() for line in lines if line.lower().startswith(FIXED)]
+    news = [line for line in lines if not line.lower().startswith(FIXED)]
+    sections = ["\n".join([heading, "", *("- " + line for line in part)]) for heading, part in (("What's New", news), ("Fix", fixes)) if part]
+    return "\n\n".join(sections) or "No release notes were provided."
 
 
 def describe(apk, version_code, commit, note_lines):
@@ -82,7 +91,7 @@ def main():
         if args.mode == "title":
             print(f"{IDENTITY['product']} {IDENTITY['releaseName']}")
         elif args.mode == "notes":
-            print("\n".join(["What's New", "", *("- " + line for line in lines)] if lines else ["No release notes were provided."]))
+            print(page(lines))
         else:
             data = describe(args.apk, args.version_code, args.commit, lines)
             (args.folder / IDENTITY["metadataAsset"]).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")

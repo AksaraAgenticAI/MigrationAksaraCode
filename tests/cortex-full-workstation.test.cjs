@@ -420,6 +420,9 @@ test('every pull request validates the Cortex application without signing secret
   assert.match(gate,/\[\[ "\$DEBUG" == success && "\$RELEASE" == success \]\]/);
   assert.match(gate,/"\$DEVICE" == success \|\| \( "\$EMULATOR" == false && "\$DEVICE" == skipped \)/);
   assert.match(compile,/:app:assembleRelease/);
+  // The same tasks, so that a pull request finds one the release build could not run.
+  const tasks=text=>text.match(/:app:assembleRelease( :\S+)+/)[0];
+  assert.equal(tasks(compile),tasks(jobs.cortex));
   assert.match(compile,/sign_release_apk\.py check/);
   assert.match(compile,/test_sign_release_apk\.py/);
   assert.match(compile,/check_e5_tokenizer_alignment\.py/);

@@ -16,7 +16,7 @@ test("module identities live in one file, in the owner's order, without protecte
  const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
  assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Videos & Channels"],["Editor","Video Projects"],["Studio","Generative Media"],
   ["Weather","Daily Forecast"],["Today","Prayer & Calendar"],["Browser","Explore the Web"],["Warden","Network Protection"],
-  ["Gutenberg","Classic Books"],["Philosophy","Words of Wisdom"],["Platen","Typewriter & Drafts"],["Literature","Puisi Gaya Bebas"]]);
+  ["Gutenberg","Classic Books"],["Philosophy","Words of Wisdom"],["Typewriter","Drafts & Pages"],["Literature","Puisi Gaya Bebas"]]);
  for(const [name] of rows.filter(([n])=>!["Studio","Weather","Browser","Literature","Today","Gutenberg","Philosophy"].includes(n)))
   for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);
  // Upstream names stay in class names, never in a text a person reads.

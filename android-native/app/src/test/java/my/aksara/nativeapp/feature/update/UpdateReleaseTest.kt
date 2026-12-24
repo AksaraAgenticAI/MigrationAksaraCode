@@ -54,6 +54,9 @@ class UpdateReleaseTest {
         val parsed=release(7,byteArrayOf(1,2,3))
         assertEquals(listOf(7L,3L,31L),listOf(parsed.versionCode,parsed.bytes,parsed.minSdk.toLong()))
         assertEquals(listOf("Fixture note"),parsed.notes)
+        assertEquals(listOf("What's New" to listOf("New"),"Fix" to listOf("Idle close")),releaseNoteSections(listOf("New","Fixed: Idle close")))
+        assertEquals(listOf("Fix" to listOf("Only a fix")),releaseNoteSections(listOf("fixed:Only a fix")))
+        assertEquals(listOf("What's New" to emptyList<String>()),releaseNoteSections(emptyList()))
         assertTrue(UpdateMetadata.parse(metadata{put("notes",JSONArray())}.toString(),UpdateFixtures.url).notes.isEmpty())
     }
     @Test fun malformedMetadataIsRefused(){

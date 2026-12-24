@@ -45,11 +45,14 @@ test('the page keeps the feature names in English and shows no technical detail'
   const page = read(app + 'feature/update/UpdatePage.kt');
   assert.match(page, /AksaraDialogHeader\("Update",onClose\)/);
   assert.match(page, /UpdateAction\("Download & Install",/);
-  assert.match(page, /AksaraText\("What's New"/);
+  // The headings are shown in the order they are made: What's New, then Fix.
+  assert.match(page, /for\(\(heading,lines\) in releaseNoteSections\(release\.notes\)\)\{\s*AksaraText\(heading,/);
+  const sections = read(app + 'feature/update/UpdateRelease.kt').split('fun releaseNoteSections')[1];
+  assert.match(sections, /add\("What's New" to news\)[\s\S]*add\("Fix" to fixes/);
   assert.doesNotMatch(page, /sha256|versionCode|versionName|\.commit\b|certificateSha/i);
   // Emulator pictures use fixtures that exist only in the test sources.
   assert.doesNotMatch(page, /fixture/i);
-  const order = ['Current release', 'Available release', "What's New"].map((text) => page.indexOf(text));
+  const order = ['Current release', 'Available release', 'releaseNoteSections('].map((text) => page.indexOf(text));
   assert.ok(order[0] > 0 && order[1] < order[2]);
 });
 

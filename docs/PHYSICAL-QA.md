@@ -85,7 +85,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D9 | Warden: hidupkan, sekat satu aplikasi, kemudian guna chat, connector dan Cortex | Dialog VPN Android muncul; hanya aplikasi itu disekat | Aksara hilang internet |
 | D10 | Warden: hidupkan Tor atau WireGuard untuk satu aplikasi | Aplikasi itu sahaja melalui laluan tersebut | Trafik terus biasa apabila Tor belum sedia |
 | D14 | Weather: tukar hari, gerakkan jam, tolak izin lokasi | Ramalan sebenar; masih boleh pilih tempat sendiri | Suhu tidak berubah |
-| D15 | Platen: menaip dengan papan kekunci skrin dan Bluetooth, kongsi PDF, tutup paksa | Draf kekal, PDF sama dengan kertas | Huruf hilang |
+| D15 | Typewriter: menaip dengan papan kekunci skrin dan Bluetooth, kongsi PDF, tutup paksa | Draf kekal, PDF sama dengan kertas | Huruf hilang |
 | D16 | Gutenberg, Words of Wisdom, Puisi | Rupa baharu, semua kandungan lama masih ada | Kulit buku tidak muncul ketika ada internet |
 | D17 | Tablet, foldable atau split screen | Susun atur berubah tanpa memulakan semula kerja | Kandungan terpotong |
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
