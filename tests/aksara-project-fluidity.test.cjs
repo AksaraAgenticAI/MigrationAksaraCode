@@ -68,7 +68,7 @@ test("refresh hint defers to Android and is scoped to active foreground work",()
 test("optical lens follows rounded geometry and Markdown segmentation runs off main",()=>{
  assert.match(read(main+"core/design/AksaraFluidity.kt"),/uniform float corner/);
  assert.match(read(main+"core/design/AksaraFluidity.kt"),/length\(outside\)/);
- assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source\)\}/);
+ assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source,parts\)\}/);
 });
 test("Hermes diagnostics report evidence and do not invent per-stage timings",()=>{
  const a=read(cortex+"CortexNativeAgentPanel.kt");

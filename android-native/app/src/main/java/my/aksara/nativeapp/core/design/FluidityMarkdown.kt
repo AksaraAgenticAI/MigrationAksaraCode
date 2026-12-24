@@ -38,46 +38,55 @@ internal fun normalizeSafeInlineMarkdown(source:String):String {
         }
     }
 }
+private val listOrQuote=Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""")
 internal fun markdownPresentationNeeded(value:String):Boolean =
     value.any{it in "*_#`|["}||chatMathCandidate(value)||normalizeSafeInlineMarkdown(value)!=value||
-        Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""").containsMatchIn(value)
+        listOrQuote.containsMatchIn(value)
 
-private data class MarkdownSegment(val text:String,val language:String?=null)
+/** One fenced block ([language] set), or the text between two of them with its tables already found. */
+internal class MarkdownSegment(val text:String,val language:String?,val blocks:List<MarkdownTable.Block>)
 
 /** Only extract closed top-level fenced blocks. Incomplete, indented or
  * nested fences stay with the original Markdown parser. Preserve all content. */
 private val fencePattern=Regex("(?m)^(`{3,}|~{3,})([A-Za-z0-9_+.#-]*)[ \\t]*\\r?\\n")
-private fun markdownSegments(source:String):List<MarkdownSegment> {
+/** A reply is read again at every update while it is written. What did not change since [shown] is returned as the same
+ * instance, so its code block or table is not composed and measured again. */
+internal fun markdownSegments(source:String,shown:List<MarkdownSegment> = emptyList()):List<MarkdownSegment> {
     val parts=mutableListOf<MarkdownSegment>()
+    fun add(text:String,language:String?=null) {
+        val old=shown.getOrNull(parts.size)
+        parts+=if(old!=null&&old.language==language&&old.text==text)old
+            else MarkdownSegment(text,language,if(language!=null)emptyList() else MarkdownTable.split(text).mapIndexed{index,block->
+                old?.blocks?.getOrNull(index)?.takeIf{it==block}?:block})
+    }
     var cursor=0
     while(cursor<source.length) {
         val open=fencePattern.find(source,cursor) ?: break
         val fence=open.groupValues[1]
         val close=Regex("(?m)^"+Regex.escape(fence)+"["+fence.first()+"]*[ \\t]*(?:\\r?\\n|$)").find(source,open.range.last+1) ?: break
-        if(open.range.first>cursor) parts.add(MarkdownSegment(source.substring(cursor,open.range.first)))
-        parts.add(MarkdownSegment(source.substring(open.range.last+1,close.range.first),open.groupValues[2].ifBlank{"Code"}))
+        if(open.range.first>cursor) add(source.substring(cursor,open.range.first))
+        add(source.substring(open.range.last+1,close.range.first),open.groupValues[2].ifBlank{"Code"})
         cursor=close.range.last+1
     }
-    if(cursor<source.length)parts.add(MarkdownSegment(source.substring(cursor)))
-    return parts.ifEmpty{listOf(MarkdownSegment(source))}
+    if(cursor<source.length||parts.isEmpty())add(source.substring(cursor))
+    return parts
 }
 
 @Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var previewHtml by remember { mutableStateOf<String?>(null) }
-    var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
+    var parts by remember { mutableStateOf(listOf(MarkdownSegment(value,null,MarkdownTable.split(value)))) }
     LaunchedEffect(Unit) {
         snapshotFlow { latestSource.value }.conflate().collect { source ->
-            parts=withContext(Dispatchers.Default){markdownSegments(source)}
+            parts=withContext(Dispatchers.Default){markdownSegments(source,parts)}
         }
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         parts.forEachIndexed { index, part -> key(index,part.language) {
             if(part.language==null) {
                 // Tables render as a measured grid; the surrounding prose keeps the Markwon renderer.
-                val blocks=remember(part.text){MarkdownTable.split(part.text)}
-                blocks.forEach{block->when(block){
+                part.blocks.forEach{block->when(block){
                     is MarkdownTable.Block.Text->FluidityMarkdownText(block.text,size,line,resolvedColor,alignEnd,onMessageLongPress)
                     is MarkdownTable.Block.Grid->MarkdownTableGrid(block.table,size,resolvedColor)
                 }}
