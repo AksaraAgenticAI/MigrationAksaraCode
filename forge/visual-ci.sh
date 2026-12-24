@@ -130,7 +130,8 @@ if [[ "$part" != capture ]]; then
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
     CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest)
   # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
-  second=(VisualEffectsTest MusicNotificationTest)
+  # The water is drawn on the CPU here, so it goes after a short suite: right after boot Android itself is still busy.
+  second=(MusicNotificationTest VisualEffectsTest)
   third=(DashboardAppsOpenTest feature.chat.AdaptiveProvidersUiTest)
   case "$part" in
     suites-1)
@@ -142,7 +143,8 @@ if [[ "$part" != capture ]]; then
   esac
   for suite in "${suites[@]}"; do
     wait_transport
-    if timeout 360 adb -s emulator-5554 shell am instrument -w -r \
+    # Each wait inside a suite has its own limit and says what is missing. This one only ends a suite that hangs.
+    if timeout 600 adb -s emulator-5554 shell am instrument -w -r \
       -e class "my.aksara.nativeapp.$suite" io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
       && grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"; then
       # How much memory the app held at the end: a suite that grows here is killed on a phone first.

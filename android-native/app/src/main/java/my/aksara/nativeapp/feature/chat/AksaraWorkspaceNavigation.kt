@@ -124,6 +124,10 @@ internal data class WorkspaceActivity(
 internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
 internal val LocalWorkspaceNotice=compositionLocalOf<WorkspaceNotice?>{null}
+/** Why something the user just did, such as attaching a file, did not happen. It says nothing about the last answer. */
+internal val LocalWorkspaceActionError=compositionLocalOf<String?>{null}
+/** A short reason is shown as it is; a long one stays behind the tap that opens the details. */
+internal fun workspaceActionErrorLabel(error:String?):String? = error?.trim()?.takeIf{it.isNotEmpty()&&it.length<=80&&'\n' !in it}
 internal val LocalWorkspaceUndo=compositionLocalOf<SentTurnUndo?>{null}
 internal val LocalWorkspaceUndoAction=staticCompositionLocalOf<((SentTurnUndo)->Unit)?>{null}
 internal val LocalWorkspaceRetry=staticCompositionLocalOf<((String)->Boolean)?>{null}
@@ -309,8 +313,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val retry=LocalWorkspaceRetry.current
     val dismiss=LocalWorkspaceDismiss.current
     val recovery=current?.takeIf{!it.busy&&it.error!=null}
-    val retryId=recovery?.messages?.lastOrNull()?.takeIf{it.role=="assistant"&&it.incomplete}?.id
-    val failure=recovery?.messages?.lastOrNull()?.takeIf{it.incomplete}?.failureClass
+    val actionError=LocalWorkspaceActionError.current
+    val unfinished=recovery?.messages?.lastOrNull()?.takeIf{it.incomplete&&actionError==null}
+    val retryId=unfinished?.takeIf{it.role=="assistant"}?.id
+    val failure=unfinished?.failureClass
     var recoveryDetails by remember(recovery?.error,retryId){mutableStateOf(false)}
     val recoveryLabel=if(recovery==null)null else when(failure){
         "cancelled"->uiLabel("Response stopped","Respons dihentikan")
@@ -318,7 +324,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "local_inference"->uiLabel("Askesis couldn't reply","Askesis tak dapat menjawab")
         "transport"->uiLabel("Connection interrupted","Sambungan terganggu")
         "backend","provider_unavailable"->uiLabel("Response failed","Respons gagal")
-        else->uiLabel("Action needs attention","Tindakan memerlukan perhatian")
+        else->workspaceActionErrorLabel(actionError)?:uiLabel("Action needs attention","Tindakan memerlukan perhatian")
     }
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null
     val interactive=allowInteraction&&operations.isNotEmpty()

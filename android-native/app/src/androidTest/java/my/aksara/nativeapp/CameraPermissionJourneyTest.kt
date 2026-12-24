@@ -43,7 +43,7 @@ class CameraPermissionJourneyTest {
     private fun onScreen():String{
         val folder=File(app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
         device.takeScreenshot(folder.resolve("camera-failed.png"))
-        return "on screen: "+device.findObjects(By.textContains("")).mapNotNull{runCatching{it.applicationPackage+" "+it.text}.getOrNull()}.take(20)
+        return "on screen: "+device.findObjects(By.textContains("")).mapNotNull{runCatching{it.text?.takeIf(String::isNotBlank)?.let{words->it.applicationPackage+" "+words}}.getOrNull()}.take(30)
     }
     /** Answers Android's own dialog. It slides in, so a tap counts only once that dialog is gone. */
     private fun answer(what:String,id:String){
