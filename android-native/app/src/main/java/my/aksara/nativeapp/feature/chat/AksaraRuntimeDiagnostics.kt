@@ -43,8 +43,9 @@ internal fun safeRuntimeEvents(snapshot:NativeRuntimeBus.Snapshot):List<NativeRu
         checks=withContext(Dispatchers.IO){
             buildList{
                 add("Local Journey" to runCatching{
-                    val rows=loadLocalJourneys(context)
-                    if(rows.count{it.group=="identity"}==30&&rows.count{it.group=="philosophy"}==100&&rows.count{it.group=="poetry"}==33)"163 entries readable" else "Unexpected entry count"
+                    val groups=loadLocalJourneys(context).groupBy{it.group}
+                    val chapters=loadJourneyChapters(context).size
+                    if(chapters>0&&listOf("philosophy","poetry").all{!groups[it].isNullOrEmpty()})"${chapters+groups.values.sumOf{it.size}} entries readable" else "Unexpected entry count"
                 }.getOrDefault("Read failed"))
                 add("Resource governor" to if(NativeResourceGovernor.allowExtraWork(context))"Normal" else "Restricted")
                 add("Available storage" to android.text.format.Formatter.formatFileSize(context,context.filesDir.usableSpace))

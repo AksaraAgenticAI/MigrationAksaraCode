@@ -38,19 +38,17 @@ internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     }
 }
 
-internal fun loadIdentityJourneys(context:Context):List<LocalJourneyEntry> {
-    val identity=JSONArray(context.assets.open("journey.json").bufferedReader().use{it.readText()})
-    val entries=mutableListOf<LocalJourneyEntry>()
-    for(i in 0 until identity.length()) {
-        val row=identity.getJSONObject(i)
-        entries+=LocalJourneyEntry(row.getString("question"),row.getString("answer"),if(i<30)"identity" else "legacy")
-    }
-    return entries
+/** One authored chapter of Beyond the Code; [part] groups the contents page. */
+internal data class JourneyChapter(val part:String,val title:String,val text:String)
+
+internal fun loadJourneyChapters(context:Context):List<JourneyChapter> {
+    val rows=JSONArray(context.assets.open("journey.json").bufferedReader().use{it.readText()})
+    return (0 until rows.length()).map{i->rows.getJSONObject(i).let{JourneyChapter(it.getString("part"),it.getString("title"),it.getString("text"))}}
 }
 
 internal fun loadLocalJourneys(context:Context):List<LocalJourneyEntry> {
     fun read(name:String)=JSONArray(context.assets.open(name).bufferedReader().use{it.readText()})
-    val entries=loadIdentityJourneys(context).toMutableList()
+    val entries=mutableListOf<LocalJourneyEntry>()
     loadPhilosophyQuotes(context).forEach{quote->entries+=LocalJourneyEntry(quote.question,quote.answer,"philosophy")}
     val poems=read("karya-index.json")
     var index=0

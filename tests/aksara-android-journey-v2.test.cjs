@@ -6,66 +6,28 @@ const path = require("node:path");
 
 const jsonPath = path.join(__dirname, "../android-native/app/src/main/assets/journey.json");
 const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
-const chapterQuestions = [
-  "Siapa sebenarnya kau?",
-  "Siapa di sebalik Aksara?",
-  "Kenapa semuanya dalam satu aplikasi?",
-  "Apa sebenarnya kau boleh buat?",
-  "Kenapa kau guna banyak model AI?",
-  "BYOK dan Hybrid AI tu apa?",
-  "Macam mana sambungan ChatGPT berfungsi?",
-  "Apa gunanya Free Fallback?",
-  "Boleh kau jawab tanpa Internet?",
-  "Apa beza tiga Thinking Mode?",
-  "Macam mana kau ingat konteks chat?",
-  "Apa yang kau simpan dalam Memory?",
-  "Dreaming Memory tu macam mana?",
-  "Apa itu Knowledge Graph dan embedding?",
-  "Boleh aku kawal apa yang kau ingat?",
-  "Apa sebenarnya Cortex?",
-  "Apa beza Chat dengan Code?",
-  "OpenCode dan Hermes Agent tu apa?",
-  "Ubuntu dalam telefon boleh buat apa?",
-  "Macam mana kau buat kerja coding?",
-  "Apa itu Native System Bridge?",
-  "Skill, MCP dan Connector beza apa?",
-  "Macam mana kau guna web dan dokumen?",
-  "Boleh kau buat gambar, video dan media?",
-  "Macam mana aku tahu kerja dah selesai?",
-  "Apa beza Microphone dan Voice Chat?",
-  "Siapa yang menjawab bila aku guna Voice Chat?",
-  "Kenapa design kau macam ni?",
-  "Kenapa ada puisi dan falsafah dalam aplikasi AI?",
-  "Ke mana kau akan pergi selepas ini?"
-];
-const creator = "Shaiful Ridhwan. Dia meminati teknologi, sains, psikologi dan agama purba. Dalam dunia falsafah pula, dia lebih tertarik dengan falsafah Yunani kuno.\n\nDia suka menulis puisi gaya bebas kerana baginya, pemikiran dan perasaan tak perlu terikat dengan rima, ritma atau struktur tertentu.\n\nMinatnya terhadap puisi dan coding membuatkan aku menggelarkan dia **The Coder Poet**.\n\nJadi jangan pelik kalau sekejap aku bercakap tentang Socrates, sekejap lagi pasal Linux. Aku pun ikut kepala dia. 😂";
-test("Beyond the Code has exactly 30 distinct chapters from one asset shared by both Android variants",()=>{
+test("Beyond the Code is one authored book shared by both Android variants",()=>{
  const main=JSON.parse(fs.readFileSync(jsonPath,"utf8"));
- const cortex=path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json");
- for(const rows of [main]){
-  assert.equal(rows.length,30);
-  assert.deepEqual(rows.map(row=>row.question),chapterQuestions);
-  assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,30);
-  assert.equal(rows[1].answer,creator);
-  assert.match(rows[0].answer,/Android native/);
-  assert.doesNotMatch(JSON.stringify(rows.filter((_,i)=>i!==1)),/Shaiful Ridhwan|The Coder Poet/);
-  assert.doesNotMatch(JSON.stringify(rows),/Aksara A\.I|laluan inferens|enjin inferens/i);
-  for(const row of rows){assert.ok(row.answer.length>100,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
-  for(const term of ["Native ELF Loader","E5-Small","Knowledge Graph","Android Keystore","Gemini Live","OpenCode","Hermes Agent","Forge","Memory Summary","MCP"])assert.ok(JSON.stringify(rows).includes(term),term);
- }
- assert.ok(!fs.existsSync(cortex),"a second copy can only drift");
+ const text=JSON.stringify(main);
+ assert.equal(main.length,18);
+ assert.equal(new Set(main.map(row=>row.title.toLowerCase())).size,main.length);
+ // Parts are contiguous, so the contents page numbers chapters in reading order.
+ const parts=main.map(row=>row.part).filter((part,i,all)=>part!==all[i-1]);
+ assert.deepEqual(parts,["Asal","Fikiran","Ingatan","Ruang","Jiwa"]);
+ for(const row of main){assert.ok(row.text.length>100,row.title);assert.ok(row.text.includes("\n\n"),row.title);}
+ for(const term of ["Shaiful Ridhwan","李珍娜","Claude","Codex","Native ELF Loader","E5-Small","Knowledge Graph","Android Keystore","Gemini Live","OpenCode","Hermes Agent","Forge","Memory Summary","MCP"])assert.ok(text.includes(term),term);
  // Chapters describe the current product: retired or superseded claims must not return.
- assert.doesNotMatch(JSON.stringify(main),/Qwen|Play Station|Tiga slot|Skill Plugins/);
- assert.match(main[23].answer,/pemain muzik, radio dan editor video[^.]*\. Ketiga-tiganya dah dilepaskan/);
- assert.match(main[15].answer,/satu bahagian daripada aku, bukan keseluruhan aku/);
+ assert.doesNotMatch(text,/Aksara A\.I|laluan inferens|enjin inferens|Qwen|Play Station|Tiga slot|Skill Plugins|Camera Vision|Episteme|Open Hikes/i);
+ // Paid cloud access is a plan, never described as available.
+ assert.match(text,/mula merancang untuk membawa masuk Alibaba Cloud/);
+ assert.doesNotMatch(text,/\p{Extended_Pictographic}/u);
+ assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json")),"a second copy can only drift");
 });
 test("Journey navigation respects the chapter boundary and separate libraries",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
  assert.doesNotMatch(vm,/nextJourney|fun journey\(|LocalJourneyMatcher|LocalKnowledgeEngine/);
- assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
- assert.match(catalog,/assets\.open\("journey\.json"\)/);
- assert.match(catalog,/loadIdentityJourneys\(context\)\.toMutableList\(\)/);
+ assert.match(catalog,/fun loadJourneyChapters[\s\S]{0,120}assets\.open\("journey\.json"\)/);
 });
 test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");

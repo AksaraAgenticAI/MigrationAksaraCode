@@ -15,12 +15,12 @@ RETIRED = ("main/assets/aksara_local_knowledge_v2.json", "main/assets/aksara_loc
 
 def main():
     journey = json.loads((ASSETS / "journey.json").read_text(encoding="utf-8"))
-    if len(journey) != 30 or len({row["question"] for row in journey}) != 30:
-        raise SystemExit("Beyond the Code must have exactly 30 distinct chapters")
-    if "Shaiful Ridhwan" not in journey[1]["answer"]:
-        raise SystemExit("The Developer chapter must name the developer")
-    if any("shaiful" in (row["question"] + row["answer"]).lower() for i, row in enumerate(journey) if i != 1):
-        raise SystemExit("Only The Developer chapter names the developer")
+    if not journey or len({row["title"] for row in journey}) != len(journey):
+        raise SystemExit("Beyond the Code chapters must have distinct titles")
+    if any(not row[key].strip() for row in journey for key in ("part", "title", "text")):
+        raise SystemExit("Every Beyond the Code chapter needs a part, a title and text")
+    if not any("Shaiful Ridhwan" in row["text"] for row in journey):
+        raise SystemExit("Beyond the Code must name the developer")
     drift = [name for name in RETIRED if (APP / name).exists()]
     if drift:
         raise SystemExit("Duplicate product corpus: use contracts/aksara-brain.json instead of " + ", ".join(drift))

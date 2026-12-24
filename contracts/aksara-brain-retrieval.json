@@ -33,8 +33,7 @@
     "first": "aksara-overview"
    },
    "ranked": [
-    "aksara-overview",
-    "default-journey"
+    "aksara-overview"
    ]
   },
   {
@@ -346,8 +345,7 @@
     "first": "creator-philosophy"
    },
    "ranked": [
-    "creator-philosophy",
-    "default-journey"
+    "creator-philosophy"
    ]
   },
   {
@@ -418,8 +416,7 @@
     "first": "creator-philosophy"
    },
    "ranked": [
-    "creator-philosophy",
-    "default-journey"
+    "creator-philosophy"
    ]
   },
   {
@@ -430,7 +427,8 @@
    },
    "ranked": [
     "creator-philosophy",
-    "customization"
+    "customization",
+    "cortex-workstation"
    ]
   },
   {
@@ -559,7 +557,7 @@
     "reverse-gravity",
     "customization",
     "integrated-apps",
-    "experience-design"
+    "default-journey"
    ]
   },
   {

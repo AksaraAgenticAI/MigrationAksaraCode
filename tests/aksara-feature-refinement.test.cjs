@@ -6,20 +6,12 @@ const path=require("node:path");
 const main=path.join(__dirname,"../android-native/app/src/main");
 const chat=path.join(main,"java/my/aksara/nativeapp/feature/chat");
 const read=(name)=>fs.readFileSync(path.join(chat,name),"utf8");
-test("Beyond the Code groups the original 30 authored chapters once and does not send messages",()=>{
- const source=read("QuoteFilsafatLibrary.kt");
- const block=source.slice(source.indexOf("internal val beyondTheCodeGroups"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
- const names=[...block.matchAll(/"([^"]+)" to /g)].map(m=>m[1]);
- assert.deepEqual(names,["What is Aksara?","The Developer","The Coder Poet","The Philosophy","The Architecture","The Journey","The Vision"]);
- const indices=[...block.matchAll(/listOf\(([\d,]+)\)|\((\d+)\.\.(\d+)\)\.toList\(\)/g)].flatMap(m=>m[1]?m[1].split(",").map(Number):Array.from({length:Number(m[3])-Number(m[2])+1},(_,i)=>Number(m[2])+i));
- assert.deepEqual(indices.sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i));
- const body=source.slice(source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
- assert.match(body,/loadIdentityJourneys/);
- assert.match(body,/FluidityMarkdown\(selected.answer/);
+test("Beyond the Code reads straight through and does not send messages",()=>{
+ const body=read("BeyondTheCodeLibrary.kt");
+ assert.match(body,/loadJourneyChapters\(context\)/);
+ assert.match(body,/FluidityMarkdown\(chapter\.text/);
+ assert.match(body,/onOpen\(index-1\)[\s\S]*onOpen\(index\+1\)/);
  assert.doesNotMatch(body,/AksaraGlobalSearchField|onJourney\(|onSelect\(/);
- const entries=JSON.parse(fs.readFileSync(path.join(main,"assets/journey.json"),"utf8")).slice(0,30);
- assert.equal(entries.length,30);
- assert.ok(entries.every(e=>e.question&&e.answer));
 });
 test("Voice diagnostics separates recognition, installed translation and Sherpa readiness",()=>{
  const source=read("VoiceModelsContent.kt");
@@ -53,15 +45,6 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  assert.match(readAt(studio,"StudioContracts.kt"),/MAX_PROMPT = 1200/);
 });
 
-test("English display chapter titles preserve original identity entries",()=>{
- const source=read("QuoteFilsafatLibrary.kt");
- const titles=source.slice(source.indexOf("internal val beyondTheCodeChapterTitles"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
- const names=[...titles.matchAll(/"([^"]+)"/g)].map(m=>m[1]);
- assert.equal(names.length,30);
- assert.equal(new Set(names).size,30);
- assert.match(source,/AksaraDialogHeader\(chapterTitle\?:category/);
- assert.match(source,/FluidityMarkdown\(selected.answer/);
-});
 test("Android Speech is the default, Sherpa stays built-in, and system recovery still requires consent",()=>{
  const input=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt"),"utf8");
  const model=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"),"utf8");
