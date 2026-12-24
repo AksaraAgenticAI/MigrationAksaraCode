@@ -4,30 +4,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const jsonPath = path.join(__dirname, "../android-native/app/src/main/assets/journey.json");
 const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
-test("Beyond the Code is one authored book shared by both Android variants",()=>{
- const main=JSON.parse(fs.readFileSync(jsonPath,"utf8"));
- const text=JSON.stringify(main);
- assert.equal(main.length,18);
- assert.equal(new Set(main.map(row=>row.title.toLowerCase())).size,main.length);
- // Parts are contiguous, so the contents page numbers chapters in reading order.
- const parts=main.map(row=>row.part).filter((part,i,all)=>part!==all[i-1]);
- assert.deepEqual(parts,["Asal","Fikiran","Ingatan","Ruang","Jiwa"]);
- for(const row of main){assert.ok(row.text.length>100,row.title);assert.ok(row.text.includes("\n\n"),row.title);}
- for(const term of ["Shaiful Ridhwan","李珍娜","Claude","Codex","Native ELF Loader","E5-Small","Knowledge Graph","Android Keystore","Gemini Live","OpenCode","Hermes Agent","Forge","Memory Summary","MCP"])assert.ok(text.includes(term),term);
- // Chapters describe the current product: retired or superseded claims must not return.
- assert.doesNotMatch(text,/Aksara A\.I|laluan inferens|enjin inferens|Qwen|Play Station|Tiga slot|Skill Plugins|Camera Vision|Episteme|Open Hikes/i);
- // Paid cloud access is a plan, never described as available.
- assert.match(text,/mula merancang untuk membawa masuk Alibaba Cloud/);
- assert.doesNotMatch(text,/\p{Extended_Pictographic}/u);
- assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json")),"a second copy can only drift");
-});
-test("Journey navigation respects the chapter boundary and separate libraries",()=>{
- const vm=fs.readFileSync(vmPath,"utf8");
+test("Beyond the Code is retired and its asset and route do not return",()=>{
+ const main=path.join(__dirname,"../android-native/app/src/main");
+ assert.ok(!fs.existsSync(path.join(main,"assets/journey.json")));
  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
- assert.doesNotMatch(vm,/nextJourney|fun journey\(|LocalJourneyMatcher|LocalKnowledgeEngine/);
- assert.match(catalog,/fun loadJourneyChapters[\s\S]{0,120}assets\.open\("journey\.json"\)/);
+ assert.doesNotMatch(catalog,/loadJourneyChapters/);
+ assert.doesNotMatch(fs.readFileSync(path.join(path.dirname(vmPath),"AksaraScreen.kt"),"utf8"),/beyond-the-code/);
+ assert.doesNotMatch(fs.readFileSync(vmPath,"utf8"),/nextJourney|fun journey\(|LocalJourneyMatcher|LocalKnowledgeEngine/);
 });
 test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
@@ -140,7 +124,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,25);
+ assert.equal(B.REVISION,26);
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
@@ -157,7 +141,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V25/);
+ assert.match(brain,/AKSARA SHARED BRAIN V26/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);

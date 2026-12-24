@@ -24,7 +24,8 @@ test('the release identity has one source', () => {
   // The project's internal name is never compiled into the application.
   assert.doesNotMatch(gradle, /developmentProject/);
   assert.match(read('android-native/ci/sign_release_apk.py'), /contracts\/aksara-release\.json/);
-  assert.match(read(app + 'feature/chat/AksaraAboutContent.kt'), /AksaraText\(ReleaseIdentity\.name,/);
+  // About does not repeat the name: the Update page beside it shows it.
+  assert.doesNotMatch(read(app + 'feature/chat/AksaraAboutContent.kt'), /ReleaseIdentity/);
   assert.match(read(app + 'feature/update/UpdatePage.kt'), /AksaraText\(ReleaseIdentity\.name,/);
 });
 

@@ -38,14 +38,6 @@ internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     }
 }
 
-/** One authored chapter of Beyond the Code; [part] groups the contents page. */
-internal data class JourneyChapter(val part:String,val title:String,val text:String)
-
-internal fun loadJourneyChapters(context:Context):List<JourneyChapter> {
-    val rows=JSONArray(context.assets.open("journey.json").bufferedReader().use{it.readText()})
-    return (0 until rows.length()).map{i->rows.getJSONObject(i).let{JourneyChapter(it.getString("part"),it.getString("title"),it.getString("text"))}}
-}
-
 internal fun loadLocalJourneys(context:Context):List<LocalJourneyEntry> {
     fun read(name:String)=JSONArray(context.assets.open(name).bufferedReader().use{it.readText()})
     val entries=mutableListOf<LocalJourneyEntry>()

@@ -36,10 +36,11 @@ test("a card needs a wired route or an Activity that resolves in this package",(
 });
 
 test("panel content follows the approved order with only New Chat fixed",()=>{
- const order=['item("heading"','itemsIndexed(modules','item("shortcuts"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
+ const order=['item("heading"','itemsIndexed(modules','item("chats-divider"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(panel,/DashboardHeading\("Explore AKSARA"\)/);
- assert.match(panel,/DashboardShortcut\("Beyond the Code"/);
+ // A card answers a tap with sound, touch and its logo before the page covers it; reduced motion waits for nothing.
+ assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
  assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
  assert.match(panel,/AksaraText\(secondary,size=12f,line=16f,weight=550/);
  assert.ok(panel.indexOf('testTag("dashboard-new-chat")')<panel.indexOf("fun DashboardContent("),"New Chat is outside the scrolling grid");
@@ -53,9 +54,10 @@ test("Main Chat has only Dashboard and Settings, and every moved entry has exact
  // Settings opens no other screen of the app, and Attachment offers no entry for Shared Workspace: Cortex has Storage for that.
  assert.doesNotMatch(settings,/onOpen\(/);
  assert.match(screen,/onSharedWorkspace=\{open\("explorer"\)\}/);
- for(const route of ["today","browser","library-shortcut","gutenberg","quote-library"]){
+ for(const route of ["today","library-shortcut","gutenberg","quote-library"]){
   assert.ok(modules.includes('_ROUTE="'+route+'"'),route);
  }
+ assert.match(modules,/DashboardModule\("browser",[^\n]*activity=BROWSER_ACTIVITY/);
  assert.doesNotMatch(screen,/"portal"|"search-hub"/);
  for(const gone of ["AksaraHub.kt","AksaraSearchHub.kt"])assert.ok(!fs.existsSync(path.join(root,main,"feature/chat",gone)),gone);
  // Both workspaces carry the Chat | Code selector.
@@ -108,7 +110,7 @@ test('A card never says its own name twice',()=>{
  const sources=['android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt',
   'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
  const cards=[...sources.matchAll(/DashboardModule\("[^"]+","([^"]+)","([^"]+)"/g)];
- assert.equal(cards.length,18);
+ assert.equal(cards.length,20);
  const stem=word=>word.toLowerCase().slice(0,5);
  for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
 });

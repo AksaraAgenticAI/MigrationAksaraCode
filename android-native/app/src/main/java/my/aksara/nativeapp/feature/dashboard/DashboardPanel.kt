@@ -1,7 +1,8 @@
 package my.aksara.nativeapp.feature.dashboard
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -22,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -160,12 +163,7 @@ private val panelRadius=28.dp
         itemsIndexed(modules,key={_,it->"module-"+it.id},contentType={_,_->"module"}){index,module->
             DashboardCard(module,heights[index],fit){openModule(context,module,onNavigate)}
         }
-        item("shortcuts",span=fullRow){
-            Column(Modifier.fillMaxWidth().padding(top=6.dp)) {
-                DashboardShortcut("Beyond the Code",R.drawable.dashboard_code){onNavigate("beyond-the-code")}
-                DashboardDivider(Modifier.padding(top=6.dp))
-            }
-        }
+        item("chats-divider",span=fullRow){DashboardDivider(Modifier.padding(top=6.dp))}
         if(pinned.isNotEmpty()) {
             item("pinned",span=fullRow){DashboardSection(uiLabel("Pinned","Disemat"))}
             items(pinned,key={"pinned-"+it.startId},span={GridItemSpan(maxLineSpan)},contentType={"chat"}){session->
@@ -232,14 +230,50 @@ private val titleFits=List(17){1f-it*.025f}
     }
 }
 
+/** The answer to a tap on something that opens: the logo springs up, then the page or app follows. */
+private class DashboardLaunch(val logo:Animatable<Float,AnimationVector1D>,val open:()->Unit)
+
+/**
+ * A card leaves the Dashboard, so its tap gets the full answer: a sound, a firm click and the logo's spring.
+ * The page opens [LAUNCH_MS] later, because it would otherwise cover the card before any of it is seen.
+ * With reduced motion nothing moves and nothing waits.
+ */
+@Composable private fun rememberDashboardLaunch(onClick:()->Unit):DashboardLaunch {
+    val context=LocalContext.current
+    val view=LocalView.current
+    val scope=rememberCoroutineScope()
+    val motion=aksaraMotionAllowed()
+    val logo=remember{Animatable(1f)}
+    val latest by rememberUpdatedState(onClick)
+    val opening=remember{booleanArrayOf(false)}
+    return DashboardLaunch(logo) {
+        if(!opening[0]) {
+            AksaraFeedback.play(context,AksaraSound.SWITCH)
+            AksaraHaptics.play(view,AksaraHapticEvent.CONFIRM)
+            if(!motion)latest() else {
+                opening[0]=true
+                scope.launch {
+                    try {
+                        logo.animateTo(1.24f,tween(LAUNCH_MS,easing=FastOutSlowInEasing))
+                        latest()
+                    } finally { opening[0]=false }
+                    logo.animateTo(1f,spring(dampingRatio=.42f,stiffness=420f))
+                }
+            }
+        }
+    }
+}
+private const val LAUNCH_MS=130
+
 @Composable internal fun DashboardCard(module:DashboardModule,height:Dp,fit:Float,onClick:()->Unit) {
     val primary=module.primary
     val secondary=module.secondary
-    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height).aksaraBouncyClick(onClick=onClick)
+    val launch=rememberDashboardLaunch(onClick)
+    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height).aksaraMotionClick(hapticFeedback=false,onClick=launch.open)
         .semantics(mergeDescendants=true){contentDescription="$primary, $secondary"}.testTag("dashboard-module-${module.id}"),
         radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(DashboardLayout.CARD_PADDING.dp)) {
-            Box(Modifier.size(DashboardLayout.CARD_ICON.dp),contentAlignment=Alignment.Center) {
+            Box(Modifier.size(DashboardLayout.CARD_ICON.dp).graphicsLayer{scaleX=launch.logo.value;scaleY=launch.logo.value},contentAlignment=Alignment.Center) {
                 if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(DashboardLayout.CARD_ICON.dp),contentScale=ContentScale.Fit)
                 else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
             }
@@ -248,14 +282,6 @@ private val titleFits=List(17){1f-it*.025f}
             Spacer(Modifier.height(DashboardLayout.CARD_LABEL_GAP.dp))
             AksaraText(secondary,size=12f,line=16f,weight=550,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
-    }
-}
-
-@Composable internal fun DashboardShortcut(label:String,@DrawableRes artwork:Int,onClick:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=46.dp).aksaraBouncyClick(onClick=onClick).padding(horizontal=4.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Image(painterResource(artwork),null,Modifier.size(28.dp))
-        AksaraText(label,Modifier.weight(1f),size=14f,line=19f,weight=550,color=AksaraUnifiedGlass.primary)
     }
 }
 

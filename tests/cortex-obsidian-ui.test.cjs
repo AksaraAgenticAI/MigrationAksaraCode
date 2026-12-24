@@ -149,15 +149,15 @@ test('Cortex header holds the Dashboard, the selector and Settings',()=>{
 test('The Cortex Dashboard holds the Hub cards in the owner order, then the tutorials',()=>{
  const dashboard=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
  const cards=[...dashboard.matchAll(/DashboardModule\("[a-z-]+","([^"]+)","([^"]+)","[^"]+",route="([^"]+)",artwork=R\.drawable\.(\w+)\)/g)].map(m=>m.slice(1));
- assert.deepEqual(cards.map(c=>c[0]),["SSH","GitHub","Packages","Doctor","Keyboard","Storage"]);
+ assert.deepEqual(cards.map(c=>c[0]),["SSH","GitHub","Ubuntu","OpenCode","Packages","Doctor","Keyboard","Storage"]);
  for(const [label,,route,artwork] of cards){
-  assert.ok(s.includes('"'+route.replace("Settings:","")+'" -> '),label+" opens a page");
+  assert.match(s,new RegExp('"'+route.replace("Settings:","")+'"(,"[^"]+")* -> '),label+" opens a page");
   assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
  }
- const order=['DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','item("shortcuts"','DashboardSection("Tutorial")','items(subjects','"cortex-dashboard-search"'].map(x=>dashboard.indexOf(x));
+ const order=['DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects','"cortex-dashboard-search"'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
- assert.deepEqual([...dashboard.matchAll(/Triple\("([^"]+)",R\.drawable\.\w+,"([^"]+)"\)/g)].map(m=>m.slice(1)),[["Ubuntu","Settings:Ubuntu"],["OpenCode","Settings:OpenCode"]]);
+ assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
  for(const title of ["Ubuntu","OpenCode"])assert.match(s,new RegExp('AksaraSettingsRow\\("'+title+'"'),title+" stays in Settings");
  // Extra keys are one setting with two ways in.
  assert.match(s,/AksaraSettingsRow\("Keyboard","keyboard",\{dialog="Settings:Keyboard"\}/);
@@ -223,7 +223,7 @@ test('Nothing sits above the empty composer; the reading rows live in the Dashbo
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  assert.doesNotMatch(main,/thinking-suggestion-row|Siapa sebenarnya kau\?/);
  const dashboard=["DashboardPanel.kt","DashboardModules.kt"].map(f=>fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/"+f,"utf8")).join("\n");
- for(const route of ["quote-library","library-shortcut","beyond-the-code"])assert.ok(dashboard.includes(`"${route}"`),route);
+ for(const route of ["quote-library","library-shortcut"])assert.ok(dashboard.includes(`"${route}"`),route);
 });
 test('Cortex top bar matches Main Chat geometry and the session header stays minimal',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");

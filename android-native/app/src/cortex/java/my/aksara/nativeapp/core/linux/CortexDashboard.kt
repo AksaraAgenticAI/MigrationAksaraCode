@@ -15,22 +15,20 @@ import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.dashboard.*
 
-/** The Explore Cortex cards in display order. A route is the workspace dialog the card opens. Keyboard is in Settings too. */
+/** The Explore Cortex cards in display order. A route is the workspace dialog the card opens. A
+ * "Settings:" route is a page of Cortex Settings, which keeps its own entry. */
 internal val cortexHubModules=listOf(
     DashboardModule("cortex-ssh","SSH","Remote Access","ssh",route="SSH",artwork=R.drawable.dashboard_ssh),
     DashboardModule("cortex-github","GitHub","Repositories","github",route="GitHub",artwork=R.drawable.dashboard_github),
+    DashboardModule("cortex-ubuntu","Ubuntu","Native ELF Loader","terminal",route="Settings:Ubuntu",artwork=R.drawable.dashboard_ubuntu),
+    DashboardModule("cortex-opencode","OpenCode","Coding Agent","code",route="Settings:OpenCode",artwork=R.drawable.dashboard_opencode),
     DashboardModule("cortex-packages","Packages","Tools & Software","package",route="Packages",artwork=R.drawable.dashboard_packages),
     DashboardModule("cortex-doctor","Doctor","Runtime Health","diagnostics",route="Doctor",artwork=R.drawable.dashboard_doctor),
     DashboardModule("cortex-keyboard","Keyboard","Extra Keys","keyboard",route="Settings:Keyboard",artwork=R.drawable.dashboard_keyboard),
     DashboardModule("cortex-storage","Storage","Space & Cleanup","storage",route="Storage",artwork=R.drawable.dashboard_storage)
 )
-/** Between the cards and the tutorials, as Main Chat's reading rows are: label, logo and the Settings page it opens. */
-internal val cortexHubShortcuts=listOf(
-    Triple("Ubuntu",R.drawable.dashboard_ubuntu,"Settings:Ubuntu"),
-    Triple("OpenCode",R.drawable.dashboard_opencode,"Settings:OpenCode")
-)
 internal fun isCortexHubPage(dialog:String)=
-    dialog=="Tutorial Library"||cortexHubModules.any{it.route==dialog}||cortexHubShortcuts.any{it.third==dialog}
+    dialog=="Tutorial Library"||cortexHubModules.any{it.route==dialog}
 
 /** The Dashboard of the Cortex workspace: the Hub where Main Chat has its apps, tutorials where it has its chats. */
 @Composable internal fun CortexDashboard(scroll:LazyGridState,onClose:()->Unit,onOpen:(String)->Unit,onTutorials:(String)->Unit) {
@@ -51,14 +49,9 @@ internal fun isCortexHubPage(dialog:String)=
                 itemsIndexed(cortexHubModules,key={_,it->it.id},contentType={_,_->"module"}){index,module->
                     DashboardCard(module,heights[index],fit){module.route?.let(onOpen)}
                 }
-                item("shortcuts",span=fullRow){
-                    Column(Modifier.fillMaxWidth().padding(top=6.dp)) {
-                        cortexHubShortcuts.forEach{(label,artwork,page)->DashboardShortcut(label,artwork){onOpen(page)}}
-                        DashboardDivider(Modifier.padding(top=6.dp))
-                    }
-                }
                 item("tutorials",span=fullRow){
                     Column(Modifier.fillMaxWidth()) {
+                        DashboardDivider(Modifier.padding(top=6.dp))
                         DashboardSection("Tutorial")
                     }
                 }

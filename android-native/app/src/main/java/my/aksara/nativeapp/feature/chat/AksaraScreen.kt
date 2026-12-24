@@ -49,7 +49,6 @@ import io.noties.markwon.ext.tables.TablePlugin
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.NativeLaunch
 import my.aksara.nativeapp.feature.today.TodayScreen
-import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.platform.Attachment
@@ -83,11 +82,11 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 )
 
 /** Overlay pages that rebuild completely from their route after process death. */
-internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","beyond-the-code","studio","studio-video","writing","weather")
+internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather")
 
 /** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
 internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice:") || kind in setOf(
-    "library","quote-library","gutenberg","beyond-the-code","novel","studio","studio-video","writing","weather",
+    "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather",
     "explorer","monitor","research","media","linux-observe","studio-observe"
 )
 
@@ -1034,7 +1033,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             return
         }
         if(value=="novel"){overlay="library";return}
-        if(value=="browser"){context.startActivity(Intent(context,AksaraBrowserActivity::class.java));return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
@@ -1160,7 +1158,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                 if(!workspaceHeaderHidden(imeOpen)) WorkspaceHeaderRow(Modifier.testTagCompat("topbar")) {
                     WorkspaceHeaderIcon("menu","Dashboard",{AksaraFeedback.play(context,AksaraSound.DASHBOARD);open("dashboard")})
                     AksaraWorkspaceSwitch(false,Modifier.weight(1f))
-                    WorkspaceHeaderIcon("settings","Settings",{open("settings")})
+                    WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);open("settings")})
                 }
                 WorkspaceIslandSlot(false,state,onStop)
                 Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).padding(top=viewportHeight*.011f)) {
@@ -1391,7 +1389,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                 else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="weather") my.aksara.nativeapp.feature.weather.WeatherExperience(onClose={dismissOverlay()})
                 else if(overlay=="writing") my.aksara.nativeapp.feature.writing.WritingStudio(onClose={dismissOverlay()})
-                else if(overlay=="beyond-the-code") BeyondTheCodeLibrary(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){overlay=null;autoFollow=true}
                 })

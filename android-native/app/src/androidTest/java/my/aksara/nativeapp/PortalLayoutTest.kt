@@ -81,15 +81,10 @@ class PortalLayoutTest {
             compose.runOnIdle{assertEquals(target,dialogs.dialog);dialogs.closeDialog();assertEquals(CortexDialogState.DASHBOARD,dialogs.dialog)}
         }
         val grid=compose.onNodeWithTag("cortex-dashboard-grid")
-        for((id,target) in listOf("ssh" to "SSH","github" to "GitHub","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
+        for((id,target) in listOf("ssh" to "SSH","github" to "GitHub","ubuntu" to "Settings:Ubuntu","opencode" to "Settings:OpenCode","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
             grid.performScrollToNode(hasTestTag("dashboard-module-cortex-$id"))
             compose.onNodeWithTag("dashboard-module-cortex-$id").assertIsDisplayed().performClick()
             opens(target)
-        }
-        for((label,_,page) in cortexHubShortcuts){
-            grid.performScrollToNode(hasAnyDescendant(hasText(label)) or hasText(label))
-            compose.onNodeWithText(label).performScrollTo().performClick()
-            opens(page)
         }
         compose.waitUntil(5_000L){runCatching{grid.performScrollToNode(hasText("Linux Fundamentals"))}.isSuccess}
         compose.onNodeWithText("Linux Fundamentals").performClick()
@@ -124,7 +119,7 @@ class PortalLayoutTest {
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
             Box(Modifier.fillMaxWidth().height(height.dp)) { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         }}
-        for(label in listOf("Words of Wisdom","Puisi Gaya Bebas","Beyond the Code")) {
+        for(label in listOf("Words of Wisdom","Puisi Gaya Bebas")) {
             compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasAnyDescendant(hasText(label)) or hasText(label))
             compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("dashboard-grid"))).performScrollTo().assertIsDisplayed()
         }

@@ -6,13 +6,6 @@ const path=require("node:path");
 const main=path.join(__dirname,"../android-native/app/src/main");
 const chat=path.join(main,"java/my/aksara/nativeapp/feature/chat");
 const read=(name)=>fs.readFileSync(path.join(chat,name),"utf8");
-test("Beyond the Code reads straight through and does not send messages",()=>{
- const body=read("BeyondTheCodeLibrary.kt");
- assert.match(body,/loadJourneyChapters\(context\)/);
- assert.match(body,/FluidityMarkdown\(chapter\.text/);
- assert.match(body,/onOpen\(index-1\)[\s\S]*onOpen\(index\+1\)/);
- assert.doesNotMatch(body,/AksaraGlobalSearchField|onJourney\(|onSelect\(/);
-});
 test("Voice diagnostics separates recognition, installed translation and Sherpa readiness",()=>{
  const source=read("VoiceModelsContent.kt");
  const diag=source.slice(source.indexOf("fun VoiceSpeechDiagnostics"));

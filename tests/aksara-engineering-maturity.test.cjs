@@ -292,7 +292,7 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   // Fixed counts went stale as the libraries grew; the check now needs every library to be readable.
-  assert.match(diag,/chapters>0&&listOf\("philosophy","poetry"\)\.all\{!groups\[it\]\.isNullOrEmpty\(\)\}/);
+  assert.match(diag,/listOf\("philosophy","poetry"\)\.all\{!groups\[it\]\.isNullOrEmpty\(\)\}/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
   assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);

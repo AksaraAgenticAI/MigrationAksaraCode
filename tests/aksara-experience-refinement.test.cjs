@@ -255,10 +255,9 @@ test('About dialogs share refined wallpaper optics without changing artwork or c
 test('Gutenberg is a page of its own with user initiated offline reading',()=>{
  const screen=read(chat+'AksaraScreen.kt'),library=read(chat+'GutenbergLibrary.kt');
  assert.ok(screen.includes('overlay=="gutenberg") GutenbergLibrary'));
- assert.ok(read("java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt").includes('onNavigate("beyond-the-code")'));
  assert.ok(library.includes('listOf("Discover","Downloaded")'));
  assert.ok(library.includes('https://www.gutenberg.org/ebooks/$id'));
- assert.ok(library.includes('openGutenberg(context,book.source)'));
+ assert.ok(library.includes('openInBrowser(context,book.source)'));
  assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));
  assert.ok(library.includes('temporary.renameTo(destination)'));
  assert.ok(library.includes('ensureActive()'));
