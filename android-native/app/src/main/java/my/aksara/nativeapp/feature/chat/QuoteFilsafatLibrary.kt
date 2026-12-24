@@ -52,14 +52,31 @@ internal fun quoteOfDay(count:Int,epochDay:Long):Int = if(count<=0)-1 else Math.
     }
 }
 
-@Composable private fun WisdomQuote(quote:PhilosophyQuote,enabled:Boolean,large:Boolean,onSelect:(String)->Unit){
+@Composable private fun WisdomQuote(quote:PhilosophyQuote,enabled:Boolean,onSelect:(String)->Unit){
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled){onSelect(quote.question)},radius=22.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=if(large)24.dp else 18.dp),verticalArrangement=Arrangement.spacedBy(if(large)16.dp else 12.dp)){
-            AksaraText(quote.translation,size=if(large)23f else 17f,line=if(large)32f else 25.5f,color=AksaraUnifiedGlass.primary,family=FontFamily.Serif,readable=true)
+        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            AksaraText(quote.translation,size=17f,line=25.5f,color=AksaraUnifiedGlass.primary,family=FontFamily.Serif,readable=true)
             Column(verticalArrangement=Arrangement.spacedBy(1.dp)){
                 AksaraText(quote.author,size=12f,line=17f,weight=600,color=AksaraUnifiedGlass.primary)
                 AksaraText(quote.work,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
             }
+        }
+    }
+}
+
+/** The quotation of the day on its own picture; the picture grows with a long one. */
+@Composable private fun TodaysReflection(quote:PhilosophyQuote?,minHeight:androidx.compose.ui.unit.Dp,enabled:Boolean,onSelect:(String)->Unit){
+    val ink=Color(0xFFF7F0E6)
+    Box(Modifier.fillMaxWidth().heightIn(min=minHeight).aksaraBouncyClick(enabled=enabled&&quote!=null){quote?.let{onSelect(it.question)}}.clip(RoundedCornerShape(24.dp))){
+        FirstLightArtwork(Modifier.matchParentSize())
+        if(quote!=null)Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp)){
+            AksaraText(uiLabel("Today's Reflection","Renungan Hari Ini"),size=16f,line=22f,weight=650,color=ink)
+            // Leaves the sky and the sun clear above the words.
+            Spacer(Modifier.height(minHeight*.36f))
+            AksaraText(quote.translation,size=20f,line=28f,color=ink,family=FontFamily.Serif,readable=true)
+            Spacer(Modifier.height(12.dp))
+            AksaraText(quote.author,size=12.5f,line=17f,weight=600,color=ink)
+            AksaraText(quote.work,size=11.5f,line=16f,color=ink.copy(alpha=.85f))
         }
     }
 }
@@ -81,21 +98,20 @@ internal fun quoteOfDay(count:Int,epochDay:Long):Int = if(count<=0)-1 else Math.
             EditorialHeader(category?:"Words of Wisdom",{back()},Modifier.padding(horizontal=8.dp),closeModal=category==null)
             BoxWithConstraints(Modifier.fillMaxSize()){
                 val shelves=category==null&&search.isBlank()
-                val columns=if(shelves)(maxWidth.value/190f).toInt().coerceIn(1,4) else readingColumns(maxWidth.value)
+                val columns=if(shelves)(maxWidth.value/165f).toInt().coerceIn(1,4) else readingColumns(maxWidth.value)
+                val heroHeight=editorialHeroHeight(maxWidth.value-32f,maxHeight.value).dp
                 val list=rememberSaveable(category,saver=LazyGridState.Saver){LazyGridState()}
                 LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp),
                     horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    if(shelves){
+                        // Present before the quotations are read: an item added above the first visible one would open scrolled out of view.
+                        item(key="day",span={GridItemSpan(maxLineSpan)}){TodaysReflection(quotes?.getOrNull(quoteOfDay(quotes.orEmpty().size,today)),heroHeight,enabled,onSelect)}
+                    }
                     item(key="search",span={GridItemSpan(maxLineSpan)}){AksaraGlobalSearchField(search,{search=it},contentDescription="Search quotes")}
                     if(shelves){
-                        quotes?.getOrNull(quoteOfDay(quotes.orEmpty().size,today))?.let{quote->
-                            item(key="day",span={GridItemSpan(maxLineSpan)}){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                                EditorialSection(uiLabel("Today's Reflection","Renungan Hari Ini"))
-                                WisdomQuote(quote,enabled,large=true,onSelect=onSelect)
-                            }}
-                        }
                         item(key="shelves",span={GridItemSpan(maxLineSpan)}){EditorialSection(uiLabel("Schools of thought","Aliran pemikiran"),Modifier.padding(top=8.dp))}
                         items(wisdomShelves.filter{it.first in groups},key={it.first}){(name,motif,cloth)->WisdomShelf(name,motif,cloth){category=name}}
-                    }else items(visible,key={it.question}){quote->WisdomQuote(quote,enabled,large=false,onSelect=onSelect)}
+                    }else items(visible,key={it.question}){quote->WisdomQuote(quote,enabled,onSelect=onSelect)}
                     if(quotes==null)item(key="loading",span={GridItemSpan(maxLineSpan)}){AksaraText(uiLabel("Loading…","Memuatkan…"),size=13f,color=AksaraUnifiedGlass.secondary)}
                     else if(visible.isEmpty())item(key="empty",span={GridItemSpan(maxLineSpan)}){AksaraText(uiLabel("No quotes available","Tiada petikan tersedia"),size=13f,color=AksaraUnifiedGlass.secondary)}
                 }

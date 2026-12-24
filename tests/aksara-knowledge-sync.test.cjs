@@ -150,7 +150,7 @@ test("knowledge matches the implemented product",()=>{
  assert.equal(entries.length,4);
  for(const [,,name] of entries)assert.ok(offered.includes(name),name);
  assert.match(section("customization").text,/lalai ialah The Art of Returning/);
- assert.match(read(app+"core/design/AksaraAppearance.kt"),/val wallpaper:String="the_art_of_returning"/);
+ assert.match(read(app+"core/design/AksaraAppearance.kt"),/val wallpaper:String=defaultWallpaperId/);
 });
 
 test("retired features are described as retired and planned ones as not active",()=>{

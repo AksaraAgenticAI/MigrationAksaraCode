@@ -39,7 +39,7 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="the_art_of_returning",
+    val wallpaper:String=defaultWallpaperId,
     val revision:Long=0L,
     val customIconInk:Boolean=true,
     /** Interaction sounds and in-app haptics; both default ON and are independent. */
@@ -106,6 +106,8 @@ internal val builtInWallpaperIds=setOf(
 )
 /** Live wallpapers rendered in real time over their packaged artwork. Owner decision (post-build #754): only this one. */
 internal val liveWallpaperIds=listOf("live:the_art_of_returning")
+/** The first wallpaper of a new installation and of Reset: live where the phone can draw it. A saved choice is kept. */
+internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:the_art_of_returning" else "the_art_of_returning"
 /**
  * Retired wallpapers. The Quiet Between Tides became The Art of Returning, static or live as it was selected. Live
  * wallpapers retired after build #754 map to the static artwork the user keeps seeing (the static versions remain
@@ -182,7 +184,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=migratedWallpaperId(prefs.getString("wallpaper","the_art_of_returning"))?.takeIf{wallpaperSupported(it,photo,video)}?:"the_art_of_returning",
+        wallpaper=migratedWallpaperId(prefs.getString("wallpaper",defaultWallpaperId))?.takeIf{wallpaperSupported(it,photo,video)}?:defaultWallpaperId,
         customIconInk=iconPreference.second,
         soundEffects=prefs.getBoolean("sound_effects",true),
         hapticFeedback=prefs.getBoolean("haptic_feedback",true),

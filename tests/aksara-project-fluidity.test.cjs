@@ -180,5 +180,6 @@ test("appearance preview reuses the idle composer and current navigation labels"
  assert.match(x,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
  assert.match(x,/else if\(title=="About Cortex"\)uiLabel\("About","Tentang"\)/);
  assert.match(read(main+"feature/dashboard/DashboardModules.kt"),/LITERATURE_ROUTE="library-shortcut"/);
- assert.match(o,/"library"->"Library"/);
+ assert.match(read(main+"feature/chat/AksaraScreen.kt"),/overlay=="library"\) my\.aksara\.nativeapp\.feature\.library\.PoetryLibrary\(/);
+ assert.doesNotMatch(o,/"library" ->/);
 });

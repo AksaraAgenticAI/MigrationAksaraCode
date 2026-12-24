@@ -1386,6 +1386,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                     }
                 })
                 else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()})
+                else if(overlay=="library") my.aksara.nativeapp.feature.library.PoetryLibrary(onClose={dismissOverlay()},initialPoemId=literarySearchId)
                 else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="weather") my.aksara.nativeapp.feature.weather.WeatherExperience(onClose={dismissOverlay()})
                 else if(overlay=="writing") my.aksara.nativeapp.feature.writing.WritingStudio(onClose={dismissOverlay()})
@@ -1432,7 +1433,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                     onEraseLocal={onEraseLocal().also{if(it){draft="";editingId=null}}},
                     onVoiceState={phase,ready->voiceIndicator=VoiceLinkState.from(phase,ready)},
                     selectedAnswer=state.messages.firstOrNull { it.id==selectedResponseId },
-                    selectedAttachmentNames=attachmentName,literarySearchId=literarySearchId,onAttachWorkspace={uri->overlay=null;onAttachWorkspace(uri)})
+                    selectedAttachmentNames=attachmentName,onAttachWorkspace={uri->overlay=null;onAttachWorkspace(uri)})
                 }
             }
         }

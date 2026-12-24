@@ -79,9 +79,9 @@ internal fun askesisDisplayStatus(row:LocalModelUiRow?,operation:String="",progr
 /** The Download control already says the model is not installed; every other state is spelled out. */
 internal fun askesisRowStatus(status:String):String=if(status=="Not Installed")"" else status
 
-/** E5 is the packaged retrieval model used by memory. It is independent of Askesis. */
+/** E5 is built in and memory uses it by itself, so it is Active once unpacked (owner decision 2026-12-24). It is independent of Askesis. */
 internal fun e5DisplayStatus(supported:Boolean,installed:Boolean):String =
-    if(!supported)"Unavailable" else if(installed)"Installed" else "On Demand"
+    if(!supported)"Unavailable" else if(installed)"Active" else "On Demand"
 
 // Model directory status uses secondary typography, not a separate rainbow palette.
 internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
