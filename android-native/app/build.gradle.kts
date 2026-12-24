@@ -147,151 +147,6 @@ val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
     }
 }
 
-// Small camera neural model: immutable upstream revision + mandatory content hash.
-// This is a separate generated asset; the E5 text embedding model is not changed.
-val cameraNeuralAssets = layout.buildDirectory.dir("generated/cameraNeural/assets")
-val prepareCameraNeuralAssets = tasks.register("prepareCameraNeuralAssets") {
-    val expected = "85f36ff88cc504a24af5e0602148bc56a8aa09a58eca8c0da2756f3e8186035e"
-    val revision = "395472c4b6b92f788357237983d83fd913cfe7e3"
-    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/super-resolution-10.onnx")
-    inputs.property("revision", revision)
-    inputs.property("sha256", expected)
-    outputs.file(output)
-    doLast {
-        fun sha(file: IoFile) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        output.parentFile.mkdirs()
-        if (!output.isFile || output.length() !in 1L..1_048_576L || sha(output) != expected) {
-            val tmp = IoFile(output.parentFile, output.name + ".partial")
-            try {
-                val conn = URL("https://huggingface.co/onnxmodelzoo/super-resolution-10/resolve/$revision/super-resolution-10.onnx").openConnection() as HttpURLConnection
-                conn.connectTimeout = 30_000
-                conn.readTimeout = 60_000
-                conn.instanceFollowRedirects = true
-                try {
-                    conn.inputStream.use { input ->
-                        val data = input.readNBytes(1_048_577)
-                        check(data.size in 1..1_048_576) { "Unexpected camera model size" }
-                        tmp.writeBytes(data)
-                    }
-                } finally { conn.disconnect() }
-                check(sha(tmp) == expected) { "Camera neural model checksum mismatch" }
-                Files.move(tmp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            } finally { tmp.delete() }
-        }
-    }
-}
-
-val prepareCameraObjectModel = tasks.register("prepareCameraObjectModel") {
-    val expected = "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb"
-    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/efficientdet-lite0-int8.tflite")
-    inputs.property("sha256", expected)
-    outputs.file(output)
-    doLast {
-        fun sha(file: IoFile) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
-        output.parentFile.mkdirs()
-        if (!output.isFile || output.length() != 4_602_795L || sha(output) != expected) {
-            val tmp = IoFile(output.parentFile, output.name + ".partial")
-            try {
-                val conn = URL("https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite").openConnection() as HttpURLConnection
-                conn.connectTimeout = 30_000
-                conn.readTimeout = 120_000
-                try {
-                    val data = conn.inputStream.use { it.readNBytes(4_602_796) }
-                    check(data.size == 4_602_795) { "Object model size mismatch" }
-                    tmp.writeBytes(data)
-                } finally { conn.disconnect() }
-                check(sha(tmp) == expected) { "Object model checksum mismatch" }
-                Files.move(tmp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            } finally { tmp.delete() }
-        }
-    }
-}
-
-val prepareCameraEsrgan = tasks.register("prepareCameraEsrgan") {
-    val revision = "fe119b62b7cb27c3fa5fd3d992122f8e5a3a52c4"
-    val expected = "bea98dff749104082449888501454b85a05ace135c89249599caec7ef2dace23"
-    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/Real-ESRGAN-General-x4v3.onnx")
-    inputs.property("revision", revision)
-    inputs.property("sha256", expected)
-    outputs.file(output)
-    doLast {
-        fun sha(file: IoFile) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
-        output.parentFile.mkdirs()
-        if (!output.isFile || output.length() !in 1L..8_388_608L || sha(output) != expected) {
-            val tmp = IoFile(output.parentFile, output.name + ".partial")
-            try {
-                val conn = URL("https://huggingface.co/qualcomm/Real-ESRGAN-General-x4v3/resolve/$revision/Real-ESRGAN-General-x4v3.onnx").openConnection() as HttpURLConnection
-                conn.connectTimeout = 30_000
-                conn.readTimeout = 120_000
-                conn.instanceFollowRedirects = true
-                try {
-                    val data = conn.inputStream.use { it.readNBytes(8_388_609) }
-                    check(data.size in 1..8_388_608) { "ESRGAN model size mismatch" }
-                    tmp.writeBytes(data)
-                } finally { conn.disconnect() }
-                check(sha(tmp) == expected) { "ESRGAN model checksum mismatch" }
-                Files.move(tmp.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            } finally { tmp.delete() }
-        }
-    }
-}
-
-// Independent camera RAW native library; does not modify the existing Termux ndk-build target.
-val cameraAcceleratorJni = layout.buildDirectory.dir("generated/cameraAccelerator/jniLibs")
-val cameraAcceleratorAssets = layout.buildDirectory.dir("generated/cameraAccelerator/assets")
-val cameraRawJni = layout.buildDirectory.dir("generated/cameraRaw/jniLibs")
-val cameraRawAssets = layout.buildDirectory.dir("generated/cameraRaw/assets")
-val cameraRawCache = layout.buildDirectory.dir("intermediates/cameraRaw")
-val prepareCameraDepthModel = tasks.register("prepareCameraDepthModel") {
-    val revision = "bedc26a908ca81b9dea0eec00897b710d7fb4b3c"
-    val expected = "fcd4fe05c792a3c2dd455618e69a9b2ec123b51c20125398b7dd2c03f916cbda"
-    val output = cameraNeuralAssets.get().asFile.resolve("camera-neural/Depth-Anything-V2.onnx")
-    inputs.property("revision", revision)
-    inputs.property("sha256", expected)
-    outputs.file(output)
-    doLast {
-        fun sha(file: IoFile): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buf = ByteArray(1024*1024)
-                while (true) {
-                    val size = input.read(buf)
-                    if (size < 0) break
-                    digest.update(buf,0,size)
-                }
-            }
-            return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-        }
-        output.parentFile.mkdirs()
-        if (!output.isFile || output.length() !in 1L..110_000_000L || sha(output) != expected) {
-            val tmp = IoFile(output.parentFile,output.name+".partial")
-            try {
-                val conn = URL("https://huggingface.co/qualcomm/Depth-Anything-V2/resolve/$revision/Depth-Anything-V2.onnx").openConnection() as HttpURLConnection
-                conn.connectTimeout = 30_000
-                conn.readTimeout = 120_000
-                conn.instanceFollowRedirects = true
-                try {
-                    conn.inputStream.use { input ->
-                        tmp.outputStream().use { out ->
-                            val buf = ByteArray(1024*1024)
-                            var total = 0L
-                            while (true) {
-                                val size = input.read(buf)
-                                if (size < 0) break
-                                total += size
-                                check(total <= 110_000_000L) { "Depth model too large" }
-                                out.write(buf,0,size)
-                            }
-                        }
-                    }
-                } finally { conn.disconnect() }
-                check(sha(tmp)==expected) { "Depth model checksum mismatch" }
-                Files.move(tmp.toPath(),output.toPath(),StandardCopyOption.REPLACE_EXISTING)
-            } finally { tmp.delete() }
-        }
-    }
-}
-
 val rustTokenizerJni = layout.buildDirectory.dir("generated/rustTokenizer/jniLibs")
 android {
     externalNativeBuild {
@@ -359,11 +214,6 @@ android {
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput.get().asFile)
     sourceSets.getByName("main").assets.srcDir(malayTranslationAssets.get().asFile)
     sourceSets.getByName("main").assets.srcDir(ocrAssets.get().asFile)
-    sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets.get().asFile)
-    sourceSets.getByName("main").assets.srcDir(cameraRawAssets.get().asFile)
-    sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni.get().asFile)
-    sourceSets.getByName("main").jniLibs.srcDir(cameraAcceleratorJni.get().asFile)
-    sourceSets.getByName("main").assets.srcDir(cameraAcceleratorAssets.get().asFile)
     sourceSets.getByName("main").apply {
         java.srcDir("src/cortex/java"); kotlin.srcDir("src/cortex/java")
         java.srcDir("src/localGenerative/java"); kotlin.srcDir("src/localGenerative/java")
@@ -382,7 +232,6 @@ android {
     packaging {
         jniLibs.useLegacyPackaging = true
         // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
-        // OpenCV also brings libc++; the video engine's newer one from this NDK serves both.
         jniLibs.pickFirsts += setOf("**/libtermux.so", "**/libc++_shared.so")
         jniLibs.keepDebugSymbols += setOf("**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "META-INF/{AL2.0,LGPL2.1}",
@@ -408,42 +257,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
     }.orElse(providers.provider { error("A release build needs AKSARA_VERSION_CODE") })
     variant.outputs.forEach { it.versionCode.set(releaseVersionCode) }
 }
-val prepareCameraRaw = tasks.register<Exec>("prepareCameraRaw") {
-    val script = rootProject.file("tools/build_camera_raw.py")
-    val bridge = project.file("src/main/jni/camera/CameraRawBridge.cpp")
-    val ndk = androidComponents.sdkComponents.ndkDirectory
-    val abis = nativeAbis.joinToString(",")
-    inputs.files(script, bridge)
-    inputs.property("abiList", abis)
-    inputs.property("libRawVersion", "0.21.5")
-    inputs.property("ndkVersion", "29.0.13113456")
-    outputs.dir(cameraRawJni)
-    outputs.dir(cameraRawAssets)
-    doFirst {
-        commandLine("python3", script.absolutePath, "--ndk", ndk.get().asFile.absolutePath,
-            "--cache", cameraRawCache.get().asFile.absolutePath, "--jni", cameraRawJni.get().asFile.absolutePath,
-            "--assets", cameraRawAssets.get().asFile.absolutePath, "--bridge", bridge.absolutePath, "--abis", abis)
-    }
-}
-val prepareCameraAccelerators = tasks.register<Exec>("prepareCameraAccelerators") {
-    val script = rootProject.file("tools/build_camera_accelerators.py")
-    val sources = project.file("src/main/jni/camera_accelerator")
-    val ndk = androidComponents.sdkComponents.ndkDirectory
-    val abis = nativeAbis.joinToString(",")
-    inputs.file(script)
-    inputs.dir(sources)
-    inputs.property("abis", abis)
-    inputs.property("ndkVersion", "29.0.13113456")
-    outputs.dir(cameraAcceleratorJni)
-    outputs.dir(cameraAcceleratorAssets)
-    doFirst {
-        commandLine("python3",script.absolutePath,"--ndk",ndk.get().asFile.absolutePath,
-            "--cache",layout.buildDirectory.dir("intermediates/cameraAccelerator").get().asFile.absolutePath,
-            "--jni",cameraAcceleratorJni.get().asFile.absolutePath,"--assets",cameraAcceleratorAssets.get().asFile.absolutePath,
-            "--sources",sources.absolutePath,"--abis",abis)
-    }
-}
-tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets, prepareCameraNeuralAssets, prepareCameraObjectModel, prepareCameraEsrgan, prepareCameraRaw, prepareCameraAccelerators, prepareCameraDepthModel) }
+tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets) }
 
 // Hugging Face tokenizer bridge, built from the locked Rust sources for each packaged ABI.
 val buildRustTokenizer = tasks.register<Exec>("buildRustTokenizer") {
@@ -507,15 +321,6 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom); androidTestImplementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.camera:camera-camera2:1.7.0")
-    implementation("androidx.camera:camera-lifecycle:1.7.0")
-    implementation("androidx.camera:camera-view:1.7.0")
-    implementation("androidx.camera:camera-video:1.7.0")
-    implementation("androidx.camera:camera-extensions:1.7.0")
-    implementation("androidx.camera.media3:media3-effect:1.0.0-alpha04")
-    // Built-in offline computer vision; lazily initialize native OpenCV only on explicit processing.
-    implementation("org.opencv:opencv:4.12.0")
-    implementation("com.google.mediapipe:tasks-vision:0.10.32")
     implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
@@ -530,10 +335,6 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
     // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.
     // The linker enforces 16 KB ELF page alignment; tokenizer.json stays in app-private storage.
-    // Media3 Transformer and effects for local edits.
-    val media3Version = "1.11.1"
-    implementation("androidx.media3:media3-transformer:$media3Version")
-    implementation("androidx.media3:media3-effect:$media3Version")
     implementation("dev.chrisbanes.haze:haze:2.0.1")
     implementation("dev.chrisbanes.haze:haze-blur:2.0.1")
     // Official Termux PTY/native terminal renderer; no external Termux app needed.

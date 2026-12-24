@@ -21,7 +21,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 5 | Minta jawapan panjang, tekan Stop | Berhenti serta-merta, teks separuh kekal, soalan berikutnya berfungsi | Teks terus bertambah, atau soalan berikutnya tersekat |
 | 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
-| 8 | Attachments → Camera Vision, benarkan | Preview hidup dalam beberapa saat, ambil gambar berjaya | "Preview is not active yet." kekal walaupun preview hidup, skrin hitam, atau crash |
+| 8 | Attachments → Camera, benarkan, ambil satu gambar | Aplikasi kamera telefon terbuka; gambar masuk sebagai lampiran | Kamera tidak terbuka, gambar hilang selepas kembali ke Aksara, atau crash |
 | 9 | Dalam kamera: Home, kembali, tukar kamera depan/belakang, tutup, buka semula | Preview kembali setiap kali; titik hijau Android hilang bila kamera ditutup | Kamera kekal dipakai di belakang, atau tak hidup semula |
 | 10 | Settings → Cortex → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
 | 11 | Terminal: `uname -m`, `cat /etc/os-release`, `python3 --version`, `git --version` | `aarch64`, Ubuntu 26.04, dan versi sebenar | "Exec format error", "not found", atau terminal mati |
@@ -128,7 +128,7 @@ Belum satu pun baris ini diuji pada telefon.
 | F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, Overall status dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
-| F6 | Buka Attachment (+) | Camera Vision, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
+| F6 | Buka Attachment (+) | Camera, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
 | F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
 | F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |

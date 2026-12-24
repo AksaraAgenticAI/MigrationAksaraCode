@@ -7,6 +7,4 @@ const cortexRoot="cortex/java/my/aksara/nativeapp/core/linux/",chatRoot="main/ja
 const join=(root,names)=>names.map(name=>fs.readFileSync(path.join(app,root,name+".kt"),"utf8")).join("\n");
 const cortexParts=["CortexPreviewViewModel","CortexComposer","CortexPreviewScreen","CortexDashboard","CortexDialogs","CortexStorage","CortexCommandBar",
  "CortexControls","CortexTutorialLibrary","CortexMonitor","CortexInitialization","CortexPackagesPanel","CortexGitHubPanel","CortexDoctorPanel"];
-const cameraParts=["CameraVisionState","CameraVisionEffects","CameraVisionDialog","CameraVisionSession","CameraVisionCapture",
- "CameraVisionViewfinder","CameraVisionReview","CameraVisionLiveControls","CameraVisionControls","CameraVisionStorage"];
-module.exports={cortexPart:name=>join(cortexRoot,[name]),cortexWorkspace:()=>join(cortexRoot,cortexParts),cameraVision:()=>join(chatRoot,cameraParts)};
+module.exports={cortexPart:name=>join(cortexRoot,[name]),cortexWorkspace:()=>join(cortexRoot,cortexParts)};

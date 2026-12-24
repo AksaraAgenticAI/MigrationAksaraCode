@@ -44,7 +44,6 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Audits and repairs
 
-- [Camera Vision Ultimate release audit and comparison protocol](../android-native/docs/CAMERA-VISION-ULTIMATE-AUDIT.md)
 - [P2.2 Native Runtime Upstream Audit](P2-NATIVE-RUNTIME-UPSTREAM-AUDIT.md)
 - [Post-Forge Master Repair — evidence ledger](POST-FORGE-MASTER-REPAIR.md)
 - [Aksara Renaissance: global technical debt audit](android-rebuild/AKSARA-RENAISSANCE-TECHNICAL-DEBT-AUDIT.md)
@@ -129,7 +128,6 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Interface, camera and media
 
-- [Camera Vision & Music Player — visual and discovery refinement](../android-native/docs/CAMERA-MUSIC-EXPERIENCE-REFINEMENT.md)
 - [Multimedia Performance Revolution — implementation checkpoint](../android-native/docs/MULTIMEDIA-PERFORMANCE-REVOLUTION.md)
 - [Liquid Glass V3 · Optical material replacement](LIQUID_GLASS_V3_VALIDATION.md)
 - [Project Fluidity V2 · validation](PROJECT_FLUIDITY_V2_VALIDATION.md)

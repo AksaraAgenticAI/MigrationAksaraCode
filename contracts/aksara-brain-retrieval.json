@@ -259,7 +259,8 @@
     ]
    },
    "ranked": [
-    "cortex-workstation"
+    "cortex-workstation",
+    "camera-media"
    ]
   },
   {
@@ -543,8 +544,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "linux-agent",
-    "experience-design"
+    "experience-design",
+    "linux-agent"
    ]
   },
   {
@@ -1187,8 +1188,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "customization",
-    "web-research"
+    "byok-adaptive",
+    "customization"
    ]
   },
   {
@@ -1258,7 +1259,7 @@
     "reverse-gravity",
     "product-history",
     "system-bridge",
-    "execution-cortex-receipts"
+    "camera-media"
    ]
   },
   {
@@ -1415,8 +1416,8 @@
    "ranked": [
     "integrated-apps",
     "aksara-dashboard",
-    "feature-status",
-    "camera-media"
+    "camera-media",
+    "feature-status"
    ]
   },
   {

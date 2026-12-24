@@ -31,7 +31,6 @@ OPTIONAL = {
     "Lcom/google/re2j/": "jsoup: another pattern engine",
     "Ljdk/dynalink/": "Rhino: desktop Java only",
     "Lsun/nio/cs/": "desktop Java only",
-    "Lcom/google/mediapipe/proto/": "MediaPipe's own diagnostics",
 }
 
 # Library classes nothing here uses, whose own dependency is left out on purpose. Only calls made by these classes are

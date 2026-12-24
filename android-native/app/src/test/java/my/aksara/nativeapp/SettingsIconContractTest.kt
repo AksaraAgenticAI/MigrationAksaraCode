@@ -170,10 +170,10 @@ class SettingsIconContractTest {
             assertTrue("Missing attachment icon $icon",isKnownAksaraIcon(icon))
         }
     }
-    @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
+    @Test fun cameraAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard"),
+            listOf("Camera","Photos","Documents","Connector","Web Search","Smart Clipboard"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
@@ -182,7 +182,7 @@ class SettingsIconContractTest {
         assertEquals("attachment-connector",items[3].icon)
         assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[3].icon))
         assertEquals("cortex-paste",items.last().icon)
-        assertEquals("CameraVision",items[0].category)
+        assertEquals("Camera",items[0].category)
         assertFalse(items.any{it.category=="RecordVideo"})
         assertEquals("WebSearch",items[4].category)
         assertEquals("Connectors",items[3].category)

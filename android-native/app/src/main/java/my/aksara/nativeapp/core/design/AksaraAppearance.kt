@@ -273,15 +273,6 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
     val parts=raw.split(" · ",limit=2)
     val key=parts[0].trim().trimEnd('…').lowercase(java.util.Locale.ROOT)
     val localized=when(key){
-        "preparing camera"->"Menyediakan kamera"
-        "capturing image"->"Merakam imej"
-        "recording video"->"Merakam video"
-        "finalizing video"->"Memuktamadkan video"
-        "processing video"->"Memproses video"
-        "processing image"->"Memproses imej"
-        "processing references"->"Memproses rujukan"
-        "analyzing image"->"Menganalisis imej"
-        "saving media"->"Menyimpan media"
         "generating image"->"Menjana imej"
         "enhancing prompt"->"Memperkemas prompt"
         "generating audio"->"Menjana audio"

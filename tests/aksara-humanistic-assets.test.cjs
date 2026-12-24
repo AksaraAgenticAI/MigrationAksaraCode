@@ -240,16 +240,12 @@ test("authored resources remain intact and white is the default swatch after mig
 });
 
 
-test("post-install Cortex profiles and camera actions use existing artwork owners",()=>{
+test("post-install Cortex profiles and attachments use existing artwork owners",()=>{
   const p="android-native/app/src/main/java/my/aksara/nativeapp/";
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexProfiles.kt");
   assert.ok(c.includes("ProviderBrandIcon(profile.provider"));
   assert.ok(c.includes("ProviderBrandIcon(choice"));
   assert.ok(!c.includes('AksaraSettingsRow(choice,"brain"'));
-  const camera=require("./lib/ui-source.cjs").cameraVision();
-  assert.ok(camera.includes("LocalAksaraColorCustomization provides false"));
-  assert.ok(camera.includes('CameraControl("camera-switch"'));
-  assert.ok(!camera.includes("Icon(painterResource(icon)"));
   assert.ok(read(p+"feature/chat/AttachmentsPopover.kt").includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)'));
   const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
   for(const id of ["alibaba-cloud-navigation","chatgpt","free-fallback","dreaming-memory","thinking-mode"]) assert.ok(adaptive.includes(`"${id}" to `),id);
@@ -281,7 +277,6 @@ test("Chat Connector has no Skill or MCP catalog routes and Attachment retains d
  assert.ok(!connectors.includes('icon="skills"'));
  assert.ok(!connectors.includes('icon="mcp-plugins"'));
  assert.ok(!/OfficialPluginsDialog|McpPluginsDialog|"mcp-plugins"/.test(screen));
- assert.ok(require("./lib/ui-source.cjs").cameraVision().includes("CameraUltimateMode.VIDEO"));
  assert.ok(screen.includes('onWebSearch={open("web-search-info")}'));
  assert.ok(sheet.includes('WebSearchInfoDialog'));
  assert.ok(sheet.includes('Always available'));
@@ -289,13 +284,6 @@ test("Chat Connector has no Skill or MCP catalog routes and Attachment retains d
  assert.ok(read(p+"ChatWebSearchPreference.kt").includes("fun enabled():Boolean = true"));
 });
 
-
-test("camera control resolves composable accessibility label before non-composable semantics",()=>{
-  const camera=require("./lib/ui-source.cjs").cameraVision();
-  assert.ok(camera.includes("val localizedLabel = cameraDisplayLabel(label)"));
-  assert.ok(camera.includes("semantics{contentDescription=localizedLabel}"));
-  assert.ok(!camera.includes("semantics{contentDescription=cameraDisplayLabel(label)}"));
-});
 
 // Check the bundled color and transparency payloads, not just renderer source.
 test("all 92 default ink artwork files contain the approved non-monochrome color planes",()=>{

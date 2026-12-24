@@ -139,9 +139,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     LaunchedEffect(previewOwner,previewInSession){
         if(previewOwner!=null&&vm.state.value.messages.none{it.id==previewOwner})sentAttachmentPreview=null
     }
-    var cameraVisionOpen by remember { mutableStateOf(false) }
-    var cameraVisionMode by remember { mutableStateOf(CameraUltimateMode.PHOTO) }
-    var cameraVisionPrompt by remember { mutableStateOf<String?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var attachmentLoading by remember { mutableStateOf(false) }
     var uploadStatus by remember { mutableStateOf<String?>(null) }
@@ -209,21 +206,11 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         }
     }
     var pendingRemoteSelection by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    var pendingCameraPrompt by remember { mutableStateOf<String?>(null) }
-    var pendingCameraHandoff by remember { mutableStateOf(false) }
-    fun releaseCameraCache(uris:List<Uri>) {
-        uris.filter { uri ->
-            uri.scheme=="content" && uri.authority=="${context.packageName}.autonomous.files" &&
-                uri.pathSegments.size==2 && uri.pathSegments.first()=="camera_vision"
-        }.distinct().forEach { uri -> runCatching { context.contentResolver.delete(uri,null,null) } }
-    }
     fun cancelPendingAttachments() {
-        if(pendingCameraHandoff) releaseCameraCache(pendingRemoteSelection)
+        releaseCameraPhotos(context,pendingRemoteSelection)
         pendingRemoteSelection=emptyList()
-        pendingCameraPrompt=null
-        pendingCameraHandoff=false
     }
-    fun beginAttachmentRead(uris:List<Uri>,cameraHandoff:Boolean=false,prompt:String?=null,remoteApproved:Boolean=false) {
+    fun beginAttachmentRead(uris:List<Uri>,remoteApproved:Boolean=false) {
         if(uris.isNotEmpty()&&!attachmentLoading) {
             attachmentLoading=true
             uploadJob=scope.launch {
@@ -268,7 +255,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                     }
                     attachments=selected
                     committed=true
-                    if(cameraHandoff) cameraVisionPrompt=prompt?.takeIf { it.isNotBlank() }
                     attachmentError=null
                 }catch(_:CancellationException){
                     attachmentError="Upload cancelled."
@@ -281,8 +267,8 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                             kotlinx.coroutines.withTimeoutOrNull(5000){fresh.mapNotNull{it.receipt}.forEach{receipt->runCatchingCancellable{uploader.delete(receipt)}}}
                         }
                     }
-                    if(cameraHandoff) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+kotlinx.coroutines.Dispatchers.IO) {
-                        releaseCameraCache(uris)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+kotlinx.coroutines.Dispatchers.IO) {
+                        releaseCameraPhotos(context,uris)
                     }
                     attachmentLoading=false
                     uploadStatus=null
@@ -316,6 +302,12 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     }
     val documentsPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         handlePickedAttachments(uris)
+    }
+    val camera=rememberPhoneCamera(onError={attachmentError=it}) { photo ->
+        if(attachmentLoading||pendingRemoteSelection.isNotEmpty()){
+            attachmentError="Finish the current attachment first."
+            releaseCameraPhotos(context,listOf(photo))
+        }else handlePickedAttachments(listOf(photo))
     }
     fun launchAttachmentPicker(category:String) {
         when(AttachmentSendPolicy.pickerRoute(category)) {
@@ -432,7 +424,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
     // Navigation/modal eligibility controls selection, never the lifetime of a published message.
-    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!cameraVisionOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
+    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
     LaunchedEffect(ambientPresentation){
         val event=ambientPresentation?:return@LaunchedEffect
         kotlinx.coroutines.delay(event.remaining(android.os.SystemClock.elapsedRealtime()))
@@ -495,7 +487,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     val page=currentPage
     val liquidTouch=remember { LiquidTouchController() }
     // Main Chat only, and only while nothing is presented over it.
-    val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!cameraVisionOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
+    val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
@@ -599,9 +591,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         uploadStatus = uploadStatus,
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = ::launchAttachmentPicker,
-        onCameraVision = { cameraVisionMode=CameraUltimateMode.PHOTO;cameraVisionOpen = true },
-        cameraVisionPrompt = cameraVisionPrompt,
-        onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
+        onCamera = camera,
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it }, sharedOverlay=workspaceChatOverlay,
         onOpenLinux={navigation.linux()},
@@ -612,35 +602,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
-        if(cameraVisionOpen) {
-            // CameraVisionDialog is a sibling of AksaraScreen, so it does not
-            // inherit the chat screen's LocalBackdrop. Reuse the workspace
-            // wallpaper source explicitly before rendering its Liquid Glass.
-            CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
-                CameraVisionDialog(
-                    onClose={ cameraVisionOpen=false },
-                    initialMode=cameraVisionMode,
-                    availableAttachmentSlots=if (attachmentLoading || pendingRemoteSelection.isNotEmpty()) 0 else (4-attachments.size).coerceAtLeast(0),
-                    onCaptured={ uris, prompt ->
-                        if (attachmentLoading || pendingRemoteSelection.isNotEmpty() || attachments.size + uris.size > 4) {
-                            attachmentError="Finish the current attachment first."
-                            false
-                        } else {
-                            val requiresApproval=uris.any { uri ->
-                                runCatching { AttachmentReader.needsLargeUpload(AttachmentReader.inspect(context,uri)) }.getOrDefault(true)
-                            }
-                            cameraVisionOpen=false
-                            if(requiresApproval) {
-                                pendingCameraHandoff=true
-                                pendingCameraPrompt=prompt
-                                pendingRemoteSelection=uris
-                            } else beginAttachmentRead(uris,cameraHandoff=true,prompt=prompt)
-                            true
-                        }
-                    }
-                )
-            }
-        }
       }
       }
       AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
@@ -661,8 +622,8 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
       }
     }
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
-    // One stable presentation above the registered modal stack; the full-display camera hides it.
-    if(!cameraVisionOpen&&!islandOpen) {
+    // One stable presentation above the registered modal stack.
+    if(!islandOpen) {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
         val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
@@ -739,12 +700,8 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                                 Modifier.weight(1f),height=38.dp,size=11f)
                             AksaraButton(uiLabel("Allow upload","Benarkan upload"),{
                                 val selected=pendingRemoteSelection
-                                val cameraHandoff=pendingCameraHandoff
-                                val prompt=pendingCameraPrompt
                                 pendingRemoteSelection=emptyList()
-                                pendingCameraHandoff=false
-                                pendingCameraPrompt=null
-                                beginAttachmentRead(selected,cameraHandoff,prompt,remoteApproved=true)
+                                beginAttachmentRead(selected,remoteApproved=true)
                             },Modifier.weight(1f),height=38.dp,size=10.5f)
                         }
                     }
@@ -757,7 +714,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
     onQuote:(String)->Boolean={false}, onMode: (String)->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
-    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
+    onPickAttachment: (String)->Unit = {}, onCamera: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
     onEditAndSend: (String,String)->Boolean = {_,_->false},
@@ -838,11 +795,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         if(draft.isBlank()&&editingId==null){draft=text;overlay=null}
         else{pendingTutorialDraft=text;overlay="tutorial-draft"}
         onTutorialDraftConsumed()
-    }
-    LaunchedEffect(cameraVisionPrompt) {
-        val prompt = cameraVisionPrompt ?: return@LaunchedEffect
-        draft = if (draft.isBlank()) prompt else draft.trimEnd() + "\n\n" + prompt
-        onCameraVisionPromptConsumed()
     }
     var selectedResponseId by remember { mutableStateOf<String?>(null) }
     val jumpScope = rememberCoroutineScope()
@@ -1358,7 +1310,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                 if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive,onClose={dismissOverlay()},onNavigate={open(it)},
                     onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},
                     onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession)
-                else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
+                else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCamera=onCamera,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }

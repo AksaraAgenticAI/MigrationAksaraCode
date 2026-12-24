@@ -16,7 +16,7 @@ const emulator = [
   ['permissions', `${kotlin}/AksaraPermissions.kt`],
   ['Activity lifecycle', `${kotlin}/MainActivity.kt`],
   ['Dashboard and Hub', `${kotlin}/feature/chat/AksaraScreen.kt`],
-  ['Camera', `${kotlin}/feature/chat/CameraVisionSession.kt`],
+  ['Camera', `${kotlin}/feature/chat/PhoneCamera.kt`],
   ['shared Compose', `${kotlin}/core/design/AksaraNativeGlassDialog.kt`],
   ['resources', 'android-native/app/src/main/res/values/colors.xml'],
   ['Cortex screens', 'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt'],

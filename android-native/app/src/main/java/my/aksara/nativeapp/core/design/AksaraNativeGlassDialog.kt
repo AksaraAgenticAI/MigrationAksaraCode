@@ -35,15 +35,12 @@ internal class AksaraModalRegistry {
     )
     internal val entries=mutableStateListOf<Entry>()
     val active:Boolean get()=entries.isNotEmpty()
-    /** A capture surface that owns the whole display is on top, so nothing may be drawn over it. */
-    val edgeToEdge:Boolean get()=entries.lastOrNull()?.properties?.value?.let{!it.decorFitsSystemWindows}==true
 }
 
 internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegistry?>{null}
 
 @Composable internal fun AksaraRegisteredModalHost(registry:AksaraModalRegistry,backdrop:HazeState,progress:Float){
-    // An opaque full-display surface hides the wallpaper; blurring it behind the camera only costs frames.
-    if(!registry.edgeToEdge)AksaraModalFocusLayer(backdrop,progress,Modifier.fillMaxSize())
+    AksaraModalFocusLayer(backdrop,progress,Modifier.fillMaxSize())
     val top=registry.entries.lastOrNull()
     registry.entries.toList().forEach{entry->
         key(entry){

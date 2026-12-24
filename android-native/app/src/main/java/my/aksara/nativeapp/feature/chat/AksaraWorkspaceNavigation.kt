@@ -159,21 +159,6 @@ internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
     }
 }
 
-internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
-    "connecting"->WorkspaceActivity("Camera","Preparing Camera")
-    "capturing"->WorkspaceActivity("Camera","Capturing Image")
-    "recording"->WorkspaceActivity("Camera","Recording Video")
-    "finalizing"->WorkspaceActivity("Camera","Finalizing Video")
-    "video"->WorkspaceActivity("Camera","Processing Video")
-    "photo"->WorkspaceActivity("Camera","Processing Image")
-    "reference"->WorkspaceActivity("Camera","Processing References")
-    "unclear"->WorkspaceActivity("Camera","Insufficient image detail")
-    "ocr"->WorkspaceActivity("Camera","Extracting image text")
-    "inspecting"->WorkspaceActivity("Camera","Analyzing Image")
-    "saving"->WorkspaceActivity("Camera","Saving Media")
-    else->null
-}
-
 internal fun workspaceProgressLabel(label:String,raw:String?):String = raw?.toIntOrNull()?.takeIf{it in 0..100}?.let{"$label · $it%"} ?: label
 
 internal fun workspaceActivityStatus(status:String):String = status.trim()
@@ -249,9 +234,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "models"->add(WorkspaceActivity("ChatGPT (Codex)","Checking Models"))
         "testing"->add(WorkspaceActivity("ChatGPT (Codex)","Testing Connection"))
         "disconnecting"->add(WorkspaceActivity("ChatGPT (Codex)","Unsynchronizing"))
-    }
-    cameraActivity(runtime.latest["camera.operation"]?.status)?.let{
-        add(it)
     }
     if(runtime.latest["linux.install"]?.status=="installing") {
         val percent=runtime.latest["linux.install.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}

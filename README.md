@@ -18,7 +18,7 @@ Developed by **Shaiful Ridhwan** · Android 12+ · ARM64 · Kotlin · Jetpack Co
 
 | Area | What it does |
 | --- | --- |
-| Chat | Ask questions, work with documents and images, search the web, use Camera Vision and run Deep Research. |
+| Chat | Ask questions, work with documents and images, search the web, attach photos from the camera and run Deep Research. |
 | Memory | Keep facts and preferences on the device across sessions and providers. Review, correct or delete them in Memory Summary. |
 | Voice | Dictate messages, hold a live Voice Chat, record Voice Notes, listen to replies in Listening Mode and use Live Translation. Speech recognition uses the Android Speech Engine or the offline Sherpa ONNX Engine. |
 | Dashboard | A glass panel beside the live wallpaper with cards for Studio (image and video generation), Weather and Maps, reading shortcuts, and pinned and recent chats. New Chat stays fixed below. Cards for other application modules appear only when the module is part of the build. |

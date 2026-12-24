@@ -55,19 +55,18 @@ class WorkspaceActivityPolicyTest {
         assertNull(synthesis.progress)
     }
 
-    @Test fun realProgressAndCameraStateHaveNoIdleResidue(){
+    @Test fun realProgressHasNoIdleResidue(){
         val active=activeWorkspaceOperations(ChatState(),snapshot(
             "model.operation" to "downloading","model.progress" to "64",
-            "voice.live" to "speaking","camera.operation" to "recording",
+            "voice.live" to "speaking",
             "cortex.agent.hermes" to "ok","cortex.queue.hermes" to "queued"
         ))
         assertEquals("Downloading Model · 64%",active.single{it.label=="Model"}.status)
         assertEquals("Speaking",active.single{it.label=="Voice"}.status)
-        assertEquals("Recording Video",active.single{it.label=="Camera"}.status)
         assertEquals("Queued",active.single{it.label=="Cortex"}.status)
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
             "model.operation" to "idle","model.progress" to "64",
-            "voice.live" to "idle","camera.operation" to "idle",
+            "voice.live" to "idle",
             "cortex.agent.hermes" to "ok","cortex.queue.hermes" to "idle"
         )).isEmpty())
     }
@@ -113,7 +112,6 @@ class WorkspaceActivityPolicyTest {
     @Test fun unknownProgressIsNeverShownAsPercentage(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "downloading","model.progress" to "101"))
         assertEquals("Downloading Model",active.single().status)
-        assertNull(cameraActivity("unknown"))
     }
 
     @Test fun readingModeDoesNotDuplicateListenAndVoiceSignalsClear(){

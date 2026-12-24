@@ -64,6 +64,8 @@ This repository is public, so any signed-in GitHub user can download a workflow 
 | **Release, not minified (what CI builds and publishes)** | 561.9 MB | DEX 53.1 MB |
 | Experiment, minified (`-PaksaraMinify=true`) | 520.9 MB | DEX 12.4 MB, resources 4.9 MB |
 
+Measured before Camera Vision was removed; the two camera rows are no longer packaged.
+
 | Compressed content | MB |
 |---|---|
 | E5 embedding model | 221.0 |

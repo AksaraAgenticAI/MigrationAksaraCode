@@ -12,10 +12,10 @@ test("Horde Studio submits an explicit job and returns a signed receipt without 
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
- assert.equal(B.REVISION,27);
+ assert.equal(B.REVISION,28);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
- for(const value of ["BYOK","Hybrid","Camera Vision","Lightning Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation","Benchmark","Gemini Live","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
+ for(const value of ["BYOK","Hybrid","Camera","Lightning Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation","Benchmark","Gemini Live","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
  // Kilo serves Adaptive Chat from the device as well as Hermes, and no provider is promised to be online.
  assert.match(ALL,/Kilo digunakan oleh Adaptive dalam Chat; Hermes dalam Cortex mempunyai laluan Kilo sendiri/);
  assert.match(ALL,/Configured atau Ready bukan bukti Online/);

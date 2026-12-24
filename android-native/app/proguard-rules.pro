@@ -24,21 +24,9 @@
 -keep class com.duckduckgo.translatekit.LanguageResult { *; }
 -keep class com.duckduckgo.translatekit.TranslationResult { *; }
 
-# libmediapipe_tasks_vision_jni.so reads and constructs its framework types.
--keep class com.google.mediapipe.framework.MediaPipeException { *; }
--keep class com.google.mediapipe.framework.Packet { *; }
--keep class com.google.mediapipe.framework.PacketCreator { *; }
--keep interface com.google.mediapipe.framework.PacketListCallback { *; }
--keep class com.google.mediapipe.framework.ProtoUtil$SerializedMessage { *; }
 # Protobuf Lite resolves message fields by name.
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
-# Flogger, used by MediaPipe, loads its platform by name and finds the caller by counting stack frames, so its
-# methods must stay separate or MediaPipe's class initialisers fail.
--keep class com.google.common.flogger.** { *; }
-
-# libopencv_java4.so and libsqliteJni.so construct these.
--keep class org.opencv.core.MatOfInt { *; }
--keep class org.opencv.core.CvException { <init>(...); }
+# libsqliteJni.so constructs this.
 -keep class androidx.sqlite.SQLiteException { <init>(...); }
 
 # JLaTeXMath builds its predefined formulas from XML through reflection.

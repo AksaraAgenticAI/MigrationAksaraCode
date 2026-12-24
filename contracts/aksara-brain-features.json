@@ -20,7 +20,7 @@
   {"name":"Sherpa ONNX","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"]},
   {"name":"Listening Mode","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt"],"core":true},
   {"name":"Live Translation","section":"live-translation","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/LocalVoiceTranslation.kt"],"core":true},
-  {"name":"Camera Vision","section":"camera-media","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/CameraVisionDialog.kt"],"core":true},
+  {"name":"Camera","section":"camera-media","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/PhoneCamera.kt"],"core":true},
   {"name":"Browser","section":"aksara-dashboard","source":["android-native/integrations/upstreams.json"],"core":true},
   {"name":"Generate Image","section":"studio-antara","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt"],"core":true},
   {"name":"Generate Video","section":"studio-antara","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/video"],"core":true},
