@@ -114,7 +114,7 @@ class NativeGatewayContractTest {
         val providers=plan.getJSONArray("providers")
         assertEquals(listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","nararouter"),(0 until providers.length()).map{providers.getString(it)})
         assertTrue(plan.getBoolean("private"))
-        assertFalse(plan.getBoolean("search"))
+        assertFalse(plan.has("search"))
         assertTrue(plan.getBoolean("contextFallback"))
         payload.put("history",org.json.JSONArray().put(JSONObject().put("role","user").put("content","OTP 123456")))
         val fullHistoryPlan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
@@ -127,26 +127,6 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",false)
         val optOut=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
         assertEquals(1,optOut.getJSONArray("providers").length())
-    }
-    @Test fun cameraVisionSearchKeepsImagePrivateAndUsesDedicatedGatewayFlag(){
-        val image=JSONObject().put("mimeType","image/jpeg").put("data","AAAA")
-        val payload=JSONObject().put("question","CAMERA_VISION_SEARCH: Cari maklumat awam tentang subjek utama imej ini")
-            .put("media",org.json.JSONArray().put(image))
-        val prepared=NativeRequestPolicy.prepare(payload)
-        val plan=prepared.getJSONObject("nativePlan")
-        assertTrue(prepared.getBoolean("cameraVisionSearch"))
-        assertTrue(plan.getBoolean("visionSearch"))
-        assertTrue(plan.getBoolean("private"))
-        assertFalse(plan.getBoolean("search"))
-        assertEquals("research",plan.getString("task"))
-        assertEquals(listOf("gemini"),(0 until plan.getJSONArray("providers").length()).map{plan.getJSONArray("providers").getString(it)})
-    }
-    @Test fun cameraVisionSearchDoesNotAcceptNonImageMedia(){
-        val media=org.json.JSONArray().put(JSONObject().put("mimeType","audio/mpeg").put("data","AAAA"))
-        val payload=JSONObject().put("question","CAMERA_VISION_SEARCH: Cari maklumat awam tentang kandungan ini").put("media",media)
-        val prepared=NativeRequestPolicy.prepare(payload)
-        assertFalse(prepared.getBoolean("cameraVisionSearch"))
-        assertFalse(prepared.getJSONObject("nativePlan").getBoolean("visionSearch"))
     }
     @Test fun fullTextFallbackDoesNotPermitUnsupportedCurrentInput(){
         val base=JSONObject().put("question","kontena").put("memoryNotes","nota pemilik").put("contextFallback",true)
@@ -207,20 +187,20 @@ class NativeGatewayContractTest {
         val plan=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
         assertTrue(plan.getBoolean("equalProviderPool"))
         assertTrue(plan.getJSONArray("providers").length()>1)
-        assertFalse(plan.getBoolean("search"))
+        assertFalse(plan.has("search"))
     }
     @Test fun thePlanCarriesOnlyFieldsThatCanDiffer(){
         // The gateway reads any other field as its neutral value, so no constant is sent (see the gateway's
         // "plan fields the client no longer sends" test).
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question","hai")).getJSONObject("nativePlan")
-        assertEquals(setOf("purpose","task","effort","visionSearch","contextAnswerMode","search","format","preferredProvider",
+        assertEquals(setOf("purpose","task","effort","contextAnswerMode","format","preferredProvider",
             "equalProviderPool","maintenancePool","memoryProposalPool","contextFallback","reasoning","outputBudgetMode","outputBudget",
             "private","providers"),plan.keys().asSequence().toSet())
     }
     @Test fun selectedSkillNeverTurnsAPhraseIntoSearch(){
         val p=JSONObject().put("question","Cari sumber awam: sejarah Kotlin")
             .put("equalProviderPool",true).put("contextFallback",true).put("skillContext","selected guide")
-        assertFalse(NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getBoolean("search"))
+        assertFalse(NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").has("search"))
     }
     @Test fun attachmentsAndConsentAreIndependentOfAnySearchPhrase(){
         val p=JSONObject().put("question","Cari sumber awam: sejarah Kotlin")
@@ -229,7 +209,7 @@ class NativeGatewayContractTest {
             .put("media",org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data","AAAA")))
             .put("imageFallbackConsent",true)
         fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
-        assertFalse(plan().getBoolean("search"))
+        assertFalse(plan().has("search"))
         assertTrue(plan().getJSONArray("providers").length()>1)
         p.put("documentFallbackConsent",false)
         assertEquals(0,plan().getJSONArray("providers").length())
@@ -239,7 +219,7 @@ class NativeGatewayContractTest {
             .put("contextFallback",true).put("memoryNotes","owner note")
         fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
         assertTrue(plan().getJSONArray("providers").length()>1)
-        assertFalse(plan().getBoolean("search"))
+        assertFalse(plan().has("search"))
         p.put("contextFallback",false).put("memoryNotes","")
         assertTrue(plan().getJSONArray("providers").length()>1)
         p.put("question","token LLM = abcdef")
@@ -280,7 +260,7 @@ class NativeGatewayContractTest {
             val payload=JSONObject().put("question",question).put("history",history).put("contextFallback",true)
             val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
             assertTrue(question,plan.getBoolean("private"))
-            assertFalse(question,plan.getBoolean("search"))
+            assertFalse(question,plan.has("search"))
             assertEquals(question,1,plan.getJSONArray("providers").length())
         }
     }
@@ -301,7 +281,7 @@ class NativeGatewayContractTest {
         val p=NativeRequestPolicy.prepare(JSONObject().put("question","cari sumber").put("memoryNotes","nota pemilik"))
         val plan=p.getJSONObject("nativePlan")
         assertTrue(plan.getBoolean("private"))
-        assertFalse(plan.getBoolean("search"))
+        assertFalse(plan.has("search"))
         assertEquals(1,plan.getJSONArray("providers").length())
     }
     @Test fun adaptiveEffortAndContextualUrl(){
@@ -319,7 +299,7 @@ class NativeGatewayContractTest {
         val plan=NativeRequestPolicy.prepare(input).getJSONObject("nativePlan")
         assertEquals("general",plan.getString("task"))
         assertEquals("medium",plan.getString("effort"))
-        assertFalse(plan.getBoolean("search"))
+        assertFalse(plan.has("search"))
     }
     @Test fun nativeWebEvidenceSurvivesNdjsonAndSourceRendering(){
         for(tool in listOf("native_web_read","native_web_crawl")){
@@ -341,7 +321,7 @@ class NativeGatewayContractTest {
         for(question in listOf("cari di web 4111 1111 1111 1111","cari sumber tarikh lahir","semak iban","cari sumber kad kredit")){
             val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question).put("contextFallback",true)).getJSONObject("nativePlan")
             assertTrue(question,plan.getBoolean("private"))
-            assertFalse(question,plan.getBoolean("search"))
+            assertFalse(question,plan.has("search"))
             assertFalse(question,plan.getBoolean("contextFallback"))
             assertTrue(question,plan.isNull("publicQuery"))
             assertEquals(question,1,plan.getJSONArray("providers").length())
@@ -361,7 +341,7 @@ class NativeGatewayContractTest {
     @Test fun noWordingStartsResearchOrRestrictsOutput(){
         for(question in listOf("Aku sekarang tinggal di Shah Alam","Google Gemini ialah model AI","cari di web Kotlin","Apa harga bitcoin sekarang?","Berita teknologi terkini","cari sumber awam: harga bitcoin")){
             val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-            assertFalse(question,plan.getBoolean("search"))
+            assertFalse(question,plan.has("search"))
             assertEquals(question,"default",plan.getString("format"))
             assertEquals(question,"general",plan.getString("task"))
             assertTrue(question,plan.isNull("publicQuery")||!plan.has("publicQuery"))
@@ -408,7 +388,7 @@ class NativeGatewayContractTest {
         val prepared=NativeRequestPolicy.prepare(payload)
         val plan=prepared.getJSONObject("nativePlan")
         assertEquals("general",plan.getString("task"))
-        assertFalse(plan.getBoolean("search"))
+        assertFalse(plan.has("search"))
         assertTrue(plan.getBoolean("contextFallback"))
         assertEquals("selected guide",prepared.getString("skillContext"))
         assertEquals(NativeRequestPolicy.memoryProposalProviders.size,plan.getJSONArray("providers").length())
@@ -453,7 +433,7 @@ class NativeGatewayContractTest {
         assertEquals("Example document",personal.getString("documentText"))
         assertFalse(direct.getBoolean("equalProviderPool"))
         assertFalse(direct.getBoolean("contextFallback"))
-        assertFalse(direct.getBoolean("search"))
+        assertFalse(direct.has("search"))
         val basic=JSONObject(payload.toString()).put("equalProviderPool",true)
         val adaptive=NativeRequestPolicy.prepare(JSONObject(basic.toString()).put("documentFallbackConsent",true)).getJSONObject("nativePlan")
         assertEquals("provider",adaptive.getString("contextAnswerMode"))

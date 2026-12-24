@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A still glass surface that holds other things. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item>
+        <drawable
+            class="org.schabi.newpipe.aksara.GlassDrawable"
+            app:glassColor="?attr/aksaraSurface"
+            app:glassRadius="26dp" />
+    </item>
+</layer-list>

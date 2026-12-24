@@ -77,8 +77,7 @@ internal data class AmbientOpening(val epoch:Long,val anchor:String?,val at:Long
     val visible:List<AmbientBubble> get()=bubbles.take(revealed)
     val typing:Boolean get()=!consumed&&revealed<bubbles.size
     fun replyContext(anchorId:String?,question:String):String {
-        if(consumed||anchor!=anchorId||visible.isEmpty()||question.isBlank()||question.trimStart().startsWith("/")||
-            question.trimStart().startsWith("CAMERA_VISION_SEARCH:",true))return ""
+        if(consumed||anchor!=anchorId||visible.isEmpty()||question.isBlank()||question.trimStart().startsWith("/"))return ""
         // Ordinary replies may refer to the just-shown message, but private or command text must not carry it.
         if(NativeSemanticRetrieval.isPrivate(question))return ""
         val latestQuestion=visible.lastOrNull{it.text.contains('?')}

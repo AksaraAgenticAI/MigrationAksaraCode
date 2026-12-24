@@ -109,7 +109,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     ProvideTextStyle(AksaraTypography.style(size=13f,line=18f,color=AksaraUnifiedGlass.primary).copy(fontFamily=FluidityTypography.body)) {
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
-    if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
+    if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
     Column(Modifier.fillMaxSize().then(if(flatTheme && focusVisible) Modifier.hazeSource(scene,zIndex=1f) else Modifier).aksaraModalForeground(focusVisible && !flatTheme).imePadding().safeDrawingPadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {

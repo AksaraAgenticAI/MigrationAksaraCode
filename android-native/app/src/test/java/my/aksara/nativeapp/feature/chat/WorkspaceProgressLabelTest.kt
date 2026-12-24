@@ -17,4 +17,11 @@ class WorkspaceProgressLabelTest {
         ))
         assertTrue(activeWorkspaceOperations(ChatState(),runtime).isEmpty())
     }
+    @Test fun aShortReasonIsShownWithoutATapAndALongOneIsNot(){
+        assertEquals("Allow the camera to take a photo.",workspaceActionErrorLabel(" Allow the camera to take a photo. "))
+        assertNull(workspaceActionErrorLabel(null))
+        assertNull(workspaceActionErrorLabel(" "))
+        assertNull(workspaceActionErrorLabel("Import failed\n at line 2"))
+        assertNull(workspaceActionErrorLabel("x".repeat(81)))
+    }
 }

@@ -2,9 +2,9 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 804
+Resolved components: 790
 Distinct embedded license texts: 19
-Upstream terms references without embedded text: 4
+Upstream terms references without embedded text: 3
 
 ==============================================================================
 LICENSE: AGPL-3.0-or-later
@@ -771,7 +771,6 @@ USED BY:
 - camera-camera2-pipe 1.7.0 | pkg:maven/androidx.camera/camera-camera2-pipe@1.7.0?type=aar
 - camera-common 1.7.0 | pkg:maven/androidx.camera/camera-common@1.7.0?type=aar
 - camera-core 1.7.0 | pkg:maven/androidx.camera/camera-core@1.7.0?type=aar
-- camera-extensions 1.7.0 | pkg:maven/androidx.camera/camera-extensions@1.7.0?type=aar
 - camera-lifecycle 1.7.0 | pkg:maven/androidx.camera/camera-lifecycle@1.7.0?type=aar
 - camera-video 1.7.0 | pkg:maven/androidx.camera/camera-video@1.7.0?type=aar
 - camera-view 1.7.0 | pkg:maven/androidx.camera/camera-view@1.7.0?type=aar
@@ -889,11 +888,6 @@ USED BY:
 - failureaccess 1.0.2 | pkg:maven/com.google.guava/failureaccess@1.0.2?type=jar
 - failureaccess 1.0.3 | pkg:maven/com.google.guava/failureaccess@1.0.3?type=jar
 - featurecombinationquery 1.7.0 | pkg:maven/androidx.camera.featurecombinationquery/featurecombinationquery@1.7.0?type=aar
-- firebase-encoders 17.0.0 | pkg:maven/com.google.firebase/firebase-encoders@17.0.0?type=jar
-- firebase-encoders-json 18.0.0 | pkg:maven/com.google.firebase/firebase-encoders-json@18.0.0?type=aar
-- firebase-encoders-proto 16.0.0 | pkg:maven/com.google.firebase/firebase-encoders-proto@16.0.0?type=jar
-- flogger 0.6 | pkg:maven/com.google.flogger/flogger@0.6?type=jar
-- flogger-system-backend 0.6 | pkg:maven/com.google.flogger/flogger-system-backend@0.6?type=jar
 - foundation 1.12.0 | pkg:maven/org.jetbrains.compose.foundation/foundation@1.12.0?type=pom
 - foundation 1.12.1 | pkg:maven/androidx.compose.foundation/foundation@1.12.1?type=pom
 - foundation 1.12.2 | pkg:maven/org.jetbrains.compose.foundation/foundation@1.12.2?type=pom
@@ -1176,7 +1170,6 @@ USED BY:
 - media3-datasource 1.11.1 | pkg:maven/androidx.media3/media3-datasource@1.11.1?type=aar
 - media3-datasource-okhttp 1.11.1 | pkg:maven/androidx.media3/media3-datasource-okhttp@1.11.1?type=aar
 - media3-decoder 1.11.1 | pkg:maven/androidx.media3/media3-decoder@1.11.1?type=aar
-- media3-effect 1.0.0-alpha04 | pkg:maven/androidx.camera.media3/media3-effect@1.0.0-alpha04?type=aar
 - media3-effect 1.11.1 | pkg:maven/androidx.media3/media3-effect@1.11.1?type=aar
 - media3-exoplayer 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer@1.11.1?type=aar
 - media3-exoplayer-dash 1.11.1 | pkg:maven/androidx.media3/media3-exoplayer-dash@1.11.1?type=aar
@@ -1229,7 +1222,6 @@ USED BY:
 - okio-jvm 3.18.1 | pkg:maven/com.squareup.okio/okio-jvm@3.18.1?type=jar
 - okio-jvm 3.18.2 | pkg:maven/com.squareup.okio/okio-jvm@3.18.2?type=jar
 - okio-jvm 3.6.0 | pkg:maven/com.squareup.okio/okio-jvm@3.6.0?type=jar
-- opencv 4.12.0 | pkg:maven/org.opencv/opencv@4.12.0?type=aar
 - palette 1.0.0 | pkg:maven/androidx.palette/palette@1.0.0?type=aar
 - palette-ktx 1.0.0 | pkg:maven/androidx.palette/palette-ktx@1.0.0?type=aar
 - permissionx 1.8.1 | pkg:maven/com.guolindev.permissionx/permissionx@1.8.1?type=aar
@@ -1335,8 +1327,6 @@ USED BY:
 - stately-strict-jvm 2.1.0 | pkg:maven/co.touchlab/stately-strict-jvm@2.1.0?type=jar
 - swiperefreshlayout 1.0.0 | pkg:maven/androidx.swiperefreshlayout/swiperefreshlayout@1.0.0?type=aar
 - swiperefreshlayout 1.2.0 | pkg:maven/androidx.swiperefreshlayout/swiperefreshlayout@1.2.0?type=aar
-- tasks-core 0.10.32 | pkg:maven/com.google.mediapipe/tasks-core@0.10.32?type=aar
-- tasks-vision 0.10.32 | pkg:maven/com.google.mediapipe/tasks-vision@0.10.32?type=aar
 - timber 5.0.1 | pkg:maven/com.jakewharton.timber/timber@5.0.1?type=aar
 - tracing 1.0.0 | pkg:maven/androidx.tracing/tracing@1.0.0?type=aar
 - tracing 1.2.0 | pkg:maven/androidx.tracing/tracing@1.2.0?type=aar
@@ -1352,9 +1342,6 @@ USED BY:
 - transition 1.2.0 | pkg:maven/androidx.transition/transition@1.2.0?type=aar
 - transition 1.4.1 | pkg:maven/androidx.transition/transition@1.4.1?type=aar
 - translate-kit-android 0.4.2 | pkg:maven/com.duckduckgo.translatekit/translate-kit-android@0.4.2?type=aar
-- transport-api 3.0.0 | pkg:maven/com.google.android.datatransport/transport-api@3.0.0?type=aar
-- transport-backend-cct 3.1.0 | pkg:maven/com.google.android.datatransport/transport-backend-cct@3.1.0?type=aar
-- transport-runtime 3.1.0 | pkg:maven/com.google.android.datatransport/transport-runtime@3.1.0?type=aar
 - ui 1.10.0 | pkg:maven/org.jetbrains.compose.ui/ui@1.10.0?type=pom
 - ui 1.12.0 | pkg:maven/org.jetbrains.compose.ui/ui@1.12.0?type=pom
 - ui 1.12.1 | pkg:maven/androidx.compose.ui/ui@1.12.1?type=pom
@@ -3576,7 +3563,6 @@ That's all there is to it!
 ==============================================================================
 LICENSE: MIT
 USED BY:
-- checker-compat-qual 2.5.3 | pkg:maven/org.checkerframework/checker-compat-qual@2.5.3?type=jar
 - checker-qual 3.43.0 | pkg:maven/org.checkerframework/checker-qual@3.43.0?type=jar
 - colormath 3.6.1 | pkg:maven/com.github.ajalt.colormath/colormath@3.6.1?type=pom
 - colormath-jvm 3.6.1 | pkg:maven/com.github.ajalt.colormath/colormath-jvm@3.6.1?type=jar
@@ -4467,13 +4453,6 @@ UPSTREAM TERMS REFERENCE: GPL-3.0+
 PACKAGE: NewPipeExtractor 87dea8c68c654025d6eeb8dea80f1c211c2f5d32
 PACKAGE URL: pkg:maven/com.github.TeamNewPipe/NewPipeExtractor@87dea8c68c654025d6eeb8dea80f1c211c2f5d32?type=jar
 OFFICIAL SOURCE: https://www.gnu.org/licenses/gpl-3.0-standalone.html
-The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
-
-==============================================================================
-UPSTREAM TERMS REFERENCE: GNU General Public License, version 2 (GPL2), with the classpath exception
-PACKAGE: checker-compat-qual 2.5.3
-PACKAGE URL: pkg:maven/org.checkerframework/checker-compat-qual@2.5.3?type=jar
-OFFICIAL SOURCE: http://www.gnu.org/software/classpath/license.html
 The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
 
 ==============================================================================

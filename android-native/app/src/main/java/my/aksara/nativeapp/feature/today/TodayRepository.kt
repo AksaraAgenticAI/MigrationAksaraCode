@@ -239,6 +239,8 @@ internal object TodayParsers {
                 workflowName.contains("AKSARA TODAY V3",ignoreCase=true) ||
                 workflowPath.contains("aksara-today-v3-full-linux-owner.yml") ||
                 workflowPath.substringBefore('@').endsWith("aksara-cortex-preview.yml") ||
+                // Since releases build only on request, this one builds and tests every commit of main.
+                workflowPath.substringBefore('@').endsWith("android-source-check.yml") ||
                 workflowName.contains("Cortex APK QA",ignoreCase=true) || workflowName=="Aksara Cortex Foundation QA"
             if(!androidBuild)continue
             ci=when {

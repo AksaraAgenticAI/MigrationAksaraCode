@@ -200,7 +200,7 @@ private val liveWallpaperOptions=listOf(
 @Composable private fun AppearancePreview() {
     val previewBackdrop=remember{HazeState()}
     Box(Modifier.fillMaxWidth().height(132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))) {
-        ChatWallpaper(Modifier.fillMaxSize().hazeSource(previewBackdrop),ocean=true)
+        ChatWallpaper(Modifier.fillMaxSize().hazeSource(previewBackdrop))
         CompositionLocalProvider(LocalBackdrop provides previewBackdrop,LocalFluidityIme provides false){
             Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {

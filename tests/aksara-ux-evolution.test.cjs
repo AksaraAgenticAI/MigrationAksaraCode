@@ -22,7 +22,7 @@ test('tilt uses sensor fusion with lifecycle-bounded registration and a still fa
   assert.match(t, /isAtLeast\(Lifecycle\.State\.RESUMED\) && aksaraAnimationsEnabled\(\)/);
   assert.match(t, /unregisterListener\(listener\)/);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(w, /val parallax=ocean&&AksaraThemeState\.isDefault&&aksaraMotionAllowed\(\)/);
+  assert.match(w, /val parallax=AksaraThemeState\.isDefault&&aksaraMotionAllowed\(\)/);
 });
 
 test('live wallpapers render in Compose (sampled by the Haze source) and pause with the lifecycle', () => {
@@ -32,7 +32,7 @@ test('live wallpapers render in Compose (sampled by the Haze source) and pause w
   assert.ok(l.includes('"live:the_art_of_returning" -> RETURNING'));
   assert.doesNotMatch(l, /purple|gold|neon/i);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\),ocean\)/);
+  assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\)\)/);
 });
 
 test('video wallpaper: one shared silent player, poster underneath, video-only import with size limit', () => {
@@ -84,14 +84,12 @@ test('Sound Effect and Haptic Feedback live in Voice & Audio > Speech, in the ow
   assert.match(a, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
 });
 
-test('the Dynamic Island keeps its existing lens output: physics is off for its surface', () => {
+test('the Dynamic Island shares the glass but stays still: no tilt, touch or dispersion on its surface', () => {
   const n = read(main + 'feature/chat/AksaraWorkspaceNavigation.kt');
   assert.match(n, /testTag="dynamic-island-surface"\}[^\n]*role=LiquidGlassRole\.Floating,border=Color\.Transparent,\s*\/\/[^\n]*\n\s*physics=false\)/);
   const f = read(main + 'core/design/AksaraFluidity.kt');
-  // With physics = 0: no dispersion branch, no luminance change, no sheen, no touch => backdrop sample unchanged.
   assert.match(f, /if \(physics > 0\.5 && bevel > 0\.002\)/);
-  assert.match(f, /half\(0\.05\*physics\)/);
-  assert.match(f, /\*physics\);/);
+  assert.match(f, /pressure\*0\.035\*physics/);
   assert.match(f, /setFloatUniform\("touch",next\[6\],next\[7\],if\(physics\)press else 0f\)/);
   assert.match(read(main + 'core/design/AksaraDesign.kt'), /val touchPress = if\(useShader && physics\)/);
 });

@@ -244,22 +244,6 @@ test("PDF document intelligence stays local and bounded before semantic retrieva
 });
 
 
-test("Camera Vision dialog receives the workspace backdrop composition local",()=>{
- const screen=read("feature/chat/AksaraScreen.kt");
- assert.match(screen,/if\(cameraVisionOpen\)\s*\{\s*\/\/ CameraVisionDialog is a sibling of AksaraScreen[\s\S]*?CompositionLocalProvider\(LocalBackdrop provides workspaceBackdrop\)\s*\{\s*CameraVisionDialog/);
-});
-test("Camera Vision failures can be copied from local diagnostics without ADB",()=>{
- const diagnostics=read("feature/chat/CameraVisionDiagnostics.kt");
- const camera=require("./lib/ui-source.cjs").cameraVision();
- const activity=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/MainActivity.kt"),"utf8");
- assert.match(diagnostics,/setDefaultUncaughtExceptionHandler/);
- assert.ok(diagnostics.includes("last-crash.txt"));
- assert.match(diagnostics,/recordHandled/);
- assert.match(camera,/Salin log diagnostik kamera/);
- assert.ok(camera.includes("CameraVisionDiagnostics.beginSession"));
- assert.ok(activity.includes("CameraVisionDiagnostics.install"));
-});
-
 test("R23 shares canonical Brain and keeps personal keys out of gateway inference",()=>{
  const shared=require("../gateway/netlify/functions/aksara-shared-brain.js");
  const asset=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/aksara-brain.json"),"utf8"));
@@ -286,25 +270,6 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);
 });
 
-test("R24 camera owns bound use cases and requires a real stream before capture",()=>{
- const camera=require("./lib/ui-source.cjs").cameraVision();
- assert.match(camera,/repeatOnLifecycle\(Lifecycle\.State\.STARTED\)/);
- assert.doesNotMatch(camera,/\.unbindAll\(|DisposableEffect\(cameraProvider\)/);
- assert.ok(camera.includes("provider?.unbind(*owned.toTypedArray())"));
- assert.ok(camera.includes("previewStreamState.observe(owner, streamObserver)"));
- assert.ok(camera.includes("cameraProvider?.isBound(boundUseCase) != true"));
- assert.ok(camera.includes("!streaming || busy"));
- assert.ok(camera.includes("previewStreamState?.value != PreviewView.StreamState.STREAMING"));
- assert.ok(camera.includes("UUID.randomUUID()"));
- assert.ok(camera.includes('FileProvider.getUriForFile(context, "${context.packageName}.autonomous.files", file)'));
- assert.ok(!camera.includes('\\${'));
- assert.match(camera,/CameraX stream timeout/);
- const paths=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/xml/autonomous_file_paths.xml"),"utf8");
- assert.ok(paths.includes('path="camera-vision/"'));
- assert.ok(camera.includes("session !== token"));
- assert.match(camera,/catch \(cancelled: CancellationException\) \{\s*throw cancelled/);
-});
-
 test("MCP approval is bound to the selected registration and cancellable transport",()=>{
  const service=read("core/mcp/McpIntegrationService.kt");
  const client=read("core/mcp/StreamableMcpClient.kt");
@@ -320,14 +285,6 @@ test("MCP approval is bound to the selected registration and cancellable transpo
  assert.match(oauth,/expectedAuthorizationEpoch = flow\.authorizationEpoch/);
 });
 
-
-test("media engine uses the selected existing runtime and retains bounded fixed FFmpeg arguments",()=>{
- const e=read("core/linux/AksaraMediaEngine.kt");
- assert.match(e,/CortexAgentRuntime\.installed\(context\)/);
- assert.match(e,/CortexAgentRuntime\.builder\(context,folder,arguments\)/);
- assert.match(e,/"-protocol_whitelist","file,pipe"/);assert.match(e,/"-format_whitelist"/);
- assert.match(e,/WorkspaceOperations\.copyBounded/);assert.match(e,/waitFor\(120,TimeUnit\.SECONDS\)/);assert.match(e,/destroyForcibly\(\)/);
-});
 
 test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");

@@ -47,43 +47,6 @@ test("Android Speech is the default, Sherpa stays built-in, and system recovery 
  assert.ok(input.includes("automatic&&SpeechFallbackConsent.allowed(context)"));
  assert.ok(!input.slice(input.indexOf("private fun startSherpa"),input.indexOf("private fun isWorkspaceSpeech")).includes("offerSystemRecovery"));
 });
-test("Camera controls use stable material and share one upright analysis conversion",()=>{
- const glass=read("CameraLiveGlass.kt"),meter=read("CameraLiveMeter.kt"),depth=read("CameraDenseDepthVideo.kt"),dialog=require("./lib/ui-source.cjs").cameraVision();
- assert.match(glass,/withContext\(Dispatchers.Default\)/);
- assert.doesNotMatch(glass,/lightBand/);
- assert.equal((meter.match(/image\.toBitmap\(\)/g)||[]).length,1);
- assert.match(meter,/converted\?\.recycle\(\); image.close\(\)/);
- assert.match(depth,/allocateDirect\(3\*INPUT\*INPUT\*Float.SIZE_BYTES\)/);
- assert.match(dialog,/listOf\("Effects","Focus","Controls"\)/);
- assert.match(dialog,/CameraVisionSwitch\(checked=/);
-});
-
-test("Simple camera output effects retain original resolution with a row-local kernel",()=>{
- const pipeline=read("CameraImagePipeline.kt");
- assert.match(pipeline,/val bitmap = decodeFullResolution\(context, uri\)/);
- assert.match(pipeline,/CameraImageMath.transformRow\(/);
- assert.match(pipeline,/mem.availMem-mem.threshold/);
- assert.match(pipeline,/CameraWorkingSet.requireBytes/);
- assert.doesNotMatch(pipeline,/decode\(context, uri, MAX_EDGE, MAX_PIXELS\)/);
-});
-
-test("Camera output paths avoid fixed megapixel and duration quotas without removing safety checks",()=>{
- for(const name of ["CameraNeuralUpscale.kt","CameraEsrgan.kt","CameraAccelerators.kt","CameraPhotoStudio.kt","CameraLiveFilter.kt","CameraSubjectEffects.kt","CameraAdvancedVision.kt","CameraBurstFusion.kt","CameraExposureFusion.kt"]) {
-   assert.match(read(name),/CameraImagePipeline\.decodeFullResolution\(/,name);
- }
- const raw=read("CameraRawDeveloper.kt");
- const native=fs.readFileSync(path.join(main,"jni/camera/CameraRawBridge.cpp"),"utf8");
- assert.match(raw,/CameraWorkingSet.available\(context\)/);
- assert.match(native,/params.half_size = 0;/);
- assert.match(native,/rawPixels\*64 \+ reserve > uint64_t\(workingBytes\)/);
- const depth=read("CameraDenseDepthVideo.kt"),video=read("CameraCinematicVideo.kt");
- assert.doesNotMatch(depth,/duration in 1000L\.\.12_000L/);
- assert.doesNotMatch(video,/Presentation\.createForHeight\(720\)|duration in 1_000L\.\.30_000L/);
- assert.match(video,/exported.width==source.width&&exported.height==source.height/);
- assert.match(require("./lib/ui-source.cjs").cameraVision(),/setFileSizeLimit\(recordingBudget\)/);
- assert.match(read("CameraAccelerators.kt"),/result.setPixels\(out,tw\+1,tw,x0,y0,cw,ch\)/);
-});
-
  test("Voice and Audio shares a compact diagnostics action without auto-starting Malay on tab entry",()=>{
  const voice=read("VoiceModelsContent.kt");
  const settings=read("AksaraSettings.kt");

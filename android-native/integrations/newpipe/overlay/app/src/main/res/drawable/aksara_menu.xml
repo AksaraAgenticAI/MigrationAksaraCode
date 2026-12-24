@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item>
+        <drawable
+            class="org.schabi.newpipe.aksara.GlassDrawable"
+            app:glassColor="?attr/aksaraSurface"
+            app:glassRadius="20dp" />
+    </item>
+</layer-list>

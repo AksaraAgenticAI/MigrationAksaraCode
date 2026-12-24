@@ -80,16 +80,7 @@ class SettingsIconContractTest {
         files.forEach{file->Regex("android:pathData=\"([^\"]+)\"").findAll(file.readText()).forEach{check(file.name,it.groupValues[1])}}
         AksaraVectorIcons.paths.forEach{(name,paths)->paths.forEach{check(name,it)}}
     }
-    @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
-        val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
-        val icons=registry.moduleIcons
-        assertEquals(registry.modules.map{it.id}.toSet(),icons.keys)
-        assertEquals(icons.size,icons.values.toSet().size)
-        assertTrue(icons.values.all{isKnownAksaraIcon(it)})
-        val root=registry.groups.map{it.second}+"research"
-        assertEquals(root.size,root.toSet().size)
-        assertTrue(root.all{isKnownAksaraIcon(it)})
-    }
+
     @Test fun whiteDefaultMigratesOldArtworkAndPreservesExplicitSwatches() {
         assertEquals("F4F7FB",AksaraAppearance().iconHex)
         assertTrue(AksaraAppearance().customIconInk)
@@ -134,16 +125,7 @@ class SettingsIconContractTest {
         assertTrue(HumanisticArtwork.usesAuthoredColor("ubuntu"))
         assertFalse(HumanisticArtwork.hasPaintedArtwork("attachment-film",true))
     }
-    @Test fun consolidatedRoutesPreserveTechnicalReferences(){
-        val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
-        val pages=registry.groups.flatMap{registry.presentationModules(it.first)}
-        val ids=pages.map{it.id}
-        assertEquals(ids.size,ids.toSet().size)
-        assertFalse(ids.contains("chat"))
-        assertFalse(ids.contains("network"))
-        assertTrue(ids.containsAll(listOf("context","router","metrics","research","explorer","media")))
-        assertEquals(registry.modules.flatMap{it.sources}.toSet(),pages.flatMap{it.sources}.toSet())
-    }
+
     @Test fun retiredMediaRoutesAreNotDashboardRoutes(){
         val modules=my.aksara.nativeapp.feature.dashboard.DashboardModules.all
         assertFalse(modules.mapNotNull{it.route}.any{it in my.aksara.nativeapp.feature.chat.RetiredMediaRoutes})
@@ -170,10 +152,10 @@ class SettingsIconContractTest {
             assertTrue("Missing attachment icon $icon",isKnownAksaraIcon(icon))
         }
     }
-    @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
+    @Test fun cameraAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard"),
+            listOf("Camera","Photos","Documents","Connector","Web Search","Smart Clipboard"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
@@ -182,7 +164,7 @@ class SettingsIconContractTest {
         assertEquals("attachment-connector",items[3].icon)
         assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[3].icon))
         assertEquals("cortex-paste",items.last().icon)
-        assertEquals("CameraVision",items[0].category)
+        assertEquals("Camera",items[0].category)
         assertFalse(items.any{it.category=="RecordVideo"})
         assertEquals("WebSearch",items[4].category)
         assertEquals("Connectors",items[3].category)

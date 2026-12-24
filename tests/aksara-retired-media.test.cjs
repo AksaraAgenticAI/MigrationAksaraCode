@@ -27,15 +27,33 @@ test("retired media sources, services, dependencies and permissions are gone",()
  assert.doesNotMatch(manifest,/MediaSessionService|FOREGROUND_SERVICE_MEDIA_PLAYBACK|mediaPlayback/);
  const gradle=read("android-native/app/build.gradle.kts");
  for(const a of ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-session","media3-ui"]) assert.ok(!gradle.includes("androidx.media3:"+a+":"),a);
- // Shared media infrastructure stays: Camera effects and transcoding use Transformer/Effect.
- for(const a of ["media3-transformer","media3-effect"]) assert.ok(gradle.includes("androidx.media3:"+a+":"),a);
+ assert.ok(!gradle.includes("androidx.media3"),"the integrations declare the media libraries they use");
  assert.doesNotMatch(read(chat+"AksaraWorkspaceNavigation.kt"),/MediaPlaybackActivity/);
+});
+
+test("Camera Vision is gone and the phone's own camera takes the photo",()=>{
+ const sources=fs.readdirSync(path.join(root,chat)).filter(name=>name.startsWith("Camera"));
+ assert.deepEqual(sources,[]);
+ for(const p of [app+"jni/camera",app+"jni/camera_accelerator","android-native/tools/build_camera_raw.py","android-native/tools/build_camera_accelerators.py"])
+  assert.ok(!fs.existsSync(path.join(root,p)),p);
+ const gradle=read("android-native/app/build.gradle.kts");
+ for(const a of ["androidx.camera","org.opencv","com.google.mediapipe","prepareCamera","Depth-Anything","ESRGAN"]) assert.ok(!gradle.includes(a),a);
+ // E5 runs on it; only the camera models are gone.
+ assert.match(gradle,/onnxruntime-android/);
+ const camera=read(chat+"PhoneCamera.kt");
+ assert.match(camera,/ActivityResultContracts\.TakePicture\(\)/);
+ // Android refuses the camera app to an application that declares CAMERA without holding it.
+ assert.match(camera,/AksaraPermissions\.request\(context,AksaraPermission\.CAMERA,explicit=true\)/);
+ assert.match(read(app+"AndroidManifest.xml"),/android\.permission\.CAMERA/);
+ assert.match(read(app+"res/xml/autonomous_file_paths.xml"),/<cache-path name="camera" path="camera\/" \/>/);
+ // Photos a person saved as references in Camera Vision are theirs; the upgrade does not delete them.
+ assert.doesNotMatch(read(app+"java/my/aksara/nativeapp/core/storage/RetiredMediaCleanup.kt"),/camera-visual-references/);
 });
 
 test("stale retired routes close safely and app-private state is cleaned once without touching user media",()=>{
  const overlay=read(chat+"AksaraOverlay.kt");
  assert.match(overlay,/if\(kind in RetiredMediaRoutes\) \{\s*LaunchedEffect\(kind\) \{ onClose\(\) \}\s*return/);
- assert.match(read(chat+"AksaraUtilityPage.kt"),/RetiredMediaRoutes=setOf\("music-player","video-editor"\)/);
+ assert.match(overlay,/RetiredMediaRoutes=setOf\("music-player","video-editor"\)/);
  const cleanup=read(app+"java/my/aksara/nativeapp/core/storage/RetiredMediaCleanup.kt");
  assert.match(cleanup,/"aksara_music_preferences", "aksara_music_discovery_v3"/);
  assert.match(cleanup,/deleteSharedPreferences/);

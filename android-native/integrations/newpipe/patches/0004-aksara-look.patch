@@ -1,0 +1,971 @@
+diff --git a/app/src/main/java/org/schabi/newpipe/App.kt b/app/src/main/java/org/schabi/newpipe/App.kt
+index d6bb67d..d2532a5 100644
+--- a/app/src/main/java/org/schabi/newpipe/App.kt
++++ b/app/src/main/java/org/schabi/newpipe/App.kt
+@@ -27,6 +27,8 @@ import java.net.SocketException
+ import org.acra.ACRA.init
+ import org.acra.config.CoreConfigurationBuilder
+ import org.schabi.newpipe.error.ReCaptchaActivity
++import net.newpipe.app.aksara.StreamLook
++import org.schabi.newpipe.aksara.AksaraScreens
+ import org.schabi.newpipe.extractor.NewPipe
+ import org.schabi.newpipe.extractor.downloader.Downloader
+ import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
+@@ -280,8 +282,10 @@ class App private constructor(application: Application) :
+         /** Sets this process up, once. The host application calls it. */
+         @JvmStatic
+         @Synchronized
+-        fun start(application: Application) {
++        @JvmOverloads
++        fun start(application: Application, look: (() -> StreamLook)? = null) {
+             if (::instance.isInitialized) return
++            if (look != null) AksaraScreens.follow(application, look)
+             instance = App(application)
+             instance.begin(application)
+         }
+diff --git a/app/src/main/java/org/schabi/newpipe/MainActivity.java b/app/src/main/java/org/schabi/newpipe/MainActivity.java
+index 927483a..755c21b 100644
+--- a/app/src/main/java/org/schabi/newpipe/MainActivity.java
++++ b/app/src/main/java/org/schabi/newpipe/MainActivity.java
+@@ -395,20 +395,6 @@ public class MainActivity extends AppCompatActivity {
+ 
+     private void setupDrawerHeader() {
+         drawerHeaderBinding.drawerHeaderActionButton.setOnClickListener(view -> toggleServices());
+-
+-        // If the current app name is bigger than the default "NewPipe" (7 chars),
+-        // let the text view grow a little more as well.
+-        if (getString(R.string.app_name).length() > "NewPipe".length()) {
+-            final ViewGroup.LayoutParams layoutParams =
+-                    drawerHeaderBinding.drawerHeaderNewpipeTitle.getLayoutParams();
+-            layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+-            drawerHeaderBinding.drawerHeaderNewpipeTitle.setLayoutParams(layoutParams);
+-            drawerHeaderBinding.drawerHeaderNewpipeTitle.setMaxLines(2);
+-            drawerHeaderBinding.drawerHeaderNewpipeTitle.setMinWidth(getResources()
+-                    .getDimensionPixelSize(R.dimen.drawer_header_newpipe_title_default_width));
+-            drawerHeaderBinding.drawerHeaderNewpipeTitle.setMaxWidth(getResources()
+-                    .getDimensionPixelSize(R.dimen.drawer_header_newpipe_title_max_width));
+-        }
+     }
+ 
+     private void toggleServices() {
+diff --git a/app/src/main/java/org/schabi/newpipe/RouterActivity.java b/app/src/main/java/org/schabi/newpipe/RouterActivity.java
+index 2997f93..6cbaf3b 100644
+--- a/app/src/main/java/org/schabi/newpipe/RouterActivity.java
++++ b/app/src/main/java/org/schabi/newpipe/RouterActivity.java
+@@ -119,7 +119,8 @@ public class RouterActivity extends AppCompatActivity {
+     @Override
+     protected void onCreate(final Bundle savedInstanceState) {
+         ThemeHelper.setDayNightMode(this);
+-        setTheme(ThemeHelper.isLightThemeSelected(this)
++        setTheme(ThemeHelper.isGlass(this) ? R.style.RouterActivityThemeGlass
++                : ThemeHelper.isLightThemeSelected(this)
+                 ? R.style.RouterActivityThemeLight : R.style.RouterActivityThemeDark);
+ 
+         // Pass-through touch events to background activities
+@@ -582,8 +583,7 @@ public class RouterActivity extends AppCompatActivity {
+     }
+ 
+     protected Context getThemeWrapperContext() {
+-        return new ContextThemeWrapper(this, ThemeHelper.isLightThemeSelected(this)
+-                ? R.style.LightTheme : R.style.DarkTheme);
++        return new ContextThemeWrapper(this, ThemeHelper.getThemeForService(this, -1));
+     }
+ 
+     private void setDialogButtonsState(final AlertDialog dialog, final boolean state) {
+diff --git a/app/src/main/java/org/schabi/newpipe/fragments/MainFragment.java b/app/src/main/java/org/schabi/newpipe/fragments/MainFragment.java
+index 1a5e5aa..dc4db7a 100644
+--- a/app/src/main/java/org/schabi/newpipe/fragments/MainFragment.java
++++ b/app/src/main/java/org/schabi/newpipe/fragments/MainFragment.java
+@@ -4,13 +4,9 @@ import static android.widget.RelativeLayout.ABOVE;
+ import static android.widget.RelativeLayout.ALIGN_PARENT_BOTTOM;
+ import static android.widget.RelativeLayout.ALIGN_PARENT_TOP;
+ import static android.widget.RelativeLayout.BELOW;
+-import static com.google.android.material.tabs.TabLayout.INDICATOR_GRAVITY_BOTTOM;
+-import static com.google.android.material.tabs.TabLayout.INDICATOR_GRAVITY_TOP;
+ 
+ import android.content.Context;
+ import android.content.SharedPreferences;
+-import android.content.res.ColorStateList;
+-import android.graphics.Color;
+ import android.os.Bundle;
+ import android.util.Log;
+ import android.view.LayoutInflater;
+@@ -21,7 +17,6 @@ import android.view.View;
+ import android.view.ViewGroup;
+ import android.widget.RelativeLayout;
+ 
+-import androidx.annotation.ColorInt;
+ import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
+ import androidx.appcompat.app.ActionBar;
+@@ -44,7 +39,6 @@ import org.schabi.newpipe.settings.tabs.Tab;
+ import org.schabi.newpipe.settings.tabs.TabsManager;
+ import org.schabi.newpipe.util.NavigationHelper;
+ import org.schabi.newpipe.util.ServiceHelper;
+-import org.schabi.newpipe.util.ThemeHelper;
+ import org.schabi.newpipe.views.ScrollableTabLayout;
+ 
+ import java.util.ArrayList;
+@@ -237,23 +231,8 @@ public class MainFragment extends BaseFragment implements TabLayout.OnTabSelecte
+         tabParams.addRule(bottom ? ALIGN_PARENT_BOTTOM : ALIGN_PARENT_TOP);
+         pagerParams.removeRule(bottom ? BELOW : ABOVE);
+         pagerParams.addRule(bottom ? ABOVE : BELOW, R.id.main_tab_layout);
+-        tabLayout.setSelectedTabIndicatorGravity(
+-                bottom ? INDICATOR_GRAVITY_TOP : INDICATOR_GRAVITY_BOTTOM);
+-
+         tabLayout.setLayoutParams(tabParams);
+         viewPager.setLayoutParams(pagerParams);
+-
+-        // change the background and icon color of the tab layout:
+-        // service-colored at the top, app-background-colored at the bottom
+-        tabLayout.setBackgroundColor(ThemeHelper.resolveColorFromAttr(requireContext(),
+-                bottom ? android.R.attr.windowBackground : R.attr.colorPrimary));
+-
+-        @ColorInt final int iconColor = bottom
+-                ? ThemeHelper.resolveColorFromAttr(requireContext(), android.R.attr.colorAccent)
+-                : Color.WHITE;
+-        tabLayout.setTabRippleColor(ColorStateList.valueOf(iconColor).withAlpha(32));
+-        tabLayout.setTabIconTint(ColorStateList.valueOf(iconColor));
+-        tabLayout.setSelectedTabIndicatorColor(iconColor);
+     }
+ 
+     @Override
+diff --git a/app/src/main/java/org/schabi/newpipe/fragments/detail/VideoDetailFragment.java b/app/src/main/java/org/schabi/newpipe/fragments/detail/VideoDetailFragment.java
+index 5930721..73147b0 100644
+--- a/app/src/main/java/org/schabi/newpipe/fragments/detail/VideoDetailFragment.java
++++ b/app/src/main/java/org/schabi/newpipe/fragments/detail/VideoDetailFragment.java
+@@ -115,7 +115,6 @@ import org.schabi.newpipe.util.NavigationHelper;
+ import org.schabi.newpipe.util.PermissionHelper;
+ import org.schabi.newpipe.util.PlayButtonHelper;
+ import org.schabi.newpipe.util.StreamTypeUtil;
+-import org.schabi.newpipe.util.ThemeHelper;
+ import org.schabi.newpipe.util.external_communication.KoreUtils;
+ import org.schabi.newpipe.util.external_communication.ShareUtils;
+ import org.schabi.newpipe.util.image.CoilHelper;
+@@ -1595,13 +1594,13 @@ public final class VideoDetailFragment
+ 
+         if (info.getDuration() > 0) {
+             binding.detailDurationView.setText(Localization.getDurationString(info.getDuration()));
+-            binding.detailDurationView.setBackgroundColor(
+-                    ContextCompat.getColor(activity, R.color.duration_background_color));
++            binding.detailDurationView.setBackgroundTintList(
++                    ContextCompat.getColorStateList(activity, R.color.duration_background_color));
+             animate(binding.detailDurationView, true, 100);
+         } else if (info.getStreamType() == StreamType.LIVE_STREAM) {
+             binding.detailDurationView.setText(R.string.duration_live);
+-            binding.detailDurationView.setBackgroundColor(
+-                    ContextCompat.getColor(activity, R.color.live_duration_background_color));
++            binding.detailDurationView.setBackgroundTintList(
++                    ContextCompat.getColorStateList(activity, R.color.live_duration_background_color));
+             animate(binding.detailDurationView, true, 100);
+         } else {
+             binding.detailDurationView.setVisibility(View.GONE);
+@@ -2000,8 +1999,7 @@ public final class VideoDetailFragment
+         }
+         activity.getWindow().getDecorView().setSystemUiVisibility(0);
+         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+-        activity.getWindow().setStatusBarColor(ThemeHelper.resolveColorFromAttr(
+-                requireContext(), android.R.attr.colorPrimary));
++        activity.getWindow().setStatusBarColor(Color.TRANSPARENT);
+     }
+ 
+     private void hideSystemUi() {
+diff --git a/app/src/main/java/org/schabi/newpipe/info_list/holder/StreamMiniInfoItemHolder.java b/app/src/main/java/org/schabi/newpipe/info_list/holder/StreamMiniInfoItemHolder.java
+index 73f66b5..fa224e6 100644
+--- a/app/src/main/java/org/schabi/newpipe/info_list/holder/StreamMiniInfoItemHolder.java
++++ b/app/src/main/java/org/schabi/newpipe/info_list/holder/StreamMiniInfoItemHolder.java
+@@ -57,7 +57,7 @@ public class StreamMiniInfoItemHolder extends InfoItemHolder {
+ 
+         if (item.getDuration() > 0) {
+             itemDurationView.setText(Localization.getDurationString(item.getDuration()));
+-            itemDurationView.setBackgroundColor(ContextCompat.getColor(itemBuilder.getContext(),
++            itemDurationView.setBackgroundTintList(ContextCompat.getColorStateList(itemBuilder.getContext(),
+                     R.color.duration_background_color));
+             itemDurationView.setVisibility(View.VISIBLE);
+ 
+@@ -77,7 +77,7 @@ public class StreamMiniInfoItemHolder extends InfoItemHolder {
+             }
+         } else if (StreamTypeUtil.isLiveStream(item.getStreamType())) {
+             itemDurationView.setText(R.string.duration_live);
+-            itemDurationView.setBackgroundColor(ContextCompat.getColor(itemBuilder.getContext(),
++            itemDurationView.setBackgroundTintList(ContextCompat.getColorStateList(itemBuilder.getContext(),
+                     R.color.live_duration_background_color));
+             itemDurationView.setVisibility(View.VISIBLE);
+             itemProgressView.setVisibility(View.GONE);
+diff --git a/app/src/main/java/org/schabi/newpipe/local/feed/item/StreamItem.kt b/app/src/main/java/org/schabi/newpipe/local/feed/item/StreamItem.kt
+index 258a67a..7023176 100644
+--- a/app/src/main/java/org/schabi/newpipe/local/feed/item/StreamItem.kt
++++ b/app/src/main/java/org/schabi/newpipe/local/feed/item/StreamItem.kt
+@@ -71,8 +71,8 @@ data class StreamItem(
+ 
+         if (stream.duration > 0) {
+             viewBinding.itemDurationView.text = Localization.getDurationString(stream.duration)
+-            viewBinding.itemDurationView.setBackgroundColor(
+-                ContextCompat.getColor(
++            viewBinding.itemDurationView.setBackgroundTintList(
++                ContextCompat.getColorStateList(
+                     viewBinding.itemDurationView.context,
+                     R.color.duration_background_color
+                 )
+@@ -88,8 +88,8 @@ data class StreamItem(
+             }
+         } else if (StreamTypeUtil.isLiveStream(stream.streamType)) {
+             viewBinding.itemDurationView.setText(R.string.duration_live)
+-            viewBinding.itemDurationView.setBackgroundColor(
+-                ContextCompat.getColor(
++            viewBinding.itemDurationView.setBackgroundTintList(
++                ContextCompat.getColorStateList(
+                     viewBinding.itemDurationView.context,
+                     R.color.live_duration_background_color
+                 )
+diff --git a/app/src/main/java/org/schabi/newpipe/local/holder/LocalPlaylistStreamItemHolder.java b/app/src/main/java/org/schabi/newpipe/local/holder/LocalPlaylistStreamItemHolder.java
+index 7dc71bf..e3bc66b 100644
+--- a/app/src/main/java/org/schabi/newpipe/local/holder/LocalPlaylistStreamItemHolder.java
++++ b/app/src/main/java/org/schabi/newpipe/local/holder/LocalPlaylistStreamItemHolder.java
+@@ -65,7 +65,7 @@ public class LocalPlaylistStreamItemHolder extends LocalItemHolder {
+         if (item.getStreamEntity().getDuration() > 0) {
+             itemDurationView.setText(Localization
+                     .getDurationString(item.getStreamEntity().getDuration()));
+-            itemDurationView.setBackgroundColor(ContextCompat.getColor(itemBuilder.getContext(),
++            itemDurationView.setBackgroundTintList(ContextCompat.getColorStateList(itemBuilder.getContext(),
+                     R.color.duration_background_color));
+             itemDurationView.setVisibility(View.VISIBLE);
+ 
+diff --git a/app/src/main/java/org/schabi/newpipe/local/holder/LocalStatisticStreamItemHolder.java b/app/src/main/java/org/schabi/newpipe/local/holder/LocalStatisticStreamItemHolder.java
+index f26a76a..10ab6e0 100644
+--- a/app/src/main/java/org/schabi/newpipe/local/holder/LocalStatisticStreamItemHolder.java
++++ b/app/src/main/java/org/schabi/newpipe/local/holder/LocalStatisticStreamItemHolder.java
+@@ -94,7 +94,7 @@ public class LocalStatisticStreamItemHolder extends LocalItemHolder {
+         if (item.getStreamEntity().getDuration() > 0) {
+             itemDurationView.
+                     setText(Localization.getDurationString(item.getStreamEntity().getDuration()));
+-            itemDurationView.setBackgroundColor(ContextCompat.getColor(itemBuilder.getContext(),
++            itemDurationView.setBackgroundTintList(ContextCompat.getColorStateList(itemBuilder.getContext(),
+                     R.color.duration_background_color));
+             itemDurationView.setVisibility(View.VISIBLE);
+ 
+diff --git a/app/src/main/java/org/schabi/newpipe/player/ui/VideoPlayerUi.java b/app/src/main/java/org/schabi/newpipe/player/ui/VideoPlayerUi.java
+index 65af3c4..d1f94cb 100644
+--- a/app/src/main/java/org/schabi/newpipe/player/ui/VideoPlayerUi.java
++++ b/app/src/main/java/org/schabi/newpipe/player/ui/VideoPlayerUi.java
+@@ -182,9 +182,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
+                 .setText(PlayerHelper.resizeTypeOf(context, binding.surfaceView.getResizeMode()));
+ 
+         binding.playbackSeekBar.getThumb()
+-                .setColorFilter(new PorterDuffColorFilter(Color.RED, PorterDuff.Mode.SRC_IN));
++                .setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+         binding.playbackSeekBar.getProgressDrawable()
+-                .setColorFilter(new PorterDuffColorFilter(Color.RED, PorterDuff.Mode.MULTIPLY));
++                .setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+ 
+         final ContextThemeWrapper themeWrapper = new ContextThemeWrapper(context,
+                 R.style.DarkPopupMenu);
+@@ -854,7 +854,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
+ 
+         binding.playbackSeekBar.setEnabled(false);
+         binding.playbackSeekBar.getThumb()
+-                .setColorFilter(new PorterDuffColorFilter(Color.RED, PorterDuff.Mode.SRC_IN));
++                .setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+ 
+         binding.loadingPanel.setBackgroundColor(Color.BLACK);
+         animate(binding.loadingPanel, true, 0);
+@@ -873,7 +873,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
+ 
+         binding.playbackSeekBar.setEnabled(true);
+         binding.playbackSeekBar.getThumb()
+-                .setColorFilter(new PorterDuffColorFilter(Color.RED, PorterDuff.Mode.SRC_IN));
++                .setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+ 
+         binding.loadingPanel.setVisibility(View.GONE);
+ 
+diff --git a/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java b/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java
+index 8f81e3c..d88a420 100644
+--- a/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java
++++ b/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java
+@@ -37,6 +37,8 @@ import androidx.appcompat.content.res.AppCompatResources;
+ import androidx.core.content.ContextCompat;
+ import androidx.preference.PreferenceManager;
+ 
++import net.newpipe.app.aksara.StreamLook;
++
+ import org.schabi.newpipe.R;
+ import org.schabi.newpipe.extractor.NewPipe;
+ import org.schabi.newpipe.extractor.StreamingService;
+@@ -72,6 +74,7 @@ public final class ThemeHelper {
+      *                  pass -1 to get the default style
+      */
+     public static void setTheme(final Context context, final int serviceId) {
++        followAksara(context);
+         context.setTheme(getThemeForService(context, serviceId));
+     }
+ 
+@@ -90,6 +93,29 @@ public final class ThemeHelper {
+                 && !isDeviceDarkThemeEnabled(context));
+     }
+ 
++    /**
++     * The "automatic" theme is the one that is chosen in Aksara. Reads that choice, and tells
++     * the glass whether it is followed.
++     *
++     * @param context context to get the preference
++     */
++    private static void followAksara(final Context context) {
++        StreamLook.refresh();
++        StreamLook.setFixed(!getSelectedThemeKey(context)
++                .equals(context.getString(R.string.auto_device_theme_key)));
++    }
++
++    /**
++     * Whether the screens are Aksara's Liquid Glass over its wallpaper.
++     *
++     * @param context context to get the preference
++     * @return true for Liquid Glass, false for one of the flat themes
++     */
++    public static boolean isGlass(final Context context) {
++        followAksara(context);
++        return StreamLook.isGlass();
++    }
++
+     /**
+      * Return a dialog theme styled according to the (default) selected theme.
+      *
+@@ -98,6 +124,9 @@ public final class ThemeHelper {
+      */
+     @StyleRes
+     public static int getDialogTheme(final Context context) {
++        if (isGlass(context)) {
++            return R.style.GlassDialogTheme;
++        }
+         return isLightThemeSelected(context) ? R.style.LightDialogTheme : R.style.DarkDialogTheme;
+     }
+ 
+@@ -109,6 +138,9 @@ public final class ThemeHelper {
+      */
+     @StyleRes
+     public static int getMinWidthDialogTheme(final Context context) {
++        if (isGlass(context)) {
++            return R.style.GlassDialogMinWidthTheme;
++        }
+         return isLightThemeSelected(context) ? R.style.LightDialogMinWidthTheme
+                 : R.style.DarkDialogMinWidthTheme;
+     }
+@@ -123,6 +155,9 @@ public final class ThemeHelper {
+      */
+     @StyleRes
+     public static int getThemeForService(final Context context, final int serviceId) {
++        if (isGlass(context)) {
++            return R.style.GlassTheme;
++        }
+         final Resources res = context.getResources();
+         final String lightThemeKey = res.getString(R.string.light_theme_key);
+         final String blackThemeKey = res.getString(R.string.black_theme_key);
+@@ -181,6 +216,9 @@ public final class ThemeHelper {
+ 
+     @StyleRes
+     public static int getSettingsThemeStyle(final Context context) {
++        if (isGlass(context)) {
++            return R.style.GlassSettingsTheme;
++        }
+         final Resources res = context.getResources();
+         final String lightTheme = res.getString(R.string.light_theme_key);
+         final String blackTheme = res.getString(R.string.black_theme_key);
+@@ -295,24 +333,14 @@ public final class ThemeHelper {
+     /**
+      * Get the device theme
+      * <p>
+-     * It will return true if the device 's theme is dark, false otherwise.
+-     * <p>
+-     * From https://developer.android.com/guide/topics/ui/look-and-feel/darktheme#java
++     * It will return true if Aksara's theme is dark, false otherwise. Liquid Glass has white text
++     * and counts as dark.
+      *
+      * @param context the context to use
+-     * @return true:dark theme, false:light or unknown
++     * @return true:dark theme, false:light
+      */
+     public static boolean isDeviceDarkThemeEnabled(final Context context) {
+-        final int deviceTheme = context.getResources().getConfiguration().uiMode
+-                & Configuration.UI_MODE_NIGHT_MASK;
+-        switch (deviceTheme) {
+-            case Configuration.UI_MODE_NIGHT_YES:
+-                return true;
+-            case Configuration.UI_MODE_NIGHT_UNDEFINED:
+-            case Configuration.UI_MODE_NIGHT_NO:
+-            default:
+-                return false;
+-        }
++        return StreamLook.getCurrent().getTheme() != StreamLook.Theme.LIGHT;
+     }
+ 
+     public static void setDayNightMode(final Context context) {
+@@ -328,7 +356,9 @@ public final class ThemeHelper {
+                 || selectedThemeKey.equals(res.getString(R.string.black_theme_key))) {
+             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+         } else {
+-            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
++            StreamLook.refresh();
++            AppCompatDelegate.setDefaultNightMode(isDeviceDarkThemeEnabled(context)
++                    ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+         }
+     }
+ 
+diff --git a/app/src/main/java/us/shandian/giga/ui/common/ProgressDrawable.java b/app/src/main/java/us/shandian/giga/ui/common/ProgressDrawable.java
+index 2a8077d..048667c 100644
+--- a/app/src/main/java/us/shandian/giga/ui/common/ProgressDrawable.java
++++ b/app/src/main/java/us/shandian/giga/ui/common/ProgressDrawable.java
+@@ -1,5 +1,6 @@
+ package us.shandian.giga.ui.common;
+ 
++import android.content.res.Resources;
+ import android.graphics.Canvas;
+ import android.graphics.ColorFilter;
+ import android.graphics.Paint;
+@@ -58,6 +59,11 @@ public class ProgressDrawable extends Drawable {
+ 
+         Paint paint = new Paint();
+ 
++        final float corner = 22 * Resources.getSystem().getDisplayMetrics().density;
++        final Path card = new Path();
++        card.addRoundRect(0, 0, width, height, corner, corner, Path.Direction.CW);
++        canvas.clipPath(card);
++
+         paint.setColor(mBackgroundColor);
+         canvas.drawRect(0, 0, width, height, paint);
+ 
+diff --git a/app/src/main/res/layout/settings_layout.xml b/app/src/main/res/layout/settings_layout.xml
+index 1b7b8b5..ad2b8f7 100644
+--- a/app/src/main/res/layout/settings_layout.xml
++++ b/app/src/main/res/layout/settings_layout.xml
+@@ -14,6 +14,7 @@
+         android:id="@+id/settings_fragment_holder"
+         android:layout_width="match_parent"
+         android:layout_height="match_parent"
+-        android:layout_marginTop="?attr/actionBarSize" />
++        android:layout_marginTop="?attr/actionBarSize"
++        android:paddingTop="6dp" />
+ 
+ </RelativeLayout>
+diff --git a/app/src/main/res/values-night/colors.xml b/app/src/main/res/values-night/colors.xml
+index 99026e7..863e4d4 100644
+--- a/app/src/main/res/values-night/colors.xml
++++ b/app/src/main/res/values-night/colors.xml
+@@ -2,4 +2,5 @@
+ <resources>
+     <color name="contrastColor">@color/white</color>
+     <color name="defaultIconTint">@color/white</color>
++    <color name="subscribe_text_color">#06201D</color>
+ </resources>
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index 73e8a0c..00ac091 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -4,48 +4,48 @@
+     <color name="contrastColor">@color/black</color>
+     <color name="defaultIconTint">@color/black</color>
+ 
+-    <color name="ic_launcher_background">#CD201F</color>
++    <color name="ic_launcher_background">#155D55</color>
+ 
+-    <color name="placeholder_background">#999999</color>
+-    <color name="placeholder_foreground">#6C6C6C</color>
++    <color name="placeholder_background">#407F8F92</color>
++    <color name="placeholder_foreground">#99808F92</color>
+ 
+     <!-- Light Theme -->
+-    <color name="light_background_color">#EEEEEE</color>
+-    <color name="light_dialog_background_color">#EEEEEE</color>
+-    <color name="light_settings_accent_color">#e53935</color>
++    <color name="light_background_color">#F5F1EB</color>
++    <color name="light_dialog_background_color">#FFFCF8</color>
++    <color name="light_settings_accent_color">#155D55</color>
+     <color name="light_separator_color">#32000000</color>
+     <color name="light_ripple_color">#48868686</color>
+     <color name="light_selected_color">#2a868686</color>
+-    <color name="light_contrast_background_color">#1fa6a6a6</color>
++    <color name="light_contrast_background_color">#00000000</color>
+     <color name="light_shadow_start_color">#5a000000</color>
+     <color name="light_license_background_color">#ffffff</color>
+     <color name="light_license_text_color">#212121</color>
+-    <color name="light_card_item_background_color">#F8F8F8</color>
+-    <color name="light_card_item_contrast_color">#E9E9E9</color>
++    <color name="light_card_item_background_color">#FFFCF8</color>
++    <color name="light_card_item_contrast_color">#E9E2D9</color>
+     <color name="light_border_color">#33000000</color>
+ 
+     <!-- Dark Theme -->
+-    <color name="dark_background_color">#222222</color>
+-    <color name="dark_dialog_background_color">#424242</color>
+-    <color name="dark_settings_accent_color">#ff5252</color>
++    <color name="dark_background_color">#000000</color>
++    <color name="dark_dialog_background_color">#161616</color>
++    <color name="dark_settings_accent_color">#7CC9BB</color>
+     <color name="dark_separator_color">#0affffff</color>
+     <color name="dark_ripple_color">#48ffffff</color>
+     <color name="dark_selected_color">#2affffff</color>
+-    <color name="dark_contrast_background_color">#1f717171</color>
++    <color name="dark_contrast_background_color">#00000000</color>
+     <color name="dark_shadow_start_color">#82000000</color>
+     <color name="dark_license_background_color">#424242</color>
+     <color name="dark_license_text_color">#ffffff</color>
+     <color name="dark_queue_background_color">#af000000</color>
+-    <color name="dark_card_item_background_color">#313131</color>
+-    <color name="dark_card_item_contrast_color">#474747</color>
++    <color name="dark_card_item_background_color">#161616</color>
++    <color name="dark_card_item_contrast_color">#262626</color>
+     <color name="dark_border_color">#33FFFFFF</color>
+ 
+     <!-- Black Theme -->
+     <color name="black_background_color">#000000</color>
+     <color name="black_settings_accent_color">@color/dark_settings_accent_color</color>
+     <color name="black_separator_color">#1effffff</color>
+-    <color name="black_contrast_background_color">#23454545</color>
+-    <color name="black_card_item_background_color">#0F0F0F</color>
++    <color name="black_contrast_background_color">#00000000</color>
++    <color name="black_card_item_background_color">#0B0B0B</color>
+     <color name="black_card_item_contrast_color">#202020</color>
+     <color name="black_border_color">#25FFFFFF</color>
+ 
+@@ -53,28 +53,28 @@
+     <color name="queue_background_color">@color/dark_queue_background_color</color>
+     <color name="drawer_header_font_color">#F2FFFFFF</color>
+     <color name="duration_background_color">#aa000000</color>
+-    <color name="live_duration_background_color">#c8E53935</color>
++    <color name="live_duration_background_color">#E0C62828</color>
+     <color name="playlist_stream_count_background_color">#e6000000</color>
+     <color name="duration_text_color">#EEFFFFFF</color>
+     <color name="video_overlay_color">#64000000</color>
+ 
+-    <color name="subscribe_text_color">#fff</color>
+-    <color name="subscribed_background_color">#d6d6d6</color>
+-    <color name="subscribed_text_color">#717171</color>
++    <color name="subscribe_text_color">#FFFCF8</color>
++    <color name="subscribed_background_color">#4A5B5C</color>
++    <color name="subscribed_text_color">#F4F7FB</color>
+ 
+     <color name="transparent_background_color">#00000000</color>
+     <color name="selected_background_color">#96717171</color>
+ 
+     <!-- GigaGet theme -->
+-    <color name="bluegray">#607D8B</color>
++    <color name="bluegray">#1F4F4A</color>
+ 
+     <!-- GigaGet download Theme colors -->
+-    <color name="audio_left_to_load_color">#555555</color>
+-    <color name="audio_already_load_color">#000000</color>
+-    <color name="video_left_to_load_color">#CD5656</color>
+-    <color name="video_already_load_color">#BC211D</color>
+-    <color name="subtitle_left_to_load_color">#008ea4</color>
+-    <color name="subtitle_already_load_color">#005a71</color>
++    <color name="audio_left_to_load_color">#24494A</color>
++    <color name="audio_already_load_color">#1F7A6D</color>
++    <color name="video_left_to_load_color">#2C3E57</color>
++    <color name="video_already_load_color">#2F6299</color>
++    <color name="subtitle_left_to_load_color">#454736</color>
++    <color name="subtitle_already_load_color">#6E7339</color>
+ 
+     <!-- GigaGet Component colors -->
+     <color name="white">#FFFFFF</color>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 7eff35f..8979e66 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -776,7 +776,7 @@
+     <string name="paid_content">This content is only available to users who have paid, so it cannot be streamed or downloaded by NewPipe.</string>
+     <string name="featured">Featured</string>
+     <string name="radio">Radio</string>
+-    <string name="auto_device_theme_title">Automatic (device theme)</string>
++    <string name="auto_device_theme_title">Same as Aksara</string>
+     <string name="night_theme_summary">Select your favorite night theme — %s</string>
+     <string name="select_night_theme_toast">You can select your favorite night theme below</string>
+     <string name="night_theme_available">This option is only available if %s is selected for Theme</string>
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index 164f106..ea35f44 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -14,10 +14,10 @@
+     <style name="OpeningTheme" parent="Base.OpeningTheme" />
+ 
+     <!-- Base Theme -->
+-    <style name="Base.V21" parent="Theme.AppCompat.DayNight.NoActionBar">
+-        <item name="actionColor">@color/white</item>
++    <style name="Base.V21" parent="AksaraBase">
++        <item name="actionColor">@color/contrastColor</item>
+         <item name="floatingActionButtonStyle">@style/FloatingActionButtonTheme</item>
+-        <item name="toolbarSearchColor">@color/white</item>
++        <item name="toolbarSearchColor">@color/contrastColor</item>
+         <item name="colorControlActivated">?attr/colorPrimary</item>
+     </style>
+     <style name="Base" parent="Base.V21"/>
+@@ -28,6 +28,12 @@
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+         <item name="colorAccent">@color/light_youtube_accent_color</item>
+         <item name="android:windowBackground">@color/light_background_color</item>
++        <item name="android:windowLightStatusBar">true</item>
++        <item name="android:textColorPrimary">@color/aksara_light_primary</item>
++        <item name="android:textColorSecondary">@color/aksara_light_secondary</item>
++        <item name="aksaraSurface">@color/light_card_item_background_color</item>
++        <item name="alertDialogTheme">@style/AksaraAlert.Light</item>
++        <item name="android:alertDialogTheme">@style/AksaraAlert.Light</item>
+         <item name="windowBackground">@color/light_background_color</item>
+ 
+         <item name="separator_color">@color/light_separator_color</item>
+@@ -52,6 +58,9 @@
+         <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
+         <item name="colorAccent">@color/dark_youtube_accent_color</item>
+         <item name="android:windowBackground">@color/dark_background_color</item>
++        <item name="android:textColorPrimary">@color/aksara_flat_primary</item>
++        <item name="android:textColorSecondary">@color/aksara_flat_secondary</item>
++        <item name="aksaraSurface">@color/dark_card_item_background_color</item>
+         <item name="windowBackground">@color/dark_background_color</item>
+ 
+         <item name="separator_color">@color/dark_separator_color</item>
+@@ -79,6 +88,7 @@
+         <item name="contrast_background_color">@color/black_contrast_background_color</item>
+ 
+         <item name="card_item_background_color">@color/black_card_item_background_color</item>
++        <item name="aksaraSurface">@color/black_card_item_background_color</item>
+         <item name="card_item_contrast_color">@color/black_card_item_contrast_color</item>
+         <item name="border_color">@color/black_border_color</item>
+         <item name="dashed_border">@drawable/dashed_border_black</item>
+@@ -87,19 +97,21 @@
+     <style name="BlackTheme" parent="Base.BlackTheme"/>
+ 
+     <!-- Dialogs -->
+-    <style name="LightDialogTheme" parent="Theme.AppCompat.DayNight.Dialog">
++    <style name="LightDialogTheme" parent="AksaraDialogType">
+         <item name="colorPrimary">@color/light_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+         <item name="colorAccent">@color/light_youtube_accent_color</item>
+-        <item name="android:windowBackground">@color/light_dialog_background_color</item>
++        <item name="android:windowBackground">@drawable/aksara_dialog</item>
++        <item name="aksaraSurface">@color/light_dialog_background_color</item>
+         <item name="windowBackground">@color/light_dialog_background_color</item>
+     </style>
+ 
+-    <style name="DarkDialogTheme" parent="Theme.AppCompat.DayNight.Dialog">
++    <style name="DarkDialogTheme" parent="AksaraDialogType">
+         <item name="colorPrimary">@color/dark_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
+         <item name="colorAccent">@color/dark_youtube_accent_color</item>
+-        <item name="android:windowBackground">@color/dark_dialog_background_color</item>
++        <item name="android:windowBackground">@drawable/aksara_dialog</item>
++        <item name="aksaraSurface">@color/dark_dialog_background_color</item>
+         <item name="windowBackground">@color/dark_dialog_background_color</item>
+     </style>
+ 
+@@ -107,7 +119,8 @@
+         <item name="colorPrimary">@color/light_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+         <item name="colorAccent">@color/light_youtube_accent_color</item>
+-        <item name="android:windowBackground">@color/light_dialog_background_color</item>
++        <item name="android:windowBackground">@drawable/aksara_dialog</item>
++        <item name="aksaraSurface">@color/light_dialog_background_color</item>
+         <item name="windowBackground">@color/light_dialog_background_color</item>
+     </style>
+ 
+@@ -115,21 +128,31 @@
+         <item name="colorPrimary">@color/dark_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
+         <item name="colorAccent">@color/dark_youtube_accent_color</item>
+-        <item name="android:windowBackground">@color/dark_dialog_background_color</item>
++        <item name="android:windowBackground">@drawable/aksara_dialog</item>
++        <item name="aksaraSurface">@color/dark_dialog_background_color</item>
+         <item name="windowBackground">@color/dark_dialog_background_color</item>
+     </style>
+ 
+     <!-- Settings -->
+     <style name="LightSettingsTheme" parent="LightTheme">
+         <item name="colorAccent">@color/light_settings_accent_color</item>
++        <item name="android:selectableItemBackground">@drawable/aksara_setting_row</item>
++        <item name="android:listPreferredItemPaddingStart">28dp</item>
++        <item name="android:listPreferredItemPaddingEnd">28dp</item>
+     </style>
+ 
+     <style name="DarkSettingsTheme" parent="DarkTheme">
+         <item name="colorAccent">@color/dark_settings_accent_color</item>
++        <item name="android:selectableItemBackground">@drawable/aksara_setting_row</item>
++        <item name="android:listPreferredItemPaddingStart">28dp</item>
++        <item name="android:listPreferredItemPaddingEnd">28dp</item>
+     </style>
+ 
+     <style name="BlackSettingsTheme" parent="BlackTheme">
+         <item name="colorAccent">@color/black_settings_accent_color</item>
++        <item name="android:selectableItemBackground">@drawable/aksara_setting_row</item>
++        <item name="android:listPreferredItemPaddingStart">28dp</item>
++        <item name="android:listPreferredItemPaddingEnd">28dp</item>
+     </style>
+ 
+     <!-- Router Activity -->
+@@ -154,5 +177,9 @@
+     </style>
+ 
+     <style name="RouterActivityThemeDark" parent="Base.RouterActivityThemeDark" />
++    <style name="RouterActivityThemeGlass" parent="RouterActivityThemeDark">
++        <item name="alertDialogTheme">@style/AksaraAlert.Glass</item>
++        <item name="android:alertDialogTheme">@style/AksaraAlert.Glass</item>
++    </style>
+ 
+ </resources>
+diff --git a/app/src/main/res/values/styles_misc.xml b/app/src/main/res/values/styles_misc.xml
+index 06ee2a3..f8d4852 100644
+--- a/app/src/main/res/values/styles_misc.xml
++++ b/app/src/main/res/values/styles_misc.xml
+@@ -63,12 +63,12 @@
+     </style>
+ 
+     <style name="FloatingActionButtonTheme" parent="Widget.Design.FloatingActionButton">
+-        <item name="tint">?attr/actionColor</item>
++        <item name="tint">@color/subscribe_text_color</item>
+     </style>
+ 
+     <style name="DarkPopupMenu" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
+ 
+-    <style name="ToolbarTheme" parent="ThemeOverlay.AppCompat.Dark.ActionBar">
++    <style name="ToolbarTheme" parent="ThemeOverlay.AppCompat.DayNight.ActionBar">
+         <item name="popupTheme">@style/ToolbarPopupTheme</item>
+         <item name="android:textColorPrimary">?attr/actionColor</item>
+         <item name="android:textColorSecondary">?attr/actionColor</item>
+@@ -88,6 +88,9 @@
+     </style>
+ 
+     <style name="WhiteTintTheme">
++        <item name="colorAccent">@color/dark_youtube_accent_color</item>
++        <item name="colorControlActivated">@color/dark_youtube_accent_color</item>
++        <item name="colorControlNormal">@color/white</item>
+         <item name="tint">@color/white</item>
+         <item name="iconTint">@color/white</item>
+     </style>
+diff --git a/shared/src/androidMain/kotlin/net/newpipe/app/ComposeActivity.kt b/shared/src/androidMain/kotlin/net/newpipe/app/ComposeActivity.kt
+index b5b871a..59dd414 100644
+--- a/shared/src/androidMain/kotlin/net/newpipe/app/ComposeActivity.kt
++++ b/shared/src/androidMain/kotlin/net/newpipe/app/ComposeActivity.kt
+@@ -9,13 +9,14 @@ import android.os.Bundle
+ import androidx.activity.ComponentActivity
+ import androidx.activity.compose.setContent
+ import androidx.activity.enableEdgeToEdge
++import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.DisposableEffect
++import androidx.compose.ui.graphics.luminance
+ import androidx.compose.ui.platform.LocalView
+ import androidx.core.view.WindowCompat
+ import kotlinx.serialization.json.Json
+ import net.newpipe.Constants
+ import net.newpipe.app.navigation.Destination
+-import net.newpipe.app.theme.currentService
+ 
+ /**
+  * Entry point for compose-related UI components on Android
+@@ -34,11 +35,11 @@ class ComposeActivity : ComponentActivity() {
+                 onCloseRequest = ::finish
+             ) {
+                 val view = LocalView.current
+-                val service = currentService()
++                val light = MaterialTheme.colorScheme.onSurface.luminance() < 0.5f
+ 
+-                DisposableEffect(service) {
++                DisposableEffect(light) {
+                     val windowController = WindowCompat.getInsetsController(window, view)
+-                    windowController.isAppearanceLightStatusBars = service.isSchemeColorDensityLight
++                    windowController.isAppearanceLightStatusBars = light
+                     onDispose {
+                         windowController.isAppearanceLightStatusBars = false
+                     }
+diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
+index 65dd231..7a0562e 100644
+--- a/shared/src/commonMain/composeResources/values/strings.xml
++++ b/shared/src/commonMain/composeResources/values/strings.xml
+@@ -55,7 +55,7 @@
+     <string name="light_theme_title">Light</string>
+     <string name="dark_theme_title">Dark</string>
+     <string name="black_theme_title">Black</string>
+-    <string name="auto_device_theme_title">Automatic (device theme)</string>
++    <string name="auto_device_theme_title">Same as Aksara</string>
+     <string name="night_theme_title">Night theme</string>
+     <string name="night_theme_summary">Select your favorite night theme — %1$s</string>
+     <string name="night_theme_available">This option is only available if %1$s is selected for Theme</string>
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt b/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt
+index a208da0..f7f34b0 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt
+@@ -5,6 +5,7 @@
+ 
+ package net.newpipe.app.composable
+ 
++import net.newpipe.app.aksara.aksaraCard
+ import androidx.compose.foundation.clickable
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.ListItem
+@@ -46,6 +47,7 @@ fun PreferenceRow(
+ ) {
+     ListItem(
+         modifier = modifier
++            .aksaraCard()
+             .preferenceHighlight(title, MaterialTheme.colorScheme.primary)
+             .alpha(if (enabled) 1f else DISABLED_ALPHA)
+             .clickable(enabled = enabled, onClick = onClick),
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LibraryListItem.kt b/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LibraryListItem.kt
+index def56d5..4e66ed3 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LibraryListItem.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LibraryListItem.kt
+@@ -5,6 +5,7 @@
+ 
+ package net.newpipe.app.composable.about
+ 
++import net.newpipe.app.aksara.aksaraCard
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.MaterialTheme
+@@ -45,7 +46,7 @@ fun LibraryListItem(modifier: Modifier = Modifier, library: Library, onClick: ()
+     }
+ 
+     ListItem(
+-        modifier = modifier,
++        modifier = modifier.aksaraCard(),
+         onClick = onClick,
+         enabled = library.licenses.isNotEmpty(),
+         content = {
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LinkListItem.kt b/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LinkListItem.kt
+index 30178cb..21f273b 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LinkListItem.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/composable/about/LinkListItem.kt
+@@ -5,6 +5,8 @@
+ 
+ package net.newpipe.app.composable.about
+ 
++import androidx.compose.ui.unit.dp
++import net.newpipe.app.aksara.aksaraCard
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+@@ -21,7 +23,6 @@ import androidx.compose.ui.tooling.preview.PreviewWrapper
+ import net.newpipe.app.model.Link
+ import net.newpipe.app.preview.LinkPreviewProvider
+ import net.newpipe.app.preview.ThemePreviewProvider
+-import net.newpipe.app.theme.spaceMedium
+ 
+ /**
+  * Composable to display information about links
+@@ -32,8 +33,8 @@ import net.newpipe.app.theme.spaceMedium
+ fun LinkListItem(modifier: Modifier = Modifier, link: Link, onAction: () -> Unit = {}) {
+     Column(
+         modifier = modifier
+-            .fillMaxWidth()
+-            .padding(spaceMedium)
++            .aksaraCard()
++            .padding(16.dp)
+     ) {
+         Text(
+             text = link.title,
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Color.kt b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Color.kt
+index ad51d7b..37864c3 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Color.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Color.kt
+@@ -8,7 +8,7 @@ package net.newpipe.app.theme
+ 
+ import androidx.compose.ui.graphics.Color
+ 
+-val logoBackground = Color(0xFFCD201F)
++val logoBackground = Color(0xFF155D55)
+ 
+ val primaryLight = Color(0xFF904A45)
+ val onPrimaryLight = Color(0xFFFFFFFF)
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/theme/ServiceTheme.kt b/shared/src/commonMain/kotlin/net/newpipe/app/theme/ServiceTheme.kt
+index bc79ab3..d534021 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/theme/ServiceTheme.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/theme/ServiceTheme.kt
+@@ -7,6 +7,7 @@ package net.newpipe.app.theme
+ 
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material3.ColorScheme
++import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.TopAppBarColors
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.darkColorScheme
+@@ -129,19 +130,11 @@ fun currentService(settings: Settings = koinInject()): Service {
+ }
+ 
+ /**
+- * Currently active/selected service's color that can be used to represent it.
+- * Fallbacks to YouTube on preview.
++ * Upstream paints its bars in the colour of the service. Stream's bars are Aksara's, for every service.
+  */
+ @Composable
+-fun currentServiceScheme(
+-    isPreview: Boolean = LocalInspectionMode.current,
+-    useDarkTheme: Boolean = isSystemInDarkTheme(),
+-    service: Service = if (isPreview) Service.YOUTUBE else currentService()
+-): ColorScheme {
+-    return when {
+-        useDarkTheme -> service.darkScheme
+-        else -> service.lightScheme
+-    }
++fun currentServiceScheme(): ColorScheme = with(MaterialTheme.colorScheme) {
++    copy(primaryContainer = surface, onPrimaryContainer = onSurface)
+ }
+ 
+ /**
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
+index d5f2956..e05a0a2 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
+@@ -7,6 +7,9 @@
+ package net.newpipe.app.theme
+ 
+ import androidx.compose.foundation.isSystemInDarkTheme
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.ui.Modifier
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.MaterialExpressiveTheme
+ import androidx.compose.material3.darkColorScheme
+@@ -22,6 +25,13 @@ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import com.russhwolf.settings.ObservableSettings
++import net.newpipe.app.aksara.aksaraDarkScheme
++import net.newpipe.app.aksara.aksaraGlassScheme
++import net.newpipe.app.aksara.aksaraLightScheme
++import net.newpipe.app.aksara.aksaraTypography
++import net.newpipe.app.aksara.aksaraWallpaper
++import net.newpipe.app.aksara.isAksaraGlass
++import net.newpipe.app.aksara.isAksaraLight
+ import net.newpipe.app.preferences.AppearancePreferences
+ 
+ private val lightScheme = lightColorScheme(
+@@ -107,7 +117,6 @@ private val blackScheme = darkScheme.copy(surface = Color.Black)
+  */
+ @Composable
+ fun currentColorScheme(
+-    useDarkTheme: Boolean = isSystemInDarkTheme(),
+     settings: Settings = koinInject()
+ ): ColorScheme {
+     val theme = rememberSettingString(
+@@ -126,7 +135,13 @@ fun currentColorScheme(
+         AppearancePreferences.THEME_LIGHT -> lightScheme
+         AppearancePreferences.THEME_DARK -> darkScheme
+         AppearancePreferences.THEME_BLACK -> blackScheme
+-        else -> if (!useDarkTheme) lightScheme else nightScheme
++        // The "automatic" theme is the one that is chosen in Aksara.
++        else -> when {
++            isAksaraGlass() -> aksaraGlassScheme
++            isAksaraLight() -> aksaraLightScheme
++            nightTheme == AppearancePreferences.THEME_BLACK -> nightScheme
++            else -> aksaraDarkScheme
++        }
+     }
+ }
+ 
+@@ -171,8 +186,9 @@ fun AppTheme(
+     },
+     content: @Composable () -> Unit
+ ) {
+-    MaterialExpressiveTheme(
+-        colorScheme = colorScheme,
+-        content = content
+-    )
++    MaterialExpressiveTheme(colorScheme = colorScheme, typography = aksaraTypography()) {
++        Box(modifier = Modifier.fillMaxSize().aksaraWallpaper()) {
++            content()
++        }
++    }
+ }

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:visibility="invisible"
+    android:paddingHorizontal="8dp"
+    tools:visibility="visible">
+    <LinearLayout
+        android:id="@+id/playlist_ctrl_play_bg_button"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:layout_margin="4dp"
+        android:background="@drawable/aksara_chip"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center">
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawableStart="@drawable/ic_headset"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            android:text="@string/controls_background_title"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="@dimen/channel_rss_title_size" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/playlist_ctrl_play_all_button"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:layout_margin="4dp"
+        android:background="@drawable/aksara_chip"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center">
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawableStart="@drawable/ic_playlist_play"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            android:text="@string/play_all"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="@dimen/channel_rss_title_size" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/playlist_ctrl_play_popup_button"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:layout_margin="4dp"
+        android:background="@drawable/aksara_chip"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center">
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawableStart="@drawable/ic_picture_in_picture"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            android:text="@string/controls_popup_title"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="@dimen/channel_rss_title_size" />
+    </LinearLayout>
+</LinearLayout>

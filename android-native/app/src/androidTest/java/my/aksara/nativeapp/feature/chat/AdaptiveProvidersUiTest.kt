@@ -52,7 +52,7 @@ class AdaptiveProvidersUiTest {
         compose.runOnUiThread { AksaraThemeState.set(name) }
         compose.setContent {
             val haze = remember { HazeState() }
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze), ocean = true)
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
             CompositionLocalProvider(LocalBackdrop provides haze) { Box(Modifier.fillMaxSize().padding(12.dp)) { content() } }
         }
         compose.waitForIdle()

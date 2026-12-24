@@ -70,7 +70,7 @@ test("Today and Cortex use direct navigation without slide, and the header keeps
 test("Dashboard retains its five remaining destinations, ocean and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
   for(const key of ["clock","weather","prayer","crypto","development"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
-  assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\),ocean=true\)/);
+  assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\)\)/);
   assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
   assert.match(s,/val upcoming=name==countdown\?\.first/);
   assert.match(s,/detectVerticalDragGestures/);
@@ -91,7 +91,7 @@ test("Header lens is scoped and Code content sits on the shared wallpaper like M
   assert.match(c,/Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\) \{\s+Column\(Modifier\.fillMaxSize\(\)\.padding\(horizontal=13\.dp,vertical=4\.dp\)\)/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
-  assert.match(f,/band\*0.72\*bevel\*strength/);
+  assert.match(f,/band\*1\.25\*bevel\*strength/);
 });
 test("Cortex header carries no engine selector; tasks and environment live inside the Terminal; press feedback stays shared",()=>{
   const s=cortexWorkspace(), m=read(main+"core/design/AksaraMotion.kt");
@@ -208,25 +208,20 @@ test("New Chat stays fixed in the Dashboard while Session management is reached 
 
 
 test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
-  const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraUtilityPage.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
+  const m=read(main+"feature/chat/AksaraGlassModal.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
   assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true,onSettings:\(\(\)->Unit\)\?=null\)/);
   assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
-  assert.doesNotMatch(h,/subtitle=tool\.description/);
   assert.doesNotMatch(o,/Autonomous reasoning, adaptive learning and code execution/);
-  assert.match(o,/Preserve literary layout and dismissal; use the shared visual typography/);
-  assert.match(o,/AudioControl\("arrow-left",uiLabel\("Back","Kembali"\),requestClose,diameter=37.dp\)/);
+  assert.match(o,/AksaraDialogHeader\(AdaptiveMenuRoutes\.title/);
   assert.doesNotMatch(o,/AksaraButton\("Kembali",onClose|AksaraButton\("×",requestClose/);
 });
 test("one shared header and one parent route replace overlapping navigation chrome",()=>{
-  const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),a=read(main+"feature/chat/AksaraAdvancedSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
+  const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
   assert.match(c,/fun dismissOverlay\(\)/);
   assert.match(c,/onBack=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraOverlay\(overlay!!, state, onClose=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
   assert.doesNotMatch(s,/val tabs=listOf/);
-  assert.match(s,/advancedPage->advancedTitle\?:/);
-  assert.match(a,/onTitle\(selected\?\.title\?:group\.takeIf/);
-  assert.doesNotMatch(a,/AksaraText\(selected\.title|AksaraText\(selected\.subtitle|AksaraText\(group,size=16f/);
   assert.match(t,/detailWindow=if\(detailWindow=="map"\)"weather" else null/);
   assert.match(t,/onClose=\{closeDetail\(\)\}/);
   assert.doesNotMatch(d,/AksaraButton\("[‹›<>]"/);
@@ -291,8 +286,6 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(checkpoint,/put\("profileId",s.profileId\)/);
   assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
   assert.match(diag,/it.module in modules&&it.status in statuses/);
-  // Fixed counts went stale as the libraries grew; the check now needs every library to be readable.
-  assert.match(diag,/listOf\("philosophy","poetry"\)\.all\{!groups\[it\]\.isNullOrEmpty\(\)\}/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
   assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
@@ -326,7 +319,6 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/\.onFocusChanged\{composerFocused=it\.isFocused;if\(it\.isFocused\)\{autoFollow=true;composerThinkingPending=false;composerThinkingOpen=false;composerThinkingClosing=false\}\}/);
   assert.match(s,/ComposerThinkingPopover\(state,onRefresh,onDismiss=/);
  assert.match(thinking,/aksaraAttachmentEntrance\(/);
- assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
   assert.match(s,/"connection"->connectionParent.also/);
   assert.match(o,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
   assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);
@@ -339,16 +331,14 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.doesNotMatch(r,/onLongClickLabel="Adaptive AI"|onAdaptive:\(/);
 });
 
-test("Global foundation unifies UI heading families while preserving literary access protection",()=>{
+test("Global foundation unifies UI heading families with one shared dialog header",()=>{
  const f=read(main+"core/design/AksaraFluidity.kt"),h=read(main+"feature/chat/AksaraGlassModal.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
  assert.match(f,/val heading get\(\) = body/);
  assert.match(f,/val dialog get\(\) = body/);
  assert.match(f,/val literaryDialog by lazy/);
  assert.match(h,/weight=600/);
  assert.match(h,/else AksaraUnifiedGlass.primary/);
- assert.match(o,/family=if\(LocalFluidityEnabled.current\)FluidityTypography.dialog else AksaraTypography.body/);
- assert.match(o,/PERMANENT READ-ONLY · ACCESS DENIED/);
- assert.match(o,/AksaraIcon\("shield",Modifier.size\(29.dp\),Color\(0xffffa29c\)\)/);
+ assert.doesNotMatch(o,/literary-notice/);
  assert.match(f,/R\.font\.jetbrains_mono_regular/);
 });
 

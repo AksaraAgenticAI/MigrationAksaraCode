@@ -17,8 +17,8 @@ Everything runs in one workflow, **Actions → Aksara Cortex Release** (`.github
 | Trigger | Builds and verifies | Signs with | Publishes |
 |---|---|---|---|
 | Pull request (`android-source-check.yml`) | The unsigned release application | Throwaway keys, inside tests only | Never |
-| Push or merge to `main` | Workstation, Cortex, release APK | Nothing | Never |
-| Run workflow: *Build and verify only*, *QA certificate* (default, any branch) | The same | A certificate made for that build and discarded | Never |
+| Push or merge to `main` (`android-source-check.yml`) | The debug and the unsigned release application | Nothing | Never |
+| Run workflow: *Build and verify only*, *QA certificate* (default, any branch) | Workstation, Cortex, release APK | A certificate made for that build and discarded | Never |
 | Run workflow: *Build and verify only*, *Release certificate* (`main` only) | The same | The owner's key | Never |
 | Run workflow: *Publish release* (`main` only) | The same | The owner's key | A GitHub release: a prerelease, or a stable one when *Stable* is chosen |
 
@@ -63,6 +63,8 @@ This repository is public, so any signed-in GitHub user can download a workflow 
 | Before (last debug package) | 588.9 MB | debuggable, DEX 70.3 MB |
 | **Release, not minified (what CI builds and publishes)** | 561.9 MB | DEX 53.1 MB |
 | Experiment, minified (`-PaksaraMinify=true`) | 520.9 MB | DEX 12.4 MB, resources 4.9 MB |
+
+Measured before Camera Vision was removed; the two camera rows are no longer packaged.
 
 | Compressed content | MB |
 |---|---|

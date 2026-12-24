@@ -106,7 +106,6 @@ test('smart composer shares one editor, conditionally expands, and preserves can
  assert.match(thinking,/thinkingModeIds=listOf\("cahaya","adaptive","gelap"\)/);
  assert.match(thinking,/"cahaya"->"Quick Thinking";"gelap"->"Deep Reasoning";else->"Autonomous"/);
  assert.match(thinking,/aksaraAttachmentEntrance\(/);
- assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
 });
 
 test('Global Search UI law enforces one fixed New Chat geometry and centered Search placeholder',()=>{
@@ -117,7 +116,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
  assert.doesNotMatch(component,/placeholder:|height: Dp/);
- for(const file of ['chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+ for(const file of ['chat/QuoteFilsafatLibrary.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');

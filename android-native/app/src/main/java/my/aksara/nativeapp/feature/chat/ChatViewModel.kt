@@ -52,7 +52,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private var savedContext = SavedConversationContext()
     private var contextReadable = true
     private val thinkingPrefs=app.getSharedPreferences("aksara_native_thinking",android.content.Context.MODE_PRIVATE)
-    private val mutable = MutableStateFlow(ChatState(mode=thinkingPrefs.getString("mode","adaptive")?.takeIf{it in setOf("cahaya","adaptive","gelap")} ?: "adaptive"))
+    private val mutable:MutableStateFlow<ChatState> = ChatStateFlow(MutableStateFlow(ChatState(mode=thinkingPrefs.getString("mode","adaptive")?.takeIf{it in setOf("cahaya","adaptive","gelap")} ?: "adaptive")))
     val state = mutable.asStateFlow()
     private var requestJob: Job? = null
     private val sentUndoMutable=MutableStateFlow<SentTurnUndo?>(null)
@@ -518,7 +518,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val app=getApplication<Application>()
         if(command.equals("/agent stop",true)){
             val stopped=AutonomousMediaService.stop(app)
-            mutable.update{it.copy(error=if(stopped)"Stop dihantar kepada runtime." else "Tiada tugasan aktif.")}
+            mutable.update{it.copy(error=if(stopped)my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Stop sent to the runtime.","Arahan berhenti dihantar kepada runtime.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active task.","Tiada tugasan aktif."))}
             return stopped
         }
         viewModelScope.launch{
@@ -677,7 +677,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     /** The owner's own provider for this turn, if one is authorized for it. */
     private suspend fun personalRoute(turn:ChatTurn):PersonalRoute? {
-        if(turn.question.trim().startsWith("CAMERA_VISION_SEARCH:",true))return null
         val image=ChatTurnAttachments.isReferenceImage(turn.attachment)
         val audio=ChatTurnAttachments.isReferenceAudio(turn.attachment)
         return withContext(Dispatchers.IO){

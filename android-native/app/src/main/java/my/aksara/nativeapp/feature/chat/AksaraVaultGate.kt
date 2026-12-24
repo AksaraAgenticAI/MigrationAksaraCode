@@ -21,7 +21,7 @@ internal fun AksaraVaultGate(notice:String,onUnlock:()->Unit){
     CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraWallpaperPhoto provides photo,
         LocalBackdrop provides haze,LocalFluidityEnabled provides true){
         Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
-            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze),ocean=true)
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
             AksaraGlassSurface(Modifier.safeDrawingPadding().padding(horizontal=21.dp).widthIn(max=600.dp).fillMaxWidth()
                 .aksaraModalEntrance(),radius=AksaraModalStyle.radius,blur=AksaraModalStyle.blur,
                 role=LiquidGlassRole.Modal,border=Color.Transparent){

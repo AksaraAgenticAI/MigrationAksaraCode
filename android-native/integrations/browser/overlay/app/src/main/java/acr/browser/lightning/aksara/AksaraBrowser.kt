@@ -21,6 +21,7 @@ import acr.browser.lightning.browser.tab.TabModel
 import acr.browser.lightning.browser.tab.TabViewState
 import acr.browser.lightning.preview.TopCropTransformation
 import acr.browser.lightning.search.SuggestionsModel
+import android.graphics.Bitmap
 import android.widget.FrameLayout
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -70,7 +71,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -91,6 +95,7 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
+import coil3.toBitmap
 import kotlinx.coroutines.flow.StateFlow
 
 private val barHeight = 64.dp
@@ -383,11 +388,36 @@ private fun SiteIcon(path: String?, title: String?, size: Int) {
     SubcomposeAsyncImage(
         model = path,
         contentDescription = null,
-        modifier = Modifier.size(size.dp).clip(RoundedCornerShape(5.dp)),
+        modifier = Modifier.size(size.dp),
         contentScale = ContentScale.Fit,
         loading = { Box(contentAlignment = Alignment.Center) { fallback() } },
+        success = { SiteBitmap(remember(it) { it.result.image.toBitmap() }, size) },
         error = { Box(contentAlignment = Alignment.Center) { fallback() } },
     )
+}
+
+/** A dark icon on a dark theme sits on a light tile, so that a site such as GitHub stays visible. */
+@Composable
+private fun SiteBitmap(bitmap: Bitmap, size: Int) {
+    val lost = remember(bitmap) { bitmap.isDark() } && MaterialTheme.colorScheme.surface.luminance() < .5f
+    Image(
+        bitmap.asImageBitmap(),
+        null,
+        Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape((size * .2f).dp))
+            .then(if (lost) Modifier.background(Color(0xffeceff1)).padding((size * .1f).dp) else Modifier),
+        contentScale = ContentScale.Fit,
+    )
+}
+
+/** Whether everything visible in the icon is close to black. A dark icon with light parts can be told apart already. */
+private fun Bitmap.isDark(): Boolean {
+    val readable = copy(Bitmap.Config.ARGB_8888, false) ?: return false
+    val pixels = IntArray(readable.width * readable.height)
+    readable.getPixels(pixels, 0, readable.width, 0, 0, readable.width, readable.height)
+    val visible = pixels.filter { it ushr 24 > 127 }
+    return visible.isNotEmpty() && visible.count { Color(it).luminance() < .1f } > visible.size * .95f
 }
 
 @Composable
@@ -442,7 +472,7 @@ private fun TabCard(
     ) {
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
             when (val icon = tab.icon) {
-                is TabModel.Favicon.Icon -> Image(icon.bitmap, null, Modifier.size(16.dp))
+                is TabModel.Favicon.Icon -> SiteBitmap(remember(icon) { icon.bitmap.asAndroidBitmap() }, 16)
                 else -> Icon(AksaraIcons.Page, null, Modifier.size(16.dp), colors.onSurface)
             }
             Text(

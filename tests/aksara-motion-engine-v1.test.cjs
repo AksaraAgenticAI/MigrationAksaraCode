@@ -41,7 +41,7 @@ const checks=[
       "Lifecycle.State.RESUMED",
       "LocalAksaraMotionBudget provides motionBudget",
       "LocalAksaraMotionBudget provides (destinationReady && motionBudget)",
-      "LocalAksaraPrecisionProtected provides (overlay in setOf(\"library\",\"novel\",\"literary-notice\",\"quote-library\",\"terminal\"))"
+      "LocalAksaraPrecisionProtected provides (overlay in setOf(\"library\",\"novel\",\"quote-library\",\"terminal\"))"
     ]
   ],
   [
@@ -97,7 +97,7 @@ const checks=[
     "Settings page and notice",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt",
     [
-      "aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy)",
+      "aksaraMotionEntrance(listOf(expanded,privacyPage,customizePage,memoryPage),enabled=!state.busy)",
       "aksaraBouncyClick(onClick=toggle)",
       "aksaraMotionEntrance(notice,enabled=!state.busy)"
     ]

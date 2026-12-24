@@ -9,7 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 test("Minor adjustment menu positions are exact", () => {
   const attachments = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentsPopover.kt");
   const rootMenu=attachments.slice(attachments.indexOf('internal val attachmentMenuItems'),attachments.indexOf('/** Anchored'));
-  assert.deepEqual([...rootMenu.matchAll(/AttachmentMenuItem\("([^"]+)"/g)].map(m=>m[1]),['Camera Vision','Photos','Documents','Connector','Web Search','Smart Clipboard']);
+  assert.deepEqual([...rootMenu.matchAll(/AttachmentMenuItem\("([^"]+)"/g)].map(m=>m[1]),['Camera','Photos','Documents','Connector','Web Search','Smart Clipboard']);
 
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
   const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah")');
@@ -86,7 +86,7 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint/);
-  assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\),ocean=true\)/);
+  assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\)\)/);
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
   assert.doesNotMatch(voice, /voiceGlassStyle/);
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");

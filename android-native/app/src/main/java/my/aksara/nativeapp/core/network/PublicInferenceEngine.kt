@@ -218,10 +218,14 @@ internal class PublicInferenceEngine(
         providers.forEach{directory.refresh(it)}
         val skip=HashSet<String>()
         var refusals=0
+        var refusal:InferenceFailure?=null
         var gatewayFailure:IOException?=null
         var last:IOException?=null
         while(true){
             val route=next(needs,skip)?:break
+            // Said only when another route is really asked; the last refusal ends the answer itself.
+            refusal?.let{emit(ChatEvent.Stage("provider_connecting",refused=it))}
+            refusal=null
             var visible=false
             val events=when(route){
                 is Route.Gateway->timedGateway(gateway,needs.work==PublicInferenceAdmission.Work.CHAT)
@@ -238,6 +242,7 @@ internal class PublicInferenceEngine(
                 val recovers=!visible&&refused(e)
                 emitChatTiming("routeFailed="+(if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY)+" kind="+InferenceFailure.of(e)+" visible="+visible+" recovers="+recovers)
                 if(!recovers)throw e
+                refusal=InferenceFailure.of(e)
                 last=e
                 when(route){
                     is Route.Gateway->{gatewayFailure=e;skip+=PublicProviderHealth.GATEWAY}

@@ -21,7 +21,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 5 | Minta jawapan panjang, tekan Stop | Berhenti serta-merta, teks separuh kekal, soalan berikutnya berfungsi | Teks terus bertambah, atau soalan berikutnya tersekat |
 | 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
-| 8 | Attachments → Camera Vision, benarkan | Preview hidup dalam beberapa saat, ambil gambar berjaya | "Preview is not active yet." kekal walaupun preview hidup, skrin hitam, atau crash |
+| 8 | Attachments → Camera, benarkan, ambil satu gambar | Aplikasi kamera telefon terbuka; gambar masuk sebagai lampiran | Kamera tidak terbuka, gambar hilang selepas kembali ke Aksara, atau crash |
 | 9 | Dalam kamera: Home, kembali, tukar kamera depan/belakang, tutup, buka semula | Preview kembali setiap kali; titik hijau Android hilang bila kamera ditutup | Kamera kekal dipakai di belakang, atau tak hidup semula |
 | 10 | Settings → Cortex → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
 | 11 | Terminal: `uname -m`, `cat /etc/os-release`, `python3 --version`, `git --version` | `aarch64`, Ubuntu 26.04, dan versi sebenar | "Exec format error", "not found", atau terminal mati |
@@ -80,6 +80,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
 | D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
+| D5a | Stream dalam Liquid Glass, Light dan Dark: senarai, carian, menu sisi, halaman video, mini player, dialog, muat turun, Settings; kemudian tukar tema dan wallpaper dalam Aksara dan buka semula Stream | Kaca dan wallpaper sama seperti Aksara, tulisan jelas, tatal lancar | Tulisan tidak nampak, senarai tersekat-sekat, tema lama kekal |
 | D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
 | D8 | Warden: buka, jangan hidupkan | Tiada ikon VPN | Perlindungan hidup sendiri |
 | D9 | Warden: hidupkan, sekat satu aplikasi, kemudian guna chat, connector dan Cortex | Dialog VPN Android muncul; hanya aplikasi itu disekat | Aksara hilang internet |
@@ -91,7 +92,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
 | D19 | Mochy: cari dan mainkan lagu, import satu playlist dari servis lain, buka lirik, kunci skrin, sambung fon kepala, muat turun satu lagu | Kebanyakan lagu import dipadankan; lirik bergerak ikut lagu; main di latar; Back kembali ke Aksara; lagu muat turun main tanpa internet | Senyap, crash, notifikasi hilang |
 | D20 | Mochy: tukar profil, pulihkan fail transfer; kemudian semak chat, Memory dan Cortex Aksara | Hanya data Mochy berubah | **Data Aksara hilang: hentikan ujian dan lapor segera** |
-| D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan tajuk; ikon henti menjeda; Live Execution membuka aplikasi itu | Island kosong atau tajuk lama kekal |
+| D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan gambar dan tajuk; jeda dan main berfungsi; sentuh pill dan ia membesar di tempatnya dengan artis, masa, lagu sebelum dan seterusnya; sentuh gambar membuka aplikasi itu | Island kosong atau tajuk lama kekal |
 | D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
 | D23 | Rakam pendakian, kemudian kembali ke chat | Island memaparkan jarak dan membuka peta | Tiada paparan |
 
@@ -115,7 +116,7 @@ Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluar
 | E12 | Selepas E11, semak storan aplikasi | Fail muat turun ±560 MB sudah dibuang | Storan kekal bertambah |
 | E13 | Kurangkan ruang kosong bawah 1.5 GB, kemudian Download & Install | Mesej ruang tidak mencukupi sebelum muat turun | Gagal di tengah |
 | E14 | Landskap, tablet dan split screen; juga tema Light dan Dark | Semua kandungan boleh dicapai dengan scroll; butang selebar kandungan | Butang terpotong |
-| E15 | Mulakan muat turun dalam Update, kemudian kembali ke chat | Dynamic Island memaparkan peratus sebenar; Live Execution membuka semula Update; ikon henti membatalkan | Island kosong, atau peratus beku |
+| E15 | Mulakan muat turun dalam Update, kemudian kembali ke chat | Dynamic Island memaparkan peratus sebenar; sentuh pill, kemudian barisnya, membuka semula Update; ikon henti membatalkan | Island kosong, atau peratus beku |
 
 ## F. Settings dan Intelligence Inspector
 
@@ -128,7 +129,7 @@ Belum satu pun baris ini diuji pada telefon.
 | F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, Overall status dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
-| F6 | Buka Attachment (+) | Camera Vision, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
+| F6 | Buka Attachment (+) | Camera, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
 | F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
 | F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |

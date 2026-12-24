@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aksara's look for Stream: Liquid Glass, Light and Dark. The palette is the one of Aksara's own screens. -->
+<resources>
+    <declare-styleable name="GlassDrawable">
+        <attr name="glassRadius" format="dimension" />
+        <attr name="glassColor" format="color" />
+    </declare-styleable>
+
+    <!-- The flat surface of a card, bar or dialog. Liquid Glass draws the wallpaper through a lens instead. -->
+    <attr name="aksaraSurface" format="color" />
+
+    <color name="aksara_tab_color">#407F8F92</color>
+    <color name="aksara_glass_primary">#F4F7FB</color>
+    <color name="aksara_glass_secondary">#F4F7FB</color>
+    <color name="aksara_glass_accent">#E6FFFA</color>
+    <color name="aksara_flat_primary">#F4F7FB</color>
+    <color name="aksara_flat_secondary">#B9C2C8</color>
+    <color name="aksara_light_primary">#211E1B</color>
+    <color name="aksara_light_secondary">#514A43</color>
+
+    <!-- The host gives this style its own font; without one, the system's is used. -->
+    <style name="AksaraType" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <style name="AksaraDialogType" parent="Theme.AppCompat.DayNight.Dialog" />
+
+    <style name="AksaraBase" parent="AksaraType">
+        <item name="alertDialogTheme">@style/AksaraAlert.Dark</item>
+        <item name="android:alertDialogTheme">@style/AksaraAlert.Dark</item>
+        <item name="popupMenuStyle">@style/AksaraMenu</item>
+        <item name="actionOverflowMenuStyle">@style/AksaraMenu</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="shapeAppearanceSmallComponent">@style/AksaraThumbnail</item>
+        <item name="shapeAppearanceMediumComponent">@style/AksaraPicture</item>
+        <item name="shapeAppearanceLargeComponent">@style/AksaraPicture</item>
+    </style>
+
+    <!-- Liquid Glass over Aksara's wallpaper -->
+    <style name="GlassTheme" parent="DarkTheme">
+        <item name="android:windowBackground">@drawable/aksara_wallpaper</item>
+        <item name="android:textColorPrimary">@color/aksara_glass_primary</item>
+        <item name="android:textColorSecondary">@color/aksara_glass_secondary</item>
+        <item name="colorAccent">@color/aksara_glass_accent</item>
+        <item name="aksaraSurface">@android:color/transparent</item>
+        <item name="card_item_background_color">@android:color/transparent</item>
+        <item name="card_item_contrast_color">@android:color/transparent</item>
+        <item name="contrast_background_color">@android:color/transparent</item>
+        <!-- White on clear glass is held by a shadow of the letters, never by tint. -->
+        <item name="android:shadowColor">#8F000000</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">6</item>
+        <item name="alertDialogTheme">@style/AksaraAlert.Glass</item>
+        <item name="android:alertDialogTheme">@style/AksaraAlert.Glass</item>
+    </style>
+    <style name="GlassSettingsTheme" parent="GlassTheme">
+        <item name="android:selectableItemBackground">@drawable/aksara_setting_row</item>
+        <item name="android:listPreferredItemPaddingStart">28dp</item>
+        <item name="android:listPreferredItemPaddingEnd">28dp</item>
+    </style>
+
+    <style name="AksaraAlert" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/aksara_dialog</item>
+        <item name="buttonBarButtonStyle">@style/AksaraDialogButton</item>
+        <item name="android:windowMinWidthMajor">80%</item>
+        <item name="android:windowMinWidthMinor">94%</item>
+    </style>
+    <style name="AksaraAlert.Dark">
+        <item name="colorPrimary">@color/dark_youtube_primary_color</item>
+        <item name="colorAccent">@color/dark_youtube_accent_color</item>
+        <item name="android:textColorPrimary">@color/aksara_flat_primary</item>
+        <item name="android:textColorSecondary">@color/aksara_flat_secondary</item>
+        <item name="aksaraSurface">@color/dark_dialog_background_color</item>
+    </style>
+    <style name="AksaraAlert.Light">
+        <item name="colorPrimary">@color/light_youtube_primary_color</item>
+        <item name="colorAccent">@color/light_youtube_accent_color</item>
+        <item name="android:textColorPrimary">@color/aksara_light_primary</item>
+        <item name="android:textColorSecondary">@color/aksara_light_secondary</item>
+        <item name="aksaraSurface">@color/light_dialog_background_color</item>
+    </style>
+    <style name="AksaraAlert.Glass" parent="AksaraAlert.Dark">
+        <item name="android:textColorPrimary">@color/aksara_glass_primary</item>
+        <item name="android:textColorSecondary">@color/aksara_glass_secondary</item>
+        <item name="colorAccent">@color/aksara_glass_accent</item>
+        <item name="aksaraSurface">@android:color/transparent</item>
+        <item name="android:shadowColor">#8F000000</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">6</item>
+    </style>
+
+    <!-- Dialogs that build their own content -->
+    <style name="GlassDialogTheme" parent="DarkDialogTheme">
+        <item name="android:textColorPrimary">@color/aksara_glass_primary</item>
+        <item name="android:textColorSecondary">@color/aksara_glass_secondary</item>
+        <item name="colorAccent">@color/aksara_glass_accent</item>
+        <item name="aksaraSurface">@android:color/transparent</item>
+        <item name="android:shadowColor">#8F000000</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">6</item>
+    </style>
+    <style name="GlassDialogMinWidthTheme" parent="DarkDialogMinWidthTheme">
+        <item name="android:textColorPrimary">@color/aksara_glass_primary</item>
+        <item name="android:textColorSecondary">@color/aksara_glass_secondary</item>
+        <item name="colorAccent">@color/aksara_glass_accent</item>
+        <item name="aksaraSurface">@android:color/transparent</item>
+        <item name="android:shadowColor">#8F000000</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">6</item>
+    </style>
+
+    <style name="AksaraMenu" parent="Widget.AppCompat.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/aksara_menu</item>
+        <item name="android:popupElevation">0dp</item>
+    </style>
+    <style name="AksaraDialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="AksaraThumbnail" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+    <style name="AksaraPicture" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">18dp</item>
+    </style>
+    <style name="AksaraBanner" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">26dp</item>
+        <item name="cornerSizeTopRight">26dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="AksaraTitle" parent="TextAppearance.AppCompat.Title">
+        <item name="android:textSize">19sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+    <style name="AksaraRow" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="AksaraTab" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+</resources>

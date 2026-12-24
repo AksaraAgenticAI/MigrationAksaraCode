@@ -27,13 +27,6 @@ class AksaraNativeCapabilitiesTest {
             assertTrue(runCatching { WorkspaceExplorerPolicy.resolve(root,parts) }.isFailure)
         }
     }
-    @Test fun textSampleDoesNotRejectSplitUtf8Character() {
-        val file=temporary.newFile("utf8.txt")
-        file.writeText("a".repeat(65535)+"漢"+"tail")
-        assertTrue(WorkspaceOperations.textProfile(file).contains("sampel terhad"))
-        file.writeBytes(byteArrayOf(0xc3.toByte(),0x28))
-        assertTrue(runCatching{WorkspaceOperations.textProfile(file)}.isFailure)
-    }
     @Test fun cpuUsesMeasuredProcessTimeAndRejectsInvalidIntervals() {
         val first = AksaraRuntimeSampler.Sample("","","","","","",100,1000)
         assertNull(AksaraRuntimeSampler.processCpuPercent(null,first))

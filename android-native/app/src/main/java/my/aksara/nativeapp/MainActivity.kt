@@ -129,7 +129,6 @@ class MainActivity : ComponentActivity() {
         my.aksara.nativeapp.core.network.InstallationToken.install(applicationContext)
         my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()
         my.aksara.nativeapp.feature.chat.AmbientAppEntry.install(application)
-        my.aksara.nativeapp.feature.chat.CameraVisionDiagnostics.install(this)
         my.aksara.nativeapp.feature.chat.AutonomousMediaService.openFromIntent(intent)
         // The platform splash remains visible until the first app frame is ready.
         // Animate its exit, not a second artificial loading screen.

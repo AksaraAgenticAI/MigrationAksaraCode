@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A bar: a glass pill that floats inside its own space. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:insetLeft="12dp"
+    android:insetTop="4dp"
+    android:insetRight="12dp"
+    android:insetBottom="4dp">
+
+    <drawable
+        class="org.schabi.newpipe.aksara.GlassDrawable"
+        app:glassColor="?attr/aksaraSurface"
+        app:glassRadius="26dp" />
+</inset>

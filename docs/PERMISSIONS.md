@@ -8,8 +8,8 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 
 | Permission | Owner and entry points | Asked when | If refused | Android | Before P1.5 |
 |---|---|---|---|---|---|
-| `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation, Camera video with sound | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
-| `CAMERA` | Camera and Vision | Camera is opened | Camera explains and offers the control again; attachments still work | All | First launch |
+| `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
+| `CAMERA` | Attachment → Camera, which opens the phone's own camera app | Camera is chosen | Main Chat says the camera needs permission; choosing Camera again asks again; other attachments still work | All | First launch |
 | `ACCESS_COARSE_LOCATION` | Weather, prayer times and place questions in Today; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
 | `ACCESS_FINE_LOCATION` | The map in Today: navigation | Navigation is started | The map and manual search still work | All | First launch |
 | `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |

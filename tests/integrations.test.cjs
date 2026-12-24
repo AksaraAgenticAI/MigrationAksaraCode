@@ -70,3 +70,16 @@ test('a reserved upstream name is not used as a product name', () => {
   assert.equal(upstreams.newpipe.rebrand.to, 'Stream');
   assert.match(read('android-native/integrations/concat/patches/0001-run-inside-aksara.patch'), /PRODUCT_NAME = "Editor"/);
 });
+
+test('Stream shows the theme, wallpaper and font that are chosen in Aksara', () => {
+  const host = read('android-native/app/src/main/java/my/aksara/nativeapp/AksaraApplication.kt');
+  assert.equal(host.match(/NewPipeApp\.start\(this/g).length, host.match(/\{streamLook\(this/g).length);
+  const overlay = 'android-native/integrations/newpipe/overlay/app';
+  // The drawables are made from their class name in XML, which R8 cannot see.
+  assert.match(read(`${overlay}/consumer-rules.pro`), /-keep class org\.schabi\.newpipe\.aksara\.\*Drawable/);
+  // Without a constant state Android shares one drawable between all rows, and hands it no theme.
+  assert.match(read(`${overlay}/src/main/java/org/schabi/newpipe/aksara/GlassDrawable.kt`), /getConstantState\(\): ConstantState = state/);
+  const services = read(`${overlay}/src/main/res/values/colors_services.xml`);
+  const accents = new Set([...services.matchAll(/_(?:primary|accent)_color">(#\w+)</g)].map((match) => match[1]));
+  assert.deepEqual([...accents].sort(), ['#155D55', '#7CC9BB']);
+});

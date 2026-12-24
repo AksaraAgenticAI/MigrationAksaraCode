@@ -17,7 +17,7 @@ import my.aksara.nativeapp.core.design.*
 
 internal data class AttachmentMenuItem(val label:String,val category:String,val icon:String)
 internal val attachmentMenuItems = listOf(
-    AttachmentMenuItem("Camera Vision","CameraVision","camera"),
+    AttachmentMenuItem("Camera","Camera","camera"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
@@ -36,12 +36,12 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={},onSharedWorkspace:()->Unit={}) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCamera:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={},onSharedWorkspace:()->Unit={}) {
     AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
         when(item.category) {
             "SmartClipboard" -> onSmartClipboard()
             "Connectors" -> onConnectors()
-            "CameraVision" -> { onDismiss(); onCameraVision() }
+            "Camera" -> { onDismiss(); onCamera() }
             "WebSearch" -> onWebSearch()
             "SharedWorkspace" -> onSharedWorkspace()
             else -> { onDismiss(); onPick(item.category) }
@@ -64,7 +64,7 @@ internal val voiceMenuItems=listOf(
 /** Illustrated module artwork is distinct from the small action glyphs. */
 @Composable private fun AttachmentArtwork(item:AttachmentMenuItem,modifier:Modifier){
     val artwork=when(item.category){
-        "CameraVision"->"camera"
+        "Camera"->"camera"
         "Foto"->"photos"
         "Dokumen"->"documents"
         "Connectors"->"connectors"

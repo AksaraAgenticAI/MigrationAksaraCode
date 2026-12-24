@@ -114,16 +114,25 @@ internal data class WorkspaceActivity(
     val progress:UnifiedNotificationEngine.Progress?=null,
     val startedAtElapsedMs:Long?=null,
     val compactDownloadStatus:String?=null,
-    /** The Dashboard module that owns this work, so that its row in Live Execution opens it. */
+    /** The Dashboard module that owns this work, so that its row in the grown island opens it. */
     val module:String?=null,
     /** A page of Aksara's own that owns this work, opened the same way. */
     val page:String?=null,
-    /** Runs until switched off: listed in Live Execution, but it does not hold the island open. */
-    val background:Boolean=false
+    /** Runs until switched off: listed in the grown island, but it does not hold the island up. */
+    val background:Boolean=false,
+    /** AI work only: its orb and its plain word. */
+    val thought:ThoughtState?=null,
+    val media:IslandMedia?=null,
+    /** Its owner reported that it completed; shown briefly. */
+    val finished:Boolean=false
 )
 internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
 internal val LocalWorkspaceNotice=compositionLocalOf<WorkspaceNotice?>{null}
+/** Why something the user just did, such as attaching a file, did not happen. It says nothing about the last answer. */
+internal val LocalWorkspaceActionError=compositionLocalOf<String?>{null}
+/** A short reason is shown as it is; a long one stays behind the tap that opens the details. */
+internal fun workspaceActionErrorLabel(error:String?):String? = error?.trim()?.takeIf{it.isNotEmpty()&&it.length<=80&&'\n' !in it}
 internal val LocalWorkspaceUndo=compositionLocalOf<SentTurnUndo?>{null}
 internal val LocalWorkspaceUndoAction=staticCompositionLocalOf<((SentTurnUndo)->Unit)?>{null}
 internal val LocalWorkspaceRetry=staticCompositionLocalOf<((String)->Boolean)?>{null}
@@ -159,21 +168,6 @@ internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
     }
 }
 
-internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
-    "connecting"->WorkspaceActivity("Camera","Preparing Camera")
-    "capturing"->WorkspaceActivity("Camera","Capturing Image")
-    "recording"->WorkspaceActivity("Camera","Recording Video")
-    "finalizing"->WorkspaceActivity("Camera","Finalizing Video")
-    "video"->WorkspaceActivity("Camera","Processing Video")
-    "photo"->WorkspaceActivity("Camera","Processing Image")
-    "reference"->WorkspaceActivity("Camera","Processing References")
-    "unclear"->WorkspaceActivity("Camera","Insufficient image detail")
-    "ocr"->WorkspaceActivity("Camera","Extracting image text")
-    "inspecting"->WorkspaceActivity("Camera","Analyzing Image")
-    "saving"->WorkspaceActivity("Camera","Saving Media")
-    else->null
-}
-
 internal fun workspaceProgressLabel(label:String,raw:String?):String = raw?.toIntOrNull()?.takeIf{it in 0..100}?.let{"$label · $it%"} ?: label
 
 internal fun workspaceActivityStatus(status:String):String = status.trim()
@@ -181,26 +175,25 @@ internal fun workspaceActivityStatus(status:String):String = status.trim()
 internal fun workspaceActivityTitle(activity:WorkspaceActivity):String =
     activity.label
 
-/** Current request only: no tool arguments, observations, account names or credentials in Island. */
-internal fun mcpWorkspaceStatus(tools:Map<String,String>,english:Boolean):String? {
+/** What only the person can answer is never hidden behind a plain word. No arguments, account names or credentials. */
+internal fun approvalStatus(tools:Map<String,String>,english:Boolean):String? {
     if(tools["mcp.disclosure"]=="queued")return if(english)"Awaiting Data Approval" else "Menunggu Kelulusan Data"
-    if(tools["mcp.disclosure"]=="running")return if(english)"Processing Connector Data" else "Memproses Data Connector"
-    if(tools["mcp.discovery"]=="running")return if(english)"Discovering Tools" else "Mencari Alat"
-    if(tools["mcp.scope"]=="running")return if(english)"Preparing Tools" else "Menyediakan Alat"
-    val actions=tools.filterKeys{it.startsWith("mcp.")&&it!="mcp.discovery"&&it!="mcp.disclosure"}
-    if(actions.values.any{it=="queued"})return if(english)"Awaiting Tool Approval" else "Menunggu Kelulusan Alat"
-    if(actions.values.any{it=="running"})return if(english)"Running Connector Tool" else "Menjalankan Alat Connector"
+    if(tools["mcp.disclosure"]=="running"||tools["mcp.discovery"]=="running"||tools["mcp.scope"]=="running")return null
+    if(tools.any{(id,status)->id.startsWith("mcp.")&&id!="mcp.discovery"&&status=="queued"})return if(english)"Awaiting Tool Approval" else "Menunggu Kelulusan Alat"
     return null
 }
 
+internal fun chatThought(chat:ChatState):ThoughtState? =
+    if(chat.responsePhase=="native_tool"&&approvalStatus(chat.executionTools,true)!=null)null else ThoughtState.of(chat.responsePhase)
 internal fun chatOperationStatus(chat:ChatState,english:Boolean):String =
-    (if(chat.responsePhase=="native_tool")mcpWorkspaceStatus(chat.executionTools,english) else null)
+    (if(chat.responsePhase=="native_tool")approvalStatus(chat.executionTools,english) else null)
+        ?:chatThought(chat)?.label(english)
         ?:ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Processing request" else "Memproses permintaan"}
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false,approvalPending:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",chatOperationStatus(chat,english),UnifiedNotificationEngine.Identity.CORTEX,startedAtElapsedMs=chat.operationStartedElapsedMs))
+    if(chat.busy) add(WorkspaceActivity("Chat",chatOperationStatus(chat,english),UnifiedNotificationEngine.Identity.CORTEX,startedAtElapsedMs=chat.operationStartedElapsedMs,thought=chatThought(chat)))
     if(!chat.busy&&chat.memoryEnabled&&runtime.latest["dreaming.memory"]?.status=="running"){
-        add(WorkspaceActivity("Dreaming Memory",ChatResponseLifecycle.label("dreaming_memory",english)))
+        add(WorkspaceActivity("Dreaming Memory",ThoughtState.REMEMBERING.label(english),thought=ThoughtState.REMEMBERING))
     }
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
@@ -227,7 +220,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         val current=runtime.latest["research.workspace.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..DeepResearchEngine.angles.size}
         add(WorkspaceActivity("Research",if(phase=="synthesizing")"Synthesizing Evidence" else "Researching Sources",
             progress=if(phase=="synthesizing")null else current?.let{UnifiedNotificationEngine.Progress(it,DeepResearchEngine.angles.size)},
-            startedAtElapsedMs=runtime.latest["research.workspace"]?.startedAtElapsedMs?.takeIf{it>0}))
+            startedAtElapsedMs=runtime.latest["research.workspace"]?.startedAtElapsedMs?.takeIf{it>0},
+            thought=if(phase=="synthesizing")ThoughtState.THINKING else ThoughtState.SEARCHING))
     }
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
     if(runtime.latest["mcp.configuration"]?.status=="running")add(WorkspaceActivity("MCP","Configuring MCP"))
@@ -237,7 +231,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
     if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
-    if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone","Listening"))
+    if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone",ThoughtState.LISTENING.label(english),thought=ThoughtState.LISTENING))
     if(runtime.latest["voice.notes"]?.status in setOf("running","transcribing","preparing","permission")){
         val phase=runtime.latest["voice.notes"]?.status
         add(WorkspaceActivity("Voice Notes",when(phase){"permission"->"Waiting for microphone permission";"preparing"->"Preparing audio";"transcribing"->"Transcribing audio";else->"Recording"}))
@@ -249,9 +243,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "models"->add(WorkspaceActivity("ChatGPT (Codex)","Checking Models"))
         "testing"->add(WorkspaceActivity("ChatGPT (Codex)","Testing Connection"))
         "disconnecting"->add(WorkspaceActivity("ChatGPT (Codex)","Unsynchronizing"))
-    }
-    cameraActivity(runtime.latest["camera.operation"]?.status)?.let{
-        add(it)
     }
     if(runtime.latest["linux.install"]?.status=="installing") {
         val percent=runtime.latest["linux.install.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
@@ -274,15 +265,16 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     runtime.latest["voice.live"]?.let { voice ->
         val status=when(voice.status){
             "connecting","reconnecting"->"Connecting Voice Chat"
-            "listening"->"Listening"
-            "thinking"->"Processing Voice"
+            "listening"->ThoughtState.LISTENING.label(english)
+            "thinking"->ThoughtState.THINKING.label(english)
             "speaking"->"Speaking"
             "active"->if(english)"Voice session active" else "Sesi suara aktif"
             "paused"->if(english)"Voice paused" else "Suara dijeda"
             else->null
         }
         if(status!=null){
-            add(WorkspaceActivity("Voice",status,startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0}))
+            add(WorkspaceActivity("Voice",status,startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0},
+                thought=when(voice.status){"listening"->ThoughtState.LISTENING;"thinking"->ThoughtState.THINKING;else->null}))
         }
     }
     // Engineering engines share one Cortex lifecycle entry (one status, timer and Stop), never one card per engine.
@@ -308,16 +300,45 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
 }
 
-/** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,clockNow:()->Long={AksaraMonotonicClock.nowMillis()},allowVoiceStop:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={}) {
+private fun ThoughtState.shape()=when(this){
+    ThoughtState.THINKING->OrbShape.SPHERE
+    ThoughtState.SEARCHING->OrbShape.ORBIT
+    ThoughtState.REMEMBERING->OrbShape.SPIRAL
+    ThoughtState.WORKING->OrbShape.GRID
+    ThoughtState.WRITING->OrbShape.WAVE
+    ThoughtState.LISTENING->OrbShape.BARS
+}
+
+/** Left of the island: the orb for AI work, cover art for a player, otherwise the logo of the application. */
+@Composable internal fun WorkspaceActivityMark(activity:WorkspaceActivity,size:androidx.compose.ui.unit.Dp){
+    val thought=activity.thought
+    when{
+        activity.finished->Box(Modifier.size(8.dp).clip(CircleShape).background(AksaraSemanticColour.done))
+        thought!=null->ThinkingOrb(thought.shape(),Modifier.size(size))
+        activity.media!=null->IslandArtwork(activity,size,6.dp)
+        else->WorkspaceModuleLogo(activity.module,size)
+    }
+}
+
+/**
+ * The Dynamic Island. Presentation only: existing execution state and cancellation stay authoritative.
+ * The same surface grows to show every activity and shrinks again; there is no second panel. A host that owns
+ * the space around it passes [expandedByHost]; elsewhere the island keeps that state itself.
+ */
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,clockNow:()->Long={AksaraMonotonicClock.nowMillis()},allowVoiceStop:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={},
+    expandedByHost:Boolean?=null,onCollapse:()->Unit={},onOpen:((WorkspaceActivity)->Unit)?=null) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
     val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
-    val operations=(extra+LocalWorkspaceActivity.current.filterNot{it.background}).distinctBy{it.label}.let { entries ->
-        if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",chatOperationStatus(current,uiLabel("en","ms")=="en"),startedAtElapsedMs=current.operationStartedElapsedMs))+entries else entries
+    val english=uiLabel("en","ms")=="en"
+    var ownExpanded by remember { mutableStateOf(false) }
+    val expanded=expandedByHost?:ownExpanded
+    val everything=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
+        if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",chatOperationStatus(current,english),startedAtElapsedMs=current.operationStartedElapsedMs,thought=chatThought(current)))+entries else entries
     }
-    var expanded by remember { mutableStateOf(false) }
+    // Saving after a complete answer is listed for whoever is looking, but it is no reason to keep the island up.
+    val operations=everything.filterNot{it.background||it.label=="Chat"&&current?.settling()==true&&!expanded}
     val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
     val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}
@@ -327,8 +348,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val retry=LocalWorkspaceRetry.current
     val dismiss=LocalWorkspaceDismiss.current
     val recovery=current?.takeIf{!it.busy&&it.error!=null}
-    val retryId=recovery?.messages?.lastOrNull()?.takeIf{it.role=="assistant"&&it.incomplete}?.id
-    val failure=recovery?.messages?.lastOrNull()?.takeIf{it.incomplete}?.failureClass
+    val actionError=LocalWorkspaceActionError.current
+    val unfinished=recovery?.messages?.lastOrNull()?.takeIf{it.incomplete&&actionError==null}
+    val retryId=unfinished?.takeIf{it.role=="assistant"}?.id
+    val failure=unfinished?.failureClass
     var recoveryDetails by remember(recovery?.error,retryId){mutableStateOf(false)}
     val recoveryLabel=if(recovery==null)null else when(failure){
         "cancelled"->uiLabel("Response stopped","Respons dihentikan")
@@ -336,47 +359,56 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "local_inference"->uiLabel("Askesis couldn't reply","Askesis tak dapat menjawab")
         "transport"->uiLabel("Connection interrupted","Sambungan terganggu")
         "backend","provider_unavailable"->uiLabel("Response failed","Respons gagal")
-        else->uiLabel("Action needs attention","Tindakan memerlukan perhatian")
+        else->workspaceActionErrorLabel(actionError)?:uiLabel("Action needs attention","Tindakan memerlukan perhatian")
     }
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
     val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","Cortex")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
-    SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
+    SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)ownExpanded=false}
+    val collapse={ownExpanded=false;onCollapse()}
+    val expand={if(openIsland!=null)openIsland() else ownExpanded=true}
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
     SideEffect{onReserveSpaceChange(islandOccupiesSpace)}
-    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
     // Last label is retained only for the exit animation; no stale operation can be clicked.
-    AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.Center),
+    AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.TopCenter),
         enter=if(motion) expandIn(expandFrom=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion) shrinkOut(shrinkTowards=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
     ){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     val elapsedText=workspaceElapsedTimer(display.startedAtElapsedMs,active,clockNow)
+    val open=expanded&&interactive&&active
     // Keep ambient and detailed presentations at their original width. A simple
     // operation takes its content's intrinsic width, bounded by the workspace.
-    val widePresentation=expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice"
+    val widePresentation=open||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice"
     val compactDownload=!widePresentation&&display.compactDownloadStatus!=null
-    Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),contentAlignment=Alignment.Center) {
+    val second=operations.firstOrNull{it.label!=display.label}?.takeIf{!widePresentation&&display.label!="Recovery"}
+    val radius by androidx.compose.animation.core.animateDpAsState(if(open)28.dp else if(widePresentation||compactDownload)22.dp else 26.dp,
+        if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="island corner")
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically) {
         AksaraGlassSurface(Modifier
-            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f),alignment=Alignment.Center) else Modifier)
+            .then(if(widePresentation)Modifier.weight(1f,fill=false).widthIn(max=520.dp) else Modifier.weight(1f,fill=false))
+            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.86f,stiffness=420f),alignment=Alignment.TopCenter) else Modifier)
             .then(if(widePresentation)Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
-            .semantics{testTag="dynamic-island-surface"},radius=if(widePresentation)18.dp else if(compactDownload)22.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,
-            // Protected: the Dynamic Island keeps its existing optical rendering (no specular, touch or dispersion).
+            .semantics{testTag="dynamic-island-surface"},radius=radius,role=LiquidGlassRole.Floating,border=Color.Transparent,
+            // The island shares the glass but stays still: no tilt, touch or dispersion on it.
             physics=false) {
-            val islandPadding=if(compactDownload)Modifier.padding(start=12.dp,top=2.dp,end=8.dp,bottom=if(display.progress!=null)8.dp else 2.dp)
+            val islandPadding=if(open)Modifier.padding(horizontal=16.dp,vertical=10.dp)
+                else if(compactDownload)Modifier.padding(start=12.dp,top=2.dp,end=8.dp,bottom=if(display.progress!=null)10.dp else 2.dp)
                 else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
-            Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else 6.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        if(!(expanded&&interactive))WorkspaceModuleLogo(display.module,20.dp)
-                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),tabularNums=compactDownload)
-                        if(display.label!="Recovery"&&elapsedText!=null&&!(expanded&&interactive&&display.label=="Chat"&&current?.busy==true))Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
-                            elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true) }
+            Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else if(open)10.dp else 6.dp)) {
+                val headline=!open||display.media==null
+                if(headline)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
+                        AksaraText(display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)
+                        display.progress?.takeIf{!compactDownload&&'%' !in display.status}?.let{AksaraText("${it.percent}%",size=13f,weight=550,maxLines=1,softWrap=false,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
+                        if(display.label!="Recovery"&&elapsedText!=null)Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
+                            AksaraText(elapsedText,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true)
                         }
-                        if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
                     }
                     if(display.label=="Chat"&&undo!=null&&undoAction!=null&&allowInteraction){
                         WorkspaceHeaderIcon("trash",uiLabel("Undo sent message","Buat asal mesej dihantar"),{undoAction(undo)})
@@ -385,99 +417,72 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         if(retryId!=null&&retry!=null)WorkspaceHeaderIcon("refresh",uiLabel("Retry","Cuba semula"),{retry(retryId)})
                         if(dismiss!=null)WorkspaceHeaderIcon("close",uiLabel("Dismiss","Tutup"),dismiss)
                     }
-                    if(display.label!="Recovery"&&(interactive||allowVoiceStop&&display.label=="Voice")&&active&&!expanded&&operations.size==1){
+                    if(display.label!="Recovery"&&(interactive||allowVoiceStop&&display.label=="Voice")&&active&&!display.finished){
+                        val media=display.media
                         val stopAction=when{
                             display.label=="Chat"&&current?.busy==true&&stop!=null->stop
                             cancellations.available(display.label)->{{cancellations.stop(display.label)}}
                             else->null
                         }
-                        Box(Modifier.width(40.dp),contentAlignment=Alignment.Center){if(stopAction!=null)WorkspaceStopControl(stopAction)}
+                        val controls=if(media!=null)NativeRuntimeBus.media[display.label] else null
+                        if(media!=null&&controls!=null)WorkspaceHeaderIcon(if(media.playing)"pause" else "play",if(media.playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),controls.playPause)
+                        else if(stopAction!=null)WorkspaceStopControl(stopAction)
                     }
                 }
                 if(notice!=null&&display.label!="Notice"){
                     AksaraText(workspaceNoticeLabel(notice),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary)
                 }
-                val displayProgress=display.progress
-                if(displayProgress!=null) {
-                    val progress=displayProgress
-                    val progressDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
-                    val fraction=progress.percent/100f
-                    val animated by animateFloatAsState(fraction,if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="live activity progress")
-                    val progressInsets=if(compactDownload)Modifier.padding(start=2.dp,end=6.dp) else Modifier
-                    Box(Modifier.fillMaxWidth().then(progressInsets).height(if(compactDownload)2.dp else 3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.20f)).semantics{contentDescription=progressDescription}) {
-                        Box(Modifier.fillMaxWidth(animated.coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(AksaraUnifiedGlass.primary))
-                    }
+                val progress=display.progress
+                if(progress!=null) {
+                    val animated by animateFloatAsState(progress.percent/100f,if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="live activity progress")
+                    IslandProgressBar(animated,uiLabel("${progress.percent}% complete","${progress.percent}% selesai"),if(!widePresentation)Modifier.padding(start=10.dp,end=10.dp,bottom=4.dp) else Modifier,if(compactDownload)2.dp else 3.dp)
                 }
                 if(display.label=="Recovery"&&recoveryDetails&&recovery!=null){
                     AksaraText(recovery.error.orEmpty(),Modifier.fillMaxWidth(),size=12f,maxLines=6,color=AksaraUnifiedGlass.secondary)
-                    if(interactive&&openIsland!=null)AksaraButton(uiLabel("Live Execution","Pelaksanaan Langsung"),openIsland,Modifier.fillMaxWidth(),height=36.dp)
+                    if(recovery.executionSteps.isNotEmpty())Column(Modifier.fillMaxWidth().heightIn(max=240.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){ExecutionStepList(recovery.executionSteps,active=false)}
                 }
-                if(interactive&&expanded&&active) {
-                    if(current?.busy==true) {
-                        LiveExecutionCard(current,stop,clockNow)
-                    }
-                    operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            WorkspaceModuleLogo(operation.module,18.dp)
-                            AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=11f,weight=500,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
-                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f),size=11f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                            if(cancellations.available(operation.label))WorkspaceStopControl{cancellations.stop(operation.label)}
-                        }
-                        val operationProgress=operation.progress
-                        if(operationProgress!=null){
-                            val progress=operationProgress
-                            val progressDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
-                            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.2f)).semantics{contentDescription=progressDescription}){
-                                Box(Modifier.fillMaxWidth(progress.percent/100f).fillMaxHeight().clip(CircleShape).background(AksaraUnifiedGlass.primary))
-                            }
-                        }
-                    }
-                    if(current?.busy==true) LiveExecutionDreamingRow(current)
-                }
+                if(open) WorkspaceIslandDetails(display,everything,current,clockNow){activity->if(activity.media!=null&&onOpen==null)collapse() else onOpen?.invoke(activity)}
             }
         }
+        if(second!=null)IslandSecondActivity(second){if(interactive)expand()}
     }
     }
     }
 }
 
 /** The Dashboard logo of the application doing the work; the text beside it already names the work. */
-@Composable private fun WorkspaceModuleLogo(module:String?,size:androidx.compose.ui.unit.Dp){
+@Composable internal fun WorkspaceModuleLogo(module:String?,size:androidx.compose.ui.unit.Dp){
     val artwork=my.aksara.nativeapp.feature.dashboard.dashboardModule(module)?.artwork?:return
     androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(artwork),null,Modifier.size(size).semantics{testTag="activity-logo-$module"})
 }
 
-/** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
-@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit,onOpen:(WorkspaceActivity)->Unit={}){
-    val cancellations=LocalWorkspaceCancellation.current
-    AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
-        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            AksaraDialogHeader(uiLabel("Live Execution","Pelaksanaan langsung"),onClose)
-            Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(chat.busy) LiveExecutionCard(chat,onStop)
-                if(!chat.busy&&operations.isEmpty())AksaraText(uiLabel("No active activity","Tiada aktiviti aktif"),Modifier.fillMaxWidth().padding(vertical=12.dp),size=13f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                operations.filterNot{it.label=="Chat"&&chat.busy}.forEach { operation ->
-                    val module=my.aksara.nativeapp.feature.dashboard.dashboardModule(operation.module)
-                    val opens=module!=null||operation.page!=null
-                    Column(Modifier.fillMaxWidth().then(if(opens)Modifier.aksaraBouncyClick{onOpen(operation)} else Modifier).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth().then(if(opens)Modifier.heightIn(min=40.dp) else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            if(module?.artwork!=null)WorkspaceModuleLogo(operation.module,22.dp)
-                            else AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
-                            AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550)
-                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f,fill=false),size=11f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                            if(cancellations?.available(operation.label)==true) WorkspaceStopControl{cancellations.stop(operation.label)}
-                        }
-                        operation.progress?.let { progress ->
-                            val description=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
-                            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.2f)).semantics{contentDescription=description}) {
-                                Box(Modifier.fillMaxWidth((progress.percent/100f).coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(AksaraUnifiedGlass.primary))
-                            }
-                        }
+/** What the grown island shows under its own row: the answer's steps, then every other activity with its own controls. */
+@Composable internal fun WorkspaceIslandDetails(display:WorkspaceActivity,operations:List<WorkspaceActivity>,chat:ChatState?,clockNow:()->Long={AksaraMonotonicClock.nowMillis()},onOpen:(WorkspaceActivity)->Unit={}){
+    val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
+    val height=(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.6f).dp
+    val busy=chat?.takeIf{it.busy}
+    Column(Modifier.fillMaxWidth().heightIn(max=height).verticalScroll(rememberScrollState()).aksaraMotionEntrance("island-details").semantics{testTag="dynamic-island-details"},verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        display.media?.let{IslandMediaPanel(display,it){onOpen(display)}}
+        if(busy!=null)LiveExecutionCard(busy,clockNow)
+        operations.filterNot{it.label=="Chat"||it.media!=null&&it.label==display.label}.forEach { operation -> key(operation.label) {
+            val media=operation.media
+            if(media!=null)IslandMediaPanel(operation,media){onOpen(operation)}
+            else if(operation.label!=display.label||operation.module!=null||operation.page!=null){
+                val module=my.aksara.nativeapp.feature.dashboard.dashboardModule(operation.module)
+                val opens=module!=null||operation.page!=null
+                Column(Modifier.fillMaxWidth().then(if(opens)Modifier.aksaraBouncyClick{onOpen(operation)} else Modifier),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if(operation.thought!=null||operation.finished||module?.artwork!=null)WorkspaceActivityMark(operation,22.dp)
+                        else AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+                        AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.widthIn(max=150.dp),size=11.5f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                        if(cancellations.available(operation.label)&&operation.label!=display.label) WorkspaceStopControl{cancellations.stop(operation.label)}
                     }
+                    if(operation.label!=display.label)operation.progress?.let{IslandProgressBar(it.percent/100f,uiLabel("${it.percent}% complete","${it.percent}% selesai"))}
                 }
-                if(chat.busy) LiveExecutionDreamingRow(chat)
             }
-        }
+        } }
+        if(busy!=null) LiveExecutionDreamingRow(busy)
     }
 }
 

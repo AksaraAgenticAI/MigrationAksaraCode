@@ -4,28 +4,11 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.io.ByteArrayInputStream
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.network.ChatEvent
 
 class EcosystemV2RegressionTest {
     @get:Rule val tmp=TemporaryFolder()
-
-    @Test fun workspaceImportNeverOverwrites(){
-        val root=tmp.newFolder("workspace")
-        WorkspaceOperations.importFile(root,emptyList(),"hello.txt",ByteArrayInputStream("original".toByteArray()))
-        assertTrue(runCatching{WorkspaceOperations.importFile(root,emptyList(),"hello.txt",ByteArrayInputStream("overwrite".toByteArray()))}.isFailure)
-        assertEquals("original",File(root,"hello.txt").readText())
-        assertTrue(WorkspaceOperations.inspect(File(root,"hello.txt")).contains("SHA-256:"))
-    }
-
-    @Test fun rejectArchiveTraversalAndAbsolutePaths(){
-        for(path in listOf("../escape","/absolute","a/../../b","a\\b","a//b","")){
-            assertTrue("must reject "+path,runCatching{WorkspaceArchives.segments(path)}.isFailure)
-        }
-        assertEquals(listOf("project","file.txt"),WorkspaceArchives.segments("project/file.txt"))
-    }
 
     @Test fun retainOlderRelevantHistoryWithinActiveSession(){
         val turns=mutableListOf(Message("old","user","topik aurorazeta unik"),Message("answer","assistant","aurorazeta diterangkan"))

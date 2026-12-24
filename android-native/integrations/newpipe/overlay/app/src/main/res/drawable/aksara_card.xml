@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One glass card: a row of a list, or an action. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:color="?attr/colorControlHighlight">
+
+    <item>
+        <drawable
+            class="org.schabi.newpipe.aksara.GlassDrawable"
+            app:glassColor="?attr/aksaraSurface"
+            app:glassRadius="22dp" />
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <corners android:radius="22dp" />
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</ripple>

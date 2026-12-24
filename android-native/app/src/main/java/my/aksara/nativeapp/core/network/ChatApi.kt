@@ -41,7 +41,8 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
 }
 sealed interface ChatEvent {
     data class Delta(val text: String) : ChatEvent
-    data class Stage(val phase:String):ChatEvent
+    /** [refused]: why the attempt before this stage ended, when another route is asked instead. */
+    data class Stage(val phase:String,val refused:InferenceFailure?=null):ChatEvent
     data class Done(val reply: String, val provider: String, val sources: List<Pair<String, String>>,
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
@@ -111,7 +112,7 @@ object Ndjson {
                     }
                 )
             }
-            "error" -> throw ApiFailure(item.optInt("status", 502), item.optString("error", "Permintaan gagal."),
+            "error" -> throw ApiFailure(item.optInt("status", 502), item.optString("error", "The request failed."),
                 item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString(),
                 accepted = item.optString("code").let{code->code=="STREAM_INTERRUPTED"||code.isBlank()&&item.optInt("status",502) !in setOf(429,503)},
                 interruption = item.optString("interruption").take(20))
@@ -428,7 +429,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching {response.use { res ->
                     val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend returned invalid JSON.",e) else JSONObject()}
-                    if(!res.isSuccessful)throw ApiFailure(res.code,if(nativeCore && BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT && res.code==404) "Native Gateway belum dideploy. Web Brain tidak digunakan." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
+                    if(!res.isSuccessful)throw ApiFailure(res.code,if(nativeCore && BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT && res.code==404) "The Native Gateway is not deployed. No other backend was used." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
                     verifyNative(data,path,prepared)
                     data
                 }}

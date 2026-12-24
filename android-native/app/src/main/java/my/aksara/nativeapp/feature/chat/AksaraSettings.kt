@@ -2,15 +2,11 @@ package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -32,8 +28,6 @@ internal fun AksaraSettings(
     state:ChatState,
     composerDraft:String,
     onClose:()->Unit,
-    onRefresh:()->Unit,
-    onMode:(String)->Unit,
     onMemory:(Boolean,String)->Unit,
     onExport:()->Unit,
     onImport:()->Unit,
@@ -47,11 +41,8 @@ internal fun AksaraSettings(
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"engineering","privacy","Privacy"->"";"Memori & Privasi","memory-summary"->"Chat & Lampiran";else->initialSection}) }
+    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"privacy","Privacy"->"";"Memori & Privasi","memory-summary"->"Chat & Lampiran";else->initialSection}) }
     var customizePage by rememberSaveable { mutableStateOf("") }
-    var advancedPage by rememberSaveable(initialSection) { mutableStateOf(initialSection=="engineering") }
-    var advancedTitle by remember { mutableStateOf<String?>(null) }
-    var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
     var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")"summary" else "") }
     var confirmClearMemory by remember { mutableStateOf(false) }
@@ -59,22 +50,21 @@ internal fun AksaraSettings(
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
-    val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     // These follow their own height; a fixed one left an empty lower half.
-    val compactDetail=!advancedPage&&!privacyPage&&expanded in setOf("","Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara")
+    val compactDetail=!privacyPage&&expanded in setOf("","Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara")
     AksaraGlassModal(onClose = {back()},
         imeAware=memoryPage=="summary",
-        refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage,
-        preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; else->620.dp }) {
+        refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!privacyPage,
+        preferredHeight = if(compactDetail) androidx.compose.ui.unit.Dp.Unspecified else 620.dp) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
                 AksaraDialogHeader(
                     when {
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
                         privacyPage->uiLabel("Privacy","Privasi")
-                        advancedPage->advancedTitle?:uiLabel("Aksara Engineering","Kejuruteraan Aksara")
                         else->when(expanded){
                             "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");"settings"->uiLabel("Memory Settings","Tetapan Memori");else->"Chat"}
                             "Tentang Aksara"->uiLabel("About","Tentang")
@@ -87,16 +77,14 @@ internal fun AksaraSettings(
                     },onBack={back()}
                 )
                 Spacer(Modifier.height(10.dp))
-                key(expanded,privacyPage,advancedPage,customizePage,memoryPage) {
-                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=!advancedPage) {
+                key(expanded,privacyPage,customizePage,memoryPage) {
+                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
                     if(expanded=="account") {
                         LocalAccountSettings()
                     } else if(expanded=="customize") {
                         AksaraCustomize(customizePage,onPage={customizePage=it})
                     } else if(privacyPage) {
                         AksaraPrivacyDataControl(onErase=onErase,enabled=state.loaded&&!state.busy)
-                    } else if(advancedPage) {
-                        AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onMode=onMode,registerBack={advancedBack=it},onTitle={advancedTitle=it})
                     } else if(expanded.isBlank()) {
                         AksaraSettingsCluster {
                             AksaraAccountEntry { expanded="account" }
@@ -233,7 +221,7 @@ internal fun AksaraSettings(
                     if(notice.isNotBlank()) {
                         AksaraText(notice,Modifier.aksaraMotionEntrance(notice,enabled=!state.busy),size=11f,line=16f,color=AksaraColors.foregroundInk)
                     }
-                    if(expanded.isNotBlank() || advancedPage) Spacer(Modifier.height(6.dp))
+                    if(expanded.isNotBlank()) Spacer(Modifier.height(6.dp))
                 }
                 }
             }

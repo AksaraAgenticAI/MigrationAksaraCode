@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A round control over the video, where there is no wallpaper for glass to show. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#40FFFFFF">
+
+    <item>
+        <shape>
+            <corners android:radius="999dp" />
+            <solid android:color="#59000000" />
+        </shape>
+    </item>
+</ripple>

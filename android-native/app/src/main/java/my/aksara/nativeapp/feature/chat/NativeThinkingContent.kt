@@ -20,11 +20,6 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
     else->uiLabel("Automatically adapts reasoning effort.","Menyesuaikan penaakulan secara automatik mengikut kerumitan permintaan.")
 }
 
-
-@Composable internal fun NativeThinkingContent(state:ChatState,onMode:(String)->Unit){
-    ThinkingModeSelector(state.mode,!state.busy,onMode)
-}
-
 @Composable internal fun ThinkingModeSelector(mode:String,enabled:Boolean=true,onMode:(String)->Unit){
     val hapticView=LocalView.current
     val active=thinkingModeIds.indexOf(mode).takeIf{it>=0}?:1

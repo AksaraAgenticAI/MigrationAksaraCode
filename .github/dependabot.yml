@@ -1,14 +1,28 @@
 version: 2
+# One pull request per ecosystem and month: each one runs the whole CI, and nine at once kept it busy for hours.
+# Security updates are not affected by the schedule.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      github-actions:
+        patterns: ['*']
   - package-ecosystem: gradle
     directory: /android-native
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      gradle:
+        patterns: ['*']
   - package-ecosystem: npm
     directory: /gateway
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      npm:
+        patterns: ['*']

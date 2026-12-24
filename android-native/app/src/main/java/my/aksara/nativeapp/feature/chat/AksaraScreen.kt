@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.*
-import java.time.format.DateTimeFormatter
 
 /** Only move the chat by the actual overflow, never an arbitrary huge distance. */
 internal fun visibleMessageOverflow(
@@ -85,9 +84,9 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather")
 
 /** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
-internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice:") || kind in setOf(
+internal fun overlayPage(kind:String):Boolean = kind in setOf(
     "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather",
-    "explorer","monitor","research","media","linux-observe","studio-observe"
+    "explorer"
 )
 
 @Composable internal fun AksaraApp(vm: ChatViewModel = viewModel(), nativeRequest:NativeLaunch?=null, onNativeConsumed:(String)->Unit={}) {
@@ -139,9 +138,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     LaunchedEffect(previewOwner,previewInSession){
         if(previewOwner!=null&&vm.state.value.messages.none{it.id==previewOwner})sentAttachmentPreview=null
     }
-    var cameraVisionOpen by remember { mutableStateOf(false) }
-    var cameraVisionMode by remember { mutableStateOf(CameraUltimateMode.PHOTO) }
-    var cameraVisionPrompt by remember { mutableStateOf<String?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var attachmentLoading by remember { mutableStateOf(false) }
     var uploadStatus by remember { mutableStateOf<String?>(null) }
@@ -209,21 +205,11 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         }
     }
     var pendingRemoteSelection by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    var pendingCameraPrompt by remember { mutableStateOf<String?>(null) }
-    var pendingCameraHandoff by remember { mutableStateOf(false) }
-    fun releaseCameraCache(uris:List<Uri>) {
-        uris.filter { uri ->
-            uri.scheme=="content" && uri.authority=="${context.packageName}.autonomous.files" &&
-                uri.pathSegments.size==2 && uri.pathSegments.first()=="camera_vision"
-        }.distinct().forEach { uri -> runCatching { context.contentResolver.delete(uri,null,null) } }
-    }
     fun cancelPendingAttachments() {
-        if(pendingCameraHandoff) releaseCameraCache(pendingRemoteSelection)
+        releaseCameraPhotos(context,pendingRemoteSelection)
         pendingRemoteSelection=emptyList()
-        pendingCameraPrompt=null
-        pendingCameraHandoff=false
     }
-    fun beginAttachmentRead(uris:List<Uri>,cameraHandoff:Boolean=false,prompt:String?=null,remoteApproved:Boolean=false) {
+    fun beginAttachmentRead(uris:List<Uri>,remoteApproved:Boolean=false) {
         if(uris.isNotEmpty()&&!attachmentLoading) {
             attachmentLoading=true
             uploadJob=scope.launch {
@@ -268,7 +254,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                     }
                     attachments=selected
                     committed=true
-                    if(cameraHandoff) cameraVisionPrompt=prompt?.takeIf { it.isNotBlank() }
                     attachmentError=null
                 }catch(_:CancellationException){
                     attachmentError="Upload cancelled."
@@ -281,8 +266,8 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                             kotlinx.coroutines.withTimeoutOrNull(5000){fresh.mapNotNull{it.receipt}.forEach{receipt->runCatchingCancellable{uploader.delete(receipt)}}}
                         }
                     }
-                    if(cameraHandoff) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+kotlinx.coroutines.Dispatchers.IO) {
-                        releaseCameraCache(uris)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable+kotlinx.coroutines.Dispatchers.IO) {
+                        releaseCameraPhotos(context,uris)
                     }
                     attachmentLoading=false
                     uploadStatus=null
@@ -316,6 +301,12 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     }
     val documentsPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         handlePickedAttachments(uris)
+    }
+    val camera=rememberPhoneCamera(onError={attachmentError=it}) { photo ->
+        if(attachmentLoading||pendingRemoteSelection.isNotEmpty()){
+            attachmentError="Finish the current attachment first."
+            releaseCameraPhotos(context,listOf(photo))
+        }else handlePickedAttachments(listOf(photo))
     }
     fun launchAttachmentPicker(category:String) {
         when(AttachmentSendPolicy.pickerRoute(category)) {
@@ -432,7 +423,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
     // Navigation/modal eligibility controls selection, never the lifetime of a published message.
-    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!cameraVisionOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
+    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
     LaunchedEffect(ambientPresentation){
         val event=ambientPresentation?:return@LaunchedEffect
         kotlinx.coroutines.delay(event.remaining(android.os.SystemClock.elapsedRealtime()))
@@ -491,11 +482,11 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),
         label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceActionError provides attachmentError,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     val liquidTouch=remember { LiquidTouchController() }
     // Main Chat only, and only while nothing is presented over it.
-    val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!cameraVisionOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
+    val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
@@ -504,7 +495,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         Box(Modifier.fillMaxSize().then(if(flatTheme && dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(flatTheme && (overlayVisible || linuxDialogVisible)) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
-                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop))
                     LiquidTouchLayer(liquidTouch,on=visualEffects?.liquidTouch!=false,active=chatExposed,backdrop=workspaceBackdrop,modifier=Modifier.fillMaxSize())
                 }
             }
@@ -599,9 +590,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         uploadStatus = uploadStatus,
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = ::launchAttachmentPicker,
-        onCameraVision = { cameraVisionMode=CameraUltimateMode.PHOTO;cameraVisionOpen = true },
-        cameraVisionPrompt = cameraVisionPrompt,
-        onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
+        onCamera = camera,
         onDismissError = { attachmentError = null; vm.dismissError() },
         onOverlayVisibilityChange = { overlayVisible=it }, sharedOverlay=workspaceChatOverlay,
         onOpenLinux={navigation.linux()},
@@ -612,35 +601,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
         externalRequest=chatLaunch?.takeIf{currentPage==chatPage},
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
-        if(cameraVisionOpen) {
-            // CameraVisionDialog is a sibling of AksaraScreen, so it does not
-            // inherit the chat screen's LocalBackdrop. Reuse the workspace
-            // wallpaper source explicitly before rendering its Liquid Glass.
-            CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
-                CameraVisionDialog(
-                    onClose={ cameraVisionOpen=false },
-                    initialMode=cameraVisionMode,
-                    availableAttachmentSlots=if (attachmentLoading || pendingRemoteSelection.isNotEmpty()) 0 else (4-attachments.size).coerceAtLeast(0),
-                    onCaptured={ uris, prompt ->
-                        if (attachmentLoading || pendingRemoteSelection.isNotEmpty() || attachments.size + uris.size > 4) {
-                            attachmentError="Finish the current attachment first."
-                            false
-                        } else {
-                            val requiresApproval=uris.any { uri ->
-                                runCatching { AttachmentReader.needsLargeUpload(AttachmentReader.inspect(context,uri)) }.getOrDefault(true)
-                            }
-                            cameraVisionOpen=false
-                            if(requiresApproval) {
-                                pendingCameraHandoff=true
-                                pendingCameraPrompt=prompt
-                                pendingRemoteSelection=uris
-                            } else beginAttachmentRead(uris,cameraHandoff=true,prompt=prompt)
-                            true
-                        }
-                    }
-                )
-            }
-        }
       }
       }
       AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
@@ -649,31 +609,35 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
       }
       AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
       BackHandler(enabled=islandOpen){islandOpen=false}
-      if(islandOpen) CompositionLocalProvider(LocalBackdrop provides islandScene) {
-          WorkspaceExecutionDialog(liveActivity,state,vm::stop,onClose={islandOpen=false},onOpen={activity->
-              islandOpen=false
-              val page=activity.page
-              if(page!=null)navigation.page(page)
-              else my.aksara.nativeapp.feature.dashboard.dashboardModule(activity.module)?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
-          })
-      }
       }
       }
     }
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
-    // One stable presentation above the registered modal stack; the full-display camera hides it.
-    if(!cameraVisionOpen&&!islandOpen) {
+    // Touching anywhere else shrinks the grown island again.
+    if(islandOpen)Box(Modifier.fillMaxSize().clickable(remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){islandOpen=false}.testTagCompat("dynamic-island-outside"))
+    // One stable presentation above the registered modal stack: the same surface, small or grown.
+    run {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
         val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
+        LaunchedEffect(modalActive){if(modalActive)islandOpen=false}
+        // The space kept for the island is that of its small form; growing covers the page instead of moving it.
+        var presentedHeight by remember{mutableIntStateOf(0)}
+        LaunchedEffect(presentedHeight,islandFocusVisible){if(!islandFocusVisible)islandHeight=presentedHeight}
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
             val headerTop=aksaraDeviceMargins().top+if(page==chatPage&&workspaceHeaderHidden(keyboardOpen))0.dp else 63.dp
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
-                .onSizeChanged{islandHeight=it.height}) {
+                .onSizeChanged{presentedHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,
-                    allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it})
+                    allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it},
+                    expandedByHost=islandOpen,onCollapse={islandOpen=false},onOpen={activity->
+                        islandOpen=false
+                        val target=activity.page
+                        if(target!=null)navigation.page(target)
+                        else my.aksara.nativeapp.feature.dashboard.dashboardModule(activity.module)?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
+                    })
             }
         }
-    } else SideEffect{islandHeight=0}
+    }
     }
 
     }
@@ -739,12 +703,8 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                                 Modifier.weight(1f),height=38.dp,size=11f)
                             AksaraButton(uiLabel("Allow upload","Benarkan upload"),{
                                 val selected=pendingRemoteSelection
-                                val cameraHandoff=pendingCameraHandoff
-                                val prompt=pendingCameraPrompt
                                 pendingRemoteSelection=emptyList()
-                                pendingCameraHandoff=false
-                                pendingCameraPrompt=null
-                                beginAttachmentRead(selected,cameraHandoff,prompt,remoteApproved=true)
+                                beginAttachmentRead(selected,remoteApproved=true)
                             },Modifier.weight(1f),height=38.dp,size=10.5f)
                         }
                     }
@@ -757,7 +717,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
     onQuote:(String)->Boolean={false}, onMode: (String)->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
-    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
+    onPickAttachment: (String)->Unit = {}, onCamera: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
     onEditAndSend: (String,String)->Boolean = {_,_->false},
@@ -838,11 +798,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
         if(draft.isBlank()&&editingId==null){draft=text;overlay=null}
         else{pendingTutorialDraft=text;overlay="tutorial-draft"}
         onTutorialDraftConsumed()
-    }
-    LaunchedEffect(cameraVisionPrompt) {
-        val prompt = cameraVisionPrompt ?: return@LaunchedEffect
-        draft = if (draft.isBlank()) prompt else draft.trimEnd() + "\n\n" + prompt
-        onCameraVisionPromptConsumed()
     }
     var selectedResponseId by remember { mutableStateOf<String?>(null) }
     val jumpScope = rememberCoroutineScope()
@@ -1027,11 +982,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             if(overlay==null||!overlayPage(overlay!!))pageParent=overlay?.let{if(it=="dashboard"||it=="attachments")it else if(it=="settings"||it.startsWith("settings:"))"settings" else null}
         }
         if(value=="library-shortcut"){literarySearchId=-1;overlay="library";return}
-        if(value.startsWith("literary-notice:")){
-            literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
-            overlay="library"
-            return
-        }
         if(value=="novel"){overlay="library";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
@@ -1151,7 +1101,7 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             val viewportHeight = maxHeight
             // Flat themes retain the foreground scene; wallpaper mode keeps it out of the optical source.
             Box(Modifier.fillMaxSize().then(if(flatTheme && (focusVisible||thinkingFocusVisible)) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
-            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop),ocean=true)
+            if(rootBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(backdrop))
             Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding().aksaraModalForeground((focusVisible||thinkingFocusVisible) && !flatTheme)
                 .padding(start=margins.horizontal,end=margins.horizontal,
                     top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -1351,14 +1301,14 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                 }
             }
             AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
-            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","literary-notice","quote-library","terminal"))) {
+            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","quote-library","terminal"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
                 if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive,onClose={dismissOverlay()},onNavigate={open(it)},
                     onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},
                     onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession)
-                else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
+                else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCamera=onCamera,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }
@@ -1440,8 +1390,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     }
 }
 private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
-private val ChatDateFormatter = DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
-private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Locale.ENGLISH).withZone(ZoneId.of("Asia/Kuala_Lumpur"))
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun AksaraChatBubble(message:Message,fixedTimestamp:Long?=null,initial:Boolean=false,
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,

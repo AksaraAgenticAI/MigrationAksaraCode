@@ -69,7 +69,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     }
     val measuredLevel by animateFloatAsState(if(audioMotion)level else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
     BoxWithConstraints(Modifier.fillMaxSize()){
-        ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)
+        ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides false){
         val compact=maxWidth<=360.dp
         val wide=maxHeight<520.dp&&maxWidth>maxHeight

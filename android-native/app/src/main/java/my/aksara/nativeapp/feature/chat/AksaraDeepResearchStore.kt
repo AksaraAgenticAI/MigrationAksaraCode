@@ -1,15 +1,9 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
-import my.aksara.nativeapp.NativeEntry
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.network.Ndjson
 import org.json.JSONArray
@@ -82,24 +76,4 @@ internal class ResearchCheckpoint(context:Context,scope:String?=null){
             (0 until minOf(failures.length(),8)).map{failures.optString(it).take(180)})
     }
     @Synchronized fun clear(){file.delete()}
-}
-
-internal object ResearchNotifications {
-    private const val CHANNEL="aksara_research_status"
-    private const val ID=336
-    fun allowed(context:Context):Boolean{
-        val manager=context.getSystemService(NotificationManager::class.java)?:return false
-        return manager.areNotificationsEnabled()&&(Build.VERSION.SDK_INT<33||context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
-    }
-    fun status(context:Context,text:String,ongoing:Boolean,progress:UnifiedNotificationEngine.Progress?=null){
-        if(!allowed(context))return
-        UnifiedNotificationEngine.ensureChannel(context,CHANNEL,"Aksara Deep Research",NotificationManager.IMPORTANCE_LOW)
-        val pending=PendingIntent.getActivity(context,336,NativeEntry.intent(context,"settings"),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification=UnifiedNotificationEngine.build(context,CHANNEL,R.drawable.aksara_icon_transparent,
-            "Aksara Deep Research",text,identity=UnifiedNotificationEngine.Identity.CORTEX,
-            kind=if(ongoing)UnifiedNotificationEngine.Kind.PROGRESS else UnifiedNotificationEngine.Kind.RESULT,
-            progress=progress,indeterminate=ongoing&&progress==null,ongoing=ongoing,autoCancel=!ongoing,open=pending)
-        UnifiedNotificationEngine.notify(context,ID,notification)
-    }
-    fun clear(context:Context){UnifiedNotificationEngine.cancel(context,ID)}
 }

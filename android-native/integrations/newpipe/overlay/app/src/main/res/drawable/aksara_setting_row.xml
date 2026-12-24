@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row of the settings: the card of the lists, with its margins inside, because the row owns none. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:drawable="@drawable/aksara_card"
+    android:insetLeft="12dp"
+    android:insetTop="4dp"
+    android:insetRight="12dp"
+    android:insetBottom="4dp" />

@@ -10,6 +10,7 @@ import android.content.Context
 import acr.browser.lightning.BrowserApp
 import com.mochyy.mochymusic.host.MochyHostApplication
 import my.aksara.nativeapp.core.design.browserLook
+import my.aksara.nativeapp.core.design.streamLook
 import dagger.hilt.android.HiltAndroidApp
 import dev.warden.WardenApp
 import java.io.File
@@ -34,7 +35,7 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
         if (process.isNotEmpty() && Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(process.drop(1))
         when (process) {
             WardenApp.PROCESS -> WardenApp.start(this)
-            NewPipeApp.PROCESS -> NewPipeApp.start(this)
+            NewPipeApp.PROCESS -> NewPipeApp.start(this,{streamLook(this)})
             MochyApp.PROCESS -> MochyApp.start(this)
             BrowserApp.PROCESS -> BrowserApp.start(this, incognito = false) { browserLook(this) }
             BrowserApp.INCOGNITO_PROCESS -> BrowserApp.start(this, incognito = true) { browserLook(this) }
@@ -51,7 +52,7 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
         Configuration.Builder().setWorkerFactory(object : WorkerFactory() {
             override fun createWorker(context: Context, name: String, parameters: WorkerParameters): ListenableWorker? {
                 when {
-                    name.startsWith("org.schabi.newpipe.") -> NewPipeApp.start(this@AksaraApplication)
+                    name.startsWith("org.schabi.newpipe.") -> NewPipeApp.start(this@AksaraApplication,{streamLook(this@AksaraApplication)})
                 }
                 return null
             }

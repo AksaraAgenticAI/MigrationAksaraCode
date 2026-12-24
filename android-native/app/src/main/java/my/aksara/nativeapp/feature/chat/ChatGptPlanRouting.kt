@@ -10,9 +10,8 @@ import org.json.JSONObject
 internal object ChatGptPlanRouting {
     fun eligible(question:String):Boolean{
         if(question.isBlank()||question.length>20000||question.trimStart().startsWith("/")||
-            question.startsWith("CAMERA_VISION_SEARCH:",true)||my.aksara.nativeapp.core.network.NativeSensitiveInput.blocksOrdinaryInference(question))return false
-        val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-        return !plan.optBoolean("search")&&NativeEpisodicMemory.request(question)==null
+            my.aksara.nativeapp.core.network.NativeSensitiveInput.blocksOrdinaryInference(question))return false
+        return NativeEpisodicMemory.request(question)==null
     }
     // Catalog admission is account-specific. Unknown slugs remain on verified text only.
     private val documentedModels=setOf("gpt-6.2-sol","gpt-6.2-astra","gpt-6.1-sol","gpt-6-astra","gpt-6-sol","gpt-6-luna","gpt-6.1-terra")

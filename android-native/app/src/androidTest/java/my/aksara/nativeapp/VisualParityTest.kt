@@ -152,7 +152,7 @@ class VisualParityTest {
             key(screen) {
                 val scene=remember{HazeState()}
                 Box {
-                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene),ocean=true)
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
                     when(screen){
                         "main-settings"->AksaraScreen(ChatState(loaded=true),initialOverlay="settings")
                         "cortex-settings"->CompositionLocalProvider(LocalBackdrop provides scene){

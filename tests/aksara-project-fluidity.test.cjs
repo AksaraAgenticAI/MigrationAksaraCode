@@ -11,7 +11,7 @@ test("Ocean is the original packaged image",()=>{
   const a=fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg"));
   const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/aksara_ocean.jpg"));
   assert.deepEqual(a,b);
-  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/if\(ocean\)/);
+  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/"ocean" -> R\.drawable\.aksara_ocean/);
 });
 test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
@@ -22,11 +22,12 @@ test("optical shader preserves one material across IME states",()=>{
   assert.doesNotMatch(f,/color\.rgb \*= half\(1\.0\)-shade/);
   assert.match(d,/ime -> 2.dp/);
   assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
-  assert.match(d,/val wallpaperOpticalBlur = 1\.dp/);
-  assert.match(d,/val wallpaperOpticalTint get\(\) = Color\(0x140A1722\)/);
+  assert.match(d,/val wallpaperOpticalBlur = 3\.dp/);
+  // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint under the lens, the earlier 8% only where Android has no lens.
+  assert.match(d,/val wallpaperOpticalTint get\(\) = opticalTint\(android\.os\.Build\.VERSION\.SDK_INT >= 33\)/);
+  assert.match(d,/fun opticalTint\(lens:Boolean\) = if\(lens\) Color\.Transparent else Color\(0x140A1722\)/);
   assert.doesNotMatch(d,/!useShader && optical|if\(useShader\).*Tint/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
-  assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);
 });
 test("shared Markdown and code controls remain selectable",()=>{
   const m=read(main+"core/design/FluidityMarkdown.kt");
@@ -76,20 +77,21 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
  assert.match(a,/reportedPython \?: uiLabel\("Not reported","Tidak dilaporkan"\)/);
 });
 
-test("physical lens: real scene sampling, rim-only dispersion, white tilt specular and bounded adaptive luminance",()=>{
- // Owner-approved 2026-12-21 (UX Evolution): specular, touch, dispersion and adaptive luminance replace the
+test("physical lens: real scene sampling, rim-only dispersion, white tilt specular and no darkening",()=>{
+ // Owner-approved 2026-12-21 (UX Evolution): specular, touch and dispersion replace the
  // earlier pass-through lens. The scene is still sampled, never replaced by a decorative gradient.
  const lens=read(main+"core/design/AksaraFluidity.kt");
  const shader=lens.split('const val SOURCE = """')[1].split('"""')[0];
  assert.match(shader,/half4 scene = backdrop\.eval\(samplePoint\);/);
  assert.match(shader,/return scene;/);
  // Spectral separation only inside the rim bevel, and only for red/blue sample offsets of a few percent.
- assert.match(shader,/if \(physics > 0\.5 && bevel > 0\.002\) \{[\s\S]*?bend\*1\.035[\s\S]*?bend\*0\.965[\s\S]*?\}/);
+ assert.match(shader,/if \(physics > 0\.5 && bevel > 0\.002\) \{[\s\S]*?bend\*1\.06[\s\S]*?bend\*0\.94[\s\S]*?\}/);
  // Specular is neutral white light (no tinted glow) and premultiplied-safe.
- assert.match(shader,/scene\.rgb = min\(scene\.rgb \+ half3\(sheen\)\*scene\.a, half3\(scene\.a\)\)/);
+ assert.match(shader,/scene\.rgb = min\(scene\.rgb\*half\(1\.03\) \+ half3\(sheen\)\*scene\.a, half3\(scene\.a\)\)/);
  assert.match(shader,/dot\(normal, -normalize\(light/);
- // Adaptive luminance compresses only bright regions, by at most 20%.
- assert.match(shader,/half\(0\.05\*physics\)\*smoothstep\(half\(0\.6\),half\(1\.0\),luminance\)/);
+ // Liquid Glass 2.0 never darkens the scene, and its light exists only inside the bevel: no outline.
+ assert.doesNotMatch(shader,/luminance|half\(1\.0\)\s*-/);
+ assert.match(shader,/half sheen = half\(\(near\*near\*0\.34 \+ far\*far\*0\.16\)\*bevel\*strength/);
  assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
@@ -99,7 +101,7 @@ test("V3 shares scene without recursively recording tinted glass and differentia
  assert.match(d,/enum class LiquidGlassRole/);
  assert.match(d,/if\(depth == 0\) LiquidGlassRole.Floating else LiquidGlassRole.Row/);
  assert.doesNotMatch(d,/hazeSource\(surfaceBackdrop\)/);
- assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\),ocean=true\)/);
+ assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\)\)/);
  assert.ok(s.indexOf('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)')<s.indexOf('workspaceState.SaveableStateProvider(page)'));
  assert.match(s,/if\(rootBackdrop==null\) ChatWallpaper/);
  assert.match(m,/LocalBackdrop provides haze/);
@@ -125,7 +127,7 @@ test("Modal focus is separate from the foreground source and survives dismissal"
  assert.equal((s.match(/VoicePopover\(onDismiss=/g)||[]).length,1);
  assert.doesNotMatch(s,/if\(overlay!=null && overlay !in setOf\("attachments","voice-menu"\)\)/);
  const island=s.indexOf('AksaraModalFocusLayer(islandScene,islandFocus');
- assert.ok(island>=0 && s.indexOf('if(islandOpen) CompositionLocalProvider')>island);
+ assert.ok(island>=0 && s.indexOf('if(islandOpen)Box(')>island && s.indexOf('expandedByHost=islandOpen')>island);
 });
 
 test("glass optics are independent of optional motion resource pressure",()=>{

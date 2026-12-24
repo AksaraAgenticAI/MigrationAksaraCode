@@ -82,10 +82,10 @@ test('Forge evidence builds run on the x86_64 emulator without changing the dist
       assert.match(step, /if: env\.UPGRADE == 'true'/);
   }
   assert.match(device, /if: \$\{\{ [^\n]*needs\.scope\.outputs\.emulator != 'false'/);
-  assert.match(device, /part: \[capture, suites\]/);
+  assert.match(device, /part: \[capture, suites-1, suites-2, suites-3\]/);
   // A scope that could not be decided runs the check.
   assert.match(workflow, /EMULATOR: \$\{\{ needs\.scope\.outputs\.emulator != 'false'/);
-  assert.match(workflow, /UPGRADE: \$\{\{ needs\.scope\.outputs\.upgrade != 'false' \}\}/);
+  assert.match(workflow, /UPGRADE: \$\{\{ github\.event_name == 'pull_request' && needs\.scope\.outputs\.upgrade != 'false' \}\}/);
 });
 
 test('ordinary opening chat keeps opted-in Dreaming context without a greeting filter', () => {
