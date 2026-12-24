@@ -46,7 +46,7 @@ Later versions install from inside the app: open **Settings**, **Update** and se
 
 - **Conversation** with streamed answers. Stop, retry an incomplete answer, undo the last turn, or long-press a message for its details.
 - **Attachments**: a photo from the phone's own camera app, pictures, documents, connector content and Smart Clipboard. DOCX and text are read on the device; OCR covers the first three pages of a scanned PDF.
-- **Web Search** for questions that need current information, and **Deep Research**, which studies a topic from three angles and writes a report you can export.
+- **Web Search** for questions that need current information, and **Deep Research**, which studies a topic from three angles and writes a report with its sources.
 - **Thinking modes**: Quick Thinking, Autonomous and Deep Reasoning change the effort, not the personality.
 - **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI, or connect ChatGPT Codex.
 - **Askesis**, a small language model of about 105 MB that you can download to chat without internet.

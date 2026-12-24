@@ -26,14 +26,6 @@ class P3P4SettingsUiTest {
         compose.onNodeWithText("Inspector").performClick()
         compose.onNodeWithText("No message selected.",substring=true).assertExists()
     }
-    @Test fun advancedSettingsShowsEnvironmentWithoutTechnicalNavigation(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }
-        compose.onNodeWithText("Advanced Settings").performClick()
-        compose.onNodeWithText("NETLIFY · ENVIRONMENT").assertExists()
-        listOf("System Architecture","Capabilities & Integrations","Diagnostics & Runtime","Refresh").forEach {
-            compose.onNodeWithText(it).assertDoesNotExist()
-        }
-    }
     @Test fun directoryUsesTheCurrentNamesWithoutStatusLabels(){
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
         listOf("Account","AI Models","Audio","Chat","Privacy","About").forEach { compose.onNodeWithText(it).assertExists() }

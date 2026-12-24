@@ -216,15 +216,12 @@ test("unified dialog chrome has no optional subtitle or redundant tutorial foote
   assert.doesNotMatch(o,/AksaraButton\("Kembali",onClose|AksaraButton\("×",requestClose/);
 });
 test("one shared header and one parent route replace overlapping navigation chrome",()=>{
-  const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),a=read(main+"feature/chat/AksaraAdvancedSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
+  const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
   assert.match(c,/fun dismissOverlay\(\)/);
   assert.match(c,/onBack=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraOverlay\(overlay!!, state, onClose=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
   assert.doesNotMatch(s,/val tabs=listOf/);
-  assert.match(s,/advancedPage->advancedTitle\?:/);
-  assert.match(a,/onTitle\(selected\?\.title\?:group\.takeIf/);
-  assert.doesNotMatch(a,/AksaraText\(selected\.title|AksaraText\(selected\.subtitle|AksaraText\(group,size=16f/);
   assert.match(t,/detailWindow=if\(detailWindow=="map"\)"weather" else null/);
   assert.match(t,/onClose=\{closeDetail\(\)\}/);
   assert.doesNotMatch(d,/AksaraButton\("[‹›<>]"/);
@@ -289,8 +286,6 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(checkpoint,/put\("profileId",s.profileId\)/);
   assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
   assert.match(diag,/it.module in modules&&it.status in statuses/);
-  // Fixed counts went stale as the libraries grew; the check now needs every library to be readable.
-  assert.match(diag,/listOf\("philosophy","poetry"\)\.all\{!groups\[it\]\.isNullOrEmpty\(\)\}/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
   assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
@@ -324,7 +319,6 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/\.onFocusChanged\{composerFocused=it\.isFocused;if\(it\.isFocused\)\{autoFollow=true;composerThinkingPending=false;composerThinkingOpen=false;composerThinkingClosing=false\}\}/);
   assert.match(s,/ComposerThinkingPopover\(state,onRefresh,onDismiss=/);
  assert.match(thinking,/aksaraAttachmentEntrance\(/);
- assert.match(thinking,/ThinkingModeSelector\(state\.mode,!state\.busy,onMode\)/);
   assert.match(s,/"connection"->connectionParent.also/);
   assert.match(o,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
   assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);

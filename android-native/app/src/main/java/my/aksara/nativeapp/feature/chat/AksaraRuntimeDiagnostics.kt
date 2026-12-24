@@ -1,13 +1,10 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
 
 /** Only known metadata channels are displayed. Never display prompts, tool arguments or output. */
@@ -32,34 +29,4 @@ internal fun safeRuntimeEvents(snapshot:NativeRuntimeBus.Snapshot):List<NativeRu
             }
         }
     }
-}
-@Composable internal fun AksaraSelfDiagnostic(state:ChatState?){
-    val context=LocalContext.current.applicationContext
-    var checks by remember{mutableStateOf<List<Pair<String,String>>>(emptyList())}
-    var tick by remember{mutableIntStateOf(0)}
-    var running by remember{mutableStateOf(true)}
-    LaunchedEffect(tick){
-        running=true
-        checks=withContext(Dispatchers.IO){
-            buildList{
-                add("Local Journey" to runCatching{
-                    val groups=loadLocalJourneys(context).groupBy{it.group}
-                    if(listOf("philosophy","poetry").all{!groups[it].isNullOrEmpty()})"${groups.values.sumOf{it.size}} entries readable" else "Unexpected entry count"
-                }.getOrDefault("Read failed"))
-                add("Resource governor" to if(NativeResourceGovernor.allowExtraWork(context))"Normal" else "Restricted")
-                add("Available storage" to android.text.format.Formatter.formatFileSize(context,context.filesDir.usableSpace))
-                add("Android ABI" to android.os.Build.SUPPORTED_ABIS.joinToString())
-            }
-        }
-        running=false
-    }
-    AksaraSettingsCluster{
-        if(running)AksaraText(uiLabel("Checking…","Menyemak…"),size=11f)
-        checks.forEach{(name,value)->Row(Modifier.fillMaxWidth().padding(vertical=5.dp)){AksaraText(uiStatusLabel(name),Modifier.weight(1f),size=11.5f);AksaraText(uiStatusLabel(value),size=10.5f,color=AksaraUnifiedGlass.secondary)}}
-        if(state!=null){
-            AksaraText(uiLabel("Chat archive · ","Arkib chat · ")+uiStatusLabel(if(state.loaded)"Loaded" else "Loading"),size=11f)
-            AksaraText(uiLabel("Provider snapshot · ","Snapshot provider · ")+uiStatusLabel(if(state.providerHealth!=null)"Observed" else "Not observed"),size=11f)
-        }
-    }
-    AksaraButton(uiLabel("Run Local Checks","Jalankan semakan setempat"),{tick++},Modifier.fillMaxWidth(),height=36.dp,enabled=!running)
 }

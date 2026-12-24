@@ -59,7 +59,7 @@ internal val RetiredMediaRoutes=setOf("music-player","video-editor")
         return
     }
     if(kind=="settings" || kind.startsWith("settings:")){
-        AksaraSettings(state,composerDraft,onClose,onRefresh,onMode,onMemory,
+        AksaraSettings(state,composerDraft,onClose,onMemory,
             onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
             onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")},onSessions={onNavigate("memory-session-manager")},onConnectors={onNavigate("connectors")},onClearMemory=onClearMemory)
         return

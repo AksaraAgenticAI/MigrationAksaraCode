@@ -189,7 +189,7 @@
    "domain": "ecosystem",
    "title": "Kamera dan media",
    "gist": "Analisis gambar, kamera, foto, muzik, radio, pemain media | camera, image understanding, photos, music player, radio",
-   "text": "CAMERA DAN MEDIA: Camera dalam Attachment membuka aplikasi kamera telefon sendiri untuk satu gambar, dan Photos menggunakan pemilih gambar Android; pemahaman imej berlaku melalui lampiran kepada model yang menyokong vision. Media Engine setempat mengekstrak atau memotong klip dengan FFmpeg. Memainkan muzik ialah tugas Mochy, dan menyunting video ialah tugas Editor; kedua-duanya aplikasi berasingan dalam Dashboard. Penjanaan muzik atau pertuturan melalui provider berbayar ialah laluan lain yang memerlukan kelulusan."
+   "text": "CAMERA DAN MEDIA: Camera dalam Attachment membuka aplikasi kamera telefon sendiri untuk satu gambar, dan Photos menggunakan pemilih gambar Android; pemahaman imej berlaku melalui lampiran kepada model yang menyokong vision. Memainkan muzik ialah tugas Mochy, dan menyunting video ialah tugas Editor; kedua-duanya aplikasi berasingan dalam Dashboard. Penjanaan muzik atau pertuturan melalui provider berbayar ialah laluan lain yang memerlukan kelulusan."
   },
   {
    "id": "integrated-apps",
@@ -273,7 +273,7 @@
    "domain": "ecosystem",
    "title": "Web Search dan Deep Research",
    "gist": "carian web, maklumat terkini, Deep Research, sumber dan rujukan | web search, current information, research with sources",
-   "text": "Web Search sentiasa tersedia dan digunakan apabila soalan memerlukan maklumat terkini. DEEP RESEARCH mengkaji satu topik daripada tiga sudut: fakta utama, bukti primer, serta percanggahan dan batasan, kemudian menyusun laporan yang boleh dieksport. Gateway membaca sumber HTTPS awam dengan had. Sumber yang dijumpai bukan pengesahan setiap dakwaan; nyatakan jika bukti tidak mencukupi."
+   "text": "Web Search sentiasa tersedia dan digunakan apabila soalan memerlukan maklumat terkini. DEEP RESEARCH mengkaji satu topik daripada tiga sudut: fakta utama, bukti primer, serta percanggahan dan batasan, kemudian menyusun laporan bersama sumbernya dalam Chat. Gateway membaca sumber HTTPS awam dengan had. Sumber yang dijumpai bukan pengesahan setiap dakwaan; nyatakan jika bukti tidak mencukupi."
   },
   {
    "id": "connectors-catalogue",

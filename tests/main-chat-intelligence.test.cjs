@@ -286,14 +286,6 @@ test("MCP approval is bound to the selected registration and cancellable transpo
 });
 
 
-test("media engine uses the selected existing runtime and retains bounded fixed FFmpeg arguments",()=>{
- const e=read("core/linux/AksaraMediaEngine.kt");
- assert.match(e,/CortexAgentRuntime\.installed\(context\)/);
- assert.match(e,/CortexAgentRuntime\.builder\(context,folder,arguments\)/);
- assert.match(e,/"-protocol_whitelist","file,pipe"/);assert.match(e,/"-format_whitelist"/);
- assert.match(e,/WorkspaceOperations\.copyBounded/);assert.match(e,/waitFor\(120,TimeUnit\.SECONDS\)/);assert.match(e,/destroyForcibly\(\)/);
-});
-
 test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
  assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);

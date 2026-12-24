@@ -35,11 +35,8 @@ test("Attachment and modal surfaces share optical material and borderless policy
   const modal=read(main+"feature/chat/AksaraGlassModal.kt");
   assert.match(modal,/role = LiquidGlassRole\.Modal/);
   assert.match(modal,/val border get\(\)=Color\.Transparent/);
-  const observatory=read(main+"feature/chat/AksaraObservatory.kt");
-  assert.doesNotMatch(observatory,/border=AksaraModalStyle\.border/);
-  assert.match(observatory,/border=(?:androidx\.compose\.ui\.graphics\.)?Color\.Transparent/);
   const settings=read(main+"feature/chat/AksaraSettings.kt");
-  assert.match(settings,/compactDetail->androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
+  assert.match(settings,/if\(compactDetail\) androidx\.compose\.ui\.unit\.Dp\.Unspecified else 620\.dp/);
 });
 test("Focus and spring motion remain global across Chat, Dashboard, Voice, Cortex and native windows",()=>{
   const motion=read(main+"core/design/AksaraMotion.kt");

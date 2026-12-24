@@ -73,14 +73,5 @@ data class NativeRequestTrace(val task:String,val effort:String,val format:Strin
                 history?.length()?:0,(0 until (history?.length()?:0)).sumOf{history?.optJSONObject(it)?.optString("content")?.length?:0},
                 plan.optBoolean("private"),false,plan.optJSONArray("providers")?.length()?:0,selectedNotes=payload.optString("memoryNotes").lines().count{it.isNotBlank()},noteChars=payload.optString("memoryNotes").length,summaryChars=payload.optString("summary").length,episodicChars=payload.optString("episodicContext").length,audit=mapOf("Context sharing" to if(plan.optBoolean("contextFallback"))"Authorized" else if(payload.optBoolean("contextFallback"))"Requested; current route restricted" else "Off / not granted","Routing admission" to when{plan.optBoolean("equalProviderPool")&&(plan.optJSONArray("providers")?.length()?:0)==0->"No authorized context recipient";plan.optBoolean("equalProviderPool")->"Equal provider pool; dynamic ranking";plan.optBoolean("private")&&!plan.optBoolean("contextFallback")&&(plan.optJSONArray("providers")?.length()?:0)==1->"Legacy or explicitly scoped route";else->"Eligible providers ranked by gateway"}),mode=payload.optString("thoughtMode","cahaya"),outputBudget=plan.optInt("outputBudget"))
         }
-        fun report(state:ChatState):String=buildString {
-            append("AKSARA Native diagnostics\n")
-            append("Completed: ").append(state.completedRequests).append("\nFailed: ").append(state.failedRequests).append("\n")
-            state.nativeTrace?.rows()?.forEach{(k,v)->append(k).append(": ").append(v).append("\n")}
-            state.providers.filter{it.first in ProviderConnectionStatus.expected}.forEach{(id,status)->append(id).append(": ").append(status.take(32)).append("\n")}
-            state.providerHealth?.runtime.orEmpty().forEach{r->append(r.id).append(" runtime: ").append(r.successes).append(" ok / ").append(r.failures).append(" failed\n")}
-            append(my.aksara.nativeapp.core.network.RuntimeTelemetry.report())
-            append("No prompts, conversation text, notes, attachments or API keys.")
-        }
     }
 }
