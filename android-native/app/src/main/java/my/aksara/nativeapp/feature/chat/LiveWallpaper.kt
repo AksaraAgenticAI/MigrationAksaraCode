@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 import android.view.TextureView
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -153,7 +154,8 @@ private const val LIVE_FRAME_NANOS = 30_000_000L
         // Frames run only while the screen is visible; the clock keeps going, so motion resumes in place.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var last = 0L
-            while (true) withFrameNanos { now ->
+            // Declared endless, so a test that waits for the screen to settle does not wait for the sea.
+            while (true) withInfiniteAnimationFrameNanos { now ->
                 if (now - last >= LIVE_FRAME_NANOS) { last = now; time.floatValue = liveSeconds(now) }
             }
         }
