@@ -44,12 +44,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/apks"
+          gradle() {
+            ./gradlew --no-daemon --stacktrace -PaksaraEmulatorAbi=true -PaksaraPerformanceBenchmarks=true -PaksaraGenerateBaseline=true "$@"
+          }
+          # One variant after the other: together, the compiler ran out of its 5 GB on the integrated applications.
           build() {
-            ./gradlew --no-daemon --stacktrace -PaksaraEmulatorAbi=true -PaksaraPerformanceBenchmarks=true -PaksaraGenerateBaseline=true "${@:2}" :app:assembleDebug :app:assembleBenchmark
+            gradle :app:assembleDebug "${@:2}"
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apks/$1-debug.apk"
+            gradle :app:assembleBenchmark
             cp app/build/outputs/apk/benchmark/app-benchmark.apk "$RUNNER_TEMP/apks/$1-benchmark.apk"
           }
-          build head :app:assembleDebugAndroidTest :macrobenchmark:assembleBenchmark
+          build head :app:assembleDebugAndroidTest
+          gradle :macrobenchmark:assembleBenchmark
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/apks/fixtures.apk"
           cp macrobenchmark/build/outputs/apk/benchmark/macrobenchmark-benchmark.apk "$RUNNER_TEMP/apks/macrobenchmark.apk"
           # Only the application goes back; the fixtures and the driver stay those of head.
