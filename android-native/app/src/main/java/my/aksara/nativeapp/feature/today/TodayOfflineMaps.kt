@@ -46,18 +46,12 @@ internal object TodayOfflineMaps {
     ) {
         require(route.points.isNotEmpty()) { "Route is not available yet" }
         if(!hasTodayLocationPermission(context)){report("Location permission is needed.");return}
-        download(context,route.points,TodayMapConfig.style,0.025,report)
-    }
-
-    /** One area around [points], no wider than [widest] degrees, only on the user's own tap. */
-    fun download(context:Context,points:List<RouteCoordinate>,style:String,widest:Double,report:(String)->Unit) {
-        require(points.isNotEmpty()) { "Route is not available yet" }
         if(preparing||currentRegion!=null){report("A map pack is already downloading.");return}
-        val lowLat=points.minOf {it.latitude}
-        val highLat=points.maxOf {it.latitude}
-        val lowLon=points.minOf {it.longitude}
-        val highLon=points.maxOf {it.longitude}
-        if(highLat-lowLat>widest || highLon-lowLon>widest) {
+        val lowLat=route.points.minOf {it.latitude}
+        val highLat=route.points.maxOf {it.latitude}
+        val lowLon=route.points.minOf {it.longitude}
+        val highLon=route.points.maxOf {it.longitude}
+        if(highLat-lowLat>0.025 || highLon-lowLon>0.025) {
             report("The route is too wide for a small pack. Save the route; choose a shorter trip for offline maps.")
             return
         }
@@ -69,14 +63,14 @@ internal object TodayOfflineMaps {
             .include(LatLng(south,west)).include(LatLng(north,east)).build()
         val request=++generation
         preparing=true
-        fun valid()=request==generation
+        fun valid()=request==generation&&hasTodayLocationPermission(context)
         fun fail(message:String){if(request==generation){preparing=false;currentRegion=null;report(message)}}
         val fingerprint=java.security.MessageDigest.getInstance("SHA-256")
-            .digest(listOf(style,south,west,north,east,9.0,14.0).joinToString("|").toByteArray())
+            .digest(listOf(TodayMapConfig.style,south,west,north,east,9.0,14.0).joinToString("|").toByteArray())
             .joinToString(""){"%02x".format(it)}
         fun activate(region:OfflineRegion) {
             // A stale callback must not stop a region now owned by a newer request.
-            if(!valid()){fail("Map download stopped.");return}
+            if(!valid()){fail("Location permission is unavailable.");return}
             preparing=false
             currentRegion=region
             fun finish(message:String){
@@ -105,7 +99,7 @@ internal object TodayOfflineMaps {
             configure(context)
             val manager=OfflineManager.getInstance(context.applicationContext)
             manager.setOfflineMapboxTileCountLimit(MAX_TILES)
-            val definition=OfflineTilePyramidRegionDefinition(style,bounds,9.0,14.0,1f)
+            val definition=OfflineTilePyramidRegionDefinition(TodayMapConfig.style,bounds,9.0,14.0,1f)
             val metadata=JSONObject().put("name","AKSARA Route Offline").put("fingerprint",fingerprint)
                 .put("createdAt",System.currentTimeMillis()).toString().toByteArray()
             report("Menyediakan pek peta kecil…")

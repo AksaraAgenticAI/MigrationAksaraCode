@@ -26,7 +26,6 @@ integrated = {
     "warden": ("GPL-3.0", "GPL-3.0.txt", "https://github.com/sammyZi/warden"),
     "newpipe": ("GPL-3.0-or-later", "GPL-3.0.txt", "https://github.com/TeamNewPipe/NewPipe"),
     "concat": ("AGPL-3.0-or-later", "AGPL-3.0.txt", "https://github.com/jub0t/concat"),
-    "episteme": ("AGPL-3.0-only", "AGPL-3.0.txt", "https://github.com/Aryan-Raj3112/episteme"),
     "mochy": ("GPL-3.0", "GPL-3.0.txt", "https://github.com/realidkroo/mochy-music"),
 }
 bundles = {}

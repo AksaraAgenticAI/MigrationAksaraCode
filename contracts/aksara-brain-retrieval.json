@@ -322,8 +322,8 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "aksara-dashboard",
-    "conversation-history"
+    "conversation-history",
+    "aksara-dashboard"
    ]
   },
   {
@@ -970,8 +970,7 @@
     "first": "document-intelligence"
    },
    "ranked": [
-    "document-intelligence",
-    "integrated-apps"
+    "document-intelligence"
    ]
   },
   {
@@ -1423,24 +1422,28 @@
    ]
   },
   {
-   "id": "apps-hikes-ms",
-   "question": "Boleh guna peta mendaki GPS secara offline?",
+   "id": "apps-editor-ms",
+   "question": "Aplikasi mana dalam Dashboard untuk sunting video?",
    "expect": {
     "first": "integrated-apps"
    },
    "ranked": [
     "integrated-apps",
-    "offline-use"
+    "aksara-dashboard",
+    "feature-status",
+    "camera-media"
    ]
   },
   {
-   "id": "apps-ebook-en",
-   "question": "How do I open an EPUB ebook reader?",
+   "id": "apps-firewall-en",
+   "question": "Is there a firewall or VPN app inside Aksara?",
    "expect": {
     "first": "integrated-apps"
    },
    "ranked": [
     "integrated-apps",
+    "forge-product",
+    "creator-philosophy",
     "aksara-dashboard"
    ]
   },

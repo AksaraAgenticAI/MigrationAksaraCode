@@ -41,14 +41,15 @@ internal fun isCortexHubPage(dialog:String)=
     }
     DashboardFrame(active=true,onClose=onClose) { columns,_->
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val heights=dashboardCardHeights(cortexHubModules,maxWidth,columns)
+            val fit=dashboardTitleFit(cortexHubModules,maxWidth,columns)
+            val heights=dashboardCardHeights(cortexHubModules,maxWidth,columns,fit)
             val fullRow:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
             LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize().testTag("cortex-dashboard-grid"),state=scroll,
                 contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=14.dp,bottom=12.dp),
                 horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
                 item("heading",span=fullRow){DashboardHeading("Explore Cortex")}
                 itemsIndexed(cortexHubModules,key={_,it->it.id},contentType={_,_->"module"}){index,module->
-                    DashboardCard(module,heights[index]){module.route?.let(onOpen)}
+                    DashboardCard(module,heights[index],fit){module.route?.let(onOpen)}
                 }
                 item("shortcuts",span=fullRow){
                     Column(Modifier.fillMaxWidth().padding(top=6.dp)) {

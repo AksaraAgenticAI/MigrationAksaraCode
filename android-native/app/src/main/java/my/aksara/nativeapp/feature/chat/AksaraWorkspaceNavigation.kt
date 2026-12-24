@@ -204,7 +204,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
-        add(WorkspaceActivity("Navigation",guidance.ifBlank{if(english)"Guiding route" else "Mengikuti laluan"},progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},module="maps"))
+        add(WorkspaceActivity("Navigation",guidance.ifBlank{if(english)"Guiding route" else "Mengikuti laluan"},progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},module="today"))
     }
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()},startedAtElapsedMs=media.startedAtElapsedMs))
     if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Generate Image","Generating Image",module="studio"))

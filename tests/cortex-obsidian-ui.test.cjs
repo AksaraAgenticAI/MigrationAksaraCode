@@ -222,8 +222,8 @@ test('Cortex header drops the selector; remaining chrome keeps its geometry',()=
 test('Nothing sits above the empty composer; the reading rows live in the Dashboard',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
  assert.doesNotMatch(main,/thinking-suggestion-row|Siapa sebenarnya kau\?/);
- const panel=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt","utf8");
- for(const route of ["quote-library","library-shortcut","beyond-the-code"])assert.ok(panel.includes(`onNavigate("${route}")`),route);
+ const dashboard=["DashboardPanel.kt","DashboardModules.kt"].map(f=>fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/"+f,"utf8")).join("\n");
+ for(const route of ["quote-library","library-shortcut","beyond-the-code"])assert.ok(dashboard.includes(`"${route}"`),route);
 });
 test('Cortex top bar matches Main Chat geometry and the session header stays minimal',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");

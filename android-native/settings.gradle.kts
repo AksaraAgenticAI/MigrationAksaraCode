@@ -19,14 +19,6 @@ dependencyResolutionManagement {
             from(files(upstreams.resolve("checkouts/warden/gradle/libs.versions.toml")))
             version("agp", "9.5.2")
         }
-        create("epistemeLibs") {
-            from(files(upstreams.resolve("checkouts/episteme/gradle/libs.versions.toml")))
-            // The compiler is Aksara's, so its plugins are too.
-            version("agp", "9.5.2")
-            version("kotlin", "2.4.21")
-            version("ksp", "2.3.12")
-            version("composeMultiplatform", "1.12.2")
-        }
         create("mochyLibs") {
             from(files(upstreams.resolve("checkouts/mochy/gradle/libs.versions.toml")))
             version("kotlin", "2.4.21")
@@ -85,7 +77,6 @@ integrate(
     "feature-dashboard", "feature-apps", "feature-map", "feature-logs", "feature-settings",
 )
 integrate("newpipe", "app", "shared")
-integrate("episteme", "app", "shared")
 // Upstream groups its modules in folders; here they are all direct children of :mochy.
 integrate("mochy", "app", "providers/lastfm", "providers/shazamkit", "modules/api", "modules/pack", "modules/bridge", "modules/monochrome", "modules/jiosaavn")
 include(":concat")

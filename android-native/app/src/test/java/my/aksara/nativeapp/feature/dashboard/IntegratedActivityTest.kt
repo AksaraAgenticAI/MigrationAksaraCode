@@ -1,7 +1,6 @@
 package my.aksara.nativeapp.feature.dashboard
 
 import my.aksara.nativeapp.core.design.localizedUiStatus
-import my.aksara.nativeapp.feature.hikes.HikeSessionState
 import my.aksara.nativeapp.feature.update.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
@@ -51,17 +50,6 @@ class IntegratedActivityTest {
         assertTrue(announcements.apply(emptyList(),8_000).isEmpty())
         assertFalse("switched on again",announcements.apply(on,9_000).single().background)
         assertFalse(announcements.apply(listOf(read("exports")!!),90_000).single().background)
-    }
-
-    @Test fun aHikeShowsWhatItIsDoing() {
-        assertNull(hikeActivity(HikeSessionState()))
-        assertNull(hikeActivity(HikeSessionState(recoverable=true)))
-        assertEquals("Recording hike · 1.2 km",hikeActivity(HikeSessionState(recording=true,distance=1_200.0))!!.status)
-        assertEquals("Hike paused · 900 m",hikeActivity(HikeSessionState(recording=true,paused=true,distance=900.0))!!.status)
-        val following=hikeActivity(HikeSessionState(following=HikeSessionState.Following("a","Ridge",4_000.0,along=1_000.0)))!!
-        assertEquals("Following trail · 3.0 km",following.status)
-        assertEquals(25,following.progress!!.percent)
-        assertEquals("maps",following.module)
     }
 
     @Test fun anUpdateShowsWorkAndOpensItsPage() {

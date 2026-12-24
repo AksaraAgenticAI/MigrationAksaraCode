@@ -18,8 +18,6 @@ Pinned commits, name rules and status are in `docs/integrations/UPSTREAM_REGISTR
 | Warden | sammyZi/warden, its contributors | GPL-3.0 |
 | Editor | jub0t/concat, its contributors | AGPL-3.0-or-later |
 | Stream | TeamNewPipe/NewPipe, NewPipe contributors | GPL-3.0-or-later |
-| Episteme Reader | Aryan-Raj3112/episteme, its contributors | AGPL-3.0-only |
-| OpenHikes | ZsomborRajki/OpenHikes, Copyright (c) 2026 Zsombor Rajki | MIT, ported to Kotlin in `feature/hikes` |
 
 Stream and Editor are modified versions, not made or endorsed by NewPipe e.V. or the Concat project.
 
@@ -29,34 +27,8 @@ Material they carry:
 - **Warden**: Rubik and Pixelify Sans (OFL-1.1), Phosphor icons (MIT), 3dicons (CC0), Natural Earth (public domain), and IP geolocation by [DB-IP](https://db-ip.com) (CC BY 4.0).
 - **Editor**: FFmpeg built from source as LGPL-2.1-or-later without GPL or non-free parts, whisper.cpp (MIT), Silero VAD (MIT), DeepFilterNet 3 (MIT or Apache-2.0), Beat This (MIT), Bungee (MPL-2.0) and the OFL title fonts. Upstream's `THIRD_PARTY_NOTICES.md` and the licence beside each font give the full text.
 - **Stream**: the licence texts inside its About screen.
-- **Episteme Reader**: PDFium (BSD-3-Clause and Apache-2.0), libmobi (LGPL-3.0-or-later), md4c (MIT), WOFF2 and Brotli (MIT), MathJax (Apache-2.0), Lato, Lexend, Lora and Merriweather (OFL-1.1), Roboto Mono (Apache-2.0). Its page textures have no licence file upstream and must be reviewed before a public release.
-- **OpenHikes**: map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap © OpenMapTiles, paths through the Overpass API, and heights from Open-Meteo made with Copernicus DEM data © DLR e.V. and © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA.
 
-Dashboard logos: the marks of Mochy (GPL-3.0), Warden (GPL-3.0), Episteme Reader (AGPL-3.0) and OpenHikes (MIT, `App_icon_1.4.png`) come from the pinned upstream sources and are shown on AKSARA's shared tile, scaled, with the background adjusted; Warden's shield and check also gain shading and rings. They name those projects and imply no endorsement. The other eight logos are original AKSARA artwork; NewPipe's and Concat's marks are not used.
-
-OpenHikes' MIT permission notice:
-
-> MIT License
->
-> Copyright (c) 2026 Zsombor Rajki
->
-> Permission is hereby granted, free of charge, to any person obtaining a copy
-> of this software and associated documentation files (the "Software"), to deal
-> in the Software without restriction, including without limitation the rights
-> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-> copies of the Software, and to permit persons to whom the Software is
-> furnished to do so, subject to the following conditions:
->
-> The above copyright notice and this permission notice shall be included in all
-> copies or substantial portions of the Software.
->
-> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-> SOFTWARE.
+Dashboard logos: the marks of Mochy (GPL-3.0) and Warden (GPL-3.0) come from the pinned upstream sources and are shown on AKSARA's shared tile, scaled, with the background adjusted; Warden's shield and check also gain shading and rings. They name those projects and imply no endorsement. The other ten logos are original AKSARA artwork; NewPipe's and Concat's marks are not used.
 
 ## Android runtime dependency review
 

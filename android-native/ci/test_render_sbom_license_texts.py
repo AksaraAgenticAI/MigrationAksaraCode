@@ -20,11 +20,11 @@ class LicenseTexts(unittest.TestCase):
         return next(part for part in text.split("=" * 78) if f"- {user} " in part).strip().splitlines()[0]
 
     def test_integrated_applications_keep_their_own_licence(self):
-        parts = [("AksaraNative.warden", "core-engine"), ("AksaraNative", "episteme"), ("AksaraNative.engine", "voice")]
+        parts = [("AksaraNative.warden", "core-engine"), ("AksaraNative", "newpipe"), ("AksaraNative.engine", "voice")]
         run, text = self.render([{"group": g, "name": n, "version": "1", "purl": f"pkg:maven/{g}/{n}@1"} for g, n in parts])
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(self.section(text, "core-engine"), "LICENSE: GPL-3.0")
-        self.assertEqual(self.section(text, "episteme"), "LICENSE: AGPL-3.0-only")
+        self.assertEqual(self.section(text, "newpipe"), "LICENSE: GPL-3.0-or-later")
         self.assertEqual(self.section(text, "voice"), "LICENSE: MIT (Aksara-owned)")
 
 

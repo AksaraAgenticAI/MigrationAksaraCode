@@ -91,7 +91,7 @@ internal fun quoteOfDay(count:Int,epochDay:Long):Int = if(count<=0)-1 else Math.
                     if(shelves){
                         quotes?.getOrNull(quoteOfDay(quotes.orEmpty().size,today))?.let{quote->
                             item(key="day",span={GridItemSpan(maxLineSpan)}){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                                EditorialSection(uiLabel("Today","Hari ini"))
+                                EditorialSection(uiLabel("Today's Reflection","Renungan Hari Ini"))
                                 WisdomQuote(quote,enabled,large=true,onSelect=onSelect)
                             }}
                         }

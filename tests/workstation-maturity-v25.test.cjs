@@ -36,7 +36,7 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(history.includes('remove("clipboard_history")'));
 });
 test('Journey capsules and source assets retain intended scope',()=>{
- const s=read(main+'feature/dashboard/DashboardPanel.kt');
+ const s=read(main+'feature/dashboard/DashboardPanel.kt')+read(main+'feature/dashboard/DashboardModules.kt');
  for(const label of ['Beyond the Code','Words of Wisdom','Puisi Gaya Bebas'])assert.ok(s.includes('"'+label+'"'));
  const poems=JSON.parse(read(root+'main/assets/karya-index.json'));
  assert.equal(poems.filter(p=>p.title!=='ANTARA CAHAYA DAN GELAP').length,33);

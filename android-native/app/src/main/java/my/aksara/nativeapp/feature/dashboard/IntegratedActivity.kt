@@ -19,9 +19,6 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 import my.aksara.nativeapp.feature.chat.WorkspaceActivity
-import my.aksara.nativeapp.feature.hikes.HikeFormat
-import my.aksara.nativeapp.feature.hikes.HikeSession
-import my.aksara.nativeapp.feature.hikes.HikeSessionState
 import my.aksara.nativeapp.feature.update.UpdateCenter
 import my.aksara.nativeapp.feature.update.UpdateState
 
@@ -53,9 +50,6 @@ private val integratedChannels=mapOf(
     // Stream plays, downloads and refreshes feeds on one channel; a media session tells playback apart.
     "newpipe" to IntegratedChannel("streaming",IntegratedWork.DOWNLOAD),
     "exports" to IntegratedChannel("editor",IntegratedWork.EXPORT),
-    "tts_playback" to IntegratedChannel("reader",IntegratedWork.MEDIA),
-    "media_overlay_playback" to IntegratedChannel("reader",IntegratedWork.MEDIA),
-    "audiobook_playback" to IntegratedChannel("reader",IntegratedWork.MEDIA),
     "status" to IntegratedChannel("firewall",IntegratedWork.PROTECTION)
 )
 internal val integratedChannelIds:Set<String> get()=integratedChannels.keys
@@ -76,17 +70,6 @@ internal fun integratedActivity(status:IntegratedStatus):WorkspaceActivity? {
         progress=if(measured)UnifiedNotificationEngine.Progress(status.progress.coerceIn(0,status.progressMax),status.progressMax) else null,
         module=channel.module,
         background=work==IntegratedWork.PROTECTION)
-}
-
-internal fun hikeActivity(state:HikeSessionState):WorkspaceActivity? {
-    val following=state.following
-    if(!state.recording&&following==null)return null
-    val status=when{
-        state.recording->(if(state.paused)"Hike paused" else "Recording hike")+" · "+HikeFormat.distance(state.distance)
-        else->"Following trail · "+HikeFormat.distance((following!!.length-following.along).coerceAtLeast(0.0))
-    }
-    val progress=following?.takeIf{it.length>0}?.let{UnifiedNotificationEngine.Progress((it.along/it.length*100).toInt().coerceIn(0,100),100)}
-    return WorkspaceActivity("Open Hikes",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,module="maps")
 }
 
 /** Settings' page for the updater, whose work the island follows but never starts. */
@@ -167,8 +150,6 @@ private val announcements=BackgroundAnnouncements()
             }
         }
     }
-    val hike by HikeSession.state.collectAsState()
-    val hiking=hikeActivity(hike)
     val update by UpdateCenter.state.collectAsState()
     val updating=updateActivity(update)
     if(updating!=null&&update.release!=null)DisposableEffect(Unit){
@@ -176,5 +157,5 @@ private val announcements=BackgroundAnnouncements()
         NativeRuntimeBus.cancellations.register(updating.label,owner){UpdateCenter.cancel()}
         onDispose{NativeRuntimeBus.cancellations.unregister(updating.label,owner)}
     }
-    return remember(entries,hiking,updating){listOfNotNull(updating,hiking)+entries.map{it.activity}}
+    return remember(entries,updating){listOfNotNull(updating)+entries.map{it.activity}}
 }

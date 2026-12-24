@@ -151,18 +151,17 @@ private val panelRadius=28.dp
     val enabled=state.loaded&&!state.busy
     val currentId=state.messages.firstOrNull()?.id
     BoxWithConstraints(modifier.fillMaxWidth()) {
-    val heights=dashboardCardHeights(modules,maxWidth,columns)
+    val fit=dashboardTitleFit(modules,maxWidth,columns)
+    val heights=dashboardCardHeights(modules,maxWidth,columns,fit)
     LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize().testTag("dashboard-grid"),state=scroll,
         contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=14.dp,bottom=12.dp),
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
         item("heading",span=fullRow){DashboardHeading("Explore AKSARA")}
         itemsIndexed(modules,key={_,it->"module-"+it.id},contentType={_,_->"module"}){index,module->
-            DashboardCard(module,heights[index]){openModule(context,module,onNavigate)}
+            DashboardCard(module,heights[index],fit){openModule(context,module,onNavigate)}
         }
         item("shortcuts",span=fullRow){
             Column(Modifier.fillMaxWidth().padding(top=6.dp)) {
-                DashboardShortcut("Words of Wisdom",R.drawable.dashboard_wisdom){onNavigate("quote-library")}
-                DashboardShortcut("Puisi Gaya Bebas",R.drawable.dashboard_puisi){onNavigate("library-shortcut")}
                 DashboardShortcut("Beyond the Code",R.drawable.dashboard_code){onNavigate("beyond-the-code")}
                 DashboardDivider(Modifier.padding(top=6.dp))
             }
@@ -186,14 +185,32 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun primaryStyle()=aksaraResolvedTextStyle(16f,20f,600,AksaraUnifiedGlass.primary)
+@Composable private fun primaryStyle(fit:Float)=aksaraResolvedTextStyle(16f*fit,20f,600,AksaraUnifiedGlass.primary)
 @Composable private fun secondaryStyle()=aksaraResolvedTextStyle(12f,16f,550,AksaraUnifiedGlass.secondary)
 
-/** Measured with the styles the cards draw with, at the current font scale and language. */
-@Composable internal fun dashboardCardHeights(modules:List<DashboardModule>,grid:Dp,columns:Int):List<Dp> {
+/**
+ * One size for every card title: the largest at which no word is broken across two lines.
+ * Each candidate is measured, because the resolved size does not follow the requested one in proportion.
+ */
+@Composable internal fun dashboardTitleFit(modules:List<DashboardModule>,grid:Dp,columns:Int):Float {
     val density=LocalDensity.current
     val measurer=rememberTextMeasurer(cacheSize=0)
-    val primary=primaryStyle()
+    val styles=titleFits.map{primaryStyle(it)}
+    return remember(modules,grid,columns,density,measurer,styles) {
+        val width=with(density){DashboardLayout.labelWidth(grid.value,columns).dp.roundToPx()}
+        val words=modules.flatMap{it.primary.split(' ')}
+        titleFits.zip(styles).firstOrNull{(_,style)->
+            words.all{measurer.measure(AnnotatedString(it),style,softWrap=false,maxLines=1).size.width<=width}
+        }?.first?:titleFits.last()
+    }
+}
+private val titleFits=List(17){1f-it*.025f}
+
+/** Measured with the styles the cards draw with, at the current font scale and language. */
+@Composable internal fun dashboardCardHeights(modules:List<DashboardModule>,grid:Dp,columns:Int,fit:Float):List<Dp> {
+    val density=LocalDensity.current
+    val measurer=rememberTextMeasurer(cacheSize=0)
+    val primary=primaryStyle(fit)
     val secondary=secondaryStyle()
     return remember(modules,grid,columns,density,measurer,primary,secondary) {
         val width=Constraints(maxWidth=with(density){DashboardLayout.labelWidth(grid.value,columns).dp.roundToPx()})
@@ -215,7 +232,7 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable internal fun DashboardCard(module:DashboardModule,height:Dp,onClick:()->Unit) {
+@Composable internal fun DashboardCard(module:DashboardModule,height:Dp,fit:Float,onClick:()->Unit) {
     val primary=module.primary
     val secondary=module.secondary
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height).aksaraBouncyClick(onClick=onClick)
@@ -227,7 +244,7 @@ private val panelRadius=28.dp
                 else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
             }
             Spacer(Modifier.height(DashboardLayout.CARD_ICON_GAP.dp))
-            AksaraText(primary,size=16f,line=20f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=2,overflow=TextOverflow.Ellipsis)
+            AksaraText(primary,size=16f*fit,line=20f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=2,overflow=TextOverflow.Ellipsis)
             Spacer(Modifier.height(DashboardLayout.CARD_LABEL_GAP.dp))
             AksaraText(secondary,size=12f,line=16f,weight=550,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=TextOverflow.Ellipsis)
         }

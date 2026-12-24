@@ -252,13 +252,9 @@ test('About dialogs share refined wallpaper optics without changing artwork or c
  assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\)/);
 });
 
-test('Literature directory keeps authored library routes and restores Gutenberg with user initiated offline reading',()=>{
+test('Gutenberg is a page of its own with user initiated offline reading',()=>{
  const screen=read(chat+'AksaraScreen.kt'),library=read(chat+'GutenbergLibrary.kt');
- for(const route of ['"Puisi Gaya Bebas" to "library"','"Words of Wisdom" to "quote-library"','"Project Gutenberg" to "gutenberg"'])assert.ok(library.includes(route));
- assert.ok(screen.includes('overlay=="literature") LiteratureDirectory'));
  assert.ok(screen.includes('overlay=="gutenberg") GutenbergLibrary'));
- assert.ok(screen.includes('literatureChild&&overlay in setOf("library","quote-library","gutenberg")'));
- assert.ok(!library.includes('"Beyond the Code" to "beyond-the-code"'));
  assert.ok(read("java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt").includes('onNavigate("beyond-the-code")'));
  assert.ok(library.includes('listOf("Discover","Downloaded")'));
  assert.ok(library.includes('https://www.gutenberg.org/ebooks/$id'));

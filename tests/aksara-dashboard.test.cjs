@@ -15,9 +15,9 @@ const settings=read(main+"feature/chat/AksaraSettings.kt");
 test("module identities live in one file, in the owner's order, without protected names",()=>{
  const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
  assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Videos & Channels"],["Editor","Video Projects"],["Studio","Generative Media"],
-  ["Today","Prayer & Calendar"],["Weather","Daily Forecast"],["Open Hikes","Trails & Navigation"],["Browser","Explore the Web"],
-  ["Warden","Network Protection"],["Episteme","Books & Documents"],["Platen","Typewriter & Drafts"],["Literature","Poetry & Classics"]]);
- for(const [name] of rows.filter(([n])=>!["Studio","Weather","Browser","Literature","Today"].includes(n)))
+  ["Weather","Daily Forecast"],["Today","Prayer & Calendar"],["Browser","Explore the Web"],["Warden","Network Protection"],
+  ["Gutenberg","Classic Books"],["Philosophy","Words of Wisdom"],["Platen","Typewriter & Drafts"],["Literature","Puisi Gaya Bebas"]]);
+ for(const [name] of rows.filter(([n])=>!["Studio","Weather","Browser","Literature","Today","Gutenberg","Philosophy"].includes(n)))
   for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);
  // Upstream names stay in class names, never in a text a person reads.
  assert.doesNotMatch((modules+panel).replace(/_ACTIVITY="[\w.]+"/g,""),/NewPipe|"Concat/i);
@@ -39,8 +39,8 @@ test("panel content follows the approved order with only New Chat fixed",()=>{
  const order=['item("heading"','itemsIndexed(modules','item("shortcuts"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(panel,/DashboardHeading\("Explore AKSARA"\)/);
- assert.match(panel,/quote-library[\s\S]*library-shortcut[\s\S]*beyond-the-code/);
- assert.match(panel,/AksaraText\(primary,size=16f,line=20f,weight=600/);
+ assert.match(panel,/DashboardShortcut\("Beyond the Code"/);
+ assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
  assert.match(panel,/AksaraText\(secondary,size=12f,line=16f,weight=550/);
  assert.ok(panel.indexOf('testTag("dashboard-new-chat")')<panel.indexOf("fun DashboardContent("),"New Chat is outside the scrolling grid");
  assert.match(panel,/\.draggable\(/);
@@ -53,7 +53,7 @@ test("Main Chat has only Dashboard and Settings, and every moved entry has exact
  // Settings opens no other screen of the app, and Attachment offers no entry for Shared Workspace: Cortex has Storage for that.
  assert.doesNotMatch(settings,/onOpen\(/);
  assert.match(screen,/onSharedWorkspace=\{open\("explorer"\)\}/);
- for(const route of ["today","browser","literary-notice"]){
+ for(const route of ["today","browser","library-shortcut","gutenberg","quote-library"]){
   assert.ok(modules.includes('_ROUTE="'+route+'"'),route);
  }
  assert.doesNotMatch(screen,/"portal"|"search-hub"/);
@@ -95,7 +95,6 @@ test('Applications built together share one media button receiver and one Materi
  const manifest=fs.readFileSync('android-native/app/src/main/AndroidManifest.xml','utf8');
  // Media3 refuses to start a playback service when the package declares two of these.
  assert.equal((manifest.match(/<action android:name="android\.intent\.action\.MEDIA_BUTTON"/g)||[]).length,1);
- assert.match(manifest,/com\.aryan\.reader\.MediaButtonRoutingReceiver"\s+tools:node="remove"/);
  const version=fs.readFileSync('android-native/settings.gradle.kts','utf8').match(/material3[^\n]*?(1\.\d+\.\d+(?:-alpha\d+)?)/)[1];
  assert.ok(fs.readFileSync('android-native/build.gradle.kts','utf8').includes(version));
 });

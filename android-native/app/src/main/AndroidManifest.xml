@@ -33,14 +33,12 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.autonomous.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/autonomous_file_paths" /></provider>
         <service android:name=".feature.chat.ModelDownloadForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.update.UpdateDownloadService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
-        <!-- Media3 allows one MEDIA_BUTTON receiver in a package. Episteme's gives way to it, and Stream's is only reached by name. -->
+        <!-- Media3 allows one MEDIA_BUTTON receiver in a package. Stream's is only reached by name. -->
         <receiver android:name=".core.media.MediaButtonRouter" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>
-        <receiver android:name="com.aryan.reader.MediaButtonRoutingReceiver" tools:node="remove" />
         <receiver android:name="androidx.media.session.MediaButtonReceiver" android:process=":stream" android:exported="false" tools:node="replace" />
         <receiver android:name=".feature.update.UpdateReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
-        <service android:name=".feature.hikes.HikeService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
         <service android:name=".feature.today.TodayNavigationService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
         <activity android:name=".core.mcp.McpOAuthCallbackActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true">
             <intent-filter>

@@ -55,17 +55,6 @@
       ]
     }
   },
-  "episteme": {
-    "repository": "https://github.com/Aryan-Raj3112/episteme",
-    "commit": "0e5537f2acfe8488b6413c2df6b86b5302876d18",
-    "catalog": "epistemeLibs",
-    "modules": [
-      "app",
-      "shared"
-    ],
-    "renamePackages": {"androidx.compose.material.icons": "com.aryan.reader.icons"},
-    "resourcePrefix": "episteme_"
-  },
   "mochy": {
     "repository": "https://github.com/realidkroo/mochy-music",
     "commit": "2f5b168ebb3bd595570271712cf32a6af675c806",

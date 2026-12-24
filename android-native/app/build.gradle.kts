@@ -500,7 +500,6 @@ dependencies {
     implementation(project(":warden:app"))
     implementation(project(":concat"))
     implementation(project(":newpipe:app"))
-    implementation(project(":episteme:app"))
     implementation(project(":mochy:app"))
     implementation("com.google.dagger:hilt-android:2.60.1")
     ksp("com.google.dagger:hilt-android-compiler:2.60.1")

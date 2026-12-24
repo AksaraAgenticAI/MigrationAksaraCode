@@ -11,7 +11,7 @@ import java.io.File
  * The package's one receiver for the play button of a headset, car or watch while nothing is playing.
  *
  * Media3 refuses to create any session, and so stops the application, when a package declares two such receivers.
- * Mochy and Episteme leave the name of the service that last played in [LAST_PLAYED]; the button starts that one again.
+ * Mochy leaves the name of the service that last played in [LAST_PLAYED]; the button starts that one again.
  * Stream does not need this: it names its own receiver.
  */
 class MediaButtonRouter : BroadcastReceiver() {
@@ -27,9 +27,6 @@ class MediaButtonRouter : BroadcastReceiver() {
         const val LAST_PLAYED = "last-media-service"
         val services = setOf(
             "com.mochyy.mochymusic.playback.MusicService",
-            "com.aryan.reader.tts.TtsService",
-            "com.aryan.reader.audiobook.AudiobookPlaybackService",
-            "com.aryan.reader.mediaoverlay.MediaOverlayPlaybackService",
         )
         private val play = setOf(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK)
 

@@ -18,7 +18,6 @@ internal object DashboardModules {
     const val MUSIC_ACTIVITY="com.mochyy.mochymusic.MainActivity"
     const val STREAMING_ACTIVITY="org.schabi.newpipe.MainActivity"
     const val EDITOR_ACTIVITY="app.concat.editor.MainActivity"
-    const val READER_ACTIVITY="com.aryan.reader.MainActivity"
     const val FIREWALL_ACTIVITY="dev.warden.MainActivity"
 
     /**
@@ -26,10 +25,11 @@ internal object DashboardModules {
      */
     const val STUDIO_ROUTE="studio"
     const val WEATHER_ROUTE="weather"
-    const val MAPS_ROUTE="maps"
     const val WRITING_ROUTE="writing"
     const val BROWSER_ROUTE="browser"
-    const val LITERATURE_ROUTE="literary-notice"
+    const val LITERATURE_ROUTE="library-shortcut"
+    const val GUTENBERG_ROUTE="gutenberg"
+    const val PHILOSOPHY_ROUTE="quote-library"
     const val TODAY_ROUTE="today"
 
     val all=listOf(
@@ -37,14 +37,14 @@ internal object DashboardModules {
         DashboardModule("streaming","Stream","Videos & Channels","film",activity=STREAMING_ACTIVITY,artwork=R.drawable.dashboard_stream),
         DashboardModule("editor","Editor","Video Projects","video-editor",activity=EDITOR_ACTIVITY,artwork=R.drawable.dashboard_editor),
         DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE,artwork=R.drawable.dashboard_studio),
-        DashboardModule("today","Today","Prayer & Calendar","calendar",route=TODAY_ROUTE,artwork=R.drawable.dashboard_today),
         DashboardModule("weather","Weather","Daily Forecast","weather",route=WEATHER_ROUTE,artwork=R.drawable.dashboard_weather),
-        DashboardModule("maps","Open Hikes","Trails & Navigation","map-route",route=MAPS_ROUTE,artwork=R.drawable.dashboard_hikes),
+        DashboardModule("today","Today","Prayer & Calendar","calendar",route=TODAY_ROUTE,artwork=R.drawable.dashboard_today),
         DashboardModule("browser","Browser","Explore the Web","browser",route=BROWSER_ROUTE,artwork=R.drawable.dashboard_browser),
         DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY,artwork=R.drawable.dashboard_warden),
-        DashboardModule("reader","Episteme","Books & Documents","book",activity=READER_ACTIVITY,artwork=R.drawable.dashboard_episteme),
+        DashboardModule("gutenberg","Gutenberg","Classic Books","book",route=GUTENBERG_ROUTE,artwork=R.drawable.dashboard_gutenberg),
+        DashboardModule("philosophy","Philosophy","Words of Wisdom","journal",route=PHILOSOPHY_ROUTE,artwork=R.drawable.dashboard_wisdom),
         DashboardModule("writing","Platen","Typewriter & Drafts","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_platen),
-        DashboardModule("literature","Literature","Poetry & Classics","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature)
+        DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature)
     )
 }
 

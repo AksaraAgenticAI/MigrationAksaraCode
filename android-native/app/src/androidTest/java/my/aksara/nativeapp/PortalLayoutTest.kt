@@ -24,33 +24,16 @@ import org.junit.Test
 
 class PortalLayoutTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    /** The empty conversation behind a dialog offers some of the same destinations. */
-    private fun inDialog(text:String)=compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("aksara-glass-modal")))
-
-    @Test fun literatureOpensDirectoryAndOriginalLibrary(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literature") }
-        listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{inDialog(it).assertIsDisplayed()}
-        inDialog("Puisi Gaya Bebas").performClick()
-        compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertDoesNotExist()
-        compose.onNodeWithText("PERMANENT READ-ONLY · ACCESS DENIED").assertDoesNotExist()
+    @Test fun literatureOpensTheOriginalLibraryAndCloses(){
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="library") }
         compose.onNodeWithText("Library").assertExists()
         compose.waitUntil(5_000L){compose.onAllNodesWithText("TRAGEDI SESEORANG MENCINTAIMU").fetchSemanticsNodes().isNotEmpty()}
-        compose.onNodeWithText("TRAGEDI SESEORANG MENCINTAIMU").assertExists()
-    }
-
-    @Test fun literaryLibraryCanBeClosed(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literature") }
-        listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{inDialog(it).assertIsDisplayed()}
-        inDialog("Puisi Gaya Bebas").performClick()
-        compose.onNodeWithText("Library").assertExists()
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Library").assertDoesNotExist()
-        inDialog("Project Gutenberg").assertIsDisplayed()
     }
 
     @Test fun gutenbergHasDiscoverAndDownloadedWithoutNetwork(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="literature") }
-        compose.onNodeWithText("Project Gutenberg").performClick()
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="gutenberg") }
         compose.onNodeWithText("Discover").assertExists()
         compose.onNodeWithText("Downloaded").performClick()
         compose.onNodeWithText("Project Gutenberg").assertExists()
@@ -75,7 +58,7 @@ class PortalLayoutTest {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
         compose.onNodeWithTag("dashboard-module-literature").performClick()
-        inDialog("Project Gutenberg").assertIsDisplayed()
+        compose.onNodeWithText("Library").assertExists()
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-panel").fetchSemanticsNodes().isNotEmpty()}
     }

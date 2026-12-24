@@ -11,7 +11,6 @@ import com.mochyy.mochymusic.host.MochyHostApplication
 import dagger.hilt.android.HiltAndroidApp
 import dev.warden.WardenApp
 import java.io.File
-import com.aryan.reader.MyApplication as ReaderApp
 import com.mochyy.mochymusic.App as MochyApp
 import org.schabi.newpipe.App as NewPipeApp
 
@@ -33,7 +32,6 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
         when (process) {
             WardenApp.PROCESS -> WardenApp.start(this)
             NewPipeApp.PROCESS -> NewPipeApp.start(this)
-            ReaderApp.PROCESS -> ReaderApp.start(this)
             MochyApp.PROCESS -> MochyApp.start(this)
         }
     }
@@ -49,7 +47,6 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
             override fun createWorker(context: Context, name: String, parameters: WorkerParameters): ListenableWorker? {
                 when {
                     name.startsWith("org.schabi.newpipe.") -> NewPipeApp.start(this@AksaraApplication)
-                    name.startsWith("com.aryan.reader.") -> ReaderApp.start(this@AksaraApplication)
                 }
                 return null
             }

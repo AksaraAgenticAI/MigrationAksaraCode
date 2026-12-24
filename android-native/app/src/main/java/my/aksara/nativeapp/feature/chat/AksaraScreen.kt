@@ -83,11 +83,11 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 )
 
 /** Overlay pages that rebuild completely from their route after process death. */
-internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","literature","library","quote-library","gutenberg","beyond-the-code","studio","studio-video","writing","weather","maps")
+internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","beyond-the-code","studio","studio-video","writing","weather")
 
 /** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
 internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice:") || kind in setOf(
-    "literature","library","quote-library","gutenberg","beyond-the-code","novel","studio","studio-video","writing","weather","maps",
+    "library","quote-library","gutenberg","beyond-the-code","novel","studio","studio-video","writing","weather",
     "explorer","monitor","research","media","linux-observe","studio-observe"
 )
 
@@ -1007,7 +1007,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     var connectorsParent by remember { mutableStateOf<String?>(null) }
     // Pages opened from the Dashboard or Settings return there; opened from the chat they return to the chat.
     var pageParent by rememberSaveable { mutableStateOf<String?>(null) }
-    var literatureChild by rememberSaveable { mutableStateOf(false) }
     val dashboardScroll=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
@@ -1025,19 +1024,17 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
             workspaceNavigation?.today() ?: onOpenToday()
             return
         }
-        if(value=="library-shortcut"||value=="literary-notice"||overlayPage(value)){
+        if(value=="library-shortcut"||overlayPage(value)){
             if(overlay==null||!overlayPage(overlay!!))pageParent=overlay?.let{if(it=="dashboard"||it=="attachments")it else if(it=="settings"||it.startsWith("settings:"))"settings" else null}
         }
-        if(value=="library-shortcut"){literatureChild=false;literarySearchId=-1;overlay="library";return}
+        if(value=="library-shortcut"){literarySearchId=-1;overlay="library";return}
         if(value.startsWith("literary-notice:")){
-            literatureChild=false
             literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
             overlay="library"
             return
         }
         if(value=="novel"){overlay="library";return}
         if(value=="browser"){context.startActivity(Intent(context,AksaraBrowserActivity::class.java));return}
-        if(value=="literary-notice"){literarySearchId=-1;literatureChild=false;overlay="literature";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
@@ -1082,7 +1079,6 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
     }
     val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
-        if(literatureChild&&overlay in setOf("library","quote-library","gutenberg")){literatureChild=false;overlay="literature";return}
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
         if(overlay=="message-select-text")selectionMessageId=null
@@ -1392,14 +1388,12 @@ internal fun overlayPage(kind:String):Boolean = kind.startsWith("literary-notice
                     }
                 })
                 else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()})
-                else if(overlay=="literature") LiteratureDirectory(onClose={dismissOverlay()},onSelect={destination->literatureChild=true;overlay=destination})
                 else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="weather") my.aksara.nativeapp.feature.weather.WeatherExperience(onClose={dismissOverlay()})
                 else if(overlay=="writing") my.aksara.nativeapp.feature.writing.WritingStudio(onClose={dismissOverlay()})
-                else if(overlay=="maps") my.aksara.nativeapp.feature.hikes.HikesExperience(city=viewModel<my.aksara.nativeapp.feature.today.TodayDashboardViewModel>().city,onClose={dismissOverlay()})
                 else if(overlay=="beyond-the-code") BeyondTheCodeLibrary(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
-                    if(onQuote(question)){literatureChild=false;overlay=null;autoFollow=true}
+                    if(onQuote(question)){overlay=null;autoFollow=true}
                 })
                 else if(overlay=="message-select-text") {
                     val selected=state.messages.firstOrNull{it.id==selectionMessageId}

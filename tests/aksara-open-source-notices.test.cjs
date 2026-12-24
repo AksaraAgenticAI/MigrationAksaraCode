@@ -14,7 +14,7 @@ test("every application built from open source links the exact source it was bui
 
 test("the licence texts the page opens are packaged, and the combined work is stated as AGPL",()=>{
  const files=[...page.matchAll(/to "([^"]+\.txt)"/g)].map(m=>m[1]);
- assert.ok(files.length>=4);
+ assert.ok(files.length>=3);
  for(const file of files)assert.ok(fs.statSync(path.join(root,"android-native/app/src/main/assets/licenses",file)).size>500,file);
  assert.match(page,/GNU AGPL 3\.0/);assert.match(page,/no warranty/);
  assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"),/OpenSourceNotices\(\)/);
