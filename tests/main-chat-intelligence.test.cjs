@@ -123,9 +123,9 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 });
 
 
-test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within their UI contracts",()=>{
- const search=read("feature/chat/AksaraSearchHub.kt");
- assert.match(search,/icon="new-message"[^\n]*contentColor=AksaraUnifiedGlass\.primary/);
+test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within their UI contracts",()=>{
+ const dashboard=read("feature/dashboard/DashboardPanel.kt");
+ assert.match(dashboard,/icon="new-message"[^\n]*contentColor=AksaraUnifiedGlass\.primary/);
 
  const today=read("feature/today/TodayScreen.kt");
  assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);
@@ -145,8 +145,6 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(today,/else->uiStatusLabel\(commit\.releaseApk\)/);
  assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=9\.5f,line=13f,color=ciColor\)/);
 
- const hub=read("feature/chat/AksaraHub.kt");
- for(const label of ["HubDestination(\"Literature\"","HubDestination(\"Generate Image\""]) assert.ok(hub.includes(label));
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);
 

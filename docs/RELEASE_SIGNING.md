@@ -20,7 +20,7 @@ Everything runs in one workflow, **Actions → Aksara Cortex Release** (`.github
 | Push or merge to `main` | Workstation, Cortex, release APK | Nothing | Never |
 | Run workflow: *Build and verify only*, *QA certificate* (default, any branch) | The same | A certificate made for that build and discarded | Never |
 | Run workflow: *Build and verify only*, *Release certificate* (`main` only) | The same | The owner's key | Never |
-| Run workflow: *Publish release* (`main` only) | The same | The owner's key | A GitHub release |
+| Run workflow: *Publish release* (`main` only) | The same | The owner's key | A GitHub release: a prerelease, or a stable one when *Stable* is chosen |
 
 A merge therefore stays green while signing is not configured. A request that needs the owner's key stops within a minute, naming what is missing, before the long build starts. Publication also requires the deployed gateway to match the application.
 
@@ -52,7 +52,7 @@ This repository is public, so any signed-in GitHub user can download a workflow 
 
 ## Checking the update path
 
-`android-native/ci/validate_upgrade.py` installs one build over another on an emulator, using keys it creates and discards. It exits with an error unless every step behaves as required: it expects an update signed by another key to be rejected, the next version to be accepted as the same installation with its data intact, and an older version to be rejected. An emulator result does not replace step 8 of the owner checklist, which uses the real key on a real phone.
+`android-native/ci/validate_upgrade.py` installs one build over another on an emulator, using keys it creates and discards. It exits with an error unless every step behaves as required: it expects an update signed by another key to be rejected, the next version to be accepted as the same installation with its data intact, and an older version to be rejected. An emulator result does not replace step 7 of the owner checklist, which uses the real key on a real phone.
 
 ## Package size
 
@@ -89,34 +89,24 @@ Do this on your own computer. Nobody else needs the keystore, its Base64 text or
    - `CORTEX_KEYSTORE_PASSWORD`
    - `CORTEX_KEY_ALIAS`: `renaissance`
    - `CORTEX_KEY_PASSWORD`: for PKCS12 this is normally the same as the keystore password
-5. On the Variables tab add the **repository variable** `CORTEX_CERT_SHA256` with the fingerprint from step 3. Colons are accepted. Leave `AKSARA_GITHUB_MCP_CLIENT_ID` as it is.
-6. Register the new identity with Google; see the next section. It is needed only for the Google Workspace connectors and can be done after the release.
-7. Run the workflow on `main` with *Build and verify only* and *Release certificate*. It proves the secrets, and publishes nothing.
-8. When you are satisfied, run it with *Publish release*. Then compare the fingerprint in its `APK-SIGNATURE.txt` with step 3, install it on the phone, and keep it installed so that the next release proves the update path.
+5. On the Variables tab add the **repository variable** `CORTEX_CERT_SHA256` with the fingerprint from step 3. Colons are accepted. The same fingerprint is `certificateSha256` in `contracts/aksara-release.json`; publication stops when they differ. Leave `AKSARA_GITHUB_MCP_CLIENT_ID` as it is.
+6. Run the workflow on `main` with *Build and verify only* and *Release certificate*. It proves the secrets, and publishes nothing.
+7. When you are satisfied, run it with *Publish release*. Installed copies are offered only a *Stable* release; see [Release identity and in-app update](RELEASE_UPDATES.md). Then compare the fingerprint in its `APK-SIGNATURE.txt` with step 3, install it on the phone, and keep it installed so that the next release proves the update path.
 
 Existing experimental installations have other application IDs and certificates. They stay on the phone as separate applications and can be removed by hand.
 
 ## External accounts and the application identity
 
-Installing Aksara, Main Chat, the thirteen Adaptive providers, BYOK keys, Voice, Camera, Askesis and Cortex do not depend on any registration. Only one integration is bound to the package name and the certificate.
+Installing Aksara, Main Chat, the thirteen Adaptive providers, BYOK keys, Voice, Camera, Askesis and Cortex do not depend on any registration. No bundled integration is bound to the package name or the certificate.
 
 | Integration | Bound to | Owner action |
 |---|---|---|
-| **Google Workspace connectors** (Gmail, Drive, Calendar, Docs, Sheets, Slides, Chat, Tasks, Contacts) | Package name **and** certificate SHA-1 | **Yes, before these connectors can be used**; see below |
 | GitHub connector | The GitHub App client ID only. Sign-in uses a device code | None. Keep the variable `AKSARA_GITHUB_MCP_CLIENT_ID` |
 | Other MCP connectors | The redirect `my.aksara.nativeapp.mcp:/oauth/callback`, registered by the application itself | None. Remove an older experimental Aksara first: it claims the same address, and Android would ask which application should receive the answer |
 | ChatGPT / Codex account | A temporary address on the phone | None |
 | Gateway | An anonymous installation token | None. A new installation gets a new token |
 | BYOK keys | The key's own restrictions at its provider | Only if you restricted a key to an Android application: add `io.renaissance` and the certificate there |
 | Links that open Aksara (App Links), push, maps, Play Integrity | Not used | None |
-
-For Google, in the [Google Cloud console](https://console.cloud.google.com/apis/credentials), in the project that holds the existing Aksara OAuth client:
-
-1. Create an OAuth client ID of type **Android**: package name `io.renaissance`, and the **SHA-1** fingerprint of the release certificate (line `SHA1:` of the `keytool -list -v` command above; Google asks for SHA-1, the build uses SHA-256). Keep the old client if you still use an experimental build.
-2. On the OAuth consent screen, check that the Workspace scopes are listed, and that your account is a test user while the screen is in *Testing*.
-3. Put the new client ID, which ends in `.apps.googleusercontent.com`, in the repository **variable** `AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID`. It is a public identifier, not a secret. The next build uses it.
-
-Until then the connector page says that the Google configuration is missing, or Google refuses the sign-in. Nothing else is affected. A QA build has a new certificate every time, so Google sign-in is tested with the *Release certificate*.
 
 ## Before choosing the final key
 

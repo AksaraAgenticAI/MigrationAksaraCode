@@ -31,7 +31,7 @@ class NativeGatewayContractTest {
             server.enqueue(MockResponse().setBody(changed.toString()))
             var admitted = false
             val failure = runCatching {
-                api.postAdaptiveMcpSelection(route, "fixture", false, { admitted = true }, true, null)
+                api.postAdaptiveMcpSelection(route, "fixture", { admitted = true }, true, null)
             }.exceptionOrNull()
             assertTrue(admitted)
             assertTrue(failure is IllegalStateException)
@@ -43,7 +43,7 @@ class NativeGatewayContractTest {
             assertFalse(body.has("continuation"))
             assertFalse(body.has("history"))
             assertTrue(runCatching {
-                api.postAdaptiveMcpSelection(route, "fixture", false, { error("consent revoked") }, true, null)
+                api.postAdaptiveMcpSelection(route, "fixture", { error("consent revoked") }, true, null)
             }.isFailure)
             assertEquals(2, server.requestCount)
         }

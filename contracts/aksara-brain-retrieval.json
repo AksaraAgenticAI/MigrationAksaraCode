@@ -21,9 +21,9 @@
    },
    "ranked": [
     "aksara-overview",
+    "dashboard-widgets",
     "feature-status",
-    "forge-product",
-    "conversation-history"
+    "forge-product"
    ]
   },
   {
@@ -33,8 +33,7 @@
     "first": "aksara-overview"
    },
    "ranked": [
-    "aksara-overview",
-    "default-journey"
+    "aksara-overview"
    ]
   },
   {
@@ -48,7 +47,7 @@
     "aksara-overview",
     "product-history",
     "linux-agent",
-    "feature-status"
+    "aksara-dashboard"
    ]
   },
   {
@@ -97,8 +96,8 @@
    },
    "ranked": [
     "voice-audio",
-    "conversation-history",
     "aksara-overview",
+    "conversation-history",
     "privacy-data"
    ]
   },
@@ -135,8 +134,8 @@
    },
    "ranked": [
     "customization",
-    "offline-use",
     "execution-local-media",
+    "offline-use",
     "studio-antara"
    ]
   },
@@ -178,7 +177,7 @@
     "byok-adaptive",
     "adaptive-providers",
     "ai-models",
-    "studio-antara"
+    "thinking-context"
    ]
   },
   {
@@ -201,12 +200,13 @@
    "ranked": [
     "studio-antara",
     "execution-local-media",
-    "execution-paid-media"
+    "execution-paid-media",
+    "aksara-dashboard"
    ]
   },
   {
    "id": "feature-connect-mixed",
-   "question": "Connect Gmail dengan Notion macam mana?",
+   "question": "Connect GitHub dengan Notion macam mana?",
    "expect": {
     "first": "connectors-catalogue"
    },
@@ -291,15 +291,13 @@
    "id": "retired-music-mixed",
    "question": "Ada music player tak dalam Aksara?",
    "expect": {
-    "includes": [
-     "camera-media"
-    ]
+    "first": "integrated-apps"
    },
    "ranked": [
-    "camera-media",
+    "integrated-apps",
     "product-history",
-    "retired-features",
-    "feature-status"
+    "camera-media",
+    "retired-features"
    ]
   },
   {
@@ -323,7 +321,7 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "conversation-history",
+    "aksara-dashboard",
     "aksara-overview"
    ]
   },
@@ -336,7 +334,8 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "retired-features"
+    "retired-features",
+    "aksara-dashboard"
    ]
   },
   {
@@ -346,8 +345,7 @@
     "first": "creator-philosophy"
    },
    "ranked": [
-    "creator-philosophy",
-    "default-journey"
+    "creator-philosophy"
    ]
   },
   {
@@ -418,8 +416,7 @@
     "first": "creator-philosophy"
    },
    "ranked": [
-    "creator-philosophy",
-    "default-journey"
+    "creator-philosophy"
    ]
   },
   {
@@ -430,7 +427,8 @@
    },
    "ranked": [
     "creator-philosophy",
-    "customization"
+    "customization",
+    "cortex-workstation"
    ]
   },
   {
@@ -531,8 +529,8 @@
    },
    "ranked": [
     "reverse-gravity",
-    "liquid-touch",
     "linux-agent",
+    "liquid-touch",
     "conversation-history"
    ]
   },
@@ -558,8 +556,8 @@
    "ranked": [
     "reverse-gravity",
     "customization",
-    "experience-design",
-    "liquid-touch"
+    "integrated-apps",
+    "experience-design"
    ]
   },
   {
@@ -570,7 +568,8 @@
    },
    "ranked": [
     "reverse-gravity",
-    "liquid-touch"
+    "liquid-touch",
+    "execution-lifecycle"
    ]
   },
   {
@@ -614,8 +613,8 @@
    },
    "ranked": [
     "aksara-overview",
-    "liquid-touch",
     "voice-audio",
+    "liquid-touch",
     "dreaming-memory"
    ]
   },
@@ -627,6 +626,7 @@
    },
    "ranked": [
     "customization",
+    "integrated-apps",
     "feature-status",
     "retired-features"
    ]
@@ -639,9 +639,9 @@
    },
    "ranked": [
     "customization",
-    "byok-adaptive",
+    "offline-use",
     "feature-status",
-    "cortex-agents"
+    "retired-features"
    ]
   },
   {
@@ -774,7 +774,8 @@
     "first": "linux-agent"
    },
    "ranked": [
-    "linux-agent"
+    "linux-agent",
+    "experience-design"
    ]
   },
   {
@@ -797,7 +798,8 @@
    },
    "ranked": [
     "linux-agent",
-    "default-journey"
+    "liquid-touch",
+    "aksara-dashboard"
    ]
   },
   {
@@ -820,7 +822,8 @@
     "first": "studio-antara"
    },
    "ranked": [
-    "studio-antara"
+    "studio-antara",
+    "aksara-dashboard"
    ]
   },
   {
@@ -831,9 +834,9 @@
    },
    "ranked": [
     "mcp-connectors",
-    "conversation-history",
+    "askesis-memory",
     "feature-status",
-    "askesis-memory"
+    "conversation-history"
    ]
   },
   {
@@ -844,6 +847,29 @@
    },
    "ranked": [
     "today-library"
+   ]
+  },
+  {
+   "id": "writing-ms",
+   "question": "Macam mana nak guna mesin taip untuk tulis draf?",
+   "expect": {
+    "first": "writing-studio"
+   },
+   "ranked": [
+    "writing-studio",
+    "offline-use"
+   ]
+  },
+  {
+   "id": "writing-en",
+   "question": "How does the typewriter export a draft?",
+   "expect": {
+    "includes": [
+     "writing-studio"
+    ]
+   },
+   "ranked": [
+    "writing-studio"
    ]
   },
   {
@@ -869,27 +895,36 @@
    ]
   },
   {
-   "id": "journey-en",
-   "question": "What is Beyond the Code?",
-   "expect": {
-    "first": "default-journey"
-   },
-   "ranked": [
-    "default-journey",
-    "aksara-overview",
-    "offline-use"
-   ]
-  },
-  {
    "id": "hub-ms",
    "question": "Apa ada dalam Aksara HUB?",
    "expect": {
-    "first": "aksara-hub"
+    "first": "aksara-dashboard"
    },
    "ranked": [
-    "aksara-hub",
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "dashboard-panel-ms",
+   "question": "Apa ada dalam Dashboard?",
+   "expect": {
+    "first": "aksara-dashboard"
+   },
+   "ranked": [
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "today-widget-en",
+   "question": "Where are the Today cards and home screen widgets?",
+   "expect": {
+    "first": "dashboard-widgets"
+   },
+   "ranked": [
+    "dashboard-widgets",
+    "privacy-data",
     "aksara-overview",
-    "today-library"
+    "cortex-ssh-ui"
    ]
   },
   {
@@ -899,8 +934,7 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models",
-    "dashboard-widgets"
+    "ai-models"
    ]
   },
   {
@@ -921,8 +955,7 @@
     "first": "document-intelligence"
    },
    "ranked": [
-    "document-intelligence",
-    "execution-local-media"
+    "document-intelligence"
    ]
   },
   {
@@ -944,8 +977,7 @@
    },
    "ranked": [
     "privacy-data",
-    "connectors-catalogue",
-    "conversation-history"
+    "connectors-catalogue"
    ]
   },
   {
@@ -965,12 +997,14 @@
   },
   {
    "id": "benchmark-en",
-   "question": "What does Evaluation & Benchmark measure?",
+   "question": "What do Evaluation and Benchmark in Intelligence Inspector measure?",
    "expect": {
     "first": "evaluation-benchmark"
    },
    "ranked": [
-    "evaluation-benchmark"
+    "evaluation-benchmark",
+    "android-ownership",
+    "thinking-context"
    ]
   },
   {
@@ -994,9 +1028,9 @@
    },
    "ranked": [
     "execution-editor-debugger",
-    "cortex-workstation",
     "product-history",
-    "feature-status"
+    "feature-status",
+    "retired-features"
    ]
   },
   {
@@ -1106,15 +1140,13 @@
    "id": "retired-player-ms",
    "question": "Apa yang ada dalam Music Player?",
    "expect": {
-    "includes": [
-     "retired-features"
-    ]
+    "first": "integrated-apps"
    },
    "ranked": [
+    "integrated-apps",
     "camera-media",
     "retired-features",
-    "product-history",
-    "feature-status"
+    "product-history"
    ]
   },
   {
@@ -1155,7 +1187,7 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "byok-adaptive",
+    "customization",
     "web-research"
    ]
   },
@@ -1183,8 +1215,8 @@
    },
    "ranked": [
     "askesis-memory",
-    "memory-retrieval",
     "offline-use",
+    "memory-retrieval",
     "aksara-overview"
    ]
   },
@@ -1193,14 +1225,13 @@
    "question": "Betul ke Aksara menggunakan Kali Linux melalui PRoot dan mempunyai Music Player serta Radio terbina dalam?",
    "expect": {
     "includes": [
-     "product-history",
      "camera-media"
     ]
    },
    "ranked": [
     "product-history",
     "camera-media",
-    "memory-control",
+    "retired-features",
     "byok-adaptive"
    ]
   },
@@ -1213,7 +1244,7 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "liquid-touch",
+    "experience-design",
     "feature-status"
    ]
   },
@@ -1238,7 +1269,6 @@
    },
    "ranked": [
     "offline-use",
-    "default-journey",
     "memory-retrieval",
     "local-runtimes"
    ]
@@ -1251,7 +1281,9 @@
    },
    "ranked": [
     "offline-use",
-    "aksara-overview"
+    "app-update",
+    "aksara-overview",
+    "aksara-dashboard"
    ]
   },
   {
@@ -1277,6 +1309,7 @@
    "ranked": [
     "offline-use",
     "linux-agent",
+    "customization",
     "studio-antara"
    ]
   },
@@ -1301,7 +1334,8 @@
    "ranked": [
     "local-runtimes",
     "feature-status",
-    "ai-models"
+    "ai-models",
+    "app-update"
    ]
   },
   {
@@ -1362,15 +1396,67 @@
    "question": "Is there a built-in music player, and does it run Kali?",
    "expect": {
     "includes": [
-     "product-history",
-     "camera-media"
+     "integrated-apps"
     ]
    },
    "ranked": [
     "product-history",
-    "camera-media",
+    "integrated-apps",
     "creator-philosophy",
     "retired-features"
+   ]
+  },
+  {
+   "id": "apps-editor-ms",
+   "question": "Aplikasi mana dalam Dashboard untuk sunting video?",
+   "expect": {
+    "first": "integrated-apps"
+   },
+   "ranked": [
+    "integrated-apps",
+    "aksara-dashboard",
+    "feature-status",
+    "camera-media"
+   ]
+  },
+  {
+   "id": "apps-firewall-en",
+   "question": "Is there a firewall or VPN app inside Aksara?",
+   "expect": {
+    "first": "integrated-apps"
+   },
+   "ranked": [
+    "integrated-apps",
+    "forge-product",
+    "creator-philosophy",
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "app-update-ms",
+   "question": "Macam mana nak kemas kini aplikasi Aksara kepada versi baharu?",
+   "expect": {
+    "includes": [
+     "app-update"
+    ]
+   },
+   "ranked": [
+    "app-update",
+    "product-history",
+    "aksara-overview",
+    "feature-status"
+   ]
+  },
+  {
+   "id": "app-update-en",
+   "question": "How do I update the app to the latest release?",
+   "expect": {
+    "includes": [
+     "app-update"
+    ]
+   },
+   "ranked": [
+    "app-update"
    ]
   }
  ]

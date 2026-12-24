@@ -1,0 +1,171 @@
+package my.aksara.nativeapp.feature.update
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import my.aksara.nativeapp.BuildConfig
+
+/**
+ * The process-wide updater. Main Chat, Cortex and the Dynamic Island observe the same [state].
+ * It works only after a tap: nothing is checked, downloaded or installed by itself.
+ */
+internal object UpdateCenter {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val mutable=MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val state:StateFlow<UpdateState> =mutable.asStateFlow()
+    @Volatile private var engine:UpdateEngine?=null
+    @Volatile private var device:AndroidUpdateDevice?=null
+
+    fun directory(context:Context)=File(context.noBackupFilesDir,"aksara-update")
+
+    private fun engine(context:Context):UpdateEngine=engine?:synchronized(this){
+        engine?:run{
+            val app=context.applicationContext
+            val phone=AndroidUpdateDevice(app).also{device=it}
+            UpdateEngine(UpdateTransport(),UpdateFiles(directory(app)),phone,BuildConfig.RELEASE_APPLICATION_ID,
+                BuildConfig.RELEASE_CERTIFICATE_SHA256,scope,report={android.util.Log.w("AksaraUpdate","Update step failed",it)}).also{created->
+                engine=created
+                scope.launch{created.state.collect{mutable.value=it}}
+            }
+        }
+    }
+    fun open(context:Context)=engine(context).open()
+    fun check(context:Context)=engine(context).check()
+    fun downloadAndInstall(context:Context){
+        engine(context).downloadAndInstall()
+        if(engine(context).state.value.transferring){
+            UpdateDownloadService.start(context.applicationContext)
+            my.aksara.nativeapp.AksaraPermissions.offerNotifications(context)
+        }
+    }
+    fun cancel(){engine?.cancel()}
+    fun resumed(){engine?.resumed()}
+    /** Shows Android's own confirmation again, for a dialog that was closed or arrived while Aksara was hidden. */
+    fun confirm(context:Context){
+        val intent=device?.confirmation?:return
+        runCatching{context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+    }
+    fun allowInstalls(context:Context){
+        runCatching{context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+context.packageName)))}
+            .recoverCatching{context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))}
+    }
+    internal fun installResult(context:Context,session:Int,status:Int,confirmation:Intent?){
+        val current=device?:return
+        if(session!=current.session)return
+        val outcome=installOutcome(status)
+        current.confirmation=confirmation.takeIf{outcome==InstallOutcome.CONFIRM}
+        engine?.installResult(if(outcome==InstallOutcome.CONFIRM&&confirmation==null)InstallOutcome.FAILED else outcome)
+        if(outcome==InstallOutcome.CONFIRM)confirm(context)
+    }
+}
+
+internal fun installOutcome(status:Int):InstallOutcome=when(status){
+    PackageInstaller.STATUS_PENDING_USER_ACTION->InstallOutcome.CONFIRM
+    PackageInstaller.STATUS_SUCCESS->InstallOutcome.SUCCESS
+    PackageInstaller.STATUS_FAILURE_ABORTED->InstallOutcome.CANCELLED
+    PackageInstaller.STATUS_FAILURE_BLOCKED->InstallOutcome.BLOCKED
+    PackageInstaller.STATUS_FAILURE_INVALID->InstallOutcome.DAMAGED
+    PackageInstaller.STATUS_FAILURE_CONFLICT->InstallOutcome.CERTIFICATE
+    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE->InstallOutcome.INCOMPATIBLE
+    PackageInstaller.STATUS_FAILURE_STORAGE->InstallOutcome.STORAGE
+    else->InstallOutcome.FAILED
+}
+
+private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
+    @Volatile var session=0;private set
+    @Volatile var confirmation:Intent?=null
+    override val sdk get()=Build.VERSION.SDK_INT
+    override val abis:List<String> get()=Build.SUPPORTED_ABIS.toList()
+    private val installer get()=app.packageManager.packageInstaller
+
+    override fun installed()=facts(app.packageManager.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES))
+        ?:error("The installed signature cannot be read")
+    /** Android verifies the APK signature itself while it collects these certificates. */
+    override fun inspect(apk:File)=app.packageManager.getPackageArchiveInfo(apk.path,PackageManager.GET_SIGNING_CERTIFICATES)?.let(::facts)
+    override fun mayInstall()=app.packageManager.canRequestPackageInstalls()
+
+    private fun facts(info:PackageInfo):PackageFacts? {
+        val signing=info.signingInfo?:return null
+        val current=signing.apkContentsSigners.orEmpty().map{it.sha256()}.toSet()
+        val lineage=if(signing.hasMultipleSigners())current else signing.signingCertificateHistory.orEmpty().map{it.sha256()}.toSet()+current
+        return PackageFacts(info.packageName,info.longVersionCode,PackageSigners(current,lineage),
+            info.applicationInfo?.minSdkVersion?:1,(info.applicationInfo?.flags?:0) and ApplicationInfo.FLAG_DEBUGGABLE!=0)
+    }
+    private fun android.content.pm.Signature.sha256()=MessageDigest.getInstance("SHA-256").digest(toByteArray()).hex()
+
+    override fun abandon(){
+        confirmation=null;session=0
+        installer.mySessions.forEach{runCatching{installer.abandonSession(it.sessionId)}}
+    }
+
+    // Android fills in the result, so the intent has to be mutable; it names this app's own receiver.
+    @SuppressLint("RequestInstallPackagesPolicy")
+    override fun install(apk:File,release:UpdateRelease,check:()->Unit){
+        abandon()
+        val parameters=PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply{
+            setAppPackageName(release.applicationId)
+            setSize(release.bytes)
+            setInstallReason(PackageManager.INSTALL_REASON_USER)
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+        }
+        val id=try{installer.createSession(parameters)}catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
+        try{
+            installer.openSession(id).use{opened->
+                try{
+                    opened.openWrite("aksara",0,release.bytes).use{output->
+                        // The installer receives the very bytes that are hashed here, so a file changed after verification is refused.
+                        apk.inputStream().use{input->copyVerified(input,release,check){buffer,count->output.write(buffer,0,count)}}
+                        opened.fsync(output)
+                    }
+                }catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
+                check()
+                session=id
+                val result=PendingIntent.getBroadcast(app,id,Intent(app,UpdateReceiver::class.java).setAction(UpdateReceiver.RESULT),
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                opened.commit(result.intentSender)
+            }
+        }catch(e:Throwable){
+            runCatching{installer.abandonSession(id)}
+            throw e
+        }
+    }
+}
+
+/** Not exported: receives this app's own install results, and Android's notice that the app was replaced. */
+class UpdateReceiver:BroadcastReceiver(){
+    override fun onReceive(context:Context,intent:Intent){
+        when(intent.action){
+            RESULT->{
+                @Suppress("DEPRECATION")
+                val confirmation=intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                UpdateCenter.installResult(context,intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,0),
+                    intent.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE),confirmation)
+            }
+            // The installed version no longer needs its own download.
+            Intent.ACTION_MY_PACKAGE_REPLACED->{
+                val pending=goAsync()
+                Thread{try{UpdateFiles(UpdateCenter.directory(context)).clear()}finally{pending.finish()}}.start()
+            }
+        }
+    }
+    internal companion object{const val RESULT="my.aksara.nativeapp.UPDATE_RESULT"}
+}

@@ -95,28 +95,28 @@ class WorkspaceTouchRegressionTest {
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
         repeat(20){
             compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
-            compose.onNodeWithText("Dashboard").assertIsDisplayed()
+            compose.onNodeWithTag("dashboard-panel").assertIsDisplayed()
             compose.waitForIdle()
             device.pressBack()
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Dashboard").assertIsDisplayed()
             compose.onNodeWithTag("input").assertIsDisplayed()
         }
-        compose.onNodeWithContentDescription("Search").performTouchInput{click()}
-        compose.onNodeWithText("New Chat").performTouchInput{click()}
+        compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
+        compose.onNodeWithTag("dashboard-new-chat").performTouchInput{click()}
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
-        compose.onNodeWithText("Dashboard").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-panel").assertIsDisplayed()
     }
     @Test fun dashboardBackdropDismissalDoesNotLeaveAGestureShield(){
         compose.setContent { AksaraApp() }
         compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
-        compose.onNodeWithText("Dashboard").assertIsDisplayed()
-        compose.onRoot().performTouchInput{click(androidx.compose.ui.geometry.Offset(2f,2f))}
+        compose.onNodeWithTag("dashboard-panel").assertIsDisplayed()
+        compose.onRoot().performTouchInput{click(androidx.compose.ui.geometry.Offset(right-2f,centerY))}
         compose.waitForIdle()
         compose.onNodeWithTag("input").assertIsDisplayed()
         compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
-        compose.onNodeWithText("Dashboard").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-panel").assertIsDisplayed()
     }
     @Test fun sharedIslandPresentationSurvivesRouteAndModalChanges(){
         var code by mutableStateOf(false)

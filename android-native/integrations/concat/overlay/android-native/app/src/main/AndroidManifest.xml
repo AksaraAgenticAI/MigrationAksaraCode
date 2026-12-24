@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Voiceover: recording from the microphone, asked for at run time. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Speech models downloaded by the engine. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The export's foreground service and its progress notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Read aloud's phone voice: from Android 11 an app sees no text-to-speech
+         engine unless it says it looks for one. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <application>
+        <activity
+            android:name="app.concat.editor.MainActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|locale|layoutDirection"
+            android:exported="false"
+            android:label="Editor"
+            android:launchMode="singleTop"
+            android:process=":concat"
+            android:taskAffinity="${applicationId}.concat"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name="app.concat.editor.export.ExportService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProcessing|dataSync"
+            android:process=":concat" />
+
+        <provider
+            android:name="app.concat.editor.export.ExportFileProvider"
+            android:process=":concat"
+            android:authorities="${applicationId}.concat.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

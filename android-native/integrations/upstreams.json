@@ -1,0 +1,92 @@
+{
+  "warden": {
+    "repository": "https://github.com/sammyZi/warden",
+    "commit": "cbdff3c7eb98589beb33b0b34bfa16508bc18ac4",
+    "catalog": "wardenLibs",
+    "gradleRoot": ":warden",
+    "modules": [
+      "app",
+      "core-engine",
+      "core-rules",
+      "core-data",
+      "core-design",
+      "feature-dashboard",
+      "feature-apps",
+      "feature-map",
+      "feature-logs",
+      "feature-settings"
+    ],
+    "resourcePrefix": "warden_"
+  },
+  "concat": {
+    "repository": "https://github.com/jub0t/concat",
+    "commit": "08b59d72020972f5a4b31b2aa9c2ca268c5fdb25",
+    "modules": [
+      "android-native/app"
+    ],
+    "resourcePrefix": "concat_",
+    "generatedResources": [
+      "string"
+    ]
+  },
+  "newpipe": {
+    "repository": "https://github.com/TeamNewPipe/NewPipe",
+    "commit": "da0f329abcd316aa57122bc96034376ab0a8926f",
+    "catalog": "newpipeLibs",
+    "modules": [
+      "app",
+      "shared"
+    ],
+    "resourcePrefix": "newpipe_",
+    "rebrand": {
+      "from": "NewPipe",
+      "to": "Stream",
+      "keepNames": [
+        "donation_encouragement",
+        "website_encouragement",
+        "privacy_policy_title",
+        "privacy_policy_encouragement",
+        "app_license_title",
+        "app_license",
+        "start_accept_privacy_policy",
+        "kao_dialog_warning",
+        "api23_requirement_dialog_title",
+        "api23_requirement_dialog_message"
+      ]
+    }
+  },
+  "mochy": {
+    "repository": "https://github.com/realidkroo/mochy-music",
+    "commit": "2f5b168ebb3bd595570271712cf32a6af675c806",
+    "catalog": "mochyLibs",
+    "modules": [
+      "app",
+      "providers/lastfm",
+      "providers/shazamkit",
+      "modules/api",
+      "modules/pack",
+      "modules/bridge",
+      "modules/monochrome",
+      "modules/jiosaavn"
+    ],
+    "resourcePrefix": "mochy_"
+  },
+  "browser": {
+    "repository": "https://github.com/anthonycr/Lightning-Browser",
+    "commit": "48b027b6c16a5faff5890925b3dbb7b270b45eb4",
+    "modules": [
+      "app"
+    ],
+    "resourcePrefix": "lightning_",
+    "rebrand": {
+      "from": "Lightning",
+      "to": "Browser"
+    },
+    "files": {
+      "app/src/main/assets/browser/hosts.txt": {
+        "url": "https://raw.githubusercontent.com/StevenBlack/hosts/8066d290cd6a2e677e9f1540dc717a7f66a8ddf0/hosts",
+        "sha256": "28f17709a4aaa2de035dc7f8e33d7bb504c32364ef599ce0d1d2c87174571c1a"
+      }
+    }
+  }
+}

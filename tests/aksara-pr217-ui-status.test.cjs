@@ -14,9 +14,8 @@ test("negotiated native status frames reflect actual operation boundaries",()=>{
 });
 test("scoped UI fixes preserve connector registrations and global typography",()=>{
  const catalog=read(main+"core/mcp/McpConnectorCatalog.kt");
- assert.match(catalog,/offeredGoogleEntries get\(\) = googleEntries.filterNot/);
- for(const id of ["drive","tasks","chat","contacts"])assert.match(catalog,new RegExp("connector-"+id));
- assert.match(read(main+"feature/chat/AksaraConnectorsDialog.kt"),/offeredGoogleEntries.forEach/);
+ for(const id of ["github","netlify","sentry","notion"])assert.match(catalog,new RegExp("connector-"+id));
+ assert.match(read(main+"feature/chat/AksaraConnectorsDialog.kt"),/McpConnectorCatalog\.entries\.chunked/);
  assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk\(status\)/);
  assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/"thinking-mode" to thinkingModeLabel\(state.mode\)/);
 });

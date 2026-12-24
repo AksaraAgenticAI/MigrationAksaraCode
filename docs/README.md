@@ -16,6 +16,7 @@ Keep these correct when the behaviour they describe changes.
 | [Permission inventory](PERMISSIONS.md) | Every Android permission: owner, moment of request, behaviour after refusal |
 | [Semakan telefon sebenar](PHYSICAL-QA.md) | What the owner checks on a real ARM64 phone, with expected results and signs of failure |
 | [Release signing](RELEASE_SIGNING.md) | Signing, owner checklist, update path and package size |
+| [Release identity and in-app update](RELEASE_UPDATES.md) | Release name, metadata asset, version order, updater security |
 | [CI pipeline](CI-PIPELINE-AUDIT.md) | Workflows, release stages and caches |
 | [Build and device testing](android-rebuild/TESTING.md) | Building, automated checks and the phone checklist |
 | [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies and gateway installation identity |
@@ -146,6 +147,11 @@ Dated evidence and design notes. They explain why something was built or repaire
 - [Native versus web visual comparison](android-rebuild/visual-comparison/REPORT.md)
 - [Global Typography Precision Refinement](global-typography-precision-refinement.md)
 - [Visual Simplicity V38–V40 — locked scope](visual-simplicity-v38-v39.md)
+
+### Integrated modules
+
+- [Upstream registry: pinned commits, licenses and update steps](integrations/UPSTREAM_REGISTRY.md)
+- [Dashboard applications: feature parity](integrations/FEATURE_PARITY.md)
 
 ### Performance and earlier milestones
 

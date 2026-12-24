@@ -45,8 +45,8 @@ test("Main Chat has no Skill selection and keeps the composer placeholder",()=>{
  for(const retired of ["OfficialSkillLibrary","pluginContext","clearPlugins","activePlugins"])assert.ok(!c.includes(retired),retired);
 });
 
-test("Search and Thinking are stripped of redundant decoration without changing modes",()=>{
- const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
+test("Session management and Thinking are stripped of redundant decoration without changing modes",()=>{
+ const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSessionManager.kt");
  assert.ok(!search.includes("Sesi Terkini ("));
  const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
  for(const s of ["thinkingModeIds.forEachIndexed","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);

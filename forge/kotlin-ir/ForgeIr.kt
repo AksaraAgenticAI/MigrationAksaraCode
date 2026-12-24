@@ -12,12 +12,13 @@ import org.jetbrains.kotlin.config.CompilerConfigurationKey
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrFunctionAccessExpression
 import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
-import org.jetbrains.kotlin.ir.visitors.IrElementVisitorVoid
+import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import java.nio.file.Files
 import java.nio.file.Path
@@ -37,6 +38,7 @@ class ForgeCommandLine : CommandLineProcessor {
 
 @OptIn(ExperimentalCompilerApi::class)
 class ForgeRegistrar : CompilerPluginRegistrar() {
+    override val pluginId = "forge-ir"
     override val supportsK2 = true
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
         val output = configuration.get(OUTPUT) ?: error("Forge IR output required")
@@ -68,7 +70,7 @@ private class Capture(private val output: String) : IrGenerationExtension {
             for (file in moduleFragment.files) {
                 // Only source basename: avoid exposing checkout paths or raw source bodies.
                 val source = file.fileEntry.name.replace('\\', '/').substringAfterLast('/')
-                file.acceptChildrenVoid(object : IrElementVisitorVoid {
+                file.acceptChildrenVoid(object : IrVisitorVoid() {
                     override fun visitElement(element: IrElement) { element.acceptChildrenVoid(this) }
                     private fun record(expression: IrFunctionAccessExpression, kind: String) {
                         total++
@@ -76,7 +78,7 @@ private class Capture(private val output: String) : IrGenerationExtension {
                         if (target != null) resolved++
                         val line = if (expression.startOffset >= 0) file.fileEntry.getLineNumber(expression.startOffset) + 1 else null
                         val fq = target?.fqNameWhenAvailable?.asString()
-                        val parameters = target?.valueParameters?.joinToString(",", "[", "]") { q(it.type.classFqName?.asString()) } ?: "null"
+                        val parameters = target?.parameters?.filter { it.kind == IrParameterKind.Regular || it.kind == IrParameterKind.Context }?.joinToString(",", "[", "]") { q(it.type.classFqName?.asString()) } ?: "null"
                         row("""{"source":${q(source)},"offset":${expression.startOffset},"line":$line,"kind":${q(kind)},"symbolBound":${target != null},"target":${q(fq)},"targetName":${q(target?.name?.asString())},"parameterClassifiers":$parameters,"returnClassifier":${q(target?.returnType?.classFqName?.asString())},"expressionClassifier":${q(expression.type.classFqName?.asString())}}""")
                     }
                     override fun visitCall(expression: IrCall) { record(expression, "call"); expression.acceptChildrenVoid(this) }

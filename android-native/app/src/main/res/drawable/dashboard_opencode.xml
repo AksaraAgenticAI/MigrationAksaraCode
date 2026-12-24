@@ -1,0 +1,35 @@
+<!-- The OpenCode mark, redrawn on AKSARA's shared tile; it names the engine the row opens. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <group android:scaleX="1" android:scaleY="1" android:translateX="0" android:translateY="0">
+        <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2">
+                    <item android:offset="0" android:color="#0B0B0D" />
+                    <item android:offset="0.6" android:color="#211F22" />
+                    <item android:offset="1" android:color="#4C474C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="38" android:centerY="8" android:gradientRadius="26">
+                    <item android:offset="0" android:color="#33FFFFFF" />
+                    <item android:offset="1" android:color="#00FFFFFF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#000000" android:fillAlpha="0.45" android:pathData="M12.8 11.4H35.2V39.4H12.8Z" />
+    </group>
+    <group android:scaleX="1" android:scaleY="1" android:translateX="0" android:translateY="0">
+        <path android:pathData="M12.8 10H18.4V38H12.8ZM29.6 10H35.2V38H29.6ZM18.4 10H29.6V15.6H18.4ZM18.4 32.4H29.6V38H18.4Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="24" android:startY="10" android:endX="24" android:endY="38">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="1" android:color="#DAD3D3" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#5A5456" android:fillAlpha="1" android:pathData="M18.4 21.2H29.6V32.4H18.4Z" />
+    </group>
+</vector>

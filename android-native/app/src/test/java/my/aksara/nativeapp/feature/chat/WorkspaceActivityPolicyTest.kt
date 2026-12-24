@@ -99,6 +99,17 @@ class WorkspaceActivityPolicyTest {
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "idle","studio.enhance" to "idle","studio.speech" to "idle")).isEmpty())
     }
 
+    @Test fun workOwnedByACardCarriesThatCardsLogo(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","video.generate" to "running","studio.enhance" to "running",
+            "studio.speech" to "playing","writing.export" to "running","today.navigation" to "active","media.process" to "running")).associateBy{it.label}
+        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Studio Audio" to "studio","Platen" to "writing","Navigation" to "today")) {
+            assertEquals(label,module,active.getValue(label).module)
+            assertNotNull(label,my.aksara.nativeapp.feature.dashboard.dashboardModule(module)?.artwork)
+        }
+        assertEquals("studio-video",active.getValue("Generate Video").page)
+        assertNull(active.getValue("Media").module)
+    }
+
     @Test fun unknownProgressIsNeverShownAsPercentage(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "downloading","model.progress" to "101"))
         assertEquals("Downloading Model",active.single().status)

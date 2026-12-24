@@ -1,0 +1,15 @@
+One package holds every integrated app, so a notification ID may be used by one of them only.
+
+diff --git a/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt b/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt
+--- a/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt
++++ b/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt
+@@ -145,7 +145,7 @@
+     companion object {
+         const val ACTION_CANCEL = "app.concat.editor.export.CANCEL"
+         private const val CHANNEL = "exports"
+-        private const val PROGRESS_ID = 1
+-        private const val DONE_ID = 2
++        private const val PROGRESS_ID = 0x436F0001
++        private const val DONE_ID = 0x436F0002
+     }
+ }

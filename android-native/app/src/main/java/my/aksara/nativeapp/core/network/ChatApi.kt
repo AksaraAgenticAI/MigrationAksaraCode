@@ -358,12 +358,12 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
 
     internal suspend fun postAdaptiveMcpSelection(
-        route: AdaptiveMcpRoute, question: String, allowContact: Boolean, beforeDispatch: () -> Unit,
+        route: AdaptiveMcpRoute, question: String, beforeDispatch: () -> Unit,
         nativeDecision: Boolean, continuation: JSONObject?, media:JSONArray?=null
     ): JSONObject {
         check(nativeCore && personalSession == null && route.origin == nativeOrigin)
         require(question.isNotBlank() && question.length <= 32000 &&
-            !NativeSensitiveInput.connectorPayloadDetected(question,allowContact))
+            !NativeSensitiveInput.connectorPayloadDetected(question))
         val payload = JSONObject().put("nativeMcpProtocol", 2).put("recipient", route.provider)
             .put("model", route.model).put("disclosureApproved", true).put("question", question)
         if(media!=null)payload.put("media",media)

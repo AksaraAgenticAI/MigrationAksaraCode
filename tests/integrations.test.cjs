@@ -1,0 +1,72 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const home = path.join(root, 'android-native/integrations');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const upstreams = JSON.parse(read('android-native/integrations/upstreams.json'));
+const files = dir => fs.readdirSync(dir, {withFileTypes: true}).flatMap(entry =>
+  entry.isDirectory() ? files(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
+
+test('every integrated upstream is pinned to the commit in the registry', () => {
+  const registry = read('docs/integrations/UPSTREAM_REGISTRY.md');
+  for (const [name, spec] of Object.entries(upstreams)) {
+    assert.match(spec.commit, /^[0-9a-f]{40}$/, name);
+    const row = registry.split('\n').find(line => line.toLowerCase().includes(`(${spec.repository.toLowerCase()})`));
+    assert.ok(row, `${name} has a registry row`);
+    assert.ok(row.includes(spec.commit), `${name}: registry and upstreams.json name the same commit`);
+    assert.ok(row.trimEnd().endsWith('| Integrated |'), `${name}: registry status`);
+  }
+});
+
+test('an upstream arrives as a pinned fetch, a patch and an overlay, never as a copy or an APK', () => {
+  assert.match(fs.readFileSync(path.join(home, '.gitignore'), 'utf8'), /^checkouts\/$/m);
+  for (const file of files(home).filter(file => !file.startsWith(path.join(home, 'checkouts'))))
+    assert.doesNotMatch(file, /\.(apk|aab|aar|so|jar|dex)$/, file);
+});
+
+test('each upstream has its own process and AksaraApplication starts nothing for the others', () => {
+  const app = read('android-native/app/src/main/java/my/aksara/nativeapp/AksaraApplication.kt');
+  const starts = [...app.matchAll(/(\w+)\.PROCESS -> (\w+)\.start\(this\)/g)];
+  assert.ok(starts.length >= 1);
+  for (const [, process, started] of starts) assert.equal(process, started);
+  assert.match(app, /setDataDirectorySuffix/);
+});
+
+test('settings and the app include every pinned upstream', () => {
+  const settings = read('android-native/settings.gradle.kts');
+  const app = read('android-native/app/build.gradle.kts');
+  for (const name of Object.keys(upstreams)) {
+    assert.match(settings, new RegExp(`(integrate\\(\\s*"${name}"|include\\(":${name}"\\))`), name);
+    assert.match(app, new RegExp(`project\\(":${name}(:app)?"\\)`), name);
+  }
+});
+
+// The checkouts exist once Gradle settings have run; without them the rules above still hold.
+const checkouts = path.join(home, 'checkouts');
+const manifest = name => files(path.join(checkouts, name))
+  .filter(file => file.endsWith('src/main/AndroidManifest.xml') && !file.includes('/build/'));
+for (const name of Object.keys(upstreams)) {
+  test(`${name}: every component runs outside Aksara's process and adds no launcher entry`,
+    {skip: !fs.existsSync(path.join(checkouts, `${name}.recipe`)) && 'not prepared'}, () => {
+      const modules = upstreams[name].modules.map(module => path.join(checkouts, name, module.replaceAll(':', '/')));
+      for (const file of manifest(name).filter(file => modules.some(module => file.startsWith(module + '/')))) {
+        const xml = fs.readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+        assert.doesNotMatch(xml, /category\.(LEANBACK_)?LAUNCHER"/, file);
+        assert.doesNotMatch(xml, /android:screenOrientation="(portrait|landscape|sensorPortrait|userPortrait)"/, file);
+        assert.doesNotMatch(xml, /REQUEST_INSTALL_PACKAGES"\s*\/>/, file);
+        for (const [tag] of xml.matchAll(/<(activity|service|receiver|provider)\s[^>]*>/g)) {
+          if (/tools:node="(remove|merge)"/.test(tag) || /SystemForegroundService/.test(tag)) continue;
+          assert.match(tag, /android:process=":[\w]+"/, `${file}: ${tag.slice(0, 120)}`);
+          assert.doesNotMatch(tag, /"androidx\.core\.content\.FileProvider"/, file);
+        }
+      }
+    });
+}
+
+test('a reserved upstream name is not used as a product name', () => {
+  assert.equal(upstreams.newpipe.rebrand.to, 'Stream');
+  assert.match(read('android-native/integrations/concat/patches/0001-run-inside-aksara.patch'), /PRODUCT_NAME = "Editor"/);
+});

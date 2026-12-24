@@ -1,0 +1,14 @@
+<!-- The mark of Mochy, realidkroo/mochy-music, GPL-3.0, on AKSARA's shared tile. Paths unmodified. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#212121" android:endColor="#46464C" />
+        </aapt:attr>
+    </path>
+    <group android:scaleX="0.25" android:scaleY="0.25" android:translateX="-5.375" android:translateY="-5.375">
+        <path android:fillColor="#FFFFFF" android:strokeColor="#212121" android:strokeWidth="19" android:strokeLineJoin="round" android:pathData="M163.5 96.3493C180.167 105.972 180.167 130.028 163.5 139.651L108 171.694C91.3333 181.316 70.5 169.288 70.5 150.043V85.9569C70.5 66.7119 91.3333 54.6838 108 64.3063L163.5 96.3493Z" />
+        <path android:strokeColor="#212121" android:strokeWidth="11" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M97 112L108.5 98L120 112" />
+        <path android:strokeColor="#212121" android:strokeWidth="11" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M110.325 125C111.871 133.439 121.868 148.704 142.944 149.92" />
+    </group>
+</vector>

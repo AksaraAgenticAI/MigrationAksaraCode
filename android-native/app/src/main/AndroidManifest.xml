@@ -3,7 +3,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Required for MODE_IN_COMMUNICATION and device routing (including Bluetooth duplex). -->
@@ -22,15 +21,22 @@
     <!-- Cortex workspace: shared-storage access is asked for only from Cortex Storage. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Update page only: Android asks for "install unknown apps" when a verified download is about to be installed. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
-    <application android:extractNativeLibs="true" android:label="Aksara" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true">
-        <meta-data android:name="com.google.ar.core" android:value="optional" />
-        <activity android:name=".feature.chat.CameraSpatialActivity" android:exported="false" android:screenOrientation="portrait" android:hardwareAccelerated="true" />
+    <application android:name=".AksaraApplication" android:extractNativeLibs="true" android:label="Aksara" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true">
+        <!-- One declaration for the application: Stream and Mochy each bring their own. -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" tools:replace="android:resource" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.autonomous.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/autonomous_file_paths" /></provider>
         <service android:name=".feature.chat.ModelDownloadForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
+        <service android:name=".feature.update.UpdateDownloadService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
+        <!-- Media3 allows one MEDIA_BUTTON receiver in a package. Stream's is only reached by name. -->
+        <receiver android:name=".core.media.MediaButtonRouter" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>
+        <receiver android:name="androidx.media.session.MediaButtonReceiver" android:process=":stream" android:exported="false" tools:node="replace" />
+        <receiver android:name=".feature.update.UpdateReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
         <service android:name=".feature.today.TodayNavigationService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
@@ -42,20 +48,24 @@
                 <data android:scheme="my.aksara.nativeapp.mcp" />
             </intent-filter>
         </activity>
-        <activity android:name=".core.linux.CortexBrowserActivity" android:exported="false" android:theme="@style/Theme.Aksara" />
         <service android:name=".feature.chat.AksaraRuntimeService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-visible interactive Linux terminal session continuity with explicit Stop action" />
         </service>
+        <!-- AksaraApplication configures WorkManager itself, also in the integrated apps' processes. -->
+        <provider android:name="androidx.startup.InitializationProvider" android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
+            <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" tools:node="remove" />
+        </provider>
         <!-- ONNX Runtime would load its native library and set up Microsoft telemetry on every launch. -->
         <provider android:name="ai.onnxruntime.TelemetryInitializer" android:authorities="${applicationId}.onnxruntime_telemetry_initializer" tools:node="remove" />
-        <activity android:name=".feature.browser.AksaraBrowserActivity" android:exported="false" android:theme="@style/Theme.Aksara" />
         <service android:name=".AksaraQuickTile" android:label="Aksara" android:icon="@drawable/aksara_icon_transparent" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <receiver android:name=".AksaraTodayWidget" android:label="Aksara Today" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_today_widget_info" /></receiver>
         <receiver android:name=".AksaraClockWidget" android:label="Aksara Jam" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_clock_widget_info" /></receiver>
         <receiver android:name=".AksaraWeatherWidget" android:label="Aksara Cuaca" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_weather_widget_info" /></receiver>
         <receiver android:name=".AksaraPrayerWidget" android:label="Aksara Waktu Solat" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_prayer_widget_info" /></receiver>
         <receiver android:name=".AksaraQuickAccessWidget" android:label="Aksara Quick Access" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_quick_access_widget_info" /></receiver>
-        <activity android:launchMode="singleTop" android:screenOrientation="portrait" android:name=".MainActivity" android:enableOnBackInvokedCallback="true" android:exported="true" android:theme="@style/Theme.Aksara.Launch" android:windowSoftInputMode="adjustResize">
+        <!-- Compose lays every window size out again in place: rotation, folding and split screen keep running
+             terminals, voice, uploads and unsent attachments. Density, theme and locale changes still recreate. -->
+        <activity android:launchMode="singleTop" android:name=".MainActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:enableOnBackInvokedCallback="true" android:exported="true" android:theme="@style/Theme.Aksara.Launch" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="*/*" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="*/*" /></intent-filter>

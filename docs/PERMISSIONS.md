@@ -11,17 +11,40 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 | `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation, Camera video with sound | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
 | `CAMERA` | Camera and Vision | Camera is opened | Camera explains and offers the control again; attachments still work | All | First launch |
 | `ACCESS_COARSE_LOCATION` | Weather, prayer times and place questions in Today; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
-| `ACCESS_FINE_LOCATION` | Today Map: position and navigation | Navigation or precise position is started | The map and manual search still work | All | First launch |
+| `ACCESS_FINE_LOCATION` | The map in Today: navigation | Navigation is started | The map and manual search still work | All | First launch |
 | `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |
-| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model downloads, navigation, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
+| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model and update downloads, navigation, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
 
-Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media, overlay, accessibility, exact alarm and package installation permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
+Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media, accessibility and exact alarm permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
 
 ## Special access
 
 | Access | Owner | Asked when | If refused |
 |---|---|---|---|
 | `MANAGE_EXTERNAL_STORAGE` | Cortex Storage, and a Cortex command that asks for it | The user presses Allow Access in Cortex Storage; Android Settings owns the switch | Cortex keeps its private workspace; Android's file picker still works everywhere else |
+| `REQUEST_INSTALL_PACKAGES` ("install unknown apps") | Update, in Settings and Cortex Settings | A verified Aksara release is about to be installed and the user presses Allow Installation; Android Settings owns the switch, and Android asks again before each installation | Nothing is installed; the verified download stays for a later attempt |
+
+## Dashboard applications
+
+Each asks for its own permissions, from its own screen, when its feature is used. They share Aksara's identity in Android, so a permission given to one shows under Aksara in Android Settings.
+
+| Permission | Application | Use |
+|---|---|---|
+| Android's VPN consent | Warden | Protection starts only after the person turns it on and accepts Android's dialog |
+| `QUERY_ALL_PACKAGES` | Warden | Lists the installed applications so that rules can be set for each. Granted at installation |
+| `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | Warden | Keeps the local VPN running. Granted at installation |
+| Usage access | Warden | Data use per application while protection is off. Android Settings owns the switch |
+| `CAMERA` | Warden | Scans a WireGuard QR code |
+| `RECORD_AUDIO` | Editor, Mochy | Records a voiceover; recognises a song when asked |
+| `SYSTEM_ALERT_WINDOW` | Stream, Mochy | Popup player and floating lyrics. Android Settings owns the switch |
+| `READ_MEDIA_AUDIO` | Mochy | Songs already on the phone |
+| `BLUETOOTH_CONNECT` | Mochy | Resumes on, and names, the connected headphones |
+| `ACCESS_LOCAL_NETWORK`, `CHANGE_WIFI_MULTICAST_STATE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | Mochy | The device link, off until a device is paired |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Mochy | Offered for playback that Android keeps stopping |
+| `POST_PROMOTED_NOTIFICATIONS` | Mochy | Lyrics as a live update on Android 16. Granted at installation |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Stream, Mochy | Playback off screen. Granted at installation |
+| `WRITE_EXTERNAL_STORAGE` (Android 9 and older), `READ_EXTERNAL_STORAGE` (Android 12 and older) | Stream, Mochy | Downloads and music on older Android versions |
+| `POST_NOTIFICATIONS` | All | Playback, downloads, exports, protection status |
 
 ## Granted at installation
 
@@ -32,7 +55,7 @@ Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, m
 | `USE_BIOMETRIC` | Access Lock |
 | `MODIFY_AUDIO_SETTINGS` | Voice output routing |
 | `FOREGROUND_SERVICE`, `WAKE_LOCK` | Work the user started that continues off screen |
-| `FOREGROUND_SERVICE_DATA_SYNC` | Chat response, model download |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Chat response, model download, update download |
 | `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Media generation |
 | `FOREGROUND_SERVICE_LOCATION` | Navigation in progress |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |

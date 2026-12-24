@@ -76,7 +76,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
                 policy=ConnectorSharingPolicy.read(context)
             }
             PrivacyNote(when(policy.mode){
-                ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("Approve a named provider once per connector request. Subsequent exchanges and eligible read-only actions for a single named Google service reuse the approval.","Luluskan penyedia tertentu sekali bagi setiap permintaan Connector. Pertukaran berikutnya dan tindakan baca sahaja yang layak untuk satu servis Google dinamakan menggunakan kelulusan sama.")
+                ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("Approve a named provider once per connector request. Subsequent exchanges and eligible read-only actions within one named GitHub repository reuse the approval.","Luluskan penyedia tertentu sekali bagi setiap permintaan Connector. Pertukaran berikutnya dan tindakan baca sahaja yang layak dalam satu repositori GitHub dinamakan menggunakan kelulusan sama.")
                 ConnectorSharingPolicy.Mode.ASK->uiLabel("Review private connector data before every provider exchange.","Semak data Connector peribadi sebelum setiap pertukaran dengan penyedia.")
                 ConnectorSharingPolicy.Mode.LOCAL->uiLabel("Block private connector inference that requires cloud sharing. Local-only inference is not yet available for these requests.","Sekat inferens Connector peribadi yang memerlukan perkongsian awan. Inferens setempat belum tersedia untuk permintaan ini.")
             })
@@ -86,8 +86,8 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
             PrivacyNote(uiLabel("Control how Aksara accesses and shares your data. Cloud providers process requests under their own terms.","Kawal cara Aksara mengakses dan berkongsi data. Penyedia awan memproses permintaan mengikut terma masing-masing."))
             run {
                 PrivacyNote(uiLabel("Local account and session storage. JSON export contains plain-text session archives, not original attachments or memory. Remote retention and training are controlled by each provider.","Akaun dan sesi disimpan setempat. Eksport JSON mengandungi arkib sesi teks biasa, bukan lampiran asal atau memori. Retensi dan latihan awan dikawal penyedia masing-masing."))
-                AksaraText("ML Kit OCR",size=13f,weight=650)
-                PrivacyNote(uiLabel("Image OCR runs on-device. The SDK may contact Google for model updates and compatibility and send performance/usage metrics; images and OCR results are not sent to Google for OCR processing.","OCR imej diproses pada peranti. SDK boleh hubungi Google untuk kemas kini model dan keserasian serta menghantar metrik prestasi/penggunaan; imej dan hasil OCR tidak dihantar ke Google untuk pemprosesan OCR."))
+                AksaraText("OCR (Tesseract)",size=13f,weight=650)
+                PrivacyNote(uiLabel("Image OCR runs entirely on-device with a packaged open-source engine. It makes no network requests and sends no usage metrics.","OCR imej diproses sepenuhnya pada peranti dengan enjin sumber terbuka yang dibungkus. Tiada permintaan rangkaian dan tiada metrik penggunaan dihantar."))
             }
         }
         PrivacySection(uiLabel("Delete Local Chat Data","Padam Data Chat Setempat")){

@@ -49,7 +49,7 @@ test('Cortex header is clean: no selector, no resource indicators, no tabs',()=>
   assert.match(screen,/val target=automaticRoute\(prompt\)\?:return false\n\s+if\(!requestNative\(target,"run",prompt\)\)return false/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
-  assert.match(screen,/AksaraSettingsRow\("GitHub","github"/);
+  assert.match(screen,/DashboardModule\("cortex-github","GitHub"/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
 });
 test('Hermes automatic profile migration uses private atomic files and no manual keys',()=>{
@@ -108,7 +108,7 @@ test('simple settings and storage icon keep advanced functionality opt-in',()=>{
  assert.match(c,/openrouter\/openrouter\/free/);
  assert.match(panel,/Change Model \(Optional\)/);
  assert.match(panel,/Advanced Settings/);
- assert.match(screen,/AksaraSettingsRow\("Storage","storage"/);
+ assert.match(screen,/DashboardModule\("cortex-storage","Storage"/);
  assert.doesNotMatch(screen,/private fun CortexFolderIcon/);
 });
 test('native queue persists before admission and never replays an interrupted task',()=>{
@@ -148,7 +148,7 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
 test('provider online requires successful inference; storage order and CPU are live',()=>{
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
- assert.match(screen,/AksaraSettingsRow\("GitHub","github"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","diagnostics"[\s\S]*AksaraSettingsRow\("Storage","storage"/);
+ assert.match(screen,/"cortex-github"[\s\S]*"cortex-packages"[\s\S]*"cortex-doctor"[\s\S]*"cortex-storage"/);
  const storage=section(screen,'internal fun CortexStorageBrowser','internal data class CortexStorageSnapshot');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);

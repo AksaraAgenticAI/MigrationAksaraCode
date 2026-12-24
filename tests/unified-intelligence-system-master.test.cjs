@@ -13,7 +13,7 @@ test('the full Forge audit and offline instrumentation gates stay available', ()
   const suites = emulator.match(/suites=\(([^)]+)\)/)[1].split(/\s+/);
   for (const suite of ['VisualHostLifecycleTest', 'NativeSessionPersistenceTest', 'UnifiedNotificationEngineTest', 'WorkspaceTouchRegressionTest',
     'PortalLayoutTest', 'ChatJourneyTest', 'feature.chat.AdaptiveProvidersUiTest', 'CameraPermissionJourneyTest',
-    'CortexComposerPositionTest', 'VisualEffectsTest']) {
+    'CortexComposerPositionTest', 'VisualEffectsTest', 'DashboardAppsOpenTest', 'MusicNotificationTest']) {
     assert.ok(suites.includes(suite), suite);
     assert.ok(fs.existsSync(`android-native/app/src/androidTest/java/my/aksara/nativeapp/${suite.replace(/\./g, '/')}.kt`), suite);
   }
@@ -71,12 +71,18 @@ test('Forge evidence builds run on the x86_64 emulator without changing the dist
   assert.ok(distributed > 0 && distributed < upgrade);
   assert.doesNotMatch(workflow.slice(distributed, workflow.indexOf('name: Test release signing')), /aksaraEmulatorAbi/);
   assert.equal(workflow.split('aksaraEmulatorAbi').length, 4);
-  const setupVisual = workflow.indexOf('name: Prepare disposable Forge API 35 x86_64 emulator');
-  const visual = workflow.indexOf('name: Run isolated Forge visual and device verification');
-  const visualUpload = workflow.indexOf('name: Upload Forge visual evidence and failure diagnostics');
-  assert.ok(setupVisual >= 0 && setupVisual < visual && visual < visualUpload);
-  for (const step of [workflow.slice(setupVisual, visual), workflow.slice(visual, visualUpload)])
-    assert.match(step, /if: env\.EMULATOR == 'true' \|\| env\.UPGRADE == 'true'/);
+  // Both jobs that start an emulator prepare it, run it and keep its evidence, in that order.
+  const job = name => workflow.slice(workflow.indexOf(`\n  ${name}:\n`)).split(/\n  (?=[\w-]+:\n)/)[1];
+  const [device, release] = [job('android-device'), job('android-release')];
+  for (const [text, upload] of [[device, 'name: Upload Forge visual evidence and failure diagnostics'], [release, 'name: Upload the upgrade evidence']]) {
+    const setupVisual = text.indexOf('name: Prepare disposable Forge API 35 x86_64 emulator');
+    const visual = text.indexOf('name: Run isolated Forge visual and device verification');
+    assert.ok(setupVisual >= 0 && setupVisual < visual && visual < text.indexOf(upload), upload);
+    if (text === release) for (const step of [text.slice(setupVisual, visual), text.slice(visual, text.indexOf(upload))])
+      assert.match(step, /if: env\.UPGRADE == 'true'/);
+  }
+  assert.match(device, /if: \$\{\{ [^\n]*needs\.scope\.outputs\.emulator != 'false'/);
+  assert.match(device, /part: \[capture, suites\]/);
   // A scope that could not be decided runs the check.
   assert.match(workflow, /EMULATOR: \$\{\{ needs\.scope\.outputs\.emulator != 'false'/);
   assert.match(workflow, /UPGRADE: \$\{\{ needs\.scope\.outputs\.upgrade != 'false' \}\}/);

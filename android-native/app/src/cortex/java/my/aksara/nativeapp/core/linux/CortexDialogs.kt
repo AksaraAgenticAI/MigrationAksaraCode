@@ -35,6 +35,8 @@ import android.content.SharedPreferences
 internal class CortexDialogState(private val inputPreferences:SharedPreferences,storageFolder:MutableState<String>) {
     var dialog by mutableStateOf("")
     var dialogOrigin by mutableStateOf("")
+    var tutorialSubject by mutableStateOf("")
+        private set
     var selectedMessage by mutableStateOf<CortexMessageSelection?>(null)
     var clipboardItems by mutableStateOf(emptyList<String>())
     var browserRequest by mutableStateOf<String?>(null)
@@ -46,16 +48,24 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
         extraKeys=!extraKeys
         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
     }
+    /** Opened from the header, so closing it returns to the workspace. */
+    fun openFromHeader(destination:String){dialogOrigin="";dialog=destination}
+    /** Opened from the Dashboard, so closing it returns there. */
+    fun openFromDashboard(destination:String,tutorialSubject:String=""){
+        this.tutorialSubject=tutorialSubject
+        dialogOrigin=DASHBOARD
+        dialog=destination
+    }
     /** One step back: a page returns to the page it was opened from. */
     fun closeDialog(){
         clipboardItems=emptyList()
         dialog=when {
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
-                if(dialogOrigin=="Cortex HUB") "Doctor" else "Settings:Doctor"
+                if(dialogOrigin==DASHBOARD) "Doctor" else "Settings:Doctor"
             dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
-            dialogOrigin=="Cortex HUB" && dialog in setOf("SSH","GitHub","Packages","Doctor","Storage") -> {
+            dialogOrigin==DASHBOARD && isCortexHubPage(dialog) -> {
                 dialogOrigin=""
-                "Cortex HUB"
+                DASHBOARD
             }
             dialog.startsWith("Settings:") -> "Settings"
             else -> {
@@ -64,6 +74,9 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
             }
         }
     }
+    companion object {
+        const val DASHBOARD="Dashboard"
+    }
 }
 
 /**
@@ -71,7 +84,7 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
  * the dialog that asked for it has closed.
  */
 @Composable
-internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:(String)->Unit,onEraseLocal:suspend()->Boolean,privacyEnabled:Boolean) {
+internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboardScroll:androidx.compose.foundation.lazy.grid.LazyGridState,setInput:(String)->Unit,onEraseLocal:suspend()->Boolean,privacyEnabled:Boolean) {
     val context=LocalContext.current
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
@@ -94,20 +107,23 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:
             vm.selectSlot(CortexSlot.MAIN)
             vm.mainDraft=value
         }
-        dialog=""
+        dialog="";dialogOrigin=""
     }
     browserRequest?.let { url ->
         CortexModal("Open Cortex Browser",onClose={browserRequest=null}) {
             Text(url,color=uiTextColor(AksaraUnifiedGlass.primary),maxLines=6,fontSize=12.sp)
             CortexModalAction("Open Cortex Browser","external") {
                 browserRequest=null
-                runCatching { context.startActivity(Intent(context,CortexBrowserActivity::class.java).putExtra(CortexBrowserActivity.EXTRA_URL,url)) }
+                runCatching { my.aksara.nativeapp.feature.dashboard.openInBrowser(context,url) }
             }
         }
     }
-    if(dialog=="MCP Plugins" && browserRequest==null){
+    if(dialog==CortexDialogState.DASHBOARD && browserRequest==null)CortexDashboard(dashboardScroll,onClose={closeDialog()},
+        onOpen={openFromDashboard(it)},onTutorials={openFromDashboard("Tutorial Library",it)})
+    else if(dialog=="MCP Plugins" && browserRequest==null){
         my.aksara.nativeapp.feature.chat.McpPluginsDialog(onClose={closeDialog()})
     }
+    else if(dialog=="Settings:Update" && browserRequest==null)my.aksara.nativeapp.feature.update.UpdatePage(onClose={closeDialog()})
     else if(dialog=="Message Actions" && browserRequest==null) selectedMessage?.let{message->
         val actions=buildList {
             add(my.aksara.nativeapp.feature.chat.MessageContextAction("Copy","copy"){
@@ -138,7 +154,6 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:
             when(dialog) {
                 "Settings:Runtime" -> "System Monitor"
                 "Tutorial Library" -> "Tutorial Library"
-                "Cortex HUB" -> "Cortex HUB"
                 else -> it
             }
         },
@@ -146,19 +161,6 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:
         runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor")
     ) {
             when(dialog.removePrefix("Settings:")) {
-                "Cortex HUB" -> AksaraSettingsCluster {
-                    // Every Hub entry needs the installed Ubuntu workstation; until then the Hub shows setup only.
-                    if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()}
-                    else {
-                    val githubStatus=CortexHubGitHubStatus(vm.status)
-                    CortexSshHubRow(vm.ssh){dialogOrigin="Cortex HUB";dialog="SSH"}
-                    AksaraSettingsRow("GitHub","github",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-
-                    AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex HUB";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Doctor","diagnostics",{dialogOrigin="Cortex HUB";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-                    AksaraSettingsRow("Storage","storage",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-                    }
-                }
                 "SSH" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexSshManagerPanel(vm,onTerminal={target,operation->
                     if(vm.openSshTerminal(target,operation)){dialog="";dialogOrigin=""}
                     else vm.ssh.report("No terminal slot available for this SSH operation.")
@@ -168,7 +170,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
                     CortexProjectFiles(inspector,vm,target)
                 }
-                "Tutorial Library" -> CortexTutorialLibrary()
+                "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject)
                 "Settings" -> SettingsMenu()
                 "Account" -> LocalAccountSettings()
                 "Keyboard" -> AksaraSettingsCluster {
@@ -290,7 +292,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,setInput:
 }
 
 @Composable
-private fun CortexDialogState.SettingsMenu() {
+internal fun CortexDialogState.SettingsMenu() {
     AksaraSettingsCluster {
         my.aksara.nativeapp.feature.chat.AksaraAccountEntry { dialog="Settings:Account" }
         AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
@@ -306,6 +308,7 @@ private fun CortexDialogState.SettingsMenu() {
     AksaraSettingsCluster {
         AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
+        AksaraSettingsRow("Update","download",{dialog="Settings:Update"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(uiLabel("About","Tentang"),"info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
     }
 }

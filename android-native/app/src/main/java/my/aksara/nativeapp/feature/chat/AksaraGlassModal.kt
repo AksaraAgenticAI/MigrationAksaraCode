@@ -31,7 +31,10 @@ internal object AksaraModalStyle {
 
 internal val LocalModalDismiss=staticCompositionLocalOf<((()->Unit)->Unit)?>{null}
 
-/** Shared, centered Liquid Glass shell for Search Hub and Settings. */
+/**
+ * Shared, centered Liquid Glass shell for Search Hub and Settings. [expanded] is the same shell for a reading, writing or
+ * weather surface: it takes the whole safe area (bars, cutout and keyboard) at every width instead of a 600 dp card.
+ */
 @Composable
 internal fun AksaraGlassModal(
     onClose: () -> Unit,
@@ -41,6 +44,7 @@ internal fun AksaraGlassModal(
     imeAware: Boolean = false,
     refinedWallpaperOptics: Boolean = false,
     sound: Boolean = false,
+    expanded: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     if(sound){
@@ -61,9 +65,9 @@ internal fun AksaraGlassModal(
     val requestClose:()->Unit={dismiss{latestClose()}}
     LaunchedEffect(closing,motion){if(closing){if(motion)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     // The modal samples the scene directly, not a blurred scrim.
-    BoxWithConstraints(Modifier.fillMaxSize().then(if(imeAware)Modifier.imePadding() else Modifier)) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if(expanded)Modifier.safeDrawingPadding() else if(imeAware)Modifier.imePadding() else Modifier)) {
         val availableHeight = maxHeight
-        val usableHeight=(availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
+        val usableHeight=if(expanded)(availableHeight-12.dp).coerceAtLeast(0.dp) else (availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(
             Modifier.fillMaxSize()
                 .background(AksaraModalStyle.scrim)
@@ -72,13 +76,13 @@ internal fun AksaraGlassModal(
         CompositionLocalProvider(LocalBackdrop provides haze, LocalModalDismiss provides dismiss) {
             AksaraGlassSurface(
                 Modifier.align(if(bottomAligned)Alignment.BottomCenter else Alignment.Center)
-                    .padding(horizontal = AksaraModalStyle.side)
+                    .padding(horizontal = if(expanded) 6.dp else AksaraModalStyle.side)
                     .padding(bottom=if(bottomAligned)margins.bottom else 0.dp)
-                    .widthIn(max = 600.dp)
+                    .widthIn(max = if(expanded) Dp.Infinity else 600.dp)
                     .fillMaxWidth()
                     .heightIn(max = usableHeight)
-                    .then(if(!preferredHeight.isSpecified) Modifier.wrapContentHeight() else Modifier.height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp))))
-                    .then(if(motion&&!preferredHeight.isSpecified) Modifier.animateContentSize(spring(dampingRatio=.95f,stiffness=650f)) else Modifier)
+                    .then(if(expanded) Modifier.height(usableHeight) else if(!preferredHeight.isSpecified) Modifier.wrapContentHeight() else Modifier.height(minOf(preferredHeight, (availableHeight - 60.dp).coerceAtLeast(0.dp))))
+                    .then(if(motion&&!expanded&&!preferredHeight.isSpecified) Modifier.animateContentSize(spring(dampingRatio=.95f,stiffness=650f)) else Modifier)
                     .aksaraModalEntrance()
                     .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()

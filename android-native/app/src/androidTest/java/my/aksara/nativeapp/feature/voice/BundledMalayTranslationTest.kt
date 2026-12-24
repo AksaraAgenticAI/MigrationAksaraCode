@@ -12,8 +12,8 @@ class BundledMalayTranslationTest {
     @Test fun packagedBothDirectionsTranslateWithoutRemoteProvisioning() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(BundledMalayTranslation.isPackaged(context))
-        val ms = LocalVoiceTranslation.translate(context, "I love Malaysia.", "en", "ms") { error("Unexpected ML Kit preparation") }
-        val en = LocalVoiceTranslation.translate(context, "Saya suka membaca buku.", "ms", "en") { error("Unexpected ML Kit preparation") }
+        val ms = LocalVoiceTranslation.translate(context, "I love Malaysia.", "en", "ms") { error("Unexpected language pack preparation") }
+        val en = LocalVoiceTranslation.translate(context, "Saya suka membaca buku.", "ms", "en") { error("Unexpected language pack preparation") }
         assertTrue(ms.isNotBlank() && !ms.equals("I love Malaysia.", true))
         assertTrue(en.isNotBlank() && !en.equals("Saya suka membaca buku.", true))
     }

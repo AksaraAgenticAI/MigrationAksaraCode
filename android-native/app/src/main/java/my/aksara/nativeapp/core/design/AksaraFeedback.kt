@@ -7,7 +7,8 @@ import android.media.SoundPool
 import android.os.SystemClock
 import my.aksara.nativeapp.R
 
-/** The interactions that genuinely benefit from sound. Ordinary taps stay silent; their haptic is enough. */
+/** The interactions that genuinely benefit from sound. Ordinary taps stay silent; their haptic is enough.
+ * A Dashboard card opens a page or an app and sounds like the selector that changes the workspace. */
 internal enum class AksaraSound(val resource: Int, val volume: Float) {
     SEND(R.raw.aksara_sfx_send, .7f),
     COMPLETE(R.raw.aksara_sfx_complete, .55f),

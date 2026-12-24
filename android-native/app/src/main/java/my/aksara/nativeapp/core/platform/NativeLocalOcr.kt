@@ -8,16 +8,16 @@ import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.media.ExifInterface
 import android.os.ParcelFileDescriptor
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.googlecode.tesseract.android.TessBaseAPI
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.util.concurrent.Executor
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 /** Explicit local OCR. Only already-selected workspace files, no cloud inference or auto upload. */
 internal object NativeLocalOcr {
@@ -46,7 +46,7 @@ internal object NativeLocalOcr {
                             try{result.eraseColor(Color.WHITE);page.render(result,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);result}
                             catch(e:Exception){result.recycle();throw e}
                         }
-                        results.add("Halaman "+(index+1)+":\n"+recognize(bitmap).take(4000).ifBlank{"Tiada teks dikesan."})
+                        results.add("Halaman "+(index+1)+":\n"+recognize(context,bitmap).take(4000).ifBlank{"Tiada teks dikesan."})
                     }
                     "OCR setempat (Latin) · $count/$total halaman\n\n"+results.joinToString("\n\n")+
                         "\n\nSemak ejaan dan susun atur; jadual atau tulisan kabur mungkin tidak tepat."
@@ -70,18 +70,43 @@ internal object NativeLocalOcr {
             val bitmap=if(rotation==0)original else try{
                 Bitmap.createBitmap(original,0,0,original.width,original.height,Matrix().apply{postRotate(rotation.toFloat())},true).also{if(it!==original)original.recycle()}
             }catch(e:Exception){original.recycle();throw e}
-            "OCR setempat (Latin)\n\n"+recognize(bitmap).take(12000).ifBlank{"Tiada teks dikesan."}+"\n\nSemak hasil secara visual."
+            "OCR setempat (Latin)\n\n"+recognize(context,bitmap).take(12000).ifBlank{"Tiada teks dikesan."}+"\n\nSemak hasil secara visual."
         }
     }
-    private suspend fun recognize(bitmap:Bitmap):String=suspendCancellableCoroutine{continuation->
-        val recognizer=try{TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)}catch(e:Exception){bitmap.recycle();continuation.resumeWith(Result.failure(e));return@suspendCancellableCoroutine}
-        try{
-            recognizer.process(InputImage.fromBitmap(bitmap,0)).addOnCompleteListener(Executor{it.run()}){task->
-                // ML Kit owns the bitmap until its task finishes, even if the UI is closed.
-                val result=runCatching{if(task.isSuccessful)task.result.text else throw (task.exception?:IllegalStateException("OCR failed."))}
-                try{recognizer.close()}finally{bitmap.recycle()}
-                if(continuation.isActive)continuation.resumeWith(result)
-            }
-        }catch(e:Exception){try{recognizer.close()}finally{bitmap.recycle()};if(continuation.isActive)continuation.resumeWith(Result.failure(e))}
+    // Tesseract keeps a native engine per instance; one recognition at a time bounds its memory.
+    private val engineLock=Mutex()
+    private const val LANGUAGES="eng+msa"
+    /** Copies the packaged models once, verifying the digest recorded by the build. */
+    private fun modelRoot(context:Context):File {
+        val root=File(context.noBackupFilesDir,"ocr-v1")
+        val dir=File(root,"tessdata")
+        check(dir.isDirectory||dir.mkdirs())
+        context.assets.open("tessdata/manifest.tsv").bufferedReader().useLines{lines->lines.filter{it.isNotBlank()}.toList()}.forEach{line->
+            val (name,size,sha)=line.split('\t')
+            val dest=File(dir,name)
+            if(dest.length()==size.toLong())return@forEach
+            val tmp=File.createTempFile("ocr-",".partial",dir)
+            try{
+                val digest=MessageDigest.getInstance("SHA-256")
+                context.assets.open("tessdata/$name").use{input->tmp.outputStream().use{output->
+                    val buffer=ByteArray(65536)
+                    while(true){val n=input.read(buffer);if(n<0)break;digest.update(buffer,0,n);output.write(buffer,0,n)}
+                }}
+                check(digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==sha){"OCR model checksum mismatch"}
+                Files.move(tmp.toPath(),dest.toPath(),StandardCopyOption.REPLACE_EXISTING)
+            }finally{tmp.delete()}
+        }
+        return root
     }
+    /** Consumes [bitmap]. Runs entirely on-device; the engine has no network code. */
+    private suspend fun recognize(context:Context,bitmap:Bitmap):String=try{engineLock.withLock{
+        val engine=TessBaseAPI()
+        try{
+            check(engine.init(modelRoot(context).absolutePath,LANGUAGES)){"OCR engine unavailable."}
+            engine.pageSegMode=TessBaseAPI.PageSegMode.PSM_AUTO
+            engine.setImage(bitmap)
+            engine.utF8Text.orEmpty().trim()
+        }catch(e:LinkageError){throw IllegalStateException("OCR engine unavailable.",e)}
+        finally{engine.recycle()}
+    }}finally{bitmap.recycle()}
 }

@@ -13,15 +13,22 @@ test('philosophy catalog ships 300 offline Malay love quotations with verified s
  assert.deepEqual(rows.flatMap((q,i)=>q.category==='Philosophy of Love'?[i]:[]),[...Array.from({length:211},(_,i)=>i+100),...Array.from({length:89},(_,i)=>511+i)]);
  const hash=value=>require('node:crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
  // The romantic edition replaces the complete Love corpus in place.
- assert.equal(hash(love),'fe5f66ab50b268d6bf10d982627363bd43ef70496ac88c3777fc5aa2b2069ef1');
- assert.equal(hash(other),'d4b32a9b2e703eb13a47180ade05ff18d289b021db5bb7d1a2a9d5bd6d3ba6d1');
- assert.equal(rows.length,780);
- assert.equal(other.length,480);
- assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':85,'Classical Philosophy':75,'Existentialism':85,'Absurdism':70,'Eastern Philosophy':85,'Modern Philosophy':80});
+ assert.equal(hash(love),'f780a65e9ee31166ef8545eaea9ed828033cb55e3d78652a74bb83ec5fedac40');
+ assert.equal(hash(other),'c0dc359ac23b5f2911255f8208131d1e33f3a543a5a92e7fff1d39a98b403638');
+ assert.equal(rows.length,840);
+ assert.equal(other.length,540);
+ assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':85,'Classical Philosophy':75,'Existentialism':85,'Absurdism':70,'Eastern Philosophy':85,'Modern Philosophy':80,'Islamic Philosophy':60});
  // New rows append after all 600 legacy IDs. Rewording does not change legacy metadata.
  assert.equal(hash(rows.slice(0,600).filter(q=>q.category!=='Philosophy of Love').map(({translation,...metadata})=>metadata)),'ef54edc4739702c20e68363fd7553fbd1dded0b4a6a47401f63133bb0bc98cd0');
- assert.equal(rows[0].translation,'Hidup yang kita tak pernah renung tak layak dijalani.');
- const added=rows.slice(600);
+ assert.equal(rows[0].translation,'Hidup yang tidak pernah direnungi tidak layak untuk dijalani.');
+ // The owner's register: literary, never stiff, and never slang.
+ for(const q of rows)assert.doesNotMatch(q.translation,/(?<![\p{L}])(?:tak|kau|nak|je|dah|macam|korang|diorang)(?![\p{L}])/iu);
+ const islamic=rows.slice(780);
+ assert.ok(islamic.every(q=>q.category==='Islamic Philosophy'&&q.rights==='Public domain (US)'&&q.section.trim()&&q.original.trim()));
+ assert.equal(new Set(islamic.map(q=>q.original)).size,60);
+ assert.ok(islamic.filter(q=>q.author==='Abu Hamid Al-Ghazali').length>=20);
+ for(const q of islamic)assert.match(q.url,/^https:\/\/www\.gutenberg\.org\/ebooks\/(24314|34572|45159|50457|58186|58977|65708)$/);
+ const added=rows.slice(600,780);
  assert.equal(added.length,180);
  assert.deepEqual(Object.fromEntries([...new Set(added.map(q=>q.category))].map(k=>[k,added.filter(q=>q.category===k).length])),{'Stoicism':30,'Classical Philosophy':30,'Existentialism':30,'Absurdism':30,'Eastern Philosophy':30,'Modern Philosophy':30});
  assert.equal(new Set(added.map(q=>q.original)).size,180);
@@ -50,8 +57,6 @@ test('philosophy catalog ships 300 offline Malay love quotations with verified s
   assert.ok(q.section.trim().length>0&&q.translation.length<=520);
  }
  assert.equal(new Set(love.map(q=>q.author)).size,154);
- assert.ok(love.some(q=>q.author==='Rabindranath Tagore'&&q.translation==='Aku kenal sangat rentak langkah kau. Rentak tu berdegup dalam hati aku.'));
- assert.ok(love.some(q=>q.author==='Robert Louis Stevenson'&&q.translation.startsWith('Aku akan dirikan istana untuk kita')));
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
  const vm=read(chat+'ChatViewModel.kt');
@@ -112,7 +117,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
  assert.doesNotMatch(component,/placeholder:|height: Dp/);
- for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','chat/AksaraOverlay.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+ for(const file of ['chat/QuoteFilsafatLibrary.kt','chat/AksaraNativeCapabilities.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
@@ -152,13 +157,14 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  // Do not require obsolete per-frame coordinate writes from the message list.
  assert.doesNotMatch(screen,/thinkingAnchorBottom|thinkingRootTop/);
  assert.match(screen,/BoxWithConstraints\(Modifier.fillMaxSize\(\).imePadding\(\)\)/);
- assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
+ assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.widthIn\(max=WorkspaceContentMaxWidth\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
 test('Approved UI label removals and compact voice selectors remain enforced',()=>{
  const quote=read(chat+'QuoteFilsafatLibrary.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
- assert.match(quote,/AksaraButton\(name,\{category=name\}/);
+ // Renaissance 03: Words of Wisdom opens a category from its own shelf tile; the count stays off the label.
+ assert.match(quote,/items\(wisdomShelves\.filter\{it\.first in groups\}[^\n]+WisdomShelf\(name,motif,cloth\)\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
  for(const label of ['Captions','Microphone Mode']){
   assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'),label);
@@ -198,9 +204,8 @@ test('Dashboard Search migration preserves independent prayer zone input and cry
  assert.match(crypto,/MarketPriceChart\(prices\)/);
 });
 
-test('Device feedback: Message title, stable IME handoff and content-fitting Guest bubbles',()=>{
- const screen=read(chat+'AksaraScreen.kt'),hub=read(chat+'AksaraSearchHub.kt');
- assert.match(hub,/else uiLabel\("Message","Mesej"\)/);
+test('Device feedback: stable IME handoff and content-fitting Guest bubbles',()=>{
+ const screen=read(chat+'AksaraScreen.kt');
  assert.match(screen,/focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true/);
  assert.match(screen,/composerThinkingPending&&!imeOpen/);
  assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);
@@ -244,20 +249,15 @@ test('About dialogs share refined wallpaper optics without changing artwork or c
  const settings=read(chat+'AksaraSettings.kt');
  assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
- assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
+ assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\)/);
 });
 
-test('Literature directory keeps authored library routes and restores Gutenberg with user initiated offline reading',()=>{
+test('Gutenberg is a page of its own with user initiated offline reading',()=>{
  const screen=read(chat+'AksaraScreen.kt'),library=read(chat+'GutenbergLibrary.kt');
- for(const route of ['"Puisi Gaya Bebas" to "library"','"Words of Wisdom" to "quote-library"','"Project Gutenberg" to "gutenberg"'])assert.ok(library.includes(route));
- assert.ok(screen.includes('overlay=="literature") LiteratureDirectory'));
  assert.ok(screen.includes('overlay=="gutenberg") GutenbergLibrary'));
- assert.ok(screen.includes('literatureChild&&overlay in setOf("library","quote-library","gutenberg")'));
- assert.ok(!library.includes('"Beyond the Code" to "beyond-the-code"'));
- assert.ok(screen.includes('"Beyond the Code"->open("beyond-the-code")'));
  assert.ok(library.includes('listOf("Discover","Downloaded")'));
  assert.ok(library.includes('https://www.gutenberg.org/ebooks/$id'));
- assert.ok(library.includes('openGutenberg(context,book.source)'));
+ assert.ok(library.includes('openInBrowser(context,book.source)'));
  assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));
  assert.ok(library.includes('temporary.renameTo(destination)'));
  assert.ok(library.includes('ensureActive()'));
@@ -272,9 +272,10 @@ test('Speech diagnostics matches compact selector and Gutenberg uses compact tit
  const discover=g.slice(g.indexOf('AksaraGlobalSelector(listOf("Discover","Downloaded")'));
  assert.equal((discover.match(/AksaraGlobalSearchField\(/g)||[]).length,1);
  assert.doesNotMatch(discover,/Search (?:the )?official catalog|Cari katalog rasmi|ebooks\/search|Spacer\(/i);
- assert.match(discover,/val visible=candidates\.filter[^\n]+\n\s+notice\?\.let[^\n]+\n\s+LazyColumn/);
+ // Renaissance 03: the catalogue is an adaptive shelf of covers. Search, notices and the empty state sit in the same grid.
+ assert.match(g,/LazyVerticalGrid\(GridCells\.Fixed\(columns\)/);
+ assert.match(discover,/^[^\n]+\n\s+if\(tab=="Discover"\) AksaraGlobalSearchField[^\n]+\n\s+notice\?\.let/);
  assert.match(discover,/No matching books/);
- assert.match(discover,/it\.id\.toString\(\)==query/);
-
- assert.ok(g.includes('if(current.author.isNotBlank())'));
+ assert.match(g,/it\.id\.toString\(\)==query/);
+ assert.ok(discover.includes('if(book.author.isNotBlank())'));
 });

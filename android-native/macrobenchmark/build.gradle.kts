@@ -1,10 +1,9 @@
 plugins {
     id("com.android.test")
-    id("org.jetbrains.kotlin.android")
 }
 android {
     namespace = "my.aksara.macrobenchmark"
-    compileSdk = 35
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         minSdk = 31
         targetSdk = 35
@@ -16,7 +15,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
     implementation("androidx.benchmark:benchmark-macro-junit4:1.5.0")

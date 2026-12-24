@@ -38,19 +38,9 @@ internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     }
 }
 
-internal fun loadIdentityJourneys(context:Context):List<LocalJourneyEntry> {
-    val identity=JSONArray(context.assets.open("journey.json").bufferedReader().use{it.readText()})
-    val entries=mutableListOf<LocalJourneyEntry>()
-    for(i in 0 until identity.length()) {
-        val row=identity.getJSONObject(i)
-        entries+=LocalJourneyEntry(row.getString("question"),row.getString("answer"),if(i<30)"identity" else "legacy")
-    }
-    return entries
-}
-
 internal fun loadLocalJourneys(context:Context):List<LocalJourneyEntry> {
     fun read(name:String)=JSONArray(context.assets.open(name).bufferedReader().use{it.readText()})
-    val entries=loadIdentityJourneys(context).toMutableList()
+    val entries=mutableListOf<LocalJourneyEntry>()
     loadPhilosophyQuotes(context).forEach{quote->entries+=LocalJourneyEntry(quote.question,quote.answer,"philosophy")}
     val poems=read("karya-index.json")
     var index=0

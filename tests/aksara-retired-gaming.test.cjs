@@ -2,11 +2,13 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const native="android-native/",app=native+"app/src/main/",chat=app+"java/my/aksara/nativeapp/feature/chat/";
 test("retired feature has no active Android module, bundled assets, host or launcher",()=>{
  for(const p of [native+"engine/chess",native+"chess-native",native+"game-tests",app+"assets/chess",app+"assets/game",app+"java/my/aksara/nativeapp/ChessActivity.kt",app+"java/my/aksara/nativeapp/GameActivity.kt"])assert.ok(!fs.existsSync(p),p);
- for(const p of [native+"app/build.gradle.kts",native+"settings.gradle.kts",app+"AndroidManifest.xml",chat+"AksaraHub.kt",chat+"AksaraOverlay.kt"])assert.doesNotMatch(fs.readFileSync(p,"utf8"),/Stockfish|stockfish|engine:chess|ChessActivity|GameActivity|Play Station|game-hub/);
+ for(const p of [native+"app/build.gradle.kts",native+"settings.gradle.kts",app+"AndroidManifest.xml",chat+"AksaraUtilityPage.kt",app+"java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt",chat+"AksaraOverlay.kt"])assert.doesNotMatch(fs.readFileSync(p,"utf8"),/Stockfish|stockfish|engine:chess|ChessActivity|GameActivity|Play Station|game-hub/);
 });
 test("current product facts exclude retired applications and keep media and source verification",()=>{
  assert.doesNotMatch(fs.readFileSync(app+"assets/aksara-brain.json","utf8"),/Play Station|Stockfish/);
- const hub=fs.readFileSync(chat+"AksaraHub.kt","utf8");for(const title of ["Browser","Literature","Generate Image","Generate Video"])assert.ok(hub.includes('HubDestination("'+title+'"'));
+ const modules=fs.readFileSync(app+"java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","utf8"),overlay=fs.readFileSync(chat+"AksaraOverlay.kt","utf8");
+ assert.ok(modules.includes('LITERATURE_ROUTE="library-shortcut"'));
+ assert.ok(overlay.includes('"studio","studio-video" -> {'));
 });
 test("release workflows do not build or ship the retired engine",()=>{
  for(const p of ["aksara-cortex-preview.yml","android-source-check.yml","cortex-hermes-preflight.yml"])assert.doesNotMatch(fs.readFileSync(".github/workflows/"+p,"utf8"),/stockfish|engine:chess|game-tests/i);

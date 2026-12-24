@@ -321,10 +321,6 @@ internal object McpChatTools {
                 calls=rows.size,reportedCalls=rows.count{it!=null&&(it.reportedCalls?:0)>0})
         }
     }
-    private fun googleContactRequest(question:String):Boolean=explicitSyntax(question)&&
-        (McpConnectorCatalog.googleEntries.map{it.name}+"Google Workspace").any{name->
-            Regex("""\b"""+Regex.escape(name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
-        }
     private val denyConnector=Regex("""\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|tolong|please|any)\s+)?(?:guna(?:kan)?|use|call|panggil|akses|access|cari|search|read|baca|semak|check|mcp|connector)\b""",RegexOption.IGNORE_CASE)
     private val mutationVeto=Regex("""\b(?:jangan|tanpa|tak nak|tidak mahu|do not|don't|never|without)\s+(?:(?:kau|any|making)\s+)?(?:ubah|edit|change|modify|write|tulis|merge|gabung|delete|padam|buang|push|create|cipta|update|kemas kini)\b""",RegexOption.IGNORE_CASE)
     private fun deniesMutation(question:String)=mutationVeto.containsMatchIn(question)
@@ -335,12 +331,9 @@ internal object McpChatTools {
     private fun safeRequest(question: String): Boolean = question.isNotBlank() && question.length<=8000 &&
         question.none { it.isISOControl()&&it!='\n'&&it!='\r'&&it!='\t' } && !denyConnector.containsMatchIn(question) &&
         NativeMemoryIntegrity.eligibleNote(question.replace('\n',' ').replace('\r',' ').replace('\t',' ')) &&
-        (!NativeSemanticRetrieval.isPrivate(privacyQuestion(question)) || (googleContactRequest(question)&&
-            !NativeSensitiveInput.connectorDetected(question)&&!Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(question)))
-    private fun contactEligible(rows:List<McpIntegrationService.ServerSummary>,ids:List<String>):Boolean =
-        ids.isNotEmpty()&&ids.all{id->McpConnectorCatalog.googleEntries.any{it.id==id}&&rows.any{it.id==id&&it.authenticated}}
+        !NativeSemanticRetrieval.isPrivate(privacyQuestion(question))
     private fun contactSafeTargets(question:String,rows:List<McpIntegrationService.ServerSummary>,ids:List<String>):List<String> =
-        if(NativeSemanticRetrieval.isPrivate(privacyQuestion(question))&&!contactEligible(rows,ids))emptyList() else ids
+        if(NativeSemanticRetrieval.isPrivate(privacyQuestion(question)))emptyList() else ids
 
     private val connectorVerb=Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|cek|check|inspect|audit|baca|read|senaraikan|list|cari|search|find|hantar|send|cipta|create|buat|update|kemas kini|ubah|edit|delete|padam|buang)\s+""",RegexOption.IGNORE_CASE)
     internal fun directConnectorCommand(question:String):Boolean {
@@ -447,17 +440,10 @@ internal object McpChatTools {
         suspend fun awaitApproval(request: Approval): Boolean =
             withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { approve(request) } == true
         var approvedScope=false
-        val singleNamedGoogle=ids.singleOrNull()?.let{ id ->
-            McpConnectorCatalog.googleEntries.firstOrNull{it.id==id}?.let{ entry ->
-                explicitSyntax(question)&&Regex("""\b"""+Regex.escape(entry.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)&&
-                    !Regex("""\b(?:MCP|Google Workspace)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
-            }
-        }==true
         val singleScopedGithub=ids.singleOrNull()=="connector-github"&&repoScope!=null
         fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing&&
             (attachment==null||attachment.sharingAuthorized)
-        val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
-        fun protectedData(text:String)=NativeSensitiveInput.connectorPayloadDetected(text,allowContact)
+        fun protectedData(text:String)=NativeSensitiveInput.connectorPayloadDetected(text)
         // The plan adapter is request-bound to the selected account and model. Private use
         // additionally requires an explicit recipient and per-exchange disclosure approval.
         val selectWithPlan = planSelection != null && (!privateDialogue || planRecipient != null)
@@ -650,7 +636,7 @@ internal object McpChatTools {
                         if(protectedData(data.toString()))null
                         else requireNotNull(planSelection)(instructions,JSONObject(data.toString()).put("freshExchange",freshExchange))
                     } else if (adaptiveRoute != null) api.postAdaptiveMcpSelection(
-                        adaptiveRoute, providerQuestion, allowContact, beforeDispatch, toolsAllowed,
+                        adaptiveRoute, providerQuestion, beforeDispatch, toolsAllowed,
                         if (freshExchange) null else continuation, images
                     )
                     else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
@@ -753,7 +739,7 @@ internal object McpChatTools {
             if(key in submitted){failure="Identical connector action already submitted. No automatic replay.";break}
             onToolIdentity(toolId,candidate.server.name,candidate.tool.name)
             val scopedRead=attachment==null&&privateDialogue&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
-                (singleNamedGoogle||singleScopedGithub&&repoScope?.admitsRead(candidate.tool.name,args)==true)&&
+                singleScopedGithub&&repoScope?.admitsRead(candidate.tool.name,args)==true&&
                 service.eligibleScopedRead(candidate.server,candidate.tool.name)
             if(!scopedRead){
                 progress(toolId, "queued")
@@ -774,8 +760,7 @@ internal object McpChatTools {
                 failure = "Execution time budget reached before the approved action started."
                 break
             }
-            val journalWrite=requiresWriteCheckpoint(candidate.server,candidate.tool.name,
-                service.eligibleScopedRead(candidate.server,candidate.tool.name))
+            val journalWrite=requiresWriteCheckpoint(candidate.server,candidate.tool.name)
             if(journalWrite){
                 val pending=ConnectorWriteJournal.entry(toolId,key,"pending")
                 if(!checkpointWrite(pending)){failure="Could not durably record connector action intent. No action submitted.";break}
@@ -787,15 +772,7 @@ internal object McpChatTools {
             submitted.add(key)
             progress(toolId, "running")
             try {
-                val result = withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool,
-                    approveForm={ form ->
-                        progress(toolId,"queued")
-                        val accepted=approve(Approval(java.util.UUID.randomUUID().toString(),candidate.server.name,candidate.server.endpoint,
-                            candidate.tool.name,form.message+"\n\n"+form.question+"\n\n"+frozen,serverConfirmation=true))
-                        val withinBudget=elapsedMs()<MAX_EXECUTION_MS&&(!privateDialogue||policyCurrent())
-                        progress(toolId,if(accepted&&withinBudget)"running" else "unavailable")
-                        accepted&&withinBudget
-                    },scopedRead=if(scopedRead)sharing else null) }
+                val result = withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool,scopedRead=if(scopedRead)sharing else null) }
                 if(result==null){progress(toolId,"unavailable");failure="Connector deadline reached. Remote action outcome may be unknown; no automatic retry.";break}
                 if((result.isError||result.content.length()==0)&&
                     canReplanRead(journalWrite,failedReads,api.remainingPinnedToolSelections(),observations.toString().length,elapsedMs())){
@@ -851,12 +828,11 @@ internal object McpChatTools {
     }
 
     /** Unknown side effects are journalled conservatively. Only pinned read-only
-     * catalogues and reviewed GitHub/Google reads bypass the durable checkpoint. */
-    internal fun requiresWriteCheckpoint(server:McpIntegrationService.ServerSummary,tool:String,verifiedGoogleRead:Boolean):Boolean {
+     * catalogues and reviewed GitHub reads bypass the durable checkpoint. */
+    internal fun requiresWriteCheckpoint(server:McpIntegrationService.ServerSummary,tool:String):Boolean {
         if(server.id=="connector-github")return tool !in githubReadTools&&tool !in githubDiscoveryRead
         val public=McpPublicCatalog.find(server.id)
         if(public!=null&&McpPublicCatalog.matchesEndpoint(public,server.endpoint,server.authenticated)&&tool in public.allowedTools)return false
-        if(verifiedGoogleRead&&McpConnectorCatalog.googleEntries.any{it.id==server.id})return false
         return true
     }
     internal fun canReplanRead(journalled:Boolean,failures:Int,calls:Int?,chars:Int,elapsed:Long)=

@@ -86,7 +86,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
+    val flatTheme=aksaraFlatTheme()
     val modalFocus by aksaraModalFocusProgress(open)
+    val dashboardScroll=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val focusVisible=open || modalFocus>.001f
     LaunchedEffect(focusVisible){onDialogVisibilityChange(focusVisible)}
     LaunchedEffect(dialog,browserRequest) {
@@ -96,7 +98,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
-    val flatTheme=aksaraFlatTheme()
     val rootScene=LocalWorkspaceSceneBackdrop.current
     val localScene=remember { HazeState() }
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
@@ -113,11 +114,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         .padding(top=margins.top,bottom=margins.bottom),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         WorkspaceHeaderRow {
-            WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.today()})
-            WorkspaceHeaderIcon("search","Tutorial Library",{dialog="Tutorial Library"})
+            WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();AksaraFeedback.play(context,AksaraSound.DASHBOARD);openFromHeader(CortexDialogState.DASHBOARD)})
             AksaraWorkspaceSwitch(true,Modifier.weight(1f))
-            WorkspaceHeaderIcon("grid","Cortex HUB",{dialog="Cortex HUB"})
-            WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
+            WorkspaceHeaderIcon("settings","Settings",{openFromHeader("Settings")})
         }
         WorkspaceIslandSlot(true)
         // Clean Workspace: the terminal and agent output sit directly on the shared wallpaper (same treatment and
@@ -181,7 +180,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         // Outside the terminal's box: extra keys, notice and composer are the dock below it.
         if((project==null||projectTerminalVisible) && extraKeys && !nativeSelected && !taskInFront && vm.session?.isRunning==true) CortexExtraKeys(vm)
         if(!sshAuthentication&&!projectTerminalVisible)CortexComposerNotice(vm,input){setInput("")}
-        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Cortex HUB.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Cortex HUB."),color=uiAccent(),fontSize=11.sp)
+        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Explore Cortex.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Explore Cortex."),color=uiAccent(),fontSize=11.sp)
         else if(!projectTerminalVisible&&(project!=null||vm.session!=null||vm.status=="Ready")) CortexCommandBar(
             value=input,
             enabled=if(project!=null)vm.ssh.canReview(selectedSlot,input,vm.automaticEngineering,vm::sshReady) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
@@ -201,7 +200,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     }
     AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
     CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
-    CortexDialogs(vm,::setInput,onEraseLocal,privacyEnabled)
+    CortexDialogs(vm,dashboardScroll,::setInput,onEraseLocal,privacyEnabled)
     }
     }
     }

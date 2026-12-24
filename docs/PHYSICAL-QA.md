@@ -23,7 +23,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
 | 8 | Attachments → Camera Vision, benarkan | Preview hidup dalam beberapa saat, ambil gambar berjaya | "Preview is not active yet." kekal walaupun preview hidup, skrin hitam, atau crash |
 | 9 | Dalam kamera: Home, kembali, tukar kamera depan/belakang, tutup, buka semula | Preview kembali setiap kali; titik hijau Android hilang bila kamera ditutup | Kamera kekal dipakai di belakang, atau tak hidup semula |
-| 10 | Code → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
+| 10 | Settings → Cortex → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
 | 11 | Terminal: `uname -m`, `cat /etc/os-release`, `python3 --version`, `git --version` | `aarch64`, Ubuntu 26.04, dan versi sebenar | "Exec format error", "not found", atau terminal mati |
 | 12 | `sudo apt update && sudo apt install -y tree`, kemudian `tree --version` | Pakej dipasang dan boleh dijalankan | Ralat dpkg atau pakej separuh dipasang |
 | 13 | `echo ok > ~/ujian.txt`, tutup paksa aplikasi, buka semula, `cat ~/ujian.txt` | `ok`, tanpa pasang semula Ubuntu | Fail hilang atau Ubuntu diminta semula |
@@ -32,15 +32,17 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| 14 | Tekan lama satu jawapan → Intelligence Inspector | Provider, model dan masa sebenar bagi jawapan itu | Kosong atau provider yang salah |
-| 15 | Voice & Audio: Android Speech, kemudian Sherpa dalam airplane mode | Kedua-duanya menyalin suara; Sherpa tanpa internet | Kosong, atau mikrofon kekal aktif |
+| 14 | Tekan lama satu jawapan → Details → Intelligence Inspector | Provider, model dan masa sebenar bagi jawapan itu | Kosong atau provider yang salah |
+| 15 | Settings → Audio: Android Speech, kemudian Sherpa dalam airplane mode | Kedua-duanya menyalin suara; Sherpa tanpa internet | Kosong, atau mikrofon kekal aktif |
 | 16 | Voice Chat | Perbualan dua hala; tamat bila ditutup | Audio atau mikrofon kekal selepas ditutup |
 | 17 | AI Models → Askesis / Dreaming Memory: muat turun (±105 MB), aktifkan, airplane mode, tanya "hai" | Status jadi Active, jawapan ringkas pada peranti. Perlahan itu biasa | Tersekat pada Validating, atau crash |
 | 18 | "Ingat, projek aku bernama Angsana". Perbualan baharu: "Apa nama projek aku?" | Angsana. Berfungsi tanpa Askesis | Tidak ingat, atau meminta Askesis |
 | 19 | Skrin Askesis / Dreaming Memory | Dreaming Active, E5 On Demand atau Installed, tiada baris Hybrid atau Qwen | Status bercanggah |
-| 20 | Ambil gambar HDR, dan satu gambar dengan telefon melintang | Hasil HDR wajar. Aplikasi berkunci portrait, jadi semak orientasi gambar melintang dan catat | Gambar rosak, atau hilang |
+| 20 | Ambil gambar HDR, dan satu gambar dengan telefon melintang | Hasil HDR wajar, dan gambar melintang disimpan melintang | Gambar rosak, atau hilang |
 | 21 | Usap wallpaper dalam Main Chat | Air bergerak dan reda sendiri | Skrin beku, atau scroll terganggu |
 | 22 | Goncang telefon dalam Main Chat, tunggu 2 saat | Bubble jatuh, kemudian kembali ke tempat asal | Bubble hilang atau tersusun salah |
+| 22a | Buka Dashboard (ikon menu), kemudian tekan bahagian kanan, leret ke kiri, dan Back | Panel 65% di kiri dengan wallpaper tajam di kanan; ketiga-tiga cara menutupnya | Wallpaper kabur, atau panel tersekat |
+| 22b | Putar telefon ketika menaip draf dengan lampiran, ketika jawapan sedang dijana, dan dalam Cortex | Draf, lampiran, jawapan dan terminal kekal; tiada kandungan di bawah notch | Kandungan hilang, terpotong atau tidak boleh ditekan |
 | 23 | Bila ada build kedua dengan sijil **sama** (Release certificate), pasang di atas | Data, tetapan dan Ubuntu kekal | "App not installed" atau data hilang |
 
 ## Penutup P1.5: dua skop terakhir
@@ -49,9 +51,9 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| P1 | Buka Code dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
+| P1 | Buka Settings → Cortex dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
 | P2 | Tekan composer, taip `ls`, hantar, kemudian tutup keyboard | Composer duduk di atas keyboard, output terakhir masih nampak, dan composer kembali ke tempat asal | Composer terlindung, melompat, atau ada ruang kosong |
-| P3 | Hidupkan Terminal Extra Keys dalam Cortex HUB | Extra keys di antara terminal dan composer | Bertindih |
+| P3 | Dalam Cortex, ikon menu → Explore Cortex → Keyboard, hidupkan Terminal Extra Keys | Extra keys di antara terminal dan composer | Bertindih |
 | P4 | Settings → Customize | Kumpulan **Visual Effects**: Liquid Touch dan Gravity Chat, kedua-duanya On | Tiada, atau Off pada pemasangan baharu |
 | P5 | Matikan Liquid Touch sahaja; usap wallpaper dan goncang telefon | Air tiada, bubble masih jatuh | Kedua-duanya mati |
 | P6 | Matikan Gravity Chat sahaja; ulang | Bubble diam, air masih bergerak | Kedua-duanya mati |
@@ -62,6 +64,73 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 
 | # | Buat | Syarat | Tanpa syarat itu |
 |---|---|---|---|
-| 24 | Connectors → Google Workspace | OAuth client Android untuk `io.renaissance` dan SHA-1 sijil release; lihat [Release signing](RELEASE_SIGNING.md) | Hanya Google gagal. Ini dijangka pada build QA |
 | 25 | Connectors → GitHub | Variable `AKSARA_GITHUB_MCP_CLIENT_ID` (sudah digunakan sekarang) | Hanya connector GitHub tidak tersedia |
 | 26 | BYOK atau ChatGPT / Codex | API key atau akaun kau sendiri | Adaptive percuma masih berfungsi |
+
+## D. Dashboard dan aplikasi bersepadu
+
+Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEATURE_PARITY.md](integrations/FEATURE_PARITY.md).
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper hidup di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper beku |
+| D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
+| D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
+| D3a | Browser: buka laman berita, buka tab kedua, simpan bookmark, muat turun satu fail, kemudian Incognito | Iklan disekat, muat turun siap, sejarah Incognito kosong selepas ditutup | Laman putih, iklan masih penuh, browser tertutup |
+| D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
+| D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
+| D5 | Stream: cari, main video, popup, main audio di latar, muat turun | Semua berfungsi; Back kembali ke Aksara | Crash, video hitam |
+| D6 | Editor: import dua klip, potong, tambah tajuk dan transition, eksport | Video siap boleh dimainkan dalam galeri | Kad tiada pada telefon ARM64, preview hitam, eksport gagal |
+| D8 | Warden: buka, jangan hidupkan | Tiada ikon VPN | Perlindungan hidup sendiri |
+| D9 | Warden: hidupkan, sekat satu aplikasi, kemudian guna chat, connector dan Cortex | Dialog VPN Android muncul; hanya aplikasi itu disekat | Aksara hilang internet |
+| D10 | Warden: hidupkan Tor atau WireGuard untuk satu aplikasi | Aplikasi itu sahaja melalui laluan tersebut | Trafik terus biasa apabila Tor belum sedia |
+| D14 | Weather: tukar hari, gerakkan jam, tolak izin lokasi | Ramalan sebenar; masih boleh pilih tempat sendiri | Suhu tidak berubah |
+| D15 | Platen: menaip dengan papan kekunci skrin dan Bluetooth, kongsi PDF, tutup paksa | Draf kekal, PDF sama dengan kertas | Huruf hilang |
+| D16 | Gutenberg, Words of Wisdom, Puisi | Rupa baharu, semua kandungan lama masih ada | Kulit buku tidak muncul ketika ada internet |
+| D17 | Tablet, foldable atau split screen | Susun atur berubah tanpa memulakan semula kerja | Kandungan terpotong |
+| D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
+| D19 | Mochy: cari dan mainkan lagu, import satu playlist dari servis lain, buka lirik, kunci skrin, sambung fon kepala, muat turun satu lagu | Kebanyakan lagu import dipadankan; lirik bergerak ikut lagu; main di latar; Back kembali ke Aksara; lagu muat turun main tanpa internet | Senyap, crash, notifikasi hilang |
+| D20 | Mochy: tukar profil, pulihkan fail transfer; kemudian semak chat, Memory dan Cortex Aksara | Hanya data Mochy berubah | **Data Aksara hilang: hentikan ujian dan lapor segera** |
+| D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan tajuk; ikon henti menjeda; Live Execution membuka aplikasi itu | Island kosong atau tajuk lama kekal |
+| D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
+| D23 | Rakam pendakian, kemudian kembali ke chat | Island memaparkan jarak dan membuka peta | Tiada paparan |
+
+## E. Update
+
+Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluaran *Stable* bertandatangan rasmi: pasang yang pertama, kemudian terbitkan yang kedua. Bandingkan data sebelum dan selepas.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| E1 | Settings → Update, dan Cortex Settings → Update | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release | Skrin berbeza, badge, atau nombor teknikal |
+| E2 | Buka Update dalam build QA atau pembangunan | Mesej jelas bahawa build ini tidak boleh dikemas kini; tiada butang muat turun | Ralat pelik, atau muat turun bermula |
+| E3 | Build rasmi, belum ada keluaran *Stable*: Check for Updates | "No official release is available yet." | Prerelease ditawarkan |
+| E4 | Ada keluaran *Stable* lebih baharu dengan nama yang sama | Available release, What's New yang ditulis pemilik, Download & Install | "Up to date" kerana nama sama |
+| E5 | Airplane mode, kemudian Check for Updates | Mesej sambungan dan cara cuba lagi | "Up to date" |
+| E6 | Download & Install; pusing telefon, tukar antara Main Chat dan Cortex, tekan Home | Muat turun terus berjalan; saiz, baki dan kelajuan betul; ada notifikasi | Bermula semula atau berhenti |
+| E7 | Tekan Cancel di tengah, kemudian Download & Install lagi | Berhenti serta-merta, kemudian bersambung dari tempat yang sama | Bermula dari kosong |
+| E8 | Tutup paksa Aksara di tengah muat turun; buka Update; tekan Download & Install | Keluaran masih ditunjukkan dan bersambung | Bermula dari kosong |
+| E9 | Pasang kali pertama tanpa kebenaran "install unknown apps" | Kebenaran ditanya hanya selepas pengesahan; selepas dibenarkan pemasangan bersambung, atau selepas buka semula Update jika Aksara dimulakan semula | Ditanya ketika menyemak, atau muat turun hilang |
+| E10 | Batalkan dialog pemasangan Android; cuba juga tekan di luar dialog | Boleh cuba lagi tanpa muat turun semula | Tersekat pada Installing |
+| E11 | Terima pemasangan | Aksara ditutup dan diganti; chat, tetapan, kunci API dan Ubuntu kekal; Update kemudian kata sudah terkini | "App not installed", atau data hilang |
+| E12 | Selepas E11, semak storan aplikasi | Fail muat turun ±560 MB sudah dibuang | Storan kekal bertambah |
+| E13 | Kurangkan ruang kosong bawah 1.5 GB, kemudian Download & Install | Mesej ruang tidak mencukupi sebelum muat turun | Gagal di tengah |
+| E14 | Landskap, tablet dan split screen; juga tema Light dan Dark | Semua kandungan boleh dicapai dengan scroll; butang selebar kandungan | Butang terpotong |
+| E15 | Mulakan muat turun dalam Update, kemudian kembali ke chat | Dynamic Island memaparkan peratus sebenar; Live Execution membuka semula Update; ikon henti membatalkan | Island kosong, atau peratus beku |
+
+## F. Settings dan Intelligence Inspector
+
+Belum satu pun baris ini diuji pada telefon.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio** dan **Chat** dalam kedua-dua bahasa; tiada Cortex, Shared Workspace, System Monitor, Intelligence Inspector atau Evaluation & Benchmark | Nama lama masih ada |
+| F2 | Lihat hujung kanan setiap baris: Settings, Settings → Customize, dan Settings dalam Cortex | Ikon putih dan nama sahaja, sebaris dan sama jarak | Developer, Unverified, tema, bahasa atau status lain di hujung baris |
+| F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, Overall status dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
+| F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
+| F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
+| F6 | Buka Attachment (+) | Camera Vision, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
+| F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
+| F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
+| F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |
+| F10 | Skrol separuh dalam Evaluation, tukar bahagian dan kembali, kemudian putar telefon | Bahagian dan kedudukan skrol kekal | Kembali ke Inspector atau ke atas |
+| F11 | F1, F2 dan F8 dalam landskap, tablet dan split screen | Semua baris boleh dicapai dengan skrol; pemilih bahagian sentiasa nampak | Baris terpotong, termasuk Settings dalam Cortex |

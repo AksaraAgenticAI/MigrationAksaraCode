@@ -106,11 +106,12 @@ test("workspace dictation captures through pauses; automatic translation release
 });
 
 
-test("Connectors shows GitHub and Netlify before Sentry and Notion, then Google Workspace; no Chat Skill or MCP entry",()=>{
+test("Connectors shows GitHub and Netlify before Sentry and Notion, without Google Workspace; no Chat Skill or MCP entry",()=>{
  const catalog=read("core/mcp/McpConnectorCatalog.kt");
  assert.match(catalog,/Entry\("connector-github"[^\n]*\n\s*Entry\("connector-netlify"[^\n]*\n\s*Entry\("connector-sentry"[^\n]*\n\s*Entry\("connector-notion"/);
  const dialog=read("feature/chat/AksaraConnectorsDialog.kt");
- assert.match(dialog,/standaloneEntries.chunked\(2\)[\s\S]*AksaraButton\("Google Workspace"/);
+ assert.match(dialog,/McpConnectorCatalog\.entries\.chunked\(2\)/);
+ assert.doesNotMatch(catalog+dialog,/Google Workspace|googleapis/);
  assert.doesNotMatch(dialog,/onSkill|onMcp|AksaraButton\("MCP"/);
 });
 

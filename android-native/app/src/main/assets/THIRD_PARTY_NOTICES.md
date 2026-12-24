@@ -1,10 +1,12 @@
 # Third-Party Notices
 
+This APK is distributed as a combined work under the GNU Affero General Public License, version 3 (assets/licenses/AGPL-3.0.txt), WITHOUT ANY WARRANTY. Its complete corresponding source is available at https://github.com/AksaraAgenticAI/MigrationAksaraCode. Original Aksara-authored code is also available under the MIT license (assets/licenses/AKSARA-MIT.txt).
+
 This application includes the Termux terminal-view and terminal-emulator libraries, version 0.118.0, distributed under the Apache License 2.0. The full license text is included at assets/licenses/Apache-2.0.txt. Upstream license confirmation: https://github.com/termux/termux-app/discussions/4642.
 
-Google ML Kit components are subject to the Google ML Kit Terms of Service (https://developers.google.com/ml-kit/terms), which incorporate the Google APIs Terms of Service (https://developers.google.com/terms). ML Kit processes API input on-device but may contact Google for updates/compatibility and transmits performance and utilization metrics. See the linked terms and Aksara privacy policy for disclosures.
+Offline OCR uses Tesseract4Android 4.9.0 with Tesseract (Apache License 2.0), Leptonica (BSD-2-Clause) and the eng and msa tessdata_fast 4.1.0 models (Apache License 2.0). It makes no network requests.
 
-The four Google Maven components identified in the resolved SBOM carry the Android Software Development Kit License Agreement URL in their upstream POM metadata (https://developer.android.com/studio/terms). Their exact coordinates and independent notice cross-checks are recorded in the repository THIRD_PARTY_NOTICES.md. The Android SDK build tools themselves are not bundled in this application.
+Offline translation uses DuckDuckGo TranslateKit 0.4.2 (Apache License 2.0) and Mozilla Bergamot models (MPL-2.0). See assets/translation-licenses.
 
 Local semantic retrieval uses the MIT-licensed intfloat/multilingual-e5-small model and matching tokenizer bundled as APK assets. The Gradle build fetches them from an immutable revision and verifies their pinned SHA-256 values before packaging. On first use, the app copies the already-bundled assets into app-private storage and verifies them again; no model download occurs on the device. Immutable revision: `ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3`. ONNX SHA-256: `4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0`; tokenizer SHA-256: `0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39`. Model card and technical report: https://huggingface.co/intfloat/multilingual-e5-small and https://arxiv.org/abs/2402.05672. The model's MIT license text is included at assets/licenses/MIT.txt. The ONNX Runtime Android 1.31.1 dependency is also MIT-licensed; its separate notice is included at assets/licenses/ONNX-Runtime-MIT.txt.
 

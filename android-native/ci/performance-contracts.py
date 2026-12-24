@@ -34,7 +34,7 @@ composer = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveComp
 listen = read("app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt")
 check("one root wallpaper outside destination state", chat.index('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)') < chat.index('workspaceState.SaveableStateProvider(page)'))
 check("bounded custom bitmap only when selected", "if(!custom)" in appearance and "inSampleSize=sample" in appearance)
-check("no optical render-effect layer in fallback", "val opticalLayer=if(useShader)" in design and ".then(opticalLayer).hazeEffect" in design)
+check("no optical render-effect layer in fallback", "val opticalLayer=if(useShader)" in design and ".then(opticalLayer).hazeBlur" in design)
 overview = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveMenuContent.kt")
 check("AI Models never polls the agent filesystem", all(word not in provider + overview for word in ("rememberAgentHealth", "CortexAgentRuntime", "kotlinx.coroutines.delay(5000)")))
 check("bounded composer layout probe", "AnnotatedString(draft.take(4096))" in composer and "currentDraft.value" in composer)

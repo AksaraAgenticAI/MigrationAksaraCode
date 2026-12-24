@@ -18,7 +18,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/CortexTerminalStyle\.apply\(this,terminalTheme\)/);
  assert.match(s,/internal fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -73,7 +73,7 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
  assert.doesNotMatch(s,/CortexAction\("Paste"/);
  assert.doesNotMatch(s,/CortexAction\("Enter"/);
- assert.match(s,/AksaraWorkspaceSwitch\(true/);
+ assert.match(s,/AksaraWorkspaceSwitch\(true,/);
  assert.match(s,/CortexSlot.MAIN/);
  assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
 });
@@ -135,9 +135,9 @@ test('Cortex extra keys emit virtual keyboard events and expose a direct IME con
  assert.match(s,/listOf\(listOf\("Esc","Tab","Ctrl","Alt","Home","↑","End"\),listOf\("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard"\)\)/);
 });
 
-test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()=>{
- assert.match(s,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
- assert.match(s,/WorkspaceHeaderIcon\("grid","Cortex HUB"/);
+test('Cortex header holds the Dashboard, the selector and Settings',()=>{
+ // Tutorials and the Hub are in the Dashboard, so the header is Main Chat's header.
+ assert.doesNotMatch(s,/WorkspaceHeaderIcon\("(?:search|grid)"/);
  assert.match(s,/WorkspaceHeaderIcon\("settings","Settings"/);
  assert.match(s,/WorkspaceHeaderIcon\("menu","Dashboard"/);
  const navigation=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
@@ -146,9 +146,23 @@ test('Cortex header exposes Search, Hub and Settings as balanced glass icons',()
  assert.doesNotMatch(s,/CortexAction\(item,icon/);
 });
 
-test('Cortex HUB owns GitHub, Packages, Doctor and Storage',()=>{
- assert.match(s,/"Cortex HUB" -> AksaraSettingsCluster/);
- for(const label of ["GitHub","Packages","Doctor","Storage"]) assert.match(s,new RegExp('AksaraSettingsRow\\("' + label + '"'));
+test('The Cortex Dashboard holds the Hub cards in the owner order, then the tutorials',()=>{
+ const dashboard=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
+ const cards=[...dashboard.matchAll(/DashboardModule\("[a-z-]+","([^"]+)","([^"]+)","[^"]+",route="([^"]+)",artwork=R\.drawable\.(\w+)\)/g)].map(m=>m.slice(1));
+ assert.deepEqual(cards.map(c=>c[0]),["SSH","GitHub","Ubuntu","OpenCode","Packages","Doctor","Keyboard","Storage"]);
+ for(const [label,,route,artwork] of cards){
+  assert.match(s,new RegExp('"'+route.replace("Settings:","")+'"(,"[^"]+")* -> '),label+" opens a page");
+  assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
+ }
+ const order=['DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects','"cortex-dashboard-search"'].map(x=>dashboard.indexOf(x));
+ assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
+ assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
+ assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
+ for(const title of ["Ubuntu","OpenCode"])assert.match(s,new RegExp('AksaraSettingsRow\\("'+title+'"'),title+" stays in Settings");
+ // Extra keys are one setting with two ways in.
+ assert.match(s,/AksaraSettingsRow\("Keyboard","keyboard",\{dialog="Settings:Keyboard"\}/);
+ // Whatever a card opened returns to the Dashboard.
+ assert.match(s,/dialogOrigin==DASHBOARD && isCortexHubPage\(dialog\)/);
  const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage",/);
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Diagnostic","activity"/);
@@ -167,7 +181,6 @@ test('Tutorial Library replaces the command catalogue with searchable step-by-st
  assert.match(s,/CortexTutorialStep\("8 · Advanced: inspect remote"/);
  assert.doesNotMatch(s,/CortexCommandLibrary|cortexCommandLibrary|CortexCommandEntry/);
  assert.doesNotMatch(library,/← Library|tutorial\.level,color=uiTextColor\(muted\)/);
- assert.match(s,/dialogOrigin=="Cortex HUB"/);
 });
 test('Main Chat message and code copies enter the shared clipboard history before replacing Android clipboard',()=>{
  const root='android-native/app/src/main/java/my/aksara/nativeapp/';
@@ -206,19 +219,11 @@ test('Cortex header drops the selector; remaining chrome keeps its geometry',()=
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
  assert.doesNotMatch(provider,/hermes/i);
 });
-test('First journey prompts stand alone without glass or shadow',()=>{
+test('Nothing sits above the empty composer; the reading rows live in the Dashboard',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
- const prompts=main.slice(main.indexOf('if(state.messages.isEmpty()) BoxWithConstraints'),main.indexOf('if(state.messages.isNotEmpty() &&'));
- assert.match(prompts,/AksaraIcon\(artwork,Modifier\.size\(12\.dp\),AksaraUnifiedGlass\.primary\)/);
- for(const entry of ['Triple("Beyond the Code","Siapa sebenarnya kau?","person-outline")','Triple("Words of Wisdom","Words of Wisdom","aksara-book-mark")','Triple("Puisi Gaya Bebas","Puisi Gaya Bebas","novel")'])assert.ok(prompts.includes(entry),entry);
- assert.doesNotMatch(prompts,/AksaraIcon\("arrow-right"/);
- assert.doesNotMatch(prompts,/AksaraText\("↗"|AksaraColors\.gold/);
- assert.match(prompts,/AksaraText\(title,size=11\.5f\*fit,line=16\.1f\*fit,weight=500,color=AksaraColors\.text,maxLines=1,softWrap=false\)/);
- assert.doesNotMatch(prompts,/Modifier\.shadow|\.shadow\(/);
- assert.ok(prompts.includes('"Words of Wisdom"->open("quote-library")'));
- assert.ok(prompts.includes('"Puisi Gaya Bebas"->open("library-shortcut")'));
- assert.ok(prompts.includes('"Beyond the Code"->open("beyond-the-code")'));
- assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
+ assert.doesNotMatch(main,/thinking-suggestion-row|Siapa sebenarnya kau\?/);
+ const dashboard=["DashboardPanel.kt","DashboardModules.kt"].map(f=>fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/"+f,"utf8")).join("\n");
+ for(const route of ["quote-library","library-shortcut"])assert.ok(dashboard.includes(`"${route}"`),route);
 });
 test('Cortex top bar matches Main Chat geometry and the session header stays minimal',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
@@ -229,7 +234,6 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
  assert.match(main,/WorkspaceHeaderRow\(Modifier\.testTagCompat\("topbar"\)\)/);
  assert.match(header,/modifier\.fillMaxWidth\(\)\.padding\(top=5\.dp\)\.height\(58\.dp\)/);
  assert.doesNotMatch(s,/Spacer\(Modifier\.height\(5\.dp\)\)\s*WorkspaceHeaderRow/);
- assert.match(cortexTop,/WorkspaceHeaderIcon\("search","Tutorial Library"/);
  assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
  assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
@@ -238,7 +242,7 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
  assert.match(s,/if\(\(project==null && !mainSelected && vm\.raw\(selectedSlot\)\) \|\| hasProjectTerminal\)/);
 });
 test('New Cortex UI uses Humanistic icon identities and customizable text tokens without gold accents',()=>{
- assert.match(s,/AksaraSettingsRow\("GitHub","github"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
+ assert.match(s,/AksaraSettingsRow\("Ubuntu","ubuntu"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
  assert.match(s,/Text\(step\.command,color=uiTextColor\(AksaraUnifiedGlass\.primary\)/);
  assert.match(s,/TextButton\(onClick=\{CortexClipboardHistory\.copy\(context,step\.title,step\.command,persist=true\)/);
  const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
@@ -246,7 +250,7 @@ test('New Cortex UI uses Humanistic icon identities and customizable text tokens
  assert.match(history,/ClipData\.newPlainText\(label,text\)/);
  assert.match(history,/putString\("clipboard_history",JSONArray\(items\)\.toString\(\)\)/);
  assert.match(history,/if\(persist&&eligible\(text\)\)/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.foregroundInk/);
  assert.doesNotMatch(shared,/AksaraColors\.gold|AksaraUnifiedGlass\.accent/);

@@ -14,7 +14,6 @@ class MaturityContractsTest {
         val history=listOf(Message("q","user","cadangan pembangunan"),list)+
             (1..12).map{Message("u$it","user","topik biasa $it")}
         val nodes=MaturityKnowledgeGraph.nodes(notes,listOf(skill.copy(negative=0)))
-        val hubRoutes=AksaraHubDestinations.map{it.route}
         assertTrue("Rujukan pilihan 12",ContextPolicy.selectHistory(history,"betulkan nombor 12").any{it.id=="list"})
         assertTrue("Memori nilai terakhir",NativeMemoryIntegrity.consolidate(notes).contains("versi baharu")&&!NativeMemoryIntegrity.consolidate(notes).contains("=> kajian"))
         assertTrue("Voice kuarantin",!NativeMemoryIntegrity.voiceNotes(notes,LearningSnapshot(detail=listOf(skill))).contains("Kemahiran Aksara"))
@@ -26,6 +25,5 @@ class MaturityContractsTest {
         assertTrue("Alias Studio hanya sejarah",NativeRuntimePlanner.plan("/native studio.history")?.requests?.singleOrNull()?.tool==NativeToolRouter.Tool.STUDIO)
         assertTrue("Gabungan pemerhatian setempat",NativeRuntimePlanner.plan("/native system.monitor; /native explorer.list; /native studio.history")?.requests?.size==3)
         assertTrue("Tiada campuran private dan cloud automatik",NativeRuntimePlanner.plan("/native system.monitor; /native studio.generate bulan")==null)
-        assertTrue("Hub empat aplikasi mengikut susunan dikunci",hubRoutes==listOf("browser","literary-notice","studio","studio-video")&&AksaraHubDestinations.map{it.title}==listOf("Browser","Literature","Generate Image","Generate Video"))
     }
 }

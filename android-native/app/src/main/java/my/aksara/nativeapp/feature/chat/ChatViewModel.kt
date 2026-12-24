@@ -71,7 +71,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         try{
             job.cancelAndJoin()
             archiveMutation=false
-            if(activeRequestId!=null||!sessionMutations.removeSentTurn(offer.userId,offer.assistantId)){
+            if(activeRequestId!=null||!keepingMarks { sessionMutations.removeSentTurn(offer.userId,offer.assistantId) }){
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.UNDO_UNAVAILABLE)
                 return@withContext null
             }
@@ -114,6 +114,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         derivedContext = derivedContext, clearAttachment = { activeAttachment = null },
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
+    private val sessionMarks = ChatSessionMarksCoordinator(store, mutable)
     private val deviceLink = ChatDeviceLinkController(
         app, viewModelScope, nativeBridge,
         canPoll = { !state.value.busy && !archiveMutation },
@@ -186,6 +187,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     catch(e:CancellationException){throw e}
                     catch(_:Exception){mutable.update{it.copy(error="The memory index could not be deleted yet. Try again.")}}
                 }
+                sessionMarks.load()
                 val drafts=try { withContext(Dispatchers.IO) { pendingStore.load() } } catch(e:CancellationException){throw e} catch(_:Exception) {
                     pendingReadable=false
                     mutable.update{it.copy(error="The encrypted draft could not be read. The original file is kept.")}
@@ -384,15 +386,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
-    fun restore() { if (!state.value.busy&&!archiveMutation) {
-        ambient.state.value?.let{ambient.hide(it.epoch)}
-        journeyGeneration++
-        activeAttachment=null
-        mutable.update { current ->
-            val latest = groupSessions(current.archive, current.sessionStarts).maxByOrNull { it.lastAt }
-            clearAnswerDiagnostics(current.copy(messages = latest?.messages.orEmpty(), resumedFromHistory = false))
-        }
-    } }
     fun restoreSession(startId: String) {
         if (state.value.busy||archiveMutation) return
         journeyGeneration++
@@ -1293,9 +1286,17 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     }
 
     fun exportSessions(startId: String? = null): String = sessionMutations.exportSessions(startId)
-    suspend fun deleteSession(startId: String): Boolean = sessionMutations.deleteSession(startId)
+    suspend fun deleteSession(startId: String): Boolean = keepingMarks { sessionMutations.deleteSession(startId) }
+    suspend fun pinSession(startId:String,on:Boolean):Boolean = sessionMarks.change { it.withPinned(startId,on) }
+    suspend fun renameSession(startId:String,title:String):Boolean = sessionMarks.change { it.withTitle(startId,title) }
+    private suspend fun keepingMarks(remove:suspend()->Boolean):Boolean {
+        val marks=state.value.sessionMarks
+        if(marks.pinned.isEmpty()&&marks.titles.isEmpty())return remove()
+        val before=conversationList(state.value)
+        return remove().also { if(it)sessionMarks.reconcile(before,conversationList(state.value)) }
+    }
     suspend fun deleteMessage(id:String):Boolean {
-        val removed=sessionMutations.deleteMessage(id)
+        val removed=keepingMarks { sessionMutations.deleteMessage(id) }
         if(removed){journeyGeneration++;ambient.state.value?.let{ambient.hide(it.epoch)}}
         return removed
     }
@@ -1341,6 +1342,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     }
     private fun handleLinkCommand(question: String): Boolean = deviceLink.handleLinkCommand(question)
     private fun finishedAnswer(messages:List<Message>,id:String)=messages.any{it.id==id&&!it.incomplete&&it.text.isNotBlank()}
+    /** The embedding model holds hundreds of megabytes outside the Java heap until it is closed. */
+    override fun onCleared() { derivedContext.resetEngine() }
     fun stop() {
         observedAutonomousId?.takeIf{it==AutonomousMediaService.activeId()}?.let{AutonomousMediaService.stop(getApplication<Application>(),it)}
         requestJob?.cancel()

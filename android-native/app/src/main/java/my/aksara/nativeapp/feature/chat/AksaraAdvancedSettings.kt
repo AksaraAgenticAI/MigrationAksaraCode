@@ -244,8 +244,6 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
                 if(selected.id=="metrics") {
                     // Single owner for the former Settings > Sistem & Diagnostik tools.
                     // These are real local metrics, not a claimed live provider test.
-                    AdvancedHeading(uiLabel("Native Intelligence Inspector","Pemeriksa Native Intelligence"))
-                    state.nativeTrace?.let{trace->trace.rows(uiLabel("en","ms")=="en").forEach{(key,value)->AdvancedFact(key,value)}} ?: AksaraText(uiLabel("No native request in this session yet.","Belum ada request Native dalam sesi ini."),size=10f,color=AksaraColors.muted)
                     AdvancedHeading(uiLabel("Native Ecosystem · Runtime","Ekosistem Native · Runtime"))
                     val activity by NativeEcosystemBridge.events.collectAsState()
                     AdvancedFact("Chat / Voice / Research", "${activity.chat} / ${activity.voice} / ${activity.research}")

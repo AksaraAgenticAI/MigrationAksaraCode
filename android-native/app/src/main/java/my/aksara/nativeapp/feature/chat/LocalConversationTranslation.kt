@@ -30,7 +30,7 @@ import java.util.Locale
     var leftCode by remember{mutableStateOf("ms")}
     var rightCode by remember{mutableStateOf("en")}
     var languageChoices by remember{mutableStateOf(listOf("ms","en"))}
-    LaunchedEffect(Unit){try{val installed=LocalVoiceTranslation.installed();languageChoices=LocalVoiceTranslation.languages.keys.filter{it in installed||it=="ms"||it=="en"}}catch(e:CancellationException){throw e}catch(_:Exception){}}
+    LaunchedEffect(Unit){try{val installed=LocalVoiceTranslation.installed(context);languageChoices=LocalVoiceTranslation.languages.keys.filter{it in installed||it=="ms"||it=="en"}}catch(e:CancellationException){throw e}catch(_:Exception){}}
     var picker by remember{mutableIntStateOf(0)}
     var original by remember{mutableStateOf("")}
     var translation by remember{mutableStateOf("")}
@@ -85,10 +85,10 @@ import java.util.Locale
         task=scope.launch{
             try{
                 if(usesMalay){status="Preparing language model";LocalVoiceTranslation.prepareMalay(context)}
-                val missing=if(required.isEmpty())emptySet() else required-LocalVoiceTranslation.installed()
+                val missing=if(required.isEmpty())emptySet() else required-LocalVoiceTranslation.installed(context)
                 for(code in missing){
                     status="Preparing language model"
-                    LocalModelOperationOwner.provision(app,"translation:$code"){LocalVoiceTranslation.download(code);null}
+                    LocalModelOperationOwner.provision(app,"translation:$code"){LocalVoiceTranslation.download(app,code);null}
                 }
                 if(epoch!=generation||!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return@launch
                 status=""

@@ -36,13 +36,14 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={}) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={},onSharedWorkspace:()->Unit={}) {
     AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
         when(item.category) {
             "SmartClipboard" -> onSmartClipboard()
             "Connectors" -> onConnectors()
             "CameraVision" -> { onDismiss(); onCameraVision() }
             "WebSearch" -> onWebSearch()
+            "SharedWorkspace" -> onSharedWorkspace()
             else -> { onDismiss(); onPick(item.category) }
         }
     }
@@ -80,7 +81,7 @@ internal val voiceMenuItems=listOf(
 /** Shared modal shell; no drag handle or second blur owner. */
 @Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,primaryCount:Int,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
     AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true){
-        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(title,onBack=onDismiss)
             if(primaryCount>0)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 items.take(primaryCount).forEach{item->

@@ -369,12 +369,6 @@ internal class CortexSshManager(
     }
 }
 
-@Composable internal fun CortexSshHubRow(manager:CortexSshManager,open:()->Unit){
-    LaunchedEffect(Unit){manager.refresh()}
-    val status=if(manager.checking)"Checking" else if(manager.running)"Working" else if(manager.verified.isNotEmpty())"Verified" else if(manager.profiles.none{it.remote})"Not configured" else "Not verified"
-    my.aksara.nativeapp.feature.chat.AksaraSettingsRow("SSH","ssh",open,value=uiStatusLabel(status),iconColor=AksaraUnifiedGlass.primary)
-}
-
 @Composable internal fun CortexSshManagerPanel(vm:CortexPreviewViewModel,onTerminal:(CortexProject,String)->Unit){
     val manager=vm.ssh
     var add by remember{mutableStateOf(false)}
@@ -477,7 +471,7 @@ internal class CortexSshManager(
         Text(target.label,color=uiAccent(),fontSize=12.sp)
         if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=11.sp)
         val available=manager.canSubmit(if(automatic)manager.automaticSlot()?:slot else slot)
-        if(target.remote&&!manager.isVerified(target))Text("Verify this SSH connection in Cortex HUB before sending tasks.",color=uiAccent(),fontSize=12.sp)
+        if(target.remote&&!manager.isVerified(target))Text("Verify this SSH connection in Explore Cortex before sending tasks.",color=uiAccent(),fontSize=12.sp)
         AgentButton(uiLabel("Project Files","Fail Projek"),available,onProjectFiles)
         AgentButton("Project Terminal",!manager.taskLocked,onTerminal)
         AgentButton(uiLabel("MCP Plugins","Plugin MCP"),!manager.taskLocked,onMcp)

@@ -17,7 +17,7 @@ test("recording completion transcribes locally; send preserves audio",()=>{
 });
 test("translation checks client readiness and retains original for retry",()=>{
  const translation=read("feature/voice/LocalVoiceTranslation.kt"),ui=read("feature/chat/LocalConversationTranslation.kt");
- const ready=translation.indexOf("client.downloadModelIfNeeded"),translate=translation.indexOf("client.translate(text)");
+ const ready=translation.indexOf("all{ready(context,it)}"),translate=translation.indexOf("else hop(context,text,source,");
  assert.ok(ready>=0&&translate>ready,"model readiness must precede actual translation");
  assert.match(ui,/translate\(original,capturingFromRight\)/);
  assert.match(ui,/nextDirection=!fromRight/);

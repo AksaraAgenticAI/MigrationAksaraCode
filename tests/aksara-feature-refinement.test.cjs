@@ -6,21 +6,6 @@ const path=require("node:path");
 const main=path.join(__dirname,"../android-native/app/src/main");
 const chat=path.join(main,"java/my/aksara/nativeapp/feature/chat");
 const read=(name)=>fs.readFileSync(path.join(chat,name),"utf8");
-test("Beyond the Code groups the original 30 authored chapters once and does not send messages",()=>{
- const source=read("QuoteFilsafatLibrary.kt");
- const block=source.slice(source.indexOf("internal val beyondTheCodeGroups"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
- const names=[...block.matchAll(/"([^"]+)" to /g)].map(m=>m[1]);
- assert.deepEqual(names,["What is Aksara?","The Developer","The Coder Poet","The Philosophy","The Architecture","The Journey","The Vision"]);
- const indices=[...block.matchAll(/listOf\(([\d,]+)\)|\((\d+)\.\.(\d+)\)\.toList\(\)/g)].flatMap(m=>m[1]?m[1].split(",").map(Number):Array.from({length:Number(m[3])-Number(m[2])+1},(_,i)=>Number(m[2])+i));
- assert.deepEqual(indices.sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i));
- const body=source.slice(source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
- assert.match(body,/loadIdentityJourneys/);
- assert.match(body,/FluidityMarkdown\(selected.answer/);
- assert.doesNotMatch(body,/AksaraGlobalSearchField|onJourney\(|onSelect\(/);
- const entries=JSON.parse(fs.readFileSync(path.join(main,"assets/journey.json"),"utf8")).slice(0,30);
- assert.equal(entries.length,30);
- assert.ok(entries.every(e=>e.question&&e.answer));
-});
 test("Voice diagnostics separates recognition, installed translation and Sherpa readiness",()=>{
  const source=read("VoiceModelsContent.kt");
  const diag=source.slice(source.indexOf("fun VoiceSpeechDiagnostics"));
@@ -37,7 +22,7 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  const readAt=(dir,name)=>fs.readFileSync(path.join(dir,name),"utf8");
  const translation=readAt(voice,"LocalVoiceTranslation.kt");
  assert.doesNotMatch(translation,/text\.length\s*<=\s*20000/);
- assert.match(translation,/client\.translate\(text\)/);
+ assert.match(readAt(voice,"BergamotRuntime.kt"),/loaded\.translate\(text,false\)/);
  const notes=readAt(voice,"VoiceNoteStore.kt");
  assert.doesNotMatch(notes,/list\(\)\.size<100/);
  assert.match(notes,/metadata\.size<=128L\*1024\*1024/);
@@ -53,15 +38,6 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  assert.match(readAt(studio,"StudioContracts.kt"),/MAX_PROMPT = 1200/);
 });
 
-test("English display chapter titles preserve original identity entries",()=>{
- const source=read("QuoteFilsafatLibrary.kt");
- const titles=source.slice(source.indexOf("internal val beyondTheCodeChapterTitles"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
- const names=[...titles.matchAll(/"([^"]+)"/g)].map(m=>m[1]);
- assert.equal(names.length,30);
- assert.equal(new Set(names).size,30);
- assert.match(source,/AksaraDialogHeader\(chapterTitle\?:category/);
- assert.match(source,/FluidityMarkdown\(selected.answer/);
-});
 test("Android Speech is the default, Sherpa stays built-in, and system recovery still requires consent",()=>{
  const input=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt"),"utf8");
  const model=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"),"utf8");
@@ -126,7 +102,7 @@ test("Camera output paths avoid fixed megapixel and duration quotas without remo
  assert.doesNotMatch(voice.slice(0,voice.indexOf("AksaraGlobalSelector")),/owner\.start|attemptedDefault/);
  assert.match(voice,/code=="en"\|\|\(code=="ms"&&malayPackaged\)/);
  assert.match(voice,/statusKnown&&!working&&!builtIn/);
- assert.match(voice,/LocalVoiceTranslation\.download\(code\)/);
+ assert.match(voice,/LocalVoiceTranslation\.download\(app,code\)/);
 });
 
 test("Bundled Malay translation uses two verified model directions without ML Kit provisioning",()=>{
@@ -134,15 +110,16 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  const bundle=fs.readFileSync(path.join(voiceDir,"BundledMalayTranslation.kt"),"utf8");
  const translation=fs.readFileSync(path.join(voiceDir,"LocalVoiceTranslation.kt"),"utf8");
  const ui=read("LocalConversationTranslation.kt");
- assert.match(bundle,/TranslateKit\.loadModel\(ModelSpec/);
- assert.match(bundle,/model\.translate\(text, false\)/);
- assert.match(bundle,/finally \{ model\.close\(\) \}/);
+ const runtime=fs.readFileSync(path.join(voiceDir,"BergamotRuntime.kt"),"utf8");
+ assert.match(bundle,/BergamotRuntime\.translate\(context, source, target, text/);
+ assert.match(runtime,/TranslateKit\.loadModel\(ModelSpec/);
+ assert.match(runtime,/loaded\.translate\(text,false\)/);
+ assert.match(runtime,/finally\{loaded\.close\(\)\}/);
  assert.match(bundle,/digest\(file\) == entry\.sha/);
  assert.doesNotMatch(bundle,/https?:|RemoteModelManager|downloadModelIfNeeded/);
  assert.match(translation,/setOf\(source,target\)-setOf\("en","ms"\)/);
- assert.match(translation,/BundledMalayTranslation\.translate\(context,text,"ms","en"\)/);
- assert.match(translation,/BundledMalayTranslation\.translate\(context,english,"en","ms"\)/);
- assert.match(ui,/if\(required\.isEmpty\(\)\)emptySet\(\) else required-LocalVoiceTranslation\.installed\(\)/);
+ assert.match(translation,/if\(source=="ms"\|\|target=="ms"\)return BundledMalayTranslation\.translate\(context,text,source,target\)/);
+ assert.match(ui,/if\(required\.isEmpty\(\)\)emptySet\(\) else required-LocalVoiceTranslation\.installed\(context\)/);
  assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
 });
 

@@ -4,73 +4,19 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const jsonPath = path.join(__dirname, "../android-native/app/src/main/assets/journey.json");
 const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
-const chapterQuestions = [
-  "Siapa sebenarnya kau?",
-  "Siapa di sebalik Aksara?",
-  "Kenapa semuanya dalam satu aplikasi?",
-  "Apa sebenarnya kau boleh buat?",
-  "Kenapa kau guna banyak model AI?",
-  "BYOK dan Hybrid AI tu apa?",
-  "Macam mana sambungan ChatGPT berfungsi?",
-  "Apa gunanya Free Fallback?",
-  "Boleh kau jawab tanpa Internet?",
-  "Apa beza tiga Thinking Mode?",
-  "Macam mana kau ingat konteks chat?",
-  "Apa yang kau simpan dalam Memory?",
-  "Dreaming Memory tu macam mana?",
-  "Apa itu Knowledge Graph dan embedding?",
-  "Boleh aku kawal apa yang kau ingat?",
-  "Apa sebenarnya Cortex?",
-  "Apa beza Chat dengan Code?",
-  "OpenCode dan Hermes Agent tu apa?",
-  "Ubuntu dalam telefon boleh buat apa?",
-  "Macam mana kau buat kerja coding?",
-  "Apa itu Native System Bridge?",
-  "Skill, MCP dan Connector beza apa?",
-  "Macam mana kau guna web dan dokumen?",
-  "Boleh kau buat gambar, video dan media?",
-  "Macam mana aku tahu kerja dah selesai?",
-  "Apa beza Microphone dan Voice Chat?",
-  "Siapa yang menjawab bila aku guna Voice Chat?",
-  "Kenapa design kau macam ni?",
-  "Kenapa ada puisi dan falsafah dalam aplikasi AI?",
-  "Ke mana kau akan pergi selepas ini?"
-];
-const creator = "Shaiful Ridhwan. Dia meminati teknologi, sains, psikologi dan agama purba. Dalam dunia falsafah pula, dia lebih tertarik dengan falsafah Yunani kuno.\n\nDia suka menulis puisi gaya bebas kerana baginya, pemikiran dan perasaan tak perlu terikat dengan rima, ritma atau struktur tertentu.\n\nMinatnya terhadap puisi dan coding membuatkan aku menggelarkan dia **The Coder Poet**.\n\nJadi jangan pelik kalau sekejap aku bercakap tentang Socrates, sekejap lagi pasal Linux. Aku pun ikut kepala dia. 😂";
-test("Beyond the Code has exactly 30 distinct chapters from one asset shared by both Android variants",()=>{
- const main=JSON.parse(fs.readFileSync(jsonPath,"utf8"));
- const cortex=path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json");
- for(const rows of [main]){
-  assert.equal(rows.length,30);
-  assert.deepEqual(rows.map(row=>row.question),chapterQuestions);
-  assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,30);
-  assert.equal(rows[1].answer,creator);
-  assert.match(rows[0].answer,/Android native/);
-  assert.doesNotMatch(JSON.stringify(rows.filter((_,i)=>i!==1)),/Shaiful Ridhwan|The Coder Poet/);
-  assert.doesNotMatch(JSON.stringify(rows),/Aksara A\.I|laluan inferens|enjin inferens/i);
-  for(const row of rows){assert.ok(row.answer.length>100,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
-  for(const term of ["Native ELF Loader","E5-Small","Knowledge Graph","Android Keystore","Gemini Live","OpenCode","Hermes Agent","Forge","Memory Summary","MCP"])assert.ok(JSON.stringify(rows).includes(term),term);
- }
- assert.ok(!fs.existsSync(cortex),"a second copy can only drift");
- // Chapters describe the current product: retired or superseded claims must not return.
- assert.doesNotMatch(JSON.stringify(main),/Qwen|Play Station|Tiga slot|Skill Plugins/);
- assert.match(main[23].answer,/pemain muzik, radio dan editor video[^.]*\. Ketiga-tiganya dah dilepaskan/);
- assert.match(main[15].answer,/satu bahagian daripada aku, bukan keseluruhan aku/);
-});
-test("Journey navigation respects the chapter boundary and separate libraries",()=>{
- const vm=fs.readFileSync(vmPath,"utf8");
+test("Beyond the Code is retired and its asset and route do not return",()=>{
+ const main=path.join(__dirname,"../android-native/app/src/main");
+ assert.ok(!fs.existsSync(path.join(main,"assets/journey.json")));
  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
- assert.doesNotMatch(vm,/nextJourney|fun journey\(|LocalJourneyMatcher|LocalKnowledgeEngine/);
- assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
- assert.match(catalog,/assets\.open\("journey\.json"\)/);
- assert.match(catalog,/loadIdentityJourneys\(context\)\.toMutableList\(\)/);
+ assert.doesNotMatch(catalog,/loadJourneyChapters/);
+ assert.doesNotMatch(fs.readFileSync(path.join(path.dirname(vmPath),"AksaraScreen.kt"),"utf8"),/beyond-the-code/);
+ assert.doesNotMatch(fs.readFileSync(vmPath,"utf8"),/nextJourney|fun journey\(|LocalJourneyMatcher|LocalKnowledgeEngine/);
 });
 test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const api=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/network/ChatApi.kt"),"utf8");
- assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
+ assert.match(vm,/fun restoreSession\(startId: String\)[\s\S]{0,240}groupSessions\(state\.value\.archive, state\.value\.sessionStarts\)\s*\.firstOrNull \{ it\.startId == startId \}/);
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
  const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
  assert.match(vm,/inferenceTransport\.collect\(route\.api,route\.bridge,payload/);
@@ -115,7 +61,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   }
   assert.match(brandIcons,/AdaptiveProviders\.all\.associate \{ it\.id to it\.artwork \}/);
   assert.match(appGradle,/bundleHumanisticArtwork/);
-  assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\)/);
+  assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\.get\(\)\.asFile\)/);
   assert.doesNotMatch(appGradle,/bundleProviderFavicons/);
   assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\(/);
   assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor, navigationInk = navigationInk\)/);
@@ -129,13 +75,13 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.doesNotMatch(settings,/AksaraSkillContent\(state\)/);
   assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
-  const search=readUi(chat+"AksaraSearchHub.kt");
+  const search=readUi(chat+"AksaraSessionManager.kt");
   assert.doesNotMatch(search,/Aksara Skills|Aksara Memory|Aksara Engineering|Manage Memory & Session|Buka tetapan Memori dan Privasi/);
-  assert.match(search,/initialManagement:Boolean=false/);
+  assert.match(search,/fun AksaraSessionManager\(/);
   assert.match(search,/uiLabel\("Session","Sesi"\)/);
   const overlay=readUi(chat+"AksaraOverlay.kt");
   assert.match(overlay,/kind=="memory-session-manager"/);
-  assert.match(overlay,/initialManagement=kind=="memory-session-manager"/);
+  assert.match(overlay,/kind=="memory-session-manager"[\s\S]{0,120}AksaraSessionManager\(/);
   assert.match(settings,/JSON eksport ialah teks biasa/);
   const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
@@ -168,7 +114,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.match(design,/material == LiquidGlassRole\.Bubble -> AksaraGlassTokens\.bubbleBlur[\s\S]*?optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
  assert.doesNotMatch(design,/material == LiquidGlassRole\.Bubble -> 3\.dp/);
  assert.doesNotMatch(cortex,/blur=3\.dp/);
- assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeEffect\(haze,effectStyle\)/);
+ assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeBlur\(HazeInput\.Sources\(haze\),effectStyle,HazePerformanceMode\.Quality\)/);
  assert.match(chat,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/bubbleTint=AksaraUnifiedGlass\.chatBubble/);
@@ -178,10 +124,10 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,22);
+ assert.equal(B.REVISION,26);
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
- for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
+ for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
   assert.ok(all.includes(fact),fact);
  assert.match(all,/Kilo digunakan oleh Adaptive dalam Chat; Hermes dalam Cortex mempunyai laluan Kilo sendiri/);
  // The Chat skill registry was retired; the brain must not advertise it.
@@ -195,7 +141,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V22/);
+ assert.match(brain,/AKSARA SHARED BRAIN V26/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
@@ -248,7 +194,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.doesNotMatch(screen,/opening\?\.replyContext\(/);
   const effect=screen.slice(screen.indexOf("val ambientEligible"),screen.indexOf("val motionLifecycle="));
   assert.match(effect,/repeatOnLifecycle\(androidx\.lifecycle\.Lifecycle\.State\.RESUMED\)[\s\S]*vm\.ambient\.nextIsland\(/);
-  assert.match(effect,/liveActivity\.isEmpty\(\)/);
+  assert.match(effect,/liveActivity\.all\{it\.background\}/);
   assert.match(effect,/if\(!ambientEligible\)/);
   assert.match(effect,/keyboardOpen/);
   assert.match(ambient,/markIslandDisplayed\(epoch\)/);

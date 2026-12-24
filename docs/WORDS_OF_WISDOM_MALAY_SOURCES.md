@@ -28,3 +28,21 @@ node --test tests/aksara-experience-refinement.test.cjs
 ```
 
 The checker rejects a changed source copy, missing excerpt, wrong source/author pairing or duplicate excerpt. The standard app test verifies all category counts and Unicode-normalized uniqueness, legacy indexing and metadata, and the raw serialized bytes of all Love entries. Phone rendering was not tested in this editorial pass.
+
+## 24 December 2026: one register, and Islamic Philosophy
+
+The owner asked for a literary register that is formal without being stiff. All 780 `translation` fields were rewritten: "tidak", "kamu" and full verb forms in place of chat spelling, with "aku" kept for a first person who speaks. Author, work, section, URL, original text and position did not change. This replaces the statement above that the Love entries stay byte for byte as they were; their source text still does.
+
+Islamic Philosophy adds 60 rows after the first 780, so earlier positions keep their meaning:
+
+| Source | Edition | Rows |
+|---|---|---:|
+| Al-Ghazali, *Al-Munqidh min al-Dalal* | [Claud Field, 1909](https://www.gutenberg.org/ebooks/58977) | 21, one of them the saying of Ali bin Abi Talib he quotes |
+| Ibn Rushd, *Fasl al-Maqal* and *Al-Kashf an Manahij al-Adilla* | [Mohammad Jamil-ur-Rehman, 1921](https://www.gutenberg.org/ebooks/65708) | 8 |
+| Al-Ma'arri, *Luzumiyat* | [Ameen Rihani, 1920](https://www.gutenberg.org/ebooks/50457) | 9 |
+| Rumi | [F. Hadland Davis, 1907](https://www.gutenberg.org/ebooks/45159) | 6 |
+| Ibn Tufail, *Hayy ibn Yaqzan* | [Paul Brönnle, 1904](https://www.gutenberg.org/ebooks/34572) | 2 |
+| Ibn Sina, *Compendium on the Soul* | [E. A. van Dyck, 1906](https://www.gutenberg.org/ebooks/58186) | 2 |
+| Al-Ghazali (letters and *Ihya*), Bayazid Bastami, Fudhayl bin Iyadh, Hasan Al-Basri and Attar, as quoted by | [Claud Field, 1910](https://www.gutenberg.org/ebooks/24314) | 12 |
+
+The Malay is made from these English translations, not from the Arabic or Persian. Each `original` is a passage as printed there, checked by `python3 scripts/verify-wisdom-sources.py --islamic DIRECTORY` against the transcriptions in the Hugging Face dataset `sedthh/gutenberg_english`, saved as `{id}.txt`. A reader of Arabic has not reviewed them.

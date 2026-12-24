@@ -81,12 +81,16 @@ private val cortexTutorials=listOf(
     ))
 )
 
+/** Every bundled tutorial in one language: the guided ones first, then the advanced exercises. */
+internal fun cortexTutorialCatalogue(context:android.content.Context,english:Boolean):List<CortexTutorial> =
+    cortexTutorials.map{if(english)it.englishCopy() else it.malayCopy()}+CortexAdvancedTutorials.load(context,english)
+
 @Composable
-internal fun CortexTutorialLibrary() {
+internal fun CortexTutorialLibrary(initialQuery:String="") {
     val context=LocalContext.current
     val english=uiLabel("en","ms")=="en"
-    val tutorials=remember(context,english){(if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials.map{it.malayCopy()})+CortexAdvancedTutorials.load(context,english)}
-    var query by remember { mutableStateOf("") }
+    val tutorials=remember(context,english){cortexTutorialCatalogue(context,english)}
+    var query by remember { mutableStateOf(initialQuery) }
     var selected by remember(english) { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }
     val matches=remember(query,tutorials){tutorials.filter{query.isBlank() || it.title.contains(query,true) || it.category.contains(query,true) || it.level.contains(query,true) || it.introduction.contains(query,true) || it.steps.any{step->step.command.contains(query,true)}}}

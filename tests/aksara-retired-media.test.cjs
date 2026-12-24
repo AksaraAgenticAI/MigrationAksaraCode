@@ -10,15 +10,14 @@ const app="android-native/app/src/main/";
 const chat=app+"java/my/aksara/nativeapp/feature/chat/";
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 
-test("HUB shows exactly Browser, Literature, Generate Image and Generate Video in that order",()=>{
- const hub=read(chat+"AksaraHub.kt");
- const list=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("internal val RetiredMediaRoutes"));
- const rows=[...list.matchAll(/HubDestination\("([^"]+)","([^"]+)","([^"]+)"\)/g)].map(m=>[m[1],m[3]]);
- assert.deepEqual(rows,[["Browser","browser"],["Literature","literary-notice"],["Generate Image","studio"],["Generate Video","studio-video"]]);
- assert.doesNotMatch(list,/Music Player|Video Editor|Image Generation/);
- // No descriptions, badges or chevrons on HUB rows.
- assert.match(hub,/data class HubDestination\(val title:String,val icon:String,val route:String\)/);
- assert.match(hub,/AksaraSettingsRow\(label,artwork,\{onNavigate\(destination\.route\)\},iconColor=AksaraUnifiedGlass\.primary,navigationInk=true\)/);
+test("the retired Hub launcher is gone and its four destinations stay reachable",()=>{
+ assert.ok(!fs.existsSync(path.join(root,chat+"AksaraHub.kt")));
+ const overlay=read(chat+"AksaraOverlay.kt"),modules=read(app+"java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt");
+ assert.match(modules,/DashboardModule\("browser",[^\n]*activity=BROWSER_ACTIVITY/);
+ assert.match(modules,/LITERATURE_ROUTE="library-shortcut"/);
+ assert.match(modules,/DashboardModule\("studio","Studio","Generative Media"[^\n]*route=STUDIO_ROUTE,artwork=/);
+ // Image and video generation share Studio.
+ assert.match(overlay,/"studio","studio-video" -> \{[\s\S]{0,400}AksaraGlobalSelector\(listOf\(image,video\)/);
 });
 
 test("retired media sources, services, dependencies and permissions are gone",()=>{
@@ -36,7 +35,7 @@ test("retired media sources, services, dependencies and permissions are gone",()
 test("stale retired routes close safely and app-private state is cleaned once without touching user media",()=>{
  const overlay=read(chat+"AksaraOverlay.kt");
  assert.match(overlay,/if\(kind in RetiredMediaRoutes\) \{\s*LaunchedEffect\(kind\) \{ onClose\(\) \}\s*return/);
- assert.match(read(chat+"AksaraHub.kt"),/RetiredMediaRoutes=setOf\("music-player","video-editor"\)/);
+ assert.match(read(chat+"AksaraUtilityPage.kt"),/RetiredMediaRoutes=setOf\("music-player","video-editor"\)/);
  const cleanup=read(app+"java/my/aksara/nativeapp/core/storage/RetiredMediaCleanup.kt");
  assert.match(cleanup,/"aksara_music_preferences", "aksara_music_discovery_v3"/);
  assert.match(cleanup,/deleteSharedPreferences/);

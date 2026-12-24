@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 import tarfile
-import urllib.request
+import pinned_download
 from pathlib import Path
 
 VERSION = "0.21.5"
@@ -26,8 +26,7 @@ def prepare(cache):
     if not valid(archive):
         tmp = archive.with_suffix(".partial")
         try:
-            with urllib.request.urlopen(f"https://www.libraw.org/data/{NAME}.tar.gz", timeout=90) as src:
-                data = src.read(SIZE + 1)
+            data = pinned_download.fetch(f"https://www.libraw.org/data/{NAME}.tar.gz", 90, lambda src: src.read(SIZE + 1))
             if len(data) != SIZE or hashlib.sha256(data).hexdigest() != SHA256:
                 raise RuntimeError("LibRaw source checksum mismatch")
             tmp.write_bytes(data)

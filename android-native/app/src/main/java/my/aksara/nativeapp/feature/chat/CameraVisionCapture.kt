@@ -1,8 +1,6 @@
-@file:OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
 
 package my.aksara.nativeapp.feature.chat
 
-import androidx.camera.core.ExperimentalSessionConfig
 import android.Manifest
 import android.content.pm.PackageManager
 import android.view.Surface

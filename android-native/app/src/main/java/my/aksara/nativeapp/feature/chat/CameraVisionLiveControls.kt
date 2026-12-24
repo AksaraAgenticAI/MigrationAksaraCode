@@ -166,10 +166,6 @@ private fun CameraVisionState.ProControls() {
 
 @Composable
 private fun CameraVisionState.VisionControls() {
-    AksaraButton(uiLabel("Spatial","Spatial"), {
-        close()
-        context.startActivity(android.content.Intent(context,CameraSpatialActivity::class.java))
-    }, enabled = streaming && !busy && countdown == 0)
     AksaraButton(if (liveObjectEnabled) "Live objects On" else "Live objects Off", {
         liveObjectEnabled = !liveObjectEnabled
     },enabled = streaming && !busy)

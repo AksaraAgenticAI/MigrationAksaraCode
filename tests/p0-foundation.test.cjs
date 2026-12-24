@@ -76,7 +76,7 @@ test('provider icons are deterministic local assets and never call a remote favi
 });
 
 
-test('third-party notice assets preserve Apache-2.0 and Google service-term boundaries', () => {
+test('third-party notice assets preserve Apache-2.0 text and exclude proprietary Google SDKs', () => {
   const license = read('android-native/app/src/main/assets/licenses/Apache-2.0.txt');
   const appNotices = read('android-native/app/src/main/assets/THIRD_PARTY_NOTICES.md');
   const repoNotices = read('THIRD_PARTY_NOTICES.md');
@@ -84,14 +84,14 @@ test('third-party notice assets preserve Apache-2.0 and Google service-term boun
   assert.match(license, /Apache License\s+Version 2\.0/);
   assert.match(license, /4\. Redistribution/);
   assert.match(appNotices, /Apache License 2\.0/);
-  assert.match(appNotices, /developers\.google\.com\/ml-kit\/terms/);
+  assert.match(appNotices, /GNU Affero General Public License/);
+  assert.match(read('LICENSES/AGPL-3.0.txt'), /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3/);
+  assert.doesNotMatch(read('android-native/app/build.gradle.kts'), /com\.google\.(?:mlkit|ar|android\.gms)/);
   assert.match(repoNotices, /terminal-emulator/);
-  assert.match(repoNotices, /play-services-mlkit-text-recognition/);
-  assert.match(repoNotices, /Android Software Development Kit License Agreement/);
+  assert.match(repoNotices, /tesseract4android/);
   assert.doesNotMatch(repoNotices, /relicense.*MIT/i);
-  assert.match(privacyUi, /ML Kit OCR/);
-  assert.match(privacyUi, /metrik prestasi\/penggunaan/);
-  assert.match(privacyUi, /imej dan hasil OCR tidak dihantar ke Google/);
+  assert.match(privacyUi, /OCR \(Tesseract\)/);
+  assert.match(privacyUi, /Tiada permintaan rangkaian/);
 });
 
 test('production releases stay unminified and no workflow opts in', () => {

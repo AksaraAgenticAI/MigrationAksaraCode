@@ -1,0 +1,116 @@
+"use strict";
+// Owner-approved Dashboard panel, Main Chat navigation and responsive windows.
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const root=path.join(__dirname,"..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const main="android-native/app/src/main/java/my/aksara/nativeapp/";
+const panel=read(main+"feature/dashboard/DashboardPanel.kt");
+const modules=read(main+"feature/dashboard/DashboardModules.kt");
+const screen=read(main+"feature/chat/AksaraScreen.kt");
+const settings=read(main+"feature/chat/AksaraSettings.kt");
+
+test("module identities live in one file, in the owner's order, without protected names",()=>{
+ const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
+ assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Videos & Channels"],["Editor","Video Projects"],["Studio","Generative Media"],
+  ["Weather","Daily Forecast"],["Today","Prayer & Calendar"],["Browser","Explore the Web"],["Warden","Network Protection"],
+  ["Gutenberg","Classic Books"],["Philosophy","Words of Wisdom"],["Platen","Typewriter & Drafts"],["Literature","Puisi Gaya Bebas"]]);
+ for(const [name] of rows.filter(([n])=>!["Studio","Weather","Browser","Literature","Today","Gutenberg","Philosophy"].includes(n)))
+  for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);
+ // Upstream names stay in class names, never in a text a person reads.
+ assert.doesNotMatch((modules+panel).replace(/_ACTIVITY="[\w.]+"/g,""),/NewPipe|"Concat/i);
+});
+
+test("a card needs a wired route or an Activity that resolves in this package",()=>{
+ assert.match(modules,/module\.route!=null\|\|module\.activity\?\.let\(resolves\)==true/);
+ assert.match(modules,/Intent\(\)\.setClassName\(context,activity\)/);
+ assert.match(modules,/packageManager\.resolveActivity\(/);
+ assert.match(panel,/availableModules\(DashboardModules\.all\)\{moduleResolves\(context,it\)\}/);
+ assert.doesNotMatch(panel,/coming soon|akan datang|placeholder/i);
+ // Every in-app route a card can open has a branch in the chat screen or the overlay.
+ const overlay=read(main+"feature/chat/AksaraOverlay.kt");
+ for(const [,route] of modules.matchAll(/_ROUTE(?::String\?)?="([a-z-]+)"/g))
+  assert.ok(screen.includes('"'+route+'"')||overlay.includes('"'+route+'"'),route);
+});
+
+test("panel content follows the approved order with only New Chat fixed",()=>{
+ const order=['item("heading"','itemsIndexed(modules','item("chats-divider"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
+ assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
+ assert.match(panel,/DashboardHeading\("Explore AKSARA"\)/);
+ // A card answers a tap with sound, touch and its logo before the page covers it; reduced motion waits for nothing.
+ assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
+ assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
+ assert.match(panel,/AksaraText\(secondary,size=12f,line=16f,weight=550/);
+ assert.ok(panel.indexOf('testTag("dashboard-new-chat")')<panel.indexOf("fun DashboardContent("),"New Chat is outside the scrolling grid");
+ assert.match(panel,/\.draggable\(/);
+ assert.match(panel,/fluidityBackProgress\(/);
+});
+
+test("Main Chat has only Dashboard and Settings, and every moved entry has exactly one home",()=>{
+ const top=screen.split('testTagCompat("topbar")')[1].split("WorkspaceIslandSlot(false,state,onStop)")[0];
+ assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("([^"]+)","([^"]+)"/g)].map(m=>m[2]),["Dashboard","Settings"]);
+ // Settings opens no other screen of the app, and Attachment offers no entry for Shared Workspace: Cortex has Storage for that.
+ assert.doesNotMatch(settings,/onOpen\(/);
+ assert.match(screen,/onSharedWorkspace=\{open\("explorer"\)\}/);
+ for(const route of ["today","library-shortcut","gutenberg","quote-library"]){
+  assert.ok(modules.includes('_ROUTE="'+route+'"'),route);
+ }
+ assert.match(modules,/DashboardModule\("browser",[^\n]*activity=BROWSER_ACTIVITY/);
+ assert.doesNotMatch(screen,/"portal"|"search-hub"/);
+ for(const gone of ["AksaraHub.kt","AksaraSearchHub.kt"])assert.ok(!fs.existsSync(path.join(root,main,"feature/chat",gone)),gone);
+ // Both workspaces carry the Chat | Code selector.
+ assert.match(top,/AksaraWorkspaceSwitch\(false,/);
+ assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/AksaraWorkspaceSwitch\(true,/);
+});
+
+test("no screen locks its orientation and the main window is laid out again in place",()=>{
+ for(const file of ["android-native/app/src/main/AndroidManifest.xml","android-native/app/src/debug/AndroidManifest.xml"])
+  assert.doesNotMatch(read(file),/screenOrientation/,file);
+ const activity=read("android-native/app/src/main/AndroidManifest.xml").match(/<activity[^>]*android:name="\.MainActivity"[^>]*>/)[0];
+ for(const change of ["orientation","screenSize","smallestScreenSize","screenLayout","keyboardHidden"])assert.ok(activity.includes(change),change);
+ const walk=dir=>fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(dir+"/"+e.name):e.name.endsWith(".kt")?[dir+"/"+e.name]:[]);
+ for(const dir of ["android-native/app/src/main/java","android-native/app/src/cortex/java"])
+  for(const file of walk(dir))assert.doesNotMatch(read(file),/requestedOrientation|setRequestedOrientation/,file);
+});
+
+test("pins and names are encrypted beside the archive and never enter an export",()=>{
+ const store=read(main+"core/storage/SessionStore.kt");
+ assert.match(store,/session-marks-v1\.enc/);
+ assert.match(read(main+"feature/chat/ChatLocalEraseCoordinator.kt"),/SessionMarks/);
+ const actions=read(main+"feature/chat/ChatSessionActions.kt");
+ for(const label of ["Pin","Unpin","Rename","Share","Export JSON","Delete"])assert.ok(actions.includes('"'+label),label);
+});
+
+test("the space kept for the Dynamic Island never becomes negative while its spring settles",()=>{
+ assert.match(screen,/val islandSlotHeight=islandSlotSpring\.coerceAtLeast\(0\.dp\)/);
+ assert.match(screen,/LocalWorkspaceIslandHeight provides islandSlotHeight/);
+});
+
+test("Global Focus covers the wallpaper beside the Dashboard in Main Chat and in Cortex",()=>{
+ assert.match(screen,/val modalFocus by aksaraModalFocusProgress\(overlay!=null\)/);
+ assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/val modalFocus by aksaraModalFocusProgress\(open\)/);
+});
+
+test('Applications built together share one media button receiver and one Material library',()=>{
+ const manifest=fs.readFileSync('android-native/app/src/main/AndroidManifest.xml','utf8');
+ // Media3 refuses to start a playback service when the package declares two of these.
+ assert.equal((manifest.match(/<action android:name="android\.intent\.action\.MEDIA_BUTTON"/g)||[]).length,1);
+ const version=fs.readFileSync('android-native/settings.gradle.kts','utf8').match(/material3[^\n]*?(1\.\d+\.\d+(?:-alpha\d+)?)/)[1];
+ assert.ok(fs.readFileSync('android-native/build.gradle.kts','utf8').includes(version));
+});
+
+test('MapLibre starts before its HTTP client is set',()=>{
+ const maps=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayOfflineMaps.kt','utf8');
+ assert.ok(maps.indexOf('MapLibre.getInstance(')>0&&maps.indexOf('MapLibre.getInstance(')<maps.indexOf('HttpRequestUtil.setOkHttpClient('));
+});
+
+test('A card never says its own name twice',()=>{
+ const sources=['android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt',
+  'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
+ const cards=[...sources.matchAll(/DashboardModule\("[^"]+","([^"]+)","([^"]+)"/g)];
+ assert.equal(cards.length,20);
+ const stem=word=>word.toLowerCase().slice(0,5);
+ for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
+});

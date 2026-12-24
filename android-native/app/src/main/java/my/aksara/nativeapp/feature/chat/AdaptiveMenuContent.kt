@@ -168,7 +168,7 @@ internal object LocalModelOperationOwner {
                             catch(e:CancellationException){throw e}
                             catch(e:Exception){e.message?.take(120)?:"Model download failed"}
                         error=attempt()
-                        // Retry an interrupted immutable transfer or an idempotent ML Kit pack only after network loss.
+                        // Retry an interrupted immutable transfer or an idempotent language pack only after network loss.
                         // The transfer can notice the loss a moment before the system reports it.
                         if(error.isNotBlank()&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))&&
                             (networkLost||withTimeoutOrNull(2_000L){allowed.first{it!=true}}!=null)){

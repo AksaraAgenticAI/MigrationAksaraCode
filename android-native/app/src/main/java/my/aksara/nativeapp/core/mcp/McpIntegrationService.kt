@@ -75,16 +75,6 @@ internal class McpIntegrationService(context: Context) : Closeable {
         }
     }
 
-    fun googleAccount():McpServerRegistry.GoogleGrant?=synchronized(lifecycleLock){registry.list().firstNotNullOfOrNull{it.oauth?.google}}
-
-    fun disconnectGoogleWorkspace()=synchronized(lifecycleLock){
-        check(!closed)
-        revokePendingAuthorization()
-        val ids=McpConnectorCatalog.googleEntries.map{it.id}.toSet()
-        ids.forEach(::disconnect)
-        registry.removeMany(ids)
-    }
-
     fun registrations(): List<ServerSummary> = registry.list().map {
         ServerSummary(it.id, it.name, it.endpoint, it.allowedTools, it.createdAt, it.authorizationRevision, it.bearerToken != null)
     }
@@ -119,10 +109,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     private suspend fun refreshIfNeeded(id: String) {
         val current = registry.list().firstOrNull { it.id == id } ?: error("MCP registration missing.")
-        val google=McpConnectorCatalog.find(id)?.authorization==McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT
-        if(google)require(current.oauth?.google!=null) { "Reauthorize Google Workspace to bind the account." }
         if (!expired(current)) return
-        val fresh = if(google)GoogleConnectorAuthorization.renew(appContext,current) else McpOAuth.refresh(current)
+        val fresh = McpOAuth.refresh(current)
         synchronized(lifecycleLock) {
             check(!closed && registry.replaceIfCurrent(current, fresh)) { "MCP registration changed during refresh." }
         }
@@ -222,8 +210,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
     /** Only reviewed reads under the current official connector authorization. */
     fun eligibleScopedRead(expected:ServerSummary,tool:String):Boolean=synchronized(lifecycleLock){
         if(closed||registrations().firstOrNull{it.id==expected.id}!=expected)return@synchronized false
-        val row=registry.list().firstOrNull{it.id==expected.id}?:return@synchronized false
-        GitHubReadToolPolicy.eligible(expected,tool)||GoogleReadToolPolicy.eligible(expected,tool,row.oauth?.google?.scopes)
+        GitHubReadToolPolicy.eligible(expected,tool)
     }
 
     suspend fun callTool(
@@ -233,7 +220,6 @@ internal class McpIntegrationService(context: Context) : Closeable {
         userApproved: Boolean,
         expectedServer: ServerSummary,
         expectedTool: StreamableMcpClient.Tool? = null,
-        approveForm: (suspend (GoogleMcpProtocol.Form)->Boolean)? = null,
         scopedRead:ConnectorSharingPolicy.Snapshot?=null
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
@@ -254,17 +240,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
             clients[serverId] ?: error("MCP connection was revoked.")
         }
         // Never retry a submitted tool call: it may already have executed remotely.
-        val guardedApproval: (suspend (GoogleMcpProtocol.Form) -> Boolean)? = if (approveForm == null) null else {
-            { form: GoogleMcpProtocol.Form ->
-                    val decision=approveForm(form)
-                    synchronized(lifecycleLock){
-                        check(!closed&&clients[serverId]===client&&registrations().firstOrNull{it.id==serverId}==expectedServer) { "Connector authorization changed during approval." }
-                    }
-                    decision
-            }
-        }
         return try {
-            client.callTool(toolName, approvedArguments, userApproved, expectedTool, guardedApproval)
+            client.callTool(toolName, approvedArguments, userApproved, expectedTool)
         } catch (failure: java.io.IOException) {
             synchronized(lifecycleLock) {
                 if (clients[serverId] === client) {

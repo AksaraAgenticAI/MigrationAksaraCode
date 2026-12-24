@@ -34,8 +34,9 @@ internal object TodayOfflineMaps {
                 chain.proceed(original.newBuilder().header("User-Agent",
                     "AksaraAndroid/0.2 (+https://github.com/AksaraAgenticAI/MigrationAksaraCode)").build())
             }.build()
-        HttpRequestUtil.setOkHttpClient(client)
+        // MapLibre first: its HTTP classes read the application from it as they load, and fail for good without it.
         MapLibre.getInstance(context.applicationContext)
+        HttpRequestUtil.setOkHttpClient(client)
         configured=true
     }
 

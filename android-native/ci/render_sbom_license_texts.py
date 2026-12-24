@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import pathlib
+import re
 import sys
 from collections import defaultdict
 
@@ -19,15 +20,36 @@ apache_license_path = pathlib.Path(__file__).parents[1] / "app/src/main/assets/l
 apache_license_text = apache_license_path.read_text(encoding="utf-8")
 aksara_license_path = pathlib.Path(__file__).parents[1] / "app/src/main/assets/licenses/AKSARA-MIT.txt"
 aksara_license_text = aksara_license_path.read_text(encoding="utf-8")
+licenses = apache_license_path.parent
+# Integrated applications are modules of this build but keep their upstream licence.
+integrated = {
+    "warden": ("GPL-3.0", "GPL-3.0.txt", "https://github.com/sammyZi/warden"),
+    "newpipe": ("GPL-3.0-or-later", "GPL-3.0.txt", "https://github.com/TeamNewPipe/NewPipe"),
+    "concat": ("AGPL-3.0-or-later", "AGPL-3.0.txt", "https://github.com/jub0t/concat"),
+    "browser": ("MPL-2.0", "MPL-2.0.txt", "https://github.com/anthonycr/Lightning-Browser"),
+    "mochy": ("GPL-3.0", "GPL-3.0.txt", "https://github.com/realidkroo/mochy-music"),
+}
 bundles = {}
 references = []
 missing = []
+
+def add_known(license_name, path, origin, user):
+    text = path.read_text(encoding="utf-8")
+    key = (license_name, hashlib.sha256(text.encode("utf-8")).hexdigest())
+    bundle = bundles.setdefault(key, {"name": license_name, "text": text, "used_by": set()})
+    bundle["used_by"].add(user)
+    bundle.setdefault("sources", set()).add(origin)
 
 for component in components:
     name = component.get("name", "unknown")
     version = component.get("version", "unspecified")
     purl = component.get("purl", "")
     if purl.startswith("pkg:maven/AksaraNative"):
+        owner = next((part for part in re.split(r"[./@:?]", purl.removeprefix("pkg:maven/")) if part in integrated), None)
+        if owner:
+            license_name, file, origin = integrated[owner]
+            add_known(license_name, licenses / file, origin, (name, version, purl))
+            continue
         key = ("MIT (Aksara-owned)", hashlib.sha256(aksara_license_text.encode("utf-8")).hexdigest())
         bundle = bundles.setdefault(key, {"name": "MIT (Aksara-owned)", "text": aksara_license_text, "used_by": set(), "sources": set()})
         bundle["used_by"].add((name, version, purl))
@@ -51,6 +73,11 @@ for component in components:
             key = (license_name, digest)
             bundle = bundles.setdefault(key, {"name": license_name, "text": text, "used_by": set()})
             bundle["used_by"].add((name, version, purl))
+            # For reviewed missing metadata preserve the exact upstream evidence alongside the text.
+            url = license_data.get("url")
+            if url and any(prop.get("name") == "aksara:license-evidence" and prop.get("value") == url
+                           for prop in component.get("properties", [])):
+                bundle.setdefault("sources", set()).add(url)
         elif license_data.get("url"):
             references.append((name, version, license_name, license_data["url"], purl))
         elif component.get("group") == "com.termux.termux-app" and name in termux_library_overrides:

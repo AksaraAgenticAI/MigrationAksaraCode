@@ -39,7 +39,7 @@ class SettingsIconContractTest {
         assertFalse(isKnownAksaraIcon("unregistered-icon"))
         assertTrue(AksaraVectorIcons.pathData("unregistered-icon").isNotEmpty())
         assertEquals(AksaraVectorIcons.paths.getValue("help"),AksaraVectorIcons.pathData("unregistered-icon"))
-        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-gmail","connector-drive","nararouter")){
+        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-notion","connector-sentry","nararouter")){
             assertTrue("Navigation vector missing: "+id,AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(id)))
             assertFalse(AksaraVectorIcons.preserveIdentity(id,navigationInk=true))
             assertTrue(AksaraVectorIcons.preserveIdentity(id))
@@ -108,7 +108,7 @@ class SettingsIconContractTest {
             assertNotNull(HumanisticArtwork.asset(id))
             assertFalse(HumanisticArtwork.usesAuthoredColor(id,true))
         }
-        for(id in listOf("chatgpt","gemini","github","connector-gmail","btc","eth","sol")) assertTrue(HumanisticArtwork.usesAuthoredColor(id))
+        for(id in listOf("chatgpt","gemini","github","connector-notion","btc","eth","sol")) assertTrue(HumanisticArtwork.usesAuthoredColor(id))
         assertFalse(HumanisticArtwork.needsDetailInkMask("customize"))
         assertTrue(HumanisticArtwork.needsDetailInkMask("privacy"))
         assertTrue(HumanisticArtwork.needsDetailInkMask("chat-module"))
@@ -144,18 +144,14 @@ class SettingsIconContractTest {
         assertTrue(ids.containsAll(listOf("context","router","metrics","research","explorer","media")))
         assertEquals(registry.modules.flatMap{it.sources}.toSet(),pages.flatMap{it.sources}.toSet())
     }
-    @Test fun hubOnlyContainsUserFacingApplications(){
-        val routes=my.aksara.nativeapp.feature.chat.AksaraHubDestinations.map{it.route}
-        assertEquals(listOf("browser","literary-notice","studio","studio-video"),routes)
-        val destinations=my.aksara.nativeapp.feature.chat.AksaraHubDestinations
-        assertEquals(listOf("globe","novel","image","generate-video"),destinations.map{it.icon})
-        assertEquals(listOf("Browser","Literature","Generate Image","Generate Video"),destinations.map{it.title})
-        assertFalse(routes.any{it in setOf("music-player","video-editor")})
-        assertTrue(destinations.all{isKnownAksaraIcon(it.icon)})
+    @Test fun retiredMediaRoutesAreNotDashboardRoutes(){
+        val modules=my.aksara.nativeapp.feature.dashboard.DashboardModules.all
+        assertFalse(modules.mapNotNull{it.route}.any{it in my.aksara.nativeapp.feature.chat.RetiredMediaRoutes})
+        assertTrue(modules.all{isKnownAksaraIcon(it.icon)})
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
-        assertEquals(5, SettingsCategoryIcons.size)
-        assertEquals(5, SettingsCategoryIcons.values.toSet().size)
+        assertEquals(4, SettingsCategoryIcons.size)
+        assertEquals(4, SettingsCategoryIcons.values.toSet().size)
         assertFalse(SettingsCategoryIcons.containsKey("Kecerdasan & Model"))
         SettingsCategoryIcons.forEach { (category, icon) ->
             assertTrue("Unknown icon for $category: $icon", isKnownAksaraIcon(icon))
@@ -163,9 +159,9 @@ class SettingsIconContractTest {
         assertEquals("chat", SettingsCategoryIcons["Chat & Lampiran"])
         assertEquals("shield",SettingsCategoryIcons["Privacy"])
         assertFalse(SettingsCategoryIcons.containsKey("Memori & Privasi"))
-        assertTrue(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
+        assertFalse(SettingsCategoryIcons.containsKey("Intelligence Inspector"))
+        assertFalse(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
         assertFalse(SettingsCategoryIcons.containsKey("Advanced Settings"))
-        assertFalse("Evaluation icon must be unique", SettingsCategoryIcons.values.filter { it == "benchmark-neural" }.size > 1)
         assertTrue(isKnownAksaraIcon("settings"))
         assertTrue(isKnownAksaraIcon("home"))
         assertTrue(isKnownAksaraIcon("track-lock"))

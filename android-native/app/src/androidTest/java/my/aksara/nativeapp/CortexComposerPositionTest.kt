@@ -2,6 +2,7 @@ package my.aksara.nativeapp
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.SystemClock
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.test.uiautomator.By
 import com.termux.terminal.TerminalSession
@@ -27,6 +28,7 @@ class CortexComposerPositionTest {
     private val input by lazy{aksara.app.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
     private val paste=By.desc("Paste command")
     private val enter=By.desc(Pattern.compile("Enter.*"))
+    private val island=By.desc("Aksara Dynamic Island")
 
     @Suppress("UNCHECKED_CAST")
     private fun sessions()=CortexPreviewViewModel::class.java.getDeclaredField("sessions").apply{isAccessible=true}.get(cortex) as SnapshotStateMap<CortexSlot,TerminalSession>
@@ -42,13 +44,17 @@ class CortexComposerPositionTest {
         }
     }
     @After fun stop(){
-        if(::shell.isInitialized)aksara.main{sessions().remove(CortexSlot.MAIN);shell.finishIfRunning()}
+        // A session that was never drawn has process ID 0, and the terminal library would send its kill to this whole process.
+        if(::shell.isInitialized)aksara.main{sessions().remove(CortexSlot.MAIN);if(shell.pid>0)shell.finishIfRunning()}
         input.edit().remove("extra_keys").commit()
         aksara.close()
     }
     private fun code(){
         aksara.tap(By.text("Code")){aksara.view(TerminalView::class.java)!=null}
         aksara.see(paste);aksara.see(enter)
+        // The island's greeting stays for eight seconds after launch and takes a row above the terminal. Positions are
+        // compared without it; no new greeting starts while Code is open.
+        aksara.until("the launch greeting has left the island"){aksara.find(island)==null}
     }
     private fun terminal():Rect{
         val at=IntArray(2);val view=aksara.view(TerminalView::class.java)!!
@@ -56,12 +62,17 @@ class CortexComposerPositionTest {
     }
     /** The composer row, from its two buttons. */
     private fun dock():Rect=Rect(aksara.see(paste).visibleBounds).apply{union(aksara.see(enter).visibleBounds)}
-    /** Waits until the workspace stands still, so a moving keyboard is never measured. */
+    /**
+     * Waits until the workspace has stood still for a second with the island away. Work in the background, such as Dreaming
+     * Memory, can bring the island back at any time, and its row is reserved before its text appears and until it has left.
+     */
     private fun settled(what:String,test:(Rect,Rect)->Boolean):Pair<Rect,Rect>{
         var last:Pair<Rect,Rect>?=null
-        aksara.until(what,detail={"terminal=${last?.first} composer=${last?.second} keyboard=${aksara.keyboardHeight()} screen=${aksara.device.displayHeight}"}){
-            val now=terminal() to dock();val still=now==last;last=now
-            still&&test(now.first,now.second)
+        var since=0L
+        aksara.until(what,detail={"terminal=${last?.first} composer=${last?.second} keyboard=${aksara.keyboardHeight()} island=${aksara.find(island)!=null} screen=${aksara.device.displayHeight}"}){
+            val now=terminal() to dock();val time=SystemClock.uptimeMillis()
+            if(now!=last||aksara.find(island)!=null){last=now;since=time}
+            time-since>=1_000&&test(now.first,now.second)
         }
         return last!!
     }

@@ -1,7 +1,7 @@
-plugins { id("com.android.library"); id("org.jetbrains.kotlin.android") }
+plugins { id("com.android.library") }
 android {
     namespace = "my.aksara.engine.localinference"
-    compileSdk = 35
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     ndkVersion = "29.0.13113456"
     defaultConfig {
         minSdk = 31
@@ -18,7 +18,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")

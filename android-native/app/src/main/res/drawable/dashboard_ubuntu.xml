@@ -1,0 +1,27 @@
+<!-- Ubuntu's Circle of Friends, a trademark of Canonical Ltd, redrawn on AKSARA's shared tile; it names the system the row opens. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <group android:scaleX="1" android:scaleY="1" android:translateX="0" android:translateY="0">
+        <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2">
+                    <item android:offset="0" android:color="#4A0F33" />
+                    <item android:offset="0.5" android:color="#C23A1F" />
+                    <item android:offset="1" android:color="#FF8A57" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="38" android:centerY="8" android:gradientRadius="26">
+                    <item android:offset="0" android:color="#66FFE6D6" />
+                    <item android:offset="1" android:color="#00FFE6D6" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:strokeColor="#3A0A22" android:strokeAlpha="0.35" android:strokeWidth="4.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M15.11 22.78A9.3 9.3 0 0 1 26.09 16.44M30.80 19.16A9.3 9.3 0 0 1 30.80 31.84M26.09 34.56A9.3 9.3 0 0 1 15.11 28.22" />
+        <path android:fillColor="#3A0A22" android:fillAlpha="0.35" android:pathData="M6.1 25.5A3.3 3.3 0 1 1 12.7 25.5A3.3 3.3 0 1 1 6.1 25.5ZM28 38.14A3.3 3.3 0 1 1 34.6 38.14A3.3 3.3 0 1 1 28 38.14ZM28 12.86A3.3 3.3 0 1 1 34.6 12.86A3.3 3.3 0 1 1 28 12.86Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeAlpha="1" android:strokeWidth="4.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M15.11 21.28A9.3 9.3 0 0 1 26.09 14.94M30.80 17.66A9.3 9.3 0 0 1 30.80 30.34M26.09 33.06A9.3 9.3 0 0 1 15.11 26.72" />
+        <path android:fillColor="#FFFFFF" android:fillAlpha="1" android:pathData="M6.1 24.0A3.3 3.3 0 1 1 12.7 24.0A3.3 3.3 0 1 1 6.1 24.0ZM28 36.64A3.3 3.3 0 1 1 34.6 36.64A3.3 3.3 0 1 1 28 36.64ZM28 11.36A3.3 3.3 0 1 1 34.6 11.36A3.3 3.3 0 1 1 28 11.36Z" />
+    </group>
+</vector>

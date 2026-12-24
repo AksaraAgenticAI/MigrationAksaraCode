@@ -410,6 +410,12 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "could not save note"->"Nota tidak dapat disimpan"
         "awaiting consent"->"Menunggu persetujuan"
         "downloading"->"Memuat turun"
+        "playing"->"Dimainkan"
+        "installation permission needed"->"Kebenaran pemasangan diperlukan"
+        "confirm the installation"->"Sahkan pemasangan"
+        "exporting"->"Mengeksport"
+        "protection on"->"Perlindungan aktif"
+        "exporting document"->"Mengeksport dokumen"
         "verifying"->"Mengesahkan"
         "running"->"Sedang berjalan"
         "installing"->"Memasang"
@@ -490,7 +496,8 @@ internal fun readableAppearanceInk(selected:Color,surface:Color,minimum:Float=4.
 @Composable internal fun uiIconAccent():Color {
     if(LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)return AksaraThemeState.foreground
     val appearance=LocalAksaraAppearance.current?.state
-    val selected=appearance?.takeIf{it.customIconInk}?.iconHex?.let(::appearanceColor)
+    // The default swatch keeps its stored value but draws pure white in Liquid Glass, like ordinary text.
+    val selected=appearance?.takeIf{it.customIconInk}?.iconHex?.let{if(it=="F4F7FB"&&AksaraThemeState.isDefault)Color.White else appearanceColor(it)}
     return selected?.let{readableAppearanceInk(it,LocalAksaraSurfaceColor.current?:AksaraThemeState.background,3f)}?:AksaraThemeState.foreground
 }
 

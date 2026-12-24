@@ -37,10 +37,13 @@ class CameraPermissionJourneyTest {
         }
         return null
     }
-    private fun see(what:String,selectors:List<BySelector>,ms:Long=60_000)=find(selectors,ms)?:run{
+    private fun see(what:String,selectors:List<BySelector>,ms:Long=60_000)=find(selectors,ms)?:
+        throw AssertionError("Not shown: $what; "+onScreen())
+    /** What a person would see now, kept as a picture for the evidence too. */
+    private fun onScreen():String{
         val folder=File(app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
-        device.takeScreenshot(folder.resolve("camera-missing.png"))
-        throw AssertionError("Not shown: $what; on screen: "+device.findObjects(By.textContains("")).mapNotNull{runCatching{it.applicationPackage+" "+it.text}.getOrNull()}.take(20))
+        device.takeScreenshot(folder.resolve("camera-failed.png"))
+        return "on screen: "+device.findObjects(By.textContains("")).mapNotNull{runCatching{it.applicationPackage+" "+it.text}.getOrNull()}.take(20)
     }
     /** Answers Android's own dialog. It slides in, so a tap counts only once that dialog is gone. */
     private fun answer(what:String,id:String){
@@ -50,9 +53,13 @@ class CameraPermissionJourneyTest {
             val place=find(listOf(button(id)),1_000)?:break
             assertTrue("Still open after tapping: $what",SystemClock.uptimeMillis()<end)
             runCatching{
+                // A tap while the dialog is still moving lands on the button next to this one.
                 val before=place.visibleBounds
-                SystemClock.sleep(300)
-                if(place.visibleBounds==before)place.click()
+                val still=(1..5).all{
+                    SystemClock.sleep(200)
+                    find(listOf(button(id)),500)?.visibleBounds==before
+                }
+                if(still)place.click()
             }
             device.wait(Until.gone(button(id)),3_000)
         }
@@ -66,7 +73,8 @@ class CameraPermissionJourneyTest {
     private fun camera(held:Boolean,when_:String){
         val end=SystemClock.uptimeMillis()+45_000
         while(holdsCamera()!=held){
-            assertTrue("Camera held=${!held} $when_: "+device.executeShellCommand("dumpsys media.camera").take(1500),SystemClock.uptimeMillis()<end)
+            if(SystemClock.uptimeMillis()>=end)
+                throw AssertionError("Camera held=${!held} $when_; "+onScreen()+"\n"+device.executeShellCommand("dumpsys media.camera").take(1500))
             SystemClock.sleep(500)
         }
     }

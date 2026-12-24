@@ -1,7 +1,7 @@
 plugins { application }
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 dependencies {
-    implementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.1.21")
+    implementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.21")
 }
 application { mainClass.set("forge.KotlinAst") }
 tasks.named<JavaExec>("run") {

@@ -123,7 +123,7 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(glass,/MAX_COPY_EDGE=480/);
   assert.match(glass,/Image\(sample\.image,contentDescription=null,modifier=modifier\.hazeSource\(backdrop\)/);
   assert.match(glass,/Box\(modifier\.clip\(shape\)\)/);
-  assert.match(glass,/hazeEffect\(haze,style\)/);
+  assert.match(glass,/hazeBlur\(HazeInput\.Sources\(haze\),style,HazePerformanceMode\.Quality\)/);
   assert.match(glass,/fun tint\(\):Color=Color\.Black\.copy\(alpha=\.24f\)/);
   const chrome=glass.slice(glass.indexOf("internal fun CameraGlassChrome"));
   assert.doesNotMatch(chrome,/AksaraGlassSurface\(|Modifier\.shadow|refractionScale/);
@@ -137,7 +137,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const mcp=read(main+"feature/chat/McpAdaptiveContent.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
-  const hub=read(main+"feature/chat/AksaraHub.kt");
+  const utility=read(main+"feature/chat/AksaraUtilityPage.kt");
   const camera=require("./lib/ui-source.cjs").cameraVision();
   assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP"'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
@@ -165,17 +165,19 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
-  assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
+  assert.ok(utility.includes('AksaraModalPages(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp))'));
   assert.ok(camera.includes('if(effects.isEmpty()) effects.add(CameraLiveFilter.ORIGINAL.videoEffect())'));
   assert.ok(camera.includes('ownedEffect?.setEffects(listOf(liveVideoFilter.videoEffect()))'));
   assert.ok(camera.includes('if (liveRequested && recording == null) liveVideoEnabled = false'));
 });
 
-test("Fixed Hub directory fits its content",()=>{
-  const hub=read(main+"feature/chat/AksaraHub.kt");
-  assert.match(hub,/preferredHeight=androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
-  assert.match(hub,/Box\(Modifier\.fillMaxWidth\(\)\.padding\(AksaraSpacing\.dialogPadding\)\)/);
-  assert.match(hub,/AksaraModalPages\(Modifier\.fillMaxWidth\(\),[^\n]*enabled=false/);
+test("Dashboard uses the shared glass, motion and focus and has no card chevrons or decoration",()=>{
+  const panel=read(main+"feature/dashboard/DashboardPanel.kt");
+  assert.match(panel,/role=LiquidGlassRole\.Modal,border=Color\.Transparent/);
+  assert.match(panel,/role=LiquidGlassRole\.Row,border=Color\.Transparent/);
+  assert.match(panel,/AksaraModalFocusLayer\(dialogScene,dialogFocus/);
+  assert.match(panel,/fluidityBackProgress\(/);
+  assert.doesNotMatch(panel,/arrow-right|chevron|Haze(?:Blur)?Style|RuntimeShader|Dialog\(onDismissRequest/);
 });
 
 test("App-owned native modals register with the workspace and never enable cross-window blur",()=>{
@@ -230,7 +232,6 @@ test("Global visual policy reaches real workspace backing, native text and metri
   const wallpaper=read(main+"feature/chat/ChatWallpaper.kt");
   const markdown=read(main+"core/design/FluidityMarkdown.kt");
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
-  const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
   for(const color of ["FFF5F1EB","FFFFFCF8","FFE9E2D9","FFD1C6B8","FF211E1B","FF514A43","FF554E47"])assert.ok(policy.includes("0x"+color),color);
   assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
@@ -238,7 +239,6 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(design,/optical=!locked&&selectedFamily!=FluidityTypography\.mono/);
   assert.match(markdown,/fontVariationSettings=AksaraVisualPolicy\.nativeBodyAxes/);
   assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
-  assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
 });
 
 test("Thinking Mode follows the owner-approved neutral status palette",()=>{
@@ -296,9 +296,9 @@ test("All connector catalogue entries use bundled marks at the shared provider s
   const artwork=read(main+"core/design/HumanisticArtwork.kt");
   const dialog=read(main+"feature/chat/AksaraConnectorsDialog.kt");
   const ids=[...catalog.matchAll(/Entry\("connector-([a-z]+)"/g)].map(m=>m[1]);
-  assert.equal(new Set(ids).size,13);
+  assert.equal(new Set(ids).size,4);
   const targets=[];
-  for(const id of [...ids,"workspace"]){
+  for(const id of ids){
     const match=artwork.match(new RegExp('"connector-'+id+'" to "([^"]+)"'));
     assert.ok(match,id);
     const asset=match[1];
@@ -306,18 +306,16 @@ test("All connector catalogue entries use bundled marks at the shared provider s
     assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")),id);
   }
   assert.equal(new Set(targets).size,targets.length);
-  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize),navigationInk=true)"));
   for(const id of ["skills","mcp-plugins"]) assert.ok(!dialog.includes(`icon="${id}"`),id);
   const design=read(main+"core/design/AksaraDesign.kt");
   assert.match(design,/iconSize:Dp\?=null, navigationInk:Boolean=false/);
   assert.ok(design.includes("contentColor,navigationInk=navigationInk)"));
-  const buttons = [...dialog.matchAll(/AksaraButton\((item\.name|"Google Workspace"),[^\n]+\n([^\n]+)/g)];
-  assert.deepEqual(buttons.map(m=>m[1]),["item.name",'"Google Workspace"']);
-  for(const [,label,params] of buttons){
+  const buttons = [...dialog.matchAll(/AksaraButton\((item\.name),[^\n]+\n([^\n]+)/g)];
+  assert.deepEqual(buttons.map(m=>m[1]),["item.name"]);
+  for(const [,,params] of buttons){
     assert.equal((params.match(/\bicon\s*=/g)||[]).length,1);
     assert.equal((params.match(/\biconSize\s*=/g)||[]).length,1);
-    const icon=label==="item.name"?"item.id":'"connector-workspace"';
-    assert.ok(params.includes("icon = "+icon+", iconSize = ProviderListIconSize"));
+    assert.ok(params.includes("icon = item.id, iconSize = ProviderListIconSize"));
     assert.ok(params.includes("navigationInk = true"));
   }
 });
@@ -343,17 +341,14 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
   assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode" to "Routing"'));
-  assert.ok(!read(main+"feature/chat/AksaraHub.kt").includes('HubDestination("Connectors"'));
+  assert.ok(!read(main+"feature/dashboard/DashboardModules.kt").includes('"Connectors"'));
 });
 
 
 test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>{
-  const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
   const voice=read(main+"feature/voice/VoiceScreen.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const privacy=read(main+"feature/chat/AksaraPrivacyDataControl.kt");
-  assert.ok(browser.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze),ocean=true)"));
-  assert.ok(browser.includes("LocalAksaraWallpaperPhoto provides wallpaperPhoto"));
   assert.ok(voice.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)"));
   assert.ok(!voice.includes("voiceGlassStyle"));
   const menu=settings.slice(settings.indexOf('uiLabel("Report a Problem"'),settings.indexOf('uiLabel("About Aksara"',settings.indexOf('uiLabel("Report a Problem"')));

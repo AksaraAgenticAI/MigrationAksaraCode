@@ -96,6 +96,12 @@ class SessionStore(context: Context) {
         writeEncrypted(workspaceCheckpoint,value.encode())
     }
     internal suspend fun clearWorkspaceCheckpoint() = withContext(Dispatchers.IO) { workspaceCheckpoint.delete() }
+    private val sessionMarks=AtomicFile(File(context.noBackupFilesDir,"session-marks-v1.enc"))
+    internal suspend fun readSessionMarks():SessionMarks? = withContext(Dispatchers.IO) {
+        if(!exists(sessionMarks))null else SessionMarks.decode(readEncrypted(sessionMarks))
+    }
+    internal suspend fun writeSessionMarks(value:SessionMarks) = withContext(Dispatchers.IO) { writeEncrypted(sessionMarks,value.encode()) }
+    internal suspend fun clearSessionMarks() = withContext(Dispatchers.IO) { sessionMarks.delete() }
     private val streamCheckpoint = AtomicFile(File(context.noBackupFilesDir, "session-stream-checkpoint-v1.enc"))
     private fun exists(target:AtomicFile)=target.baseFile.exists()||File(target.baseFile.path+".bak").exists()
     // The Keystore key handle is stable for the process; resolving it per read/write cost an IPC

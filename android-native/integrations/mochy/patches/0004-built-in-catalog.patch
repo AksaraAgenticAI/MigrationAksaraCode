@@ -1,0 +1,89 @@
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/modules/ModuleRegistry.kt b/app/src/main/kotlin/com/mochyy/mochymusic/modules/ModuleRegistry.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/modules/ModuleRegistry.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/modules/ModuleRegistry.kt
+@@ -329,7 +329,7 @@
+ 
+     fun all(): List<MochyModule> = modules.map { it.first }
+ 
+-    fun isEnabled(id: String): Boolean = prefs.getBoolean("enabled_$id", id == SourceModules.YouTubeId)
++    fun isEnabled(id: String): Boolean = prefs.getBoolean("enabled_$id", id == SourceModules.YouTubeId || id == com.mochyy.mochymusic.modules.youtube.OpenLyricsModule.Id)
+ 
+     fun hasAcknowledgedScriptWarning(id: String): Boolean = prefs.getBoolean("script_warn_ack_$id", false)
+ 
+@@ -1090,6 +1090,9 @@
+ 
+     private fun load(): List<Pair<MochyModule, ModuleOrigin>> {
+         val builtIn = listOf<MochyModule>(MonochromeModule(), JioSaavnModule()).map { it to ModuleOrigin.BuiltIn }
++        // Aksara's own catalog and lyrics. They come last, so a pack the user adds is asked first
++        val catalog = com.mochyy.mochymusic.modules.youtube.YouTubeMusicModule({ client })
++        val aksara = listOf<MochyModule>(catalog, com.mochyy.mochymusic.modules.youtube.OpenLyricsModule({ client }, catalog)).map { it to ModuleOrigin.BuiltIn }
+         val savedCode = savedCodeModules()
+         CodeModules.tidy(context, savedCode.map { it.optString("folder") }.toSet())
+         val allowed = UnverifiedCode.isAllowed(context)
+@@ -1132,7 +1135,7 @@
+         // a code zip or official .mochypck replaces a built-in module with its id
+         val replacing = (code + officialProviders).map { it.first.info.id }.toSet()
+         migrateMonochromeSwitch()
+-        return (builtIn.filter { it.first.info.id !in replacing } + officialProviders + code + web + local + community + scripts)
++        return (builtIn.filter { it.first.info.id !in replacing } + officialProviders + code + web + local + community + scripts + aksara)
+             .distinctBy { it.first.info.id }
+             .onEach { (module, origin) ->
+                 module.attach(hostFor(module, origin))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/modules/browser/ModuleFeed.kt b/app/src/main/kotlin/com/mochyy/mochymusic/modules/browser/ModuleFeed.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/modules/browser/ModuleFeed.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/modules/browser/ModuleFeed.kt
+@@ -553,7 +553,8 @@
+ 
+     companion object {
+         // the worker's address (see the mochy-module-feed project); blank makes the browser say it isn't set up
+-        const val FeedUrl = "https://feed.mochy.fun"
++        // the store answers official builds only; upstream asks changed copies to leave this empty. Links and files still work
++        const val FeedUrl = ""
+         // Discord OAuth2 callback is registered on the workers.dev host; /login shares the same worker and session store
+         const val LoginUrl = "https://mochy-module-feed.mochyy.workers.dev"
+         // public r2 host for store icons and pictures so image loads skip the worker
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt
+@@ -119,7 +119,7 @@
+                 letterSpacing = (-0.03).em, color = Color.White,
+                 modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
+             )
+-            WideHubCard(
++            if (com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank()) WideHubCard(
+                 title = stringResource(R.string.settings_module_store),
+                 leading = {
+                     Image(
+@@ -156,7 +156,7 @@
+                         .clickable {
+                             overlay.showFindModulesSheet(
+                                 viewModel = viewModel,
+-                                onOpenStore = { navController.navigate(ModuleBrowserRoute) },
++                                onOpenStore = { navController.navigate(ModuleBrowserRoute) }.takeIf { com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank() },
+                                 onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
+                             ) { id -> navController.navigate(moduleRoute(id)) }
+                         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleCategoryScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleCategoryScreen.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleCategoryScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleCategoryScreen.kt
+@@ -89,7 +89,7 @@
+     val findMore = {
+         overlay.showFindModulesSheet(
+             viewModel = viewModel,
+-            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
++            onOpenStore = { navController.navigate(ModuleBrowserRoute) }.takeIf { com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank() },
+             onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
+         ) { id -> navController.navigate(moduleRoute(id)) }
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt
+@@ -158,7 +158,7 @@
+                     addModules = {
+                         overlay.showFindModulesSheet(
+                             viewModel = modulesViewModel,
+-                            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
++                            onOpenStore = { navController.navigate(ModuleBrowserRoute) }.takeIf { com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank() },
+                             onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
+                         ) { id -> openModule(id) }
+                     },

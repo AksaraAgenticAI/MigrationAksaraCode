@@ -36,21 +36,28 @@ import androidx.compose.ui.platform.LocalContext
 internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     var requestedSlot by mutableStateOf<String?>(null)
         private set
+    /** Set outside Main Chat; Main Chat opens this page of its own and clears it. */
+    var requestedPage by mutableStateOf<String?>(null)
+        private set
     fun today(){ requestedSlot=null; navigate(0) }
     fun chat(){ requestedSlot=null; navigate(1) }
+    fun page(route:String){ requestedPage=route; chat() }
+    fun consumePage(){requestedPage=null}
     fun linux(slot:String?=null) { requestedSlot=slot; navigate(2) }
     fun consumeSlot(){requestedSlot=null}
 }
 internal val LocalWorkspaceSelection=staticCompositionLocalOf<State<Float>?>{null}
 internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigation?>{null}
 
+/** The Chat | Code selector in the centre of the Main Chat and Cortex headers. */
 @Composable internal fun AksaraWorkspaceSwitch(linux:Boolean,modifier:Modifier=Modifier) {
     val navigation=LocalWorkspaceNavigation.current
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     // Keep the allocated header slot and its center; narrow only the glass and its hit area.
+    // 42 dp a side is one header icon and its gap: the selector keeps the width it had when Search and Hub stood there.
     Box(modifier,contentAlignment=Alignment.Center) {
-    AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+    AksaraGlassSurface(Modifier.padding(horizontal=42.dp).fillMaxWidth(.88f).widthIn(max=280.dp).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
         val sharedPosition=LocalWorkspaceSelection.current
         val hapticContext=androidx.compose.ui.platform.LocalContext.current
@@ -78,6 +85,14 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     }
 }
 
+/** Content column of the chat on tablets, unfolded and landscape windows. */
+internal val WorkspaceContentMaxWidth=840.dp
+/** A short window with the keyboard open keeps its height for messages and the composer, not for the header. */
+@Composable internal fun workspaceHeaderHidden(imeOpen:Boolean):Boolean {
+    val height=with(androidx.compose.ui.platform.LocalDensity.current){androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()}
+    return imeOpen&&height<480.dp
+}
+
 /** Fixed header geometry, independent of destination column spacing. */
 @Composable internal fun WorkspaceHeaderRow(modifier:Modifier=Modifier,content:@Composable RowScope.()->Unit) {
     Row(modifier.fillMaxWidth().padding(top=5.dp).height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp),content=content)
@@ -97,7 +112,13 @@ internal data class WorkspaceActivity(
     val identity:UnifiedNotificationEngine.Identity=UnifiedNotificationEngine.Identity.CORTEX,
     val progress:UnifiedNotificationEngine.Progress?=null,
     val startedAtElapsedMs:Long?=null,
-    val compactDownloadStatus:String?=null
+    val compactDownloadStatus:String?=null,
+    /** The Dashboard module that owns this work, so that its row in Live Execution opens it. */
+    val module:String?=null,
+    /** A page of Aksara's own that owns this work, opened the same way. */
+    val page:String?=null,
+    /** Runs until switched off: listed in Live Execution, but it does not hold the island open. */
+    val background:Boolean=false
 )
 internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
@@ -183,21 +204,22 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
-        add(WorkspaceActivity("Navigation",guidance.ifBlank{if(english)"Guiding route" else "Mengikuti laluan"},progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)}))
+        add(WorkspaceActivity("Navigation",guidance.ifBlank{if(english)"Guiding route" else "Mengikuti laluan"},progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},module="today"))
     }
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()},startedAtElapsedMs=media.startedAtElapsedMs))
-    if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Generate Image","Generating Image"))
+    if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Generate Image","Generating Image",module="studio"))
     if(runtime.latest["video.generate"]?.status=="running"){
         // Real provider or download progress only; indeterminate otherwise.
         val percent=runtime.latest["video.generate.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val phase=runtime.latest["video.generate.phase"]?.status
         add(WorkspaceActivity("Generate Video",when(phase){"queued","submitting"->"Submitting Video";"downloading"->"Downloading Video";"validating"->"Validating Video";else->"Generating Video"},
-            progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},startedAtElapsedMs=runtime.latest["video.generate"]?.startedAtElapsedMs?.takeIf{it>0}))
+            progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},startedAtElapsedMs=runtime.latest["video.generate"]?.startedAtElapsedMs?.takeIf{it>0},module="studio",page="studio-video"))
     }
-    if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt"))
+    if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Platen","Exporting document",module="writing"))
+    if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt",module="studio"))
     when(runtime.latest["studio.speech"]?.status){
-        "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio"))
-        "playing"->add(WorkspaceActivity("Studio Audio","Playing Audio"))
+        "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio",module="studio"))
+        "playing"->add(WorkspaceActivity("Studio Audio","Playing Audio",module="studio"))
     }
     if(runtime.latest["research.workspace"]?.status=="running"){
         val phase=runtime.latest["research.workspace.phase"]?.status
@@ -291,7 +313,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
     val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
-    val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
+    val operations=(extra+LocalWorkspaceActivity.current.filterNot{it.background}).distinctBy{it.label}.let { entries ->
         if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",chatOperationStatus(current,uiLabel("en","ms")=="en"),startedAtElapsedMs=current.operationStartedElapsedMs))+entries else entries
     }
     var expanded by remember { mutableStateOf(false) }
@@ -348,6 +370,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else 6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if(!(expanded&&interactive))WorkspaceModuleLogo(display.module,20.dp)
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),tabularNums=compactDownload)
                         if(display.label!="Recovery"&&elapsedText!=null&&!(expanded&&interactive&&display.label=="Chat"&&current?.busy==true))Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
                             elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true) }
@@ -394,6 +417,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     }
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                            WorkspaceModuleLogo(operation.module,18.dp)
                             AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=11f,weight=500,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
                             AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f),size=11f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             if(cancellations.available(operation.label))WorkspaceStopControl{cancellations.stop(operation.label)}
@@ -416,8 +440,14 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
 }
 
+/** The Dashboard logo of the application doing the work; the text beside it already names the work. */
+@Composable private fun WorkspaceModuleLogo(module:String?,size:androidx.compose.ui.unit.Dp){
+    val artwork=my.aksara.nativeapp.feature.dashboard.dashboardModule(module)?.artwork?:return
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(artwork),null,Modifier.size(size).semantics{testTag="activity-logo-$module"})
+}
+
 /** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
-@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit){
+@Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit,onOpen:(WorkspaceActivity)->Unit={}){
     val cancellations=LocalWorkspaceCancellation.current
     AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -426,11 +456,14 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 if(chat.busy) LiveExecutionCard(chat,onStop)
                 if(!chat.busy&&operations.isEmpty())AksaraText(uiLabel("No active activity","Tiada aktiviti aktif"),Modifier.fillMaxWidth().padding(vertical=12.dp),size=13f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 operations.filterNot{it.label=="Chat"&&chat.busy}.forEach { operation ->
-                    Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+                    val module=my.aksara.nativeapp.feature.dashboard.dashboardModule(operation.module)
+                    val opens=module!=null||operation.page!=null
+                    Column(Modifier.fillMaxWidth().then(if(opens)Modifier.aksaraBouncyClick{onOpen(operation)} else Modifier).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth().then(if(opens)Modifier.heightIn(min=40.dp) else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            if(module?.artwork!=null)WorkspaceModuleLogo(operation.module,22.dp)
+                            else AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                             AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550)
-                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),size=11f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
+                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f,fill=false),size=11f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             if(cancellations?.available(operation.label)==true) WorkspaceStopControl{cancellations.stop(operation.label)}
                         }
                         operation.progress?.let { progress ->

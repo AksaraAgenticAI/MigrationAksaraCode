@@ -63,7 +63,6 @@ internal object McpOAuth {
     fun cancelPending(context:Context) {
         McpServerRegistry(context).clearPendingOAuth()
         McpServerRegistry(context).clearGitHubDevice()
-        McpServerRegistry(context).clearGoogleConsent()
     }
 
     internal fun verifier(): String = randomText(32)
@@ -95,7 +94,7 @@ internal object McpOAuth {
     } ?: error("OAuth discovery unavailable.")
 
     /** Reuse the existing public-client PKCE flow for compatible official connectors.
-     * Registered GitHub and Google Workspace authorization require their own documented
+     * Registered GitHub authorization requires its own documented
      * client configuration before being admitted; never guess credentials or scopes.
      * The caller must supply an explicitly reviewed tool allowlist.
      */

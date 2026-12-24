@@ -57,7 +57,7 @@ class SessionTransferCodecTest {
 
     @Test fun privateConnectorMarkersSurviveExplicitExportImport(){
         val privateRows=listOf(Message("u","user","Private fixture",researchStatus="mcp_private_request"),
-            Message("a","assistant","Private result",researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-gmail.lookup")))
+            Message("a","assistant","Private result",researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-notion.lookup")))
         val result=SessionTransferCodec.decode(SessionTransferCodec.encode(privateRows,listOf("u"))).messages
         assertEquals(privateRows.map{it.researchStatus},result.map{it.researchStatus})
         assertEquals(privateRows[1].toolsUsed,result[1].toolsUsed)

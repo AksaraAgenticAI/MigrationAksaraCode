@@ -47,52 +47,17 @@ test('Cortex Doctor exercises the actual gh Go-to-Git subprocess path in isolate
   assert.match(functional,/git credential fill/);
 });
 
-test('Cortex exposes Git to gh and opens queued browser requests in the built-in WebView',()=>{
+test('Cortex exposes Git to gh and opens queued browser requests in the Browser card',()=>{
  const build=fs.readFileSync('android-native/scripts/build-cortex-workstation.sh','utf8');
  const runtime=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt','utf8');
  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
- const manifest=fs.readFileSync('android-native/app/src/main/AndroidManifest.xml','utf8');
- const browser=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexBrowserActivity.kt','utf8');
-  const sharedBrowser=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/browser/AksaraBrowserActivity.kt','utf8');
  assert.match(build,/ln -sfn \/usr\/bin\/git "\$root\/usr\/local\/bin\/git"/);
  assert.match(build,/aksara-browser "\$root\/usr\/local\/bin\/aksara-browser"/);
  assert.match(runtime,/gh auth setup-git --hostname github\.com --force/);
  assert.match(screen,/PATH=\/usr\/local\/bin:\/usr\/bin:\/bin gh auth login/);
- assert.match(screen,/CortexBrowserActivity\.EXTRA_URL/);
- assert.match(manifest,/\.core\.linux\.CortexBrowserActivity/);
- assert.match(sharedBrowser,/WebView\(lightContext\)/);
-  assert.match(sharedBrowser,/UI_MODE_NIGHT_NO/);
-  assert.match(sharedBrowser,/isAlgorithmicDarkeningAllowed=false/);
- assert.match(sharedBrowser,/MIXED_CONTENT_NEVER_ALLOW/);
- assert.match(sharedBrowser,/handler\.cancel\(\)/);
- assert.match(sharedBrowser,/allowFileAccess = false/);
+ assert.match(screen,/openInBrowser\(context,url\)/);
 });
 
-test('Aksara Browser uses shared Liquid Glass, legible address input and a floating navigation dock',()=>{
-  const browser=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/browser/AksaraBrowserActivity.kt','utf8');
- assert.match(browser,/AksaraGlassSurface/);
- assert.match(browser,/AksaraText\(/);
- assert.match(browser,/AksaraIcon\(/);
- assert.match(browser,/hazeSource\(haze\)/);
- assert.match(browser,/BasicTextField\(/);
- assert.match(browser,/AksaraUnifiedGlass\.primary/);
- assert.match(browser,/SolidColor\(AksaraUnifiedGlass\.primary\)/);
- assert.match(browser,/BrowserDockAction\("Kembali"/);
- assert.match(browser,/safeDrawingPadding\(\)/);
- assert.match(browser,/imePadding\(\)/);
- assert.match(browser,/LinearProgressIndicator/);
- assert.doesNotMatch(browser,/AksaraColors\.gold|E6C58B/);
- assert.match(browser,/Page could not be opened/);
- assert.match(browser,/onReceivedHttpError/);
- assert.match(browser,/onRenderProcessGone/);
- assert.match(browser,/val webBackdrop=if\(AksaraThemeState\.isLight\)AksaraThemeState\.background\.toArgb\(\) else AndroidColor\.rgb\(8, 14, 22\)/);
- assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
- assert.match(browser,/LaunchedEffect\(webView,webBackdrop\)\{webView\?\.setBackgroundColor\(webBackdrop\)\}/);
- assert.match(browser,/LAYER_TYPE_HARDWARE/);
- assert.match(browser,/override fun onResume\(\)/);
- assert.match(browser,/override fun onPause\(\)/);
- assert.doesNotMatch(browser,/OutlinedTextField|material3\.Button/);
-});
 
 test('Cortex GitHub CLI build avoids Android-seccomp-blocked Go executable lookup',()=>{
  const resolver=fs.readFileSync('android-native/tools/cortex-gh-safeexec/lookpath.go','utf8');
