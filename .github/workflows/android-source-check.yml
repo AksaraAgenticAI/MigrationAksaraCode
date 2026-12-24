@@ -379,6 +379,12 @@ jobs:
         uses: ./.github/actions/android-build-setup
         with:
           github-token: ${{ github.token }}
+      # The release workflow runs only after a merge. A task that no longer exists must fail here instead.
+      - name: Resolve every task of the release workflow
+        working-directory: android-native
+        env:
+          AKSARA_VERSION_CODE: '1'
+        run: ./gradlew --no-daemon --quiet --dry-run :app:assembleRelease :app:testReleaseUnitTest :engine:runtime:testReleaseUnitTest :engine:voice:testReleaseUnitTest
       # The distributed variant, exactly as the release job packages it, but never signed for release.
       - name: Package the unsigned release application
         working-directory: android-native
