@@ -24,6 +24,12 @@ test('Workstation cache is tied to all relevant source inputs and unique per run
   const queue = [...build.matchAll(/android-native\/(?:scripts|tools)\/[\w./-]+/g)].map((m) => m[0]);
   assert.ok(queue.length > 0);
   for (const file of queue) assert.ok(covered(file), `not a cache input: ${file}`);
+  // Inside the build script paths start at android-native/, or at the application for the scripts it installs in the image.
+  const script = read('android-native/scripts/build-cortex-workstation.sh');
+  const used = [...script.matchAll(/(?<![\w./-])(?:app\/src\/cortex\/assets\/cortex-foundation|scripts|tools)\/[\w./-]+/g)].map((m) => 'android-native/' + m[0]);
+  assert.ok(used.filter((file) => file.includes('/cortex-foundation/')).length >= 8);
+  for (const file of used) assert.ok(covered(file), `not a cache input: ${file}`);
+  for (const input of inputs.filter((file) => file.includes('/cortex-foundation/'))) assert.ok(used.includes(input), `not in the image: ${input}`);
   assert.match(workflow, /steps\.workstation-recipe\.outputs\.recipe/);
   assert.match(workflow, /steps\.workstation-recipe\.outputs\.legacy_key/);
   assert.match(recipe, /git", "diff", "--quiet", BASE, "HEAD"/);
@@ -122,4 +128,29 @@ test('a check whose output is copied through a pipe still fails its step', () =>
       if (/\| tee /.test(step)) assert.match(step, /set -euo pipefail/, name + ': ' + step.split('\n')[0]);
     }
   }
+});
+
+test('the native engines are built once and shared, and a release takes only what main built', () => {
+  const source = read('.github/workflows/android-source-check.yml');
+  const release = read('.github/workflows/aksara-cortex-preview.yml');
+  const setup = read('.github/actions/android-build-setup/action.yml');
+  const engines = read('android-native/ci/native_engines.py');
+  for (const workflow of [source, release]) assert.match(workflow, /uses: \.\/\.github\/workflows\/native-engines\.yml/);
+  assert.equal(source.match(/needs: \[scope, native-engines\]/g).length, 2);
+  assert.match(release, /needs: \[workstation, native-engines\]/);
+  assert.match(setup, /native_engines\.py fetch concat-arm64-v8a concat-x86_64/);
+  assert.match(release, /native_engines\.py fetch sherpa/);
+  assert.doesNotMatch(source + release, /build_sherpa_onnx_android|engine-cache/);
+  assert.match(engines, /on_main = os\.environ\.get\("GITHUB_REF"\) == "refs\/heads\/main"/);
+  // One cache that every pull request can read; none of their own to push it out.
+  assert.match(setup, /cache-read-only: \$\{\{ inputs\.write-cache != 'true' \|\| github\.ref != 'refs\/heads\/main' \}\}/);
+});
+
+test('three emulators together run every interaction suite exactly once', () => {
+  const script = read('forge/visual-ci.sh');
+  const choice = script.slice(script.indexOf('  suites=(VisualHostLifecycleTest'), script.indexOf('  for suite in "${suites[@]}"; do\n    wait_transport'));
+  const run = (part) => spawnSync('bash', ['-euo', 'pipefail', '-c', `part=${part}\n${choice}\nprintf '%s\\n' "\${suites[@]}"`], { encoding: 'utf8' }).stdout.trim().split('\n');
+  const all = run('suites');
+  assert.ok(all.length >= 12);
+  assert.deepEqual(['suites-1', 'suites-2', 'suites-3'].flatMap(run).sort(), [...all].sort());
 });

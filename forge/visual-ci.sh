@@ -2,13 +2,13 @@
 # The caller must create a fresh Linux network namespace with loopback only.
 # All emulator and ADB processes live inside it. No credentials are required.
 set -euo pipefail
-[[ $# == 5 || $# == 6 ]] || { echo "Usage: visual-ci.sh AVD APP_APK|none TEST_APK NEW_EVIDENCE_DIR UPGRADE_DIR|none [all|capture|suites|upgrade]" >&2; exit 2; }
+[[ $# == 5 || $# == 6 ]] || { echo "Usage: visual-ci.sh AVD APP_APK|none TEST_APK NEW_EVIDENCE_DIR UPGRADE_DIR|none [all|capture|suites|suites-1|suites-2|suites-3|upgrade]" >&2; exit 2; }
 avd=$1; app=$2; test=$3; out=$4; upgrade=$5
 # CI runs the parts on separate machines at the same time; "all" runs everything here.
 part=${6:-all}
 case "$part" in
   all|upgrade) ;;
-  capture|suites) [[ "$app" != none ]] || { echo "$part needs the application" >&2; exit 2; } ;;
+  capture|suites|suites-[123]) [[ "$app" != none ]] || { echo "$part needs the application" >&2; exit 2; } ;;
   *) echo "Unknown part: $part" >&2; exit 2 ;;
 esac
 [[ "$app" != none || "$upgrade" != none ]] || { echo "Nothing to verify" >&2; exit 2; }
@@ -103,7 +103,7 @@ wait_transport
 wifi_off
 # Follows the tests, so the last one before an emulator crash stays on record.
 a logcat -v time -s TestRunner AndroidRuntime > "$out/test-progress.log" 2>&1 &
-if [[ "$part" != suites ]]; then
+if [[ "$part" != suites* ]]; then
   FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-5554 "$app" "$test" "$capture"
 else
   a install -r "$app"
@@ -129,6 +129,17 @@ if [[ "$part" != capture ]]; then
   suites=(VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
     CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest)
+  # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
+  second=(VisualEffectsTest MusicNotificationTest)
+  third=(DashboardAppsOpenTest feature.chat.AdaptiveProvidersUiTest)
+  case "$part" in
+    suites-1)
+      first=()
+      for suite in "${suites[@]}"; do [[ " ${second[*]} ${third[*]} " == *" $suite "* ]] || first+=("$suite"); done
+      suites=("${first[@]}") ;;
+    suites-2) suites=("${second[@]}") ;;
+    suites-3) suites=("${third[@]}") ;;
+  esac
   for suite in "${suites[@]}"; do
     wait_transport
     if timeout 360 adb -s emulator-5554 shell am instrument -w -r \
@@ -163,7 +174,8 @@ fi
 # Preserve independent suite diagnostics and captures, but never package an APK
 # or emit an acceptance summary when any instrumentation suite failed.
 ((suite_failed==0 && upgrade_failed==0)) || exit 1
-if [[ "$part" != capture ]]; then
+# WorkspaceTouchRegressionTest draws these.
+if [[ " ${suites[*]} " == *" WorkspaceTouchRegressionTest "* ]]; then
   for theme in light dark; do test -s "$out/askesis/askesis-$theme.png"; done
 fi
 FORGE_PART="$part" FORGE_COMMIT="$(git rev-parse HEAD)" python3 - "$out" "$upgrade" "${suites[@]}" <<'PY'
@@ -172,7 +184,7 @@ root = pathlib.Path(sys.argv[1])
 manifest = root / "capture/visual-manifest.json"
 part = os.environ["FORGE_PART"]
 captures = None
-if part != "suites":
+if not part.startswith("suites"):
     report = json.loads(manifest.read_text())
     assert report["commit"] == os.environ["FORGE_COMMIT"]
     captures = len(report["captures"])
@@ -187,7 +199,8 @@ for name in sys.argv[3:]:
     if not match:
         raise SystemExit("Instrumentation did not pass: " + name)
     suites.append({"suite": name, "tests": int(match.group(1)), "logSha256": hashlib.sha256(raw).hexdigest()})
-status = {"capture": "capture-passed", "suites": "device-contracts-passed"}.get(part, "capture-and-device-contracts-passed")
+status = ("capture-passed" if part == "capture" else "device-contracts-passed" if part.startswith("suites")
+          else "capture-and-device-contracts-passed")
 result = {"schema": 2, "part": part, "commit": os.environ["FORGE_COMMIT"], "status": status, "captures": captures,
           "manifestSha256": hashlib.sha256(manifest.read_bytes()).hexdigest() if captures else None,
           "networkIsolation": "Linux network namespace with loopback only",
@@ -196,7 +209,7 @@ result = {"schema": 2, "part": part, "commit": os.environ["FORGE_COMMIT"], "stat
           "goldenComparison": "not-run-no-approved-matching-baseline",
           "limitations": ["Debug x86_64 emulator, not physical ARM64 Cortex or real sensors.",
                           "Capture evidence is a candidate baseline, not approved visual equivalence."]}
-if part != "capture":
+if "WorkspaceTouchRegressionTest" in sys.argv[3:]:
     result["askesisThemeCaptures"] = {
         theme: hashlib.sha256((root/"askesis"/("askesis-"+theme+".png")).read_bytes()).hexdigest()
         for theme in ("light", "dark")

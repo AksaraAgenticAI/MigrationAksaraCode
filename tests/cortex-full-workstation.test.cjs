@@ -16,7 +16,6 @@ test('workstation uses arm64 sealed payload, network-isolated checks, online APK
   assert.match(build,/apt-mark hold libc6 libc-bin/);
   assert.match(build,/zstd -t/);
   assert.match(wf,/ubuntu-24\.04-arm/);
-  assert.match(wf,/^    branches: \[main\]$/m);
   assert.match(stage,/sha256\(archive\) == manifest\["payloadSha256"\]/);
   assert.match(wf,/os\.path\.getsize\(sys\.argv\[1\]\) < 1000000000/);
   assert.match(wf,/APK exceeds distribution budget/);
@@ -367,12 +366,14 @@ const jobs=Object.fromEntries(wf.slice(wf.indexOf('\njobs:\n')).split(/\n(?=  [a
 test('the workstation is sealed with tar evidence and only an explicit request on main can publish',()=>{
   assert.match(build,/final-tar-compatibility-smoke\.txt/);
   assert.match(wf,/final-tar-compatibility-smoke\.txt > WORKSTATION-SHA256SUMS/);
-  assert.deepEqual(Object.keys(jobs),['request','workstation','cortex','qa-apk','sign-apk','release-apk']);
+  assert.deepEqual(Object.keys(jobs),['request','workstation','native-engines','cortex','qa-apk','sign-apk','release-apk']);
   assert.match(jobs['release-apk'],/^    if: github\.ref == 'refs\/heads\/main' && inputs\.action == 'Publish release'$/m);
   for(const [name,job] of Object.entries(jobs)){
     assert.equal(/contents: write/.test(job),name==='release-apk',name+' may write to the repository only to publish');
     assert.equal(/gh release (create|upload|edit)/.test(job),name==='release-apk',name);
   }
+  // A merge is already built by android-source-check; building it here as well took the same hour twice.
+  assert.match(wf,/\non:\n  workflow_dispatch:/);
   // Building and testing privately is the default, so a hurried click publishes nothing.
   assert.match(wf,/action:\n[^\n]*\n        type: choice\n        default: Build and verify only\n/);
   assert.match(wf,/certificate:\n[^\n]*\n        type: choice\n        default: QA certificate\n/);

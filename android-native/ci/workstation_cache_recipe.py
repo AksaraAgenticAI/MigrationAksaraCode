@@ -16,7 +16,10 @@ INPUTS = [
         "patch-cortex-tar-source.py", "prepare-cortex-preview.sh", "test-cortex-tar.py",
         "verify-cortex-command-evidence.sh", "verify-cortex-package-db.sh")),
     "android-native/tools/cortex-gh-safeexec",
-    "android-native/app/src/cortex/assets/cortex-foundation",
+    # Only the scripts the image contains. The application installs the others itself, so they change nothing in it.
+    *("android-native/app/src/cortex/assets/cortex-foundation/" + name for name in (
+        "aksara-browser", "aksara-capabilities", "aksara-native", "aksara-pkg", "aksara-setup-storage",
+        "aksara-workstation", "gh", "go")),
 ]
 
 def recipe(source):

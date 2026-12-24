@@ -1,13 +1,6 @@
 name: Aksara Cortex Release
-run-name: ${{ inputs.action || 'Build and verify' }} · ${{ github.ref_name }} · ${{ github.run_number }}
+run-name: ${{ inputs.action }} · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'android-native/**'
-      - 'tests/**'
-      - 'contracts/aksara-release.json'
-      - '.github/workflows/aksara-cortex-preview.yml'
   workflow_dispatch:
     inputs:
       action:
@@ -36,16 +29,16 @@ on:
         type: string
         default: ''
 # Single online APK distribution; the workstation is a separate verified payload.
-# A push to main builds and verifies. Only "Publish release", chosen by hand on main, publishes.
-# Pull requests are covered by android-source-check.yml, which never sees a signing secret.
+# Only "Publish release", chosen by hand on main, publishes. Pull requests and merges are covered by
+# android-source-check.yml, which packages the same application and never sees a signing secret.
 # Do not rename this file: versionCode grows with its run number.
 permissions:
   contents: read
   attestations: read
 concurrency:
-  # A later push replaces an older push, never a build or publication the owner asked for.
-  group: cortex-release-${{ github.ref_name }}-${{ inputs.action || 'push' }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # Never cancel a build or publication the owner asked for.
+  group: cortex-release-${{ github.ref_name }}-${{ inputs.action }}
+  cancel-in-progress: false
 jobs:
   # Refuse an impossible request in seconds, before the long build.
   request:
@@ -185,9 +178,21 @@ jobs:
           path: ${{ runner.temp }}/workstation/
           compression-level: 0
           if-no-files-found: error
+  native-engines:
+    needs: request
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+    uses: ./.github/workflows/native-engines.yml
+
   cortex:
-    needs: workstation
+    needs: [workstation, native-engines]
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
     timeout-minutes: 120
     env:
       AKSARA_CI_COMPILER_REPOSITORY: /tmp/aksara-compiler-repository
@@ -215,7 +220,12 @@ jobs:
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;27.2.12479018 ndk;29.0.13113456 cmake;3.22.1"
+      # Starts from the cache that android-release writes on main, and leaves no second copy of it.
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: true
+        env:
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: android-release
       # Cargo's Android target is not preinstalled on ubuntu-24.04 runners.
       # Install it for the active Rust toolchain before the Gradle Rust plugin invokes Cargo.
       - name: Install Rust Android ARM64 target
@@ -244,12 +254,6 @@ jobs:
           test "$downloaded" = true
           unzip -q "$archive" -d "$RUNNER_TEMP/aksara-gradle"
           echo "$RUNNER_TEMP/aksara-gradle/gradle-9.9.1/bin" >> "$GITHUB_PATH"
-      - name: Restore the video engine build cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.2.0
-        with:
-          path: android-native/integrations/checkouts/concat/engine-cache
-          key: video-engine-${{ runner.os }}-${{ hashFiles('android-native/integrations/upstreams.json', 'android-native/integrations/concat/**') }}
-          restore-keys: video-engine-${{ runner.os }}-
       - name: Prepare verified compiler repository with checksum-pinned mirrors
         env:
           GH_TOKEN: ${{ github.token }}
@@ -327,12 +331,14 @@ jobs:
           fi
           python3 android-native/ci/stage_online_workstation.py release workstation-payload \
             android-native/app/build/generated/cortex/assets "aksara-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-      - name: Build pinned Sherpa and stage verified built-in speech
+      - name: Fetch the native engines and stage verified built-in speech
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.13113456"
-          export PATH="$ANDROID_HOME/cmake/3.22.1/bin:$PATH"
-          bash android-native/ci/build_sherpa_onnx_android.sh
+          python3 android-native/ci/native_engines.py fetch concat-arm64-v8a --to "$RUNNER_TEMP/concat-engine"
+          python3 android-native/ci/native_engines.py fetch sherpa --to .native-build/artifacts
+          echo "ORG_GRADLE_PROJECT_aksaraConcatEngine=$RUNNER_TEMP/concat-engine" >> "$GITHUB_ENV"
           python3 android-native/ci/prepare_bundled_speech.py prepare "$RUNNER_TEMP/aksara-bundled-speech" .native-build/artifacts/sherpa-onnx-arm64
       - name: Derive an increasing version code
         id: version

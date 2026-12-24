@@ -17,8 +17,8 @@ Everything runs in one workflow, **Actions → Aksara Cortex Release** (`.github
 | Trigger | Builds and verifies | Signs with | Publishes |
 |---|---|---|---|
 | Pull request (`android-source-check.yml`) | The unsigned release application | Throwaway keys, inside tests only | Never |
-| Push or merge to `main` | Workstation, Cortex, release APK | Nothing | Never |
-| Run workflow: *Build and verify only*, *QA certificate* (default, any branch) | The same | A certificate made for that build and discarded | Never |
+| Push or merge to `main` (`android-source-check.yml`) | The debug and the unsigned release application | Nothing | Never |
+| Run workflow: *Build and verify only*, *QA certificate* (default, any branch) | Workstation, Cortex, release APK | A certificate made for that build and discarded | Never |
 | Run workflow: *Build and verify only*, *Release certificate* (`main` only) | The same | The owner's key | Never |
 | Run workflow: *Publish release* (`main` only) | The same | The owner's key | A GitHub release: a prerelease, or a stable one when *Stable* is chosen |
 

@@ -53,7 +53,16 @@ dependencies {
 }
 
 /** The Rust engine and its Kotlin bindings, built from this checkout's locked sources. */
-abstract class ConcatEngine @Inject constructor(private val processes: ExecOperations) : DefaultTask() {
+abstract class ConcatEngine @Inject constructor(
+    private val processes: ExecOperations,
+    private val storage: FileSystemOperations,
+) : DefaultTask() {
+    /** The same engine, already built from these inputs by CI; see `ci/native_engines.py`. */
+    @get:Optional
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val prebuilt: DirectoryProperty
+
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val script: RegularFileProperty
@@ -84,6 +93,13 @@ abstract class ConcatEngine @Inject constructor(private val processes: ExecOpera
 
     @TaskAction
     fun build() {
+        if (prebuilt.isPresent) {
+            val engine = prebuilt.get().asFile
+            for (abi in abis.get()) require(engine.resolve("jniLibs/$abi/libconcat_mobile.so").isFile) { "No built engine for $abi in $engine" }
+            storage.sync { from(engine.resolve("jniLibs")) { abis.get().forEach { include("$it/**") } }; into(libraries) }
+            storage.sync { from(engine.resolve("kotlin")); into(bindings) }
+            return
+        }
         processes.exec {
             commandLine(
                 "bash", script.get().asFile.path, ndk.get().asFile.path, onnxRuntime.singleFile.path,
@@ -98,9 +114,11 @@ val concatEngine = tasks.register<ConcatEngine>("concatEngine") {
     crates.set(layout.projectDirectory.dir("../../src/crates"))
     workspace.from(layout.projectDirectory.files("../../src/Cargo.toml", "../../src/Cargo.lock"))
     onnxRuntime.from(onnxRuntimeAar)
+    prebuilt.set(layout.dir(providers.gradleProperty("aksaraConcatEngine").map(::File)))
     // Phones are arm64. The debug build that CI opens on an emulator also carries the engine for it; nothing distributed does.
     val emulator = providers.gradleProperty("aksaraEmulatorAbi").orNull == "true" && !providers.gradleProperty("aksaraTestBuildType").isPresent
-    abis.set(listOf("arm64-v8a") + if (emulator) listOf("x86_64") else emptyList())
+    val both = listOf("arm64-v8a") + if (emulator) listOf("x86_64") else emptyList()
+    abis.set(providers.gradleProperty("aksaraEngineAbi").map { listOf(it) }.orElse(both))
     ndk.set(androidComponents.sdkComponents.ndkDirectory)
     libraries.set(layout.buildDirectory.dir("generated/concatEngine/jniLibs"))
     bindings.set(layout.buildDirectory.dir("generated/concatEngine/kotlin"))
