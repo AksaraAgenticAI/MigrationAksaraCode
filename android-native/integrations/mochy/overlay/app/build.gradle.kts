@@ -158,6 +158,8 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.json)
+    // The built-in catalog reads streams with the extractor Stream already ships, at the same version.
+    implementation(newpipeLibs.newpipe.extractor)
 
     coreLibraryDesugaring(libs.desugaring)
     implementation(libs.timber)
