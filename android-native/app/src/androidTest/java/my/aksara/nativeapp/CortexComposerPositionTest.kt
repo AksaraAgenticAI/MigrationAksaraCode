@@ -27,6 +27,7 @@ class CortexComposerPositionTest {
     private val input by lazy{aksara.app.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
     private val paste=By.desc("Paste command")
     private val enter=By.desc(Pattern.compile("Enter.*"))
+    private val island=By.desc("Aksara Dynamic Island")
 
     @Suppress("UNCHECKED_CAST")
     private fun sessions()=CortexPreviewViewModel::class.java.getDeclaredField("sessions").apply{isAccessible=true}.get(cortex) as SnapshotStateMap<CortexSlot,TerminalSession>
@@ -49,6 +50,9 @@ class CortexComposerPositionTest {
     private fun code(){
         aksara.tap(By.text("Code")){aksara.view(TerminalView::class.java)!=null}
         aksara.see(paste);aksara.see(enter)
+        // The island's greeting stays for eight seconds after launch and takes a row above the terminal. Positions are
+        // compared without it; no new greeting starts while Code is open.
+        aksara.until("the launch greeting has left the island"){aksara.find(island)==null}
     }
     private fun terminal():Rect{
         val at=IntArray(2);val view=aksara.view(TerminalView::class.java)!!
