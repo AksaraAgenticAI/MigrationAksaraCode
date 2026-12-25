@@ -1,5 +1,5 @@
 {
-  "archiveSha256": "31e26a39792dbb5c5de8975e440d4cd158e13ad822426d7b08ea60dc14c387f3",
+  "archiveSha256": "e38064d0311876a8dee7ba7185be7c04825355fbbc4c9122a274d158e4ea9288",
   "source": "Aksara Humanistic Assets v2; 242 authored WebP derivatives; 92 colored ink artworks preserving original opacity and silhouettes; 44 unchanged detail-preserving ink masks",
   "assets": {
     "add": {
@@ -1271,11 +1271,6 @@
       "resource": "humanistic_github",
       "category": "system",
       "sha256": "f1af92df5d65f58d01ecee6a50e5bc47b946f708840c215acf5e16b0ecbce679"
-    },
-    "hermes-agent": {
-      "resource": "humanistic_hermes_agent",
-      "category": "system",
-      "sha256": "fb8b4ede721d5fa2996fcf5f3c316ffcab56ebf0249418729d6e6849fbeeec46"
     },
     "linux": {
       "resource": "humanistic_linux",

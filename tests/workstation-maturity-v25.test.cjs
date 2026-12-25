@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.ok(c.includes('AksaraAccountEntry { dialog="Settings:Account" }'));
- for(const title of ['Keyboard','Ubuntu','OpenCode','Hermes','System Monitor'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ['Keyboard','Ubuntu','OpenCode','System Monitor'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('AksaraSettingsRow(uiLabel("About","Tentang"),"info"'));
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('"'+title+'","'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
@@ -23,7 +23,7 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
  assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
  assert.ok(c.includes('val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex")'));
- assert.ok(c.includes('runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor")'));
+ assert.ok(c.includes('runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Packages","GitHub","SSH","Doctor","Projects","Backup")'));
  assert.ok(c.includes('val preferred = if(runtimeEmpty) androidx.compose.ui.unit.Dp.Unspecified'));
  assert.ok(c.includes('"Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
@@ -73,7 +73,7 @@ test('a missing test tool stops CI by name instead of skipping its tests',()=>{
  assert.equal(clangd.ok,false);assert.equal(clangd.found,'not installed');assert.equal(clangd.install,'clangd');
  // An old version is as good as none.
  assert.equal(check([HOST[0]],()=>({status:0,stdout:'v18.20.4\n'}))[0].ok,false);
- for(const workflow of ['android-source-check','cortex-hermes-preflight']){
+ for(const workflow of ['android-source-check','cortex-agent-preflight']){
   const text=read(`.github/workflows/${workflow}.yml`);
   assert.ok(text.indexOf('node scripts/check-test-tools.cjs')<text.indexOf('tests/cortex-v101-v170-foundation.test.cjs')&&text.includes('check-test-tools'),workflow);
  }

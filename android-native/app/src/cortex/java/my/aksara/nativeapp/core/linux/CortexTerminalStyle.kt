@@ -45,7 +45,7 @@ internal object CortexTerminalStyle {
         view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         view.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, context.resources.displayMetrics).toInt().coerceAtLeast(1))
         // setTextSize and setTypeface each replace the renderer, so the shadow is applied after both.
-        view.setTypeface(context.resources.getFont(R.font.jetbrains_mono_semibold))
+        view.setTypeface(my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.jetbrains_mono_semibold))
         applyShadow(view, theme)
     }
 

@@ -34,7 +34,7 @@ class AutonomousRecoveryWorker(context:Context,params:WorkerParameters):Coroutin
         val manager=context.getSystemService(NotificationManager::class.java)
         if(!manager.areNotificationsEnabled())return Result.success()
         UnifiedNotificationEngine.ensureChannel(context,CHANNEL,"Aksara Autonomous · Recovery",NotificationManager.IMPORTANCE_DEFAULT)
-        val open=PendingIntent.getActivity(context,id.hashCode(),Intent(context,MainActivity::class.java).putExtra("autonomous_open_id",id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open=PendingIntent.getActivity(context,id.hashCode(),Intent(context,MainActivity::class.java).putExtra("autonomous_open_id",id).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val hint=AutonomousMediaService.resumeHint(context,id)
         val text=if(state=="recovered")"Hasil pemulihan tersedia. Buka Aksara untuk akses artifak." else if(hint!=null)"Task interrupted. Open Aksara to continue from the checkpoint." else "Task interrupted. Check the result or status before repeating it."
         UnifiedNotificationEngine.notify(context,id.hashCode(),UnifiedNotificationEngine.build(context,CHANNEL,my.aksara.nativeapp.R.drawable.aksara_runtime_status,

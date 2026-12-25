@@ -141,7 +141,7 @@ test("knowledge matches the implemented product",()=>{
  assert.ok(modes.length>=3);for(const mode of modes)assert.ok(section("thinking-context").text.includes(mode),mode);
  const wallpapers=read(app+"feature/chat/AksaraCustomize.kt");
  for(const m of wallpapers.match(/val builtInWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/to "([^"]+)"/g))assert.ok(section("customization").text.includes(m[1]),m[1]);
- assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,1,"customization says there is one live wallpaper");
+ assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,2,"customization says that both wallpapers have a live version");
  const attachments=[...read(app+"feature/chat/AttachmentsPopover.kt").matchAll(/AttachmentMenuItem\("([^"]+)","[^"]+","[^"]+"\)/g)].map(m=>m[1]);
  assert.ok(attachments.length>=10);
  for(const name of attachments)assert.ok(all.includes(name),name);
@@ -149,7 +149,7 @@ test("knowledge matches the implemented product",()=>{
  const entries=[...catalog.matchAll(/Entry\("(connector-[a-z]+)","([^"]+)"/g)];
  assert.equal(entries.length,4);
  for(const [,,name] of entries)assert.ok(offered.includes(name),name);
- assert.match(section("customization").text,/lalai ialah The Art of Returning/);
+ assert.match(section("customization").text,/lalai ialah A Parliament of Kittens/);
  assert.match(read(app+"core/design/AksaraAppearance.kt"),/val wallpaper:String=defaultWallpaperId/);
 });
 

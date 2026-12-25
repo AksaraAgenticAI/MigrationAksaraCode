@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const s=require("./lib/ui-source.cjs").cortexWorkspace();
 const n=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraRuntimeService.kt','utf8');
 test('Cortex fixed slots use real session count',()=>{
- assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
+ assert.match(s,/MAX_CORTEX_SESSIONS = 2/);
  assert.match(s,/val next = TerminalSession\(/);
  assert.match(s,/sessions\[CortexSlot.MAIN\] = next/);
  assert.match(s,/closing\.forEach \{ it\.finishIfRunning\(\) \}/);
@@ -18,7 +18,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/CortexTerminalStyle\.apply\(this,terminalTheme\)/);
  assert.match(s,/internal fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Backup"\),refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -46,7 +46,6 @@ test('Cortex header carries no resource indicators; System Monitor keeps the ful
 test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/OPENCODE\("OpenCode","opencode"/);
- assert.match(s,/HERMES\("Hermes Agent","hermes-agent"/);
  assert.match(s,/CortexSlot.entries/);
  assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
@@ -90,16 +89,14 @@ test('Enter icon has no separate circle, border or background',()=>{
  assert.match(motion,/pressLayer\.combinedClickable\(/);
 });
 
-test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{
+test('Agent bootstrap checks dependencies and installs the pinned OpenCode',()=>{
  const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
  assert.match(script,/curl:curl/);
  assert.match(script,/sudo apt-get install --no-remove -y/);
- assert.match(script,/ensure_agent_prerequisites "\$agent"[\s\S]*?"install_\$agent"/);
+ assert.match(script,/ensure_agent_prerequisites workstation[\s\S]*?"install_\$agent"/);
  assert.match(script,/cortex_receipt "\$state\/installed-\$agent" verified/);
- assert.match(script,/4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403/);
- assert.match(script,/tar -xOzf "\$archive" "\$member" > "\$tmp\/\$name"/);
- assert.match(script,/prepare_pinned_uv\s+official_stage venv 1200/);
- assert.match(script,/timeout 45 "\$entry\/uv" --version/);
+ assert.match(script,/fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360/);
+ assert.match(script,/tar -xOzf "\$archive" "\$member" > "\$tmp\/opencode"/);
 });
 
 test('Cortex agents use a consistent root path and OpenCode disables mouse capture',()=>{
@@ -108,10 +105,9 @@ test('Cortex agents use a consistent root path and OpenCode disables mouse captu
  const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
  assert.match(runtime,/Files.isSameFile\(root.toPath\(\), alias.toPath\(\)\)/);
  assert.match(runtime,/fun agentEnv\(/);
- assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app,slot==CortexSlot.HERMES\)/);
- assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context,hermesAppIdentity\)/);
+ assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app\)/);
+ assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context\)/);
  assert.match(script,/OPENCODE_CLI_CONFIG_CONTENT='\{"mouse":false\}'/);
- assert.match(script,/subprocess.run\(\[real, "--version"\]/);
 });
 
 test('Cortex GitHub and package panels stay concise and preserve package counts',()=>{
@@ -149,12 +145,12 @@ test('Cortex header holds the Dashboard, the selector and Settings',()=>{
 test('The Cortex Dashboard holds the Hub cards in the owner order, then the tutorials',()=>{
  const dashboard=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
  const cards=[...dashboard.matchAll(/DashboardModule\("[a-z-]+","([^"]+)","([^"]+)","[^"]+",route="([^"]+)",artwork=R\.drawable\.(\w+)\)/g)].map(m=>m.slice(1));
- assert.deepEqual(cards.map(c=>c[0]),["SSH","GitHub","Ubuntu","OpenCode","Packages","Doctor","Keyboard","Storage"]);
+ assert.deepEqual(cards.map(c=>c[0]),["SSH","GitHub","Ubuntu","OpenCode","Projects","Backup","Packages","Doctor","Keyboard","Storage"]);
  for(const [label,,route,artwork] of cards){
   assert.match(s,new RegExp('"'+route.replace("Settings:","")+'"(,"[^"]+")* -> '),label+" opens a page");
   assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
  }
- const order=['DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects','"cortex-dashboard-search"'].map(x=>dashboard.indexOf(x));
+ const order=['"cortex-dashboard-search"','TutorialResults(','DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
  assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
@@ -171,14 +167,14 @@ test('The Cortex Dashboard holds the Hub cards in the owner order, then the tuto
 
 test('Tutorial Library replaces the command catalogue with searchable step-by-step guides',()=>{
  assert.match(s,/internal fun CortexTutorialLibrary\(/);
- assert.match(s,/private val cortexTutorials=listOf/);
- assert.match(s,/CortexTutorial\("Git & GitHub","Connect GitHub","Beginner → Advanced"/);
+ const tutorials=require("./lib/ui-source.cjs").cortexPart("CortexTutorials");
+ // CortexTutorialsTest compares every label, place and command in them with the app.
+ assert.ok([...tutorials.matchAll(/CortexTutorial\("([a-z-]+)",/g)].length>=25);
+ for(const gone of ["java/my/aksara/nativeapp/core/linux/CortexAdvancedTutorials.kt","assets/cortex-advanced-tutorials.tsv"])
+  assert.ok(!fs.existsSync("android-native/app/src/cortex/"+gone),gone);
  const library=s.slice(s.indexOf('internal fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
- assert.match(library,/CortexSearchField\(query/);
- assert.match(library,/LazyColumn/);
- assert.match(library,/items\(tutorial\.steps\)/);
- assert.match(library,/Copy command/);
- assert.match(s,/CortexTutorialStep\("8 · Advanced: inspect remote"/);
+ assert.match(library,/onOpen\(tutorial\.place\)/);
+ assert.match(library,/tutorial\.trouble\.text\(english\)/);
  assert.doesNotMatch(s,/CortexCommandLibrary|cortexCommandLibrary|CortexCommandEntry/);
  assert.doesNotMatch(library,/← Library|tutorial\.level,color=uiTextColor\(muted\)/);
 });
@@ -203,7 +199,7 @@ test('Smart Clipboard shares the same UI, pastes without sending and can clear',
  assert.doesNotMatch(s,/clipboardPreview/);
 });
 
-test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizing',()=>{
+test('Cortex Ubuntu and OpenCode composer variants share Main Chat sizing',()=>{
  assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
  const command=s.slice(s.indexOf('internal fun CortexCommandBar('),s.indexOf('internal fun CortexModalAction('));
  assert.match(command,/if\(adaptive\)[\s\S]*heightIn\(min=48\.dp,max=164\.dp\)/);
@@ -215,9 +211,8 @@ test('Cortex header drops the selector; remaining chrome keeps its geometry',()=
  assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
  assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
  assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
- assert.doesNotMatch(thinking,/humanistic_hermes_agent/);
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
- assert.doesNotMatch(provider,/hermes/i);
+ assert.doesNotMatch(provider,/opencode/i);
 });
 test('Nothing sits above the empty composer; the reading rows live in the Dashboard',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
@@ -243,14 +238,13 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
 });
 test('New Cortex UI uses Humanistic icon identities and customizable text tokens without gold accents',()=>{
  assert.match(s,/AksaraSettingsRow\("Ubuntu","ubuntu"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
- assert.match(s,/Text\(step\.command,color=uiTextColor\(AksaraUnifiedGlass\.primary\)/);
- assert.match(s,/TextButton\(onClick=\{CortexClipboardHistory\.copy\(context,step\.title,step\.command,persist=true\)/);
+ assert.match(s,/AksaraText\(step\.command,[^\n]*color=AksaraUnifiedGlass\.primary\)/);
  const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
  assert.match(history,/manager\.setPrimaryClip\(clip\)/);
  assert.match(history,/ClipData\.newPlainText\(label,text\)/);
  assert.match(history,/putString\("clipboard_history",JSONArray\(items\)\.toString\(\)\)/);
  assert.match(history,/if\(persist&&eligible\(text\)\)/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Backup"\),refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.foregroundInk/);
  assert.doesNotMatch(shared,/AksaraColors\.gold|AksaraUnifiedGlass\.accent/);
@@ -264,7 +258,7 @@ test('Tutorial Library uses searchable scrollable cards and copyable code steps'
  assert.match(search,/AksaraGlobalSearchField\(/);
  assert.match(library,/CortexSearchField\(query/);
  assert.match(library,/LazyColumn/);
- assert.match(library,/items\(tutorial\.steps\)/);
+ assert.match(library,/items\(tutorial\.steps\.size\)/);
  assert.match(library,/Copy command/);
  const sharedHistory=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
   assert.match(sharedHistory,/clipboard_history/);
@@ -287,7 +281,6 @@ test('Hub rows use local Humanistic artwork, neutral material and Customize text
  const registry=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt","utf8");
  assert.match(registry,/"ubuntu" to R\.drawable\.humanistic_ubuntu/);
  assert.match(registry,/"opencode" to R\.drawable\.humanistic_opencode/);
- assert.match(registry,/"hermes-agent" to R\.drawable\.humanistic_hermes_agent/);
  // Clean Workspace (owner-approved 2026-12-21): no panel around the terminal; agent bubbles keep their glass.
  assert.doesNotMatch(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(s,/SessionChip|Role\.Tab/);

@@ -128,7 +128,7 @@ internal fun AksaraSettings(
                                             MemoryNavigationRow(uiLabel("Session","Sesi"),onSessions,enabled=canEdit)
                                             MemoryNavigationRow(uiLabel("Clear Memory","Kosongkan Memori"),{confirmClearMemory=true},enabled=canEdit,destructive=true)
                                             if(confirmClearMemory){
-                                                AksaraText(uiLabel("Turn memory off and clear saved notes, goals and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota, matlamat serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
+                                                AksaraText(uiLabel("Turn memory off and clear saved notes and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
                                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                                     AksaraButton(uiLabel("Cancel","Batal"),{confirmClearMemory=false},Modifier.weight(1f),height=36.dp)
                                                     AksaraButton(uiLabel("Clear","Kosongkan"),{onClearMemory();confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
@@ -159,12 +159,12 @@ internal fun AksaraSettings(
                                                 Spacer(Modifier.height(6.dp))
                                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                                     AksaraButton(uiLabel("Use draft","Guna draf"),{onUseDraft(item.text)},
-                                                        Modifier.weight(1f),height=31.dp,size=9.5f)
+                                                        Modifier.weight(1f),height=31.dp,size=10f)
                                                     AksaraButton(uiLabel("Delete","Padam"),{
                                                         scope.launch {
                                                             if(!onRemoveDraft(item.id))notice=draftDeleteFailed
                                                         }
-                                                    },Modifier.weight(1f),height=31.dp,size=9.5f)
+                                                    },Modifier.weight(1f),height=31.dp,size=10f)
                                                 }
                                             }
                                         }
@@ -312,7 +312,7 @@ internal fun AksaraIntelligenceDiagnostics(state:ChatState){
             edge.mentions.toString()+" sebutan bersama")
     }
     AksaraText(uiLabel("Counts co-occurrences in user messages only; not verified knowledge.","Hanya mengira sebutan bersama dalam mesej pengguna. Bukan pengetahuan yang terbukti."),
-        size=9.5f,color=AksaraColors.muted)
+        size=10f,color=AksaraColors.muted)
 }
 
 @Composable private fun MemoryNavigationRow(label:String,onClick:()->Unit,enabled:Boolean=true,destructive:Boolean=false){

@@ -57,7 +57,7 @@ internal object NativeRuntimeBus {
     )
     /** Shared metadata only: agents retain independent lifecycle and credentials. */
     fun publishAgentState(agent:String,status:String,elapsedMs:Long=0){
-        if(agent !in setOf("opencode","hermes"))return
+        if(agent!="opencode")return
         val normalized=when(status){
             "Idle"->"idle";"Installing"->"installing";"Running"->"running";"Cancelling"->"cancelling"
             "Completed","Verified","Completed Before Stop"->"ok"
@@ -67,10 +67,10 @@ internal object NativeRuntimeBus {
         publish("cortex.agent."+agent,normalized,elapsedMs,count=normalized in setOf("ok","partial","failed","cancelled","unknown"))
     }
     fun publishHeadlessState(agent:String,status:String,elapsedMs:Long=0){
-        if(agent !in setOf("opencode","hermes","python")||status !in setOf("running","ok","failed","cancelled","partial","unknown"))return
+        if(agent !in setOf("opencode","python")||status !in setOf("running","ok","failed","cancelled","partial","unknown"))return
         publish("execution.headless."+agent,status,elapsedMs,count=status!="running")
     }
-    fun agentReport():String = listOf("opencode","hermes","python").joinToString("\n"){id->
+    fun agentReport():String = listOf("opencode","python").joinToString("\n"){id->
         val interactive=state.value.latest["cortex.agent."+id]
         val headless=state.value.latest["execution.headless."+id]
         fun format(signal:Signal?)=(signal?.status?:"not observed")+(signal?.let{" · "+it.elapsedMs+" ms"}?:"")

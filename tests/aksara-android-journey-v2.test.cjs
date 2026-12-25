@@ -46,7 +46,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const provider=readUi(chat+"ProviderHealthContent.kt");
   const overview=provider.split('if(expandedId.isBlank()){')[1].split('}else{')[0];
   assert.doesNotMatch(overview,/AdaptiveNeuralOverview\(state,/);
-  assert.doesNotMatch(overview,/OpenCode · Hermes Agent|Installed|Ujian langsung dihadkan/);
+  assert.doesNotMatch(overview,/Installed|Ujian langsung dihadkan/);
   assert.match(overview,/ProviderConnectionStatus\.expected\.forEach/);
    assert.doesNotMatch(overview,/providerDisplayOrder\.chunked\(2\)/);
   assert.doesNotMatch(overview,/"kilo"|"ai_horde"/);
@@ -67,7 +67,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor, navigationInk = navigationInk\)/);
 
   // Agent runtimes are managed in Cortex, not in the AI Models directory.
-  assert.doesNotMatch(provider,/opencode|hermes/i);
+  assert.doesNotMatch(provider,/opencode/i);
   assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
   const settings=readUi(chat+"AksaraSettings.kt");
   assert.doesNotMatch(settings,/intelligencePage|intelligenceDetail|SettingsGroup\("Aksara Intelligence"/);
@@ -89,7 +89,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(voice,/onAudioRoute\(devices.firstOrNull\{it.first==choice\}\?\.second\)/);
   assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
   assert.match(voice,/AksaraDialogHeader\(/);
-  assert.match(voice,/onBack=\{voiceDialog=null\}/);
+  assert.match(voice,/onBack=\{closeDialog\(\)\}/);
   assert.match(voice,/var voiceDialog by remember/);
   assert.doesNotMatch(voice,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
   assert.doesNotMatch(voice,/AksaraButton\("×",\{modePicker=false\}/);
@@ -105,7 +105,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
 });
 
 
-test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with no IME override",()=>{
+test("Main Chat and OpenCode bubbles use a fixed 3dp backdrop blur with no IME override",()=>{
  const design=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt"),"utf8");
  const chat=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt"),"utf8");
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt"),"utf8");
@@ -124,12 +124,12 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,28);
+ assert.equal(B.REVISION,31);
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
   assert.ok(all.includes(fact),fact);
- assert.match(all,/Kilo digunakan oleh Adaptive dalam Chat; Hermes dalam Cortex mempunyai laluan Kilo sendiri/);
+ assert.match(all,/Kilo digunakan oleh Adaptive dalam Chat, bukan oleh agent Cortex/);
  // The Chat skill registry was retired; the brain must not advertise it.
  for(const gone of ["100 core playbook","Skill (dahulu Skill Plugins)","Connector (Skill dan MCP)"])assert.ok(!all.includes(gone),gone);
 });
@@ -141,7 +141,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V28/);
+ assert.match(brain,/AKSARA SHARED BRAIN V31/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);

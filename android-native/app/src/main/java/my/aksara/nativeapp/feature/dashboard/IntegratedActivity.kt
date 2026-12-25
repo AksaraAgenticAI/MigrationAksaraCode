@@ -16,11 +16,20 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
+import my.aksara.nativeapp.feature.chat.LiveMusic
+import my.aksara.nativeapp.feature.chat.LyricLine
+import my.aksara.nativeapp.feature.chat.SongOnStage
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
+import my.aksara.nativeapp.feature.chat.ThoughtState
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 import my.aksara.nativeapp.feature.chat.WorkspaceActivity
+import my.aksara.nativeapp.feature.chat.parseLyricLines
+import my.aksara.nativeapp.feature.chat.ReplyListener
+import my.aksara.nativeapp.feature.library.BookListener
+import my.aksara.nativeapp.feature.library.ReadAloud
 import my.aksara.nativeapp.feature.update.UpdateCenter
 import my.aksara.nativeapp.feature.update.UpdateState
 
@@ -55,11 +64,13 @@ private val integratedChannels=mapOf(
     "exports" to IntegratedChannel("editor",IntegratedWork.EXPORT),
     "status" to IntegratedChannel("firewall",IntegratedWork.PROTECTION)
 )
+/** Read aloud by Aksara's own process, which draws its own row; only an island inside an app needs it from here. */
+private val bookChannel="aksara_book" to IntegratedChannel("gutenberg",IntegratedWork.MEDIA)
 internal val integratedChannelIds:Set<String> get()=integratedChannels.keys
 
 /** One line per app and kind of work. Paused media is not running work; [held] keeps it a moment so it can go on. */
 internal fun integratedActivity(status:IntegratedStatus,held:Boolean=false):WorkspaceActivity? {
-    val channel=integratedChannels[status.channel]?:return null
+    val channel=integratedChannels[status.channel]?:bookChannel.second.takeIf{status.channel==bookChannel.first}?:return null
     if(!status.ongoing&&status.playing!=true&&!held)return null
     val name=DashboardModules.all.first{it.id==channel.module}.primary
     val work=if(status.playing!=null)IntegratedWork.MEDIA else channel.work
@@ -91,7 +102,7 @@ internal fun updateActivity(state:UpdateState):WorkspaceActivity? {
     return WorkspaceActivity("Update",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,page=UPDATE_PAGE)
 }
 
-private data class IntegratedEntry(val activity:WorkspaceActivity,val stop:(()->Unit)?,val controls:IslandMediaControls?=null)
+internal data class IntegratedEntry(val activity:WorkspaceActivity,val stop:(()->Unit)?,val controls:IslandMediaControls?=null)
 
 /** Music paused a moment ago stays in the island, so that it can be played again from there. */
 internal class PausedMedia(private val holdMs:Long=20_000L) {
@@ -145,13 +156,52 @@ private val artwork=HashMap<String,Pair<String,android.graphics.Bitmap?>>()
     return image
 }
 
-private fun readIntegrated(context:Context):List<IntegratedEntry> {
+/**
+ * The words of the song that is on. Mochy looks them up, as it does for its own player, and only when asked; it answers in
+ * its session's extras. Asking happens while Aksara is on screen and the song plays, once for each song.
+ */
+internal class SongLyrics {
+    private var asked:String?=null
+    private var raw="";private var lines=emptyList<LyricLine>()
+    /** [answeredFor] and [lrc] are what the session holds now, possibly still for the song before. */
+    @Synchronized fun of(song:String?,playing:Boolean,answeredFor:String?,lrc:String?,ask:()->Unit):List<LyricLine> {
+        if(song.isNullOrEmpty())return emptyList()
+        if(answeredFor!=song){if(playing&&asked!=song){asked=song;ask()};return emptyList()}
+        if(lrc.orEmpty()!=raw){raw=lrc.orEmpty();lines=parseLyricLines(raw)}
+        return lines
+    }
+}
+private val songLyrics=SongLyrics()
+private const val LYRICS_COMMAND="my.aksara.media.action.LYRICS"
+private const val LYRICS_SONG="vivomusicmix.extra.key.meidia_id"
+private const val LYRICS_TEXT="vivomusicmix.extra.key.lyric"
+
+/**
+ * What an island inside the app [own] shows: the work of the others, never what that app has on its own screen. A
+ * firewall that is simply on is no news there.
+ */
+internal fun shownInside(own:String,channel:String?):Boolean =
+    channel==bookChannel.first||channel==CHAT_CHANNEL||integratedChannels[channel]?.let{it.module!=own&&it.work!=IntegratedWork.PROTECTION}==true
+private const val CHAT_CHANNEL="aksara_chat_runtime"
+
+/** An answer that is being written while the person is in another app. Its notification has the time and the Stop. */
+private fun answering(notification:Notification):IntegratedEntry {
+    val now=SystemClock.elapsedRealtime()
+    val started=(now-(System.currentTimeMillis()-notification.`when`)).takeIf{notification.`when`>0L&&it in 1..now}
+    val stop=notification.actions?.lastOrNull()?.actionIntent
+    return IntegratedEntry(WorkspaceActivity("Aksara",ThoughtState.WORKING.label(true),startedAtElapsedMs=started,page="chat",thought=ThoughtState.WORKING),
+        stop?.let{{runCatching{it.send()};Unit}})
+}
+
+/** [inside]: the app whose island this is, or null for Aksara's own. */
+internal fun readIntegrated(context:Context,inside:String?=null):List<IntegratedEntry> {
     val manager=context.getSystemService(NotificationManager::class.java)?:return emptyList()
     val posted=runCatching{manager.activeNotifications}.getOrDefault(emptyArray())
     val now=SystemClock.elapsedRealtime()
     val entries=posted.mapNotNull{row->
         val notification=row.notification
-        val channel=notification.channelId?.takeIf{it in integratedChannels}?:return@mapNotNull null
+        val channel=notification.channelId?.takeIf{if(inside==null)it in integratedChannels else shownInside(inside,it)}?:return@mapNotNull null
+        if(channel==CHAT_CHANNEL)return@mapNotNull answering(notification)
         val extras=notification.extras
         val controller=BundleCompat.getParcelable(extras,Notification.EXTRA_MEDIA_SESSION,MediaSession.Token::class.java)?.let{MediaController(context,it)}
         val playback=controller?.playbackState
@@ -165,7 +215,9 @@ private fun readIntegrated(context:Context):List<IntegratedEntry> {
                 metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
                 playing==true,metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
                 playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
-                actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L,actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L)
+                actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L,actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L,
+                if(channel!="mochy_playback")emptyList() else it.extras.let{words->songLyrics.of(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID),playing==true,
+                    words?.getString(LYRICS_SONG),words?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)}},canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L)
         }
         val activity=integratedActivity(IntegratedStatus(channel,title,row.isOngoing,playing,
             extras.getInt(Notification.EXTRA_PROGRESS),extras.getInt(Notification.EXTRA_PROGRESS_MAX),
@@ -178,11 +230,12 @@ private fun readIntegrated(context:Context):List<IntegratedEntry> {
         }
         val controls=controller?.let{player->IslandMediaControls(artworkOf(channel,media?.title+"\n"+media?.artist,metadata,notification,context),
             playPause={if(player.playbackState?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING))player.transportControls.pause() else player.transportControls.play()},
-            previous={player.transportControls.skipToPrevious()},next={player.transportControls.skipToNext()})}
+            previous={player.transportControls.skipToPrevious()},next={player.transportControls.skipToNext()},seek={player.transportControls.seekTo(it)})}
         IntegratedEntry(activity,stop,controls)
     }.distinctBy{it.activity.label}
     val finished=buildMap{
         for(row in posted){
+            if(inside!=null&&!shownInside(inside,row.notification.channelId))continue
             if(row.notification.channelId=="newpipe"&&row.id==STREAM_DOWNLOADS_DONE)put("Stream Downloads",row.postTime)
             // This id also reports a cancelled or failed export; only its own "saved" sentence means success.
             if(row.notification.channelId=="exports"&&row.id==EDITOR_EXPORT_ENDED&&
@@ -203,23 +256,8 @@ internal class BackgroundAnnouncements(private val announceMs:Long=6_000L) {
 }
 private val announcements=BackgroundAnnouncements()
 
-/** Read only while Aksara is on screen: there is no island to update otherwise. */
-@Composable internal fun rememberIntegratedActivities():List<WorkspaceActivity> {
-    val context=LocalContext.current.applicationContext
-    val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var entries by remember{mutableStateOf<List<IntegratedEntry>>(emptyList())}
-    LaunchedEffect(context,lifecycle){
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
-            while(true){
-                val read=withContext(Dispatchers.Default){
-                    val found=readIntegrated(context)
-                    announcements.apply(found.map{it.activity},SystemClock.elapsedRealtime()).zip(found){activity,entry->entry.copy(activity=activity)}
-                }
-                if(read.map{it.activity to it.controls?.artwork}!=entries.map{it.activity to it.controls?.artwork})entries=read
-                delay(if(read.isEmpty())2_000L else 1_000L)
-            }
-        }
-    }
+/** The buttons of the island reach the running work through this registry. */
+@Composable internal fun RegisterControls(entries:List<IntegratedEntry>) {
     entries.forEach{entry->
         val stop=entry.stop
         if(stop!=null)key(entry.activity.label){
@@ -240,6 +278,30 @@ private val announcements=BackgroundAnnouncements()
             }
         }
     }
+}
+
+/** Read only while Aksara is on screen: there is no island to update otherwise. */
+@Composable internal fun rememberIntegratedActivities():List<WorkspaceActivity> {
+    val context=LocalContext.current.applicationContext
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    var entries by remember{mutableStateOf<List<IntegratedEntry>>(emptyList())}
+    LaunchedEffect(context,lifecycle){
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
+            while(true){
+                val read=withContext(Dispatchers.Default){
+                    val found=readIntegrated(context)
+                    announcements.apply(found.map{it.activity},SystemClock.elapsedRealtime()).zip(found){activity,entry->entry.copy(activity=activity)}
+                }
+                if(read.map{it.activity to it.controls?.artwork}!=entries.map{it.activity to it.controls?.artwork})entries=read
+                delay(if(read.isEmpty())2_000L else 1_000L)
+            }
+        }
+    }
+    RegisterControls(entries)
+    val music=entries.any{it.activity.module=="music"&&it.activity.media?.playing==true}
+    DisposableEffect(music){LiveMusic.playing=music;onDispose{LiveMusic.playing=false}}
+    val mochy=entries.firstOrNull{it.activity.module=="music"&&it.activity.media!=null}
+    DisposableEffect(mochy){SongOnStage.song=mochy?.activity?.media;SongOnStage.controls=mochy?.controls;onDispose{SongOnStage.song=null;SongOnStage.controls=null}}
     val update by UpdateCenter.state.collectAsState()
     val updating=updateActivity(update)
     if(updating!=null&&update.release!=null)DisposableEffect(Unit){
@@ -247,5 +309,22 @@ private val announcements=BackgroundAnnouncements()
         NativeRuntimeBus.cancellations.register(updating.label,owner){UpdateCenter.cancel()}
         onDispose{NativeRuntimeBus.cancellations.unregister(updating.label,owner)}
     }
-    return remember(entries,updating){listOfNotNull(updating)+entries.map{it.activity}}
+    val reading=listOf(BookListener.LABEL to BookListener,ReplyListener.LABEL to ReplyListener).mapNotNull{(label,read)->key(label){readAloud(label,read)}}
+    return remember(entries,updating,reading){listOfNotNull(updating)+reading+entries.map{it.activity}}
+}
+
+/** What waits stays a moment, as paused music does; the page and the notification go on from there. */
+@Composable private fun readAloud(label:String,read:ReadAloud):WorkspaceActivity? {
+    val context=LocalContext.current
+    val now=read.activity(uiLabel("en","ms")=="ms")
+    var held by remember{mutableStateOf(false)}
+    LaunchedEffect(read.playing,now!=null){if(read.playing)held=true else{delay(20_000L);held=false}}
+    if(now!=null)DisposableEffect(Unit){
+        val owner=Any()
+        val controls=IslandMediaControls(null,playPause={read.pauseOrResume(context)},previous={read.skip(-1)},next={read.skip(1)})
+        NativeRuntimeBus.media[label]=controls
+        NativeRuntimeBus.cancellations.register(label,owner){read.stop()}
+        onDispose{NativeRuntimeBus.media.remove(label);NativeRuntimeBus.cancellations.unregister(label,owner)}
+    }
+    return now?.takeIf{held||read.playing}
 }

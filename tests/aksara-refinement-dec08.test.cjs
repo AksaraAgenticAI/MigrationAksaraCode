@@ -35,22 +35,10 @@ test('Cortex Settings and System Monitor share content-fit modal without scroll'
  assert.ok(modal.includes('if(!preferredHeight.isSpecified) Modifier.wrapContentHeight()'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
 });
-test('Cortex advanced catalog is offline and retains copy-only execution boundary',()=>{
- const rows=read(root+'cortex/assets/cortex-advanced-tutorials.tsv').trim().split('\n').map(x=>x.split('\t'));
- assert.equal(rows.length,150);
- assert.equal(new Set(rows.map(x=>x[0])).size,25);
- assert.equal(new Set(rows.map(x=>x.slice(0,2).join(':'))).size,150);
- assert.ok(rows.every(x=>x.length===7&&x.every(Boolean)));
- const c=require("./lib/ui-source.cjs").cortexWorkspace(),lib=read(cortex+'CortexAdvancedTutorials.kt');
- assert.ok(c.includes('CortexAdvancedTutorials.load(context,english)'));
- assert.ok(c.includes('cortexTutorials.map{if(english)it.englishCopy() else it.malayCopy()}'));
- const ms=read(root+'cortex/assets/cortex-advanced-tutorials-ms.tsv').trim().split('\n').map(x=>x.split('\t'));
- assert.equal(ms.length,rows.length);
- for(let i=0;i<rows.length;i++){assert.equal(ms[i].length,6);assert.deepEqual(ms[i].slice(0,2),rows[i].slice(0,2));assert.ok(ms[i].every(Boolean));}
- assert.ok(lib.includes('malayCopy(tutorial,translated)'));
- assert.ok(c.includes('CortexClipboardHistory.copy(context,step.title,step.command,persist=true)'));
- assert.ok(lib.includes('context.assets.open(asset)'));
- assert.ok(!lib.includes('ProcessBuilder'));
+test('Cortex tutorials are offline and only copy a command',()=>{
+ const library=read(cortex+'CortexTutorialLibrary.kt'),tutorials=read(cortex+'CortexTutorials.kt');
+ assert.ok(library.includes('CortexClipboardHistory.copy(context,tutorial.title.text(english),step.command,persist=true)'));
+ for(const source of [library,tutorials])assert.doesNotMatch(source,/ProcessBuilder|setInput|routeComposer|http[s]?:\/\/[a-z]+\.[a-z]+\/.*open/);
 });
 test('Clipboard stores explicit tutorial copies; no auto-send, bounded history',()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace(),h=read(root+'main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt');

@@ -133,7 +133,17 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         ambient = ambient, clearAttachment = { activeAttachment = null },
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
-    private val inferenceTransport = ChatInferenceTransport(mutable, { savedContext }, { savedContext = it }, ::refreshProviders)
+    internal val backup = ChatBackupCoordinator(
+        app, mutable, store, contextStore, pendingStore, archiveMutex, contextMutex, pendingMutex,
+        storageReadable = { storageReadable }, contextReadable = { contextReadable }, pendingReadable = { pendingReadable },
+        archiveMutation = { archiveMutation }, setArchiveMutation = { archiveMutation = it }, incrementEraseEpoch = { eraseEpoch++ },
+        readContext = { savedContext }, writeContext = { savedContext = it },
+        workspaceCheckpoint = workspaceCheckpoint, sessionMarks = sessionMarks, derivedContext = derivedContext,
+        clearAttachment = { activeAttachment = null }, clearAnswerDiagnostics = ::clearAnswerDiagnostics
+    )
+    private val inferenceTransport = ChatInferenceTransport(mutable, { savedContext }, { savedContext = it }, ::refreshProviders) { english, malay ->
+        my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(), english, malay)
+    }
     private val turnHost = ChatTurnHost(app, api, nativeBridge, mutable, { savedContext }, { savedContext = it },
         { contextReadable }, { storageReadable }, ::persistContext, ::persistArchive, ::commitOwnerMemory, derivedContext, contextMaintenance,
         approve = ::awaitMcpApproval, checkpointConnectorWrite = ::checkpointConnectorWrite, productKnowledge = ::productKnowledge)
@@ -148,6 +158,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     init {
         runCatching{ProviderTelemetry.initialize(app)}
         NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
+        viewModelScope.launch{ReplyListener.watch(app,state)}
         viewModelScope.launch {
             try {
                 ChatGptTrialOwner.initialize(app)
@@ -156,7 +167,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 var canonicalMigrationPending=false
                 try {
                     val stored=withContext(Dispatchers.IO) { contextStore.load() }
-                    savedContext=AksaraContinuousLearning.restore(stored)
+                    savedContext=withContext(Dispatchers.Default) { AksaraContinuousLearning.restore(stored) }
                     canonicalMigrationPending=stored.memoryNotes!=savedContext.memoryNotes||stored.learning.factStamps!=savedContext.learning.factStamps
                 }
                 catch (e: CancellationException) { throw e }
@@ -200,7 +211,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     messages=restored,restoredWorkspace=acceptedWorkspace,
                     memoryEnabled = savedContext.memoryEnabled && contextReadable, memoryNotes = if(contextReadable)savedContext.memoryNotes else "",
                     learning=AksaraContinuousLearning.snapshot(savedContext),
-                    personalGoals=if(contextReadable&&savedContext.memoryEnabled)savedContext.personalGoals else emptyList(),
                     pendingDrafts = drafts) }
                 if(archive!=snapshot.messages)persistArchive()
                 scheduleDeferredMemory()
@@ -310,9 +320,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             }
         }
     }
-    fun setMemory(enabled: Boolean, notes: String) = setMemoryInternal(enabled,notes,false)
-    internal fun clearMemory() = setMemoryInternal(false,"",true)
-    private fun setMemoryInternal(enabled:Boolean,notes:String,clearGoals:Boolean) {
+    fun setMemory(enabled: Boolean, notes: String) = setMemoryInternal(enabled,notes)
+    internal fun clearMemory() = setMemoryInternal(false,"")
+    private fun setMemoryInternal(enabled:Boolean,notes:String) {
         if (!state.value.loaded || !contextReadable || state.value.busy || archiveMutation) {
             mutable.update { it.copy(error = "Memory settings could not be saved yet. The original file is kept.") }
             return
@@ -331,7 +341,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val beforeMemoryEdit = savedContext
         val beforeSummaryStatus = state.value.summaryStatus
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes,
-            personalGoals=if(clearGoals)emptyList() else savedContext.personalGoals,
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
             learning=if(!enabled&&notes.isBlank())LearningLedger() else if(!enabled||notes!=savedContext.memoryNotes)
@@ -354,7 +363,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
         mutable.update { it.copy(memoryEnabled = enabled, memoryNotes = savedContext.memoryNotes,
-            personalGoals=if(enabled)savedContext.personalGoals else emptyList(),
             learning=AksaraContinuousLearning.snapshot(savedContext),
             summaryStatus=if(beforeMemoryEdit.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus) }
         viewModelScope.launch {
@@ -371,7 +379,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     savedContext = beforeMemoryEdit
                     mutable.update { it.copy(memoryEnabled = beforeMemoryEdit.memoryEnabled,
                         memoryNotes = beforeMemoryEdit.memoryNotes,
-                        personalGoals=if(beforeMemoryEdit.memoryEnabled)beforeMemoryEdit.personalGoals else emptyList(),
                         learning = AksaraContinuousLearning.snapshot(beforeMemoryEdit),
                         summaryStatus = beforeSummaryStatus,
                         error = "Memory notes could not be saved. Try again.") }
@@ -386,6 +393,14 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
+    /** For Search Chats: conversations with the same meaning, from the recall index on this device. */
+    suspend fun searchMeaning(query:String):List<String> {
+        if(!state.value.memoryEnabled)return emptyList()
+        return try{derivedContext.searchMeaning(query)}
+        catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){emptyList()}
+        catch(_:LinkageError){emptyList()}
+    }
     fun restoreSession(startId: String) {
         if (state.value.busy||archiveMutation) return
         journeyGeneration++
@@ -523,9 +538,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         viewModelScope.launch{
             val notice=try{withContext(Dispatchers.IO){when{
-                command.startsWith("/agent queue add:",true)->AutonomousMediaService.appendQueue(app,command.substringAfter(":")).toString()+" tugasan ditambah ke queue."
-                command.equals("/agent pause",true)->if(AutonomousMediaService.pauseQueue(true))"Queue dijeda selepas tugasan aktif." else "Tiada queue aktif."
-                command.equals("/agent continue",true)->if(AutonomousMediaService.pauseQueue(false))"Queue disambung." else "Tiada queue aktif."
+                command.startsWith("/agent queue add:",true)->AutonomousMediaService.appendQueue(app,command.substringAfter(":")).toString()+my.aksara.nativeapp.core.design.backgroundUiLabel(app," tasks added to the queue."," tugasan ditambah ke queue.")
+                command.equals("/agent pause",true)->if(AutonomousMediaService.pauseQueue(true))my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The queue pauses after the current task.","Queue dijeda selepas tugasan aktif.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active queue.","Tiada queue aktif.")
+                command.equals("/agent continue",true)->if(AutonomousMediaService.pauseQueue(false))my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The queue continues.","Queue disambung.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active queue.","Tiada queue aktif.")
                 else->AutonomousTaskQueue.status(app).take(350)
             }}}catch(e:CancellationException){throw e}catch(e:Exception){e.message?.take(200)?:"Queue instruction failed."}
             mutable.update{it.copy(error=notice)}
@@ -584,7 +599,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
             val entries=capture.savedEntries.ifEmpty{AksaraMemoryProfile.learn("",memoryQuestion).lines().filter{it.isNotBlank()}}
             val saved=capture.receipt&&(management||entries.isNotEmpty()&&entries.all{it in savedContext.memoryNotes.lines()})
-            finishLocally(OwnerMemoryReply.text(turnHost.memoryAvailable,capture.failed,saved,management,entries),OwnerMemoryReply.MODEL,saved)
+            finishLocally(OwnerMemoryReply.text(turnHost.memoryAvailable,capture.failed,saved,management,entries){english,malay->my.aksara.nativeapp.core.design.backgroundUiLabel(app,english,malay)},OwnerMemoryReply.MODEL,saved)
             return
         }
         // Saved notes normally reach the selected model, which understands recall in any wording. The local
@@ -602,8 +617,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val archiveRequest=if(turn.nativeEligible)NativeEpisodicMemory.request(memoryQuestion) else null
         if(archiveRequest!=null&&(turn.localOnly||!archiveRequest.cloud)){
             finishLocally(when {
-                !archive.available -> "Memori tidak tersedia."
-                archiveRequest.topic.isBlank() -> "Format: ingat sesi lama: topik"
+                !archive.available -> my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Memory is unavailable.","Memori tidak tersedia.")
+                archiveRequest.topic.isBlank() -> my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Write: recall old session: topic","Format: ingat sesi lama: topik")
                 else -> NativeEpisodicMemory.render(archive.hits(archiveRequest.copy(cloud = false)))
             },"native-episodic-v1")
             return
@@ -658,12 +673,12 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         val recalled=archiveRequest?.let{archive.hits(it)}.orEmpty()
         if(archiveRequest!=null){
-            val local=if(!turnHost.memoryAvailable)"Memori tidak tersedia."
+            val local=if(!turnHost.memoryAvailable)my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Memory is unavailable.","Memori tidak tersedia.")
                 else if(archiveRequest.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Adaptive yang layak)."
                 else if(recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
             if(local!=null){finishLocally(local,"native-episodic-v1");return}
         }else if(turn.nativeEligible){
-            withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(app,question)}.getOrElse{"Snapshot setempat tidak tersedia."}}
+            withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(app,question)}.getOrElse{my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The snapshot on this device is unavailable.","Snapshot setempat tidak tersedia.")}}
                 ?.let{finishLocally(it,"native-ecosystem-v1");return}
         }
         ownerCommands.answer(turn,api)?.let{finishLocally(it.text,it.model);return}
@@ -817,7 +832,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 mutable.update{it.copy(responsePhase="connecting")}
                 val (model,reply)=ChatGptTrialOwner.respondTurn(handoff)
                 if(reply.calls.isNotEmpty()||reply.text.isBlank())observation else observation.copy(
-                    reply=reply.text+"\n\nBerdasarkan analisis lampiran daripada "+observation.provider+".",
+                    reply=reply.text+"\n\n"+my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),"Based on the attachment analysis from ","Berdasarkan analisis lampiran daripada ")+observation.provider+".",
                     provider="chatgpt_plan",model=model,nativeAudit=observation.nativeAudit+
                         mapOf("Access mode" to "ChatGPT (Codex)","Delegated observation provider" to observation.provider,
                             "Delegated observation model" to observation.model,"Raw attachment shared with ChatGPT" to "No"))

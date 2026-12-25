@@ -10,12 +10,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     targetProjectPath = ":app"
-    testBuildType = "benchmark"
+    // The benchmark runs in its own process, so it can stop and restart the application.
+    experimentalProperties["android.experimental.self-instrumenting"] = true
+    buildTypes {
+        create("benchmark") {
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+androidComponents.beforeVariants { it.enable = it.buildType == "benchmark" }
 dependencies {
     implementation("androidx.benchmark:benchmark-macro-junit4:1.5.0")
     implementation("androidx.test:runner:1.6.2")

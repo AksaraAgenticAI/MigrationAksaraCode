@@ -38,7 +38,7 @@ test('shared workspace excludes concurrent agents; independent projects and canc
  assert.equal(retry.status,23,'lock was not released or exit code changed');
  b.proc.kill('SIGTERM');assert.equal(await b.done,143);
 });
-test('Hermes products failure and retry preserve actual exit status, earlier stages and user memory',()=>{
+test('a failed OpenCode install leaves no receipt, repairs from cache and keeps the user profile',()=>{
  const r=spawnSync('python3',['android-native/ci/test-cortex-bootstrap.py'],{encoding:'utf8',timeout:60000});
  assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
 });
@@ -49,7 +49,7 @@ test('host cannot generate passing Android acceptance evidence',t=>{
  const r=spawnSync('python3',['android-native/app/src/cortex/assets/cortex-foundation/aksara-acceptance.py','--output',output],{encoding:'utf8',env:{...process.env,CORTEX_ROOT:''},timeout:5000});
  assert.equal(r.status,2,r.stderr);
  const evidence=JSON.parse(fs.readFileSync(output));
- assert.equal(Object.keys(evidence.tests).length,46);
+ assert.equal(Object.keys(evidence.tests).length,34);
  assert.deepEqual([...new Set(Object.values(evidence.tests).map(x=>x.status))],['BLOCKED']);
  assert.deepEqual(evidence.workloads,{});
 });
@@ -82,11 +82,6 @@ test('acceptance deadlines terminate supervised process trees and retain complet
  const r=spawnSync('python3',['android-native/ci/test-cortex-process-capture.py'],{encoding:'utf8',timeout:30000});
  assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
 });
-test('Hermes bridge cancels only its admitted task and preserves truthful unknown outcomes (fixtures)',()=>{
- const r=spawnSync('python3',['android-native/ci/test-cortex-hermes-bridge.py'],{encoding:'utf8',timeout:30000});
- assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
-});
-
 test('Cortex workspace binds commands to immutable named targets and reports real exits', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cortex-project-'));
   t.after(() => fs.rmSync(home, {recursive:true, force:true}));
@@ -287,11 +282,10 @@ assert pathlib.Path.cwd().name=="project" and sys.stdin.read()=="a literal objec
 job=os.environ["AKSARA_NATIVE_JOB_ID"]
 nonce="c"*32
 session="fixture-"+agent
-secret=os.environ.get("OPENROUTER_API_KEY") if agent=="opencode" else os.environ.get("AKSARA_BYOK_KEY")
+secret=os.environ.get("OPENROUTER_API_KEY")
 if secret:
     assert secret=="cortex-fixture-vault-key"
-    assert (agent=="opencode" and sys.argv[sys.argv.index("--model")+1]=="openrouter/fixture"
-            or agent=="hermes" and os.environ.get("AKSARA_BYOK_MODEL")=="fixture")
+    assert sys.argv[sys.argv.index("--model")+1]=="openrouter/fixture"
     session="vault-"+session
 if os.environ.get("CORTEX_FIXTURE_INTERRUPTED")=="1":
     print(json.dumps(dict(session_id=session,type="started")),flush=True)
@@ -309,14 +303,9 @@ for i in range(250):
     if decision.is_file(): break
     time.sleep(.02)
 assert json.loads(decision.read_text())["choice"]=="once"
-if agent=="opencode":
-    emit(type="tool_use",part=dict(tool="mcp_fixture",id="call",state=dict(status="completed",input=dict(command="sensitive fixture argument"),metadata=dict(exitCode=0))))
-    emit(type="text",part=dict(text="fixture response"+(" "+secret if secret else "")))
-    emit(type="step_finish",part=dict(reason="stop"))
-else:
-    emit(type="tool_use",name="mcp_fixture",tool_call_id="call",input=dict(command="sensitive fixture argument"))
-    emit(type="tool_result",tool_call_id="call",output='{"exit_code":0}')
-    emit(type="result",exit_code=0,text="fixture response"+(" "+secret if secret else ""))
+emit(type="tool_use",part=dict(tool="mcp_fixture",id="call",state=dict(status="completed",input=dict(command="sensitive fixture argument"),metadata=dict(exitCode=0))))
+emit(type="text",part=dict(text="fixture response"+(" "+secret if secret else "")))
+emit(type="step_finish",part=dict(reason="stop"))
 `,{mode:0o700});
  const project=path.join(home,'project');
  fs.mkdirSync(project);
@@ -327,9 +316,7 @@ else:
  const routeArgs=['--vault-profile',profile];
  const cases=[
   {backend:'opencode',vault:false,args:[],extra:{}},
-  {backend:'hermes',vault:false,args:[],extra:{}},
   {backend:'opencode',vault:true,args:[...routeArgs,'--vault-model','openrouter/fixture','--mode','plan'],extra:{OPENROUTER_API_KEY:secret,AKSARA_NATIVE_PROVIDER_ENV:'1'}},
-  {backend:'hermes',vault:true,args:routeArgs,extra:{AKSARA_BYOK_KEY:secret,AKSARA_BYOK_MODEL:'fixture'}},
  ];
  for(const [i,{backend,vault,args,extra}] of cases.entries()){
   const job=String(i+1).repeat(32);
@@ -349,11 +336,11 @@ else:
   const receipt=JSON.parse(output.trim().split('\n').at(-1));
   assert.equal(receipt.session,decision.session);
   assert.equal(receipt.answer,'fixture response'+(vault?' <redacted>':''));
-  assert.deepEqual(receipt.tool_receipts,[{tool:'mcp_fixture',status:backend==='opencode'?'completed':'returned',exit_code:0}]);
+  assert.deepEqual(receipt.tool_receipts,[{tool:'mcp_fixture',status:'completed',exit_code:0}]);
   assert.doesNotMatch(output,/sensitive fixture argument/);
   assert.ok(!output.includes(secret));
   assert.deepEqual(JSON.parse(invoke(['recover','named',revision,backend,...(vault?routeArgs:[])]).stdout),
-    {session:decision.session,outcome:'complete',mode:vault&&backend==='opencode'?'plan':'build'});
+    {session:decision.session,outcome:'complete',mode:vault?'plan':'build'});
  }
  assert.equal(invoke(['last','named',revision,'opencode']).stdout.trim(),'fixture-opencode');
  assert.equal(invoke(['last','named',revision,'opencode',...routeArgs]).stdout.trim(),'vault-fixture-opencode');

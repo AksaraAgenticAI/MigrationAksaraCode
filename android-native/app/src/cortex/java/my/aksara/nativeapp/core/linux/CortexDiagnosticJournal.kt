@@ -5,7 +5,7 @@ import java.io.RandomAccessFile
 
 /** Private, bounded diagnostic history. Prompts, assistant text and tool payloads stay out. */
 internal class CortexDiagnosticJournal(private val directory:File,private val id:String) {
-    init { require(id in setOf("opencode","hermes","installer")) }
+    init { require(id in setOf("opencode","installer")) }
     private val file get()=File(directory,"$id.log")
     @Synchronized fun append(message:String) {
         runCatching {

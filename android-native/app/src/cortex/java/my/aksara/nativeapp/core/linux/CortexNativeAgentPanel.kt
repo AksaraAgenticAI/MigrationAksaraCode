@@ -42,7 +42,7 @@ private fun AgentMarkdown(value:String) {
 }
 
 /** Name of the engine that produced a reply: the real CLI, not a product alias. */
-internal fun cortexEngineName(slot:CortexSlot)=when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"opencode";CortexSlot.HERMES->"hermes"}
+internal fun cortexEngineName(slot:CortexSlot)=when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"opencode"}
 
 /** Main Chat's bubble: same type scale, padding, tints and minimum width, so a short reply never wraps per letter.
  * The engine is named once in the panel header and in Settings, not on every reply. */
@@ -206,8 +206,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         },confirmButton={TextButton(onClick={controller.dismissArtifactNotice(slot)}){Text(uiLabel("Close","Tutup"),color=uiAccent())}},dismissButton={TextButton(onClick={controller.dismissArtifactNotice(slot);onArtifacts(storageFolder)}){Text(uiLabel("Storage","Storan"),color=uiAccent())}})
     }
     previewArtifact?.let{relative->CortexArtifactPreview(relative,vm,onClose={previewArtifact=null;previewPosition=null},onExport={previewArtifact=null;previewPosition=null;onArtifacts(storageFolder)},initialPosition=previewPosition,onRelated={entry,position->previewPosition=position;previewArtifact=entry.relative})}
-    val stages=if(slot==CortexSlot.OPENCODE)listOf("preflight" to uiLabel("Environment Preflight","Semakan Awal Persekitaran"),"download" to uiLabel("Download & SHA256 Verification","Muat Turun & Pengesahan SHA256"),"extract" to uiLabel("Binary Extraction","Pengekstrakan Binari"),"launcher" to uiLabel("Native Launcher Verification","Pengesahan Pelancar Native"),"receipt" to uiLabel("Installation Receipt","Rekod Pemasangan"))
-        else listOf("preflight" to uiLabel("Environment Preflight","Semakan Awal Persekitaran"),"source" to uiLabel("Pinned Repository","Repositori Ditetapkan"),"environment" to uiLabel("UV & Python Environment","Persekitaran UV & Python"),"compatibility" to uiLabel("Native Child Execution","Pelaksanaan Proses Anak Native"),"dependencies" to uiLabel("Python Dependencies","Kebergantungan Python"),"products" to uiLabel("Native Core & Maintenance","Teras Native & Penyelenggaraan"),"launcher" to uiLabel("Launcher Verification","Pengesahan Pelancar"),"receipt" to uiLabel("Installation Receipt","Rekod Pemasangan"))
+    val stages=listOf("preflight" to uiLabel("Environment Preflight","Semakan Awal Persekitaran"),"download" to uiLabel("Download & SHA256 Verification","Muat Turun & Pengesahan SHA256"),"extract" to uiLabel("Binary Extraction","Pengekstrakan Binari"),"launcher" to uiLabel("Native Launcher Verification","Pengesahan Pelancar Native"),"receipt" to uiLabel("Installation Receipt","Rekod Pemasangan"))
     val completed=stages.count{s.stages[it.first]=="completed"}
     val scroll=rememberScrollState()
     val scrollScope=rememberCoroutineScope()
@@ -288,12 +287,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.diagnostic.isNotEmpty()){
             Text(s.diagnostic,modifier=Modifier.aksaraMotionChange(s.diagnostic),color=agentRed,fontSize=12.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
-            if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text(if(slot==CortexSlot.HERMES)uiLabel("Adaptive Router has no compatible provider yet. Retry after cooldown; inspect View Logs in Settings.","Adaptive Router belum mendapat provider yang serasi. Cuba semula selepas cooldown; semak View Logs dalam Settings.") else uiLabel("Check Provider Status or Configure Provider before retrying.","Semak Provider Status atau Configure Provider sebelum cuba semula."),color=uiTextColor(agentMuted),fontSize=11.sp)
+            if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text(uiLabel("Check Provider Status or Configure Provider before retrying.","Semak Provider Status atau Configure Provider sebelum cuba semula."),color=uiTextColor(agentMuted),fontSize=11.sp)
             if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text(uiLabel("Check Cortex Doctor and Repair Agent. Existing profiles are preserved.","Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan."),color=uiTextColor(agentMuted),fontSize=11.sp)
-        }
-
-        if(!busy&&!queueRunning&&slot==CortexSlot.HERMES&&s.session.isNotBlank()&&(s.diagnostic.contains("Approval",true)||s.diagnostic.contains("Input required",true)||s.toolEvidence.any{it.state=="Approval / Policy Block"})){
-            AgentButton(uiLabel("Review in Hermes Session","Semak dalam Sesi Hermes")){vm.resumeHermesApproval()}
         }
 
         if(!showSettings){
@@ -361,9 +356,9 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 else->s.inspection.replaceFirstChar{it.uppercase()}
             },color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
             if(s.inspection=="workspaces"&&!busy){s.results.forEach{name->AgentButton(uiLabel("Use","Guna")+" "+name){controller.selectWorkspace(slot,name)}}}
-            else if(s.inspection=="history"&&slot==CortexSlot.OPENCODE&&!busy){
+            else if(s.inspection=="history"&&!busy){
                 s.results.forEach{row->val id=row.substringBefore(" · ");if(id.startsWith("ses_")&&Regex("[A-Za-z0-9_.:-]{1,160}").matches(id))AgentButton(uiLabel("Resume","Sambung")+" "+row){controller.resumeSession(slot,id)}else Text(row,color=uiTextColor(agentText),fontSize=11.sp)}
-            }else if(s.inspection=="models"&&slot==CortexSlot.OPENCODE&&!busy){
+            }else if(s.inspection=="models"&&!busy){
                 s.results.forEach{row->if(Regex("[A-Za-z0-9._:@+-]+/[A-Za-z0-9._:/@+-]+").matches(row))AgentButton(uiLabel("Use","Guna")+" "+row){controller.settings(slot,s.workspace,s.mode,row,s.provider,s.session)}else Text(row,color=uiTextColor(agentText),fontSize=11.sp)}
             }else SelectionContainer{Column(verticalArrangement=Arrangement.spacedBy(3.dp)){s.results.forEach{Text(it,color=uiTextColor(agentText),fontSize=11.sp)}}}
             if(!busy)TextButton(onClick={controller.closeInspection(slot)}){Text(uiLabel("Close Details","Tutup Butiran"),color=uiAccent())}
@@ -384,10 +379,10 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(!usable){
             if(health=="Checking"){Text(uiLabel("Checking executable health…","Menyemak keadaan executable…"),color=uiTextColor(agentMuted),fontSize=11.sp);return@content}
             AgentButton(if(health in setOf("Degraded","Interrupted"))uiLabel("Repair & Verify Agent","Baiki & Sahkan Agent") else uiLabel("Install & Verify Agent","Pasang & Sahkan Agent")){vm.installNative(slot)}
-            if(slot==CortexSlot.OPENCODE)AgentButton(uiLabel("Refresh Health","Muat Semula Status")){vm.refreshNative()}
+            AgentButton(uiLabel("Refresh Health","Muat Semula Status")){vm.refreshNative()}
             return@content
         }
-        if(slot==CortexSlot.OPENCODE&&!showSettings&&!controller.hasNativeProvider(slot)&&health=="Setup Required"){
+        if(!showSettings&&!controller.hasNativeProvider(slot)&&health=="Setup Required"){
             Text(uiLabel("Provider setup is required once. Select a provider or sign in through the wizard.","Provider diperlukan sekali sahaja. Pilih provider atau login melalui wizard."),color=uiTextColor(agentMuted),fontSize=12.sp)
             AgentButton(uiLabel("Configure Provider","Konfigurasi Provider")){showSettings=true;providerSetup=true}
             AgentButton(uiLabel("Official Provider Wizard","Wizard Provider Rasmi")){vm.showRaw(slot,"provider")}
@@ -397,25 +392,17 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             TextButton(onClick={showLogs=!showLogs}){Text(if(showLogs)uiLabel("Hide Logs","Sembunyi Log") else uiLabel("View Logs","Lihat Log"),color=uiAccent())}
             if(showLogs){Text(uiLabel("Private diagnostic output; common credential patterns are masked, but review before sharing.","Output diagnostik peribadi; corak kelayakan biasa disamarkan, tetapi semak sebelum berkongsi."),color=uiTextColor(agentMuted),fontSize=10.sp);SelectionContainer{Text(s.logs.joinToString("\n"),color=uiTextColor(agentMuted),fontSize=10.sp)}}
         }
-        val lastModel=if(slot==CortexSlot.HERMES) s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}?.substringAfter(" model=","").orEmpty() else s.model
-        if(lastModel.isNotBlank())AgentLine(uiLabel("Model","Model"),lastModel)
-        if(slot==CortexSlot.HERMES){
-            AgentLine(uiLabel("Last operation","Operasi terakhir"),s.durationMs?.let(::cortexElapsedLabel) ?: uiLabel("Not reported","Tidak dilaporkan"))
-            val reportedPython=remember(s.toolEvidence){s.toolEvidence.asReversed().firstNotNullOfOrNull{Regex("""\bPython\s+(\d+\.\d+(?:\.\d+)?)\b""").find(it.text)?.groupValues?.get(1)}}
-            AgentLine(uiLabel("Python · reported","Python · dilaporkan"),reportedPython ?: uiLabel("Not reported","Tidak dilaporkan"))
-            Text(uiLabel("Duration includes engine startup, routing, inference and tools; stage timings are not reported separately.","Tempoh merangkumi permulaan engine, routing, inferens dan tool; tempoh setiap tahap tidak dilaporkan berasingan."),color=uiTextColor(agentMuted),fontSize=10.sp)
-        }
+        if(s.model.isNotBlank())AgentLine(uiLabel("Model","Model"),s.model)
         HorizontalDivider(color=agentEdge)
         // Accurate engine identity lives here: the CLI that runs tasks and the route it is configured to use.
-        val hermesRoute=s.logs.asReversed().firstOrNull{it.startsWith("HERMES_AUTO_FREE provider=")||it.startsWith("HERMES_BYOK provider=")}
         AgentLine(uiLabel("Engine","Engine"),cortexEngineName(slot))
-        AgentLine(uiLabel("Route","Laluan"),if(slot==CortexSlot.HERMES)hermesRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()}?:uiLabel("Adaptive Router","Router Adaptif") else s.model.ifBlank{s.provider.ifBlank{uiLabel("Engine Default","Lalai Engine")}})
+        AgentLine(uiLabel("Route","Laluan"),s.model.ifBlank{s.provider.ifBlank{uiLabel("Engine Default","Lalai Engine")}})
         AgentLine(uiLabel("Workspace","Ruang kerja"),s.workspace)
         if(s.session.isNotEmpty())Text(uiLabel("Session","Sesi")+": "+s.session,color=uiTextColor(agentMuted),fontSize=10.sp)
-        if(providerSetup&&slot==CortexSlot.OPENCODE){
+        if(providerSetup){
             val choices=CortexAgentProviders.ids(slot)
-            var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:s.model.substringBefore("/").takeIf{slot==CortexSlot.OPENCODE&&it in choices}?:choices.first())}
-            var model by remember(slot){mutableStateOf(s.model.takeIf{if(slot==CortexSlot.HERMES)s.provider==selected else it.startsWith(selected+"/")}?.takeIf{it.isNotBlank()}?:CortexAgentProviders.defaultModel(slot,selected))}
+            var selected by remember(slot){mutableStateOf(s.provider.takeIf{it in choices}?:s.model.substringBefore("/").takeIf{it in choices}?:choices.first())}
+            var model by remember(slot){mutableStateOf(s.model.takeIf{it.startsWith(selected+"/")}?:CortexAgentProviders.defaultModel(slot,selected))}
             var providerMenu by remember(slot){mutableStateOf(false)}
             var editModel by remember(slot){mutableStateOf(false)}
             var key by remember(slot){mutableStateOf("")}
@@ -459,18 +446,16 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             var mode by remember(slot,s.mode){mutableStateOf(s.mode)}
             var error by remember{mutableStateOf(false)}
             AgentField(uiLabel("Workspace Name","Nama Ruang Kerja"),workspace){workspace=it}
-            if(slot==CortexSlot.OPENCODE)my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("Plan","Build"),if(mode=="plan")"Plan" else "Build"){mode=if(it=="Plan")"plan" else "build"}
-            if(slot==CortexSlot.OPENCODE)AgentField(uiLabel("Model Override (Not API Key)","Model Gantian (Bukan Kunci API)"),model){model=it}
+            my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("Plan","Build"),if(mode=="plan")"Plan" else "Build"){mode=if(it=="Plan")"plan" else "build"}
+            AgentField(uiLabel("Model Override (Not API Key)","Model Gantian (Bukan Kunci API)"),model){model=it}
             AgentField(uiLabel("Resume Session ID","ID Sambung Sesi"),session){session=it}
             Text(uiLabel("Clear the session for a new one. Changing workspace starts a new session.","Kosongkan session untuk sesi baharu. Tukar workspace memulakan sesi baharu."),color=uiTextColor(agentMuted),fontSize=10.sp)
             AgentButton(uiLabel("Apply Settings","Guna Tetapan")){if(controller.settings(slot,workspace,mode,model,provider,session))settings=false else error=true}
             if(error)Text(uiLabel("Invalid workspace or ID/model format.","Workspace atau format ID/model tidak sah."),color=agentRed,fontSize=11.sp)
             TextButton(onClick={settings=false}){Text(uiLabel("Cancel","Batal"),color=uiAccent())}
         }else{
-            if(slot==CortexSlot.OPENCODE){
-                AgentLine(uiLabel("Provider","Provider"),s.provider.ifEmpty{s.model.substringBefore("/").ifBlank{"Engine Default"}})
-                AgentButton(uiLabel("Configure Provider","Konfigurasi Provider")){providerSetup=true}
-            }else AgentLine(uiLabel("Provider","Provider"),"Adaptive Router")
+            AgentLine(uiLabel("Provider","Provider"),s.provider.ifEmpty{s.model.substringBefore("/").ifBlank{"Engine Default"}})
+            AgentButton(uiLabel("Configure Provider","Konfigurasi Provider")){providerSetup=true}
             AgentButton(uiLabel("Verify Selected Provider Inference","Sahkan Inferens Provider Dipilih")){vm.requestNative(slot,"test")}
             AgentButton(uiLabel("New Session","Sesi Baharu")){controller.resumeSession(slot,"")}
             var showWorkspaceSessions by remember(slot,s.workspace){mutableStateOf(false)}
@@ -494,12 +479,12 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(advanced){
             AgentButton(uiLabel("Workspace, Model & Session","Ruang Kerja, Model & Sesi")){settings=true}
             AgentButton(uiLabel("Select Existing Workspace","Pilih Ruang Kerja Sedia Ada")){controller.inspect(slot,"workspaces")}
-            if(slot==CortexSlot.OPENCODE)AgentButton(uiLabel("Available Models","Model Tersedia")){controller.inspect(slot,"models")}
+            AgentButton(uiLabel("Available Models","Model Tersedia")){controller.inspect(slot,"models")}
             if(controller.hasSessionCredential(slot)){
                 Text(uiLabel("Session credential supplied · inference not necessarily verified","Session credential supplied · inference belum semestinya verified"),color=uiTextColor(agentMuted),fontSize=10.sp)
                 AgentButton(uiLabel("Clear Session Credential","Padam Kelayakan Sesi")){controller.clearSessionCredential(slot)}
             }
-            if(slot==CortexSlot.OPENCODE)AgentButton(uiLabel("Official Provider Wizard (CLI fallback)","Wizard Provider Rasmi (CLI fallback)")){vm.showRaw(slot,"provider")}
+            AgentButton(uiLabel("Official Provider Wizard (CLI fallback)","Wizard Provider Rasmi (CLI fallback)")){vm.showRaw(slot,"provider")}
             AgentButton(uiLabel("Provider Status","Status Provider")){controller.inspect(slot,"provider")}
             AgentButton(uiLabel("Engine Session History","Sejarah Sesi Engine")){controller.inspect(slot,"history")}
             TextButton(onClick={showControls=!showControls}){Text(if(showControls)uiLabel("Hide Agent Tools","Sembunyi Tool Agent") else uiLabel("Agent Tools & Diagnostics","Tool Agent & Diagnostik"),color=uiAccent())}
@@ -509,11 +494,6 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AgentButton(uiLabel("Workspace Skills","Skill Ruang Kerja")){controller.inspect(slot,"workspace-skills")}
             AgentButton(uiLabel("Tool Configuration Summary","Ringkasan Konfigurasi Tool")){controller.inspect(slot,"tools")}
             AgentButton(uiLabel("CLI Compatibility","Keserasian CLI")){controller.inspect(slot,"compatibility")}
-            if(slot==CortexSlot.HERMES){
-                AgentButton(uiLabel("Memory Explorer","Peneroka Memori")){controller.inspect(slot,"memory")}
-                AgentButton(uiLabel("Local Skills","Skill Tempatan")){controller.inspect(slot,"skills")}
-                AgentButton(uiLabel("Hermes Execution Policy","Polisi Pelaksanaan Hermes")){vm.showRaw(slot,"execution-policy")}
-            }
             AgentButton(uiLabel("Engineering Runtime","Runtime kejuruteraan")){controller.inspect(slot,"engineering")}
             AgentButton(uiLabel("Workspace Diagnostics","Diagnostik workspace")){controller.inspect(slot,"workspace-diagnostics")}
             AgentButton(uiLabel("Workspace Symbols","Simbol workspace")){controller.inspect(slot,"workspace-symbols")}
@@ -535,13 +515,13 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton(uiLabel("Confirm Clear Local History","Sahkan Padam Sejarah Tempatan")){controller.clearHistory(slot);clearHistory=false}
                 AgentButton(uiLabel("Cancel","Batal")){clearHistory=false}
             }else AgentButton(uiLabel("Clear Local History","Padam Sejarah Tempatan")){clearHistory=true}
-            if(slot==CortexSlot.OPENCODE)AgentButton(uiLabel("Refresh Health","Muat Semula Status")){vm.refreshNative()}
+            AgentButton(uiLabel("Refresh Health","Muat Semula Status")){vm.refreshNative()}
             }
         }
     }
     // Same control as Main Chat, floating over the conversation so it never shifts the content.
     if(!showSettings && scroll.maxValue != Int.MAX_VALUE && scroll.maxValue-scroll.value>160) AksaraButton(uiLabel("Jump to latest message","Ke mesej terkini"),{scrollScope.launch{scroll.scrollTo(scroll.maxValue)}},
-        Modifier.align(Alignment.BottomEnd).padding(6.dp),size=9.5f,height=33.dp,radius=999.dp)
+        Modifier.align(Alignment.BottomEnd).padding(6.dp),size=10f,height=33.dp,radius=999.dp)
     }
     }
 }

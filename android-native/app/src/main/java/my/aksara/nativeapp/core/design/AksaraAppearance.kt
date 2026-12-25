@@ -100,31 +100,25 @@ internal fun migratedAppearanceHex(raw:String?):String {
     val hex=raw?.trim()?.removePrefix("#")?.uppercase(java.util.Locale.ROOT)
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
-internal val builtInWallpaperIds=setOf(
-    "the_art_of_returning","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
-    "the_apothecarys_rose","the_creation_of_cat"
-)
-/** Live wallpapers rendered in real time over their packaged artwork. Owner decision (post-build #754): only this one. */
-internal val liveWallpaperIds=listOf("live:the_art_of_returning")
+/** Owner decision 2026-12-25: these two replace every earlier wallpaper, and each has a live version. */
+internal val builtInWallpaperIds=setOf("a_parliament_of_kittens","rose_in_the_mist")
+/** Live wallpapers rendered in real time over their packaged artwork. */
+internal val liveWallpaperIds=listOf("live:a_parliament_of_kittens","live:rose_in_the_mist")
+/** What is shown when nothing else can be. */
+internal const val fallbackWallpaperId="a_parliament_of_kittens"
 /** The first wallpaper of a new installation and of Reset: live where the phone can draw it. A saved choice is kept. */
-internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:the_art_of_returning" else "the_art_of_returning"
-/**
- * Retired wallpapers. The Quiet Between Tides became The Art of Returning, static or live as it was selected. Live
- * wallpapers retired after build #754 map to the static artwork the user keeps seeing (the static versions remain
- * offered); the generated scenes had no artwork of their own and return to the default.
- */
-private val retiredWallpapers=mapOf(
-    "the_quiet_between_tides" to "the_art_of_returning",
-    "live:the_quiet_between_tides" to "live:the_art_of_returning",
-    "live:veil_of_clouds" to "veil_of_clouds",
-    "live:behind_the_rose_wall" to "behind_the_rose_wall",
-    "live:midnight_rain" to "moonlight_farewell",
-    "live:deep_into_space" to "the_art_of_returning",
-    "live:after_the_sunset" to "the_art_of_returning",
-    "live:the_last_train_home" to "the_art_of_returning"
+internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:$fallbackWallpaperId" else fallbackWallpaperId
+/** Wallpapers that are gone, static or live. */
+private val retiredWallpapers=setOf(
+    "ocean","the_art_of_returning","the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "the_apothecarys_rose","the_creation_of_cat","midnight_rain","deep_into_space","after_the_sunset","the_last_train_home"
 )
-/** A saved wallpaper id after retirement: a removed wallpaper becomes its replacement, anything else is kept. */
-internal fun migratedWallpaperId(id:String?):String? = id?.let{retiredWallpapers[it]?:it}
+/** A saved wallpaper id after retirement: a removed wallpaper becomes the default one, still or live as it was. Anything else is kept. */
+internal fun migratedWallpaperId(id:String?):String? = when {
+    id==null||liveWallpaperBase(id) !in retiredWallpapers->id
+    id.startsWith("live:")->"live:$fallbackWallpaperId"
+    else->fallbackWallpaperId
+}
 /** The packaged static artwork behind a live wallpaper; static ids map to themselves. */
 internal fun liveWallpaperBase(id:String):String = id.removePrefix("live:")
 /** Real-time shader wallpapers need RuntimeShader (Android 13+); they are not offered below that. */
@@ -142,16 +136,7 @@ internal class AksaraAppearanceController(context:Context) {
     val videoSize:Pair<Int,Int> get()=prefs.getInt("video_width",1080) to prefs.getInt("video_height",1920)
     /** Sample a small grid once per wallpaper revision, never during a frame draw. */
     fun sampleWallpaperLuminance(id:String):Float=runCatching {
-        val resource=when(liveWallpaperBase(id)){
-            "moonlight_farewell"->my.aksara.nativeapp.R.drawable.moonlight_farewell
-            "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
-            "the_apothecarys_rose"->my.aksara.nativeapp.R.drawable.the_apothecarys_rose
-            "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
-            "the_art_of_returning"->my.aksara.nativeapp.R.drawable.the_art_of_returning
-            "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
-            "behind_the_rose_wall"->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
-            else->my.aksara.nativeapp.R.drawable.the_art_of_returning
-        }
+        val resource=my.aksara.nativeapp.feature.chat.wallpaperResource(id)
         fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
             else if(id=="video")BitmapFactory.decodeFile(videoPoster.absolutePath,options)
             else BitmapFactory.decodeResource(app.resources,resource,options)
@@ -217,7 +202,7 @@ internal class AksaraAppearanceController(context:Context) {
     fun gravityChat(enabled:Boolean){if(enabled!=state.gravityChat)apply(state.copy(gravityChat=enabled))}
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
     /** User-selected local presentation mode, independent of provider and session. */
-    fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
+    fun language(value:String){if(value in setOf("en","ms")){apply(state.copy(language=value));my.aksara.nativeapp.AksaraHomeWidget.refreshAll(app)}}
     fun colors(icon:String,accent:String,customIconInk:Boolean=state.customIconInk):Boolean {
         if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
         apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),customIconInk=customIconInk))
@@ -262,7 +247,9 @@ internal fun backgroundUiLabel(context:Context,english:String,malay:String):Stri
     if(context.applicationContext.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE).getString("language","en")=="ms")malay else english
 
 @Composable internal fun uiLabel(english:String,malay:String):String =
-    if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
+    if((LocalUiLanguage.current?:LocalAksaraAppearance.current?.state?.language)=="ms")malay else english
+/** Aksara's language where its controller does not exist: in the process of an integrated app. */
+internal val LocalUiLanguage=staticCompositionLocalOf<String?>{null}
 /** Presentation-only translation: never feed localized text into routing or evidence checks. */
 @Composable internal fun uiStatusLabel(raw:String):String {
     return localizedUiStatus(raw,uiLabel("en","ms")=="ms")
@@ -450,7 +437,6 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "failed before stop"->"Gagal sebelum dihenti"
         "approval required"->"Kelulusan diperlukan"
         "permission / approval required"->"Kebenaran / kelulusan diperlukan"
-        "hermes approval required"->"Kelulusan Hermes diperlukan"
         "approval / policy block"->"Disekat oleh kelulusan / polisi"
         "provider authentication failed"->"Pengesahan provider gagal"
         "model / provider configuration"->"Konfigurasi model / provider"

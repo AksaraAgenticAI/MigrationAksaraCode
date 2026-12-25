@@ -8,6 +8,11 @@
         <item name="android:windowBackground">#050507</item>
         <item name="android:windowNoTitle">true</item>
     </style>
+    <!-- A sheet over another app, which stays visible around it. -->
+    <style name="Theme.Aksara.Sheet" parent="Theme.Aksara">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
     <style name="Theme.Aksara.Launch" parent="Theme.Aksara">
         <item name="android:windowSplashScreenBackground">@color/aksara_launch_midnight</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/aksara_launch_logo_inset</item>

@@ -12,9 +12,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import kotlin.math.roundToInt
 import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
+import my.aksara.nativeapp.feature.chat.LocalSpokenOnScreen
+import my.aksara.nativeapp.feature.chat.SpokenText
+import my.aksara.nativeapp.feature.chat.lightSpoken
+import my.aksara.nativeapp.feature.chat.showSpoken
+import my.aksara.nativeapp.feature.chat.tapSpoken
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
@@ -38,9 +47,9 @@ internal fun normalizeSafeInlineMarkdown(source:String):String {
         }
     }
 }
+private val listOrQuote=Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""")
 internal fun markdownPresentationNeeded(value:String):Boolean =
-    value.any{it in "*_#`|["}||chatMathCandidate(value)||normalizeSafeInlineMarkdown(value)!=value||
-        Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""").containsMatchIn(value)
+    value.any{it in "*_#`|["}||chatMathCandidate(value)||normalizeSafeInlineMarkdown(value)!=value||listOrQuote.containsMatchIn(value)
 
 private data class MarkdownSegment(val text:String,val language:String?=null)
 
@@ -66,7 +75,8 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var previewHtml by remember { mutableStateOf<String?>(null) }
-    var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
+    // The first frame already has the final blocks: showing the raw source first would lay out every reply twice.
+    var parts by remember { mutableStateOf(markdownSegments(value)) }
     LaunchedEffect(Unit) {
         snapshotFlow { latestSource.value }.conflate().collect { source ->
             parts=withContext(Dispatchers.Default){markdownSegments(source)}
@@ -89,7 +99,9 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                 val codeBackground=AksaraUnifiedGlass.muted.copy(alpha=if(AksaraThemeState.isLight).16f else .22f)
                 val codeLabel=if(AksaraThemeState.isLight)AksaraThemeState.secondary else Color(0xFFE5E7EA)
                 val codeInk=if(AksaraThemeState.isLight)AksaraThemeState.foreground else Color(0xFFF1F3F5)
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(codeBackground).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                // On the wallpaper itself the block brings the tint that a message surface would have given it.
+                val codeBase=if(LocalOpenText.current&&AksaraThemeState.isDefault)AksaraUnifiedGlass.chatBubble else Color.Transparent
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(codeBase).background(codeBackground).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         AksaraText(part.language,size=10f,color=codeLabel,weight=500)
                         Spacer(Modifier.weight(1f))
@@ -121,48 +133,119 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
 }
 
+/**
+ * One Markwon for every text of the same size, with the finished texts that left the screen, so a reply that scrolls back
+ * is not set up, parsed and laid out from its raw source again. Kept in memory only, and bounded.
+ */
+internal class MarkdownRenderer(context:android.content.Context,size:Float) {
+    private val markwon=Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context))
+        .usePlugin(MarkwonInlineParserPlugin.create())
+        .usePlugin(JLatexMathPlugin.create(size*context.resources.displayMetrics.scaledDensity){latex->latex.inlinesEnabled(true)})
+        .build()
+    private val finished=object:android.util.LruCache<String,Spanned>(200_000){
+        override fun sizeOf(key:String,value:Spanned)=key.length+1
+    }
+    fun finished(source:String):Spanned?=finished.get(source)
+    /** Mathematics and table rows belong to the one view that shows them, so those are parsed again. */
+    fun keep(source:String,text:Spanned){
+        if(text.getSpans(0,text.length,io.noties.markwon.image.AsyncDrawableSpan::class.java).isEmpty()&&
+            text.getSpans(0,text.length,io.noties.markwon.ext.tables.TableRowSpan::class.java).isEmpty())finished.put(source,text)
+    }
+    /** Table parsing keeps its state in the plugin, so one text at a time. */
+    fun parse(source:String):Spanned?=synchronized(this){
+        runCatching{markwon.toMarkdown(normalizeSafeInlineMarkdown(normalizeChatMath(source)))}.getOrNull()
+    }
+    fun show(view:android.widget.TextView,text:Spanned)=markwon.setParsedMarkdown(view,text)
+}
+/** Main thread only. A new font scale or density starts over. */
+internal object MarkdownRenderers {
+    private val bySize=HashMap<Pair<Float,Boolean>,MarkdownRenderer>()
+    private var scale=0f to 0f
+    fun of(context:android.content.Context,size:Float,fluidity:Boolean):MarkdownRenderer {
+        val metrics=context.resources.displayMetrics
+        val now=metrics.density to metrics.scaledDensity
+        if(now!=scale){bySize.clear();scale=now}
+        // The configuration without the activity, which must not outlive its screen.
+        return bySize.getOrPut(size to fluidity){MarkdownRenderer(context.applicationContext.createConfigurationContext(context.resources.configuration),size)}
+    }
+    /** Texts still on screen keep their own renderer, which goes with them. */
+    fun forget()=bySize.clear()
+}
+
+/** Room around open text for its shadow, which a view would otherwise cut off in a straight line. The text itself does not move. */
+internal val openShadowRoom=10.dp
+internal fun Modifier.openEdge(open:Boolean):Modifier=if(!open)this else layout{measurable,constraints->
+    val room=openShadowRoom.roundToPx()
+    val placeable=measurable.measure(constraints.offset(room*2,room*2))
+    layout(placeable.width-room*2,placeable.height-room*2){placeable.place(-room,-room)}
+}
+/** A TextView clips its drawing at its shadow radius, and a blur reaches further than that: give it the room, then the real radius. */
+internal fun android.widget.TextView.letterShadow(shadow:androidx.compose.ui.graphics.Shadow?,open:Boolean){
+    val room=if(open)(openShadowRoom.value*resources.displayMetrics.density).roundToInt() else 0
+    if(paddingLeft!=room)setPadding(room,room,room,room)
+    if(shadow==null){setShadowLayer(0f,0f,0f,0);return}
+    setShadowLayer(maxOf(shadow.blurRadius,room.toFloat()),shadow.offset.x,shadow.offset.y,shadow.color.toArgb())
+    if(open)paint.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb())
+}
+
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current
     val fluidity=LocalFluidityEnabled.current
-    val renderer=remember(context,size){
-        val builder=Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context))
-        builder.usePlugin(MarkwonInlineParserPlugin.create())
-            .usePlugin(JLatexMathPlugin.create(size*context.resources.displayMetrics.scaledDensity){latex->latex.inlinesEnabled(true)})
-        builder.build()
-    }
+    val renderer=remember(context,size,fluidity){MarkdownRenderers.of(context,size,fluidity)}
     val latest=rememberUpdatedState(value)
-    var parsed by remember(renderer){mutableStateOf<Spanned?>(null)}
+    var parsed by remember(renderer){mutableStateOf(renderer.finished(value)?.let{value to it})}
+    DisposableEffect(renderer){onDispose{parsed?.let{(source,text)->renderer.keep(source,text)}}}
     LaunchedEffect(renderer){
         snapshotFlow{latest.value}.conflate().collect { source ->
-            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(normalizeSafeInlineMarkdown(normalizeChatMath(source)))}.getOrNull()}
+            if(parsed?.first!=source)parsed=withContext(Dispatchers.Default){renderer.parse(source)}?.let{source to it}
         }
     }
-    AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
+    // Every state is read here. A state read inside update posts to a view that may just have left the window, which crashes.
+    val content=parsed?.second
+    val open=LocalOpenText.current
+    val shadow=AksaraTypography.adaptiveShadow(color,context.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault,open=open)
+    val spoken=LocalSpokenOnScreen.current
+    val places=if(spoken==null)null else remember(content,value,spoken.pieces){SpokenText.places(content?:value,spoken.pieces)}
+    val lit=spoken?.let{places?.getOrNull(it.piece)}
+    val shown=remember{arrayOfNulls<android.widget.TextView>(1)}
+    val intoView=remember{androidx.compose.foundation.relocation.BringIntoViewRequester()}
+    LaunchedEffect(lit,spoken?.follow){
+        if(lit==null||spoken?.follow!=true)return@LaunchedEffect
+        withFrameNanos{}
+        val view=shown[0]?:return@LaunchedEffect
+        val lines=view.layout?.takeIf{lit.last<it.text.length}?:return@LaunchedEffect
+        intoView.showSpoken(view.paddingTop+lines.getLineTop(lines.getLineForOffset(lit.first)).toFloat(),view.paddingTop+lines.getLineBottom(lines.getLineForOffset(lit.last)).toFloat(),view.width.toFloat(),spoken.above.value*view.resources.displayMetrics.density)
+    }
+    AndroidView(modifier=Modifier.openEdge(open).fillMaxWidth().bringIntoViewRequester(intoView),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
-        typeface=ctx.resources.getFont(if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
-        fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
+        typeface=KeptTypefaces.cut(ctx,if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans,AksaraVisualPolicy.nativeBodyAxes)
         paint.isSubpixelText=true
         includeFontPadding=false
         setPadding(0,0,0,0)
         setLinkTextColor(color.toArgb())
         configureMarkdownMessageGesture(this,onMessageLongPress)
-    }},update={view->
+    }},onReset={view->
+        // A list hands the view of a bubble that left the screen to the next one.
+        renderer.show(view,android.text.SpannableString(""));view.scrollTo(0,0);view.tag=null
+    },update={view->
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
         view.letterSpacing=AksaraVisualPolicy.trackingSp(size)/size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
         if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())
-        val shadow=AksaraTypography.adaptiveShadow(color,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
-        if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
+        view.letterShadow(shadow,open)
         val height=(line*view.resources.displayMetrics.scaledDensity).toInt()
         if(view.lineHeight!=height)view.setLineHeight(height)
-        val content=parsed
         if(content!=null) {
-            if(view.tag!==content){renderer.setParsedMarkdown(view,content);view.tag=content}
+            if(view.tag!==content){renderer.show(view,content);view.tag=content}
         }else if(view.tag!=value){view.text=value;view.tag=value}
         configureMarkdownMessageGesture(view,onMessageLongPress)
+        shown[0]=view
+        view.lightSpoken(lit,color)
+        view.tapSpoken(places,spoken?.jump)
     })
 }
 

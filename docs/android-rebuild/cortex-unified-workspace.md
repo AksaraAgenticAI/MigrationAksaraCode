@@ -22,7 +22,7 @@ aksara-workspace shell lab
 aksara-workspace run lab git status
 aksara-workspace run lab make test
 aksara-workspace verify lab cpp
-aksara-workspace agent lab hermes
+aksara-workspace agent lab opencode
 aksara-workspace sftp lab
 aksara-workspace forward lab 8080 3000
 aksara-workspace reverse lab 9090 4000

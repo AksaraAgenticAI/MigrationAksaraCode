@@ -21,9 +21,9 @@
    },
    "ranked": [
     "aksara-overview",
-    "dashboard-widgets",
     "feature-status",
-    "forge-product"
+    "dashboard-widgets",
+    "voice-audio"
    ]
   },
   {
@@ -97,8 +97,8 @@
    "ranked": [
     "voice-audio",
     "aksara-overview",
-    "conversation-history",
-    "privacy-data"
+    "privacy-data",
+    "backup-restore"
    ]
   },
   {
@@ -122,8 +122,8 @@
    "ranked": [
     "live-translation",
     "offline-use",
-    "customization",
-    "feature-status"
+    "voice-audio",
+    "selected-text"
    ]
   },
   {
@@ -134,9 +134,9 @@
    },
    "ranked": [
     "customization",
+    "sara-character",
     "execution-local-media",
-    "offline-use",
-    "studio-antara"
+    "offline-use"
    ]
   },
   {
@@ -234,7 +234,7 @@
     "linux-agent",
     "cortex-ssh-ui",
     "cortex-workstation",
-    "execution-editor-debugger"
+    "cortex-agents"
    ]
   },
   {
@@ -244,10 +244,7 @@
     "first": "cortex-agents"
    },
    "ranked": [
-    "cortex-agents",
-    "ai-models",
-    "linux-agent",
-    "offline-use"
+    "cortex-agents"
    ]
   },
   {
@@ -260,7 +257,7 @@
    },
    "ranked": [
     "cortex-workstation",
-    "camera-media"
+    "customization"
    ]
   },
   {
@@ -334,9 +331,9 @@
    },
    "ranked": [
     "product-history",
+    "sara-character",
     "linux-agent",
-    "retired-features",
-    "aksara-dashboard"
+    "retired-features"
    ]
   },
   {
@@ -428,7 +425,6 @@
    },
    "ranked": [
     "creator-philosophy",
-    "customization",
     "cortex-workstation"
    ]
   },
@@ -454,8 +450,8 @@
    "ranked": [
     "liquid-touch",
     "reverse-gravity",
-    "customization",
-    "experience-design"
+    "experience-design",
+    "feature-status"
    ]
   },
   {
@@ -467,8 +463,8 @@
    "ranked": [
     "liquid-touch",
     "reverse-gravity",
-    "customization",
-    "experience-design"
+    "experience-design",
+    "feature-status"
    ]
   },
   {
@@ -532,7 +528,7 @@
     "reverse-gravity",
     "linux-agent",
     "liquid-touch",
-    "conversation-history"
+    "sara-character"
    ]
   },
   {
@@ -544,7 +540,6 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "linux-agent",
     "experience-design"
    ]
   },
@@ -558,7 +553,7 @@
     "reverse-gravity",
     "customization",
     "integrated-apps",
-    "experience-design"
+    "selected-text"
    ]
   },
   {
@@ -569,7 +564,8 @@
    },
    "ranked": [
     "reverse-gravity",
-    "liquid-touch"
+    "liquid-touch",
+    "execution-lifecycle"
    ]
   },
   {
@@ -581,6 +577,19 @@
    "ranked": [
     "reverse-gravity",
     "conversation-history"
+   ]
+  },
+  {
+   "id": "selected-text",
+   "question": "Macam mana nak terjemah teks yang diserlahkan dalam WhatsApp?",
+   "expect": {
+    "includes": [
+     "selected-text"
+    ]
+   },
+   "ranked": [
+    "selected-text",
+    "live-translation"
    ]
   },
   {
@@ -613,9 +622,9 @@
    },
    "ranked": [
     "aksara-overview",
-    "voice-audio",
     "liquid-touch",
-    "dreaming-memory"
+    "dreaming-memory",
+    "voice-audio"
    ]
   },
   {
@@ -627,8 +636,8 @@
    "ranked": [
     "customization",
     "integrated-apps",
-    "feature-status",
-    "retired-features"
+    "sara-character",
+    "feature-status"
    ]
   },
   {
@@ -641,7 +650,7 @@
     "customization",
     "offline-use",
     "feature-status",
-    "retired-features"
+    "studio-antara"
    ]
   },
   {
@@ -651,7 +660,8 @@
     "first": "adaptive-providers"
    },
    "ranked": [
-    "adaptive-providers"
+    "adaptive-providers",
+    "provider-access"
    ]
   },
   {
@@ -669,14 +679,14 @@
   },
   {
    "id": "providers-kilo-ms",
-   "question": "Adakah Kilo hanya boleh digunakan dalam Hermes?",
+   "question": "Adakah Kilo hanya boleh digunakan dalam Cortex?",
    "expect": {
     "first": "adaptive-providers"
    },
    "ranked": [
     "adaptive-providers",
     "offline-use",
-    "ai-models",
+    "execution-editor-debugger",
     "provider-access"
    ]
   },
@@ -807,10 +817,7 @@
     "first": "cortex-agents"
    },
    "ranked": [
-    "cortex-agents",
-    "ai-models",
-    "linux-agent",
-    "offline-use"
+    "cortex-agents"
    ]
   },
   {
@@ -855,6 +862,7 @@
    },
    "ranked": [
     "writing-studio",
+    "today-library",
     "offline-use"
    ]
   },
@@ -868,6 +876,43 @@
    },
    "ranked": [
     "writing-studio"
+   ]
+  },
+  {
+   "id": "backup-ms",
+   "question": "Macam mana nak buat backup dan pindah ke telefon baru?",
+   "expect": {
+    "first": "backup-restore"
+   },
+   "ranked": [
+    "backup-restore",
+    "dreaming-memory",
+    "today-library"
+   ]
+  },
+  {
+   "id": "backup-en",
+   "question": "How do I restore a backup on a new phone?",
+   "expect": {
+    "first": "backup-restore"
+   },
+   "ranked": [
+    "backup-restore",
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "picture-card",
+   "question": "Macam mana nak jadikan puisi kad gambar untuk story?",
+   "expect": {
+    "includes": [
+     "writing-studio"
+    ]
+   },
+   "ranked": [
+    "writing-studio",
+    "today-library",
+    "aksara-dashboard"
    ]
   },
   {
@@ -921,8 +966,8 @@
    "ranked": [
     "dashboard-widgets",
     "privacy-data",
-    "aksara-overview",
-    "cortex-ssh-ui"
+    "writing-studio",
+    "aksara-overview"
    ]
   },
   {
@@ -932,7 +977,8 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models"
+    "ai-models",
+    "cortex-agents"
    ]
   },
   {
@@ -964,7 +1010,9 @@
    },
    "ranked": [
     "execution-lifecycle",
-    "execution-cortex-receipts"
+    "listening",
+    "execution-cortex-receipts",
+    "experience-design"
    ]
   },
   {
@@ -975,7 +1023,8 @@
    },
    "ranked": [
     "privacy-data",
-    "connectors-catalogue"
+    "connectors-catalogue",
+    "backup-restore"
    ]
   },
   {
@@ -989,8 +1038,8 @@
    "ranked": [
     "android-ownership",
     "live-translation",
-    "thinking-context",
-    "creator-philosophy"
+    "sara-character",
+    "thinking-context"
    ]
   },
   {
@@ -1014,8 +1063,8 @@
    "ranked": [
     "cortex-ssh-ui",
     "byok-adaptive",
-    "execution-editor-debugger",
-    "mcp-connectors"
+    "aksara-dashboard",
+    "execution-editor-debugger"
    ]
   },
   {
@@ -1028,7 +1077,7 @@
     "execution-editor-debugger",
     "product-history",
     "feature-status",
-    "retired-features"
+    "cortex-workstation"
    ]
   },
   {
@@ -1040,8 +1089,8 @@
    "ranked": [
     "execution-cortex-receipts",
     "execution-paid-media",
-    "cortex-ssh-ui",
-    "cortex-agents"
+    "cortex-agents",
+    "cortex-ssh-ui"
    ]
   },
   {
@@ -1052,7 +1101,7 @@
    },
    "ranked": [
     "system-bridge",
-    "voice-audio",
+    "listening",
     "android-ownership",
     "aksara-overview"
    ]
@@ -1066,8 +1115,8 @@
    "ranked": [
     "execution-paid-media",
     "offline-use",
-    "camera-media",
-    "adaptive-providers"
+    "cortex-agents",
+    "studio-antara"
    ]
   },
   {
@@ -1096,16 +1145,6 @@
   {
    "id": "retired-whisper-mixed",
    "question": "Boleh guna Whisper untuk transcribe?",
-   "expect": {
-    "first": "retired-features"
-   },
-   "ranked": [
-    "retired-features"
-   ]
-  },
-  {
-   "id": "retired-sara-ms",
-   "question": "Ada tak Sara dalam Aksara?",
    "expect": {
     "first": "retired-features"
    },
@@ -1143,8 +1182,8 @@
    "ranked": [
     "integrated-apps",
     "camera-media",
-    "retired-features",
-    "product-history"
+    "product-history",
+    "retired-features"
    ]
   },
   {
@@ -1162,7 +1201,8 @@
     "first": "conversation-history"
    },
    "ranked": [
-    "conversation-history"
+    "conversation-history",
+    "sara-character"
    ]
   },
   {
@@ -1185,8 +1225,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "customization",
-    "byok-adaptive"
+    "byok-adaptive",
+    "sara-character"
    ]
   },
   {
@@ -1255,8 +1295,8 @@
    "ranked": [
     "reverse-gravity",
     "product-history",
-    "system-bridge",
-    "camera-media"
+    "camera-media",
+    "system-bridge"
    ]
   },
   {
@@ -1280,8 +1320,8 @@
    "ranked": [
     "offline-use",
     "app-update",
-    "aksara-overview",
-    "aksara-dashboard"
+    "voice-audio",
+    "aksara-overview"
    ]
   },
   {
@@ -1333,7 +1373,7 @@
     "local-runtimes",
     "feature-status",
     "ai-models",
-    "app-update"
+    "listening"
    ]
   },
   {
@@ -1360,7 +1400,8 @@
     ]
    },
    "ranked": [
-    "askesis-memory"
+    "askesis-memory",
+    "execution-local-media"
    ]
   },
   {
@@ -1386,7 +1427,7 @@
    },
    "ranked": [
     "reverse-gravity",
-    "system-bridge"
+    "listening"
    ]
   },
   {
@@ -1442,7 +1483,7 @@
     "app-update",
     "product-history",
     "aksara-overview",
-    "feature-status"
+    "retired-features"
    ]
   },
   {
@@ -1455,6 +1496,58 @@
    },
    "ranked": [
     "app-update"
+   ]
+  },
+  {
+   "id": "listening-ms",
+   "question": "Macam mana nak dengar jawapan dibaca kuat masa skrin tutup?",
+   "expect": {
+    "first": "listening"
+   },
+   "ranked": [
+    "listening",
+    "dashboard-widgets",
+    "experience-design",
+    "execution-lifecycle"
+   ]
+  },
+  {
+   "id": "listening-en",
+   "question": "Can it read a reply aloud and change the reading speed?",
+   "expect": {
+    "first": "listening"
+   },
+   "ranked": [
+    "listening",
+    "sara-character",
+    "voice-audio",
+    "ai-models"
+   ]
+  },
+  {
+   "id": "sara-ms",
+   "question": "Siapa Sara dalam Voice Chat dan macam mana nak tukar watak?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "aksara-overview",
+    "retired-features",
+    "voice-audio"
+   ]
+  },
+  {
+   "id": "sara-en",
+   "question": "Can I import my own VRM anime character?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "byok-adaptive",
+    "conversation-history",
+    "execution-paid-media"
    ]
   }
  ]

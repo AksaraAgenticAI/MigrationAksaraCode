@@ -114,7 +114,7 @@ internal object AutonomousProcessSupervisor {
         processes[process]=Record(label,process,android.os.SystemClock.elapsedRealtime(),owner);return process
     }
     // Let the existing Cortex supervisor receive TERM and reap its own
-    // descendants (including nested groups). Never kill a shared Hermes gateway.
+    // descendants (including nested groups).
     fun release(process:Process?){releaseWithGrace(process,6)}
     fun releaseWithGrace(process:Process?,seconds:Long):Boolean{
         if(process==null)return true

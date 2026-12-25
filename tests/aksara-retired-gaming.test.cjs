@@ -11,7 +11,7 @@ test("current product facts exclude retired applications and keep media and sour
  assert.ok(overlay.includes('"studio","studio-video" -> {'));
 });
 test("release workflows do not build or ship the retired engine",()=>{
- for(const p of ["aksara-cortex-preview.yml","android-source-check.yml","cortex-hermes-preflight.yml"])assert.doesNotMatch(fs.readFileSync(".github/workflows/"+p,"utf8"),/stockfish|engine:chess|game-tests/i);
+ for(const p of ["aksara-cortex-preview.yml","android-source-check.yml","cortex-agent-preflight.yml"])assert.doesNotMatch(fs.readFileSync(".github/workflows/"+p,"utf8"),/stockfish|engine:chess|game-tests/i);
 });
 
 test("tracked tree and executable delivery surfaces cannot retain retired gaming components",()=>{
@@ -26,4 +26,18 @@ test("tracked tree and executable delivery surfaces cannot retain retired gaming
  const markers="stockfish|chesslib|engine:chess|ChessActivity|GameActivity|ExploreGameIcon|game-hub|Play Station|Cahaya vs Gelap|phaser[.]min[.]js|chess-native|chess-audio|game-tests|chess-runtime[.]sh";
  const scan=git(["grep","-I","-n","-i","-E",markers,"--","android-native/app/src/main","android-native/app/src/cortex","android-native/app/build.gradle.kts","android-native/settings.gradle.kts","android-native/ci","android-native/tools",".github/workflows","gateway/netlify/functions","forge/forge.cjs","forge/test-map.cjs","THIRD_PARTY_NOTICES.md","README.md"]);
  assert.equal(scan.status,1,scan.status===0?scan.stdout:scan.stderr||String(scan.error||"git grep failed"));
+});
+
+test("the retired second agent stays out of the app, its Ubuntu image, the build and the shared brain",()=>{
+ const {spawnSync}=require("node:child_process");
+ // The one-time clean-up of old installations has to name what it deletes. The licence rules describe the last release
+ // that held it, and the brand note belongs to the Nous Research organisation mark.
+ const allowed=["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexRetiredAgent.kt","android-native/app/src/main/assets/brand-notices/README.txt","android-native/ci/license-rules.json"];
+ const scan=spawnSync("git",["grep","-I","-l","-i","-E","hermes|widevine|[^a-z]bws[^a-z]","--","android-native/app/src/main","android-native/app/src/cortex","android-native/app/build.gradle.kts","android-native/artwork","android-native/scripts","android-native/ci",".github/workflows","gateway/netlify/functions"],{encoding:"utf8"});
+ const brain=["android-native/app/src/main/assets/aksara-brain.json","gateway/netlify/functions/lib/aksara-brain.generated.json"];
+ assert.deepEqual(scan.stdout.split("\n").filter(p=>p&&!allowed.includes(p)&&!brain.includes(p)),[]);
+ // The brain says that it is gone, in the one section about agents.
+ const knowledge=JSON.parse(fs.readFileSync(brain[0],"utf8")).knowledge.filter(s=>/hermes/i.test(JSON.stringify(s)));
+ assert.deepEqual(knowledge.map(s=>s.id),["cortex-agents"]);
+ assert.match(knowledge[0].text,/Hermes Agent pernah dibundel tetapi sudah dibuang/);
 });

@@ -36,19 +36,6 @@ class NativeSessionPersistenceTest {
     private fun archiveBytes():ByteArray=File(context.noBackupFilesDir,"sessions-v2").listFiles().orEmpty()
         .sortedBy{it.name}.fold(ByteArray(0)){acc,f->acc+f.readBytes()}
 
-    @Test fun personalGoalsSurviveEncryptedReopenAndExplicitDelete()=runBlocking {
-        val store=SessionContextStore(context)
-        val original=store.load()
-        val marker="GOAL_TEST_"+UUID.randomUUID()
-        try {
-            val goal=my.aksara.nativeapp.core.storage.PersonalGoal(UUID.randomUUID().toString(),marker,100,"User confirmed", "",1234L,1234L)
-            store.save(original.copy(personalGoals=listOf(goal)))
-            assertEquals(listOf(goal),SessionContextStore(context).load().personalGoals)
-            assertFalse(String(File(context.noBackupFilesDir,"context-v1.enc").readBytes(),Charsets.ISO_8859_1).contains(marker))
-            store.save(store.load().copy(personalGoals=emptyList()))
-            assertTrue(SessionContextStore(context).load().personalGoals.isEmpty())
-        }finally{store.save(original)}
-    }
     @Test fun completedVoiceTurnsReachChatContextAndEncryptedArchive()=runBlocking {
         val store=SessionStore(context)
         val original=store.load()

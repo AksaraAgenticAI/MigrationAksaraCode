@@ -10,10 +10,10 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 |---|---|---|---|---|---|
 | `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
 | `CAMERA` | Attachment → Camera, which opens the phone's own camera app | Camera is chosen | Main Chat says the camera needs permission; choosing Camera again asks again; other attachments still work | All | First launch |
-| `ACCESS_COARSE_LOCATION` | Weather, prayer times and place questions in Today; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
-| `ACCESS_FINE_LOCATION` | The map in Today: navigation | Navigation is started | The map and manual search still work | All | First launch |
+| `ACCESS_COARSE_LOCATION` | Weather; prayer times and public holidays in Today; the weather widget, which reuses the last position for up to three days and never takes a new one; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
+| `ACCESS_FINE_LOCATION` | The prayer zone of the current place, which needs a precise position near a zone boundary | Together with approximate location | The zone follows the approximate position, or the one chosen by hand | All | First launch |
 | `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |
-| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model and update downloads, navigation, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
+| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model and update downloads, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
 
 Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media, accessibility and exact alarm permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
 
@@ -57,9 +57,8 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `FOREGROUND_SERVICE`, `WAKE_LOCK` | Work the user started that continues off screen |
 | `FOREGROUND_SERVICE_DATA_SYNC` | Chat response, model download, update download |
 | `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Media generation |
-| `FOREGROUND_SERVICE_LOCATION` | Navigation in progress |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |
-| `RECEIVE_BOOT_COMPLETED`, `ACCESS_WIFI_STATE` | Declared by libraries: WorkManager and the MapLibre map |
+| `RECEIVE_BOOT_COMPLETED` | Declared by a library: WorkManager |
 
 ## Evidence
 

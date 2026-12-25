@@ -235,7 +235,7 @@ test('Doctor screen: one scroll, health overview without icons or chevrons, main
   assert.doesNotMatch(doctorBranch,/Clean Installer Cache|Uninstall Ubuntu|Self-Diagnostic|Functional Check/);
   const storage=screen.slice(screen.indexOf('"Storage" -> {'),screen.indexOf('CortexStorageBrowser(',screen.indexOf('"Storage" -> {')));
   assert.match(storage,/Clean Installer Cache/);
-  const ubuntu=screen.slice(screen.indexOf('"Ubuntu","OpenCode","Hermes" -> {'),screen.indexOf('"Privacy" ->'));
+  const ubuntu=screen.slice(screen.indexOf('"Ubuntu","OpenCode" -> {'),screen.indexOf('"Privacy" ->'));
   assert.match(ubuntu,/slot==CortexSlot\.MAIN && vm\.status !in setOf\("Setup","Installing","Checking"\) && !vm\.busy/);
   assert.match(ubuntu,/dialog="Uninstall Ubuntu"/);
   // The confirmation stays a separate, explicit step and returns to Ubuntu settings.

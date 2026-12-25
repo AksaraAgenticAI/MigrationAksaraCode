@@ -3,7 +3,6 @@
 import os
 import fcntl
 import hashlib
-import json
 from pathlib import Path
 import signal
 import subprocess
@@ -32,25 +31,6 @@ def process_info(pid):
         return None
 
 
-def shared_hermes_gateway(pid,start):
-    # Upstream explicitly detaches this authority from its clients. Its live ownership
-    # record, not a process name alone, protects other sessions from client cancellation.
-    try:
-        command=Path('/proc',str(pid),'cmdline').read_bytes()
-        if b'hermes' not in command.lower():return False
-        selected={}
-        for field in Path('/proc',str(pid),'environ').read_bytes().split(b'\0'):
-            key,separator,value=field.partition(b'=')
-            if key in (b'HERMES_HOME',b'HERMES_GATEWAY_DETACHED') and separator:selected[key]=value
-        if selected.get(b'HERMES_GATEWAY_DETACHED')!=b'1' or not selected.get(b'HERMES_HOME'):return False
-        lock=Path(os.fsdecode(selected[b'HERMES_HOME']))/'gateway.lock'
-        if lock.is_symlink() or not lock.is_file() or lock.stat().st_size>65536:return False
-        record=json.loads(lock.read_text())
-        return isinstance(record,dict) and record.get('kind')=='hermes-gateway' and type(record.get('pid')) is int and record['pid']==pid and record.get('start_time')==start
-    except (OSError,ValueError,TypeError):
-        return False
-
-
 class ProcessTree:
     def __init__(self,child):
         self.owner=os.getpid()
@@ -60,12 +40,11 @@ class ProcessTree:
 
     def refresh(self):
         found={}
-        queue=[(self.owner,False)]
+        queue=[self.owner]
         seen={self.owner}
-        protected=set()
         snapshot=None
         while queue:
-            parent,inherited=queue.pop()
+            parent=queue.pop()
             try:
                 children=Path('/proc',str(parent),'task',str(parent),'children').read_text().split()
                 children=[int(pid) for pid in children]
@@ -85,14 +64,12 @@ class ProcessTree:
                 seen.add(pid)
                 info=process_info(pid)
                 if info is not None:
-                    independent=inherited or (pid!=self.child.pid and shared_hermes_gateway(pid,info['start']))
-                    if independent:protected.add(pid)
-                    else:found[pid]=info['start']
-                    queue.append((pid,independent))
+                    found[pid]=info['start']
+                    queue.append(pid)
         self.known.update(found)
         for pid,start in list(self.known.items()):
             info=process_info(pid)
-            if pid in protected or info is None or info['start']!=start:self.known.pop(pid,None)
+            if info is None or info['start']!=start:self.known.pop(pid,None)
         self.reap_adopted()
 
     def reap_adopted(self):

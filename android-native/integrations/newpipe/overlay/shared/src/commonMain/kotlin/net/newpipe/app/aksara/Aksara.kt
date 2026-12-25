@@ -74,14 +74,13 @@ fun Modifier.aksaraCard(): Modifier = fillMaxWidth()
     .clip(RoundedCornerShape(22.dp))
 
 private val ink = Color(0xFFF4F7FB)
-private val teal = Color(0xFF7CC9BB)
 
 private fun dark(secondary: Color, background: Color, surface: Color, raised: Color) = darkColorScheme(
-    primary = teal,
-    onPrimary = Color(0xFF06201D),
+    primary = ink,
+    onPrimary = Color(0xFF17191C),
     primaryContainer = surface,
     onPrimaryContainer = ink,
-    secondary = teal,
+    secondary = ink,
     background = background,
     onBackground = ink,
     surface = surface,
@@ -95,8 +94,8 @@ private fun dark(secondary: Color, background: Color, surface: Color, raised: Co
 )
 
 internal val aksaraGlassScheme =
-    dark(ink, Color.Transparent, Color.Transparent, Color(0xFF122B2C))
-        .copy(primary = ink, onPrimary = Color(0xFF122B2C), secondary = ink)
+    dark(ink, Color.Transparent, Color.Transparent, Color(0xFF1C1C1F))
+        .copy(primary = ink, onPrimary = Color(0xFF1C1C1F), secondary = ink)
 internal val aksaraDarkScheme = dark(Color(0xFFB9C2C8), Color.Black, Color.Black, Color(0xFF161616))
 internal val aksaraLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF155D55),

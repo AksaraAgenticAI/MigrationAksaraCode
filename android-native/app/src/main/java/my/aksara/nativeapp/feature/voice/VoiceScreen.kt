@@ -22,8 +22,10 @@ import androidx.compose.ui.draw.clipToBounds
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.LiveVoice
 import my.aksara.engine.voice.VoiceState
 import androidx.compose.ui.platform.LocalContext
+import my.aksara.nativeapp.feature.sara.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,7 +40,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
-    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={}){
+    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={},mouth:((FloatArray)->Float)?=null){
     val margins=aksaraDeviceMargins()
     val endCallDescription=uiLabel("End call","Tamatkan sesi")
     val latestVolume by rememberUpdatedState(onVolume)
@@ -51,6 +53,9 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
     val modePicker=voiceDialog=="mode"
     val stylePicker=voiceDialog=="style"
+    val tuning=voiceDialog=="tune"
+    // Personality and Thinking Mode are opened from the voice settings and return there.
+    fun closeDialog(){voiceDialog=if(voiceDialog=="mode"||voiceDialog=="style")"tune" else null}
     val spokenLanguageLabels=VoiceSpokenLanguages.associateWith { code -> when(code) {
         "ms-MY" -> uiLabel("Malay","Bahasa Melayu")
         "en" -> uiLabel("English","Bahasa Inggeris")
@@ -59,15 +64,31 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val routePicker=voiceDialog=="route"
     val captionEditor=voiceDialog=="caption"
     val captionsVisible = captionsEnabled
-    val pickerBack=fluidityBackProgress(enabled=voiceDialog!=null,animated=aksaraMotionAllowed()){voiceDialog=null}
+    val pickerBack=fluidityBackProgress(enabled=voiceDialog!=null,animated=aksaraMotionAllowed()){closeDialog()}
     var captionDraft by remember { mutableStateOf("") }
-    val audioMotion=aksaraMotionAllowed()&&!preview
+    val audioMotion=aksaraEffectsAllowed()&&!preview
+    val phase=voiceWorkspacePhase(state)
+    // The kittens hold on to the right edge, so what is written stands beside them.
+    val wallpaper=LocalAksaraAppearance.current?.state?.wallpaper?:fallbackWallpaperId
+    val peeking=!flatTheme&&liveWallpaperBase(wallpaper)==fallbackWallpaperId
     val level=when(voiceWorkspacePhase(state)){
         "listening"->state.micLevel.coerceIn(0f,1f)
         "speaking"->(state.playbackLevel * state.volume).coerceIn(0f,1f)
         else->0f
     }
     val measuredLevel by animateFloatAsState(if(audioMotion)level else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
+    // The live wallpaper hears the same measured sound as the ink.
+    SideEffect{LiveVoice.listening=phase=="listening";LiveVoice.speaking=phase=="speaking";LiveVoice.level=measuredLevel}
+    DisposableEffect(Unit){onDispose{LiveVoice.listening=false;LiveVoice.speaking=false;LiveVoice.level=0f}}
+    // The voice has a body: Sara, or the person's own character. Without her the ink speaks.
+    val context=LocalContext.current
+    val character=SaraCharacter.load(context).choice
+    var bodiless by remember(character){mutableStateOf(false)}
+    val embodied=character.voice&&!preview&&!bodiless
+    val mood=remember(state.lastSpoken,phase){if(phase=="speaking"||state.phase=="speaking")SaraFeeling.of(state.lastSpoken.takeLast(140)) else Mood.CALM}
+    val said by rememberUpdatedState(state)
+    val feeling by rememberUpdatedState(mood)
+    val lips by rememberUpdatedState(mouth)
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides false){
@@ -80,75 +101,67 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
             Spacer(Modifier.height(48.dp))
             // A short, wide window puts the session on the left and the controls, scrolling if needed, on the right.
             VoicePanes(sideBySide=wide,modifier=Modifier.weight(1f),stage={stage->
-            Column(stage){
-                Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_icon_transparent),"Aksara",Modifier.size(112.dp).graphicsLayer{ scaleX=1f+measuredLevel*.1f;scaleY=scaleX })
+            if(embodied)Box(stage){
+                val source=remember(character){SaraCharacter.source(context,character)}
+                val light=remember(wallpaper,flatTheme){saraLight(wallpaper,flatTheme)}
+                // She stands beside the kittens. Room is kept for the words, so white letters never lie on a light dress and she does not move when they come.
+                SaraFigure(source,SaraShot.WAIST,.16f,light,if(character.imported)character.name else "Sara",
+                    Modifier.align(if(peeking)Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth(if(peeking).78f else 1f).fillMaxHeight().padding(bottom=if(captionsVisible&&!wide)108.dp else 0.dp),
+                    instead={LaunchedEffect(Unit){bodiless=true}}){her->
+                    val now=said
+                    her.speaking=now.phase=="speaking"&&now.speaker&&now.volume>0f
+                    her.listening=LiveVoice.listening
+                    her.thinking=now.phase=="thinking"
+                    her.mood=feeling
+                    val open=if(her.speaking)lips?.invoke(her.mouth)?:0f else 0f
+                    if(open==0f)her.mouth.fill(0f)
+                    her.level=open
                 }
-                Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=11f,color=AksaraSemanticColour.error)
-                    if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
-                        Spacer(Modifier.height(8.dp))
-                        AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=AksaraGlassTokens.controlRadius,blur=12.dp) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=7.dp)) {
-                                if(state.lastHeard.isNotBlank()) {
-                                    Row(verticalAlignment=Alignment.CenterVertically,
-                                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        AksaraText(uiLabel("You","Kau")+" · " + state.lastHeard.takeLast(125),
-                                            Modifier.weight(1f),size=10f,line=14f,color=AksaraColors.text)
-                                        AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable {
-                                            captionDraft=state.lastHeard;voiceDialog="caption"
-                                        },size=9.5f,color=AksaraColors.foregroundInk)
-                                    }
-                                }
-                                if(state.lastSpoken.isNotBlank()) {
-                                    Spacer(Modifier.height(3.dp))
-                                    AksaraText("Aksara"+" · " + state.lastSpoken.takeLast(125),size=10f,line=14f,color=AksaraColors.muted)
-                                }
-                                if(state.transcriptWarning.isNotBlank()) {
-                                    Spacer(Modifier.height(3.dp))
-                                    AksaraText(state.transcriptWarning,size=10f,line=14f,color=Color(0xffffb49e))
-                                }
-                            }
+                val warning=listOf(state.routeWarning.take(140),if(captionsVisible)state.transcriptWarning else "").filter{it.isNotBlank()}
+                val failure=if(actionableError!=null||state.phase=="error")actionableError?:state.message else ""
+                val words=captionsVisible&&(state.lastSpoken.isNotBlank()||state.lastHeard.isNotBlank())
+                if(words||warning.isNotEmpty()||failure.isNotBlank())AksaraGlassSurface(Modifier.align(Alignment.BottomCenter).padding(horizontal=side).padding(bottom=12.dp).widthIn(max=420.dp).fillMaxWidth().semantics{testTag="voice-words"},
+                    radius=26.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+                    Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        if(words&&state.lastSpoken.isNotBlank())AksaraText(voiceCaption(state.lastSpoken,if(wide)70 else 130),size=if(wide)15f else 18f,line=if(wide)21f else 25f,weight=600,color=AksaraColors.text)
+                        if(words&&state.lastHeard.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            AksaraText(uiLabel("You","Kau")+" · "+voiceCaption(state.lastHeard,110),Modifier.weight(1f),size=12f,line=17f,color=AksaraColors.muted)
+                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable{captionDraft=state.lastHeard;voiceDialog="caption"}.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
+                        warning.forEach{AksaraText(it,size=11f,line=15f,color=Color(0xffffb49e))}
+                        if(failure.isNotBlank())AksaraText(failure,size=12f,line=17f,color=AksaraSemanticColour.error)
                     }
                 }
+            } else Column(stage.padding(horizontal=if(peeking)20.dp else 26.dp),horizontalAlignment=if(peeking)Alignment.Start else Alignment.CenterHorizontally){
+                Spacer(Modifier.weight(1f))
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_icon_transparent),"Aksara",Modifier.size(if(wide)64.dp else 96.dp).graphicsLayer{ scaleX=1f+measuredLevel*.1f;scaleY=scaleX })
+                Spacer(Modifier.height(8.dp))
+                VoiceInk({measuredLevel},audioMotion,if(flatTheme)AksaraColors.text else VoiceInkColour,if(flatTheme)Color.Transparent else VoiceInkHalo,
+                    Modifier.fillMaxWidth(if(peeking).68f else .86f).height(if(wide)56.dp else 96.dp).semantics{testTag="voice-ink"})
+                Column(Modifier.fillMaxWidth(if(peeking).56f else 1f).padding(top=8.dp),horizontalAlignment=if(peeking)Alignment.Start else Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    val side=if(peeking)TextAlign.Start else TextAlign.Center
+                    if(!preview && captionsVisible) {
+                        if(state.lastSpoken.isNotBlank())AksaraText(voiceCaption(state.lastSpoken,if(wide)70 else 130),size=if(wide)15f else 19f,line=if(wide)21f else 27f,weight=600,color=AksaraColors.text,textAlign=side)
+                        if(state.lastHeard.isNotBlank()) {
+                            AksaraText(uiLabel("You","Kau")+" · " + voiceCaption(state.lastHeard,110),size=12f,line=17f,color=AksaraColors.muted,textAlign=side)
+                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable {
+                                captionDraft=state.lastHeard;voiceDialog="caption"
+                            }.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
+                        }
+                        if(state.transcriptWarning.isNotBlank())AksaraText(state.transcriptWarning,size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
+                    }
+                    if(state.routeWarning.isNotBlank()) AksaraText(state.routeWarning.take(140),size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
+                    if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=12f,line=17f,color=AksaraSemanticColour.error,textAlign=side)
+                }
+                Spacer(Modifier.weight(1.4f))
             }
             },controls={
-            Spacer(Modifier.height(5.dp))
-            AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
-                Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
-                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Aksara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
-                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
-                    }
-                    Spacer(Modifier.height(8.dp));AksaraText(uiLabel("Volume","Volum"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp))
-                    AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=17.dp,blur=10.dp){
-                        Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            val volumeAccent=uiAccent()
-                            val volumeDescription=uiLabel("Aksara voice volume","Volum suara Aksara")
-                            Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription=volumeDescription;progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectDragGestures(onDragStart={if(size.width>0)latestVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();if(size.width>0)latestVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
-                                val cy=size.height/2
-                                val inset=8.dp.toPx().coerceAtMost(size.width/2)
-                                val end=size.width-inset
-                                val thumb=inset+(end-inset)*state.volume.coerceIn(0f,1f)
-                                drawLine(Color(180,185,189,90),Offset(inset,cy),Offset(end,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
-                                drawLine(volumeAccent,Offset(inset,cy),Offset(thumb,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
-                                drawCircle(volumeAccent.copy(alpha=.8f),inset,Offset(thumb,cy))
-                                drawCircle(volumeAccent,6.dp.toPx().coerceAtMost(inset),Offset(thumb,cy))
-                            }
-                            AksaraText("${(state.volume*100).toInt()}%",Modifier.width(42.dp),size=12f,line=15.6f,textAlign=TextAlign.End)
-                        }
-                    }
-                    if(state.routeWarning.isNotBlank()) AksaraText(state.routeWarning.take(140),
-                        size=9f,line=12f,color=Color(0xffffb49e))
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            // Three primary controls only. PTT and captions remain in Settings > Audio.
-            AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().height(76.dp),
-                radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-                Row(Modifier.align(Alignment.Center),horizontalArrangement=Arrangement.spacedBy(27.dp),
+            // One bar: settings, microphone, end, speaker, captions. Push-to-Talk stays in Settings > Audio.
+            AksaraGlassSurface(Modifier.padding(horizontal=side).widthIn(max=420.dp).fillMaxWidth().height(76.dp),
+                radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+                Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal=14.dp),horizontalArrangement=Arrangement.SpaceBetween,
                     verticalAlignment=Alignment.CenterVertically) {
+                    my.aksara.nativeapp.feature.library.EditorialAction("tune",uiLabel("Voice settings","Tetapan suara"),{voiceDialog="tune"},Modifier.semantics{testTag="voice-tune"})
                     val holdDescription=uiLabel("Hold to speak","Tekan dan tahan untuk bercakap")
                     val pttDescription=uiLabel("Enable microphone for Push-to-Talk","Aktifkan mikrofon untuk Push-to-Talk")
                     val pttAction=uiLabel("Enable PTT microphone","Aktifkan mikrofon PTT")
@@ -179,17 +192,11 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     } else AksaraButton("",onMic,Modifier.width(56.dp).semantics {
                         contentDescription=micDescription
                     },icon="mic",height=56.dp,radius=999.dp,iconSize=24.dp)
-                    AksaraGlassSurface(Modifier.size(56.dp).aksaraBouncyClick(onClick=onClose)
-                        .semantics{contentDescription=endCallDescription;testTag="voice-end-session"},
-                        radius=999.dp,brush=Brush.linearGradient(listOf(
-                            Color(189,75,84,214),Color(105,33,52,214))),
-                        border=Color.Transparent,surfaceTint=Color(0xFFB32635),role=LiquidGlassRole.Row) {
-                        AksaraIcon("end",Modifier.align(Alignment.Center).size(24.dp),
-                            Color.White)
-                    }
+                    my.aksara.nativeapp.feature.library.EditorialEnd("end",endCallDescription,onClose,Modifier.semantics{testTag="voice-end-session"},size=56.dp,iconSize=24.dp)
                     AksaraButton("",onSpeaker,Modifier.width(56.dp).semantics {
                         contentDescription=speakerDescription
                     },icon="speaker",height=56.dp,radius=999.dp,iconSize=24.dp)
+                    my.aksara.nativeapp.feature.library.EditorialAction("captions",if(captionsVisible)uiLabel("Hide captions","Tutup sari kata") else uiLabel("Show captions","Tunjuk sari kata"),{onCaptions(!captionsVisible)},Modifier.semantics{testTag="voice-captions"},active=captionsVisible)
                 }
             }
             if(state.pushToTalk) {
@@ -206,10 +213,10 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFluidityBackProgress provides pickerBack){
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.025f)).clickable{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker || routePicker || stylePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || stylePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
-                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
-                        onBack={voiceDialog=null},size=17f
+                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(tuning)uiLabel("Voice","Suara") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
+                        onBack={closeDialog()},size=17f
                     )
                     
                     if(captionEditor) {
@@ -227,6 +234,30 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             if(onCorrectCaption(captionDraft))voiceDialog=null
                         },Modifier.fillMaxWidth(),height=43.dp,radius=15.dp,
                             enabled=captionDraft.isNotBlank() && state.ready)
+                    } else if(tuning){
+                        Spacer(Modifier.height(9.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Aksara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
+                            Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
+                        }
+                        Spacer(Modifier.height(8.dp));AksaraText(uiLabel("Volume","Volum"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp))
+                        AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=17.dp,blur=10.dp){
+                            Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                val volumeAccent=uiAccent()
+                                val volumeDescription=uiLabel("Aksara voice volume","Volum suara Aksara")
+                                Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription=volumeDescription;progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectDragGestures(onDragStart={if(size.width>0)latestVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();if(size.width>0)latestVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
+                                    val cy=size.height/2
+                                    val inset=8.dp.toPx().coerceAtMost(size.width/2)
+                                    val end=size.width-inset
+                                    val thumb=inset+(end-inset)*state.volume.coerceIn(0f,1f)
+                                    drawLine(Color(180,185,189,90),Offset(inset,cy),Offset(end,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
+                                    drawLine(volumeAccent,Offset(inset,cy),Offset(thumb,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
+                                    drawCircle(volumeAccent.copy(alpha=.8f),inset,Offset(thumb,cy))
+                                    drawCircle(volumeAccent,6.dp.toPx().coerceAtMost(inset),Offset(thumb,cy))
+                                }
+                                AksaraText("${(state.volume*100).toInt()}%",Modifier.width(42.dp),size=12f,line=15.6f,textAlign=TextAlign.End)
+                            }
+                        }
                     } else if(routePicker){
                         Spacer(Modifier.height(6.dp))
                         val automaticLabel=uiLabel("Automatic","Automatik")
@@ -267,6 +298,15 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         } // Exclusive picker host
         }
     }
+}
+
+/** Ink on a picture: dark as in Aksara's mark, with a breath of light around it so that it is seen on a dark one too. */
+private val VoiceInkColour=Color(0xFF241A14)
+private val VoiceInkHalo=Color(0x2EFFF1DE)
+/** The end of what was said, from the start of a word. */
+internal fun voiceCaption(text:String,limit:Int):String {
+    val said=text.trim()
+    return if(said.length<=limit)said else said.takeLast(limit).let{it.substring(it.indexOf(' ')+1)}
 }
 
 @Composable private fun VoicePanes(sideBySide:Boolean,modifier:Modifier,stage:@Composable (Modifier)->Unit,controls:@Composable ColumnScope.()->Unit) {

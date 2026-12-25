@@ -124,4 +124,42 @@ class AmbientIntelligenceTest {
             assertFalse(row.category in setOf("prayer","weather","device","memory","continuity","session"))
         }
     }
+
+    private fun island(language:String):List<AmbientSentence> {
+        val folder=listOf(File("src/main/assets/ambient"),File("app/src/main/assets/ambient"),File("android-native/app/src/main/assets/ambient")).first{it.isDirectory}
+        return listOf("sentences","island").flatMap{name->File(folder,"$name-$language.tsv").readLines().map{requireNotNull(AmbientSelection.parse(it))}}
+    }
+    private fun show(language:String,count:Int,seed:Int):List<AmbientSentence> {
+        val rows=island(language)
+        val here=snapshot.copy(profile=AmbientProfile(language))
+        val random=Random(seed)
+        val shown=mutableListOf<AmbientSentence>()
+        repeat(count){shown+=requireNotNull(AmbientSelection.islandSentence(rows,here,shown.map{it.id},random))}
+        return shown
+    }
+    @Test fun islandDoesNotRepeatForAHundredAndFiftyMessagesInEitherLanguage(){
+        for(language in listOf("ms","en"))repeat(5){seed->
+            val shown=show(language,150,seed)
+            assertEquals(language,150,shown.map{it.id}.toSet().size)
+            shown.windowed(3).forEach{near->assertEquals(near.toString(),3,near.map{it.category}.toSet().size)}
+        }
+    }
+    @Test fun islandKeepsVersionsOfOneSentenceApart(){
+        repeat(5){seed->show("ms",150,seed).map(AmbientSelection::pattern).windowed(30).forEach{near->assertEquals(near.toString(),30,near.toSet().size)}}
+    }
+    @Test fun islandStartsAgainWithTheOldestWhenEverythingWasShown(){
+        val shown=show("en",500,3).map{it.id}
+        shown.windowed(60).forEach{near->assertEquals(60,near.toSet().size)}
+    }
+    @Test fun islandSentencesFitAndHaveTheirOwnIds(){
+        for(language in listOf("ms","en")){
+            val rows=island(language)
+            assertEquals(rows.size,rows.map{it.id}.toSet().size)
+            assertEquals(rows.size,rows.map{it.text}.toSet().size)
+            for(row in rows.filter{it.id.startsWith("more-")}){
+                assertFalse(row.text,row.question||row.text.contains('?'))
+                assertTrue(row.text,AmbientSelection.render(row,snapshot.copy(profile=AmbientProfile(language))).length<=90)
+            }
+        }
+    }
 }

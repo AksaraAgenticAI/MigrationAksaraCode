@@ -50,11 +50,13 @@ class GlobalVisualPolicyTest {
     @Test fun shadowOnlyAtHighRisk(){
         val p=AksaraVisualPolicy
         assertEquals("a dark wallpaper needs none",0f,p.shadowAlpha(.3f),.001f)
-        assertTrue("the default wallpaper averages about .53",p.shadowAlpha(.53f)>=.48f)
+        assertTrue("the kittens measure .357",p.shadowAlpha(.357f)>=.48f)
         assertTrue(p.shadowAlpha(.9f)>0f)
+        assertTrue("a reply without a bubble has the stronger shadow",p.openShadowAlpha(.357f)>.85f&&p.openShadowAlpha(.15f)>p.shadowAlpha(.15f))
+        assertEquals("a black wallpaper needs none",0f,p.openShadowAlpha(.02f),.001f)
         assertTrue(p.shadowAlpha(.67f)>=.36f)
         assertTrue(p.shadowAlpha(1f,true)<=.641f)
-        assertTrue("readable text starts earlier", p.shadowAlpha(.35f,true)>0f)
+        assertTrue("readable text starts earlier", p.shadowAlpha(.30f,true)>0f)
     }
     @Test fun modalGlassTokensAreGlobalAndSeparateFromBubbleMaterial(){
         assertEquals(8f,AksaraGlassTokens.modalBlur.value,0f)

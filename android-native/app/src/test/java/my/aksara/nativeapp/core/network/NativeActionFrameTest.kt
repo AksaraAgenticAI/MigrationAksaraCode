@@ -118,7 +118,7 @@ class NativeActionFrameTest {
     @Test fun typedArgumentsAreClosedAndBounded(){
         fun parse(json:String)=NativeActionDirective.parse(JSONObject(json))
         assertEquals("pdf",parse("""{"action":"task.run","mode":"pdf","prompt":"Laporan kewangan Q3"}""")!!.args.getString("mode"))
-        assertNull(parse("""{"action":"task.run","mode":"hermes","prompt":"x"}"""))
+        assertNull(parse("""{"action":"task.run","mode":"opencode","prompt":"x"}"""))
         assertNull(parse("""{"action":"task.run","prompt":"x"}"""))
         val media=parse("""{"action":"media.generate","kind":"video","prompt":"Taman pada waktu malam","seconds":8,"aspect":"9:16"}""")!!
         assertEquals(8,media.args.getInt("seconds"))

@@ -1,9 +1,6 @@
 package my.aksara.nativeapp
 
 import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
@@ -13,18 +10,16 @@ import android.net.Uri
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.widget.RemoteViews
-import java.time.LocalDate
-import java.time.ZoneId
+import my.aksara.look.AksaraHome
 import java.util.UUID
 
 internal data class NativeLaunch(val target:String="chat",val text:String="",val uris:List<Uri> = emptyList(),val id:String=UUID.randomUUID().toString(),val focusComposer:Boolean=false)
 
 internal object NativeEntry {
     private const val TARGET="aksara_destination"
-    private val targets=setOf("chat","today","linux","voice","settings")
+    private val targets=setOf("chat","today","linux","voice","settings","dashboard","weather")
     fun intent(context:Context,target:String)=Intent(context,MainActivity::class.java)
-        .setAction(Intent.ACTION_VIEW).putExtra(TARGET,target).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .setAction(Intent.ACTION_VIEW).putExtra(TARGET,target).addFlags(AksaraHome.KEEP)
     @Suppress("DEPRECATION")
     fun parse(intent:Intent?):NativeLaunch? {
         if(intent==null)return null

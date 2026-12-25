@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <style name="Theme.AksaraEditor" parent="@android:style/Theme.Material.NoActionBar">
+        <!-- Aksara stays visible until the first frame. -->
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+</resources>

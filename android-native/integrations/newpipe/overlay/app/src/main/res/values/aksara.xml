@@ -9,10 +9,10 @@
     <!-- The flat surface of a card, bar or dialog. Liquid Glass draws the wallpaper through a lens instead. -->
     <attr name="aksaraSurface" format="color" />
 
-    <color name="aksara_tab_color">#407F8F92</color>
+    <color name="aksara_tab_color">#40FFFFFF</color>
     <color name="aksara_glass_primary">#F4F7FB</color>
     <color name="aksara_glass_secondary">#F4F7FB</color>
-    <color name="aksara_glass_accent">#E6FFFA</color>
+    <color name="aksara_glass_accent">#F4F7FB</color>
     <color name="aksara_flat_primary">#F4F7FB</color>
     <color name="aksara_flat_secondary">#B9C2C8</color>
     <color name="aksara_light_primary">#211E1B</color>

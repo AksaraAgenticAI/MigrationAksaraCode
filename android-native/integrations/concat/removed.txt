@@ -1,0 +1,3 @@
+android-native/app/src/main/res/font/inter_bold.ttf
+android-native/app/src/main/res/font/inter_regular.ttf
+android-native/app/src/main/res/font/inter_semibold.ttf

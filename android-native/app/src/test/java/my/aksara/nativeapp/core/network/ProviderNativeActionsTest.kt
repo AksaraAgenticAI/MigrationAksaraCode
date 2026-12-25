@@ -107,7 +107,7 @@ class ProviderNativeActionsTest {
         assertNull(d("aksara_studio_generate","""{"prompt":"x"}""")) // not offered
         assertNull(d("aksara_today_crypto","""{"prompt":"DOGE"}"""))
         assertNull(d("aksara_today_crypto","""{"prompt":"BTC","action":"task.run"}""")) // cannot redirect the action
-        assertNull(d("aksara_task_run","""{"mode":"hermes","prompt":"x"}"""))
+        assertNull(d("aksara_task_run","""{"mode":"opencode","prompt":"x"}"""))
         assertNull(d("aksara_task_run","""{"mode":"pdf","prompt":"x"} trailing"""))
         assertNull(d("shell","""{}"""))
         assertEquals("pdf",d("aksara_task_run","""{"mode":"pdf","prompt":"Laporan Q3"}""")!!.args.getString("mode"))

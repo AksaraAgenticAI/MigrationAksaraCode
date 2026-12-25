@@ -1,0 +1,172 @@
+package my.aksara.nativeapp.feature.sara
+
+import kotlin.math.*
+
+/** The bones of the body that a pose may turn, and where each has its place in [VrmPose.turns]. */
+internal enum class Bone(val id: String) {
+    HIPS("hips"), SPINE("spine"), CHEST("chest"), UPPER_CHEST("upperChest"), NECK("neck"), HEAD("head"), LEFT_SHOULDER("leftShoulder"), RIGHT_SHOULDER("rightShoulder"),
+    LEFT_ARM("leftUpperArm"), RIGHT_ARM("rightUpperArm"), LEFT_FOREARM("leftLowerArm"), RIGHT_FOREARM("rightLowerArm"), LEFT_HAND("leftHand"), RIGHT_HAND("rightHand"),
+    LEFT_EYE("leftEye"), RIGHT_EYE("rightEye"), LEFT_THIGH("leftUpperLeg"), RIGHT_THIGH("rightUpperLeg"), LEFT_SHIN("leftLowerLeg"), RIGHT_SHIN("rightLowerLeg")
+}
+
+/**
+ * How a character stands at one moment, the same for every model: turns in radians about x, y and z against a figure that
+ * faces the viewer with its arms out, the shapes of its face, and how far the eyes look to its left and up (-1 to 1).
+ */
+internal class VrmPose {
+    val turns = FloatArray(Bone.entries.size * 3)
+    /** The bend of every finger, 0 straight to 1 closed. */
+    var leftFingers = .25f; var rightFingers = .25f
+    val face = HashMap<String, Float>()
+    /** Brows, eyes and mouth apart, for a file that has them (VrmModel.FINE); empty when only whole faces are meant. */
+    val fine = HashMap<String, Float>()
+    var lookLeft = 0f; var lookUp = 0f
+    /** Metres on a figure of ordinary size: up, and to the side that a turn about y brings forward. */
+    var rise = 0f; var shift = 0f
+    fun set(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] = x; turns[o + 1] = y; turns[o + 2] = z }
+    fun add(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] += x; turns[o + 1] += y; turns[o + 2] += z }
+}
+
+/** Puts a pose on a model: bones, eyes, face, and the hair and cloth that follow. No Android and no OpenGL here. */
+internal class VrmRig(val model: VrmModel) {
+    private val n = model.nodes
+    private val turn = model.turn.clone(); private val place = model.place.clone()
+    val world = FloatArray(n * 16); private val spun = FloatArray(n * 4)
+    private val local = FloatArray(16); private val q = FloatArray(4); private val r = FloatArray(4); private val v = FloatArray(3)
+    private val still = FloatArray(n * 4) // World turns at rest.
+    private val bones = Bone.entries.map { model.bones[it.id] ?: -1 }
+    private val fingers = listOf("left", "right").map { side -> listOf("Index", "Middle", "Ring", "Little").flatMap { f -> listOf("Proximal", "Intermediate", "Distal").mapNotNull { model.bones["$side$f$it"] } } }
+    /** The weight of every shape of the face, by mesh. */
+    val shapes: Map<Int, FloatArray> = model.geometries.groupBy { it.mesh }.mapValues { (_, all) -> FloatArray(all.maxOf { it.moves.size }) }.filterValues { it.isNotEmpty() }
+    private val springs = model.springs.map { Chain(it) }
+    private var rested = false
+    /** Metres from the ground to the eyes, at rest. */
+    val eyes: Float; val hips: Float
+    private var span = 1f
+
+    init {
+        spread(); model.order.forEach { i -> for (k in 0..3) still[i * 4 + k] = spun[i * 4 + k] }
+        val head = model.bones.getValue("head"); val eye = model.bones["leftEye"]
+        eyes = if (eye != null) world[eye * 16 + 13] else world[head * 16 + 13] + .06f
+        hips = world[model.bones.getValue("hips") * 16 + 13]
+        span = ((eyes - hips) / .62f).coerceIn(.2f, 4f)
+        springs.forEach { it.measure() }
+    }
+    /** How much larger the figure is than an ordinary one. */
+    val scale get() = span
+
+    private fun spread() { for (i in model.order) spread(i) }
+    private fun spread(i: Int) {
+        Mat.compose(local, 0, place, i * 3, turn, i * 4, model.size, i * 3)
+        val p = model.parent[i]
+        if (p < 0) { local.copyInto(world, i * 16); for (k in 0..3) spun[i * 4 + k] = turn[i * 4 + k] }
+        else { Mat.mul(world, i * 16, world, p * 16, local, 0); Rot.mul(spun, i * 4, spun, p * 4, turn, i * 4) }
+    }
+
+    /** A turn as the viewer sees it becomes a turn of this bone, whatever way its own axes point. */
+    private fun bend(node: Int, x: Float, y: Float, z: Float) {
+        // Version 0 looks the other way: the same movement seen from behind.
+        if (model.first) Rot.euler(q, 0, x, y, z) else Rot.euler(q, 0, -x, y, -z)
+        val p = model.parent[node]
+        if (p >= 0) { Rot.inverse(r, 0, still, p * 4); Rot.mul(r, 0, r.clone(), 0, q, 0); Rot.mul(q, 0, r, 0, still, p * 4) }
+        Rot.mul(turn, node * 4, q, 0, model.turn, node * 4)
+    }
+
+    fun apply(pose: VrmPose, seconds: Float) {
+        for (b in Bone.entries) { val node = bones[b.ordinal]; if (node >= 0 && b != Bone.LEFT_EYE && b != Bone.RIGHT_EYE) { val o = b.ordinal * 3; bend(node, pose.turns[o], pose.turns[o + 1], pose.turns[o + 2]) } }
+        fingers.forEachIndexed { side, nodes -> val f = (if (side == 0) pose.leftFingers else pose.rightFingers) * 1.25f; nodes.forEachIndexed { i, node ->
+            // A hand at rest is not a paddle: each finger closes more than the one before it.
+            val c = f * (.72f + .19f * (i * 4 / nodes.size)); bend(node, 0f, 0f, if (side == 0) -c else c) } }
+        val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span; place[hip * 3] = model.place[hip * 3] + (if (model.first) pose.shift else -pose.shift) * span
+        face(pose); spread()
+        val time = seconds.coerceIn(0f, .1f)
+        if (!rested) { springs.forEach { it.rest() }; repeat(90) { step(1 / 60f) }; rested = true }
+        else { var left = time; while (left > 1e-4f) { val part = min(left, 1 / 60f); step(part); left -= part } }
+    }
+    private fun step(seconds: Float) = springs.forEach { it.step(seconds) }
+    /** After a long pause the hair hangs again instead of swinging from where it was. */
+    fun settle() { rested = false }
+
+    private fun face(pose: VrmPose) {
+        shapes.values.forEach { it.fill(0f) }
+        // A smile that closes the eyes and a blink on top of it would push the lids through the face.
+        var open = 1f; var free = 1f
+        val fine = model.fine && pose.fine.isNotEmpty()
+        val faces = if (fine) pose.face.filterKeys { it !in WHOLE } + pose.fine else pose.face
+        for ((name, w) in faces) model.expressions[name]?.let { if (it.coversBlink) open -= w; if (it.coversMouth) free -= w }
+        for ((name, weight) in faces) {
+            val w = (weight * when (name) { "blink", "blinkLeft", "blinkRight" -> open.coerceIn(0f, 1f); "aa", "ih", "ou", "ee", "oh" -> free.coerceIn(0f, 1f); else -> 1f }).coerceIn(0f, 1f)
+            if (w > .001f) show(name, w)
+        }
+        val g = model.gaze; val left = pose.lookLeft.coerceIn(-1f, 1f); val up = pose.lookUp.coerceIn(-1f, 1f)
+        if (!g.bones) { if (left > 0) show("lookLeft", left) else show("lookRight", -left); if (up > 0) show("lookUp", up) else show("lookDown", -up); return }
+        val radians = PI.toFloat() / 180; val pitch = -up * (if (up > 0) g.up else g.down) * radians
+        val a = bones[Bone.LEFT_EYE.ordinal]; val b = bones[Bone.RIGHT_EYE.ordinal]
+        if (a >= 0) bend(a, pitch, left * (if (left > 0) g.outer else g.inner) * radians, 0f)
+        if (b >= 0) bend(b, pitch, left * (if (left > 0) g.inner else g.outer) * radians, 0f)
+    }
+    private companion object { val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry") }
+    private fun show(name: String, weight: Float) { model.expressions[name]?.shapes?.forEach { s -> shapes[s.mesh]?.let { if (s.target in it.indices) it[s.target] += s.weight * weight } } }
+
+    /** The matrices of a skin, ready for the vertex shader: 16 numbers a joint. */
+    fun joints(skin: VrmSkin, out: FloatArray) { for (i in skin.joints.indices) Mat.mul(out, i * 16, world, skin.joints[i] * 16, skin.inverse, i * 16) }
+
+    /** Hair and cloth: each joint is a weight on a stick that is pulled back to its place, falls, and stays out of the body. */
+    private inner class Chain(val chain: VrmSpringChain) {
+        private val count = chain.joints.size
+        private val axis = FloatArray(count * 3); private val length = FloatArray(count); private val now = FloatArray(count * 3); private val before = FloatArray(count * 3)
+        private val dir = FloatArray(3)
+
+        fun measure() = chain.joints.forEachIndexed { i, j ->
+            // The last joint has no child: an end seven hundredths of a metre further, as the format says.
+            if (j.child >= 0) for (k in 0..2) axis[i * 3 + k] = model.place[j.child * 3 + k] * model.size[j.node * 3 + k]
+            else { var n = 0f; for (k in 0..2) { axis[i * 3 + k] = model.place[j.node * 3 + k]; n += axis[i * 3 + k] * axis[i * 3 + k] }; if (n < 1e-12f) { axis[i * 3 + 1] = -1f; n = 1f }; for (k in 0..2) axis[i * 3 + k] *= .07f / sqrt(n) }
+            var n = 0f; for (k in 0..2) n += axis[i * 3 + k] * axis[i * 3 + k]; n = sqrt(n)
+            length[i] = n; if (n > 1e-6f) for (k in 0..2) axis[i * 3 + k] /= n
+        }
+        private fun aim(i: Int, j: VrmJoint) {
+            val p = model.parent[j.node]
+            if (p < 0) for (k in 0..3) q[k] = model.turn[j.node * 4 + k] else Rot.mul(q, 0, spun, p * 4, model.turn, j.node * 4)
+            Rot.turn(dir, 0, q, 0, axis[i * 3], axis[i * 3 + 1], axis[i * 3 + 2])
+        }
+        fun rest() = chain.joints.forEachIndexed { i, j -> turnBack(j.node); aim(i, j); for (k in 0..2) { now[i * 3 + k] = world[j.node * 16 + 12 + k] + dir[k] * length[i]; before[i * 3 + k] = now[i * 3 + k] } }
+        private fun turnBack(node: Int) { for (k in 0..3) turn[node * 4 + k] = model.turn[node * 4 + k]; spread(node) }
+
+        fun step(seconds: Float) {
+            for (i in 0 until count) {
+                val j = chain.joints[i]; if (length[i] < 1e-6f) continue
+                turnBack(j.node); aim(i, j)
+                val x = world[j.node * 16 + 12]; val y = world[j.node * 16 + 13]; val z = world[j.node * 16 + 14]
+                for (k in 0..2) { val a = i * 3 + k; v[k] = now[a] + (now[a] - before[a]) * (1 - j.drag) + dir[k] * j.stiffness * seconds + j.gravity[k] * seconds }
+                hold(x, y, z, length[i])
+                for (c in chain.colliders) keepOut(c, j.radius, x, y, z, length[i])
+                for (k in 0..2) { before[i * 3 + k] = now[i * 3 + k]; now[i * 3 + k] = v[k] }
+                Rot.between(r, 0, dir[0], dir[1], dir[2], (v[0] - x) / length[i], (v[1] - y) / length[i], (v[2] - z) / length[i])
+                // World turn of the joint, brought back into the space of its parent.
+                Rot.mul(q, 0, r, 0, q.clone(), 0)
+                val p = model.parent[j.node]
+                if (p >= 0) { Rot.inverse(r, 0, spun, p * 4); Rot.mul(turn, j.node * 4, r, 0, q, 0) } else q.copyInto(turn, j.node * 4)
+                Rot.normalize(turn, j.node * 4); spread(j.node)
+            }
+            // What hangs on the last joint moves with it.
+            chain.joints.last().child.let { if (it >= 0) spread(it) }
+        }
+        private fun hold(x: Float, y: Float, z: Float, length: Float) {
+            val dx = v[0] - x; val dy = v[1] - y; val dz = v[2] - z; val d = sqrt(dx * dx + dy * dy + dz * dz)
+            val s = if (d < 1e-7f) 0f else length / d
+            if (s == 0f) { v[0] = x + dir[0] * length; v[1] = y + dir[1] * length; v[2] = z + dir[2] * length } else { v[0] = x + dx * s; v[1] = y + dy * s; v[2] = z + dz * s }
+        }
+        private fun point(node: Int, o: FloatArray, axis: Int) = world[node * 16 + axis] * o[0] + world[node * 16 + 4 + axis] * o[1] + world[node * 16 + 8 + axis] * o[2] + world[node * 16 + 12 + axis]
+        private fun keepOut(c: VrmCollider, radius: Float, x: Float, y: Float, z: Float, length: Float) {
+            var cx = point(c.node, c.from, 0); var cy = point(c.node, c.from, 1); var cz = point(c.node, c.from, 2)
+            c.to?.let { t ->
+                val ex = point(c.node, t, 0) - cx; val ey = point(c.node, t, 1) - cy; val ez = point(c.node, t, 2) - cz; val e = ex * ex + ey * ey + ez * ez
+                val s = if (e < 1e-9f) 0f else (((v[0] - cx) * ex + (v[1] - cy) * ey + (v[2] - cz) * ez) / e).coerceIn(0f, 1f); cx += ex * s; cy += ey * s; cz += ez * s
+            }
+            val reach = c.radius + radius; val dx = v[0] - cx; val dy = v[1] - cy; val dz = v[2] - cz; val d = dx * dx + dy * dy + dz * dz
+            if (d >= reach * reach || d < 1e-10f) return
+            val s = reach / sqrt(d); v[0] = cx + dx * s; v[1] = cy + dy * s; v[2] = cz + dz * s
+            hold(x, y, z, length)
+        }
+    }
+}

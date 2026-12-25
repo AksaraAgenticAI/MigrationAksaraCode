@@ -52,16 +52,27 @@ private val panelRadius=28.dp
 @Composable internal fun DashboardPanel(
     state:ChatState,scroll:LazyGridState,active:Boolean,onClose:()->Unit,onNavigate:(String)->Unit,onNewChat:()->Unit,
     onRestoreSession:(String)->Unit,onPin:suspend(String,Boolean)->Boolean,onRename:suspend(String,String)->Boolean,
-    onExportSession:(String?)->Unit,onDeleteSession:suspend(String)->Boolean
+    onExportSession:(String?)->Unit,onDeleteSession:suspend(String)->Boolean,
+    onSearchMeaning:suspend(String)->List<String> = {emptyList()},onFound:(ChatSearchHit,String)->Unit={hit,_->onRestoreSession(hit.session.startId)}
 ) {
     val sessions=remember(state.archive,state.sessionStarts,state.messages){conversationList(state)}
+    val apps=LocalContext.current.applicationContext
+    // After the panel has slid in: a process that starts must not cost it a frame.
+    LaunchedEffect(Unit){kotlinx.coroutines.delay(500);my.aksara.nativeapp.core.apps.AppWarmUp.start(apps)}
     var actionsFor by rememberSaveable{mutableStateOf<String?>(null)}
     val actionSession=sessions.firstOrNull{it.startId==actionsFor}
+    var search by rememberSaveable{mutableStateOf<String?>(null)}
     DashboardFrame(active,onClose,dialogOpen=actionSession!=null,dialog={
         if(actionSession!=null)ConversationActionsDialog(actionSession,state.sessionMarks,enabled=state.loaded&&!state.busy,onClose={actionsFor=null},
             onPin=onPin,onRename=onRename,onExport=onExportSession,onDelete=onDeleteSession)
     }) { columns,close->
-        DashboardContent(state,sessions,scroll,columns,Modifier.weight(1f),
+        // Fixed above the scrolling cards, as New Chat is fixed below them.
+        DashboardSearchPill(uiLabel("Search Chats","Cari Chat"),search,{search=it},"dashboard-search",
+            Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
+        val query=search.orEmpty()
+        if(query.isNotBlank())ChatSearchResults(query,sessions,state.sessionMarks,state.loaded&&!state.busy,Modifier.weight(1f),onSearchMeaning){hit->
+            onFound(hit,query);close()
+        } else DashboardContent(state,sessions,scroll,columns,Modifier.weight(1f),
             onNavigate=onNavigate,
             onRestore={id->onRestoreSession(id);close()},
             onActions={actionsFor=it})

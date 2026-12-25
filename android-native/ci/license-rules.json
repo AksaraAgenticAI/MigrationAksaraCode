@@ -1,0 +1,578 @@
+{
+ "note": "Which files of a release belong to which component. The first matching rule wins; res:type/name is the resource name before the build shortens it. Read by license_ledger.py.",
+ "components": {
+  "widevine": {
+   "name": "Google Widevine CDM",
+   "version": "4.10.3112.0",
+   "licence": "LicenseRef-Google-Widevine (proprietary)",
+   "source": "https://www.widevine.com",
+   "note": "PROBLEM: its LICENSE forbids distribution without an agreement with Google. Part of the Chromium that Hermes downloads."
+  },
+  "bws": {
+   "name": "Bitwarden Secrets Manager CLI",
+   "version": "2.0.0",
+   "licence": "LicenseRef-Bitwarden-SDK (proprietary)",
+   "source": "https://github.com/bitwarden/sdk-sm",
+   "note": "PROBLEM: section 3.4 of the Bitwarden SDK License Agreement forbids redistribution. Hermes downloads it by itself when Bitwarden is set up."
+  },
+  "bun-leftover": {
+   "name": "Bun native module left in /tmp",
+   "licence": "NOASSERTION",
+   "source": "https://github.com/oven-sh/bun",
+   "note": "UNRESOLVED: a temporary file of the build, not needed. Remove it."
+  },
+  "chromium": {
+   "name": "Chromium",
+   "version": "156.0.8078.80",
+   "licence": "BSD-3-Clause AND others",
+   "source": "https://chromium.googlesource.com/chromium/src",
+   "note": "Third-party notices are shown by chrome://credits."
+  },
+  "ffmpeg-gpl": {
+   "name": "FFmpeg, static build with x264 and x265",
+   "version": "9.0.1",
+   "licence": "GPL-3.0-or-later",
+   "source": "https://github.com/BtbN/FFmpeg-Builds",
+   "note": "CONDITION: GPL source must stay available. Build n9.0.1-11-ge47273f4d9 of 2026-08-31; BtbN keeps only recent builds. Separate from the LGPL FFmpeg inside Editor."
+  },
+  "gh-hermes": {
+   "name": "GitHub CLI of Hermes",
+   "version": "2.97.0",
+   "licence": "MIT",
+   "source": "https://github.com/cli/cli",
+   "note": "Notices of its Go modules: gh-licenses(1) beside it."
+  },
+  "iron-proxy": {
+   "name": "iron-proxy",
+   "version": "0.39.0",
+   "licence": "Apache-2.0",
+   "source": "https://github.com/ironsh/iron-proxy",
+   "note": "Notices of its Go modules are not in the package."
+  },
+  "llama-hermes": {
+   "name": "llama.cpp for Hermes (CPU and Vulkan)",
+   "version": "b12144",
+   "licence": "MIT",
+   "source": "https://github.com/ggml-org/llama.cpp"
+  },
+  "node-hermes": {
+   "name": "Node.js",
+   "version": "26.12.1",
+   "licence": "MIT AND others",
+   "source": "https://github.com/nodejs/node",
+   "note": "Its LICENSE lists the bundled parts."
+  },
+  "npm-hermes": {
+   "name": "npm",
+   "version": "12.2.2",
+   "licence": "Artistic-2.0",
+   "source": "https://github.com/npm/cli",
+   "note": "Its packages: workstation-packages.tsv."
+  },
+  "pnpm-hermes": {
+   "name": "pnpm of Hermes",
+   "version": "12.15.0",
+   "licence": "MIT",
+   "source": "https://github.com/pnpm/pnpm",
+   "note": "THIRD-PARTY-NOTICES.md beside it."
+  },
+  "python-hermes": {
+   "name": "CPython, python-build-standalone",
+   "version": "3.14.9+20261021",
+   "licence": "PSF-2.0 AND others",
+   "source": "https://github.com/astral-sh/python-build-standalone"
+  },
+  "ripgrep": {
+   "name": "ripgrep",
+   "version": "15.2.0",
+   "licence": "MIT OR Unlicense",
+   "source": "https://github.com/BurntSushi/ripgrep"
+  },
+  "uv": {
+   "name": "uv",
+   "version": "0.13.5",
+   "licence": "MIT OR Apache-2.0",
+   "source": "https://github.com/astral-sh/uv",
+   "note": "No licence file in the package."
+  },
+  "cua": {
+   "name": "cua-driver",
+   "version": "0.52.0",
+   "licence": "MIT",
+   "source": "https://github.com/trycua/cua",
+   "note": "No licence file in the package; MIT per its PyPI record and SPDX headers."
+  },
+  "hermes": {
+   "name": "Hermes Agent",
+   "licence": "MIT AND others",
+   "source": "https://github.com/NousResearch/hermes-agent/tree/8fc0374447313e276f6b9a2764bfc750190c966a",
+   "note": "Some skills and plugins carry their own MIT or Apache-2.0 licence file."
+  },
+  "hermes-python": {
+   "name": "Python packages of Hermes",
+   "licence": "see workstation-packages.tsv",
+   "source": "https://pypi.org",
+   "note": "CONDITION: a few are GPL-3.0 (pilk, piper-tts) or LGPL; source must stay available."
+  },
+  "opencode": {
+   "name": "OpenCode",
+   "version": "2.4.0",
+   "licence": "MIT",
+   "source": "https://github.com/anomalyco/opencode/tree/44aed4fd144611879046ae923c25541f913780ad",
+   "note": "A single Bun executable; the notices of its packages are not in it."
+  },
+  "pnpm": {
+   "name": "pnpm",
+   "version": "10.34.7",
+   "licence": "MIT",
+   "source": "https://github.com/pnpm/pnpm/tree/f2c3feb5e3464ed8353534536bf78bd4a3ee885a"
+  },
+  "pptx": {
+   "name": "python-pptx",
+   "version": "1.0.2",
+   "licence": "MIT",
+   "source": "https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be"
+  },
+  "gh": {
+   "name": "GitHub CLI built for Cortex",
+   "version": "2.46.0",
+   "licence": "MIT",
+   "source": "https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58"
+  },
+  "cortex": {
+   "name": "Cortex",
+   "version": "1.30.11",
+   "licence": "Apache-2.0",
+   "source": "https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0"
+  },
+  "aksara": {
+   "name": "Aksara",
+   "licence": "MIT",
+   "source": "https://github.com/AksaraAgenticAI/MigrationAksaraCode",
+   "note": "Own code, interface, sounds, texts and artwork. The repository holds no written origin for the older owner-supplied artwork and the interface sounds."
+  },
+  "build": {
+   "name": "Compiled program, resource table and signature",
+   "licence": "AGPL-3.0-only as a whole",
+   "source": "https://github.com/AksaraAgenticAI/MigrationAksaraCode",
+   "note": "The combined work: Aksara, the five applications and the libraries of android-libraries.tsv."
+  },
+  "pebble": {
+   "name": "Pebble",
+   "licence": "GPL-3.0-only",
+   "source": "https://github.com/canonical/pebble",
+   "note": "CONDITION: GPL source must stay available. Part of the Ubuntu base image; Aksara does not use it."
+  },
+  "ubuntu-generated": {
+   "name": "Files Ubuntu generates or moves on installation",
+   "licence": "as the package they come from",
+   "source": "https://launchpad.net/ubuntu/+source",
+   "note": "Python bytecode, package database, caches, configuration, keyrings, time zones and moved copies of packaged programs."
+  },
+  "ubuntu-packages": {
+   "name": "Ubuntu packages",
+   "version": "26.04, snapshot 20261219T190000Z",
+   "licence": "see ubuntu-packages.tsv",
+   "source": "https://launchpad.net/ubuntu/+source",
+   "note": "CONDITION: GPL and LGPL source must stay available. Every package has its copyright document in the archive."
+  },
+  "warden": {
+   "name": "Warden",
+   "licence": "GPL-3.0-only",
+   "source": "https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4",
+   "note": "Its drawings: Phosphor (MIT) and 3dicons (CC0-1.0). Fonts: Rubik and Pixelify Sans (OFL-1.1)."
+  },
+  "geo": {
+   "name": "DB-IP Lite, Natural Earth and published network ranges",
+   "licence": "CC-BY-4.0 AND public domain",
+   "source": "https://db-ip.com",
+   "note": "CONDITION: DB-IP must be credited; Aksara does so in About."
+  },
+  "firestack": {
+   "name": "firestack",
+   "version": "d3d530ea3e",
+   "licence": "MPL-2.0",
+   "source": "https://github.com/celzero/firestack",
+   "note": "Its Go modules: embedded-native.tsv."
+  },
+  "tor": {
+   "name": "Tor for Android with OpenSSL, libevent and zlib",
+   "version": "0.4.9.17",
+   "licence": "BSD-3-Clause AND Apache-2.0 AND Zlib",
+   "source": "https://github.com/guardianproject/tor-android",
+   "note": "The binary states that this build is covered by the GPL-3.0, which AGPL-3.0 permits."
+  },
+  "mochy": {
+   "name": "Mochy",
+   "licence": "GPL-3.0-only",
+   "source": "https://github.com/realidkroo/mochy-music/tree/2f5b168ebb3bd595570271712cf32a6af675c806",
+   "note": "Native effects: JamesDSP (GPL-3.0 / GPL-2.0 as Mochy states it), libusb and HPFloat (LGPL-2.1-or-later), libFLAC and libsamplerate (BSD). All texts: assets/licenses/third_party_notices.txt."
+  },
+  "ffmpeg-media3": {
+   "name": "FFmpeg decoder for Media3, Jellyfin",
+   "version": "1.9.0+1",
+   "licence": "GPL-3.0-or-later",
+   "source": "https://github.com/jellyfin/jellyfin-androidx-media",
+   "note": "CONDITION: GPL source must stay available."
+  },
+  "kuromoji": {
+   "name": "Kuromoji with the IPADIC dictionary",
+   "licence": "Apache-2.0 AND NAIST-2003",
+   "source": "https://github.com/atilika/kuromoji"
+  },
+  "stream": {
+   "name": "Stream, from NewPipe",
+   "licence": "GPL-3.0-or-later",
+   "source": "https://github.com/TeamNewPipe/NewPipe/tree/da0f329abcd316aa57122bc96034376ab0a8926f"
+  },
+  "browser": {
+   "name": "Browser, from Lightning Browser",
+   "licence": "MPL-2.0",
+   "source": "https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4",
+   "note": "Blocked hosts: StevenBlack/hosts (MIT). Search engine marks belong to their owners."
+  },
+  "editor": {
+   "name": "Editor, from Concat",
+   "licence": "AGPL-3.0-or-later",
+   "source": "https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25",
+   "note": "With FFmpeg (LGPL-2.1-or-later), whisper.cpp, Silero VAD, DeepFilterNet 3 and Beat This (MIT), Bungee (MPL-2.0) and fonts (OFL-1.1, Apache-2.0). Its crates: embedded-native.tsv."
+  },
+  "cxx": {
+   "name": "LLVM C++ runtime",
+   "licence": "Apache-2.0 WITH LLVM-exception",
+   "source": "https://github.com/llvm/llvm-project"
+  },
+  "jlatexmath": {
+   "name": "JLaTeXMath with its fonts",
+   "version": "0.2.0",
+   "licence": "GPL-2.0-or-later WITH linking exception",
+   "source": "https://github.com/noties/jlatexmath-android",
+   "note": "Fonts: Knuth licence, OFL-1.1 and the dsrom licence, in the assets."
+  },
+  "e5": {
+   "name": "multilingual-e5-small",
+   "licence": "MIT",
+   "source": "https://huggingface.co/intfloat/multilingual-e5-small"
+  },
+  "hf-tokenizer": {
+   "name": "Tokenizer bridge with Hugging Face tokenizers",
+   "version": "0.22.1",
+   "licence": "MIT AND Apache-2.0",
+   "source": "https://github.com/huggingface/tokenizers",
+   "note": "All crates: assets/licenses/THIRD-PARTY-RUST-LICENSES.html."
+  },
+  "llama": {
+   "name": "llama.cpp",
+   "licence": "MIT",
+   "source": "https://github.com/ggml-org/llama.cpp"
+  },
+  "sherpa": {
+   "name": "sherpa-onnx with its speech bridge",
+   "licence": "Apache-2.0",
+   "source": "https://github.com/k2-fsa/sherpa-onnx"
+  },
+  "scicom": {
+   "name": "Tiny Malaysian STT Transducer",
+   "licence": "Apache-2.0",
+   "source": "https://huggingface.co/Scicom-intl/Tiny-Malaysian-STT-Transducer/tree/2468e86fe1110cf9ce546ec97a5923b30db9183e"
+  },
+  "silero": {
+   "name": "Silero VAD",
+   "licence": "MIT",
+   "source": "https://github.com/snakers4/silero-vad"
+  },
+  "bergamot": {
+   "name": "Bergamot translation models",
+   "licence": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations"
+  },
+  "translatekit": {
+   "name": "DuckDuckGo TranslateKit",
+   "version": "0.4.2",
+   "licence": "Apache-2.0",
+   "source": "https://github.com/duckduckgo",
+   "note": "NOTICE in assets/translation-licenses."
+  },
+  "tessdata": {
+   "name": "Tesseract language data",
+   "version": "4.1.0",
+   "licence": "Apache-2.0",
+   "source": "https://github.com/tesseract-ocr/tessdata_fast"
+  },
+  "sara": {
+   "name": "Victoria Rubin, the character Sara",
+   "licence": "CC0-1.0",
+   "source": "https://github.com/madjin/vrm-samples",
+   "note": "VRoid sample model by pixiv Inc. The licence is stated in the file itself. Added after the release examined."
+  },
+  "fonts": {
+   "name": "DM Sans, Inter, JetBrains Mono, Manrope and Space Grotesk",
+   "licence": "OFL-1.1",
+   "source": "https://github.com/google/fonts"
+  },
+  "brands": {
+   "name": "Marks of providers and connectors",
+   "licence": "MIT, CC0-1.0 or none stated; trademarks of their owners",
+   "source": "https://github.com/lobehub/lobe-icons",
+   "note": "UNRESOLVED: a copyright licence is no trademark permission. Used to name the service only. Sources: THIRD_PARTY_NOTICES.md and assets/brand-notices."
+  },
+  "licence-texts": {
+   "name": "Licence texts",
+   "licence": "as stated in each",
+   "source": "https://spdx.org/licenses/"
+  },
+  "libraries": {
+   "name": "Android libraries",
+   "licence": "see android-libraries.tsv",
+   "source": "https://repo1.maven.org/maven2",
+   "note": "Google Maven, Maven Central and JitPack; mapped by the files inside each artifact. PROBLEM: android-state is EPL-1.0, which the FSF lists as incompatible with the GPL."
+  }
+ },
+ "apk": [
+  {
+   "path": "^assets/pnpm-",
+   "component": "pnpm"
+  },
+  {
+   "path": "^assets/python_pptx-",
+   "component": "pptx"
+  },
+  {
+   "path": "^assets/gh-linux-arm64$",
+   "component": "gh"
+  },
+  {
+   "path": "^assets/(scripts/|cortex-licenses/|libcortex-hook|cacert\\.pem)|^lib/arm64-v8a/lib(cortex-|termux\\.so$)",
+   "component": "cortex"
+  },
+  {
+   "path": "^(AndroidManifest\\.xml|resources\\.arsc|classes\\d*\\.dex|assets/dexopt/|assets/keep\\.xml|META-INF/(RENAISSA|MANIFEST|com/android/build|version-control))",
+   "component": "build"
+  },
+  {
+   "path": "^assets/(devpkgs-arm64\\.tar|runtimepkgs-arm64\\.tar|ubuntu-.*\\.gpg)$",
+   "component": "ubuntu-packages"
+  },
+  {
+   "path": "^res:[a-z]+/\\$?warden_|^assets/(trackers\\.tsv|licenses/MIT-Phosphor)",
+   "component": "warden"
+  },
+  {
+   "path": "^assets/geo/",
+   "component": "geo"
+  },
+  {
+   "path": "libgojni",
+   "component": "firestack"
+  },
+  {
+   "path": "libtor",
+   "component": "tor"
+  },
+  {
+   "path": "^res:[a-z]+/\\$?mochy_|libmochy|^assets/(solver/|stage_hrtf|aboutlibraries|licenses/(third_party_notices|gpl-|lgpl-|ofl-))",
+   "component": "mochy"
+  },
+  {
+   "path": "libffmpegJNI",
+   "component": "ffmpeg-media3"
+  },
+  {
+   "path": "^com/atilika/",
+   "component": "kuromoji"
+  },
+  {
+   "path": "^res:[a-z]+/\\$?newpipe_|^assets/(composeResources/newpipe|po_token)|^META-INF/services/org\\.acra",
+   "component": "stream"
+  },
+  {
+   "path": "^res:[a-z]+/\\$?lightning_|^assets/browser/",
+   "component": "browser"
+  },
+  {
+   "path": "^res:[a-z]+/\\$?concat_|libconcat_mobile|^assets/licenses/(Alata|InstrumentSans|LICENSE-Inter)",
+   "component": "editor"
+  },
+  {
+   "path": "libc\\+\\+_shared",
+   "component": "cxx"
+  },
+  {
+   "path": "^assets/org/scilab/",
+   "component": "jlatexmath"
+  },
+  {
+   "path": "^assets/e5-small/",
+   "component": "e5"
+  },
+  {
+   "path": "libaksara_hf_tokenizer",
+   "component": "hf-tokenizer"
+  },
+  {
+   "path": "libaksara_local_inference|^assets/licenses/llama-",
+   "component": "llama"
+  },
+  {
+   "path": "libsherpa|libaksara_speech_local",
+   "component": "sherpa"
+  },
+  {
+   "path": "^assets/speech/scicom-v1/(?!silero|SILERO)",
+   "component": "scicom"
+  },
+  {
+   "path": "^assets/speech/scicom-v1/(silero|SILERO)",
+   "component": "silero"
+  },
+  {
+   "path": "^assets/translation-",
+   "component": "bergamot"
+  },
+  {
+   "path": "libtranslate-kit",
+   "component": "translatekit"
+  },
+  {
+   "path": "^assets/tessdata/",
+   "component": "tessdata"
+  },
+  {
+   "path": "^assets/sara/sara\\.vrm$|^res:drawable/sara_in_the_mist$",
+   "component": "sara"
+  },
+  {
+   "path": "^res:font/(dm_sans|inter_|jetbrains|manrope|space_grotesk)|^assets/fonts/",
+   "component": "fonts"
+  },
+  {
+   "path": "^res:[a-z]+/\\$?(ic_provider_|ic_alibaba|connector_|brand_)|^assets/brand-notices/",
+   "component": "brands"
+  },
+  {
+   "path": "^assets/(licenses/|THIRD_PARTY_NOTICES)",
+   "component": "licence-texts"
+  },
+  {
+   "path": "^res:[a-z]+/\\$?(aksara_|dashboard_|humanistic_|live_|rose_|a_parliament|a_|phone_wallpaper|autonomous_|automotive_|adaptive_|ic_fusion_core|ic_launcher|ic_voice_notes)|^assets/(aksara-(brain|code-)|ambient/|cortex-foundation/|karya-|local-model-|novel-|philosophy-|voice-|workstation-)",
+   "component": "aksara"
+  }
+ ],
+ "workstation": [
+  {
+   "path": "/WidevineCdm/",
+   "component": "widevine"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/bws-",
+   "component": "bws"
+  },
+  {
+   "path": "^tmp/\\.bun-",
+   "component": "bun-leftover"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/chromium-",
+   "component": "chromium"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/ffmpeg-",
+   "component": "ffmpeg-gpl"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/gh-",
+   "component": "gh-hermes"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/iron-proxy-",
+   "component": "iron-proxy"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/llamacpp-",
+   "component": "llama-hermes"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/node-",
+   "component": "node-hermes"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/npm-",
+   "component": "npm-hermes"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/pnpm-",
+   "component": "pnpm-hermes"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/python-",
+   "component": "python-hermes"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/ripgrep-",
+   "component": "ripgrep"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/uv-",
+   "component": "uv"
+  },
+  {
+   "path": "^opt/aksara/hermes/tools/cua-driver-",
+   "component": "cua"
+  },
+  {
+   "path": "^opt/aksara/hermes/(?!venv/|pm-runtime/|uv-cache/)",
+   "component": "hermes"
+  },
+  {
+   "path": "^opt/aksara/hermes/",
+   "component": "hermes-python"
+  },
+  {
+   "path": "^usr/local/bin/opencode$",
+   "component": "opencode"
+  },
+  {
+   "path": "pnpm-10\\.34\\.7\\.tgz$|^usr/local/lib/node_modules/",
+   "component": "pnpm"
+  },
+  {
+   "path": "python_pptx|dist-packages/pptx/",
+   "component": "pptx"
+  },
+  {
+   "path": "^assets/gh-linux-arm64$",
+   "component": "gh"
+  },
+  {
+   "path": "^usr/lib/libcortex-hook\\.so$|^usr/local/bin/(android-su|cortex-|mountpoint|root|service|su|sudo|systemctl|tsu)|^var/lib/cortex/",
+   "component": "cortex"
+  },
+  {
+   "path": "^usr/local/bin/|^opt/aksara/workstation\\.revision$",
+   "component": "aksara"
+  },
+  {
+   "path": "^usr/bin/pebble$|^\\.rock/",
+   "component": "pebble"
+  },
+  {
+   "path": "__pycache__/|^(etc|var|root|home)/|^\\.dockerenv$|^usr/share/(zoneinfo|keyrings|info|fonts/X11)/|^usr/(s?bin)/",
+   "component": "ubuntu-generated"
+  }
+ ],
+ "package_overrides": {
+  "hermes-agent": "MIT"
+ },
+ "library_overrides": {
+  "org\\.maplibre\\.gl:.*": "BSD-2-Clause",
+  "org\\.ocpsoft\\.prettytime:.*": "Apache-2.0",
+  "com\\.termux\\.termux-app:.*": "Apache-2.0",
+  "com\\.github\\.TeamNewPipe:nanojson": "Apache-2.0",
+  "com\\.github\\.lisawray\\.groupie:.*": "MIT",
+  "cz\\.adaptech\\.tesseract4android:.*": "Apache-2.0 AND BSD-2-Clause",
+  "ru\\.noties:jlatexmath-android.*": "GPL-2.0-or-later WITH linking exception",
+  "net\\.java\\.dev\\.jna:jna": "LGPL-2.1-or-later OR Apache-2.0",
+  "com\\.github\\.TeamNewPipe:NewPipeExtractor": "GPL-3.0-or-later",
+  "org\\.jellyfin\\.media3:.*": "GPL-3.0-or-later"
+ }
+}

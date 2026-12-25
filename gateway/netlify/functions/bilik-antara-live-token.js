@@ -5,9 +5,10 @@
  * ephemeral tokens with a short TTL. No audio or transcript passes this handler.
  */
 const DEFAULT_ORIGIN="https://aksara-native-gateway.netlify.app";
-// Prefer reasoning-capable Live; fall back automatically to standard Live when
-// the project's API access does not support the extended-thinking model.
-const DEFAULT_MODEL="gemini-3.8-live-extended-thinking";
+// The model every Voice Chat has really used: the extended-thinking one was asked for first, but only through a
+// token field Google does not know, so each session fell back to this one.
+const DEFAULT_MODEL="gemini-3.8-live";
+const SETUP_FIELD=/bidiGenerateContentSetup|bidi_generate_content_setup|fieldMask|field_mask/i;
 const RATE_WINDOW_MS=10*60*1000;
 const recent=new Map();
 const headers=()=>({
@@ -78,80 +79,71 @@ exports.handler=async(event)=>{
       [model,...(model==="gemini-3.8-live"?["gemini-3.1-flash-live-preview"]:["gemini-3.8-live"])];
     let lastStatus=502,lastReason="UPSTREAM",lastMessage="",tried=[];
     outer: for(const candidate of [...new Set(candidates)]){
-      // Attempt the smallest valid model-locked token first. Avoid binding
-      // extra Live config that may differ from the actual WebSocket setup.
-      // Google only ever receives a ONE-USE, short-lived, model-bound request.
-      for(const variant of ["model-only","audio-config"]){
-        const restriction={model:"models/"+candidate};
-        if(variant==="audio-config")restriction.config={
-          sessionResumption:{},responseModalities:["AUDIO"]
+      // The token fixes the model and nothing else: with a field mask Google takes only the named fields from the
+      // token and everything else, the voice included, from the app's own setup message.
+      const response=await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","x-goog-api-key":key},
+        body:JSON.stringify({...base,bidiGenerateContentSetup:{model:"models/"+candidate},fieldMask:"model"}),
+        signal:controller.signal
+      });
+      const json=await response.json().catch(()=>({}));
+      tried.push(candidate+" · model sahaja");
+      if(response.ok){
+        if(!json||typeof json.name!=="string"||!json.name.startsWith("auth_tokens/"))
+          return reply(502,{error:"Token sementara Google tidak sah.",reason:"TOKEN_FORMAT"});
+        rate(ip,true);
+        return reply(200,{
+          token:json.name,model:candidate,durationSeconds:600,
+          notice:"Setiap sambungan Google sekitar 10 minit. Bilik Antara boleh cuba memperbaharui sambungan sehingga 24 jam jika tab kekal aktif, tertakluk pada kuota dan sokongan Google."
+        });
+      }
+      lastStatus=response.status;
+      lastReason=String(json?.error?.status||"UPSTREAM").slice(0,40);
+      lastMessage=String(json?.error?.message||"").slice(0,400);
+      console.warn("[bilik-antara-voice] token refused",{
+        httpStatus:lastStatus,reason:lastReason,model:candidate
+      });
+      // Google's REST docs explicitly support a one-use ephemeral token without
+      // the optional setup fields, should it reject those. This is a fallback ONLY for that specific
+      // 400, never an attempt to bypass denied access, quotas or billing.
+      if(lastStatus===400&&SETUP_FIELD.test(lastMessage)){
+        const shortToken={
+          uses:1,expireTime:new Date(now+5*60*1000).toISOString(),
+          newSessionExpireTime:new Date(now+90*1000).toISOString()
         };
-        const response=await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens",{
+        const fallback=await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens",{
           method:"POST",
           headers:{"Content-Type":"application/json","x-goog-api-key":key},
-          body:JSON.stringify({...base,liveConnectConstraints:restriction}),
-          signal:controller.signal
+          body:JSON.stringify(shortToken),signal:controller.signal
         });
-        const json=await response.json().catch(()=>({}));
-        tried.push(candidate+(variant==="model-only"?" · model sahaja":" · audio"));
-        if(response.ok){
-          if(!json||typeof json.name!=="string"||!json.name.startsWith("auth_tokens/"))
+        const bare=await fallback.json().catch(()=>({}));
+        tried.push("short-lived-token · Live API only");
+        if(fallback.ok){
+          if(typeof bare.name!=="string"||!bare.name.startsWith("auth_tokens/"))
             return reply(502,{error:"Token sementara Google tidak sah.",reason:"TOKEN_FORMAT"});
           rate(ip,true);
           return reply(200,{
-            token:json.name,model:candidate,durationSeconds:600,
-            notice:"Setiap sambungan Google sekitar 10 minit. Bilik Antara boleh cuba memperbaharui sambungan sehingga 24 jam jika tab kekal aktif, tertakluk pada kuota dan sokongan Google."
+            token:bare.name,
+            // If the project rejects model-bound credentials, preserve the
+            // previously verified standard Live path instead of guessing
+            // whether an unconstrained credential permits extended thinking.
+            model:candidate==="gemini-3.8-live-extended-thinking"?"gemini-3.8-live":candidate,
+            durationSeconds:300,
+            tokenMode:"temporary-live-only",
+            notice:"Token Live sementara sah lima minit untuk membuka sambungan. Ini bukan tempoh keseluruhan penggunaan harian; penyambungan semula memerlukan token baharu."
           });
         }
-        lastStatus=response.status;
-        lastReason=String(json?.error?.status||"UPSTREAM").slice(0,40);
-        lastMessage=String(json?.error?.message||"").slice(0,400);
-        console.warn("[bilik-antara-voice] token refused",{
-          httpStatus:lastStatus,reason:lastReason,model:candidate,variant
+        lastStatus=fallback.status;
+        lastReason=String(bare?.error?.status||"UPSTREAM").slice(0,40);
+        lastMessage=String(bare?.error?.message||"").slice(0,400);
+        console.warn("[bilik-antara-voice] short-lived fallback refused",{
+          httpStatus:lastStatus,reason:lastReason
         });
-        // Some Google projects reject the optional liveConnectConstraints field
-        // itself. Google's REST docs explicitly support a one-use ephemeral
-        // token without that field. This is a fallback ONLY for that specific
-        // 400, never an attempt to bypass denied access, quotas or billing.
-        if(lastStatus===400&&/liveConnectConstraints|live_connect_constraints/i.test(lastMessage)){
-          const shortToken={
-            uses:1,expireTime:new Date(now+5*60*1000).toISOString(),
-            newSessionExpireTime:new Date(now+90*1000).toISOString()
-          };
-          const fallback=await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens",{
-            method:"POST",
-            headers:{"Content-Type":"application/json","x-goog-api-key":key},
-            body:JSON.stringify(shortToken),signal:controller.signal
-          });
-          const bare=await fallback.json().catch(()=>({}));
-          tried.push("short-lived-token · Live API only");
-          if(fallback.ok){
-            if(typeof bare.name!=="string"||!bare.name.startsWith("auth_tokens/"))
-              return reply(502,{error:"Token sementara Google tidak sah.",reason:"TOKEN_FORMAT"});
-            rate(ip,true);
-            return reply(200,{
-              token:bare.name,
-              // If the project rejects model-bound credentials, preserve the
-              // previously verified standard Live path instead of guessing
-              // whether an unconstrained credential permits extended thinking.
-              model:candidate==="gemini-3.8-live-extended-thinking"?"gemini-3.8-live":candidate,
-              durationSeconds:300,
-              tokenMode:"temporary-live-only",
-              notice:"Token Live sementara sah lima minit untuk membuka sambungan. Ini bukan tempoh keseluruhan penggunaan harian; penyambungan semula memerlukan token baharu."
-            });
-          }
-          lastStatus=fallback.status;
-          lastReason=String(bare?.error?.status||"UPSTREAM").slice(0,40);
-          lastMessage=String(bare?.error?.message||"").slice(0,400);
-          console.warn("[bilik-antara-voice] short-lived fallback refused",{
-            httpStatus:lastStatus,reason:lastReason
-          });
-          break outer;
-        }
-        // Never keep retrying on bad credentials, quota or paid-plan errors.
-        if(lastStatus!==400&&lastStatus!==404)break outer;
-        if(lastStatus===404)break; // A nonexistent model cannot be fixed by config.
+        break outer;
       }
+      // Never keep retrying on bad credentials, quota or paid-plan errors.
+      if(lastStatus!==400&&lastStatus!==404)break outer;
     }
     const lower=lastMessage.toLowerCase();
     const error=/billing|payment|restricted.*tier/.test(lower)?"Google menyatakan projek memerlukan akses/bil yang sesuai. Tiada caj atau pelan ditukar oleh Bilik Antara.":
@@ -161,7 +153,7 @@ exports.handler=async(event)=>{
       [400,404].includes(lastStatus)?"Google menolak tetapan token Voice untuk model yang dicuba. Semak akses Live API dan konfigurasi (HTTP "+lastStatus+").":
       "Google tidak mengeluarkan token Voice (HTTP "+lastStatus+").";
     const diagnostic=["INVALID_ARGUMENT","PERMISSION_DENIED","RESOURCE_EXHAUSTED","NOT_FOUND"].includes(lastReason)?lastReason:"UPSTREAM";
-    const fieldIssue=/liveConnectConstraints|live_connect_constraints/i.test(lastMessage)?"TOKEN_CONSTRAINTS":
+    const fieldIssue=SETUP_FIELD.test(lastMessage)?"TOKEN_CONSTRAINTS":
       /newSessionExpireTime|new_session_expire_time/i.test(lastMessage)?"TOKEN_SESSION_EXPIRY":
       /expireTime|expire_time/i.test(lastMessage)?"TOKEN_EXPIRY":
       /model/i.test(lastMessage)?"MODEL_ACCESS":

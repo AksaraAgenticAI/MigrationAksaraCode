@@ -1,0 +1,273 @@
+package my.aksara.nativeapp.feature.sara
+
+import kotlin.math.*
+import kotlin.random.Random
+
+/** What a sentence feels like, for the face only. */
+internal enum class Mood { CALM, HAPPY, SAD, SURPRISED, THINKING }
+
+/**
+ * Sara's own behaviour: she breathes, blinks, looks at the person, listens with her head to one side, moves her hands to
+ * what she says and sways to music. Her body is one chain: weight on one leg tilts the hips, the back answers, the chest
+ * and neck share every turn of the head, and arms hang from it with a weight of their own. Every movement goes through a spring of its own, so nothing starts or stops with a
+ * jerk, and none is fast: a head that hurries behind text makes a reader dizzy.
+ */
+internal class SaraActor(seed: Int = 7) {
+    private val random = Random(seed)
+    // What happens around her; written from other threads and read once a frame.
+    @Volatile var listening = false
+    @Volatile var speaking = false
+    @Volatile var thinking = false
+    @Volatile var music = false
+    /** Her words are a song: she sways with it and her hands take their time. */
+    @Volatile var singing = false
+    @Volatile var mood = Mood.CALM
+    /** How loud she speaks, 0 to 1. */
+    @Volatile var level = 0f
+    /** a, i, u, e, o: the shape of the mouth. */
+    val mouth = FloatArray(5)
+    /** A finger on the picture: -1 to 1 to the viewer's right and up; NaN when there is none. */
+    @Volatile var fingerX = Float.NaN
+    @Volatile var fingerY = Float.NaN
+
+    /** The colour that the song's cover throws on her, or null for plain light. */
+    @Volatile var cover: FloatArray? = null
+    /** That light as it is now: one song's colour melts into the next one's. */
+    val tint = floatArrayOf(1f, 1f, 1f)
+
+    val pose = VrmPose()
+    private var time = 0.0
+    private val goal = FloatArray(Bone.entries.size * 3); private val speed = FloatArray(goal.size); private val at = FloatArray(goal.size)
+    private val fingerGoal = floatArrayOf(.25f, .25f); private val fingerAt = floatArrayOf(.25f, .25f)
+    private val lips = FloatArray(5); private val feel = FloatArray(4)
+    private var blinkAt = 1.8; private var blink = -1.0; private var twice = false
+    private var glanceAt = 2.0; private var glanceX = 0f; private var glanceY = 0f; private var eyeX = 0f; private var eyeY = 0f
+    private var gesture = 0; private var gestureUntil = 0.0; private var gestureAt = .3; private var lastGesture = 0
+    private var side = 1f; private var sideAt = 0.0
+    private var sway = 0f; private var heard = 0f; private var touched = 0f
+    private var beat = 0.0
+    /** Both arms as pendulums, sideways and forward: they want to hang straight whatever the body does, and arrive late. */
+    private val hang = FloatArray(2); private val hangSpeed = FloatArray(2)
+    private val hum = FloatArray(16) { random.nextFloat() * 6.28f }
+
+    private var dream = -1.0; private var dreamAt = 5.0
+    private var felt = Mood.CALM; private var feltAt = -9.0; private var brow = 0f; private var browAt = 0.0
+    private val wanted = HashMap<String, Float>()
+    private var nodAt = 2.5; private var nodding = -1.0
+    private var dartX = 0f; private var dartY = 0f; private var dartAt = 0.0
+
+    init { stand(); goal.copyInto(at) }
+    private fun goal(b: Bone, x: Float, y: Float, z: Float) { val o = b.ordinal * 3; goal[o] = x; goal[o + 1] = y; goal[o + 2] = z }
+    private fun lean(b: Bone, x: Float, y: Float, z: Float) { val o = b.ordinal * 3; goal[o] += x; goal[o + 1] += y; goal[o + 2] += z }
+    private fun sum(axis: Int, to: Bone) = (0..to.ordinal).sumOf { at[it * 3 + axis].toDouble() }.toFloat()
+    private fun stand() {
+        goal.fill(0f)
+        goal(Bone.LEFT_ARM, -.05f, 0f, -1.27f); goal(Bone.RIGHT_ARM, -.05f, 0f, 1.27f)
+        goal(Bone.LEFT_FOREARM, 0f, -.28f, -.1f); goal(Bone.RIGHT_FOREARM, 0f, .28f, .1f)
+        fingerGoal[0] = .25f; fingerGoal[1] = .25f
+    }
+    /** A raised hand is held a little open beside the shoulder; [much] is how high. */
+    private fun raise(left: Boolean, much: Float) {
+        val s = if (left) -1f else 1f
+        goal(if (left) Bone.LEFT_ARM else Bone.RIGHT_ARM, -.12f * much, s * .5f * much, s * (1.27f - .17f * much))
+        goal(if (left) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM, -.2f * much, s * (.28f + 1.72f * much), s * (.1f - .42f * much))
+        goal(if (left) Bone.LEFT_HAND else Bone.RIGHT_HAND, .1f * much, -s * .18f * much, -s * .12f * much)
+        // The shoulder lifts with the arm and brings the chest a little with it.
+        goal(if (left) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER, 0f, s * .1f * much, -s * .1f * much)
+        lean(Bone.CHEST, 0f, s * .045f * much, 0f); lean(Bone.UPPER_CHEST, 0f, s * .035f * much, s * .025f * much)
+        fingerGoal[if (left) 0 else 1] = .12f
+    }
+
+    /** An open palm held out low: "here is how it is". */
+    private fun offer(left: Boolean, much: Float) {
+        val s = if (left) -1f else 1f
+        goal(if (left) Bone.LEFT_ARM else Bone.RIGHT_ARM, -.1f * much, s * .42f * much, s * 1.27f)
+        goal(if (left) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM, -.55f * much, s * (.28f + 1.3f * much), s * (.1f - .1f * much))
+        goal(if (left) Bone.LEFT_HAND else Bone.RIGHT_HAND, -1.15f * much, 0f, s * .1f * much)
+        lean(Bone.CHEST, -.012f * much, 0f, 0f); lean(if (left) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER, 0f, s * .06f * much, -s * .04f * much)
+        fingerGoal[if (left) 0 else 1] = .1f
+    }
+    /** A hand laid on the chest. */
+    private fun heart(left: Boolean) {
+        val s = if (left) -1f else 1f
+        goal(if (left) Bone.LEFT_ARM else Bone.RIGHT_ARM, .1f, s * .3f, s * 1.16f)
+        goal(if (left) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM, .1f, s * 2.3f, s * -.2f)
+        goal(if (left) Bone.LEFT_HAND else Bone.RIGHT_HAND, 0f, s * .1f, 0f)
+        lean(if (left) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER, 0f, s * .1f, -s * .05f)
+        fingerGoal[if (left) 0 else 1] = .16f
+    }
+
+    /** One frame. [seconds] is what has passed since the last one. */
+    fun advance(seconds: Float): VrmPose {
+        val dt = seconds.coerceIn(0f, .1f); time += dt
+        fun ease(now: Float, to: Float, rate: Float) = now + (to - now) * (1 - exp(-rate * dt))
+        sway = ease(sway, if (music && (singing || !speaking) && !listening) 1f else 0f, 1.2f); heard = ease(heard, if (speaking) level else 0f, 5f)
+        val shine = cover; for (i in 0..2) tint[i] = ease(tint[i], shine?.get(i) ?: 1f, .9f)
+        val touch = !fingerX.isNaN(); touched = ease(touched, if (touch) 1f else 0f, 4f)
+        stand()
+        if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
+        hands()
+        // The head: to one side when she listens, away and up when she thinks, a small nod with her own words.
+        val nod = sin(time * 2.1).toFloat() * .035f * heard * (if (singing) .4f else 1f)
+        val headX = when { thinking -> -.09f; listening -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod
+        val headY = if (thinking) side * .16f else if (touch) fingerX.coerceIn(-1f, 1f) * .22f else glanceX * .1f
+        val headZ = when { listening -> side * .12f; thinking -> side * .06f; mood == Mood.HAPPY -> side * .07f; else -> side * .02f }
+        // Somebody who listens nods now and then, once and a little again.
+        if (listening && nodding < 0 && time > nodAt) { nodding = time; nodAt = time + 4 + random.nextDouble() * 4.5 }
+        val yes = if (nodding < 0) 0f else { val t = (time - nodding).toFloat(); if (t > 2.2f) nodding = -1.0; sin(t / 2.2f * 2 * PI.toFloat() * 1.5f).let { it * it } * .075f * (1 - t / 2.2f).coerceAtLeast(0f) }
+        // A feeling is in the back and the shoulders too.
+        val start = exp(-(time - feltAt) / 1.4).toFloat()
+        when (mood) {
+            Mood.SAD -> { lean(Bone.SPINE, .03f, 0f, 0f); lean(Bone.CHEST, .045f, 0f, 0f); lean(Bone.LEFT_SHOULDER, 0f, -.04f, -.05f); lean(Bone.RIGHT_SHOULDER, 0f, .04f, .05f) }
+            Mood.SURPRISED -> { val s = .4f + .6f * start; lean(Bone.CHEST, -.05f * s, 0f, 0f); lean(Bone.LEFT_SHOULDER, 0f, 0f, .07f * s); lean(Bone.RIGHT_SHOULDER, 0f, 0f, -.07f * s) }
+            Mood.HAPPY -> { val s = .5f + .5f * start; lean(Bone.CHEST, -.025f * s, 0f, 0f); lean(Bone.LEFT_SHOULDER, 0f, 0f, .035f * s); lean(Bone.RIGHT_SHOULDER, 0f, 0f, -.035f * s) }
+            else -> Unit
+        }
+        val tilt = headX + yes - (if (touch) fingerY.coerceIn(-1f, 1f) * .09f else 0f)
+        // The whole back takes its share of that turn, most of it near the head.
+        for (i in SHARE.indices) lean(SPINE[i], tilt * SHARE[i][0], headY * SHARE[i][1], headZ * SHARE[i][2])
+        // Weight on one leg: that hip comes up, the back bends the other way and the shoulders level out.
+        val rest = side * (1 - .6f * sway)
+        lean(Bone.HIPS, 0f, rest * .03f, rest * .04f); lean(Bone.SPINE, if (listening) .025f else 0f, -rest * .012f, -rest * .035f)
+        lean(Bone.CHEST, 0f, -rest * .012f, -rest * .022f); lean(Bone.NECK, 0f, 0f, rest * .012f)
+        settle(dt)
+        for (i in at.indices) pose.turns[i] = at[i]
+        fun drift(k: Int, period: Double) = (sin(time * 2 * PI / period + hum[k]) * .65 + sin(time * 2 * PI / (period * .59) + hum[(k + 5) % 16]) * .35).toFloat()
+        // Breath rises from the belly into the shoulders.
+        fun breath(late: Double) = sin((time - late) * 2 * PI / 3.9).toFloat()
+        // Music: a slow swing of the weight from foot to foot, about one in two seconds and a half, that climbs the back.
+        beat += dt * 2 * PI / 2.6
+        fun swing(late: Double) = sin(beat - late).toFloat() * sway
+        val lift = (1 - cos(beat * 2)).toFloat() * .5f * sway
+        val talk = heard * (if (singing) .5f else 1f)
+        pose.add(Bone.HIPS, 0f, drift(0, 11.0) * .03f + swing(.5) * .03f, drift(1, 8.3) * .014f + swing(0.0) * .055f)
+        pose.add(Bone.SPINE, breath(0.0) * .012f + drift(6, 9.7) * .01f, drift(2, 9.1) * .022f, -drift(1, 8.3) * .012f - swing(.35) * .035f)
+        pose.add(Bone.CHEST, -breath(.15) * .022f + talk * drift(7, 3.1) * .02f, drift(8, 7.3) * .018f + talk * drift(9, 3.7) * .03f, -swing(.7) * .04f)
+        pose.add(Bone.UPPER_CHEST, -breath(.25) * .012f, -swing(.9) * .025f, drift(10, 6.1) * .01f - swing(1.0) * .02f)
+        pose.add(Bone.NECK, breath(.3) * .012f + drift(3, 6.7) * .012f, drift(11, 8.9) * .02f, drift(12, 7.7) * .014f + swing(1.2) * .03f)
+        pose.add(Bone.HEAD, breath(.4) * .008f + drift(3, 6.7) * .008f, drift(4, 7.9) * .02f, drift(5, 10.3) * .012f + swing(1.5) * .045f)
+        val shrug = breath(.3) * .022f + talk * .02f
+        pose.add(Bone.LEFT_SHOULDER, 0f, drift(13, 9.3) * .015f, shrug + swing(.8) * .02f); pose.add(Bone.RIGHT_SHOULDER, 0f, drift(14, 8.1) * .015f, -shrug + swing(.8) * .02f)
+        val o = pose.turns; fun body(axis: Int) = (0..Bone.UPPER_CHEST.ordinal).sumOf { o[it * 3 + axis].toDouble() }.toFloat()
+        pendulum(0, -body(2), dt); pendulum(1, -body(0), dt)
+        val late = hang[0] + body(2); val lateX = hang[1] + body(0)
+        pose.add(Bone.LEFT_ARM, hang[1] + drift(13, 7.1) * .025f, 0f, hang[0] + lift * .05f + drift(14, 9.9) * .02f); pose.add(Bone.RIGHT_ARM, hang[1] + drift(15, 8.7) * .025f, 0f, hang[0] - lift * .05f + drift(12, 11.3) * .02f)
+        pose.add(Bone.LEFT_FOREARM, lateX * .7f, drift(10, 6.3) * .04f, late * .7f); pose.add(Bone.RIGHT_FOREARM, lateX * .7f, drift(11, 7.9) * .04f, late * .7f)
+        // A raised hand marks the stress of the words.
+        val mark = talk * sin(time * 2 * PI / 1.7).toFloat()
+        for ((arm, sign) in listOf(Bone.LEFT_FOREARM to -1f, Bone.RIGHT_FOREARM to 1f)) { val up = ((abs(at[arm.ordinal * 3 + 1]) - .4f) / 1.2f).coerceIn(0f, 1f); pose.add(arm, mark * .1f * up, sign * mark * .09f * up, 0f) }
+        pose.add(Bone.LEFT_HAND, drift(9, 5.3) * .04f, 0f, late * .9f + drift(8, 6.9) * .03f); pose.add(Bone.RIGHT_HAND, drift(7, 6.1) * .04f, 0f, late * .9f + drift(6, 5.7) * .03f)
+        // The hips move over the standing leg and the feet stay where they are.
+        pose.shift = at[Bone.HIPS.ordinal * 3 + 2] / .04f * .014f + swing(0.0) * .02f
+        for (b in listOf(Bone.LEFT_THIGH, Bone.RIGHT_THIGH)) pose.add(b, 0f, -o[1], -o[2] - pose.shift / LEG)
+        pose.rise = -lift * .006f + breath(0.0) * .0012f
+        pose.leftFingers = fingerAt[0]; pose.rightFingers = fingerAt[1]
+        eyes(dt, touch); face(dt)
+        return pose
+    }
+
+    private fun hands() {
+        if (speaking && time > gestureUntil && time > gestureAt && level > .16f) {
+            // A hand joins a stressed word, never the same way twice in a row.
+            do gesture = 1 + random.nextInt(6) while (gesture == lastGesture)
+            lastGesture = gesture; gestureUntil = time + (1.3 + random.nextDouble() * 1.4) * (if (singing) 2 else 1); gestureAt = gestureUntil + .5 + random.nextDouble() * (if (singing) 4.4 else 2.2)
+        }
+        if (!speaking && gesture != 0 || time > gestureUntil) gesture = 0
+        when {
+            gesture == 1 -> raise(false, .92f)
+            gesture == 2 -> raise(true, .92f)
+            gesture == 3 -> { raise(true, .62f); raise(false, .62f) }
+            gesture == 4 -> raise(side < 0, .55f)
+            gesture == 5 -> { offer(true, 1f); offer(false, 1f) }
+            gesture == 6 -> heart(side > 0)
+            thinking -> { raise(false, 1f); fingerGoal[1] = .55f }
+            touched > .5f && mood == Mood.HAPPY -> raise(side < 0, .8f)
+        }
+    }
+    /** Critically damped springs: arms follow in about half a second, the head and the back a little slower. */
+    private fun settle(dt: Float) {
+        for (b in Bone.entries) {
+            // No two joints arrive together: the head leads, the back follows down to the hips, and a hand trails its arm.
+            val w = when (b) {
+                Bone.LEFT_ARM, Bone.RIGHT_ARM -> 6.5f; Bone.LEFT_FOREARM, Bone.RIGHT_FOREARM -> 5.6f; Bone.LEFT_HAND, Bone.RIGHT_HAND -> 4.4f; Bone.LEFT_SHOULDER, Bone.RIGHT_SHOULDER -> 5f
+                Bone.NECK -> 2.8f; Bone.UPPER_CHEST -> 2.5f; Bone.CHEST -> 2.2f; Bone.SPINE -> 1.9f; Bone.HIPS -> 1.5f; else -> 3.1f
+            }
+            for (i in b.ordinal * 3 until b.ordinal * 3 + 3) {
+                val e = exp(-w * dt); val d = at[i] - goal[i]; val c = speed[i] + w * d
+                at[i] = goal[i] + (d + c * dt) * e; speed[i] = (speed[i] - w * c * dt) * e
+            }
+        }
+        for (i in 0..1) fingerAt[i] += (fingerGoal[i] - fingerAt[i]) * (1 - exp(-5 * dt))
+    }
+
+    /** A loose spring that overshoots once and dies away; small steps keep it true at any frame rate. */
+    private fun pendulum(i: Int, to: Float, dt: Float) {
+        var left = dt
+        while (left > 1e-5f) { val h = min(left, 1 / 120f); hangSpeed[i] += ((to - hang[i]) * 22f - hangSpeed[i] * 3.4f) * h; hang[i] += hangSpeed[i] * h; left -= h }
+    }
+
+    private fun eyes(dt: Float, touch: Boolean) {
+        if (time > glanceAt) {
+            val away = if (thinking) .9f else if (speaking) .32f else if (listening) .06f else .22f
+            if (glanceX == 0f && random.nextFloat() < away) { glanceX = (if (random.nextBoolean()) 1 else -1) * (.35f + random.nextFloat() * .4f); glanceY = if (thinking) .55f else random.nextFloat() * .5f - .2f; glanceAt = time + .5 + random.nextDouble() * (if (thinking) 1.8 else .8) }
+            else { glanceX = 0f; glanceY = 0f; glanceAt = time + 1.6 + random.nextDouble() * 3 }
+        }
+        // Eyes are never quite still: tiny jumps over the face of whoever she looks at.
+        if (time > dartAt) { dartX = (random.nextFloat() - .5f) * .11f; dartY = (random.nextFloat() - .5f) * .08f; dartAt = time + .35 + random.nextDouble() * 1.1 }
+        val x = (if (touch) fingerX.coerceIn(-1f, 1f) else glanceX) + dartX; val y = (if (touch) fingerY.coerceIn(-1f, 1f) else glanceY) + dartY
+        val k = 1 - exp(-16 * dt); eyeX += (x - eyeX) * k; eyeY += (y - eyeY) * k
+        // The eyes stay on the person while the head turns.
+        pose.lookLeft = eyeX - sum(1, Bone.HEAD); pose.lookUp = eyeY + sum(0, Bone.HEAD)
+    }
+
+    private fun face(dt: Float) {
+        if (blink < 0 && time > blinkAt) blink = time
+        var lid = 0f
+        if (blink >= 0) {
+            // Closed in a tenth of a second, open again in two.
+            val t = (time - blink).toFloat()
+            lid = if (t < .1f) smooth(t / .1f) else if (t < .13f) 1f else 1 - smooth((t - .13f) / .2f)
+            if (t >= .33f) { lid = 0f; blink = -1.0; twice = !twice && random.nextFloat() < .16f; blinkAt = time + if (twice) .09 else 1.7 + random.nextDouble() * 3.6 }
+        }
+        // Looking down lowers the lids; a long note is sometimes sung with the eyes closed.
+        if (singing && speaking && dream < 0 && time > dreamAt) { dream = time; dreamAt = time + 9 + random.nextDouble() * 8 }
+        val dreams = if (dream < 0) 0f else { val t = (time - dream).toFloat(); if (t > 2.9f) dream = -1.0; smooth(t / .5f) * (1 - smooth((t - 2.2f) / .6f)) }
+        lid = maxOf(lid, (-pose.lookUp).coerceIn(0f, 1f) * .22f)
+        val total = mouth.sum().coerceAtLeast(1f)
+        // A louder word opens the mouth wider.
+        val open = if (speaking) .62f + .38f * (level * 1.6f).coerceIn(0f, 1f) else 0f
+        for (i in 0..4) lips[i] += (mouth[i] / total * open - lips[i]) * (1 - exp(-(if (mouth[i] * open > lips[i]) 26f else 17f) * dt))
+        // A feeling arrives a little stronger than it stays.
+        if (mood != felt) { felt = mood; feltAt = time }
+        val fresh = exp(-(time - feltAt) / 1.1).toFloat()
+        val much = { now: Mood, stays: Float, more: Float -> if (mood == now && !thinking) stays + more * fresh else 0f }
+        val joy = much(Mood.HAPPY, .78f, .22f); val sorrow = much(Mood.SAD, .85f, .15f); val wonder = much(Mood.SURPRISED, .6f, .4f); val ease = if (mood == Mood.CALM && !thinking) (if (sway > .3f) .55f else .25f) else 0f
+        // The brows lift for a stressed word and for somebody she listens to.
+        if (speaking && level > .45f && time > browAt) { brow = 1f; browAt = time + 1.6 + random.nextDouble() * 2.6 }
+        brow *= exp(-2.6f * dt)
+        val lifted = (if (listening) .2f else 0f) + brow * .42f + max(0f, pose.lookUp) * .15f
+        val quiet = 1 - lips.sum().coerceIn(0f, 1f) * .55f
+        want("BRW_Joy", joy * .75f + dreams * .3f); want("BRW_Sorrow", sorrow * .95f + dreams * .35f); want("BRW_Angry", if (thinking) .3f else 0f); want("BRW_Surprised", (wonder * .9f + lifted).coerceAtMost(1f)); want("BRW_Fun", ease * .7f)
+        want("EYE_Joy", joy * (if (speaking) .42f else .62f)); want("EYE_Sorrow", sorrow); want("EYE_Surprised", wonder); want("EYE_Fun", ease * .3f); want("EYE_Angry", if (thinking) .14f else 0f)
+        want("MTH_Fun", (ease * .9f + joy * (if (speaking) .9f else .35f) + (if (listening) .2f else 0f)).coerceAtMost(1f) * quiet); want("MTH_Joy", if (speaking) 0f else joy * .7f); want("MTH_Sorrow", sorrow * quiet)
+        want("MTH_Surprised", if (speaking) 0f else wonder * .55f); want("MTH_Up", if (thinking) .3f else 0f)
+        for ((name, now) in pose.fine) pose.fine[name] = now + ((wanted[name] ?: 0f) - now) * (1 - exp(-(if (name.startsWith("BRW")) 6.5f else 4.2f) * dt))
+        lid = maxOf(lid, dreams * .97f)
+        // The same feelings for a character whose file has whole faces only.
+        val whole = floatArrayOf(joy * (if (speaking) .5f else .9f), sorrow, wonder, ease)
+        for (i in 0..3) feel[i] += (whole[i] - feel[i]) * (1 - exp(-3.2f * dt))
+        val f = pose.face
+        f["happy"] = feel[0]; f["sad"] = feel[1]; f["surprised"] = feel[2]; f["relaxed"] = feel[3]; f["blink"] = lid
+        VOWELS.forEachIndexed { i, name -> f[name] = lips[i] * .85f }
+    }
+    private fun want(shape: String, much: Float) { wanted[shape] = much; if (shape !in pose.fine) pose.fine[shape] = 0f }
+    private fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+    companion object {
+        val VOWELS = listOf("aa", "ih", "ou", "ee", "oh")
+        private val SPINE = listOf(Bone.HIPS, Bone.SPINE, Bone.CHEST, Bone.UPPER_CHEST, Bone.NECK, Bone.HEAD)
+        /** What each of them takes of a nod, a turn and a tilt of the head. */
+        private val SHARE = arrayOf(floatArrayOf(0f, .1f, 0f), floatArrayOf(.05f, .12f, .05f), floatArrayOf(.1f, .15f, .15f), floatArrayOf(.15f, .18f, .2f), floatArrayOf(.5f, .4f, .4f), floatArrayOf(.6f, .45f, .55f))
+        /** From hip to ankle on a figure of ordinary size, in metres. */
+        private const val LEG = .8f
+    }
+}

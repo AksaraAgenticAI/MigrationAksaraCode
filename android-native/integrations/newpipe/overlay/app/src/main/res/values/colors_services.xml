@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Upstream paints each service in a colour of its own. Stream has Aksara's one accent, and names a service by its icon. -->
+<!-- Upstream paints each service in a colour of its own. Stream has Aksara's own: white in Glass and Dark, green in Light, and names a service by its icon. -->
 <resources>
     <color name="light_youtube_primary_color">#155D55</color>
     <color name="light_youtube_accent_color">#155D55</color>
-    <color name="dark_youtube_primary_color">#7CC9BB</color>
-    <color name="dark_youtube_accent_color">#7CC9BB</color>
+    <color name="dark_youtube_primary_color">#F4F7FB</color>
+    <color name="dark_youtube_accent_color">#F4F7FB</color>
     <color name="light_soundcloud_primary_color">#155D55</color>
     <color name="light_soundcloud_accent_color">#155D55</color>
-    <color name="dark_soundcloud_primary_color">#7CC9BB</color>
-    <color name="dark_soundcloud_accent_color">#7CC9BB</color>
+    <color name="dark_soundcloud_primary_color">#F4F7FB</color>
+    <color name="dark_soundcloud_accent_color">#F4F7FB</color>
     <color name="light_peertube_primary_color">#155D55</color>
     <color name="light_peertube_accent_color">#155D55</color>
-    <color name="dark_peertube_primary_color">#7CC9BB</color>
-    <color name="dark_peertube_accent_color">#7CC9BB</color>
+    <color name="dark_peertube_primary_color">#F4F7FB</color>
+    <color name="dark_peertube_accent_color">#F4F7FB</color>
     <color name="light_media_ccc_primary_color">#155D55</color>
     <color name="light_media_ccc_accent_color">#155D55</color>
-    <color name="dark_media_ccc_primary_color">#7CC9BB</color>
-    <color name="dark_media_ccc_accent_color">#7CC9BB</color>
+    <color name="dark_media_ccc_primary_color">#F4F7FB</color>
+    <color name="dark_media_ccc_accent_color">#F4F7FB</color>
     <color name="light_bandcamp_primary_color">#155D55</color>
     <color name="light_bandcamp_accent_color">#155D55</color>
-    <color name="dark_bandcamp_primary_color">#7CC9BB</color>
-    <color name="dark_bandcamp_accent_color">#7CC9BB</color>
+    <color name="dark_bandcamp_primary_color">#F4F7FB</color>
+    <color name="dark_bandcamp_accent_color">#F4F7FB</color>
 </resources>

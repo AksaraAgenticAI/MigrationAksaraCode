@@ -1,12 +1,30 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index eaaac0c..fbfe1a9 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -30,12 +30,11 @@
+     <application>
+         <activity
+             android:name="org.schabi.newpipe.MainActivity"
+-            android:taskAffinity="${applicationId}.stream"
+             android:theme="@style/OpeningTheme"
+             android:process=":stream"
+             android:exported="false"
+             android:label="@string/app_name"
+-            android:launchMode="singleTask">
++            android:launchMode="singleTop">
+         </activity>
+ 
+         <receiver
 diff --git a/app/src/main/java/org/schabi/newpipe/App.kt b/app/src/main/java/org/schabi/newpipe/App.kt
-index d6bb67d..d2532a5 100644
+index d6bb67d..421b945 100644
 --- a/app/src/main/java/org/schabi/newpipe/App.kt
 +++ b/app/src/main/java/org/schabi/newpipe/App.kt
 @@ -27,6 +27,8 @@ import java.net.SocketException
  import org.acra.ACRA.init
  import org.acra.config.CoreConfigurationBuilder
  import org.schabi.newpipe.error.ReCaptchaActivity
-+import net.newpipe.app.aksara.StreamLook
++import my.aksara.look.AksaraLook
 +import org.schabi.newpipe.aksara.AksaraScreens
  import org.schabi.newpipe.extractor.NewPipe
  import org.schabi.newpipe.extractor.downloader.Downloader
@@ -17,14 +35,14 @@ index d6bb67d..d2532a5 100644
          @Synchronized
 -        fun start(application: Application) {
 +        @JvmOverloads
-+        fun start(application: Application, look: (() -> StreamLook)? = null) {
++        fun start(application: Application, look: (() -> AksaraLook)? = null) {
              if (::instance.isInitialized) return
 +            if (look != null) AksaraScreens.follow(application, look)
              instance = App(application)
              instance.begin(application)
          }
 diff --git a/app/src/main/java/org/schabi/newpipe/MainActivity.java b/app/src/main/java/org/schabi/newpipe/MainActivity.java
-index 927483a..755c21b 100644
+index 927483a..267e6f9 100644
 --- a/app/src/main/java/org/schabi/newpipe/MainActivity.java
 +++ b/app/src/main/java/org/schabi/newpipe/MainActivity.java
 @@ -395,20 +395,6 @@ public class MainActivity extends AppCompatActivity {
@@ -48,6 +66,48 @@ index 927483a..755c21b 100644
      }
  
      private void toggleServices() {
+@@ -564,6 +550,10 @@ public class MainActivity extends AppCompatActivity {
+             // Return if launched from a launcher (e.g. Nova Launcher, Pixel Launcher ...)
+             // to not destroy the already created backstack
+             final String action = intent.getAction();
++            // Aksara's Dashboard brings this screen back as it was left.
++            if (action == null && intent.getData() == null && intent.getExtras() == null) {
++                return;
++            }
+             if ((action != null && action.equals(Intent.ACTION_MAIN))
+                     && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+                 return;
+@@ -638,7 +628,7 @@ public class MainActivity extends AppCompatActivity {
+         }
+ 
+         if (getSupportFragmentManager().getBackStackEntryCount() == 1) {
+-            finish();
++            my.aksara.look.AksaraHome.show(this);
+         } else {
+             super.onBackPressed();
+         }
+@@ -720,6 +710,10 @@ public class MainActivity extends AppCompatActivity {
+             Log.d(TAG, "onCreateOptionsMenu() called with: menu = [" + menu + "]");
+         }
+         super.onCreateOptionsMenu(menu);
++        menu.add(Menu.NONE, my.aksara.look.R.id.aksara_dashboard, 1000,
++                        my.aksara.look.R.string.aksara_dashboard)
++                .setIcon(my.aksara.look.R.drawable.aksara_dashboard)
++                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+ 
+         final Fragment fragment =
+                 getSupportFragmentManager().findFragmentById(R.id.fragment_holder);
+@@ -747,6 +741,10 @@ public class MainActivity extends AppCompatActivity {
+             onHomeButtonPressed();
+             return true;
+         }
++        if (item.getItemId() == my.aksara.look.R.id.aksara_dashboard) {
++            my.aksara.look.AksaraHome.dashboard(this);
++            return true;
++        }
+         return super.onOptionsItemSelected(item);
+     }
+ 
 diff --git a/app/src/main/java/org/schabi/newpipe/RouterActivity.java b/app/src/main/java/org/schabi/newpipe/RouterActivity.java
 index 2997f93..6cbaf3b 100644
 --- a/app/src/main/java/org/schabi/newpipe/RouterActivity.java
@@ -244,6 +304,19 @@ index f26a76a..10ab6e0 100644
                      R.color.duration_background_color));
              itemDurationView.setVisibility(View.VISIBLE);
  
+diff --git a/app/src/main/java/org/schabi/newpipe/player/notification/NotificationUtil.java b/app/src/main/java/org/schabi/newpipe/player/notification/NotificationUtil.java
+index be98abb..ace4f46 100644
+--- a/app/src/main/java/org/schabi/newpipe/player/notification/NotificationUtil.java
++++ b/app/src/main/java/org/schabi/newpipe/player/notification/NotificationUtil.java
+@@ -281,7 +281,7 @@ public final class NotificationUtil {
+                     player.getContext(), MainActivity.class, null,
+                     PlayerIntentType.AllOthers);
+             intent.putExtra(Player.RESUME_PLAYBACK, true);
+-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | my.aksara.look.AksaraHome.KEEP);
+             intent.setAction(Intent.ACTION_MAIN);
+             intent.addCategory(Intent.CATEGORY_LAUNCHER);
+             return intent;
 diff --git a/app/src/main/java/org/schabi/newpipe/player/ui/VideoPlayerUi.java b/app/src/main/java/org/schabi/newpipe/player/ui/VideoPlayerUi.java
 index 65af3c4..d1f94cb 100644
 --- a/app/src/main/java/org/schabi/newpipe/player/ui/VideoPlayerUi.java
@@ -278,15 +351,71 @@ index 65af3c4..d1f94cb 100644
  
          binding.loadingPanel.setVisibility(View.GONE);
  
+diff --git a/app/src/main/java/org/schabi/newpipe/util/NavigationHelper.java b/app/src/main/java/org/schabi/newpipe/util/NavigationHelper.java
+index fa51056..95d1234 100644
+--- a/app/src/main/java/org/schabi/newpipe/util/NavigationHelper.java
++++ b/app/src/main/java/org/schabi/newpipe/util/NavigationHelper.java
+@@ -623,7 +623,8 @@ public final class NavigationHelper {
+ 
+     public static void openSearch(final Context context, final int serviceId,
+                                   final String searchString) {
+-        final Intent mIntent = new Intent(context, MainActivity.class);
++        final Intent mIntent = new Intent(context, MainActivity.class)
++                .addFlags(my.aksara.look.AksaraHome.KEEP);
+         mIntent.putExtra(Constants.KEY_SERVICE_ID, serviceId);
+         mIntent.putExtra(Constants.KEY_SEARCH_STRING, searchString);
+         mIntent.putExtra(Constants.KEY_OPEN_SEARCH, true);
+@@ -664,17 +665,16 @@ public final class NavigationHelper {
+                                                       @NonNull final String title) {
+         final Intent intent = getOpenIntent(context, url, serviceId,
+                 StreamingService.LinkType.CHANNEL);
+-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+         intent.putExtra(Constants.KEY_TITLE, title);
+ 
+         context.startActivity(intent);
+     }
+ 
+-    public static void openMainActivity(final Context context) {
+-        final Intent mIntent = new Intent(context, MainActivity.class);
+-        mIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+-        mIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+-        context.startActivity(mIntent);
++    /** A new first screen in place of this one. Aksara's own window is in the same task and stays. */
++    public static void openMainActivity(final Activity activity) {
++        activity.finish();
++        activity.startActivity(new Intent(activity, MainActivity.class));
+     }
+ 
+     public static void openRouterActivity(final Context context, final String url) {
+@@ -720,7 +720,8 @@ public final class NavigationHelper {
+ 
+     private static Intent getOpenIntent(final Context context, final String url,
+                                         final int serviceId, final StreamingService.LinkType type) {
+-        final Intent mIntent = new Intent(context, MainActivity.class);
++        final Intent mIntent = new Intent(context, MainActivity.class)
++                .addFlags(my.aksara.look.AksaraHome.KEEP);
+         mIntent.putExtra(Constants.KEY_SERVICE_ID, serviceId);
+         mIntent.putExtra(Constants.KEY_URL, url);
+         mIntent.putExtra(Constants.KEY_LINK_TYPE, type);
+@@ -756,7 +757,7 @@ public final class NavigationHelper {
+                                          final String url,
+                                          @Nullable final String title) {
+         return getOpenIntent(context, url, serviceId, StreamingService.LinkType.STREAM)
+-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                 .putExtra(Constants.KEY_TITLE, title);
+     }
+ 
 diff --git a/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java b/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java
-index 8f81e3c..d88a420 100644
+index 8f81e3c..1fa19d2 100644
 --- a/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java
 +++ b/app/src/main/java/org/schabi/newpipe/util/ThemeHelper.java
 @@ -37,6 +37,8 @@ import androidx.appcompat.content.res.AppCompatResources;
  import androidx.core.content.ContextCompat;
  import androidx.preference.PreferenceManager;
  
-+import net.newpipe.app.aksara.StreamLook;
++import my.aksara.look.AksaraLook;
 +
  import org.schabi.newpipe.R;
  import org.schabi.newpipe.extractor.NewPipe;
@@ -310,8 +439,8 @@ index 8f81e3c..d88a420 100644
 +     * @param context context to get the preference
 +     */
 +    private static void followAksara(final Context context) {
-+        StreamLook.refresh();
-+        StreamLook.setFixed(!getSelectedThemeKey(context)
++        AksaraLook.refresh();
++        AksaraLook.setFixed(!getSelectedThemeKey(context)
 +                .equals(context.getString(R.string.auto_device_theme_key)));
 +    }
 +
@@ -323,7 +452,7 @@ index 8f81e3c..d88a420 100644
 +     */
 +    public static boolean isGlass(final Context context) {
 +        followAksara(context);
-+        return StreamLook.isGlass();
++        return AksaraLook.isGlass();
 +    }
 +
      /**
@@ -394,7 +523,7 @@ index 8f81e3c..d88a420 100644
 -            default:
 -                return false;
 -        }
-+        return StreamLook.getCurrent().getTheme() != StreamLook.Theme.LIGHT;
++        return AksaraLook.getCurrent().getTheme() != AksaraLook.Theme.LIGHT;
      }
  
      public static void setDayNightMode(final Context context) {
@@ -403,7 +532,7 @@ index 8f81e3c..d88a420 100644
              AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
          } else {
 -            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
-+            StreamLook.refresh();
++            AksaraLook.refresh();
 +            AppCompatDelegate.setDefaultNightMode(isDeviceDarkThemeEnabled(context)
 +                    ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
          }
@@ -446,17 +575,17 @@ index 1b7b8b5..ad2b8f7 100644
  
  </RelativeLayout>
 diff --git a/app/src/main/res/values-night/colors.xml b/app/src/main/res/values-night/colors.xml
-index 99026e7..863e4d4 100644
+index 99026e7..0597d4a 100644
 --- a/app/src/main/res/values-night/colors.xml
 +++ b/app/src/main/res/values-night/colors.xml
 @@ -2,4 +2,5 @@
  <resources>
      <color name="contrastColor">@color/white</color>
      <color name="defaultIconTint">@color/white</color>
-+    <color name="subscribe_text_color">#06201D</color>
++    <color name="subscribe_text_color">#17191C</color>
  </resources>
 diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
-index 73e8a0c..00ac091 100644
+index 73e8a0c..956ccaa 100644
 --- a/app/src/main/res/values/colors.xml
 +++ b/app/src/main/res/values/colors.xml
 @@ -4,48 +4,48 @@
@@ -468,7 +597,7 @@ index 73e8a0c..00ac091 100644
  
 -    <color name="placeholder_background">#999999</color>
 -    <color name="placeholder_foreground">#6C6C6C</color>
-+    <color name="placeholder_background">#407F8F92</color>
++    <color name="placeholder_background">#40FFFFFF</color>
 +    <color name="placeholder_foreground">#99808F92</color>
  
      <!-- Light Theme -->
@@ -498,7 +627,7 @@ index 73e8a0c..00ac091 100644
 -    <color name="dark_settings_accent_color">#ff5252</color>
 +    <color name="dark_background_color">#000000</color>
 +    <color name="dark_dialog_background_color">#161616</color>
-+    <color name="dark_settings_accent_color">#7CC9BB</color>
++    <color name="dark_settings_accent_color">#F4F7FB</color>
      <color name="dark_separator_color">#0affffff</color>
      <color name="dark_ripple_color">#48ffffff</color>
      <color name="dark_selected_color">#2affffff</color>
@@ -556,7 +685,7 @@ index 73e8a0c..00ac091 100644
 -    <color name="video_already_load_color">#BC211D</color>
 -    <color name="subtitle_left_to_load_color">#008ea4</color>
 -    <color name="subtitle_already_load_color">#005a71</color>
-+    <color name="audio_left_to_load_color">#24494A</color>
++    <color name="audio_left_to_load_color">#2E2E33</color>
 +    <color name="audio_already_load_color">#1F7A6D</color>
 +    <color name="video_left_to_load_color">#2C3E57</color>
 +    <color name="video_already_load_color">#2F6299</color>
@@ -579,10 +708,19 @@ index 7eff35f..8979e66 100644
      <string name="select_night_theme_toast">You can select your favorite night theme below</string>
      <string name="night_theme_available">This option is only available if %s is selected for Theme</string>
 diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
-index 164f106..ea35f44 100644
+index 164f106..d0e9207 100644
 --- a/app/src/main/res/values/styles.xml
 +++ b/app/src/main/res/values/styles.xml
-@@ -14,10 +14,10 @@
+@@ -7,6 +7,8 @@
+         <item name="colorAccent">@android:color/transparent</item>
+ 
+         <item name="android:windowBackground">@drawable/splash_background</item>
++        <!-- Aksara stays visible until the first frame. -->
++        <item name="android:windowDisablePreview">true</item>
+     </style>
+     <style name="Base.OpeningTheme" parent="Base.V21.OpeningTheme">
+         <item name="android:navigationBarColor">@color/light_youtube_primary_color</item>
+@@ -14,10 +16,10 @@
      <style name="OpeningTheme" parent="Base.OpeningTheme" />
  
      <!-- Base Theme -->
@@ -596,7 +734,7 @@ index 164f106..ea35f44 100644
          <item name="colorControlActivated">?attr/colorPrimary</item>
      </style>
      <style name="Base" parent="Base.V21"/>
-@@ -28,6 +28,12 @@
+@@ -28,6 +30,12 @@
          <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
          <item name="colorAccent">@color/light_youtube_accent_color</item>
          <item name="android:windowBackground">@color/light_background_color</item>
@@ -609,7 +747,7 @@ index 164f106..ea35f44 100644
          <item name="windowBackground">@color/light_background_color</item>
  
          <item name="separator_color">@color/light_separator_color</item>
-@@ -52,6 +58,9 @@
+@@ -52,6 +60,9 @@
          <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
          <item name="colorAccent">@color/dark_youtube_accent_color</item>
          <item name="android:windowBackground">@color/dark_background_color</item>
@@ -619,7 +757,7 @@ index 164f106..ea35f44 100644
          <item name="windowBackground">@color/dark_background_color</item>
  
          <item name="separator_color">@color/dark_separator_color</item>
-@@ -79,6 +88,7 @@
+@@ -79,6 +90,7 @@
          <item name="contrast_background_color">@color/black_contrast_background_color</item>
  
          <item name="card_item_background_color">@color/black_card_item_background_color</item>
@@ -627,7 +765,7 @@ index 164f106..ea35f44 100644
          <item name="card_item_contrast_color">@color/black_card_item_contrast_color</item>
          <item name="border_color">@color/black_border_color</item>
          <item name="dashed_border">@drawable/dashed_border_black</item>
-@@ -87,19 +97,21 @@
+@@ -87,19 +99,21 @@
      <style name="BlackTheme" parent="Base.BlackTheme"/>
  
      <!-- Dialogs -->
@@ -653,7 +791,7 @@ index 164f106..ea35f44 100644
          <item name="windowBackground">@color/dark_dialog_background_color</item>
      </style>
  
-@@ -107,7 +119,8 @@
+@@ -107,7 +121,8 @@
          <item name="colorPrimary">@color/light_youtube_primary_color</item>
          <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
          <item name="colorAccent">@color/light_youtube_accent_color</item>
@@ -663,7 +801,7 @@ index 164f106..ea35f44 100644
          <item name="windowBackground">@color/light_dialog_background_color</item>
      </style>
  
-@@ -115,21 +128,31 @@
+@@ -115,21 +130,31 @@
          <item name="colorPrimary">@color/dark_youtube_primary_color</item>
          <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
          <item name="colorAccent">@color/dark_youtube_accent_color</item>
@@ -696,7 +834,7 @@ index 164f106..ea35f44 100644
      </style>
  
      <!-- Router Activity -->
-@@ -154,5 +177,9 @@
+@@ -154,5 +179,9 @@
      </style>
  
      <style name="RouterActivityThemeDark" parent="Base.RouterActivityThemeDark" />

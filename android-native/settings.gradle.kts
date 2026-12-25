@@ -65,6 +65,9 @@ integrate(
 integrate("newpipe", "app", "shared")
 // Upstream groups its modules in folders; here they are all direct children of :mochy.
 integrate("mochy", "app", "providers/lastfm", "providers/shazamkit", "modules/api", "modules/pack", "modules/bridge", "modules/monochrome", "modules/jiosaavn")
+// What the integrated apps share: Aksara's theme, wallpaper, font and glass.
+include(":look")
+project(":look").projectDir = upstreams.resolve("look")
 include(":concat")
 project(":concat").projectDir = upstreams.resolve("checkouts/concat/android-native/app")
 include(":browser")

@@ -119,7 +119,10 @@ class VisualEffectsTest {
     }
 
     @Test fun aLowBatteryAndBatterySaverChangeNeitherSetting(){
-        aksara.shell("cmd battery unplug");aksara.shell("cmd battery set level 5");aksara.shell("settings put global low_power 1")
+        aksara.shell("cmd battery unplug");aksara.shell("cmd battery set level 5")
+        // Android ignores Battery Saver on a charger and does not try again, and the power service learns of the unplugging later.
+        aksara.until("the power service knows the charger is gone"){!aksara.shell("dumpsys power").contains("mIsPowered=true")}
+        aksara.shell("settings put global low_power 1")
         aksara.until("Battery Saver is on"){aksara.app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode}
         // A shell can change what Android reports to apps, not the battery's own gauge.
         aksara.until("Android reports 5%"){aksara.app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1)==5}
@@ -176,5 +179,35 @@ class VisualEffectsTest {
         aksara.main{repeat(21){i->appearance.liquidTouch(i%2==0);appearance.gravityChat(i%2==0)}}
         waterMoves();listeners(1)
         assertEquals(1,waterThreads())
+    }
+
+    /** The mean colour at the lower left, where the two pictures differ most and no kitten moves. */
+    private fun corner():IntArray{
+        val shot=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val sum=LongArray(3);var count=0L
+        for(y in shot.height*3/4 until shot.height*19/20 step 23)for(x in 8 until shot.width/3 step 23){
+            val pixel=shot.getPixel(x,y);count++
+            sum[0]+=(pixel shr 16 and 255).toLong();sum[1]+=(pixel shr 8 and 255).toLong();sum[2]+=(pixel and 255).toLong()
+        }
+        return IntArray(3){(sum[it]/count).toInt()}
+    }
+    private fun far(a:IntArray,b:IntArray)=(0..2).sumOf{abs(a[it]-b[it])}
+
+    /** The kittens' eyes were once drawn over the picture of the mist, because the picture of the wallpaper before stayed. */
+    @Test fun aLiveWallpaperNeverKeepsThePictureOfTheOneBefore(){
+        val kittens="live:a_parliament_of_kittens";val mist="live:rose_in_the_mist"
+        val wallpaper=androidx.compose.runtime.mutableStateOf(kittens)
+        aksara.screen=ActivityScenario.launch(VisualTestActivity::class.java)
+        aksara.screen.onActivity{it.setContent{my.aksara.nativeapp.feature.chat.LiveShaderWallpaper(wallpaper.value,Modifier.fillMaxSize())}}
+        Thread.sleep(3_000);val first=corner()
+        aksara.main{wallpaper.value=mist}
+        var other=first
+        aksara.until("the mist replaces the kittens",detail={"${first.toList()} ${other.toList()}"}){other=corner();far(first,other)>60}
+        repeat(3){
+            aksara.main{wallpaper.value=kittens}
+            aksara.until("the kittens are back",detail={"${first.toList()} ${corner().toList()}"}){far(first,corner())<30}
+            aksara.main{wallpaper.value=mist}
+            aksara.until("the mist is back",detail={"${other.toList()} ${corner().toList()}"}){far(other,corner())<30}
+        }
     }
 }

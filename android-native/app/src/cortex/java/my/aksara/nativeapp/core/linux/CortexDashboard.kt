@@ -1,16 +1,15 @@
 package my.aksara.nativeapp.core.linux
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.dashboard.*
@@ -22,6 +21,8 @@ internal val cortexHubModules=listOf(
     DashboardModule("cortex-github","GitHub","Repositories","github",route="GitHub",artwork=R.drawable.dashboard_github),
     DashboardModule("cortex-ubuntu","Ubuntu","Native ELF Loader","terminal",route="Settings:Ubuntu",artwork=R.drawable.dashboard_ubuntu),
     DashboardModule("cortex-opencode","OpenCode","Coding Agent","code",route="Settings:OpenCode",artwork=R.drawable.dashboard_opencode),
+    DashboardModule("cortex-projects","Projects","Code & Changes","cortex-folder",route="Projects",artwork=R.drawable.dashboard_projects),
+    DashboardModule("cortex-backup","Backup","Save & Restore","archive",route="Backup",artwork=R.drawable.dashboard_backup),
     DashboardModule("cortex-packages","Packages","Tools & Software","package",route="Packages",artwork=R.drawable.dashboard_packages),
     DashboardModule("cortex-doctor","Doctor","Runtime Health","diagnostics",route="Doctor",artwork=R.drawable.dashboard_doctor),
     DashboardModule("cortex-keyboard","Keyboard","Extra Keys","keyboard",route="Settings:Keyboard",artwork=R.drawable.dashboard_keyboard),
@@ -30,15 +31,19 @@ internal val cortexHubModules=listOf(
 internal fun isCortexHubPage(dialog:String)=
     dialog=="Tutorial Library"||cortexHubModules.any{it.route==dialog}
 
-/** The Dashboard of the Cortex workspace: the Hub where Main Chat has its apps, tutorials where it has its chats. */
-@Composable internal fun CortexDashboard(scroll:LazyGridState,onClose:()->Unit,onOpen:(String)->Unit,onTutorials:(String)->Unit) {
-    val context=LocalContext.current
+/**
+ * The Dashboard of the Cortex workspace: the Hub where Main Chat has its apps, tutorials where it has its chats.
+ * [onTutorials] receives a subject, or the id of one tutorial; [search] is null while the search pill rests.
+ */
+@Composable internal fun CortexDashboard(scroll:LazyGridState,search:String?,onSearch:(String?)->Unit,onClose:()->Unit,onOpen:(String)->Unit,onTutorials:(String)->Unit) {
     val english=uiLabel("en","ms")=="en"
-    val subjects by produceState(emptyList<String>(),context,english){
-        value=withContext(Dispatchers.IO){cortexTutorialCatalogue(context,english).map{it.category}.distinct()}
-    }
+    val subjects=remember(english){CortexTutorials.all.map{it.category.text(english)}.distinct()}
     DashboardFrame(active=true,onClose=onClose) { columns,_->
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        DashboardSearchPill(uiLabel("Search Tutorials","Cari Tutorial"),search,onSearch,"cortex-dashboard-search",
+            Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
+        val query=search.orEmpty()
+        if(query.isNotBlank())TutorialResults(query,english,Modifier.weight(1f),onTutorials)
+        else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val fit=dashboardTitleFit(cortexHubModules,maxWidth,columns)
             val heights=dashboardCardHeights(cortexHubModules,maxWidth,columns,fit)
             val fullRow:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
@@ -62,9 +67,14 @@ internal fun isCortexHubPage(dialog:String)=
                 }
             }
         }
-        DashboardDivider(Modifier.padding(horizontal=DashboardLayout.PADDING.dp))
-        AksaraButton(uiLabel("Search Tutorials","Cari Tutorial"),{onTutorials("")},
-            Modifier.fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp,vertical=10.dp).testTag("cortex-dashboard-search"),
-            icon="search",height=46.dp,size=13f,radius=999.dp,contentColor=AksaraUnifiedGlass.primary)
+    }
+}
+
+@Composable private fun TutorialResults(query:String,english:Boolean,modifier:Modifier,onTutorials:(String)->Unit) {
+    val matches=remember(query,english){CortexTutorials.search(query,english)}
+    LazyColumn(modifier.fillMaxWidth().testTag("tutorial-search-results"),contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=8.dp,bottom=12.dp),
+        verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        items(matches,key={it.id}){CortexTutorialRow(it,english){onTutorials(it.id)}}
+        if(matches.isEmpty())item("none"){AksaraText(uiLabel("No matching tutorials.","Tiada tutorial sepadan."),Modifier.padding(4.dp),size=12f,color=AksaraUnifiedGlass.secondary)}
     }
 }

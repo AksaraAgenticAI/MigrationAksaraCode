@@ -31,13 +31,6 @@ test('missing or broken binary is not installed', t => {
   r=run('cortex_agent_state cortex_fake_missing "$1"',[tmp],env);
   assert.equal(r.stdout.trim(),'Interrupted');
 });
-test('invalidating failed stage preserves earlier receipt', t => {
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
-  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
-  for (const s of ['venv','python-deps','config','products','complete']) fs.writeFileSync(path.join(tmp,s+'.ok'),'pin');
-  assert.equal(run('cortex_invalidate_stages "$1" python-deps',[tmp]).status,0);
-  assert.deepEqual(fs.readdirSync(tmp),['venv.ok']);
-});
 test('atomic receipt and low storage guard', t => {
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
   t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
@@ -65,14 +58,14 @@ test('verified cache is accepted without network; invalid bytes cannot be publis
   assert.equal(fs.existsSync(archive),false);
 });
 
-test('Hermes is installed without manual setup, never verified without current managed profile', t => {
+test('OpenCode is installed without manual setup, never verified by an old receipt', t => {
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
   t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
-  fs.writeFileSync(path.join(tmp,'hermes'),'#!/bin/bash\nexit 0\n',{mode:0o755});
+  fs.writeFileSync(path.join(tmp,'opencode'),'#!/bin/bash\nexit 0\n',{mode:0o755});
   const env={HOME:tmp,PATH:tmp+':'+process.env.PATH};
-  assert.equal(run('cortex_agent_state hermes "$1"',[tmp],env).stdout.trim(),'Installed');
-  fs.writeFileSync(path.join(tmp,'ready-hermes'),'old receipt');
-  assert.equal(run('cortex_agent_state hermes "$1"',[tmp],env).stdout.trim(),'Installed');
+  assert.equal(run('cortex_agent_state opencode "$1"',[tmp],env).stdout.trim(),'Installed');
+  fs.writeFileSync(path.join(tmp,'ready-opencode'),'old receipt');
+  assert.equal(run('cortex_agent_state opencode "$1"',[tmp],env).stdout.trim(),'Installed');
 });
 test('resilience contract never replays interrupted agent commands',()=>{
   const s=require("./lib/ui-source.cjs").cortexWorkspace();
@@ -84,29 +77,6 @@ test('resilience contract never replays interrupted agent commands',()=>{
   assert.doesNotMatch(d,/rm[^\n]*\/var\/lib\/dpkg\/lock/);
 });
 
-test('profile restore rejects traversal and keeps old profile on invalid backup', t => {
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-profile-'));
-  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
-  const py=path.join(assets,'aksara-profile.py');
-  const home=path.join(tmp,'home'), profile=path.join(home,'.hermes');
-  fs.mkdirSync(profile,{recursive:true});
-  fs.writeFileSync(path.join(profile,'config.yaml'),'old');
-  const env={...process.env,HOME:home,HERMES_HOME:profile};
-  const call=(...args)=>spawnSync('python3',[py,...args],{env,encoding:'utf8'});
-  const b=call('backup'); assert.equal(b.status,0,b.stderr);
-  const filename=b.stdout.trim().split(': ')[1];
-  fs.writeFileSync(path.join(profile,'config.yaml'),'new');
-  const restore=call('restore',filename); assert.equal(restore.status,0,restore.stderr);
-  assert.equal(fs.readFileSync(path.join(profile,'config.yaml'),'utf8'),'old');
-  assert.ok(fs.readdirSync(profile).some(x=>x.startsWith('.aksara-rollback-')));
-  const store=path.join(home,'.local/state/aksara-agents/backups');
-  const bad=path.join(store,'bad.tar.gz');
-  const make=spawnSync('python3',['-c','import sys,tarfile,io; t=tarfile.open(sys.argv[1],"w:gz"); i=tarfile.TarInfo("../escape"); i.size=1; t.addfile(i,io.BytesIO(b"x")); t.close()',bad]);
-  assert.equal(make.status,0); fs.chmodSync(bad,0o600);
-  assert.notEqual(call('restore','bad.tar.gz').status,0);
-  assert.equal(fs.readFileSync(path.join(profile,'config.yaml'),'utf8'),'old');
-  assert.equal(fs.existsSync(path.join(home,'escape')),false);
-});
 test('headless supervisor preserves exit status',()=>{
   const r=spawnSync('python3',[path.join(assets,'aksara-supervisor.py'),'bash','-c','exit 23'],{timeout:5000});
   assert.equal(r.status,23);
@@ -126,19 +96,6 @@ test('supervisor forwards termination to its own group',async t=>{
   assert.equal(done.code,143);
 });
 
-test('profile restore rejects archive symlinks and leaves existing files unchanged', t=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-link-'));
-  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
-  const home=path.join(tmp,'home'), profile=path.join(home,'.hermes'), store=path.join(home,'.local/state/aksara-agents/backups');
-  fs.mkdirSync(profile,{recursive:true}); fs.mkdirSync(store,{recursive:true});
-  fs.writeFileSync(path.join(profile,'config.yaml'),'keep');
-  const bad=path.join(store,'link.tar.gz');
-  assert.equal(spawnSync('python3',['-c','import sys,tarfile; t=tarfile.open(sys.argv[1],"w:gz"); i=tarfile.TarInfo("config.yaml"); i.type=tarfile.SYMTYPE; i.linkname="/etc/passwd"; t.addfile(i); t.close()',bad]).status,0);
-  fs.chmodSync(bad,0o600);
-  const r=spawnSync('python3',[path.join(assets,'aksara-profile.py'),'restore','link.tar.gz'],{env:{...process.env,HOME:home,HERMES_HOME:profile}});
-  assert.notEqual(r.status,0);
-  assert.equal(fs.readFileSync(path.join(profile,'config.yaml'),'utf8'),'keep');
-});
 test('direct installs and repairs take the agent session lock',()=>{
   const s=fs.readFileSync(path.join(assets,'aksara-agents'),'utf8');
   assert.match(s,/session-\$agent\.lock" bash \/usr\/local\/bin\/aksara-agents install-session-locked/);

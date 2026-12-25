@@ -164,7 +164,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             AksaraText(server.name, size = 10.5f, weight = 600)
-                            AksaraText(server.endpoint, size = 8.5f, color = AksaraColors.muted)
+                            AksaraText(server.endpoint, size = 10f, color = AksaraColors.muted)
                         }
                         AksaraButton(uiLabel("Connect","Sambung"), {
                             if (!busy) {
@@ -188,7 +188,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                                     } finally { busy = false }
                                 }
                             }
-                        }, height = 30.dp, size = 9f, enabled = !busy)
+                        }, height = 30.dp, size = 10f, enabled = !busy)
                         AksaraButton(uiLabel("Remove","Buang"), {
                             service.removeServer(server.id)
                             savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
@@ -198,7 +198,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                                 tools = emptyList()
                                 selectedTool = ""
                             }
-                        }, height = 30.dp, size = 9f, enabled = !busy)
+                        }, height = 30.dp, size = 10f, enabled = !busy)
                     }
                 }
             }
@@ -259,12 +259,12 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 11.dp) {
                     Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AksaraText(tool.name, size = 11f, weight = 650)
-                        if (tool.description.isNotBlank()) AksaraText(tool.description.take(240), size = 9.5f, color = AksaraColors.muted)
+                        if (tool.description.isNotBlank()) AksaraText(tool.description.take(240), size = 10f, color = AksaraColors.muted)
                         AksaraButton(if (selectedTool == tool.name) uiLabel("Selected","Dipilih") else uiLabel("Select tool","Pilih alat"), {
                             selectedTool = tool.name
                             arguments = "{}"
                             output = ""
-                        }, Modifier.fillMaxWidth(), height = 30.dp, size = 9.5f, enabled = !busy)
+                        }, Modifier.fillMaxWidth(), height = 30.dp, size = 10f, enabled = !busy)
                     }
                 }
             }
@@ -315,7 +315,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                 selectedTool = ""
                 output = ""
                 status = "Server removed"
-            }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f, enabled = !busy)
+            }, Modifier.fillMaxWidth(), height = 32.dp, size = 10f, enabled = !busy)
         }
         }
         if(customOpen&&status.isNotBlank()&&status!="Connected") AksaraText(uiStatusLabel(status),size=10f,color=AksaraUnifiedGlass.primary)
@@ -333,7 +333,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
         if (output.isNotBlank()) {
             AksaraText(uiLabel("Tool result","Hasil alat"), size = 10.5f, weight = 650)
             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
-                AksaraText(output, Modifier.fillMaxWidth().padding(9.dp), size = 9.5f, line = 14f)
+                AksaraText(output, Modifier.fillMaxWidth().padding(9.dp), size = 10f, line = 14f)
             }
         }
     }
@@ -349,7 +349,7 @@ private fun McpInput(
 ) {
     ProtectSensitiveCapture(secret&&value.isNotBlank())
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AksaraText(label, size = 9.5f, color = AksaraColors.muted)
+        AksaraText(label, size = 10f, color = AksaraColors.muted)
         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min = if (multiline) 64.dp else 38.dp, max = if (multiline) 112.dp else 54.dp), radius = 10.dp) {
             BasicTextField(
                 value = value,

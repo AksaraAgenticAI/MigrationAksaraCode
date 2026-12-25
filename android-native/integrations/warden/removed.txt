@@ -1,0 +1,3 @@
+core-design/src/main/res/font/pixelify_sans.ttf
+core-design/src/main/res/font/rubik.ttf
+core-design/src/main/assets/licenses/OFL-Rubik.txt

@@ -169,6 +169,8 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/cortex-resilience.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-doctor-functional.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs
         if: ${{ !cancelled() }}
+      - run: node --test tests/aksara-backup.test.cjs tests/aksara-listen.test.cjs tests/aksara-picture-card.test.cjs tests/aksara-selected-text.test.cjs
+        if: ${{ !cancelled() }}
 
       - name: Standalone gateway regression
         if: ${{ hashFiles('gateway/package-lock.json') != '' }}

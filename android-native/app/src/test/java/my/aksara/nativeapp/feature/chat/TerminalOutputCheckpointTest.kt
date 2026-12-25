@@ -14,7 +14,7 @@ class TerminalOutputCheckpointTest {
         assertEquals(123L,snapshot.savedAt)
     }
     @Test fun emptyAndShortSnapshotsAreNotTruncated() {
-        assertFalse(TerminalOutputCheckpoint.capture("HERMES","").truncated)
+        assertFalse(TerminalOutputCheckpoint.capture("OPENCODE","").truncated)
         assertEquals("output",TerminalOutputCheckpoint.capture("OPENCODE","output").text)
     }
     @Test(expected=IllegalArgumentException::class)

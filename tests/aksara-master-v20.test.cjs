@@ -94,7 +94,6 @@ test("Cortex has no header selector and no tab semantics",()=>{
  assert.ok(registry.includes('"ubuntu" to R.drawable.humanistic_ubuntu'));
  assert.ok(!s.includes('contentDescription="Run as task"')&&s.includes("vm.composer.routeComposer(value)"));
  assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
- assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),AksaraUnifiedGlass.primary)'));

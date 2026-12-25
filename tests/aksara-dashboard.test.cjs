@@ -35,7 +35,11 @@ test("a card needs a wired route or an Activity that resolves in this package",(
   assert.ok(screen.includes('"'+route+'"')||overlay.includes('"'+route+'"'),route);
 });
 
-test("panel content follows the approved order with only New Chat fixed",()=>{
+test("panel content follows the approved order with Search Chats fixed above and New Chat below",()=>{
+ const fixed=['"dashboard-search"','ChatSearchResults(','item("heading"'].map(x=>panel.indexOf(x));
+ assert.ok(fixed.every((at,i)=>at>0&&(i===0||at>fixed[i-1])),fixed.join());
+ // Meaning is a read of the existing memory index, never a second store or a request to a provider.
+ assert.match(read(main+"feature/chat/ChatDerivedContextCoordinator.kt"),/fun searchMeaning\([\s\S]{0,600}searchArchive\(/);
  const order=['item("heading"','itemsIndexed(modules','item("chats-divider"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(panel,/DashboardHeading\("Explore AKSARA"\)/);
@@ -101,16 +105,31 @@ test('Applications built together share one media button receiver and one Materi
  assert.ok(fs.readFileSync('android-native/build.gradle.kts','utf8').includes(version));
 });
 
-test('MapLibre starts before its HTTP client is set',()=>{
- const maps=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayOfflineMaps.kt','utf8');
- assert.ok(maps.indexOf('MapLibre.getInstance(')>0&&maps.indexOf('MapLibre.getInstance(')<maps.indexOf('HttpRequestUtil.setOkHttpClient('));
+test('The map is gone with its library, service and permission, and an update deletes what it kept',()=>{
+ const read=name=>fs.readFileSync('android-native/app/'+name,'utf8');
+ assert.doesNotMatch(read('build.gradle.kts'),/maplibre/i);
+ assert.doesNotMatch(read('src/main/AndroidManifest.xml'),/FOREGROUND_SERVICE_LOCATION|TodayNavigationService/);
+ assert.match(read('src/main/java/my/aksara/nativeapp/feature/chat/AmbientIntelligence.kt'),/RetiredMapCleanup\.run\(app\)/);
+});
+
+test('Widgets carry no gold, no frame and no sample as if it were a reading',()=>{
+ const res='android-native/app/src/main/res/';
+ for(const name of ['clock','weather','prayer','today','quick_access']){
+  const layout=fs.readFileSync(res+`layout/aksara_${name}_widget.xml`,'utf8'),info=fs.readFileSync(res+`xml/aksara_${name}_widget_info.xml`,'utf8');
+  assert.doesNotMatch(layout,/#[0-9A-Fa-f]{6}|AKSARA ·|Kali/,name);
+  assert.match(info,/initialLayout="@layout\/aksara_widget_loading"/,name);
+ }
+ assert.doesNotMatch(fs.readFileSync(res+'drawable/aksara_widget_background.xml','utf8'),/stroke|gradient/);
+ const widgets=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/AksaraHomeWidgets.kt','utf8');
+ assert.match(widgets,/open\(context,"weather",54\)/);
+ assert.doesNotMatch(widgets,/setExact|requestLocationUpdates|getCurrentLocation/);
 });
 
 test('A card never says its own name twice',()=>{
  const sources=['android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt',
   'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
  const cards=[...sources.matchAll(/DashboardModule\("[^"]+","([^"]+)","([^"]+)"/g)];
- assert.equal(cards.length,20);
+ assert.equal(cards.length,22);
  const stem=word=>word.toLowerCase().slice(0,5);
  for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
 });

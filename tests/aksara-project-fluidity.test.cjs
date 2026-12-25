@@ -7,12 +7,6 @@ const root=path.join(__dirname,"..");
 const main="android-native/app/src/main/java/my/aksara/nativeapp/";
 const cortex="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-test("Ocean is the original packaged image",()=>{
-  const a=fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg"));
-  const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/aksara_ocean.jpg"));
-  assert.deepEqual(a,b);
-  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/"ocean" -> R\.drawable\.aksara_ocean/);
-});
 test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(f,/createRuntimeShaderEffect/);
@@ -36,7 +30,7 @@ test("shared Markdown and code controls remain selectable",()=>{
 });
 test("agent header minimal and logs in settings, evidence remains independent",()=>{
   const a=read(cortex+"CortexNativeAgentPanel.kt");
-  assert.match(a,/Text\(cortexEngineName\(slot\)/);assert.match(a,/AgentLine\(uiLabel\("Route","Laluan"\)/);assert.match(a,/Adaptive Router/);
+  assert.match(a,/Text\(cortexEngineName\(slot\)/);assert.match(a,/AgentLine\(uiLabel\("Route","Laluan"\)/);
   assert.doesNotMatch(a,/Agentic Coding Agent|Autonomous Intelligence Agent/);
   assert.ok(a.indexOf("if(!showSettings)return@content")<a.indexOf('"Hide Logs"'));
   assert.ok(a.indexOf("s.toolEvidence.forEach")<a.indexOf("if(!showSettings)return@content"));
@@ -70,13 +64,6 @@ test("optical lens follows rounded geometry and Markdown segmentation runs off m
  assert.match(read(main+"core/design/AksaraFluidity.kt"),/length\(outside\)/);
  assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source\)\}/);
 });
-test("Hermes diagnostics report evidence and do not invent per-stage timings",()=>{
- const a=read(cortex+"CortexNativeAgentPanel.kt");
- assert.match(a,/Python · reported/);
- assert.match(a,/stage timings are not reported separately/);
- assert.match(a,/reportedPython \?: uiLabel\("Not reported","Tidak dilaporkan"\)/);
-});
-
 test("physical lens: real scene sampling, rim-only dispersion, white tilt specular and no darkening",()=>{
  // Owner-approved 2026-12-21 (UX Evolution): specular, touch and dispersion replace the
  // earlier pass-through lens. The scene is still sampled, never replaced by a decorative gradient.

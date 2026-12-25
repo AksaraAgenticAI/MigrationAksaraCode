@@ -27,6 +27,20 @@ class IntegratedActivityTest {
         assertEquals("Dimainkan · Song",localizedUiStatus(playing.status,true))
     }
 
+    @Test fun lyricsAreAskedForOnceAndOnlyWhileTheSongPlays() {
+        val words=SongLyrics();var asked=0
+        fun read(song:String?,playing:Boolean,answeredFor:String?=null,lrc:String?=null)=words.of(song,playing,answeredFor,lrc){asked++}.map{it.text}
+        assertTrue(read(null,true).isEmpty());assertTrue(read("a",false).isEmpty())
+        assertEquals("not for a paused or unknown song",0,asked)
+        read("a",true);read("a",true)
+        assertEquals(1,asked)
+        assertEquals(listOf("Hello"),read("a",true,"a","[00:01.00]Hello"))
+        assertTrue("never the words of the song before",read("b",true,"a","[00:01.00]Hello").isEmpty())
+        assertEquals(2,asked)
+        assertTrue("a song without timed words",read("b",true,"b","").isEmpty())
+        assertEquals(2,asked)
+    }
+
     @Test fun musicPausedAMomentAgoStaysSoItCanGoOn() {
         val paused=PausedMedia(20_000)
         assertFalse("never played here",paused.held("mochy_playback",false,1_000))
@@ -92,5 +106,25 @@ class IntegratedActivityTest {
         }
         for(state in listOf(UpdateState.Idle,UpdateState.NoRelease,UpdateState.UpToDate(release),UpdateState.Available(release),UpdateState.Installed(release),UpdateState.Failed(UpdateProblem.NETWORK,release)))
             assertNull(updateActivity(state))
+    }
+
+    @Test fun anAppShowsWhatGoesOnElsewhereAndNotItself() {
+        assertTrue(shownInside("browser","mochy_playback"))
+        assertFalse(shownInside("music","mochy_playback"))
+        assertFalse(shownInside("music","mochy_download"))
+        assertTrue(shownInside("music","newpipe"))
+        // Aksara's answer and the book that is read aloud belong to none of the apps.
+        assertTrue(shownInside("editor","aksara_chat_runtime"))
+        assertTrue(shownInside("streaming","aksara_book"))
+        // A firewall that is on, and a notice, are no work to show.
+        assertFalse(shownInside("browser","status"))
+        assertFalse(shownInside("browser","something_else"))
+        assertFalse(shownInside("browser",null))
+    }
+    @Test fun theIslandStandsAboveTheTitle() {
+        assertEquals(RoomAbove(120,0),roomAbove(80,true,120))
+        assertEquals(RoomAbove(0,120),roomAbove(0,true,120))
+        assertEquals(RoomAbove(0,0),roomAbove(0,false,120))
+        assertEquals(RoomAbove(0,0),roomAbove(80,true,0))
     }
 }

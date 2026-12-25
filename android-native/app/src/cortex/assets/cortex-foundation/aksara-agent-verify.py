@@ -22,7 +22,7 @@ from aksara_agent_protocol import CHALLENGE, VerificationStream
 
 
 def context_fingerprint(agent):
-    if agent not in ('opencode', 'hermes'):
+    if agent != 'opencode':
         raise ValueError('unknown agent')
     binary = shutil.which(agent)
     if not binary:
@@ -39,25 +39,14 @@ def context_fingerprint(agent):
     add(workspace)
     configs = []
     metadata = []
-    if agent == 'hermes':
-        profile = Path(os.environ.get('HERMES_HOME') or home / '.hermes').resolve()
-        owner = profile.parent.parent if profile.parent.name == 'profiles' else profile
-        source = profile / 'hermes-agent'
-        if not (source / 'pm/environments.py').is_file(): source = owner / 'hermes-agent'
-        configs += [profile / 'config.yaml', profile / '.env', profile / '.aksara-auto-free-token', Path(__file__).with_name('aksara_hermes_auto_free.py'), Path(__file__).with_name('aksara_hermes_bridge.py'), source / 'install-stamp.json', source / '.hermes-bootstrap-complete']
-        key = hashlib.sha256(str(source.resolve()).encode()).hexdigest()[:16]
-        configs += [owner / 'installs' / key / 'facts.json']
-        store = Path(os.environ.get('HERMES_RUNTIME_DIR') or owner / 'tools')
-        configs += [store / 'facts.json']
-    else:
-        config = Path(os.environ.get('XDG_CONFIG_HOME') or home / '.config') / 'opencode'
-        data = Path(os.environ.get('XDG_DATA_HOME') or home / '.local/share') / 'opencode'
-        configs += [config / 'opencode.json', config / 'opencode.jsonc', data / 'auth.json', workspace / 'opencode.json', workspace / 'opencode.jsonc', workspace / '.opencode/opencode.json', workspace / '.opencode/opencode.jsonc']
-        # v2 stores credentials in SQLite; inspect only file metadata, not private SQL tables.
-        # A session/database change conservatively invalidates old inference evidence.
-        metadata += sorted(data.glob('opencode*.db*'))
-        if os.environ.get('OPENCODE_CONFIG'):
-            configs.append(Path(os.environ['OPENCODE_CONFIG']))
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or home / '.config') / 'opencode'
+    data = Path(os.environ.get('XDG_DATA_HOME') or home / '.local/share') / 'opencode'
+    configs += [config / 'opencode.json', config / 'opencode.jsonc', data / 'auth.json', workspace / 'opencode.json', workspace / 'opencode.jsonc', workspace / '.opencode/opencode.json', workspace / '.opencode/opencode.jsonc']
+    # v2 stores credentials in SQLite; inspect only file metadata, not private SQL tables.
+    # A session/database change conservatively invalidates old inference evidence.
+    metadata += sorted(data.glob('opencode*.db*'))
+    if os.environ.get('OPENCODE_CONFIG'):
+        configs.append(Path(os.environ['OPENCODE_CONFIG']))
     for path in configs:
         add(path)
         if not path.is_file():
@@ -79,7 +68,7 @@ def context_fingerprint(agent):
     for name, value in os.environ.items():
         if re.search(r'(API_KEY|TOKEN|PASSWORD|SECRET)$', name) or name in (
             'OPENAI_BASE_URL', 'OPENAI_MODEL', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_MODEL',
-            'OPENROUTER_BASE_URL', 'HERMES_HOME', 'HERMES_MODEL', 'HERMES_RUNTIME_DIR',
+            'OPENROUTER_BASE_URL',
             'OPENCODE_CONFIG', 'OPENCODE_CONFIG_CONTENT', 'OPENCODE_CLI_CONFIG_CONTENT'):
             selected[name] = value
     add(json.dumps(selected, sort_keys=True))
@@ -120,13 +109,10 @@ def atomic_text(path,text):
 
 
 def verify(agent, command=None, diagnostic=None):
-    if agent not in ('opencode', 'hermes'):
+    if agent != 'opencode':
         return 2
-    argv = ['bash', '/usr/local/bin/aksara-agents', 'headless-locked', agent]
-    if agent == 'opencode':
-        argv += ['run', '--format', 'json', '--agent', 'plan', '--', CHALLENGE]
-    else:
-        argv += ['--in', os.getcwd(), 'chat', '--oneshot', '--format', 'stream-json', '--query-file', '-']
+    argv = ['bash', '/usr/local/bin/aksara-agents', 'headless-locked', agent,
+            'run', '--format', 'json', '--agent', 'plan', '--', CHALLENGE]
     if command is not None: argv = command  # Host fixture injection; not exposed by the CLI.
     interrupted = [None]
     previous = {}
@@ -141,13 +127,8 @@ def verify(agent, command=None, diagnostic=None):
         return code
     try:
         out, err = tempfile.TemporaryFile(), tempfile.TemporaryFile()
-        process = subprocess.Popen(argv, stdin=subprocess.PIPE if agent == 'hermes' else subprocess.DEVNULL,
+        process = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
                                    stdout=out, stderr=err)
-        if process.stdin is not None:
-            try:
-                process.stdin.write(CHALLENGE.encode()); process.stdin.close()
-            except BrokenPipeError:
-                pass
         while process.poll() is None:
             if interrupted[0] is not None:
                 process.send_signal(interrupted[0])
@@ -202,7 +183,7 @@ def main():
     os.umask(0o077)
     if len(sys.argv) == 4 and sys.argv[1] == 'current':
         return 0 if current(sys.argv[2], sys.argv[3]) else 1
-    if len(sys.argv) != 3 or sys.argv[1] != 'verify' or sys.argv[2] not in ('opencode', 'hermes'):
+    if len(sys.argv) != 3 or sys.argv[1] != 'verify' or sys.argv[2] != 'opencode':
         return 2
     agent = sys.argv[2]
     marker = Path.home() / '.local/state/aksara-agents' / ('ready-' + agent)

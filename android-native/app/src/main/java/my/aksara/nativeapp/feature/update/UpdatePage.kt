@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -18,16 +19,20 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraModalPages
+import my.aksara.nativeapp.feature.today.TodayCommit
+import my.aksara.nativeapp.feature.today.TodayRepository
 
 internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Unit={},val cancel:()->Unit={},val confirm:()->Unit={},val allowInstalls:()->Unit={})
 
@@ -35,15 +40,17 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
 @Composable internal fun UpdatePage(onClose:()->Unit){
     val context=LocalContext.current
     val state by UpdateCenter.state.collectAsStateWithLifecycle()
+    var latest by remember{mutableStateOf<TodayCommit?>(null)}
     LaunchedEffect(Unit){UpdateCenter.open(context)}
+    LaunchedEffect(Unit){latest=TodayRepository(context).github().value}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME){UpdateCenter.resumed()}
     val actions=remember(context){UpdateActions({UpdateCenter.check(context)},{UpdateCenter.downloadAndInstall(context)},UpdateCenter::cancel,
         {UpdateCenter.confirm(context)},{UpdateCenter.allowInstalls(context)})}
-    UpdateScreen(state,actions,onClose)
+    UpdateScreen(state,actions,latest,onClose)
 }
 
 /** The same page for any [state]; it owns nothing. */
-@Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,onClose:()->Unit){
+@Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,latest:TodayCommit?=null,onClose:()->Unit){
     val back=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack=onClose)
     CompositionLocalProvider(LocalFluidityBackProgress provides back){
         AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,refinedWallpaperOptics=true){
@@ -54,6 +61,7 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
                     CurrentRelease()
                     Box(Modifier.fillMaxWidth().height(1.dp).background(AksaraUnifiedGlass.muted.copy(alpha=.22f)))
                     UpdateBody(state,actions)
+                    if(latest!=null)LatestChange(latest)
                 }
             }
         }
@@ -67,7 +75,7 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
         Spacer(Modifier.height(4.dp))
         AksaraText(ReleaseIdentity.wordmark,size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
         AksaraText(ReleaseIdentity.name,size=15f,weight=600,color=AksaraColors.foregroundInk)
-        AksaraText(uiLabel("Current release","Keluaran semasa"),size=11f,color=AksaraColors.muted)
+        AksaraText(withBuild(uiLabel("Current release","Keluaran semasa"),ReleaseIdentity.build),size=11f,color=AksaraColors.muted)
     }
 }
 
@@ -120,9 +128,29 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
     }
 }
 
+/** What was last merged on GitHub, and whether an APK of it exists. */
+@Composable private fun LatestChange(commit:TodayCommit){
+    val pull=commit.pullRequest
+    val status=when{
+        BuildConfig.SOURCE_COMMIT_SHA.equals(commit.sha,ignoreCase=true)->uiLabel("Installed","Dipasang")
+        commit.releaseApk=="Lulus"->uiLabel("Released","Dikeluarkan")
+        else->uiLabel("Not released yet","Belum dikeluarkan")
+    }
+    AksaraGlassSurface(Modifier.fillMaxWidth().testTag("update-latest-change"),radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraText(uiLabel("Latest on GitHub","Terkini di GitHub"),Modifier.weight(1f),size=11f,line=15f,color=AksaraColors.muted)
+                AksaraText(status,size=11f,line=15f,weight=600,color=AksaraColors.foregroundInk)
+            }
+            AksaraText(if(pull==null)commit.message else "PR #${pull.number}"+pull.title.let{if(it.isBlank())"" else " · $it"},
+                size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk,maxLines=2,overflow=TextOverflow.Ellipsis)
+        }
+    }
+}
+
 @Composable private fun AvailableRelease(release:UpdateRelease){
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-        AksaraText(uiLabel("Available release","Keluaran tersedia"),size=11f,color=AksaraColors.muted)
+        AksaraText(withBuild(uiLabel("Available release","Keluaran tersedia"),release.build),size=11f,color=AksaraColors.muted)
         AksaraText(release.name,size=15f,weight=600,color=AksaraColors.foregroundInk)
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -134,6 +162,8 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
     }
 }
 
+/** Releases share a name, so the build number is what tells two of them apart. */
+@Composable private fun withBuild(label:String,build:Long?)=if(build==null)label else label+" · "+uiLabel("Build $build","Binaan $build")
 @Composable private fun Message(text:String)=AksaraText(text,Modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
 @Composable private fun UpdateAction(label:String,onClick:()->Unit)=AksaraButton(label,onClick,Modifier.fillMaxWidth().testTag("update-action"),size=13f,height=46.dp)
 @Composable private fun Progress(value:Float?){

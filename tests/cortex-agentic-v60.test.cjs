@@ -28,11 +28,6 @@ test('native install uses existing locking and fixed progress IDs',()=>{
 test('official structured streams and literal prompt transport',()=>{
  assert.match(engine,/"run","--format","json","--agent",mode/);
  assert.match(engine,/"--",prompt/);
- const policy=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/EngineeringRoutePolicy.kt','utf8');
- assert.match(engine,/EngineeringRoutePolicy\.hermesStreamArgs\(workspacePath,session\)/);
- assert.match(policy,/"chat","--oneshot","--format","stream-json","--query-file","-"/);
- assert.match(engine,/EngineeringRoutePolicy\.completedHermesResult\(finalCode\)/);
- assert.match(engine,/outputStream.use\{if\(id=="hermes"/);
  assert.match(engine,/terminal&&finalCode==0/);
  assert.match(engine,/step&&finalCode==null/);
  assert.match(engine,/answer.isNotBlank\(\)/);
@@ -63,13 +58,6 @@ test('workspace and private files are checked, no fabricated agent stages',()=>{
  assert.match(controller,/event.type=="stage"\)s.stages\+\(event.label to event.text\)/);
 });
 
-test('Hermes bootstrap retries do not invalidate verified dependency receipts merely for absent legacy venv',()=>{
- assert.match(shell,/rm -f "\$checkpoints\/venv.ok"\s+prepare_pinned_uv\s+official_stage venv 1200/);
- assert.doesNotMatch(shell,/\$source\/\.venv\/bin\/python/);
- assert.match(shell,/return "\$rc"/);
-});
-
-
 test('native terminal keeps daily operations in shared conversation UI',()=>{
  assert.match(panel,/val conversation=s\.turns\.withIndex\(\)\.filter/);
  assert.match(panel,/CortexMessageSelection\(slot,text,fromUser,status,entry\?\.index,entry\?\.value\)/);
@@ -77,9 +65,6 @@ test('native terminal keeps daily operations in shared conversation UI',()=>{
  assert.match(panel,/if\(!showSettings\)return@content/);
  assert.doesNotMatch(panel,/AgentButton\("Raw Terminal"\)/);
  assert.match(controller,/models.firstOrNull\{it=="opencode\/big-pickle"\}/);
- assert.match(shell,/--complete-native/);
- assert.match(shell,/native-core-v3/);
- assert.match(shell,/--native-core/);
 });
 
 
@@ -117,20 +102,6 @@ test('session provider configuration does not place keys in prompts, argv or che
 });
 
 
-test('Hermes defaults to managed free routing, explicit personal route cannot fallback, and rejects legacy overrides',()=>{
- const bridge=fs.readFileSync(assets+'aksara_hermes_bridge.py','utf8');
- const router=fs.readFileSync(assets+'aksara_hermes_auto_free.py','utf8');
- assert.match(bridge,/from aksara_hermes_auto_free import BASE, MODEL, prepare, serve/);
- assert.match(bridge,/router\.last is None or router\.incomplete/);
- assert.match(router,/ROUTES = \("Kilo", "OVHcloud", "AI Horde"\)/);
- assert.match(router,/kilo-auto\/free/);
- assert.match(bridge,/PersonalRoute\(personal_provider, personal_model, personal_key\)/);
- assert.match(router,/routes = \(self.personal.provider,\) if self.personal is not None else ROUTES/);
- assert.doesNotMatch(engine,/fun configureHermes/);
- assert.doesNotMatch(controller,/CortexNativeAgentEngine\.configureHermes/);
- assert.match(shell,/manual provider setup is retired/);
-});
-
 test('ecosystem live status and artifact discovery use actual runtime events and filesystem observations',()=>{
  const art=fs.readFileSync(root+'CortexArtifacts.kt','utf8');
  assert.match(controller,/"tool"->event\.record\?\.kind/);
@@ -146,14 +117,11 @@ test('ecosystem live status and artifact discovery use actual runtime events and
  assert.match(controller,/CortexArtifacts.changes\(before,after,runStartedMs\)/);
  assert.match(screen,/Open \/ Preview/);
 });
-test('Hermes uses upstream real app IDs without suppressing ownership verification',()=>{
- const rt=fs.readFileSync(root+'CortexAgentRuntime.kt','utf8');
+test('the workstation check runs with the real app IDs, as the pinned Cortex hook expects',()=>{
  const pr=fs.readFileSync(root+'CortexPreviewRuntime.kt','utf8');
- const diag=fs.readFileSync(assets+'aksara-hermes-diagnose.py','utf8');
- assert.match(rt,/hermesAppIdentity=scriptIndex>=0/);
+ assert.match(pr,/agentEnv\(context,appIdentity=true\)/);
  assert.match(pr,/android.os.Process.myUid\(\)/);
  assert.match(pr,/CORTEX_IDS=\$uid,\$uid,\$uid/);
- assert.match(diag,/root.lstat\(\).st_uid!=os.geteuid\(\)/);
 });
 
 
@@ -167,11 +135,7 @@ test('operation bar stays outside scroll and shared artifact reader is used by b
  assert.match(reader,/PdfRenderer/);assert.match(reader,/NOFOLLOW_LINKS/);
 });
 
-test('Hermes execution policy remains an explicit owner choice with official profile configuration',()=>{
- assert.match(shell,/execution-policy-locked/);
- assert.match(shell,/consent "Apply this policy to the current Hermes profile\?"/);
- assert.match(shell,/hermes config set approvals.single_query_mode "\$policy"/);
- assert.match(panel,/Hermes Execution Policy/);
+test('a requested file must exist before a task counts as delivered',()=>{
  assert.match(controller,/CortexTaskOutcome\.deliverable\(req\.prompt/);
  assert.match(fs.readFileSync(root+'CortexTaskActivity.kt','utf8'),/CortexTaskEvidence\.missing\(prompt,changed\)/);
 });
@@ -181,11 +145,9 @@ test('Main Session uses the canonical agent root path without globally changing 
  assert.match(screen,/CortexProfileVault.selected\(app,CortexSlot.MAIN\)/);
 });
 
-test('project Python uses isolated workspace environment and gateway recovery is owner initiated',()=>{
+test('project Python uses an isolated workspace environment',()=>{
  assert.match(shell,/project-python\)/);
  assert.match(shell,/uv pip install --python "\$envdir\/bin\/python"/);
- assert.match(shell,/consent "Stop the current Hermes gateway and ensure a fresh runtime\?"/);
- assert.match(shell,/hermes gateway ensure --timeout 60/);
  assert.match(engine,/Markdown sah/);
 });
 
@@ -196,16 +158,13 @@ test('integrated install uses explicit owner actions; obsolete OAuth route is re
  assert.match(shell,/ffprobe:ffmpeg sqlite3:sqlite3/);
  assert.doesNotMatch(shell,/setup_antigravity\(\)/);
  assert.doesNotMatch(panel,/Setup Antigravity OAuth/);
- assert.match(shell,/Hermes Auto Free replaced manual OAuth setup/);
- assert.match(shell,/execution-policy-locked/);
 });
 
 
 test('workstation preflight is separate from core update and fails on broken executable',()=>{
- assert.match(shell,/ensure_agent_prerequisites "\$agent" workstation/);
- assert.match(shell,/ensure_agent_prerequisites "\$agent" core/);
+ assert.match(shell,/ensure_agent_prerequisites workstation/);
  assert.match(shell,/Runtime dependency failed: \$cmd/);
- assert.match(shell,/ensure_agent_prerequisites opencode/);
+ assert.match(shell,/ensure_agent_prerequisites core/);
 });
 
 

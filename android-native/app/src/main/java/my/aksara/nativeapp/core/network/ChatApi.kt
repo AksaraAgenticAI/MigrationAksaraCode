@@ -302,7 +302,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)) nativeOrigin else origin
     private suspend fun request(path: String, payload: JSONObject):Request {
         val resolved=BackendRoutes.resolve(path,nativeCore)
-        val body=if(nativeCore && (resolved==BackendRoutes.NATIVE_CHAT || resolved==BackendRoutes.NATIVE_STREAM)) NativeRequestPolicy.prepare(payload) else JSONObject(payload.toString())
+        // The policy reads the whole payload with regular expressions, and screens ask from the main thread.
+        val body=kotlinx.coroutines.withContext(Dispatchers.Default){
+            if(nativeCore && (resolved==BackendRoutes.NATIVE_CHAT || resolved==BackendRoutes.NATIVE_STREAM)) NativeRequestPolicy.prepare(payload) else JSONObject(payload.toString())
+        }
         var adaptiveDispatch=false
         // Added only at dispatch, after policy/context construction. Never written to a chat payload,
         // saved session, memory, diagnostics or telemetry. Only the configured HTTPS native gateway.

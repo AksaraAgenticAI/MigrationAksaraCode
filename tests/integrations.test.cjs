@@ -23,13 +23,13 @@ test('every integrated upstream is pinned to the commit in the registry', () => 
 
 test('an upstream arrives as a pinned fetch, a patch and an overlay, never as a copy or an APK', () => {
   assert.match(fs.readFileSync(path.join(home, '.gitignore'), 'utf8'), /^checkouts\/$/m);
-  for (const file of files(home).filter(file => !file.startsWith(path.join(home, 'checkouts'))))
+  for (const file of files(home).filter(file => !file.startsWith(path.join(home, 'checkouts')) && !file.startsWith(path.join(home, 'look/build'))))
     assert.doesNotMatch(file, /\.(apk|aab|aar|so|jar|dex)$/, file);
 });
 
 test('each upstream has its own process and AksaraApplication starts nothing for the others', () => {
   const app = read('android-native/app/src/main/java/my/aksara/nativeapp/AksaraApplication.kt');
-  const starts = [...app.matchAll(/(\w+)\.PROCESS -> (\w+)\.start\(this\)/g)];
+  const starts = [...app.matchAll(/(\w+)\.PROCESS -> (\w+)\.start\(this\b/g)];
   assert.ok(starts.length >= 1);
   for (const [, process, started] of starts) assert.equal(process, started);
   assert.match(app, /setDataDirectorySuffix/);
@@ -73,7 +73,7 @@ test('a reserved upstream name is not used as a product name', () => {
 
 test('Stream shows the theme, wallpaper and font that are chosen in Aksara', () => {
   const host = read('android-native/app/src/main/java/my/aksara/nativeapp/AksaraApplication.kt');
-  assert.equal(host.match(/NewPipeApp\.start\(this/g).length, host.match(/\{streamLook\(this/g).length);
+  assert.equal(host.match(/NewPipeApp\.start\(this/g).length, host.match(/NewPipeApp\.start\(this(?:@AksaraApplication)?,\s*\{\s*integratedLook\(this/g).length);
   const overlay = 'android-native/integrations/newpipe/overlay/app';
   // The drawables are made from their class name in XML, which R8 cannot see.
   assert.match(read(`${overlay}/consumer-rules.pro`), /-keep class org\.schabi\.newpipe\.aksara\.\*Drawable/);
@@ -81,5 +81,19 @@ test('Stream shows the theme, wallpaper and font that are chosen in Aksara', () 
   assert.match(read(`${overlay}/src/main/java/org/schabi/newpipe/aksara/GlassDrawable.kt`), /getConstantState\(\): ConstantState = state/);
   const services = read(`${overlay}/src/main/res/values/colors_services.xml`);
   const accents = new Set([...services.matchAll(/_(?:primary|accent)_color">(#\w+)</g)].map((match) => match[1]));
-  assert.deepEqual([...accents].sort(), ['#155D55', '#7CC9BB']);
+  assert.deepEqual([...accents].sort(), ['#155D55', '#F4F7FB']);
+});
+
+test('every integrated app wears the one shared Aksara look', () => {
+  const host = read('android-native/app/src/main/java/my/aksara/nativeapp/AksaraApplication.kt');
+  const apps = { newpipe: 'NewPipeApp', browser: 'BrowserApp', warden: 'WardenApp', concat: 'ConcatApplication', mochy: 'MochyApp' };
+  for (const [app, start] of Object.entries(apps)) {
+    // Its Gradle file is Aksara's own (overlay) or upstream's with a line added (patch).
+    const uses = files(path.join(home, app)).filter((file) => /(build\.gradle(\.kts)?|\.patch)$/.test(file))
+      .some((file) => /^\+?\s*(implementation|api)\(?\s*\(?project\(path\s*[:=]\s*["']:look["']\)/m.test(fs.readFileSync(file, 'utf8')));
+    assert.ok(uses, `${app} depends on :look`);
+    const starts = host.split('\n').filter((line) => line.includes(`${start}.start(`));
+    assert.ok(starts.length > 0, app);
+    for (const line of starts) assert.match(line, /integratedLook\(/, `${app}: ${line.trim()}`);
+  }
 });

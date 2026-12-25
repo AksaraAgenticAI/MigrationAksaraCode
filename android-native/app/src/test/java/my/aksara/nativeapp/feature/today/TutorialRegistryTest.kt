@@ -38,7 +38,14 @@ class TutorialRegistryTest {
         assertEquals(categories.size,categories.map{it.id}.distinct().size)
         assertEquals(lessons.size,lessons.map{it.id}.distinct().size)
         assertTrue(lessons.all{it.title.isNotBlank()&&it.purpose.isNotBlank()&&it.steps.isNotBlank()&&it.engine.isNotBlank()})
-        assertEquals("V23",TutorialRegistry.VERSION)
+        assertEquals("V24",TutorialRegistry.VERSION)
+    }
+    /** A new Dashboard card needs its lesson, and a removed one takes its lesson with it. */
+    @Test fun everyDashboardCardHasItsLesson(){
+        val lessons=TutorialRegistry.categories.single{it.id=="apps"}.lessons
+        assertEquals(my.aksara.nativeapp.feature.dashboard.DashboardModules.all.map{"app-"+it.id to it.primary},lessons.map{it.id to it.title})
+        for(card in my.aksara.nativeapp.feature.dashboard.DashboardModules.all)
+            assertTrue(card.primary,TutorialRegistry.search(card.primary).take(3).any{it.lesson.id=="app-"+card.id})
     }
     @Test fun examplesTrackActualParser(){
         val checks=TutorialRegistry.lessons.flatMap{it.examples}.map{it.text to check(it)}

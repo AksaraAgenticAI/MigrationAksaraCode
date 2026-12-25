@@ -37,6 +37,11 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
     var dialogOrigin by mutableStateOf("")
     var tutorialSubject by mutableStateOf("")
         private set
+    /** What is typed in the Dashboard's search; null while its pill rests. Kept while a found tutorial is open. */
+    var tutorialSearch by mutableStateOf<String?>(null)
+    /** A project's files are a page of another card; closing it returns to the projects. */
+    private var fromProjects by mutableStateOf(false)
+    private var fromTutorial by mutableStateOf(false)
     var selectedMessage by mutableStateOf<CortexMessageSelection?>(null)
     var clipboardItems by mutableStateOf(emptyList<String>())
     var browserRequest by mutableStateOf<String?>(null)
@@ -49,17 +54,30 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
     }
     /** Opened from the header, so closing it returns to the workspace. */
-    fun openFromHeader(destination:String){dialogOrigin="";dialog=destination}
+    fun openFromHeader(destination:String){dialogOrigin="";fromTutorial=false;fromProjects=false;tutorialSearch=null;dialog=destination}
     /** Opened from the Dashboard, so closing it returns there. */
     fun openFromDashboard(destination:String,tutorialSubject:String=""){
         this.tutorialSubject=tutorialSubject
         dialogOrigin=DASHBOARD
+        fromTutorial=false;fromProjects=false
         dialog=destination
     }
+    /** The place a tutorial is about; closing it returns to that tutorial. */
+    fun openFromTutorial(place:CortexTutorialPlace){
+        fromTutorial=true
+        dialog=place.route
+    }
+    fun openFromProjects(page:String){fromProjects=true;dialog=page}
     /** One step back: a page returns to the page it was opened from. */
     fun closeDialog(){
         clipboardItems=emptyList()
+        val tutorial=fromTutorial&&CortexTutorialPlace.entries.any{it.route==dialog}
+        if(tutorial)fromTutorial=false
+        val projects=fromProjects&&dialog in setOf("Storage","Project Files")
+        fromProjects=false
         dialog=when {
+            projects -> "Projects"
+            tutorial -> "Tutorial Library"
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
                 if(dialogOrigin==DASHBOARD) "Doctor" else "Settings:Doctor"
             dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
@@ -109,6 +127,13 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
         }
         dialog="";dialogOrigin=""
     }
+    /** Runs where the user sees it; a busy Terminal gets the line in the composer instead. */
+    fun terminal(line:String){
+        if(vm.ssh.taskLocked)return
+        vm.chooseSsh(null);vm.selectSlot(CortexSlot.MAIN)
+        if(!vm.composer.runAtPrompt(line))vm.mainDraft=line
+        dialog="";dialogOrigin=""
+    }
     browserRequest?.let { url ->
         CortexModal("Open Cortex Browser",onClose={browserRequest=null}) {
             Text(url,color=uiTextColor(AksaraUnifiedGlass.primary),maxLines=6,fontSize=12.sp)
@@ -118,7 +143,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             }
         }
     }
-    if(dialog==CortexDialogState.DASHBOARD && browserRequest==null)CortexDashboard(dashboardScroll,onClose={closeDialog()},
+    if(dialog==CortexDialogState.DASHBOARD && browserRequest==null)CortexDashboard(dashboardScroll,tutorialSearch,{tutorialSearch=it},onClose={closeDialog()},
         onOpen={openFromDashboard(it)},onTutorials={openFromDashboard("Tutorial Library",it)})
     else if(dialog=="MCP Plugins" && browserRequest==null){
         my.aksara.nativeapp.feature.chat.McpPluginsDialog(onClose={closeDialog()})
@@ -158,19 +183,32 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             }
         },
         onClose={closeDialog()},
-        runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor")
+        runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Packages","GitHub","SSH","Doctor","Projects","Backup")
     ) {
             when(dialog.removePrefix("Settings:")) {
                 "SSH" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexSshManagerPanel(vm,onTerminal={target,operation->
                     if(vm.openSshTerminal(target,operation)){dialog="";dialogOrigin=""}
                     else vm.ssh.report("No terminal slot available for this SSH operation.")
                 })
+                "Projects" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexProjectsPanel(vm,
+                    onTerminal={terminal(it)},onFiles={folder->storageFolder=folder;openFromProjects("Storage")},
+                    onServer={target,page->
+                        vm.chooseSsh(target)
+                        when(page){
+                            ServerPage.TERMINAL->if(vm.openSshTerminal(target,"shell")){dialog="";dialogOrigin=""} else vm.ssh.report("No terminal slot available for this SSH operation.")
+                            ServerPage.TASK->{dialog="";dialogOrigin=""}
+                            ServerPage.FILES->openFromProjects("Project Files")
+                        }
+                    },onStarted={dialog="";dialogOrigin=""})
+                "Backup" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexBackupPanel(vm.backup)
                 "Project Files" -> project?.let { target->
                     Text(target.label,color=uiAccent(),fontSize=12.sp)
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
                     CortexProjectFiles(inspector,vm,target)
                 }
-                "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject)
+                "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject){place->
+                    if(place==CortexTutorialPlace.TERMINAL){dialog="";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN)} else openFromTutorial(place)
+                }
                 "Settings" -> SettingsMenu()
                 "Account" -> LocalAccountSettings()
                 "Keyboard" -> AksaraSettingsCluster {
@@ -179,8 +217,8 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                         if(!extraKeys)vm.resetExtraModifiers()
                     },if(extraKeys)"On" else "Off",iconColor=AksaraUnifiedGlass.primary)
                 }
-                "Ubuntu","OpenCode","Hermes" -> {
-                    val slot=when(dialog.substringAfter("Settings:")){"Ubuntu"->CortexSlot.MAIN;"OpenCode"->CortexSlot.OPENCODE;else->CortexSlot.HERMES}
+                "Ubuntu","OpenCode" -> {
+                    val slot=if(dialog.substringAfter("Settings:")=="Ubuntu")CortexSlot.MAIN else CortexSlot.OPENCODE
                     if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
                     CortexProfiles(slot,canChange={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null},onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
                     CortexModalAction("Open "+slot.label,slot.icon){vm.selectSlot(slot);dialog=""}
@@ -236,7 +274,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                         Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
                         if(output.truncated)Text(uiLabel("Latest 65,536 characters","65,536 aksara terakhir"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
+                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(my.aksara.nativeapp.core.design.KeptFont(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
                         }
                         CortexModalAction("Delete Saved Output","trash") {
                             transcriptBusy=true
@@ -300,7 +338,6 @@ internal fun CortexDialogState.SettingsMenu() {
     AksaraSettingsCluster {
         AksaraSettingsRow("Ubuntu","ubuntu",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
         AksaraSettingsRow("OpenCode","opencode",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-        AksaraSettingsRow("Hermes","hermes-agent",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
     }
     AksaraSettingsCluster {
         AksaraSettingsRow("System Monitor","system-monitor",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
@@ -326,7 +363,7 @@ private fun CortexAbout() {
                 )
             }
             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
-            AksaraText("UNIFIED EXECUTION ENGINE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
+            AksaraText("UNIFIED EXECUTION ENGINE",size=10f,weight=650,tracking=1.1f,color=AksaraColors.muted)
             AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(2.dp))
             AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)

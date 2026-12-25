@@ -18,7 +18,7 @@ class NativeToolRouterTest {
         assertEquals("BTC",btc.argument)
         assertTrue(btc.refresh)
         assertEquals("all:1",NativeToolRouter.explicit("/native linux.inventory all")?.argument)
-        assertEquals("agents:hermes",NativeToolRouter.explicit("/native linux.inventory agents:hermes")?.argument)
+        assertEquals("agents:opencode",NativeToolRouter.explicit("/native linux.inventory agents:opencode")?.argument)
         assertEquals(NativeToolRouter.Tool.WEATHER,NativeToolRouter.explicit("/native live.weather")?.tool)
         assertEquals(TodayGateway,NativeToolRouter.explicit("/native today.github gateway")?.argument)
         assertNull(NativeToolRouter.explicit("/native today.crypto DOGE"))

@@ -205,9 +205,9 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                         Column(Modifier.fillMaxWidth().padding(9.dp)){
                             val display=PersonalProviderCatalog.displayName(provider.id,m.id)
                             AksaraText(display,size=11f,weight=if(model==m.id)700 else 500)
-                            if(display!=m.id)AksaraText(m.id,size=9f,color=AksaraColors.muted)
+                            if(display!=m.id)AksaraText(m.id,size=10f,color=AksaraColors.muted)
                             val limits=listOfNotNull(m.contextTokens?.let{"Context: "+it},m.outputTokens?.let{"Output: "+it}).joinToString("   ")
-                            if(limits.isNotBlank())AksaraText(limits,size=9f,color=AksaraColors.muted)
+                            if(limits.isNotBlank())AksaraText(limits,size=10f,color=AksaraColors.muted)
                         }
                     }
                 }

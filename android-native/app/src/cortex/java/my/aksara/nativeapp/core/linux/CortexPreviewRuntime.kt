@@ -112,13 +112,13 @@ internal object CortexPreviewRuntime {
                 if(basic){
                     if(size.isNotEmpty())add("Download size: $size")
                     add("Internet connection required.")
-                }else add("Ubuntu Workstation, OpenCode and Hermes are bundled. Installation does not require Internet.")
+                }else add("Ubuntu Workstation and OpenCode are bundled. Installation does not require Internet.")
                 if(space.isNotEmpty())add("Recommended free storage: $space.")
             }else{
                 if(basic){
                     if(size.isNotEmpty())add("Saiz muat turun: $size")
                     add("Internet diperlukan.")
-                }else add("Ubuntu Workstation, OpenCode dan Hermes telah disertakan. Pemasangan tidak memerlukan internet.")
+                }else add("Ubuntu Workstation dan OpenCode telah disertakan. Pemasangan tidak memerlukan internet.")
                 if(space.isNotEmpty())add("Ruang kosong disyorkan: $space.")
             }
         }.joinToString("\n")
@@ -330,7 +330,7 @@ internal object CortexPreviewRuntime {
             val p=ProcessBuilder(listOf(runner(context).absolutePath)+args.drop(1)).directory(home(context))
                 .redirectErrorStream(true).redirectOutput(log).apply {
                     environment().clear()
-                    agentEnv(context,true).forEach { v -> environment()[v.substringBefore('=')]=v.substringAfter('=') }
+                    agentEnv(context,appIdentity=true).forEach { v -> environment()[v.substringBefore('=')]=v.substringAfter('=') }
                 }.start()
             child=p
             p.outputStream.close()
@@ -437,15 +437,14 @@ internal object CortexPreviewRuntime {
         return pattern.replace(value) { target }
     }
 
-    fun agentEnv(context: Context, hermesAppIdentity:Boolean=false): Array<String> {
-        val values=env(context).map { agentPath(context,it) }
-        if(!hermesAppIdentity)return values.toTypedArray()
-        // The pinned Cortex hook/ids.c (since v1.29.1) supports the real app identity (no-fakeroot mode).
-        // Keep upstream ownership checks intact; do not use root or fake chown.
-        val uid=android.os.Process.myUid()
-        val gid=android.system.Os.getgid()
-        check(uid>0&&gid>0){"Invalid Android application identity"}
-        return (values.filterNot{it.startsWith("CORTEX_IDS=")||it.startsWith("CORTEX_BECOME=")}+"CORTEX_IDS=$uid,$uid,$uid:$gid,$gid,$gid").toTypedArray()
+    fun agentEnv(context: Context, appIdentity: Boolean = false): Array<String> {
+        val values = env(context).map { agentPath(context,it) }
+        if (!appIdentity) return values.toTypedArray()
+        // The workstation check runs without fake root, as the pinned Cortex hook/ids.c allows since v1.29.1.
+        val uid = android.os.Process.myUid()
+        val gid = android.system.Os.getgid()
+        check(uid > 0 && gid > 0) { "Invalid Android application identity" }
+        return (values.filterNot { it.startsWith("CORTEX_IDS=") || it.startsWith("CORTEX_BECOME=") } + "CORTEX_IDS=$uid,$uid,$uid:$gid,$gid,$gid").toTypedArray()
     }
 
     fun agentArgv(context: Context, vararg args: String): Array<String> =
@@ -577,7 +576,8 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-command-evidence", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native", "aksara-doctor-functional", "go", "gh")) {
+        CortexRetiredAgent.removeFrom(root)
+        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara_binary_transaction.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-command-evidence", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native", "aksara-doctor-functional", "go", "gh")) {
             val target = File(dir,name)
             // Recheck immutable content and guest-readable executable mode on every
             // preparation. Never trust a stale installation marker or a symlink.
@@ -663,8 +663,7 @@ internal object CortexPreviewRuntime {
     internal fun privateStorageName(name: String): Boolean {
         val n = name.lowercase(java.util.Locale.ROOT)
         return n.startsWith(".") || n in setOf("credentials","credentials.json","hosts.yml","auth.json","id_rsa","id_ed25519","secrets","secrets.json","config.yaml","config.yml","backups") ||
-            n.endsWith(".pem") || n.endsWith(".key") || n.endsWith(".p12") || n.endsWith(".pfx") ||
-            (n.startsWith("hermes-") && n.endsWith(".tar.gz"))
+            n.endsWith(".pem") || n.endsWith(".key") || n.endsWith(".p12") || n.endsWith(".pfx")
     }
 
     private fun storagePath(context: Context, relative: String): File {

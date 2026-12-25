@@ -264,10 +264,10 @@ fun GenerateVideoContent() {
                             AksaraGlassSurface(Modifier.weight(1f), radius = 15.dp, blur = 5.dp) {
                                 Column(Modifier.padding(7.dp)) {
                                     VideoThumb(job, Modifier.fillMaxWidth().clickable { selectedId = job.id; dialog = "fullscreen" })
-                                    AksaraText(job.width.toString() + "×" + job.height + " · " + formatClock(job.durationMs), size = 9f, color = AksaraColors.muted)
+                                    AksaraText(job.width.toString() + "×" + job.height + " · " + formatClock(job.durationMs), size = 10f, color = AksaraColors.muted)
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        AksaraButton(uiLabel("Open", "Buka"), { selectedId = job.id; page = VideoPage.CANVAS.name }, Modifier.weight(1f), height = 29.dp, size = 9f)
-                                        AksaraButton(uiLabel("Delete", "Padam"), { selectedId = job.id; dialog = "delete" }, Modifier.weight(1f), height = 29.dp, size = 9f)
+                                        AksaraButton(uiLabel("Open", "Buka"), { selectedId = job.id; page = VideoPage.CANVAS.name }, Modifier.weight(1f), height = 29.dp, size = 10f)
+                                        AksaraButton(uiLabel("Delete", "Padam"), { selectedId = job.id; dialog = "delete" }, Modifier.weight(1f), height = 29.dp, size = 10f)
                                     }
                                 }
                             }
@@ -335,7 +335,7 @@ fun GenerateVideoContent() {
                 Column(Modifier.heightIn(max = 580.dp).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Prompt Ideas", "Idea Prompt"), { dialog = null }, size = 17f)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        VideoPromptIdeas.categories.forEach { c -> AksaraButton(c, { category = c }, Modifier.weight(1f), height = 32.dp, size = 9f, contentColor = if (category == c) AksaraColors.foregroundInk else AksaraColors.text) }
+                        VideoPromptIdeas.categories.forEach { c -> AksaraButton(c, { category = c }, Modifier.weight(1f), height = 32.dp, size = 10f, contentColor = if (category == c) AksaraColors.foregroundInk else AksaraColors.text) }
                     }
                     VideoPromptIdeas.all.filter { category == "All" || it.category == category }.forEach { idea ->
                         AksaraGlassSurface(Modifier.fillMaxWidth().clickable { prompt = idea.prompt; dialog = null; page = VideoPage.CANVAS.name }, radius = 12.dp, blur = 4.dp) {

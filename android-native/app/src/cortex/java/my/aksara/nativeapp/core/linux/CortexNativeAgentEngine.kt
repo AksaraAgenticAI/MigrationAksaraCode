@@ -21,7 +21,7 @@ internal data class CortexProject(val name:String,val revision:String,val label:
     }
 }
 internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null,val approval:((CortexAgentEvent)->Unit)?=null,val mode:String="build",val vaultProfile:CortexProfileInfo?=null)
-internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes",val session:String="")
+internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="opencode",val session:String="")
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null,
     /** Tool events only: the call as evidence, and the paths its structured input named. */
     val record:CortexToolRecord?=null,val paths:List<String> = emptyList())
@@ -79,7 +79,7 @@ internal data class CortexSourceWrite(val relative:String,val expectedSha256:Str
 internal object CortexNativeAgentEngine {
     private const val script="/usr/local/bin/aksara-agents"
     private const val chunk=256*1024
-    private val stageIds=setOf("preflight","download","extract","source","environment","compatibility","dependencies","products","launcher","receipt")
+    private val stageIds=setOf("preflight","download","extract","launcher","receipt")
     private val sessionPattern=Regex("[A-Za-z0-9_.:-]{1,160}")
     private fun safeSession(s:String)=s.takeIf{sessionPattern.matches(it)}.orEmpty()
     private fun clean(s:String)=s.filter{it=='\n'||it=='\t'||!Character.isISOControl(it)}
@@ -94,8 +94,7 @@ internal object CortexNativeAgentEngine {
             Regex("\\b429\\b").containsMatchIn(s)||listOf("rate limit","quota exceeded","too many requests","insufficient quota").any{s.contains(it)} -> "Provider Quota / Rate Limit"
             Regex("\\b402\\b").containsMatchIn(s)||listOf("payment required","insufficient credits","billing").any{s.contains(it)} -> "Provider Billing / Credits"
             Regex("\\b404\\b").containsMatchIn(s)&&listOf("http","provider","endpoint").any{s.contains(it)} -> "Model / Provider Configuration (HTTP 404)"
-            listOf("not connected to any ai provider","provider is not configured","hermes isn't configured").any{s.contains(it)} -> "Model / Provider Configuration"
-            listOf("flagged as dangerous","single-query mode","approvals.single_query_mode","input required; detached").any{s.contains(it)} -> "Hermes Approval Required"
+            listOf("not connected to any ai provider","provider is not configured").any{s.contains(it)} -> "Model / Provider Configuration"
             listOf("model not found","unknown model","no model","modelnotfound","provider not found","unknown provider").any{s.contains(it)} -> "Model / Provider Configuration"
             listOf("permission denied","approval required","permission rejected").any{s.contains(it)} -> "Permission / Approval Required"
             listOf("could not resolve","enotfound","eai_again","network unreachable","connection refused","certificate verify","tls handshake","connection reset","fetch failed","etimedout").any{s.contains(it)} -> "Network / TLS Failure"
@@ -104,8 +103,8 @@ internal object CortexNativeAgentEngine {
             else -> ""
         }
     }
-    internal fun successfulTurn(id:String,exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
-        exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedHermesResult(finalCode) else (terminal&&finalCode==0)||(step&&finalCode==null))
+    internal fun successfulTurn(exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
+        exit==0&&answer.isNotBlank()&&((terminal&&finalCode==0)||(step&&finalCode==null))
     internal fun completedOpenCodeStep(reason:String):Boolean = my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedOpenCodeStep(reason)
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
     internal val projectWorkloads=listOf("runtime","git","gh","python","node","c","cpp","go","rust","java","cmake","ffmpeg","dpkg","network")
@@ -161,35 +160,9 @@ internal object CortexNativeAgentEngine {
                 "cortex_approval_closed" -> if(Regex("[a-f0-9]{32}").matches(j.optString("nonce")))CortexAgentEvent("approval_closed",j.optString("job_id"),j.optString("nonce"),sid) else null
                 else -> null
         }
-        if(id=="opencode"&&type=="system")return when(j.optString("subtype")){
+        if(type=="system")return when(j.optString("subtype")){
             "cortex_opencode_session" -> CortexAgentEvent("start","Private API Session",session=sid)
             "cortex_opencode_terminal" -> CortexAgentEvent("opencode_terminal","Session settled",session=sid,code=(j.opt("exit_code") as? Int)?:-1)
-            else -> null
-        }
-        if(id=="hermes") return when(type) {
-            "system" -> when(j.optString("subtype")){
-                "cortex_cancel" -> cancellationEvent(j)
-                else -> CortexAgentEvent("start",clean(j.optString("model")).take(160),session=sid)
-            }
-            "text" -> CortexAgentEvent("text",text=clean(j.optString("text")).take(32000),session=sid)
-            "tool_use" -> {
-                val input=j.optJSONObject("input")
-                val command=input?.optString("command").orEmpty()
-                val tool=clean(j.optString("name")).take(100)
-                CortexAgentEvent("tool",tool,"running",sid,record=CortexToolRecord(tool,"running",redactLog(command),kind=CortexActivityKind.of(tool,command)),paths=CortexTaskActivity.paths(input))
-            }
-            "tool_result" -> {
-                val raw=j.optString("output")
-                val payload=runCatching{JSONObject(raw)}.getOrNull()
-                val exit=payload?.opt("exit_code") as? Int
-                val blocked=payload?.optString("status")=="blocked"||classifyFailure(raw)=="Hermes Approval Required"
-                val failed=j.optBoolean("is_error")||blocked||exit?.let{it!=0}==true||payload?.optBoolean("success",true)==false
-                val output=raw.takeIf{it.isNotBlank()}?.let{redactLog(it.take(2000))+if(it.length>2000)"\nTail: "+redactLog(it.takeLast(500))else ""}.orEmpty()
-                val tool=clean(j.optString("name")).take(100)
-                val state=if(blocked)"Approval / Policy Block" else if(failed)"Error" else "Returned"
-                CortexAgentEvent("tool_result",tool,state,sid,exit,record=CortexToolRecord(tool,state,exit=exit,output=output,kind=CortexActivityKind.of(tool)))
-            }
-            "result" -> CortexAgentEvent("result",if(j.optBoolean("replay_gap"))"Recovered Final Result" else "Final Result",clean(j.optString("text")).take(100000),sid,(j.opt("exit_code") as? Int)?:-1,classifyFailure(j.optString("error")))
             else -> null
         }
         return when(type) {
@@ -212,15 +185,7 @@ internal object CortexNativeAgentEngine {
         }
     }
 
-    private fun cancellationEvent(j:JSONObject)=CortexAgentEvent("cancel",
-        if(j.opt("confirmed")==true)"cancelled" else if(j.opt("terminal")==true)clean(j.optString("outcome")).take(80) else "unknown",
-        session=safeSession(j.optString("session_id")))
-    internal fun cancellationControl(line:String,job:String):CortexAgentEvent? {
-        val j=runCatching{JSONObject(line)}.getOrNull()?:return null
-        return if(j.optString("type")=="cortex_cancel"&&j.optString("job_id")==job)cancellationEvent(j) else null
-    }
-
-    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal. Gunakan aku/kau dalam perbualan santai; ikut bahasa yang pengguna minta. Kekalkan kod, command, identifier dan nama fail. Laksanakan objektif jika mod membenarkan. Jangan ganti maksud objektif (nombor perdana bermaksud prime numbers, bukan digit terakhir). Semak hasil terhadap objektif asal dengan ujian bebas, bukan exit code sahaja. Sahkan fail akhir wujud, boleh dibuka dan memenuhi spesifikasi. Jika tool gagal atau disekat, laporkan hasil separa; jangan ulang tindakan yang sudah berlaku tanpa semakan. Jangan pasang dependency tidak diperlukan. Jika dependency Python diperlukan dan pemasangan diizinkan, gunakan aksara-agents project-python dan .aksara-venv/bin/python dalam workspace, bukan environment terurus Hermes. Untuk animasi ringkas, math dan Pillow atau FFmpeg lazimnya memadai. Gunakan Markdown sah: code fence lengkap dan jadual dengan baris header/pemisah sendiri. Markdown sah tidak mengubah output command.\n\nObjektif pengguna:\n"
+    private const val LANGUAGE_GUIDANCE = "Jawab dalam Bahasa Melayu Malaysia yang natural dan teknikal. Gunakan aku/kau dalam perbualan santai; ikut bahasa yang pengguna minta. Kekalkan kod, command, identifier dan nama fail. Laksanakan objektif jika mod membenarkan. Jangan ganti maksud objektif (nombor perdana bermaksud prime numbers, bukan digit terakhir). Semak hasil terhadap objektif asal dengan ujian bebas, bukan exit code sahaja. Sahkan fail akhir wujud, boleh dibuka dan memenuhi spesifikasi. Jika tool gagal atau disekat, laporkan hasil separa; jangan ulang tindakan yang sudah berlaku tanpa semakan. Jangan pasang dependency tidak diperlukan. Jika dependency Python diperlukan dan pemasangan diizinkan, gunakan aksara-agents project-python dan .aksara-venv/bin/python dalam workspace, bukan Python sistem. Untuk animasi ringkas, math dan Pillow atau FFmpeg lazimnya memadai. Gunakan Markdown sah: code fence lengkap dan jadual dengan baris header/pemisah sendiri. Markdown sah tidak mengubah output command.\n\nObjektif pengguna:\n"
     private const val OBJECTIVE_HEADER = "\n\nObjektif pengguna:\n"
     /** Guidance, the verified runtime facts of this task ([CortexRuntimeFacts]) and the user's objective. */
     internal fun localizedObjective(prompt:String,runtime:String=""):String {
@@ -228,27 +193,21 @@ internal object CortexNativeAgentEngine {
         return LANGUAGE_GUIDANCE.removeSuffix(OBJECTIVE_HEADER)+runtime+OBJECTIVE_HEADER+prompt
     }
 
-    fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String,workspacePath:String=""):List<String> {
-        require(id in setOf("opencode","hermes")&&prompt.isNotBlank()&&prompt.length<=16000+LANGUAGE_GUIDANCE.length+CortexRuntimeFacts.MAX_CHARS)
+    fun taskArgs(id:String,prompt:String,mode:String,model:String,provider:String,session:String):List<String> {
+        require(id=="opencode"&&prompt.isNotBlank()&&prompt.length<=16000+LANGUAGE_GUIDANCE.length+CortexRuntimeFacts.MAX_CHARS)
         require(model.isEmpty()||Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model))
         require(provider.isEmpty()||Regex("[a-zA-Z0-9_-]{1,60}").matches(provider))
         require(session.isEmpty()||safeSession(session).isNotEmpty())
-        val args=mutableListOf("bash",script,"headless",id)
-        if(id=="opencode") {
-            require(mode in setOf("plan","build"))
-            args+=listOf("run","--format","json","--agent",mode)
-            if(model.isNotEmpty())args+=listOf("--model",model)
-            if(session.isNotEmpty())args+=listOf("--session",session)
-            args+=listOf("--",prompt)
-        } else {
-            // Hermes model and provider are fixed by its managed Auto Free bridge.
-            args+=my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.hermesStreamArgs(workspacePath,session)
-        }
+        require(mode in setOf("plan","build"))
+        val args=mutableListOf("bash",script,"headless",id,"run","--format","json","--agent",mode)
+        if(model.isNotEmpty())args+=listOf("--model",model)
+        if(session.isNotEmpty())args+=listOf("--session",session)
+        args+=listOf("--",prompt)
         return args
     }
 
     suspend fun execute(context:Context,id:String,folder:File,operation:String,prompt:String="",mode:String="build",model:String="",provider:String="",session:String="",credential:CortexAgentCredential?=null,onEvent:(CortexAgentEvent)->Unit):CortexAgentResult=withContext(Dispatchers.IO) {
-        require(id in setOf("opencode","hermes"))
+        require(id=="opencode")
         val install=operation=="install"
         fun scrub(value:String)=credential?.redact(value)?:value
         val jobId=UUID.randomUUID().toString().replace("-", "")
@@ -256,7 +215,7 @@ internal object CortexNativeAgentEngine {
         val actualPrompt=if(test) "Reply only with AKSARA_OK. Do not use tools." else if(install) "" else localizedObjective(prompt,runCatching{CortexRuntimeFacts.collect(context,folder)}.getOrDefault(""))
         val args=when(operation) {
             "install"->listOf("bash",script,"native-install",id)
-            "test","run"->taskArgs(id,actualPrompt,mode,model,provider,if(test) "" else session,folder.absolutePath)
+            "test","run"->taskArgs(id,actualPrompt,mode,model,provider,if(test) "" else session)
             else->error("Unknown operation")
         }
         val out=File.createTempFile("cortex-native-",".out",context.cacheDir)
@@ -265,7 +224,7 @@ internal object CortexNativeAgentEngine {
         var count=0;var terminal=false;var finalCode:Int?=null;var sid="";var answer="";var step=false;var diagnostic=""
         var offset=0L
         val evidence=if(install)null else my.aksara.nativeapp.feature.chat.AutonomousOpenCodeProgress(
-            hermesJob=jobId.takeIf{id=="hermes"},openCodeJob=jobId.takeIf{id=="opencode"},interactive=operation=="run",expectedSession=if(test)"" else session)
+            openCodeJob=jobId,interactive=operation=="run",expectedSession=if(test)"" else session)
         val silentProgress:(String,String)->Unit={_,_->}
         val journal=CortexDiagnosticJournal(File(context.filesDir,"cortex-diagnostics"),id)
         journal.append("BEGIN $operation")
@@ -340,19 +299,18 @@ internal object CortexNativeAgentEngine {
         }
         try {
             val builder=CortexAgentRuntime.builder(context,folder,args).redirectOutput(out)
-            if(!install&&id=="opencode")credential?.applyTo(builder.environment())
-            if(!install&&id=="hermes"&&credential!=null)credential.applyHermes(builder.environment(),provider,model)
+            if(!install)credential?.applyTo(builder.environment())
             if(!install)builder.environment()["AKSARA_NATIVE_JOB_ID"]=jobId
-            if(operation=="run"||id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
-            if(id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_TEST"]="1"
+            if(!install)builder.environment()["AKSARA_NATIVE_APPROVAL"]="1"
+            if(test)builder.environment()["AKSARA_NATIVE_TEST"]="1"
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
             val running=my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.track(builder.start(),id,owner="code")
             p=running
-            running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
+            running.outputStream.close()
             val start=SystemClock.elapsedRealtime()
             var lastResourceCheck=start
-            val deadline=if(install) 3L*60*60*1000 else if(test) (if(id=="hermes") 300000L else 180000L) else Long.MAX_VALUE
+            val deadline=if(install) 3L*60*60*1000 else if(test) 180000L else Long.MAX_VALUE
             var reportedWait=false
             var resourcePressure=false
             while(running.isAlive) {
@@ -383,8 +341,7 @@ internal object CortexNativeAgentEngine {
             if(err.length()>0){
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
                 val stderr=scrub(String(tail,Charsets.UTF_8))
-                val stderrDiagnostic=classifyFailure(stderr)
-                if(diagnostic.isEmpty()||stderrDiagnostic=="Native Runtime / Dependency Failure"&&stderr.contains("Hermes bridge unavailable:",ignoreCase=true))diagnostic=stderrDiagnostic
+                if(diagnostic.isEmpty())diagnostic=classifyFailure(stderr)
                 stderr.lines().takeLast(80).filter{it.isNotBlank()}.forEach{emit(CortexAgentEvent("log",text=redactLog(it)))}
             }
             val rc=running.exitValue()
@@ -399,22 +356,9 @@ internal object CortexNativeAgentEngine {
             withContext(NonCancellable) {
                 val running=p
                 if(running!=null&&running.isAlive) {
-                    if(id=="hermes"&&!install) {
-                        val control=File.createTempFile("cortex-cancel-",".json",context.cacheDir)
-                        var interrupt:Process?=null
-                        try {
-                            interrupt=CortexAgentRuntime.builder(context,folder,listOf("python3","/usr/local/bin/aksara_hermes_bridge.py","interrupt",jobId))
-                                .redirectOutput(control).redirectError(File("/dev/null")).start()
-                            if(interrupt.waitFor(12,TimeUnit.SECONDS)) {
-                                control.inputStream().use{String(it.readNBytes(16384),Charsets.UTF_8)}.lineSequence()
-                                    .mapNotNull{cancellationControl(it,jobId)}.forEach{emit(it)}
-                            } else emit(CortexAgentEvent("cancel","unknown"))
-                        } catch(_:Exception) { emit(CortexAgentEvent("cancel","unknown")) }
-                        finally { interrupt?.takeIf{it.isAlive}?.destroyForcibly();control.delete() }
-                    }
                     val stopped=my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.releaseWithGrace(running,10)
                     if(out.length()<=8L*1024*1024||install)runCatchingCancellable{drain(true)}
-                    if(id!="hermes"||install)emit(CortexAgentEvent("cancel",if(!install&&stopped&&running.exitValue() in setOf(130,143))"cancelled" else "unknown"))
+                    emit(CortexAgentEvent("cancel",if(!install&&stopped&&running.exitValue() in setOf(130,143))"cancelled" else "unknown"))
                 }
                 my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.release(p)
                 journal.append("END $operation")
@@ -451,7 +395,7 @@ internal object CortexNativeAgentEngine {
         require(kind!="debugger-source"||(sourceSnapshot!=null&&cursorQuery!=null))
         require(cursorQuery?.first!="attach"||interaction!=null)
         require(sourceSnapshot==null||sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536)
-        require(id in setOf("opencode","hermes"))
+        require(id=="opencode")
         val launcher="/usr/local/bin/aksara-workspace"
         if(project!=null||kind=="project-list"){
             CortexPreviewRuntime.prepareAgentScripts(context)
@@ -477,27 +421,6 @@ internal object CortexNativeAgentEngine {
             }
             return@withContext result.sorted()
         }
-        if(kind=="memory"||kind=="skills") {
-            require(id=="hermes")
-            val profile=File(CortexAgentRuntime.home(context),".hermes")
-            val root=profile.canonicalFile
-            val target=File(profile,if(kind=="memory")"memories" else "skills")
-            require(!Files.isSymbolicLink(profile.toPath())&&!Files.isSymbolicLink(target.toPath())&&target.canonicalFile.parentFile==root)
-            if(!target.isDirectory)return@withContext listOf("Local "+kind+" directory unavailable. Use official CLI.")
-            if(kind=="memory") {
-                return@withContext listOf("MEMORY.md","USER.md").mapNotNull{name->
-                    val file=File(target,name)
-                    if(!file.isFile||Files.isSymbolicLink(file.toPath()))null else name+"\n"+file.inputStream().use{String(it.readNBytes(8192),Charsets.UTF_8)}
-                }.ifEmpty{listOf("No built-in memory files detected.")}
-            }
-            val skills=mutableListOf<String>()
-            Files.walk(target.toPath(),4).use{stream->
-                val it=stream.iterator()
-                var scanned=0
-                while(it.hasNext()&&skills.size<100&&scanned++<5000){val path=it.next();if(path.fileName.toString()=="SKILL.md"&&Files.isRegularFile(path,java.nio.file.LinkOption.NOFOLLOW_LINKS)&&!Files.isSymbolicLink(path))skills+=target.toPath().relativize(path.parent).toString()}
-            }
-            return@withContext skills.sorted().ifEmpty{listOf("No local SKILL.md entries detected.")}
-        }
         val projectFile=interaction?.projectFile?.let{relative->
             if(project!=null){
                 require(relative==project.path)
@@ -510,8 +433,7 @@ internal object CortexNativeAgentEngine {
         val approvalJob=if(kind=="project-turn")UUID.randomUUID().toString().replace("-","") else null
         val vault=project?.vaultProfile?.let{expected->
             require(kind=="project-turn"&&project?.target?.remote==false)
-            val slot=if(id=="opencode")CortexSlot.OPENCODE else CortexSlot.HERMES
-            CortexProfileVault.selected(context,slot)?.takeIf{it.info==expected}
+            CortexProfileVault.selected(context,CortexSlot.OPENCODE)?.takeIf{it.info==expected}
                 ?:return@withContext listOf("Vault profile changed. Select the current profile and review again.")
         }
         val command=if(kind=="debugger-source"&&sourceSnapshot?.first==".py"){
@@ -529,12 +451,11 @@ internal object CortexNativeAgentEngine {
             "project-turn"->{
                 val request=requireNotNull(project)
                 require(request.prompt.isNotBlank()&&request.prompt.length<=16000)
-                require(request.mode=="build"||id=="opencode"&&request.mode=="plan")
+                require(request.mode in setOf("plan","build"))
                 listOf(launcher,"turn",request.target.name,request.target.revision,id,"--mode",request.mode)+
                     (if(request.session.isEmpty())emptyList() else listOf("--session",request.session))+
                     (if(approvalJob==null)emptyList() else listOf("--approval-job",approvalJob))+
-                    (vault?.let{listOf("--vault-profile",it.info.id)+(if(id=="opencode")listOf("--vault-model",it.info.model) else emptyList())}
-                        ?:emptyList())
+                    (vault?.let{listOf("--vault-profile",it.info.id,"--vault-model",it.info.model)}?:emptyList())
             }
             "workspace-skills","project-skills"->listOf("python3","-I","-c",CortexGuestScripts.load(context,"workspace-skills"))
             "project-files","project-read"->listOf("python3","-I","-c",CortexGuestScripts.load(context,"project-files"),kind,requireNotNull(project).path)
@@ -542,15 +463,15 @@ internal object CortexNativeAgentEngine {
             "workspace-save"->listOf("python3","-I","-c",CortexGuestScripts.load(context,"workspace-save"))
             "diff"->listOf("git","--no-pager","diff","--no-ext-diff","--no-textconv","HEAD","--")
             "changes"->listOf("git","status","--short","--untracked-files=normal")
-            "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
-            "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
+            "history"->listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json")
+            "models"->listOf("bash",script,"headless",id,"models")
             "engineering","workspace-diagnostics","workspace-symbols"->listOf("python3","-I","-c",CortexGuestScripts.load(context,"engineering"),kind,if(sourceSnapshot==null)"workspace" else "buffer")
             "debugger-source"->listOf("python3","-I","-c",CortexGuestScripts.load(context,"debugger-source"))
             "debugger-target"->listOf("python3","-I","-c",CortexGuestScripts.load(context,"debugger-target"))
             "skill-audit"->listOf("bash","/usr/local/bin/aksara-doctor","--skill-audit")
-            "tools"->if(id=="hermes")listOf("bash",script,"headless",id,"tools","list") else listOf("bash",script,"headless",id,"tools","--summary")
-            "provider"->if(id=="opencode")listOf("bash",script,"headless",id,"auth","list") else listOf("bash",script,"headless",id,"status")
-            "compatibility"->if(id=="opencode")listOf("bash",script,"headless",id,"run","--help") else listOf("bash",script,"headless",id,"chat","--help")
+            "tools"->listOf("bash",script,"headless",id,"tools","--summary")
+            "provider"->listOf("bash",script,"headless",id,"auth","list")
+            "compatibility"->listOf("bash",script,"headless",id,"run","--help")
             else->error("Unknown inspector")
         }
         val out=File.createTempFile("cortex-inspect-",".txt",context.cacheDir)
@@ -574,11 +495,7 @@ internal object CortexNativeAgentEngine {
                 if(project==null&&kind!="project-list")redirectErrorStream(true)
                 else redirectError(File("/dev/null"))
                 promptInput?.let{redirectInput(it)}
-                if(vault!=null){
-                    val credential=vault.credential()
-                    if(id=="opencode")credential.applyTo(environment())
-                    else credential.applyHermes(environment(),vault.info.provider,vault.info.model)
-                }
+                vault?.credential()?.applyTo(environment())
             }.redirectOutput(out).start()
             p=running
             promptInput?.delete()
@@ -684,7 +601,7 @@ internal object CortexNativeAgentEngine {
             }
             if(running.exitValue()!=0&&kind=="skill-audit")listOf("Audit exit "+running.exitValue())+clean(content).lines().filter{it.isNotBlank()}.take(180)
             else if(running.exitValue()!=0)listOf("Inspector exit "+running.exitValue()+". Use official terminal for details.")
-            else if(kind=="history"&&id=="opencode") {
+            else if(kind=="history") {
                 val array=runCatching{JSONArray(content.trim())}.getOrNull()
                 if(array==null)clean(content).lines().filter{it.isNotBlank()}.take(180)
                 else (0 until minOf(array.length(),20)).mapNotNull{i->array.optJSONObject(i)?.let{j->safeSession(j.optString("id")).takeIf{it.isNotEmpty()}?.let{it+" · "+clean(j.optString("title")).take(180)}}}

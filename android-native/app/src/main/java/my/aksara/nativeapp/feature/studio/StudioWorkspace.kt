@@ -162,7 +162,7 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
             Column(Modifier.fillMaxWidth().heightIn(max=580.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Prompt Ideas","Idea Prompt"),onClose,size=17f)
                 StudioPromptIdeas.categories.chunked(3).forEach{group->
-                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{c->AksaraButton(uiLabel(studioIdeaCategoryEnglish(c),c),{category=c;round=0},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.text)}}
+                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{c->AksaraButton(uiLabel(studioIdeaCategoryEnglish(c),c),{category=c;round=0},Modifier.weight(1f),height=32.dp,size=10f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.text)}}
                 }
                 visible.forEach{idea->
                     AksaraGlassSurface(Modifier.fillMaxWidth().clickable{onPick(idea.prompt)},radius=12.dp,blur=4.dp){
@@ -370,8 +370,8 @@ fun StudioContent() {
                             val thumb by produceState<Bitmap?>(null,record.id){value=store.thumbnail(record)}
                             if(thumb!=null)Image(thumb!!.asImageBitmap(),uiLabel("Image","Karya")+" "+record.model,Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).clickable{open(record)},contentScale=ContentScale.Crop)else Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                             AksaraText(record.model,size=10f,weight=650,color=AksaraColors.foregroundInk)
-                            AksaraText(record.width.toString()+"×"+record.height,size=9f,color=AksaraColors.muted)
-                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){AksaraButton(uiLabel("Open","Buka"),{open(record)},Modifier.weight(1f),height=29.dp,size=9f);AksaraButton(uiLabel("Delete","Padam"),{confirmDelete=record.id;studioDialog="delete"},Modifier.weight(1f),height=29.dp,size=9f)}
+                            AksaraText(record.width.toString()+"×"+record.height,size=10f,color=AksaraColors.muted)
+                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){AksaraButton(uiLabel("Open","Buka"),{open(record)},Modifier.weight(1f),height=29.dp,size=10f);AksaraButton(uiLabel("Delete","Padam"),{confirmDelete=record.id;studioDialog="delete"},Modifier.weight(1f),height=29.dp,size=10f)}
                         }
                     }
                 };if(group.size==1)Spacer(Modifier.weight(1f))}
@@ -403,7 +403,7 @@ fun StudioContent() {
                 StudioSectionHeader("Seed")
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.weight(1f)){StudioInput(seedDraft,{if(it.length<=10&&it.all(Char::isDigit))seedDraft=it},uiLabel("Automatic seed","Seed automatik"),40.dp)}
-                    AksaraButton(uiLabel("Randomize seed","Rawakkan Seed"),{seedDraft=newStudioSeed().toString()},Modifier.widthIn(min=112.dp),height=40.dp,size=9.5f)
+                    AksaraButton(uiLabel("Randomize seed","Rawakkan Seed"),{seedDraft=newStudioSeed().toString()},Modifier.widthIn(min=112.dp),height=40.dp,size=10f)
                 }
             }
             Spacer(Modifier.height(10.dp))

@@ -68,7 +68,7 @@ internal object StudioTemplates {
 internal fun StudioTemplateGallery(onSelect:(ImageTemplate)->Unit) {
     var category by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Semua") }
     val categories=listOf("Semua","Sastera","Visual","Reka bentuk")
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){categories.forEach{c->AksaraButton(when(c){"Semua"->uiLabel("All","Semua");"Sastera"->uiLabel("Literature","Sastera");"Reka bentuk"->uiLabel("Design","Reka bentuk");else->c},{category=c},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.muted)}}
+    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){categories.forEach{c->AksaraButton(when(c){"Semua"->uiLabel("All","Semua");"Sastera"->uiLabel("Literature","Sastera");"Reka bentuk"->uiLabel("Design","Reka bentuk");else->c},{category=c},Modifier.weight(1f),height=32.dp,size=10f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.muted)}}
     Spacer(Modifier.height(8.dp))
     StudioTemplates.all.filter{when(category){"Sastera"->it.id in setOf("literature","book","fantasy","wallpaper");"Visual"->it.id in setOf("portrait","cinema","cosmos","fashion","illustration","comic");"Reka bentuk"->it.id in setOf("poster","logo","interior","product","architecture","sticker");else->true}}.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {

@@ -70,8 +70,9 @@ val prepareOcrAssets = tasks.register("prepareOcrAssets") {
             val file = dir.resolve(name)
             val url = URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$name")
             fun save() = url.openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
-            // One dropped connection must not fail a build; the checksum below still decides.
-            runCatching { save() }.getOrElse { Thread.sleep(5000); save() }
+            // GitHub answers 503 for a minute at a time; wait it out. The checksum below still decides.
+            for (wait in listOf(5L, 15L, 30L, 60L, 0L))
+                if (runCatching { save() }.onFailure { if (wait == 0L) throw it }.isSuccess) break else Thread.sleep(wait * 1000)
             val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
             check(digest == sha) { "Checksum mismatch: $name" }
             manifest.append("$name\t${file.length()}\t$sha\n")
@@ -311,6 +312,7 @@ dependencies {
     implementation(project(":engine:speech-local"))
     implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
+    implementation(project(":look"))
     implementation(project(":warden:app"))
     implementation(project(":concat"))
     implementation(project(":newpipe:app"))
@@ -340,8 +342,6 @@ dependencies {
     // Official Termux PTY/native terminal renderer; no external Termux app needed.
     implementation("com.termux.termux-app:terminal-view:0.118.0")
     implementation("org.apache.commons:commons-compress:1.27.1")
-    // Native OpenGL MapLibre for broad Android GPU compatibility; OpenFreeMap needs no paid key.
-    implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
     implementation("io.noties.markwon:core:4.6.2")
     implementation("io.noties.markwon:ext-tables:4.6.2")
     implementation("io.noties.markwon:inline-parser:4.6.2")

@@ -51,9 +51,13 @@ private fun noise(index:Int,salt:Int):Float {
     if(motion)LaunchedEffect(lifecycle){
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
             var last=0L
-            while(true)withFrameNanos{now->
+            while(true){
                 // About 30 updates a second is enough for weather and halves the drawing work.
-                if(last==0L)last=now else if(now-last>=30_000_000L){clock.floatValue=(clock.floatValue+min(now-last,100_000_000L)/1e9f)%3600f;last=now}
+                val moved=withFrameNanos{now->
+                    if(last==0L){last=now;false} else if(now-last>=30_000_000L){clock.floatValue=(clock.floatValue+min(now-last,100_000_000L)/1e9f)%3600f;last=now;true} else false
+                }
+                // The main thread sleeps until shortly before the next one is due.
+                if(moved)kotlinx.coroutines.delay(20L)
             }
         }
     }

@@ -104,5 +104,24 @@ class ExecutionStepsTest {
         assertEquals(4_000L,media.position(2_000))
         assertEquals("never past the end",10_000L,media.position(60_000))
         assertEquals(2_000L,media.copy(playing=false).position(9_000))
+        assertEquals("at double speed",1_500L,media.millisUntil(5_000,1_000))
+        assertNull("a paused song reaches nothing",media.copy(playing=false).millisUntil(5_000,1_000))
+    }
+
+    @Test fun aTappedLineIsWhereTheSongGoesOn() {
+        val asked=mutableListOf<Long>();val song=IslandMedia("Song",playing=true,positionMs=5_000,updatedAtMs=1,durationMs=90_000)
+        try {
+            SongOnStage.controls=IslandMediaControls(null,{},{},{},{asked+=it})
+            SongOnStage.song=song;SongOnStage.goTo(30_000);assertTrue("this player cannot be moved",asked.isEmpty());assertEquals(song,SongOnStage.song)
+            SongOnStage.song=song.copy(canSeek=true);SongOnStage.goTo(30_000)
+            assertEquals(listOf(30_000L),asked);assertEquals(30_000L,SongOnStage.song!!.position(0))
+        } finally {SongOnStage.song=null;SongOnStage.controls=null}
+    }
+
+    @Test fun lyricsFollowTheSong() {
+        val lines=parseLyricLines("[ar:Someone]\n[00:12.50]First\n[00:16.00]\n[01:02.03]Last [live]\nno time")
+        assertEquals(listOf(LyricLine(12_500,"First"),LyricLine(16_000,""),LyricLine(62_030,"Last [live]")),lines)
+        assertEquals(listOf(-1,0,1,2),listOf(0L,12_500L,20_000L,99_000L).map{lines.lineAt(it)})
+        assertTrue(parseLyricLines("").isEmpty())
     }
 }

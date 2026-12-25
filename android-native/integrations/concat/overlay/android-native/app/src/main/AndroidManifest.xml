@@ -27,8 +27,7 @@
             android:label="Editor"
             android:launchMode="singleTop"
             android:process=":concat"
-            android:taskAffinity="${applicationId}.concat"
-            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:theme="@style/Theme.AksaraEditor"
             android:windowSoftInputMode="adjustResize" />
 
         <service

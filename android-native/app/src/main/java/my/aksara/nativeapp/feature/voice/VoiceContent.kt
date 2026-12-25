@@ -30,7 +30,10 @@ internal fun voiceSpokenLanguageInstruction(language:String):String = when(resto
 internal fun restoreVoicePersonality(saved:String?,legacy:String?):String =
     "Aksara"
 private fun voiceStyleInstruction():String=
-    "You are Aksara. In casual Malay, use aku/kau unless the user requests a different register."
+    "You are Aksara. In casual Malay, use aku/kau unless the user requests a different register. " +
+        // The voice model reads its speaker from the instructions as well as from the chosen voice name.
+        "You are one woman with one voice. Keep the same adult female voice, pitch, age and accent from the first word " +
+        "to the last, in every turn, language and mood. Never switch to a male voice and never imitate the user's voice."
 @Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
     chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
     onCompletedTurns:(List<VoiceContextTurn>)->Unit = {},
@@ -173,7 +176,7 @@ private fun voiceStyleInstruction():String=
         onPushToTalk={enabled->
             client.setPushToTalk(enabled)
             preferences.edit().putBoolean("push_to_talk",enabled).apply()
-        },onTalkHeld=client::setTalkHeld,
+        },onTalkHeld=client::setTalkHeld,mouth=client::mouth,
         onCorrectCaption=client::sendCaptionCorrection,
         captionsEnabled=captionsVisible,onCaptions={ enabled->
             captionsVisible=enabled

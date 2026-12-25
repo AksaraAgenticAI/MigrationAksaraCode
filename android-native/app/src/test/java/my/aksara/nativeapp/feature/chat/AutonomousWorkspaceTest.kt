@@ -123,7 +123,6 @@ class AutonomousWorkspaceTest {
         assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse("/agent bina aplikasi kalkulator dan uji fungsi").agent)
         assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse("/agent run project: bina projek Python").agent)
         assertEquals(AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.parse("/agent run team: bina kalkulator").agent)
-        assertEquals(AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.parse("/agent bina aplikasi guna Hermes dan OpenCode").agent)
         assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video neuron 3D dengan audio").agent)
         assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video kubus 3D 10 saat").agent)
         assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parse("/agent buat PDF tentang projek Aksara").kind)
@@ -220,6 +219,6 @@ class AutonomousWorkspaceTest {
         assertEquals(AutonomousCore.Agent.BENCHMARK,AutonomousCore.parse("/agent benchmark providers").agent)
         assertTrue(runCatching{AutonomousCore.parse("/agent setup: numpy")}.isFailure)
         assertTrue(runCatching{AutonomousRuntimeCatalog.packages("numpy;rm")}.isFailure)
-        assertTrue(runCatching{AutonomousRuntimeCatalog.packages("hermes")}.isFailure)
+        assertTrue(runCatching{AutonomousRuntimeCatalog.packages("opencode")}.isFailure)
     }
 }

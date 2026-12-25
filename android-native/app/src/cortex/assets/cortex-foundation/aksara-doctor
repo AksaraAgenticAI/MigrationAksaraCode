@@ -76,9 +76,6 @@ case "${1:-}" in
     shift
     exec python3 /usr/local/bin/aksara-acceptance.py "$@"
     ;;
-  --hermes)
-    exec python3 /usr/local/bin/aksara-hermes-diagnose.py
-    ;;
   --quick|--full)
     # Functional verification: each PASS runs the tool on a real input; see aksara-doctor-functional.
     exec bash /usr/local/bin/aksara-doctor-functional "${1#--}" "${@:2}"
@@ -136,7 +133,7 @@ case "${1:-}" in
     else
       printf '[LIMITED] Antigravity CLI not installed (optional).\n'
     fi
-    printf '[LIMITED] OpenCode and Hermes inference/tool execution require separate authorized agent tests.\n'
+    printf '[LIMITED] OpenCode inference/tool execution requires a separate authorized agent test.\n'
     exit "$failed"
     ;;
   --filesystem)
@@ -212,9 +209,6 @@ PY
     check_skill 'FFmpeg local runtime' ffmpeg -version
     check_skill 'PNPM local runtime' pnpm --version
     check_skill 'OpenCode launcher' opencode --version
-    check_skill 'Hermes launcher' hermes --version
-    printf '\nHermes official tool registry (availability, not execution proof):\n'
-    HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 timeout --kill-after=5s 45 hermes tools list || failed=1
     printf '\n[LIMITED] Provider inference, approval-gated commands and arbitrary external skills require task-specific authorization and validation.\n'
     exit "$failed" ;;
   --repair-workstation)
@@ -223,7 +217,7 @@ PY
     IFS= read -r reply || exit 1
     [[ "$reply" =~ ^[Ss][Ee][Tt][Uu][Jj][Uu]$ ]] || exit 0
     mkdir -p "$HOME/.local/state/aksara-agents" || exit 1
-    exec flock -n -E 75 "$HOME/.local/state/aksara-agents/install.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-opencode.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-hermes.lock" bash /usr/local/bin/aksara-workstation --runtime ;;
+    exec flock -n -E 75 "$HOME/.local/state/aksara-agents/install.lock" flock -n -E 75 "$HOME/.local/state/aksara-agents/session-opencode.lock" bash /usr/local/bin/aksara-workstation --runtime ;;
   --network)
     cortex_network_probe
     exit $?
@@ -314,7 +308,7 @@ PY
     exec /usr/local/bin/aksara-workspace verify "$2" "$4" --revision "$3"
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--quick|--full [PROBE ...]|--health|--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--quick|--full [PROBE ...]|--health|--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
@@ -351,11 +345,9 @@ check Ripgrep rg --version
 check Disk df -Pk "$HOME"
 printf 'Memory (KiB): '; awk '/MemAvailable:/ {print $2}' /proc/meminfo
 printf 'Storage (KiB): '; df -Pk "$HOME" | awk 'END {print $4}'
-for agent in opencode hermes; do
-  result=$(cortex_agent_state "$agent" "$HOME/.local/state/aksara-agents")
-  printf '[AGENT] %s: %s\n' "$agent" "$result"
-  case "$result" in Degraded|Interrupted) failed=1;; esac
-done
+result=$(cortex_agent_state opencode "$HOME/.local/state/aksara-agents")
+printf '[AGENT] opencode: %s\n' "$result"
+case "$result" in Degraded|Interrupted) failed=1;; esac
 # Use a writable rootfs temp directory rather than a home directory with synthetic ownership.
 work=$(mktemp -d "${CORTEX_ROOT}/tmp/aksara-doctor.XXXXXX") || { printf '[FAIL] C temp directory\n'; exit 1; }
 trap 'rm -rf -- "$work"' EXIT

@@ -51,7 +51,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,12 +90,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.toBitmap
 import kotlinx.coroutines.flow.StateFlow
+import my.aksara.look.AksaraDropdownMenu
+import my.aksara.look.DashboardButton
+import my.aksara.look.aksaraGlass
+import my.aksara.look.aksaraWallpaper
 
 private val barHeight = 64.dp
 private val contentWidth = 720.dp
@@ -124,7 +127,7 @@ fun AksaraBrowser(
         maxOffset = barPixels,
     )
     Scaffold(
-        modifier = Modifier.backdrop(plain),
+        modifier = Modifier.aksaraWallpaper(plain),
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -143,7 +146,7 @@ fun AksaraBrowser(
                     Modifier
                         .padding(top = barHeight)
                         .fillMaxSize()
-                        .backdrop(plain)
+                        .aksaraWallpaper(plain)
                         // Touches between the cards must not reach the page underneath.
                         .pointerInput(Unit) { detectTapGestures { } },
                     contentAlignment = Alignment.TopCenter,
@@ -176,7 +179,7 @@ private fun AddressBar(state: BrowserComposeState, presenter: BrowserPresenter, 
                 .widthIn(max = contentWidth)
                 .fillMaxWidth()
                 .height(52.dp)
-                .glass(CircleShape, MaterialTheme.colorScheme.surfaceContainerHighest)
+                .aksaraGlass(26.dp, MaterialTheme.colorScheme.surfaceContainerHighest)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -221,6 +224,8 @@ private fun AddressBar(state: BrowserComposeState, presenter: BrowserPresenter, 
             }
             TabCount(state, presenter)
             BrowserMenu(state, presenter)
+            // The page has the rest of the bar; a private window belongs to nobody's Dashboard.
+            if (!state.isIncognito && (state.isStartPage || state.openTabs)) DashboardButton(tint = MaterialTheme.colorScheme.onSurface)
         }
         Box(
             Modifier.align(Alignment.BottomCenter).widthIn(max = contentWidth).padding(horizontal = 30.dp)
@@ -281,7 +286,7 @@ private fun StartPage(state: BrowserComposeState, presenter: BrowserPresenter) {
                 stringResource(R.string.aksara_start_empty),
                 modifier = Modifier.padding(horizontal = 6.dp),
                 color = text,
-                style = MaterialTheme.typography.bodyMedium.onWallpaper(),
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
         state.startBookmarks.chunked(4).forEach { row ->
@@ -300,7 +305,7 @@ private fun StartPage(state: BrowserComposeState, presenter: BrowserPresenter) {
                         Box(
                             Modifier
                                 .size(56.dp)
-                                .glass(RoundedCornerShape(18.dp), MaterialTheme.colorScheme.surfaceContainerHighest),
+                                .aksaraGlass(18.dp, MaterialTheme.colorScheme.surfaceContainerHighest),
                             contentAlignment = Alignment.Center,
                         ) { SiteIcon(site.icon, site.page.title, 28) }
                         Spacer(Modifier.height(7.dp))
@@ -311,7 +316,7 @@ private fun StartPage(state: BrowserComposeState, presenter: BrowserPresenter) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelMedium.onWallpaper(),
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 }
@@ -323,7 +328,7 @@ private fun StartPage(state: BrowserComposeState, presenter: BrowserPresenter) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glass(RoundedCornerShape(22.dp), MaterialTheme.colorScheme.surfaceContainer)
+                    .aksaraGlass(22.dp, MaterialTheme.colorScheme.surfaceContainer)
                     .padding(vertical = 6.dp)
             ) {
                 state.recentPages.forEach { site ->
@@ -367,7 +372,7 @@ private fun Heading(text: String) = Text(
     text,
     modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 10.dp).semantics { heading() },
     color = MaterialTheme.colorScheme.onSurface,
-    style = MaterialTheme.typography.titleSmall.onWallpaper(),
+    style = MaterialTheme.typography.titleSmall,
 )
 
 /** The site's own icon once the browser has it; until then its first letter, or a clock in the list of recent pages. */
@@ -461,11 +466,7 @@ private fun TabCard(
     Column(
         modifier = modifier
             .height(210.dp)
-            .glass(
-                RoundedCornerShape(22.dp),
-                if (tab.isSelected) colors.primaryContainer else colors.surfaceContainer,
-                selected = tab.isSelected,
-            )
+            .aksaraGlass(22.dp, colors.surfaceContainer, selected = tab.isSelected)
             .combinedClickable(onClick = onOpen, onLongClick = onOptions)
             .semantics { selected = tab.isSelected }
             .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
@@ -515,12 +516,10 @@ private fun BrowserMenu(state: BrowserComposeState, presenter: BrowserPresenter)
             presenter.onEvent(event)
         }
         BarButton(AksaraIcons.Menu, stringResource(R.string.aksara_menu)) { open = !open }
-        DropdownMenu(
+        AksaraDropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
             modifier = Modifier.width(272.dp),
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             if (state.enableFullMenu) {
                 Row(

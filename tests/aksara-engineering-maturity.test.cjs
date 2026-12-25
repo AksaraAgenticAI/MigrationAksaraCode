@@ -6,16 +6,6 @@ const root = path.resolve(__dirname, "..");
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const main = "android-native/app/src/main/java/my/aksara/nativeapp/";
 const {cortexWorkspace} = require("./lib/ui-source.cjs");
-test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () => {
-  const asset = "android-native/app/src/main/res/drawable-nodpi/";
-  assert.equal(fs.existsSync(path.join(root,asset,"105111.jpg")),false);
-  const crypto = require("node:crypto");
-  const bytes = fs.readFileSync(path.join(root,asset,"aksara_ocean.jpg"));
-  const blob = crypto.createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
-  assert.equal(blob,"92fc9a40e81fca1180e3ef1b9a74b6f3221a3438");
-  assert.deepEqual(bytes,fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg")));
-  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/R\.drawable\.aksara_ocean/);
-});
 test("Cortex refreshed engineering onboarding retains consent and content; quick labels use white Inter", () => {
   const s = cortexWorkspace();
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
@@ -67,9 +57,12 @@ test("Today and Cortex use direct navigation without slide, and the header keeps
   assert.match(s,/if\(todayOpen\) TodayScreen/);
   assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });
-test("Dashboard retains its five remaining destinations, ocean and freshness; prayer countdown is detail-only",()=>{
+test("Today opens its calendar, prayer and market details and keeps wallpaper and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
-  for(const key of ["clock","weather","prayer","crypto","development"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  for(const key of ["calendar","prayer","crypto"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  // Weather has its own app, GitHub lives in Update, and the map is gone.
+  for(const key of ["clock","weather","development","map"])assert.ok(!s.includes('"'+key+'"'),key);
+  assert.match(s,/PrayerRow\(name,shown,if\(upcoming\)countdown\?\.second else null/);
   assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\)\)/);
   assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
   assert.match(s,/val upcoming=name==countdown\?\.first/);
@@ -105,9 +98,9 @@ test("Cortex header carries no engine selector; tasks and environment live insid
   assert.match(m,/hapticFeedback&&selected!=true/);
 });
 
-test("Today has one direct workspace route, one overlay host and five shared glass tiles",()=>{
+test("Today has one direct workspace route, one overlay host and four shared glass tiles",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
-  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,5);
+  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,4);
   assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
   assert.match(s,/role=LiquidGlassRole\.Row,border=Color\.Transparent,content=content/);
   assert.doesNotMatch(s,/var showLocationDialog/);
@@ -166,10 +159,8 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/controller.importPhoto\(uri\)/);
   assert.doesNotMatch(u,/"Typography"|Glass Appearance|Motion Profiles|Haptic Profiles|Search Settings/);
   assert.match(w,/state\?\.wallpaper=="custom"/);
-  assert.match(w,/R.drawable.aksara_ocean/);
-  assert.match(w,/R.drawable.veil_of_clouds/);
-  assert.match(u,/"Veil of Clouds"/);
-  assert.doesNotMatch(u,/"Deep Ocean"/);
+  assert.match(w,/R.drawable.a_parliament_of_kittens/);
+  assert.match(u,/"A Parliament of Kittens"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
 });
@@ -222,7 +213,7 @@ test("one shared header and one parent route replace overlapping navigation chro
   assert.match(c,/AksaraOverlay\(overlay!!, state, onClose=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
   assert.doesNotMatch(s,/val tabs=listOf/);
-  assert.match(t,/detailWindow=if\(detailWindow=="map"\)"weather" else null/);
+  assert.match(t,/detailWindow=null/);
   assert.match(t,/onClose=\{closeDetail\(\)\}/);
   assert.doesNotMatch(d,/AksaraButton\("[‹›<>]"/);
   assert.match(d,/contentDescription=previousMonth\},icon="arrow-left"/);
@@ -238,7 +229,9 @@ test("Studio and Voice pickers have exclusive presentation state",()=>{
   assert.doesNotMatch(v,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
   assert.match(v,/fluidityBackProgress\(enabled=voiceDialog!=null/);
   assert.match(v,/LocalFluidityBackProgress provides pickerBack/);
-  assert.match(v,/aksaraBouncyClick\(onClick=onClose\)/);
+  // One red glass ends a session and stops a reading.
+  assert.match(v,/EditorialEnd\("end",endCallDescription,onClose,/);
+  assert.match(read(main+"feature/library/EditorialLayout.kt"),/fun EditorialEnd\([\s\S]{0,200}aksaraBouncyClick\(onClick=onClick\)/);
 });
 
 
@@ -416,10 +409,11 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.doesNotMatch(action,/MessageContextAction\("Branch"/);
  assert.ok(action.indexOf('onListen')<action.indexOf('onCopy'));
  assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
- assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);
+ // One voice for books and replies: nothing that is read aloud leaves the phone.
+ assert.doesNotMatch(listen,/StudioGateway|OkHttp|HttpURLConnection/);
  assert.match(listen,/TextToSpeech\(app\)/);
  assert.match(listen,/abandonAudioFocusRequest/);
- assert.match(s,/cancelSpeech\(\);listen\.stop\(\);listeningMode=false/);
+ assert.match(s,/cancelSpeech\(\);stopListening\(\)/);
  assert.ok(dashboard.indexOf('AksaraButton(uiLabel("New Chat"')>dashboard.indexOf('DashboardContent(state'));
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);
@@ -437,8 +431,8 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
 
   const provider=read(main+"feature/chat/ProviderHealthContent.kt");
   // The AI Models directory no longer duplicates Cortex agent status; the agents keep their Cortex owner.
-  assert.doesNotMatch(provider,/opencode|hermes|Agentic/i);
-  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/HERMES\("Hermes Agent","hermes-agent"/);
+  assert.doesNotMatch(provider,/opencode|Agentic/i);
+  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/OPENCODE\("OpenCode","opencode"/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
@@ -446,10 +440,11 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   assert.match(notification,/heightIn\(min=43\.dp\)/);
   assert.match(notification,/Column\(Modifier\.fillMaxWidth\(\),verticalArrangement=Arrangement\.spacedBy\(8\.dp\)\)/);
   assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
-  assert.match(today,/cardHeight\(if\(compact\)\.31f else \.26f,112\)/);
-  assert.match(today,/cardHeight\(if\(compact\)\.29f else \.33f,132\)/);
-  assert.match(today,/cardHeight\(\.20f,96\)\),uiLabel\("Crypto market","Pasaran kripto"\)/);
-  assert.match(today,/cardHeight\(if\(compact\)\.20f else \.21f,88\)\),\"GitHub\"/);
+  // Owner, 26 December: Today holds prayer times, the date, the next holiday and crypto; what other pages show is not repeated.
+  assert.equal(today.match(/^\s*TodayCard\(Modifier/gm)?.length,4);
+  assert.match(today,/uiLabel\("Prayer Times","Waktu Solat"\)/);
+  assert.match(today,/uiLabel\("Next holiday","Cuti seterusnya"\)/);
+  assert.doesNotMatch(today,/TodayMap|"GitHub"|TodayWeather/);
 
   const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
   assert.match(cortexRuntime,/const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"/);

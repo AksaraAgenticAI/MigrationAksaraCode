@@ -27,8 +27,7 @@ class UpgradeContinuityTest {
     @Test fun seed()=runBlocking{
         assumeTrue(phase=="seed")
         SessionStore(context).save(listOf(Message("up-1","user","Synthetic question"),Message("up-2","assistant","Synthetic answer")),listOf("up-1"))
-        SessionContextStore(context).save(SavedConversationContext(sessionFirstId="up-1",summary="Synthetic summary",memoryNotes="Synthetic note",
-            personalGoals=listOf(PersonalGoal("00000000-0000-4000-8000-000000000001","Synthetic goal",100,"User confirmed","",1234L,1234L))))
+        SessionContextStore(context).save(SavedConversationContext(sessionFirstId="up-1",summary="Synthetic summary",memoryNotes="Synthetic note"))
         assertTrue(AdaptiveContextSharing.set(context,false))
         assertTrue(appearance().edit().putString("wallpaper","upgrade_probe").putString("language","ms").commit())
         PersonalProviderVault(context).save("groq",PersonalProviderCatalog.Model("synthetic-model",8192,1024,setOf("chat")),"gsk_synthetic_not_a_real_key_0000000000")
@@ -44,7 +43,6 @@ class UpgradeContinuityTest {
         assertEquals(listOf("Synthetic question","Synthetic answer"),SessionStore(context).load().map{it.text})
         SessionContextStore(context).load().let{
             assertEquals("Synthetic summary",it.summary);assertEquals("Synthetic note",it.memoryNotes)
-            assertEquals(listOf("Synthetic goal"),it.personalGoals.map{goal->goal.title})
         }
         assertFalse("A recorded privacy choice is never reset",AdaptiveContextSharing.allowed(context))
         assertEquals("upgrade_probe",appearance().getString("wallpaper",null));assertEquals("ms",appearance().getString("language",null))

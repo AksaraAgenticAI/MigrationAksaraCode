@@ -83,7 +83,13 @@ The Android tokenizer bridge is built from the pinned Rust crate graph in `andro
 
 `LiquidShaders.kt` adapts the curl, vorticity, divergence, pressure and advection steps of [WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) (revision `a2d2929`, MIT License, Copyright (c) 2017 Pavel Dobryakov). The license text ships in the app at `assets/licenses/WebGL-Fluid-Simulation-MIT.txt`. No package is added.
 
+`assets/sara/sara.vrm` is "Victoria Rubin", a VRoid sample model by pixiv Inc. Source: `madjin/vrm-samples`, `vroid/beta/Victoria_Rubin.vrm`. Her file states the licence CC0 (`meta.licenseName`) and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. The renderer is Aksara's own and follows the public VRM 0.x, VRM 1.0 and MToon specifications. The official VRoid page was not reachable from the build environment; the statement was read from the file.
+
 [Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either is included; `GravityWorld.kt` is an original implementation.
+
+### Built-in wallpapers
+
+A Parliament of Kittens and Rose in the Mist, with their depth, closed-eye and leaf pictures, were generated for Aksara on 2026-12-25 and are not photographs of a real place or of real animals. They were made with Z-Image Turbo (Apache-2.0) and its Qwen3-4B text encoder (Apache-2.0), measured with Depth Anything V2 Small (Apache-2.0) and enlarged with Real-ESRGAN (BSD-3-Clause). None of these programs or models is shipped. The AGSL shaders and the behaviour of the kittens are Aksara's own code.
 
 ## Free Fallback provider marks
 
@@ -105,21 +111,11 @@ Local, monochrome vectors only; nothing is loaded remotely. Names and marks belo
 | OVHcloud | res/drawable/ic_provider_ovhcloud.xml | Path unmodified from simple-icons 16.41.0 (CC0-1.0), "ovh"; upstream cites ovh.com/ca/en/newsroom |
 | BlockRun | res/drawable/ic_provider_blockrun.xml | Geometry of the official blockrun.ai/icon.svg |
 
-## Additional distribution inventory: separate from the 212-component Maven SBOM
+## Licence inventory of a published release
 
-The Android runtime SBOM does not prove that all files shipped in every APK or downloaded after installation have been inventoried. The E5-Small model and tokenizer are build-time downloaded, checksum-pinned APK assets and must appear in the APK asset hash inventory. These remain separate release gates:
+[docs/licenses](docs/licenses/README.md) lists the owner, licence and source of every file in a published APK and its Ubuntu archive: applications, libraries, native code, AI models, fonts, pictures, Ubuntu packages and tools. It also names the open problems and the conditions Aksara must keep. `android-native/ci/license_ledger.py` writes it and stops when a file has no owner.
 
-| Material | Required evidence before distribution | Status |
-|---|---|---|
-| Native shared libraries, JNI and prebuilt executables | Exact binary SHA-256, upstream repository/tag/commit, license and corresponding source/offer obligations | Open |
-| Ubuntu rootfs and package payloads | Package-level manifest (name/version/source/repository/license), copyright files and source availability for GPL/LGPL packages | Open |
-| AI model weights/tokenizers | Exact model revision and hashes, model-specific license/acceptable-use terms, redistribution and commercial-use permission | E5-Small pinned + MIT notice; legal redistribution review open |
-| Fonts | Font file inventory, upstream family/version and OFL or other license text | Open |
-| Images, icons, avatars and wallpapers | Asset inventory, author/source, permission/license, trademark/brand-use restrictions and hashes | Open |
-| Bundled archives, tools and scripts | Component manifest, exact version/revision, license text, source offer and hash | Open |
-| Downloaded/optional runtime payloads | Same provenance and license review as bundled content; document install-time/runtime fetch behavior | Open |
-
-A release must not be declared license-cleared until these inventories are generated from the actual release APK and all first-run/downloadable payloads, not only Gradle dependency resolution.
+The inventory records evidence. It is not legal clearance.
 
 ## Cortex workstation: overwritten and separately shipped upstream artifacts
 
@@ -127,7 +123,7 @@ The workstation builder installs Ubuntu's `gh` package, then replaces `/usr/bin/
 
 The separately shipped pnpm 10.34.7 archive is likewise matched between the APK and rootfs against the workstation manifest. The builder now requires a fixed SHA-512 pin, cross-checked against two independent Corepack packageManager declarations, to agree with registry metadata and downloaded bytes. Upstream: [pnpm registry metadata](https://registry.npmjs.org/pnpm/10.34.7). Preserve exact license notices and inspect bundled dependencies before redistribution clearance.
 
-Other separate payloads still requiring exact-revision/source and license evidence include OpenCode 2.4.0, Hermes and its sealed dependencies, the patched Ubuntu bootstrap/development overlay and the Python wheel. An installed-package list cannot substitute for those reviews. Preserve existing notices and corresponding-source artifacts. Do not infer clearance from a successful hash check.
+Other separate payloads still requiring exact-revision/source and license evidence include OpenCode 2.4.0, the patched Ubuntu bootstrap/development overlay and the Python wheel. An installed-package list cannot substitute for those reviews. Preserve existing notices and corresponding-source artifacts. Do not infer clearance from a successful hash check.
 
 ### Exact upstream project licenses
 
@@ -135,10 +131,10 @@ The shipped `android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPST
 
 | Component | Source revision | Project license |
 |---|---|---|
-| Cortex 1.29.1 | [8f0c2c9](https://github.com/ssfuisu/cortex/tree/8f0c2c9408738c95c31bb5fcf73a4d419f15b054) | Apache-2.0 |
+| Cortex 1.30.11 | [c3d3f4a](https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0) | Apache-2.0 |
 | GitHub CLI 2.46.0 | [b54f7a3](https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58) | MIT |
 | OpenCode 2.4.0 | [44aed4f](https://github.com/anomalyco/opencode/tree/44aed4fd144611879046ae923c25541f913780ad) | MIT |
-| Hermes | [8fc0374](https://github.com/NousResearch/hermes-agent/tree/8fc0374447313e276f6b9a2764bfc750190c966a) | MIT |
+| uv 0.13.5 | [0.13.5](https://github.com/astral-sh/uv/tree/0.13.5) | MIT or Apache-2.0 |
 | pnpm 10.34.7 | [f2c3feb](https://github.com/pnpm/pnpm/tree/f2c3feb5e3464ed8353534536bf78bd4a3ee885a) | MIT |
 | python-pptx 1.0.2 | [278b47b](https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be) | MIT |
 
@@ -156,7 +152,8 @@ Project Gutenberg book texts and cover images are requested from www.gutenberg.o
 - [x] Add canonical Apache-2.0 text and third-party notices to Android app assets.
 - [x] Verify both notice assets are present in the CI-built APK (Android Source Checks run 47474901937, `android-compile` job).
 - [x] Generate exact APK-entry SHA-256 inventory in Android compile CI.
-- [ ] Complete manual review of native/rootfs/model/font/image/archive/tool source and license evidence. The automated inventory deliberately does not claim legal clearance; Cortex Ubuntu rootfs per-file expansion remains outstanding.
+- [x] Give every file of a published release an owner and a licence, the Ubuntu archive included ([docs/licenses](docs/licenses/README.md)).
+- [ ] Settle the open problems listed in [docs/licenses](docs/licenses/README.md).
 - [ ] Regenerate the SBOM after the removal of the proprietary Google SDKs and the addition of the integrated modules.
 - [ ] Obtain qualified legal review of the AGPL-3.0 distribution obligations before stable/public release.
 

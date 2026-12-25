@@ -79,8 +79,9 @@ test("Settings navigation rows carry no status and the detail pages do",()=>{
  const provider=read(chat+"ProviderHealthContent.kt");
  assert.match(provider,/val overall=ProviderConnectionStatus\.label\(state\.providers\)[\s\S]*uiStatusLabel\(overall\)/);
  for(const page of ["themes","language","colors","wallpaper"])assert.match(customize,new RegExp('AksaraSettingsRow\\(AksaraCustomizeTitle\\("'+page+'"\\),"\\w+",\\{onPage\\("'+page+'"\\)\\}\\)\\n'),page);
- for(const chosen of ['appearance.theme=="light"','appearance.language=="en"','appearance.wallpaper==id'])assert.ok(customize.includes("if("+chosen+')uiLabel("Selected","Dipilih")'),chosen);
+ for(const chosen of ['appearance.theme=="light"','appearance.language=="en"'])assert.ok(customize.includes("if("+chosen+')uiLabel("Selected","Dipilih")'),chosen);
+ assert.match(customize,/WallpaperCard\(id,title,appearance\.wallpaper==id/);
  const menu=between(read(cortex+"CortexDialogs.kt"),"fun CortexDialogState.SettingsMenu()","private fun CortexAbout");
- for(const title of ["Keyboard","Ubuntu","OpenCode","Hermes","System Monitor"])assert.ok(menu.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ["Keyboard","Ubuntu","OpenCode","System Monitor"])assert.ok(menu.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.doesNotMatch(menu,/value=|Status|arrow|chevron/i);
 });

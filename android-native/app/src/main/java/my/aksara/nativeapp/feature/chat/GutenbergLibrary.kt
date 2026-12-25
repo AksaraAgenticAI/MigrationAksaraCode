@@ -46,10 +46,10 @@ private val gutenbergFeatured=listOf(
     GutenbergBook(1342,"Pride and Prejudice","Jane Austen"),
     GutenbergBook(84,"Frankenstein","Mary Shelley"),
     GutenbergBook(2680,"Meditations","Marcus Aurelius"),
-    GutenbergBook(8438,"Nicomachean Ethics","Aristotle"),
+    GutenbergBook(600,"Notes from the Underground","Fyodor Dostoevsky"),
     GutenbergBook(4363,"Beyond Good and Evil","Friedrich Nietzsche"),
     GutenbergBook(1998,"Thus Spake Zarathustra","Friedrich Nietzsche"),
-    GutenbergBook(600,"Notes from the Underground","Fyodor Dostoevsky"),
+    GutenbergBook(8438,"Nicomachean Ethics","Aristotle"),
     GutenbergBook(2017,"Dhammapada","Buddhist tradition"),
     GutenbergBook(575,"Essays","Francis Bacon")
 )
@@ -127,8 +127,11 @@ private fun gutenbergPages(text:String):List<String>{
     val context=LocalContext.current.applicationContext
     val density=LocalDensity.current
     val pixels=with(density){width.roundToPx()}
-    val image by produceState(GutenbergCovers.cached(book.id,pixels),book.id,pixels){
-        if(value==null)value=GutenbergCovers.load(context,book.id,pixels,pixels*3/2)
+    // Keyed, or a card that is given another book keeps the cover of the one before.
+    val image by key(book.id,pixels){
+        produceState(GutenbergCovers.cached(book.id,pixels),book.id,pixels){
+            if(value==null)value=GutenbergCovers.load(context,book.id,pixels,pixels*3/2)
+        }
     }
     val shape=RoundedCornerShape((width.value*.075f).coerceIn(8f,18f).dp)
     Box(modifier.width(width).aspectRatio(2f/3f).shadow(6.dp,shape,clip=false,ambientColor=Color.Black.copy(alpha=.5f),spotColor=Color.Black.copy(alpha=.5f)).clip(shape)){
@@ -176,7 +179,8 @@ private fun gutenbergPages(text:String):List<String>{
     var notice by remember{mutableStateOf<String?>(null)}
     // A book is restored by its public number after rotation or process death; its data is read again.
     var detailId by rememberSaveable{mutableIntStateOf(0)}
-    var readingId by rememberSaveable{mutableIntStateOf(0)}
+    // The Dynamic Island opens the book that is being read aloud.
+    var readingId by rememberSaveable{mutableIntStateOf(my.aksara.nativeapp.feature.library.BookListener.book?.id?:0)}
     val prefs=remember(context){context.getSharedPreferences("gutenberg_reader",Context.MODE_PRIVATE)}
     suspend fun refresh(){saved=withContext(Dispatchers.IO){localGutenbergBooks(context)};loaded=true}
     LaunchedEffect(Unit){refresh()}

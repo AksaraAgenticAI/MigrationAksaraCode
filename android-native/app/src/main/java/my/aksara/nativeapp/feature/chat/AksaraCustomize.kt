@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import my.aksara.nativeapp.R
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -55,22 +54,19 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
-    "the_art_of_returning" to "The Art of Returning",
-    "veil_of_clouds" to "Veil of Clouds",
-    "behind_the_rose_wall" to "Behind The Rose Wall",
-    "moonlight_farewell" to "Moonlight Farewell",
-    "nostalgic_horizon" to "Nostalgic Horizon",
-    "the_apothecarys_rose" to "The Apothecarys Rose",
-    "the_creation_of_cat" to "The Creation of Cat"
+    "a_parliament_of_kittens" to "A Parliament of Kittens",
+    "rose_in_the_mist" to "Rose in the Mist"
 )
 private val liveWallpaperOptions=listOf(
-    "live:the_art_of_returning" to "The Art of Returning"
+    "live:a_parliament_of_kittens" to "A Parliament of Kittens",
+    "live:rose_in_the_mist" to "Rose in the Mist"
 )
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
     "colors"->uiLabel("Colors","Warna")
     "wallpaper"->uiLabel("Wallpaper","Gambar Latar")
+    "character"->uiLabel("Character","Watak")
     else->uiLabel("Customize","Personalisasi")
 }
 @Composable internal fun AksaraCustomize(page:String,onPage:(String)->Unit) {
@@ -120,37 +116,36 @@ private val liveWallpaperOptions=listOf(
             ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
         }
         "wallpaper"->{
-            AppearancePreview()
             val live=liveSupported&&wallpaperKind=="Live"
-            if(liveSupported)AksaraGlobalSelector(listOf("Static","Live"),wallpaperKind){
+            if(liveSupported)AksaraGlobalSelector(listOf("Live","Static"),wallpaperKind){
                 if(it!=wallpaperKind)AksaraFeedback.play(context,AksaraSound.TOGGLE)
                 wallpaperKind=it
             }
-            AksaraSettingsCluster {
-                if(live) {
-                    liveWallpaperOptions.forEach { (id,title) ->
-                        AksaraSettingsAlignedRow(title,{controller.wallpaper(id)},value=if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null){
-                            WallpaperThumbnail(id,controller)
-                        }
-                    }
-                    if(controller.video.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Video","Video Diimport"),{controller.wallpaper("video")},value=if(appearance.wallpaper=="video")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("video",controller) }
-                } else {
-                    builtInWallpaperOptions.forEach { (id,title) ->
-                        AksaraSettingsAlignedRow(title,{controller.wallpaper(id)},value=if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail(id,controller) }
-                    }
-                    if(controller.photo.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Photo","Gambar Diimport"),{controller.wallpaper("custom")},value=if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("custom",controller) }
+            val options=if(live)liveWallpaperOptions+listOfNotNull(("video" to uiLabel("Imported Video","Video Diimport")).takeIf{controller.video.isFile})
+                else builtInWallpaperOptions+listOfNotNull(("custom" to uiLabel("Imported Photo","Gambar Diimport")).takeIf{controller.photo.isFile})
+            // The pictures themselves are the choice, two beside each other; the page behind already shows the chosen one in use.
+            options.chunked(2).forEach{pair->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    pair.forEach{(id,title)->WallpaperCard(id,title,appearance.wallpaper==id,controller,Modifier.weight(1f)){notice="";controller.wallpaper(id)}}
+                    if(pair.size==1)Spacer(Modifier.weight(1f))
                 }
+            }
+            if(live&&appearance.wallpaper in liveWallpaperIds){
+                val none=uiLabel("This phone cannot show live wallpapers.","Telefon ini tidak menyokong live wallpaper.")
+                AksaraButton(uiLabel("Use on Your Phone","Guna di Telefon"),{notice=if(PhoneWallpaper.offer(context,appearance.wallpaper))"" else none},Modifier.fillMaxWidth(),icon="phone")
             }
             if(live) AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Video","Import Video"),{notice="";videoPicker.launch("video/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
             else AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{notice="";photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
             if(notice.isNotBlank()) AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
         }
+        "character"->SaraPage()
         else->{
             AksaraSettingsCluster {
                 AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")})
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")})
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")})
+                AksaraSettingsRow(AksaraCustomizeTitle("character"),"account",{onPage("character")})
             }
             AksaraSettingsCluster {
                 AksaraText(uiLabel("Visual Effects","Kesan Visual"),size=12f,weight=600)
@@ -176,8 +171,21 @@ private val liveWallpaperOptions=listOf(
         }
     }
 }
-/** Decode list thumbnails off the UI thread, never the full wallpaper. */
-@Composable private fun WallpaperThumbnail(id:String,controller:AksaraAppearanceController) {
+/** One wallpaper as a tall picture with its name; a still one, so that a page of them costs nothing. */
+@Composable private fun WallpaperCard(id:String,title:String,chosen:Boolean,controller:AksaraAppearanceController,modifier:Modifier,onClick:()->Unit) {
+    val state=uiLabel("Selected","Dipilih")
+    Column(modifier.aksaraBouncyClick(onClick=onClick).semantics{selected=chosen;contentDescription=title},verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(.66f).clip(RoundedCornerShape(22.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=.08f))) {
+            WallpaperPicture(id,controller)
+            if(chosen)Box(Modifier.padding(10.dp).clip(CircleShape).background(Color.Black.copy(alpha=.42f)).padding(horizontal=10.dp,vertical=4.dp)){
+                AksaraText(state,size=11f,line=15f,weight=600,color=Color.White)
+            }
+        }
+        AksaraText(title,Modifier.padding(horizontal=4.dp),size=13f,line=18f,weight=600,maxLines=2)
+    }
+}
+/** Read at the size of a card and off the UI thread, never the full wallpaper. */
+@Composable private fun WallpaperPicture(id:String,controller:AksaraAppearanceController) {
     val context=LocalContext.current
     val revision=if(id=="custom"||id=="video")controller.state.revision else 0L
     val bitmap by produceState<ImageBitmap?>(null,id,revision) {
@@ -190,12 +198,13 @@ private val liveWallpaperOptions=listOf(
             decode(bounds)
             if(bounds.outWidth<=0||bounds.outHeight<=0)null else {
                 var sample=1
-                while(maxOf(bounds.outWidth,bounds.outHeight)/sample>128)sample*=2
+                while(minOf(bounds.outWidth,bounds.outHeight)/(sample*2)>=360)sample*=2
                 decode(BitmapFactory.Options().apply{inSampleSize=sample;inScaled=false})?.asImageBitmap()
             }
         }
     }
-    bitmap?.let { Image(it,null,Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)),contentScale=ContentScale.Crop) }
+    // The kittens hold on to the right edge, here too.
+    bitmap?.let{Image(it,null,Modifier.fillMaxSize(),alignment=Alignment.CenterEnd,contentScale=ContentScale.Crop)}
 }
 @Composable private fun AppearancePreview() {
     val previewBackdrop=remember{HazeState()}

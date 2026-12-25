@@ -26,9 +26,8 @@ import my.aksara.nativeapp.core.design.backgroundUiLabel
 internal enum class AksaraPermission(val permissions:List<String>,private val minSdk:Int=1,private val any:Boolean=false) {
     MICROPHONE(listOf(Manifest.permission.RECORD_AUDIO)),
     CAMERA(listOf(Manifest.permission.CAMERA)),
-    /** Approximate location is enough for weather and prayer times. */
+    /** Approximate location is enough; a precise one only finds the right prayer zone near a zone boundary. */
     LOCATION(listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION),any=true),
-    PRECISE_LOCATION(listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)),
     BLUETOOTH(listOf(Manifest.permission.BLUETOOTH_CONNECT)),
     NOTIFICATIONS(listOf(Manifest.permission.POST_NOTIFICATIONS),minSdk=33);
 

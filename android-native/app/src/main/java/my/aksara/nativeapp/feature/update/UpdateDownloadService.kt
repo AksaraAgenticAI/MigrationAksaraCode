@@ -28,7 +28,7 @@ class UpdateDownloadService:Service(){
     private fun notification(state:UpdateState):Notification{
         val percent=(state as? UpdateState.Downloading)?.let{(it.fraction*100).toInt()}
         val label=if(percent!=null)backgroundUiLabel(this,"Downloading","Memuat turun")+" · $percent%" else backgroundUiLabel(this,"Verifying","Mengesahkan")
-        val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val cancel=PendingIntent.getService(this,ID,Intent(this,UpdateDownloadService::class.java).setAction(CANCEL),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.aksara_runtime_status,"Update",label,identity=UnifiedNotificationEngine.Identity.AKSARA,kind=UnifiedNotificationEngine.Kind.PROGRESS,
             progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},indeterminate=percent==null,ongoing=true,open=open,

@@ -38,5 +38,5 @@ An emulator or a source check does not replace these. Record the device, the And
 - Refuse the microphone and check that nothing is recorded. Allow it, then test Voice Chat, mute, speaker, interruption and the timer. Leave the app and confirm that recording stops.
 - Test supported attachments and files that are too large or unsupported. The error must say what is wrong.
 - In the camera, check preview, capture, video, gestures, Back and the return to Main Chat.
-- Start Cortex, run a command, and open OpenCode and Hermes Agent.
+- Start Cortex, run a command, and open OpenCode.
 - Measure cold launch, memory and installed size. An emulator number is not a phone number.

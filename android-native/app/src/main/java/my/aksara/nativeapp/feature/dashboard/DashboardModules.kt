@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.DrawableRes
 import androidx.core.net.toUri
+import my.aksara.look.AksaraHome
 import my.aksara.nativeapp.R
+import my.aksara.nativeapp.core.apps.AppWarmUp
 
 /**
  * Every Dashboard card in display order: the only place that names the modules. Names are English in both languages.
@@ -67,9 +69,11 @@ internal fun dashboardModule(id:String?):DashboardModule? = id?.let{wanted->Dash
 
 /** Aksara's own links and the terminal's sign-in pages open in the Browser card's app. */
 internal fun openInBrowser(context:Context,url:String) {
-    context.startActivity(moduleIntent(context,DashboardModules.BROWSER_ACTIVITY).setAction(Intent.ACTION_VIEW).setData(url.toUri()))
+    context.startActivity(moduleIntent(context,DashboardModules.BROWSER_ACTIVITY).setAction(Intent.ACTION_VIEW).setData(url.toUri()),AksaraHome.fade(context))
+    AppWarmUp.opened(context,"browser")
 }
-internal fun moduleIntent(context:Context,activity:String):Intent=Intent().setClassName(context,activity)
+/** An app that is already open comes to the front as it was left. */
+internal fun moduleIntent(context:Context,activity:String):Intent=Intent().setClassName(context,activity).addFlags(AksaraHome.KEEP)
 /** True only for an activity this very package declares and can start. */
 internal fun moduleResolves(context:Context,activity:String):Boolean =
     runCatching{context.packageManager.resolveActivity(moduleIntent(context,activity),0)!=null}.getOrDefault(false)
@@ -78,6 +82,7 @@ internal fun openModule(context:Context,module:DashboardModule,onRoute:(String)-
     if(module.route!=null)return onRoute(module.route)
     val activity=module.activity?:return
     // The class resolved when it was offered; a failure here means the module refused to start.
-    runCatching{context.startActivity(moduleIntent(context,activity))}
+    AppWarmUp.opened(context,module.id)
+    runCatching{context.startActivity(moduleIntent(context,activity),AksaraHome.fade(context))}
         .onFailure{android.util.Log.w("AksaraDashboard","Module did not start: ${module.id}",it)}
 }

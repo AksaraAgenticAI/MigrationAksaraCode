@@ -303,159 +303,14 @@ case "$member" in /*|*..*|'') exit 1;; esac
 tar -xOzf "$work/opencode.tgz" "$member" > "$work/opencode"
 sudo install -m 755 "$work/opencode" "$root/usr/local/bin/opencode"
 inside opencode --version
-# Hermes' own sealed Linux payload: relative launchers, locked tools, dependencies, offline uv cache.
-pin=8fc0374447313e276f6b9a2764bfc750190c966a
-git init -q "$work/hermes-src"
-git -C "$work/hermes-src" remote add origin https://github.com/NousResearch/hermes-agent.git
-git -C "$work/hermes-src" fetch --depth=1 origin "$pin"
-git -C "$work/hermes-src" checkout --detach FETCH_HEAD
-test "$(git -C "$work/hermes-src" rev-parse HEAD)" = "$pin"
-# Upstream compiles with the staged CPython but checks cache_from_source with
-# the host interpreter (different cache tag on Ubuntu 24.04). Run coverage in
-# the exact same isolated staged interpreter, including syntax validation.
-# Only patch the CI builder checkout; git snapshot still uses the verified pin.
-python3 - "$work/hermes-src/scripts/bundles/bytecode.py" <<'PY'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-source = p.read_text(encoding="utf-8")
-old = "        missing, _unparseable = _uncovered(source_root)"
-new = '''        import json
-        coverage = subprocess.check_output(
-            [str(python), "-I", "-c",
-             "import json, runpy, sys; from pathlib import Path; "
-             "missing, skipped = runpy.run_path(sys.argv[1])['_uncovered'](Path(sys.argv[2])); "
-             "print(json.dumps([[str(p) for p in missing], skipped]))",
-             str(Path(__file__).resolve()), str(source_root)],
-            text=True, timeout=30 * 60, stdin=subprocess.DEVNULL)
-        paths, _unparseable = json.loads(coverage)
-        missing = [Path(p) for p in paths]'''
-if source.count(old) != 1:
-    raise SystemExit("Hermes bytecode upstream contract changed; review pinned builder patch")
-patched = source.replace(old, new, 1)
-compile(patched, str(p), "exec")
-p.write_text(patched, encoding="utf-8")
-PY
-# Baked unchecked-hash bytecode otherwise records the random mktemp staging
-# path in co_filename. Strip the full payload root and use the canonical
-# in-distro installation path; preserve the compiled code and cache coverage.
-python3 - "$work/hermes-src/scripts/bundles/bytecode.py" <<'PY'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-source = p.read_text(encoding="utf-8")
-old = '"--invalidation-mode", "unchecked-hash", str(source_root)'
-new = '"--invalidation-mode", "unchecked-hash", "-s", str(root), "-p", "/opt/aksara/hermes", str(source_root)'
-if source.count(old) != 1:
-    raise SystemExit("Hermes compileall path contract changed")
-patched = source.replace(old, new, 1)
-compile(patched, str(p), "exec")
-p.write_text(patched, encoding="utf-8")
-PY
-# Android phones do not provide the NVIDIA CUDA runtime. Keep CPU and Vulkan,
-# plus every other upstream tool; omit the incompatible CUDA accelerator before
-# staging, so upstream facts, locks and manifest are still generated honestly.
-python3 - "$work/hermes-src/scripts/bundles/native.py" <<'PY'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-s = p.read_text(encoding="utf-8")
-old = '    if "python" not in names:'
-new = '    if target == "linux-arm64":\n        names = [name for name in names if name != "llamacpp-cuda"]\n' + old
-if s.count(old) != 1:
-    raise SystemExit("Hermes package selection contract changed")
-s = s.replace(old, new, 1)
-compile(s, str(p), "exec")
-p.write_text(s, encoding="utf-8")
-PY
-(
- cd "$work/hermes-src"
- # Use upstream's standalone staging entry point: it isolates HOME, HERMES_HOME,
- # HERMES_RUNTIME_DIR, XDG state and UV cache before PM resolves dependent tools.
- # Invoking native.main directly leaves npm looking in the ambient tool store.
- # Give source-aware compilers/build backends the same upstream revision epoch.
- # Do not rewrite the uv repair cache or installed package timestamps after staging.
- # Give build subprocesses a stable parent for temporary paths, while keeping
- # uv's own unique revision/temporary names and on-disk metadata intact.
- mkdir -m 700 "$work/hermes-tmp"
- export TMPDIR="$work/hermes-tmp"
- export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0
- [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
- export UV_CACHE_DIR="$work/uv-cache" PYTHONUNBUFFERED=1
- python3 -B - "$work/hermes" "$pin" <<'PY'
-import sys
-from argparse import Namespace
-from scripts.bundles.native import stage_native
-raise SystemExit(stage_native(Namespace(out=sys.argv[1],ref=sys.argv[2],frontends={})))
-PY
-)
-test -s "$work/hermes/manifest.json"
-# Smoke the actual upstream launch contract after relocation with network disabled.
-sudo unshare --net -- runuser -u "$(id -un)" -- env PATH="$PATH" bash "$work/hermes-src/scripts/smoke-payload.sh" "$work/hermes"
-sudo mv "$work/hermes" "$root/opt/aksara/hermes"
-# No CI home, credential, gateway session or API key is included.
-sudo install -m 755 /dev/stdin "$root/usr/local/bin/hermes" <<'WRAPPER'
-#!/bin/bash
-set -e
-payload="${CORTEX_ROOT:-}/opt/aksara/hermes"
-export HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
-# One-time migration for this Cortex profile. Preserve provider credentials and
-# allow later user tool changes; never overwrite the profile on every launch.
-marker="$HERMES_HOME/.aksara-full-toolsets-v1"
-if [ ! -f "$marker" ]; then
-  mkdir -p "$HERMES_HOME"
-  # Hermes 2026.9.24 configures toolsets through config.yaml; "hermes tools"
-  # is an interactive per-tool UI, not a "tools enable" subcommand.
-  /usr/bin/python3 - "$HERMES_HOME/config.yaml" <<'PY'
-from pathlib import Path
-import sys
-import yaml
-
-path = Path(sys.argv[1])
-path.parent.mkdir(parents=True, exist_ok=True)
-try:
-    config = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
-except (OSError, yaml.YAMLError) as exc:
-    raise SystemExit(f"Cannot safely update Hermes toolset config: {exc}")
-if config is None:
-    config = {}
-if not isinstance(config, dict):
-    raise SystemExit("Hermes config.yaml must contain a YAML mapping")
-# Hermes ignores the deprecated top-level "toolsets" key. CLI tools are
-# selected through platform_toolsets.cli; preserve every other platform.
-platform_toolsets = config.get("platform_toolsets", {})
-if platform_toolsets is None:
-    platform_toolsets = {}
-if not isinstance(platform_toolsets, dict):
-    raise SystemExit("Hermes platform_toolsets must be a YAML mapping")
-toolsets = platform_toolsets.get("cli", ["hermes-cli"])
-if isinstance(toolsets, str):
-    toolsets = [toolsets]
-if not isinstance(toolsets, list) or not all(isinstance(item, str) for item in toolsets):
-    raise SystemExit("Hermes platform_toolsets.cli must be a list of names")
-for name in ("hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"):
-    if name not in toolsets:
-        toolsets.append(name)
-platform_toolsets["cli"] = toolsets
-config["platform_toolsets"] = platform_toolsets
-temp = path.with_name(path.name + ".aksara-tmp")
-temp.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-temp.replace(path)
-PY
-  bash "$payload/bin/hermes" config set stt.enabled true >&2
-  touch "$marker"
-fi
-exec bash "$payload/bin/hermes" "$@"
-WRAPPER
-# Expose pinned UV/Bun if the sealed store contains these commands. The manifest smoke verifies them
-# through the official Hermes payload; don't create dangling global links.
-for tool in uv uvx bun; do
-  candidate="$(sudo find "$root/opt/aksara/hermes/tools" -type f -name "$tool" -perm -u+x -print -quit)"
-  if [ -n "$candidate" ]; then
-    # /usr/local/bin -> /opt needs three parent components.
-    sudo ln -sfn "../../../${candidate#"$root/"}" "$root/usr/local/bin/$tool"
-  fi
-done
+# uv for the project Python environments (aksara-agents project-python), from its own pinned release.
+uv_version=0.13.5
+uv_sha256=4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403
+curl -fL --retry 4 --connect-timeout 20 "https://github.com/astral-sh/uv/releases/download/$uv_version/uv-aarch64-unknown-linux-gnu.tar.gz" -o "$work/uv.tgz"
+printf '%s  %s\n' "$uv_sha256" "$work/uv.tgz" | sha256sum -c -
+tar -xzf "$work/uv.tgz" -C "$work" uv-aarch64-unknown-linux-gnu/uv uv-aarch64-unknown-linux-gnu/uvx
+sudo install -m 755 "$work/uv-aarch64-unknown-linux-gnu/uv" "$work/uv-aarch64-unknown-linux-gnu/uvx" "$root/usr/local/bin/"
+inside uv --version | grep -F "uv $uv_version"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-workstation "$root/usr/local/bin/aksara-workstation"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-pkg "$root/usr/local/bin/pkg"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-capabilities "$root/usr/local/bin/aksara-capabilities"
@@ -464,9 +319,12 @@ sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-native "$root
 # Go: GOROOT discovery for the -trimpath distribution build under the Native ELF Loader.
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/go "$root/usr/local/bin/go"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/gh "$root/usr/local/bin/gh"
-printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
+# Identifies this image: the recipe itself and every pin it installs from.
+revision="$({ cat scripts/build-cortex-workstation.sh; printf '%s\n' "$apt_snapshot" "$gh_commit" "$pnpm_expected"; } | sha1sum | cut -d' ' -f1)"
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+printf '%s\n' "$revision" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
-if sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt" 2>&1; then
+if sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt" 2>&1; then
   cat "$delivery/offline-smoke.txt"
 else
   status=$?
@@ -474,39 +332,6 @@ else
   cat "$delivery/offline-smoke.txt" >&2
   exit "$status"
 fi
-sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 hermes tools list | sed -E 's/\x1B\[[0-9;]*m//g' | tee "$delivery/hermes-toolsets.txt"
-# Validate the profile configuration separately from runtime capability gates.
-# Video/X search/context engine/A2A may legitimately remain unavailable until the
-# user adds provider credentials or installs the corresponding plugin. STT is a
-# config-only capability, not a CLI toolset, so inspect its own switch.
-sudo python3 - "$root/home/.hermes/config.yaml" <<'PY'
-from pathlib import Path
-import sys
-import yaml
-
-path = Path(sys.argv[1])
-if not path.is_file():
-    raise SystemExit("Hermes profile config was not created")
-config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-if not isinstance(config, dict):
-    raise SystemExit("Hermes profile config is not a YAML mapping")
-platforms = config.get("platform_toolsets")
-if not isinstance(platforms, dict):
-    raise SystemExit("Hermes platform_toolsets config is missing")
-cli = platforms.get("cli")
-if not isinstance(cli, list):
-    raise SystemExit("Hermes CLI platform toolsets are missing")
-for name in ("video", "video_gen", "x_search", "kanban", "context_engine", "a2a"):
-    if name not in cli:
-        raise SystemExit(f"Hermes CLI optional toolset was not persisted: {name}")
-if (config.get("stt") or {}).get("enabled") is not True:
-    raise SystemExit("Hermes STT config-only capability is not enabled")
-PY
-# The default CLI core must actually resolve. Provider/plugin-gated optional
-# toolsets are recorded above but are not falsely treated as installed backends.
-for name in web browser terminal file code_execution vision image_gen tts skills todo memory session_search connections clarify delegation cronjob computer_use; do
-  grep -Eq "enabled[[:space:]]+$name[[:space:]]" "$delivery/hermes-toolsets.txt" || { echo "Hermes core toolset not enabled: $name"; exit 1; }
-done
 # Cold audit 47759687362 identified 101 drifting python-pptx caches.
 # Compile the exact pinned wheel's installed sources inside the guest, with
 # checked-hash invalidation and canonical in-guest filenames (no staging path).
@@ -521,13 +346,14 @@ sudo rm -f "$policy" "$root/etc/resolv.conf"
 if [ -e "$work/original-policy-rc.d" ] || [ -L "$work/original-policy-rc.d" ]; then
   sudo mv -- "$work/original-policy-rc.d" "$policy"
 fi
-sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.hermes" "$root/home/.cache"
+sudo rm -rf "$root/var/lib/apt/lists/"* "$root/root/.cache" "$root/home/.cache"
 
 # Cold-build report 47746971369 identified build-smoke artifacts below.
-# Preserve Hermes's sealed uv cache, bytecode, package metadata and tool payloads:
-# those participate in offline recovery and must be normalized at their source.
+# Bytecode and package metadata stay: they must be normalized at their source.
 sudo rm -rf -- "$root/home/.npm/_logs" "$root/home/.local/share/opencode/log" \
   "$root/root/.local/share/opencode/log" "$root/tmp/node-compile-cache"
+# OpenCode is a Bun executable and unpacks a native module there on every start.
+sudo find "$root/tmp" -maxdepth 1 -name '.bun-*' -exec rm -rf -- {} +
 # Logs from APT/dpkg are build-only; retain their parent directories for runtime.
 sudo rm -f -- "$root/var/log/apt/history.log" "$root/var/log/apt/term.log" \
   "$root/var/log/alternatives.log" "$root/var/log/dpkg.log"
@@ -572,7 +398,7 @@ for name in null zero random urandom; do
   sudo mount --bind "/dev/$name" "$root/dev/$name"
   mounted+=("$root/dev/$name")
 done
-sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
 # The package database as it is delivered, and as the runtime's first start leaves it (disposable QA root only).
 bash scripts/verify-cortex-package-db.sh "$root" "$out/../java/org/cortex/terminal/runtime/AptConfigurator.kt" | tee -a "$delivery/final-archive-smoke.txt"
@@ -596,7 +422,7 @@ if inside sh -c 'command -v pnpm'; then echo "Unexpected alternate PNPM installa
 if inside /usr/bin/python3 -c 'import pptx' 2>/dev/null; then
   echo "Repair fixture still has an alternate PPTX installation" >&2; exit 1
 fi
-sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin CORTEX_ROOT=/ HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation --runtime > "$delivery/offline-repair-smoke.txt"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin CORTEX_ROOT=/ UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation --runtime > "$delivery/offline-repair-smoke.txt"
 grep -q 'PPTX repair: attempting bundled wheel' "$delivery/offline-repair-smoke.txt"
 grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
 grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smoke.txt"
@@ -605,11 +431,11 @@ bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
 # Online payload is independent of APK size. Keep 47,483,648 bytes below the
 # GitHub release asset ceiling (2 GiB); larger payloads require segmented delivery.
 test "$bytes" -lt 2100000000 || { echo "Workstation exceeds online single-asset budget: $bytes; segmented delivery required"; exit 1; }
-python3 - "$delivery" "$bytes" "$pin" "$apt_snapshot" "$gh_commit" "$pnpm_expected" "$base" "$overlay" "$out/cortex-licenses/upstream-apk.sha256" "$work/opencode" <<'PY'
+python3 - "$delivery" "$bytes" "$revision" "$apt_snapshot" "$gh_commit" "$pnpm_expected" "$base" "$overlay" "$out/cortex-licenses/upstream-apk.sha256" "$work/opencode" "$uv_version" "$uv_sha256" <<'PY'
 import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])
 with (d/'bootstrap-arm64.tar.zst').open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'hermesCommit':sys.argv[3],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'aptSnapshot':sys.argv[4],'aptIndexReceiptSha256':hashlib.sha256((d/'apt-index-sha256.txt').read_bytes()).hexdigest(),'ghCommit':sys.argv[5],'pnpmIntegrity':sys.argv[6],'cortexBaseSha256':hashlib.file_digest(open(sys.argv[7],'rb'),'sha256').hexdigest(),'cortexOverlaySha256':hashlib.file_digest(open(sys.argv[8],'rb'),'sha256').hexdigest(),'cortexUpstreamApkSha256':pathlib.Path(sys.argv[9]).read_text().strip(),'opencodeBinarySha256':hashlib.file_digest(open(sys.argv[10],'rb'),'sha256').hexdigest(),'pythonPptxSha256':hashlib.file_digest(open(d/'python_pptx-1.0.2-py3-none-any.whl','rb'),'sha256').hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
+(d/'workstation-manifest.json').write_text(json.dumps({'schema':1,'profile':'full-workstation','architecture':'arm64','payloadBytes':int(sys.argv[2]),'payloadSha256':digest,'workstationRevision':sys.argv[3],'uvVersion':sys.argv[11],'uvSha256':sys.argv[12],'opencodeVersion':'2.4.0','pnpmVersion':'10.34.7','pnpmSha256':hashlib.sha256((d/'pnpm-10.34.7.tgz').read_bytes()).hexdigest(),'ghVersion':'2.46.0','ghSha256':hashlib.sha256((d/'gh-linux-arm64').read_bytes()).hexdigest(),'aptSnapshot':sys.argv[4],'aptIndexReceiptSha256':hashlib.sha256((d/'apt-index-sha256.txt').read_bytes()).hexdigest(),'ghCommit':sys.argv[5],'pnpmIntegrity':sys.argv[6],'cortexBaseSha256':hashlib.file_digest(open(sys.argv[7],'rb'),'sha256').hexdigest(),'cortexOverlaySha256':hashlib.file_digest(open(sys.argv[8],'rb'),'sha256').hexdigest(),'cortexUpstreamApkSha256':pathlib.Path(sys.argv[9]).read_text().strip(),'opencodeBinarySha256':hashlib.file_digest(open(sys.argv[10],'rb'),'sha256').hexdigest(),'pythonPptxSha256':hashlib.file_digest(open(d/'python_pptx-1.0.2-py3-none-any.whl','rb'),'sha256').hexdigest(),'providerInferenceVerified':False},indent=2)+'\n')
 PY
 echo "Full Workstation compressed payload: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"

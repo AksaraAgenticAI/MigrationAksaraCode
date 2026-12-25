@@ -14,7 +14,7 @@ test('shared modal and fixed runtime layout',()=>{
  assert.doesNotMatch(about,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(s,/FluidityTypography.heading/);
  assert.match(s,/keyboard\?\.hide\(\)/);
- assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
+ assert.match(s,/MAX_CORTEX_SESSIONS = 2/);
  assert.match(s,/aksaraAnimationsEnabled\(\)/);
 });
 test('setup consent and actual extraction phases',()=>{

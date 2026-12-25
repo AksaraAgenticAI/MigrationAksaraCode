@@ -73,7 +73,7 @@ Later versions install from inside the app: open **Settings**, **Update** and se
 | Editor | Edits video on several tracks, with effects, transitions, captions and keyframes, and exports on the phone. |
 | Studio | Generates images from a prompt. Generating video needs a compatible provider. |
 | Weather | Shows the forecast as an animated scene, hour by hour and day by day. |
-| Today | Clock and calendar, prayer times with the Hijri date, crypto prices, GitHub activity, a map and home-screen widgets. |
+| Today | Prayer times on the line of the day, the date with its Hijri date, the next public holiday, crypto prices and home-screen widgets. |
 | Browser | Tabs, bookmarks, incognito and downloads, with ads blocked from the start. |
 | Warden | Blocks network access per app and filters domains. It starts only after you allow Android's VPN request. |
 | Gutenberg | Classic public-domain books, downloaded for reading offline. |
@@ -86,7 +86,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 ### Cortex
 
 - One **Terminal** for Bash commands and interactive programs on Ubuntu ARM64.
-- **OpenCode** and **Hermes Agent** for engineering requests in everyday language, with your approval.
+- **OpenCode** for engineering requests in everyday language, with your approval.
 - **SSH** workspaces with pinned host keys, and GitHub through its own command-line sign-in.
 - **Packages**, **Doctor**, **Keyboard** and **Storage** pages for the workspace.
 

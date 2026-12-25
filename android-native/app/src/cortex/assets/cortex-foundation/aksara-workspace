@@ -304,20 +304,15 @@ def turn(args, project):
     # Only an explicitly selected local Vault route can use Android provider settings.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from aksara_agent_protocol import VerificationStream
-    if args.backend == "opencode":
-        command = ["opencode", "run", "--format", "json", "--agent", args.mode]
-        if getattr(args, "vault_model", None):
-            command += ["--model", args.vault_model]
-    else:
-        require(args.mode == "build", "Hermes does not expose OpenCode plan mode")
-        command = ["hermes", "chat", "--oneshot", "--format", "stream-json", "--query-file", "-"]
+    command = ["opencode", "run", "--format", "json", "--agent", args.mode]
+    if getattr(args, "vault_model", None):
+        command += ["--model", args.vault_model]
     if args.session:
         require(re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", args.session), "Invalid session")
-        command += ["--session" if args.backend == "opencode" else "--resume", args.session]
+        command += ["--session", args.session]
     if args.approval_job:
         require(re.fullmatch("[a-f0-9]{32}", args.approval_job), "Invalid job")
-        if args.backend == "opencode":
-            command.append("--prompt-stdin")
+        command.append("--prompt-stdin")
         command = ["/usr/bin/env", "AKSARA_NATIVE_APPROVAL=1",
                    "AKSARA_NATIVE_JOB_ID=" + args.approval_job,
                    "/usr/local/bin/aksara-agents", "headless", *command]
@@ -332,7 +327,7 @@ def turn(args, project):
     total = 0
     recorded = ""
     secrets_to_redact = tuple(
-        os.environ[name] for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "AKSARA_BYOK_KEY")
+        os.environ[name] for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY")
         if getattr(args, "vault_profile", None) and os.environ.get(name)
     )
 
@@ -502,13 +497,13 @@ def main():
             sub.add_argument("--port", type=int, default=22)
             sub.add_argument("--identity", help="Encrypted private key path, otherwise prompt for password")
         if action == "agent":
-            sub.add_argument("backend", choices=("hermes", "opencode"))
+            sub.add_argument("backend", choices=("opencode",))
         if action == "verify":
             sub.add_argument("tool", choices=PROBES)
         if action in ("dispatch", "managed", "decision", "turn", "last", "recover", "transport"):
             sub.add_argument("revision")
         if action in ("turn", "last", "recover"):
-            sub.add_argument("backend", choices=("opencode", "hermes"))
+            sub.add_argument("backend", choices=("opencode",))
             sub.add_argument("--vault-profile")
         if action == "turn":
             sub.add_argument("--mode", choices=("build", "plan"), default="build")
@@ -543,11 +538,10 @@ def main():
                 require(args.revision == revision, "Project changed. Select it again.")
             project.unlink()
             for kind in ("session", "outcome"):
-                for backend in ("opencode", "hermes"):
-                    prefix = kind + "-" + revision + "-" + backend
-                    (STORE / prefix).unlink(missing_ok=True)
-                    for saved in STORE.glob(prefix + "-vault-*"):
-                        saved.unlink(missing_ok=True)
+                prefix = kind + "-" + revision + "-opencode"
+                (STORE / prefix).unlink(missing_ok=True)
+                for saved in STORE.glob(prefix + "-vault-*"):
+                    saved.unlink(missing_ok=True)
         return
     if args.action in ("local", "ssh"):
         p = dict(kind=args.action, path=args.path)
@@ -599,11 +593,8 @@ def main():
     if args.action == "turn":
         if args.vault_profile:
             require(args.approval_job, "Managed approval is required for Android Vault")
-            if args.backend == "opencode":
-                require(args.vault_model and re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}", args.vault_model)
-                        and os.environ.get("AKSARA_NATIVE_PROVIDER_ENV") == "1", "OpenCode Vault route unavailable")
-            else:
-                require(not args.vault_model and os.environ.get("AKSARA_BYOK_KEY"), "Hermes Vault route unavailable")
+            require(args.vault_model and re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}", args.vault_model)
+                    and os.environ.get("AKSARA_NATIVE_PROVIDER_ENV") == "1", "OpenCode Vault route unavailable")
         else:
             require(not args.vault_model, "Select a Vault profile before supplying a Vault model")
     if args.action in ("last", "recover"):

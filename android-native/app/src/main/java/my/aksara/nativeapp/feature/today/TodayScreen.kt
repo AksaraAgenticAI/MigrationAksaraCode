@@ -4,6 +4,7 @@ import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.rememberAksaraPermission
 import android.content.Context
 import android.location.Location
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,21 +45,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val todayMuted get()=AksaraUnifiedGlass.secondary
-private val todayGold get()=AksaraUnifiedGlass.highlightInk
+private val todayHighlight get()=AksaraUnifiedGlass.highlightInk
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
-@Composable private fun todayCondition(code:Int)=when(code) {
-    0 -> uiLabel("Clear","Cerah")
-    1,2 -> uiLabel("Partly cloudy","Sebahagiannya berawan")
-    3 -> uiLabel("Cloudy","Berawan")
-    45,48 -> uiLabel("Fog","Berkabus")
-    51,53,55,56,57 -> uiLabel("Drizzle","Gerimis")
-    61,63,65,66,67,80,81,82 -> uiLabel("Rain","Hujan")
-    71,73,75,77,85,86 -> uiLabel("Snow","Salji")
-    95,96,99 -> uiLabel("Thunderstorm","Ribut petir")
-    else -> uiLabel("Weather conditions","Keadaan cuaca")
-}
-
 private fun todayCoinArtwork(symbol:String):String=when(symbol.uppercase(Locale.US)) {
     "BTC" -> "btc"
     "ETH" -> "eth"
@@ -66,7 +56,7 @@ private fun todayCoinArtwork(symbol:String):String=when(symbol.uppercase(Locale.
 }
 
 private fun money(value:Double):String=NumberFormat.getCurrencyInstance(Locale.US).apply {
-    maximumFractionDigits=if(value<1.0)4 else 2
+    maximumFractionDigits=when{value<1.0->4;value<1000.0->2;else->0}
 }.format(value)
 
 internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime,english:Boolean=false):Pair<String,String>? {
@@ -113,12 +103,32 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     }
 }
 
-/** All five Today tiles use one glass material and the same press interaction. */
+/** All Today tiles use one glass material and the same press interaction. */
 @Composable private fun TodayCard(
     modifier:Modifier,label:String,onClick:()->Unit,content:@Composable BoxScope.()->Unit
 ) {
     AksaraGlassSurface(modifier.aksaraBouncyClick(onClick=onClick).semantics { contentDescription=label },
         radius=19.dp,role=LiquidGlassRole.Row,border=Color.Transparent,content=content)
+}
+
+/** One prayer on the line of the day. The next one is larger and says how long is left. */
+@Composable private fun PrayerRow(name:String,time:String,remaining:String?,before:Boolean,after:Boolean) {
+    val next=remaining!=null
+    val ink=AksaraUnifiedGlass.primary
+    val line=ink.copy(alpha=.30f)
+    val height=(if(next)44.dp else 32.dp)*LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Row(Modifier.fillMaxWidth().height(height),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Canvas(Modifier.width(14.dp).fillMaxHeight()) {
+            if(before)drawLine(line,Offset(center.x,0f),center,2.dp.toPx())
+            if(after)drawLine(line,center,Offset(center.x,size.height),2.dp.toPx())
+            drawCircle(ink,(if(next)6.dp else 3.5.dp).toPx())
+        }
+        AksaraText(time,Modifier.widthIn(min=78.dp),size=if(next)25f else 15f,line=if(next)31f else 19f,weight=if(next)650 else 600,tabularNums=true)
+        Column {
+            AksaraText(name,size=if(next)14f else 12.5f,line=17f,weight=if(next)650 else 500)
+            if(remaining!=null)AksaraText(uiLabel("in $remaining","$remaining lagi"),size=11f,line=15f,weight=600,color=todayMuted)
+        }
+    }
 }
 
 @Composable private fun TodayPending(message:String) {
@@ -169,7 +179,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         onDispose { reportDialog(false) }
     }
     fun closeDetail() {
-        detailWindow=if(detailWindow=="map")"weather" else null
+        detailWindow=null
     }
     fun explainLocation() {
         permissionPrefs.edit().putBoolean("today_all_permissions_intro_shown",true).apply()
@@ -196,10 +206,10 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         if(resumed) permissionLocation=hasTodayLocationPermission(context)
     }
 
-    LaunchedEffect(feedActive,detailWindow) {
+    LaunchedEffect(feedActive) {
         while(feedActive) {
             clock=ZonedDateTime.now(malaysiaZone)
-            delay(if(detailWindow=="clock")1_000L else 30_000L)
+            delay(30_000L)
         }
     }
     LaunchedEffect(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate()) {
@@ -212,64 +222,35 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         if(forceReload)reportRefresh(true)
         try { kotlinx.coroutines.coroutineScope {
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
-        launch { dashboard.github=repo.github(force=forceReload) }
         if(permissionLocation) {
             val now=System.currentTimeMillis()
             val shouldLocate=TodayRefreshCoordinator.needsLocation(
                 dashboard.latestLocation,dashboard.lastLocationCheck,now,forceReload)
-            if(shouldLocate)dashboard.locating=true
             val previous=dashboard.latestLocation
             val found=if(shouldLocate)withTimeoutOrNull(12_000L) { todayLocation(context) }
                 else dashboard.latestLocation
             if(shouldLocate)dashboard.lastLocationCheck=now
-            dashboard.locating=false
-            dashboard.locationReady=found!=null
             if(found!=null) {
                 val moved=previous==null || previous.distanceTo(found)>1500f
                 dashboard.latestLocation=found
-                if(moved) {
-                    dashboard.weather=null
-                    if(manualPrayerZone==null)dashboard.prayer=null
-                }
-                // A cached area belongs to its successful fix, not to the last GPS poll.
-                if(dashboard.cityLocation?.distanceTo(found)?.let{it>1500f}==true) {
-                    dashboard.city=null
-                    dashboard.cityLocation=null
-                    dashboard.cityStale=false
-                    dashboard.lastCityAttempt=0L
-                }
-                if(TodayAreaPolicy.shouldResolve(dashboard.city, dashboard.lastCityAttempt, now, shouldLocate, forceReload)) {
-                    dashboard.lastCityAttempt=now
-                    launch {
-                        val resolved=resolveTodayArea(context,found)
-                        if(resolved!=null) {
-                            dashboard.city=resolved
-                            dashboard.cityLocation=Location(found)
-                            dashboard.cityStale=false
-                        }else{
-                            dashboard.cityStale=dashboard.city!=null
-                        }
-                    }
-                }
-                launch { dashboard.weather=repo.weather(found,force=forceReload) }
+                if(moved&&manualPrayerZone==null)dashboard.prayer=null
+                // Weather shares this position; an area name belongs only to the fix it was found for.
+                if(dashboard.cityLocation?.distanceTo(found)?.let{it>1500f}==true)dashboard.clearCity()
                 if(manualPrayerZone==null)
                     launch { dashboard.prayer=repo.prayer(found,force=forceReload) }
             } else if(previous==null) {
-                dashboard.clearCity();dashboard.weather=null
+                dashboard.clearCity()
                 if(manualPrayerZone==null)dashboard.prayer=null
             }
         } else {
             dashboard.latestLocation=null
-            dashboard.locationReady=false
             dashboard.clearCity()
-            dashboard.weather=null
             if(manualPrayerZone==null)dashboard.prayer=null
         }
         manualPrayerZone?.let { zone ->
             launch { dashboard.prayer=repo.prayerByZone(zone,force=forceReload) }
         }
         } } finally {
-            dashboard.locating=false
             if(forceReload&&epoch==runEpoch){gestureMessage=null;reportRefresh(false)}
         }
     }
@@ -278,46 +259,33 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         if(!permissionLocation) withContext(Dispatchers.IO) {
             context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE)
                 .edit().clear().apply()
-            repo.clearLocationData()
+            repo.clearLocationData(manualPrayerZone)
             detailRepo.clearLocationData()
         }
     }
-    // Clock ticks should not recreate expensive date/time format patterns.
     val calendarLocale=if(uiLabel("en","ms")=="en")Locale.ENGLISH else malay
-    val dateFormatter=remember(calendarLocale) { DateTimeFormatter.ofPattern("EEE, d MMM yyyy",calendarLocale) }
-    val timeFormatter=remember { DateTimeFormatter.ofPattern("HH:mm") }
-    val dateLabel=remember(clock.toLocalDate(),calendarLocale) { clock.format(dateFormatter) }
     val calendarDay=clock.toLocalDate()
     val holidaysRepo=remember(context){TodayHolidayRepository(context)}
     val holidayLocation=dashboard.latestLocation.takeIf{permissionLocation}
     val holidayLocationUnavailable=uiLabel("Holiday location unavailable","Lokasi cuti belum tersedia")
     val holidayDataUnavailable=uiLabel("Holiday data unavailable","Data cuti belum tersedia")
-    val malaysiaEvent by produceState<String>("",feedActive,calendarDay,epoch,calendarLocale,holidayLocation?.latitude,holidayLocation?.longitude){
-        value=""
+    val malaysiaEvent by produceState("" to "",feedActive,calendarDay,epoch,calendarLocale,holidayLocation?.latitude,holidayLocation?.longitude){
+        value="" to ""
         if(!feedActive)return@produceState
         val state=holidaysRepo.stateOf(context,holidayLocation)
-        if(state==null){value=holidayLocationUnavailable;return@produceState}
+        if(state==null){value=holidayLocationUnavailable to "";return@produceState}
         val current=holidaysRepo.fetch(calendarDay.year,state)
         var event=nextStateHoliday(current.entries,calendarDay)
         if(event==null && current.entries.isNotEmpty())event=nextStateHoliday(holidaysRepo.fetch(calendarDay.year+1,state).entries,calendarDay)
-        value=event?.let{holidayCountdownLabel(it,calendarDay,calendarLocale.language=="en")}
-            ?:holidayDataUnavailable
+        value=event?.let{localizedHolidayName(it.name,calendarLocale.language=="en") to holidayCountdown(it,calendarDay,calendarLocale.language=="en")}
+            ?:(holidayDataUnavailable to "")
     }
     val prayerNow=clock.toLocalTime()
     val countdown=nextPrayer(dashboard.prayer?.value,prayerNow,calendarLocale.language=="en")
-    LaunchedEffect(feedActive, dashboard.weather, dashboard.prayer, permissionLocation, manualPrayerZone) {
-        if(feedActive) {
-            val weather=dashboard.weather
-            val prayer=dashboard.prayer
-            val weatherLabel=weather?.value?.takeIf{permissionLocation}?.let{"Cuaca "+it.celsius.toInt()+" °C · cache"}
-            val prayerLabel=prayer?.value?.takeIf{permissionLocation||manualPrayerZone!=null}?.let{p->
-                p.times.joinToString("  "){it.first+" "+it.second}.take(180)
-            }
-            withContext(Dispatchers.IO) {
-                my.aksara.nativeapp.AksaraTodayWidget.publish(context.applicationContext,weatherLabel,
-                    prayerLabel,weather?.updatedAt,prayer?.updatedAt)
-            }
-        }
+    LaunchedEffect(feedActive,dashboard.prayer,permissionLocation,manualPrayerZone) {
+        val prayer=dashboard.prayer?.value
+        if(feedActive&&prayer!=null&&(permissionLocation||manualPrayerZone!=null))
+            withContext(Dispatchers.IO){my.aksara.nativeapp.AksaraWidgetSnapshot.publishPrayer(context.applicationContext,prayer)}
     }
     val fallbackBackdrop=remember { HazeState() }
     val wallpaperBackdrop=modalBackdrop ?: fallbackBackdrop
@@ -352,144 +320,75 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                     )
                 }
             }
-            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp,refinedWallpaperOptics=true) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-            val compact=maxHeight<560.dp
-            // Keep the ocean full-bleed but bound the card stack; short windows still use their available height.
-            // Below this height five weighted cards cannot stay readable, so they keep a fixed height and scroll.
-            val short=maxHeight<430.dp
-            fun ColumnScope.cardHeight(share:Float,fixed:Int)=if(short)Modifier.height(fixed.dp) else Modifier.weight(share)
-            Column(Modifier.fillMaxSize().then(if(short)Modifier.verticalScroll(rememberScrollState()) else refreshModifier)
-                .padding(horizontal=15.dp,vertical=if(compact)4.dp else 8.dp),
-                verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
-
+            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,refinedWallpaperOptics=true) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // The cards keep their own height. A window too low for them scrolls; otherwise a pull down refreshes.
+            val scrolls=maxHeight<560.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
+            Column(Modifier.fillMaxWidth().then(if(scrolls)Modifier.verticalScroll(rememberScrollState()) else refreshModifier)
+                .padding(start=12.dp,end=12.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 AksaraDialogHeader(uiLabel("Today","Hari Ini"),onBack=onBack)
-                // Today cards: clock, weather, prayer, crypto and GitHub.
-                Row(Modifier.fillMaxWidth().then(cardHeight(if(compact).31f else .26f,112)),
-                    horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)){
-                    TodayCard(Modifier.weight(1f).fillMaxHeight(),uiLabel("Clock and calendar","Jam dan kalendar"),onClick={ detailWindow="clock" }) {
-                        Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
-                            verticalArrangement=Arrangement.Center){
-                            AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
-                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
-                            }
-                            Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                    TodayCard(Modifier.weight(1f).fillMaxHeight(),uiLabel("Weather and location","Cuaca dan lokasi"),onClick={ if(!permissionLocation)explainLocation() else detailWindow="weather" }) {
-                        val value=dashboard.weather?.value
-                        Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
-                            verticalArrangement=Arrangement.Center){
-                            if(value!=null&&permissionLocation){
-                                AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
-                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
-                                }
-                                Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted)
-                                }
-                                if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
-                            }else{
-                                AksaraText(if(!permissionLocation)uiLabel("Allow location","Benarkan lokasi") else if(dashboard.locating)uiLabel("Locating…","Mencari lokasi…") else uiLabel("Weather unavailable","Cuaca tiada"),size=10f,line=13f,color=todayMuted)
-                                Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                                AksaraText(uiLabel("Weather and wind","Cuaca dan angin"),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
-                            }
-                        }
-                    }
-                }
-                TodayCard(Modifier.fillMaxWidth().then(cardHeight(if(compact).29f else .33f,132)),uiLabel("Prayer times","Waktu solat"),onClick={ detailWindow="prayer" }) {
+                TodayCard(Modifier.fillMaxWidth(),uiLabel("Prayer times","Waktu solat"),onClick={ detailWindow="prayer" }) {
                     val value=dashboard.prayer?.value
-                    Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=9.dp),
-                        verticalArrangement=Arrangement.SpaceEvenly) {
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText(uiLabel("Prayer Times","Waktu Solat"),Modifier.weight(1f),
-                                size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                            AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) uiLabel(" · Stale data"," · Data lama") else "",size=9f,line=12f,color=todayMuted)
-                        }
+                    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        AksaraText(uiLabel("Prayer Times","Waktu Solat"),size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
                         if(value!=null) {
                             val prayerOrder=listOf("Subuh","Zohor","Asar","Maghrib","Isyak")
                             val orderedTimes=value.times.filter{it.first in prayerOrder}.sortedBy{prayerOrder.indexOf(it.first)}
-                            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                                orderedTimes.forEach { (name,time) ->
+                            Column(Modifier.fillMaxWidth()) {
+                                orderedTimes.forEachIndexed { index,(name,time) ->
                                     val upcoming=name==countdown?.first
-                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                                        AksaraText(name,size=10.4f,line=14f,weight=if(upcoming)600 else 400,
-                                            color=if(upcoming)todayGold else AksaraUnifiedGlass.primary)
-                                        AksaraText(time,size=10.7f,line=14f,weight=600,
-                                            color=if(upcoming)todayGold else todayMuted)
-                                    }
+                                    // After Isyak the next prayer is tomorrow's Subuh, which has its own time.
+                                    val shown=if(upcoming&&prayerNow.toString().take(5)>=time)value.nextDaySubuh?:time else time
+                                    PrayerRow(name,shown,if(upcoming)countdown?.second else null,index>0,index<orderedTimes.lastIndex)
                                 }
                             }
+                            AksaraText(uiLabel("Zone ","Zon ")+value.zone+if(dashboard.prayer?.freshness==TodayFreshness.STALE) uiLabel(" · Stale data"," · Data lama") else "",size=10f,line=13f,color=todayMuted)
                         } else TodayPending(if(!permissionLocation && manualPrayerZone==null)
                             uiLabel("Enable location or select a zone in details.","Aktifkan lokasi atau pilih zon dalam butiran.")
                             else if(dashboard.prayer==null)uiLabel("Loading prayer times…","Memuatkan jadual solat…")
                             else uiLabel("Prayer times unavailable. Check the zone or source.","Waktu solat tidak tersedia. Semak zon atau sumber."))
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().then(cardHeight(.20f,96)),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {
-                    Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
-                        vertical=if(compact)3.dp else 8.dp),
-                        verticalArrangement=Arrangement.SpaceEvenly) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),uiLabel("Calendar","Kalendar"),onClick={ detailWindow="calendar" }) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                            AksaraText(calendarDay.format(DateTimeFormatter.ofPattern("EEE · MMMM",calendarLocale)),size=11f,line=15f,weight=600,color=todayMuted)
+                            AksaraText(calendarDay.dayOfMonth.toString(),size=30f,line=36f,weight=650,tabularNums=true)
+                            dashboard.prayer?.value?.hijri?.takeIf{it.isNotBlank()}?.let{AksaraText(formatDashboardHijri(it),size=11f,line=15f,weight=600,color=todayMuted)}
+                        }
+                    }
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),uiLabel("Next public holiday","Cuti umum seterusnya"),onClick={ detailWindow="calendar" }) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                            val (event,remaining)=malaysiaEvent
+                            AksaraText(uiLabel("Next holiday","Cuti seterusnya"),size=11f,line=15f,weight=600,color=todayMuted)
+                            AksaraText(event,size=if(remaining.isEmpty())11f else 15f,line=if(remaining.isEmpty())15f else 19f,weight=650,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if(remaining.isNotEmpty())AksaraText(remaining,size=11f,line=15f,weight=600,color=todayMuted)
+                        }
+                    }
+                }
+                TodayCard(Modifier.fillMaxWidth(),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraText(uiLabel("Crypto Market · USD","Pasaran Kripto · USD"),size=12.5f,line=16f,
                             weight=600,color=AksaraUnifiedGlass.primary)
                         val coins=dashboard.crypto?.value.orEmpty().associateBy{it.symbol}
-                        listOf("BTC","ETH","SOL").forEach { symbol ->
-                            val coin=coins[symbol]
-                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                                Row(Modifier.weight(1f),
-                                    verticalAlignment=Alignment.CenterVertically,
-                                    horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    AksaraIcon(todayCoinArtwork(symbol),Modifier.size(13.dp),AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
-                                    AksaraText(symbol,size=10.5f,line=14f,weight=600)
+                        val missingPriceDescription=uiLabel("Price change unavailable","Perubahan harga tidak tersedia")
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            listOf("BTC","ETH","SOL").forEach { symbol ->
+                                val coin=coins[symbol]
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                        AksaraIcon(todayCoinArtwork(symbol),Modifier.size(13.dp),AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
+                                        AksaraText(symbol,size=11f,line=15f,weight=600,color=todayMuted)
+                                    }
+                                    AksaraText(coin?.usd?.let(::money)?:"—",size=15f,line=19f,weight=650,tabularNums=true,maxLines=1,softWrap=false)
+                                    if(coin!=null)CryptoChangeText(coin.change24h,size=10.5f)
+                                    else AksaraText("—",Modifier.semantics{contentDescription=missingPriceDescription},size=10.5f,color=todayMuted)
                                 }
-                                AksaraText(coin?.usd?.let(::money)?:"—",size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
-                                Spacer(Modifier.width(8.dp))
-                                val missingPriceDescription=uiLabel("Price change unavailable","Perubahan harga tidak tersedia")
-                                if(coin!=null)CryptoChangeText(coin.change24h,Modifier.widthIn(min=40.dp),size=10.4f)
-                                else AksaraText("—",Modifier.widthIn(min=40.dp).semantics{contentDescription=missingPriceDescription},size=10.4f,color=todayMuted,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             }
                         }
                         if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
                             dashboard.crypto?.fromCache==true,dashboard.crypto?.freshness ?: TodayFreshness.UNAVAILABLE),
-                            size=8.6f,line=11f,color=todayMuted)
-                    }
-                }
-                TodayCard(Modifier.fillMaxWidth().then(cardHeight(if(compact).20f else .21f,88)),"GitHub",onClick={ detailWindow="development" }) {
-                    Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
-                        vertical=if(compact)3.dp else 8.dp),
-                        verticalArrangement=Arrangement.SpaceEvenly) {
-                        Row(Modifier.fillMaxWidth(),
-                            verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText(uiLabel("Development Activity","Aktiviti pembangunan"),Modifier.weight(1f),
-                                size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                        }
-                        if(dashboard.github?.value!=null) {
-                            val commit=dashboard.github!!.value!!
-                            AksaraText(commit.dashboardMessage,Modifier.fillMaxWidth(),
-                                 size=10.8f,line=14f,weight=600,maxLines=1,softWrap=false,
-                                 overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            val ciColor=when(commit.releaseApk) {
-                                "Lulus" -> AksaraSemanticColour.success
-                                "Gagal" -> AksaraSemanticColour.error
-                                "Sedang berjalan" -> AksaraSemanticColour.information
-                                else -> todayMuted
-                            }
-                            val releaseLabel=when(commit.releaseApk){
-                                "Lulus"->uiLabel("Passed","Lulus")
-                                "Gagal"->uiLabel("Failed","Gagal")
-                                "Sedang berjalan"->uiLabel("Running","Sedang berjalan")
-                                else->uiStatusLabel(commit.releaseApk)
-                            }
-                            AksaraText(uiLabel("Release APK: ","APK keluaran: ")+releaseLabel,
-                                size=9.5f,line=13f,color=ciColor)
-                        } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
+                            size=10f,line=13f,color=todayMuted)
                     }
                 }
             }
@@ -507,10 +406,8 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             if(!showLocationDialog) {
                 TodayDetailWindow(
                     kind=detailWindow!!,onClose={closeDetail()},clock=clock,
-                    weather=dashboard.weather,prayer=dashboard.prayer,
-                    coins=dashboard.crypto,github=dashboard.github,
-                    location=dashboard.latestLocation,city=dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it},detailRepo=detailRepo,
-                    onNavigate={ detailWindow=it },
+                    prayer=dashboard.prayer,coins=dashboard.crypto,
+                    location=dashboard.latestLocation,detailRepo=detailRepo,
                     onPrayerZoneSelected={ zone ->
                         val selected=zone.takeIf { it.isNotBlank() }
                         if(manualPrayerZone!=selected)dashboard.prayer=null
@@ -528,15 +425,15 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                         Row(verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             AksaraGlassSurface(Modifier.size(44.dp),radius=999.dp) {
-                                AksaraIcon("location",Modifier.align(Alignment.Center).size(23.dp),todayGold)
+                                AksaraIcon("location",Modifier.align(Alignment.Center).size(23.dp),todayHighlight)
                             }
                             Column(Modifier.weight(1f)) {
                                 AksaraText(uiLabel("Location Permission","Kebenaran Lokasi"),size=17f,weight=600,family=FluidityTypography.dialog)
                             }
                         }
-                        AksaraText(uiLabel("Location is used for weather, prayer zones, maps and GPS navigation. Other permissions are requested only when those features are opened.","Lokasi digunakan untuk cuaca, zon solat, peta dan panduan GPS. Kebenaran lain hanya akan diminta apabila fungsi tersebut dibuka."),
+                        AksaraText(uiLabel("Location finds your prayer zone and the public holidays of your state, and the forecast in Weather.","Lokasi digunakan untuk mencari zon solat, cuti umum negeri anda, dan ramalan dalam Weather."),
                             size=12.5f,line=19f)
-                        AksaraText(uiLabel("You may decline permission. Clock, crypto and GitHub still work. Coordinates are sent to weather, prayer and map providers only when location features are used.","Izin boleh ditolak. Jam, kripto dan GitHub masih berfungsi. Koordinat hanya dihantar kepada penyedia cuaca, solat dan peta apabila ciri lokasi digunakan."),
+                        AksaraText(uiLabel("You may decline: choose a prayer zone by hand, and the crypto market still works. Coordinates are sent only to the prayer zone and weather services, when they are used.","Izin boleh ditolak: pilih zon solat sendiri, dan pasaran kripto masih berfungsi. Koordinat dihantar hanya kepada servis zon solat dan cuaca, apabila digunakan."),
                             size=10.5f,line=17f,color=todayMuted)
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement=Arrangement.spacedBy(9.dp)) {

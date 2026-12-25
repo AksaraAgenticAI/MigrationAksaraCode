@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.design
 
+import my.aksara.look.aksaraGlass
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +65,7 @@ data class AksaraDeviceMargins(val horizontal: Dp, val top: Dp, val bottom: Dp)
 /** Shared glass dimensions: pill controls stay equal within their respective rows. */
 object AksaraGlassTokens {
     val capsuleBlur = 16.dp
-    /** Shared backdrop blur for Main Chat, OpenCode and Hermes message bubbles. */
+    /** Shared backdrop blur for Main Chat and OpenCode message bubbles. */
     val bubbleBlur = 3.dp
     // One modal material for sheets, settings, approvals and registered dialogs.
     val modalBlur = 8.dp
@@ -96,25 +97,23 @@ object AksaraUnifiedGlass {
     val ready get()=if(AksaraThemeState.isLight)Color(0xFF176B43) else Color(0xFF9ED8B5)
     val edge get()=if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
     val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x66262626);AksaraThemeState.isLight->AksaraThemeState.secondarySurface;else->Color(0x66111111)}
-    val assistantBubble get()=chatBubble
-    val userBubble get()=chatBubble
 }
 @OptIn(ExperimentalTextApi::class)
 object AksaraTypography {
     // Explicit supported axes avoid relying on platform synthesis or an absent 'ital' axis.
-    private fun variable(id:Int,weight:Int)=Font(id,weight=FontWeight(weight),variationSettings=if(id==R.font.dm_sans)FontVariation.Settings(FontVariation.weight(weight),FontVariation.opticalSizing(14.sp)) else FontVariation.Settings(FontVariation.weight(weight)))
+    private fun variable(id:Int,weight:Int)=KeptFont(id,FontWeight(weight),if(id==R.font.dm_sans)FontVariation.Settings(FontVariation.weight(weight),FontVariation.opticalSizing(14.sp)) else FontVariation.Settings(FontVariation.weight(weight)))
     val body = FontFamily(listOf(400,450,500,550,600,650,700).map{variable(R.font.dm_sans,it)})
     val heading = FontFamily(listOf(400,450,500,550,600,650,700).map{variable(R.font.space_grotesk,it)})
     /** Theme- and sampled wallpaper-aware shadow; monochrome surfaces already have stable contrast. */
-    internal fun adaptiveShadow(ink:Color,density:Float=AksaraThemeState.textDensity,wallpaper:Boolean=AksaraThemeState.isDefault,readable:Boolean=false):Shadow? {
+    internal fun adaptiveShadow(ink:Color,density:Float=AksaraThemeState.textDensity,wallpaper:Boolean=AksaraThemeState.isDefault,readable:Boolean=false,open:Boolean=false):Shadow? {
         if(!wallpaper)return null
         if(ink==Color.Unspecified||ink.alpha<=.01f)return null
         val lightInk=ink.luminance()>=.32f
         val risk=if(lightInk)AksaraThemeState.wallpaperLuminance else 1f-AksaraThemeState.wallpaperLuminance
-        val strength=AksaraVisualPolicy.shadowAlpha(risk,readable)
+        val strength=if(open)AksaraVisualPolicy.openShadowAlpha(risk) else AksaraVisualPolicy.shadowAlpha(risk,readable)
         if(strength==0f)return null
         return Shadow(color=(if(lightInk)Color.Black else Color.White).copy(alpha=strength),
-            offset=Offset(0f,.75f*density),blurRadius=2.5f*density)
+            offset=Offset(0f,.75f*density),blurRadius=(if(open)4.2f else 2.5f)*density)
     }
     fun style(size: Float = 14f, line: Float = size * 1.6f, weight: Int = 400, color: Color = AksaraColors.text, optical:Boolean=true) = TextStyle(
         color = if(optical)liquidGlassOrdinaryTextInk(color) else color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(if(optical)AksaraVisualPolicy.opticalWeight(weight) else weight),
@@ -187,13 +186,17 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val refinedSize=AksaraVisualPolicy.precisionSize(size,protected=!optical||LocalAksaraPrecisionProtected.current)
     val refinedLine=AksaraVisualPolicy.precisionLine(size,line,refinedSize)
     val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
-        wallpaper=optical&&AksaraThemeState.isDefault,readable=readable)
+        wallpaper=optical&&AksaraThemeState.isDefault,readable=readable,open=LocalOpenText.current)
     // Dark can share the same ink for primary and secondary; do not infer a role from identical colors.
     val secondaryInk=ink!=AksaraUnifiedGlass.primary && ink!=AksaraColors.text &&
         ink in setOf(AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted)
     val fontWeight=if(optical) AksaraVisualPolicy.secondaryOpticalWeight(weight,secondaryInk&&!LocalAksaraPrecisionProtected.current) else weight
     return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(fontWeight=FontWeight(fontWeight),letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
 }
+/** Text that lies on the wallpaper itself, with no surface behind it: its own shadow has to do the whole work. */
+internal val LocalOpenText = staticCompositionLocalOf { false }
+/** Inside an integrated app the glass samples the wallpaper of that app's window, as everything there does. */
+internal val LocalWindowGlass = staticCompositionLocalOf { false }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared theme palette.
 val LocalGlassOutlineAccent = staticCompositionLocalOf<Color?> { null }
@@ -300,7 +303,9 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     // No elevation shadow: Android casts it under the whole outline, so through translucent glass it shows as
     // smoke inside the surface and as dark corners at the rim. The glass is defined by refraction and light.
     Box(modifier.clip(shape).then(edge).then(touchInput)) {
-        if(samplesBackdrop) {
+        val windowGlass=samplesBackdrop&&LocalWindowGlass.current
+        if(windowGlass)Box(Modifier.matchParentSize().aksaraGlass(radius,tone))
+        else if(samplesBackdrop) {
             // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
             val opticalShape=shape
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
@@ -319,7 +324,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
-        Box(Modifier.matchParentSize().background(animatedTone))
+        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.
         // Keep intentional type weights, literary typography and dark camera/media ink intact.
@@ -329,7 +334,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         val opticalStyle=if(!protected&&(inheritedWeight==null||inheritedWeight==400)) inheritedStyle.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400))) else inheritedStyle
         val inheritedInk=androidx.compose.material3.LocalContentColor.current
         val contentInk=if(protected||!LocalAksaraColorCustomization.current)inheritedInk else uiTextColor(if(inheritedInk==Color.Unspecified)AksaraUnifiedGlass.primary else inheritedInk)
-        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalOpticalBackdrop provides (if(optical) haze else LocalOpticalBackdrop.current),LocalAksaraSurfaceColor provides textSurface,
+        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalOpenText provides false,LocalOpticalBackdrop provides (if(optical) haze else LocalOpticalBackdrop.current),LocalAksaraSurfaceColor provides textSurface,
             androidx.compose.material3.LocalTextStyle provides opticalStyle,androidx.compose.material3.LocalContentColor provides contentInk) { content() }
     }
 }

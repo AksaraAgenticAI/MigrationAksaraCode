@@ -109,12 +109,15 @@ class ChatTurnStagesTest {
 
     @Test fun rememberingIsConfirmedOnlyAfterItWasReadBack() {
         val entry = listOf("[Profil] nama => Aina")
-        fun reply(available: Boolean = true, failed: Boolean = false, saved: Boolean = false, management: Boolean = false) = OwnerMemoryReply.text(available, failed, saved, management, entry)
+        fun reply(available: Boolean = true, failed: Boolean = false, saved: Boolean = false, management: Boolean = false, malay: Boolean = true) =
+            OwnerMemoryReply.text(available, failed, saved, management, entry) { english, ms -> if (malay) ms else english }
         assertTrue(reply(saved = true).startsWith("Disimpan dalam memori Aksara:\nnama: Aina\n"))
         assertTrue(reply(saved = true, management = true).startsWith("Perubahan memori disahkan"))
         assertTrue(reply(available = false, saved = true).contains("Tiada maklumat disimpan"))
         assertTrue(reply(failed = true, saved = true).startsWith("Aku belum dapat mengesahkan"))
         assertTrue(reply().startsWith("Maklumat ini belum disimpan"))
+        assertTrue(reply(saved = true, malay = false).startsWith("Saved in Aksara's memory:\nnama: Aina\n"))
+        assertTrue(reply(available = false, saved = true, malay = false).contains("Nothing was saved"))
     }
 
     @Test fun aFailureSaysWhatHappenedAndWhenToRetry() {
