@@ -1181,7 +1181,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                             list.scrollToItem(last)
                                         }
                                     },Modifier.testTagCompat("chat-jump-latest"),
-                                    size=9.5f,height=33.dp,radius=999.dp
+                                    size=10f,height=33.dp,radius=999.dp
                                 )
                             }
 

@@ -97,7 +97,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                                             Modifier.weight(1f),size=10f,line=14f,color=AksaraColors.text)
                                         AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable {
                                             captionDraft=state.lastHeard;voiceDialog="caption"
-                                        },size=9.5f,color=AksaraColors.foregroundInk)
+                                        },size=10f,color=AksaraColors.foregroundInk)
                                     }
                                 }
                                 if(state.lastSpoken.isNotBlank()) {
@@ -140,7 +140,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         }
                     }
                     if(state.routeWarning.isNotBlank()) AksaraText(state.routeWarning.take(140),
-                        size=9f,line=12f,color=Color(0xffffb49e))
+                        size=10f,line=13f,color=Color(0xffffb49e))
                 }
             }
             Spacer(Modifier.height(10.dp))

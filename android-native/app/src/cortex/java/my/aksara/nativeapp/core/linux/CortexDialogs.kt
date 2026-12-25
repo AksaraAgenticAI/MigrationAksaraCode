@@ -326,7 +326,7 @@ private fun CortexAbout() {
                 )
             }
             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
-            AksaraText("UNIFIED EXECUTION ENGINE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
+            AksaraText("UNIFIED EXECUTION ENGINE",size=10f,weight=650,tracking=1.1f,color=AksaraColors.muted)
             AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(2.dp))
             AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)

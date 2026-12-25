@@ -140,7 +140,7 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
                         Box(Modifier.fillMaxWidth().aspectRatio(.78f).aksaraBouncyClick{model.open(draft.id)}.clip(RoundedCornerShape(10.dp)).semantics(mergeDescendants=true){contentDescription=title}){
                             Canvas(Modifier.matchParentSize()){drawPaper(draft.paper,18.dp.toPx(),24.dp.toPx())}
                             val opening=remember(draft){WritingText.clean(draft.sheets.first()).take(420)}
-                            BasicText(opening,Modifier.fillMaxSize().padding(14.dp),style=writingStyle(draft).copy(fontSize=9.sp,lineHeight=14.sp),overflow=TextOverflow.Clip)
+                            BasicText(opening,Modifier.fillMaxSize().padding(14.dp),style=writingStyle(draft).copy(fontSize=10.sp,lineHeight=14.sp),overflow=TextOverflow.Clip)
                         }
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){

@@ -143,7 +143,7 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(today,/"Gagal"->uiLabel\("Failed","Gagal"\)/);
  assert.match(today,/"Sedang berjalan"->uiLabel\("Running","Sedang berjalan"\)/);
  assert.match(today,/else->uiStatusLabel\(commit\.releaseApk\)/);
- assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=9\.5f,line=13f,color=ciColor\)/);
+ assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=10f,line=13f,color=ciColor\)/);
 
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);

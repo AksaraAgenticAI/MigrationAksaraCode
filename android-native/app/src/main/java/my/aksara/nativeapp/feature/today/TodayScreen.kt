@@ -372,11 +372,11 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             verticalArrangement=Arrangement.Center){
                             AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
+                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)10f else 10.2f,line=if(compact)13f else 14f,weight=600,color=todayMuted)
                             }
                             Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=10f,line=13f,weight=600,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -387,17 +387,17 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             if(value!=null&&permissionLocation){
                                 AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
+                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)10f else 10.2f,line=if(compact)13f else 14f,weight=600,color=todayMuted)
                                 }
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted)
+                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=10f,line=13f,weight=600,color=todayMuted)
                                 }
-                                if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
+                                if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=10f,line=13f,color=todayGold)
                             }else{
                                 AksaraText(if(!permissionLocation)uiLabel("Allow location","Benarkan lokasi") else if(dashboard.locating)uiLabel("Locating…","Mencari lokasi…") else uiLabel("Weather unavailable","Cuaca tiada"),size=10f,line=13f,color=todayMuted)
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                                AksaraText(uiLabel("Weather and wind","Cuaca dan angin"),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                AksaraText(uiLabel("Weather and wind","Cuaca dan angin"),size=10f,line=13f,color=todayMuted)
                             }
                         }
                     }
@@ -410,7 +410,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraText(uiLabel("Prayer Times","Waktu Solat"),Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                            AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) uiLabel(" · Stale data"," · Data lama") else "",size=9f,line=12f,color=todayMuted)
+                            AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) uiLabel(" · Stale data"," · Data lama") else "",size=10f,line=13f,color=todayMuted)
                         }
                         if(value!=null) {
                             val prayerOrder=listOf("Subuh","Zohor","Asar","Maghrib","Isyak")
@@ -457,7 +457,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                         }
                         if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
                             dashboard.crypto?.fromCache==true,dashboard.crypto?.freshness ?: TodayFreshness.UNAVAILABLE),
-                            size=8.6f,line=11f,color=todayMuted)
+                            size=10f,line=13f,color=todayMuted)
                     }
                 }
                 TodayCard(Modifier.fillMaxWidth().then(cardHeight(if(compact).20f else .21f,88)),"GitHub",onClick={ detailWindow="development" }) {
@@ -488,7 +488,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                                 else->uiStatusLabel(commit.releaseApk)
                             }
                             AksaraText(uiLabel("Release APK: ","APK keluaran: ")+releaseLabel,
-                                size=9.5f,line=13f,color=ciColor)
+                                size=10f,line=13f,color=ciColor)
                         } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }
                 }

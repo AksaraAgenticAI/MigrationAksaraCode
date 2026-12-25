@@ -69,33 +69,33 @@ import my.aksara.nativeapp.core.design.*
                     val reason=detail?.reason.orEmpty()
                     val reasonText=when(reason){"native_gateway_configured"->uiLabel("Configured · inference not tested","Dikonfigurasi · belum diuji");"synthetic_inference_verified"->uiLabel("Inference probe passed","Ujian inferens berjaya");"model_metadata_verified"->uiLabel("API connection verified · inference not tested","Sambungan API disahkan · inferens belum diuji");"metadata_rate_limit"->uiLabel("Google metadata API rate limit","Had API metadata Google");"recent_reply","session_inference"->uiLabel("Actual inference succeeded","Inferens sebenar berjaya");"cooldown"->uiLabel("Provider cooldown","Cooldown provider");"not_configured"->uiLabel("Not configured","Belum dikonfigurasi");else->healthReason(reason).ifBlank{backend?:uiLabel("Unverified","Belum disahkan")}}
                     if(reasonText.isNotBlank() && reasonText!=summary) AksaraText(reasonText,size=10f,line=14f,color=AksaraColors.muted)
-                    if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText(uiLabel("Live probes are restricted by the gateway.","Ujian langsung dihadkan oleh gateway."),size=9f,line=12f,color=AksaraColors.muted)
+                    if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText(uiLabel("Live probes are restricted by the gateway.","Ujian langsung dihadkan oleh gateway."),size=10f,line=13f,color=AksaraColors.muted)
                     detail?.connectionProbe?.let{probe->
-                        AksaraText(uiLabel("Probe: ","Semakan: ")+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=9f,line=12f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Probe: ","Semakan: ")+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=10f,line=13f,color=AksaraColors.muted)
                     }
                     detail?.lastInference?.let{inference->
-                        AksaraText(uiLabel("Last inference: ","Inferens terakhir: ")+(inference.http?.let{"HTTP $it"}?:uiLabel("No HTTP response","Tiada respons HTTP")),size=9f,line=12f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Last inference: ","Inferens terakhir: ")+(inference.http?.let{"HTTP $it"}?:uiLabel("No HTTP response","Tiada respons HTTP")),size=10f,line=13f,color=AksaraColors.muted)
                     }
                     detail?.retryAfterSeconds?.takeIf{it>0}?.let{
-                        AksaraText(uiLabel("Check again in $it s","Semak semula dalam $it s"),size=9f,line=12f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Check again in $it s","Semak semula dalam $it s"),size=10f,line=13f,color=AksaraColors.muted)
                     }
                     if(expandedId=="gemini"&&detail!=null&&detail.slots.isNotEmpty()){
-                        AksaraText(uiLabel("Gemini slots · ","Slot Gemini · ")+detail.slots.joinToString("  |  "){it.slot.toString()+": "+(it.http?.let{code->"HTTP $code"}?:healthLabel(it.status))},size=9f,line=13f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Gemini slots · ","Slot Gemini · ")+detail.slots.joinToString("  |  "){it.slot.toString()+": "+(it.http?.let{code->"HTTP $code"}?:healthLabel(it.status))},size=10f,line=13f,color=AksaraColors.muted)
                     }
-                    if(detail!=null&&expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText(uiLabel("Catalogue: ","Katalog: ")+snapshot!!.catalogTotal+uiLabel(" models listed"," model disenaraikan"),size=9f,line=13f,color=AksaraColors.muted)
+                    if(detail!=null&&expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText(uiLabel("Catalogue: ","Katalog: ")+snapshot!!.catalogTotal+uiLabel(" models listed"," model disenaraikan"),size=10f,line=13f,color=AksaraColors.muted)
                     snapshot?.potential?.firstOrNull{it.id==expandedId&&detail!=null}?.let{group->
-                        group.catalogCount?.let{AksaraText(uiLabel("Model metadata: $it","Metadata model: $it"),size=9f,line=12f,color=AksaraColors.muted)}
+                        group.catalogCount?.let{AksaraText(uiLabel("Model metadata: $it","Metadata model: $it"),size=10f,line=13f,color=AksaraColors.muted)}
                         AksaraText(uiLabel("CAPABILITY","KEUPAYAAN")+" · "+group.features.count{it.verified}+uiLabel(" verified · "," disahkan · ")+group.features.count{it.configured}+uiLabel(" configured"," dikonfigurasi"),size=10f,weight=650,color=AksaraSemanticColour.primary)
                         group.features.chunked(2).forEach{pair->
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 pair.forEach{feature->
                                     Column(Modifier.weight(1f)){
                                         AksaraText(capabilityLabel(feature.id),size=10f,line=13f)
-                                        AksaraText(uiStatusLabel(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}),size=8.5f,line=11f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}))
-                                        if(feature.verified&&feature.verifiedModel.isNotBlank())AksaraText(feature.verifiedModel,size=8f,line=10f,color=AksaraColors.muted)
-                                        if(feature.execution=="shared_gateway_function")AksaraText(uiLabel("Gateway tool","Tool Gateway"),size=8f,line=10f,color=AksaraColors.muted)
-                                        if(feature.execution=="zero_price_model_conditional")AksaraText(uiLabel("Free model · conditional","Model percuma · bersyarat"),size=8f,line=10f,color=AksaraColors.muted)
-                                        if(feature.execution=="gateway_json_validation")AksaraText(uiLabel("Gateway validation","Pengesahan Gateway"),size=8f,line=10f,color=AksaraColors.muted)
+                                        AksaraText(uiStatusLabel(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}))
+                                        if(feature.verified&&feature.verifiedModel.isNotBlank())AksaraText(feature.verifiedModel,size=10f,line=13f,color=AksaraColors.muted)
+                                        if(feature.execution=="shared_gateway_function")AksaraText(uiLabel("Gateway tool","Tool Gateway"),size=10f,line=13f,color=AksaraColors.muted)
+                                        if(feature.execution=="zero_price_model_conditional")AksaraText(uiLabel("Free model · conditional","Model percuma · bersyarat"),size=10f,line=13f,color=AksaraColors.muted)
+                                        if(feature.execution=="gateway_json_validation")AksaraText(uiLabel("Gateway validation","Pengesahan Gateway"),size=10f,line=13f,color=AksaraColors.muted)
                                     }
                                 }
                                 if(pair.size==1)Spacer(Modifier.weight(1f))

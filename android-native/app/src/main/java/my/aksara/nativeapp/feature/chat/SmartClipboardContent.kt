@@ -26,9 +26,9 @@ import my.aksara.nativeapp.core.design.*
         else items.forEachIndexed{index,item->
             AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick{onPaste(item)},radius=12.dp,blur=2.dp,border=Color.Transparent){
                 Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    AksaraText("Clipboard "+(index+1),size=9f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText("Clipboard "+(index+1),size=10f,color=AksaraUnifiedGlass.secondary)
                     AksaraText(item,size=11f,maxLines=3)
-                    AksaraText(uiLabel("Tap to paste · not sent","Tekan untuk tampal · belum dihantar"),size=9f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(uiLabel("Tap to paste · not sent","Tekan untuk tampal · belum dihantar"),size=10f,color=AksaraUnifiedGlass.secondary)
                 }
             }
         }

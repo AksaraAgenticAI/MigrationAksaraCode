@@ -325,3 +325,16 @@ test("literal audio and navigation icons cannot silently fall back to help",()=>
   assert.deepEqual(literalIconViolations(file,'AudioControl("history", label, action)',ids),[]);
   assert.deepEqual(literalIconViolations(file,'AksaraIcon("missing-test-icon", Modifier)',ids),["unregistered-icon:missing-test-icon"]);
 });
+
+test("No text in the app is smaller than 10",()=>{
+  const small=[];
+  const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const file=path.join(dir,entry.name);
+    if(entry.isDirectory())walk(file);
+    else if(file.endsWith(".kt"))fs.readFileSync(file,"utf8").split("\n").forEach((line,index)=>{
+      if(/\b(?:size|fontSize)\s*=[^,)]*(?:\)|\belse\s|=\s*)\s*[1-9](?:\.\d+)?(?:f\b|\.sp\b)/.test(line))small.push(file+":"+(index+1)+" "+line.trim().slice(0,120));
+    });
+  }};
+  for(const dir of ["android-native/app/src/main/java","android-native/app/src/cortex/java"])walk(path.join(root,dir));
+  assert.deepEqual(small,[]);
+});

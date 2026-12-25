@@ -101,7 +101,7 @@ internal fun CortexTutorialLibrary(initialQuery:String="") {
                 items(matches,key={it.category+":"+it.title}) { tutorial ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { selected=tutorial },radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
                         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(tutorial.category,color=uiAccent(),fontSize=9.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
+                            Text(tutorial.category,color=uiAccent(),fontSize=10.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
                             Text(tutorial.title,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
                             Text(tutorial.introduction,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp,lineHeight=15.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
 
@@ -128,7 +128,7 @@ internal fun CortexTutorialLibrary(initialQuery:String="") {
                                     Text(if(copied==step.title)uiLabel("Copied","Disalin") else uiLabel("Copy command","Salin arahan"),color=uiAccent())
                                 }
                             }
-                            if(step.expected.isNotBlank()) Text(uiLabel("Expected: ","Jangkaan: ") + step.expected,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=9.sp,lineHeight=14.sp)
+                            if(step.expected.isNotBlank()) Text(uiLabel("Expected: ","Jangkaan: ") + step.expected,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp,lineHeight=14.sp)
                         }
                     }
                 }
