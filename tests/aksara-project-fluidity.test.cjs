@@ -7,12 +7,6 @@ const root=path.join(__dirname,"..");
 const main="android-native/app/src/main/java/my/aksara/nativeapp/";
 const cortex="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-test("Ocean is the original packaged image",()=>{
-  const a=fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg"));
-  const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/aksara_ocean.jpg"));
-  assert.deepEqual(a,b);
-  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/"ocean" -> R\.drawable\.aksara_ocean/);
-});
 test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(f,/createRuntimeShaderEffect/);

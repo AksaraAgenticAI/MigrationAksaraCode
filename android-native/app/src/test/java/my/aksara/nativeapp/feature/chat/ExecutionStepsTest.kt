@@ -104,5 +104,14 @@ class ExecutionStepsTest {
         assertEquals(4_000L,media.position(2_000))
         assertEquals("never past the end",10_000L,media.position(60_000))
         assertEquals(2_000L,media.copy(playing=false).position(9_000))
+        assertEquals("at double speed",1_500L,media.millisUntil(5_000,1_000))
+        assertNull("a paused song reaches nothing",media.copy(playing=false).millisUntil(5_000,1_000))
+    }
+
+    @Test fun lyricsFollowTheSong() {
+        val lines=parseLyricLines("[ar:Someone]\n[00:12.50]First\n[00:16.00]\n[01:02.03]Last [live]\nno time")
+        assertEquals(listOf(LyricLine(12_500,"First"),LyricLine(16_000,""),LyricLine(62_030,"Last [live]")),lines)
+        assertEquals(listOf(-1,0,1,2),listOf(0L,12_500L,20_000L,99_000L).map{lines.lineAt(it)})
+        assertTrue(parseLyricLines("").isEmpty())
     }
 }

@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.LocalAksaraAppearance
 import my.aksara.nativeapp.core.design.aksaraEffectsAllowed
+import my.aksara.nativeapp.core.design.fallbackWallpaperId
 
 internal val LocalLiquidTouch = staticCompositionLocalOf<LiquidTouchController?> { null }
 /** False while anything is presented over Main Chat, including dialogs in their own window. */
@@ -195,7 +196,7 @@ private const val KEEP_WARM_MS = 12_000L
     val context = LocalContext.current.applicationContext
     val appearance = LocalAksaraAppearance.current
     val theme = appearance?.state?.theme ?: AksaraThemeState.theme
-    val wallpaper = appearance?.state?.wallpaper ?: "the_art_of_returning"
+    val wallpaper = appearance?.state?.wallpaper ?: fallbackWallpaperId
     val revision = appearance?.state?.revision
     LaunchedEffect(controller, theme, wallpaper, revision) {
         // Prepared ahead of the first touch, which must not wait for a decoder: a few milliseconds per wallpaper.

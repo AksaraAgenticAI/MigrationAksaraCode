@@ -19,7 +19,7 @@ private fun savedAppearance(context:Context):SavedAppearance {
     // Another process changes this file. Without this mode Android keeps the values it read first.
     @Suppress("DEPRECATION")
     val prefs=context.getSharedPreferences("aksara_appearance_v1",Context.MODE_MULTI_PROCESS)
-    val wallpaper=migratedWallpaperId(prefs.getString("wallpaper",null))?:"the_art_of_returning"
+    val wallpaper=migratedWallpaperId(prefs.getString("wallpaper",null))?:fallbackWallpaperId
     val file=when(wallpaper){
         "custom"->File(context.filesDir,"aksara_wallpaper.jpg")
         "video"->File(context.filesDir,"aksara_wallpaper_video.jpg")

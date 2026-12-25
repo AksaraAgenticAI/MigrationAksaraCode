@@ -34,7 +34,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -488,7 +490,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // Main Chat only, and only while nothing is presented over it.
     val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().liveWallpaperTouch()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Flat themes use the original scene sources; wallpaper mode remains wallpaper-only.
         Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=0f) else Modifier)) {
@@ -1111,11 +1113,15 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);open("settings")})
                 }
                 WorkspaceIslandSlot(false,state,onStop)
-                Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).padding(top=viewportHeight*.011f)) {
-                    AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
+                // Messages pass behind the header up to the top of the screen. Water and Gravity keep the area below it.
+                var chatTop by remember{mutableFloatStateOf(0f)}
+                val reach=chatReach(chatTop,margins.top)
+                Box(Modifier.zIndex(-1f).weight(1f).widthIn(max=WorkspaceContentMaxWidth).padding(top=viewportHeight*.011f)
+                    .onPlaced{chatTop=it.positionInParent().y}.testTagCompat("conversation").reachUp(reach)) {
+                    AksaraGlassSurface(Modifier.fillMaxSize(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
-                            Box(Modifier.weight(1f).fillMaxWidth().then(chatSurface)) {
-                            LazyColumn(Modifier.fillMaxSize().aksaraModalForeground(thinkingFocusVisible).testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Box(Modifier.weight(1f).fillMaxWidth().padding(top=reach).then(chatSurface)) {
+                            LazyColumn(Modifier.reachUp(reach).fillMaxSize().aksaraModalForeground(thinkingFocusVisible).chatEdges(list,reach){gravity.running}.testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=reach+if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
                                     Spacer(Modifier.height(0.dp))
