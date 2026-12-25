@@ -55,4 +55,31 @@ class LiveScenesTest {
         for (n in 1..30) scene.advance(100 + n / 30.0, floatArrayOf(898f, 373f))
         assertTrue(scene.lid(0) > .95f)
     }
+
+    private fun KittenScene.live(seconds: Int, hour: Double, music: Boolean = false, finger: FloatArray? = null, each: () -> Unit) {
+        feel(hour, music)
+        for (n in 0 until 30 * seconds) { advance(200 + n / 30.0, finger); if (n > 90) each() }
+    }
+
+    @Test fun nightMakesThemSleepyAndAFingerWakesThem() {
+        fun closed(hour: Double, finger: FloatArray? = null): Double {
+            val scene = KittenScene(); var sum = 0.0; var frames = 0
+            scene.live(120, hour, finger = finger) { for (i in kittens) { assertTrue(scene.lid(i) in 0f..1f); if (i != 2) { sum += scene.lid(i); frames++ } } }
+            return sum / frames
+        }
+        val noon = closed(13.0); val night = closed(1.0)
+        assertTrue("night $night, noon $noon", night > noon + .25)
+        assertTrue(closed(1.0, floatArrayOf(300f, 1200f)) < noon + .05)
+        assertEquals(drowsiness(23.99), drowsiness(0.0), 1e-9)
+        assertEquals(drowsiness(11.99), drowsiness(12.0), 1e-9)
+    }
+
+    @Test fun theySwayWhileMusicPlaysAndThenSettle() {
+        fun roll(music: Boolean): Double {
+            val scene = KittenScene(); var sum = 0.0; var last = 0f; var first = true
+            scene.live(40, 13.0, music) { val at = scene.pose[2]; if (!first) sum += abs(at - last); last = at; first = false }
+            return sum
+        }
+        assertTrue("with ${roll(true)}, without ${roll(false)}", roll(true) > 1.8 * roll(false))
+    }
 }

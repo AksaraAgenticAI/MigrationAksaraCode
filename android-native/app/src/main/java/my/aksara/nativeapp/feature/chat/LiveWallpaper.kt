@@ -55,6 +55,9 @@ private fun liveSeconds(now: Long): Double = (now - liveEpoch).coerceAtLeast(0L)
 /** Where a finger is on the window, for the wallpaper only. Read when a frame is drawn, so moving it composes nothing. */
 internal object LiveTouch { @Volatile var at: Offset? = null }
 
+/** Whether Mochy is playing, as its media session says. For the wallpaper only, and read like [LiveTouch]. */
+internal object LiveMusic { @Volatile var playing = false }
+
 /** Lets the live wallpaper see the finger. Nothing is consumed: every gesture keeps its meaning. */
 internal fun Modifier.liveWallpaperTouch(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
@@ -68,6 +71,7 @@ internal fun Modifier.liveWallpaperTouch(): Modifier = pointerInput(Unit) {
 private const val LIVE_FRAME_NANOS = 30_000_000L
 /** Short enough to be awake for the frame that is due on any display. */
 private const val LIVE_REST_MILLIS = 20L
+private const val DAY_MILLIS = 86_400_000L
 
 /** One picture that a live wallpaper reads; without a [name] the scene draws from it itself. [data] holds measurements, not colours, and is never colour-converted. */
 private class LiveMap(val name: String, val resource: Int, val data: Boolean = false, val tiles: Boolean = false)
@@ -130,6 +134,9 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             finger[0] = images[0].width - (size.width - at.x) / scale
             finger[1] = (at.y - size.height / 2) / scale + images[0].height / 2f
         }
+        // A wall clock that costs one call a frame; the scenes only care about the hour.
+        val wall = System.currentTimeMillis()
+        scene.feel((wall + java.util.TimeZone.getDefault().getOffset(wall)) % DAY_MILLIS / 3_600_000.0, LiveMusic.playing)
         scene.advance(seconds, if (at == null) null else finger)
         scene.paint(size.width, size.height, AksaraTilt.x, AksaraTilt.y) { program, left, top, right, bottom, uniforms ->
             val (shader, brush) = programs[program]
