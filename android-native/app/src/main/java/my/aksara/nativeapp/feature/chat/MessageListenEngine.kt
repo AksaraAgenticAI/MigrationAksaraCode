@@ -57,6 +57,8 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     private val attrs=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private var focus:AudioFocusRequest?=null
+    /** The words being said now, for a character that moves its lips to them. */
+    @Volatile var saying:my.aksara.nativeapp.feature.sara.SaraReading?=null;private set
     private var job:Job?=null
     private var player:MediaPlayer?=null
     private var tts:TextToSpeech?=null
@@ -104,7 +106,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         publish("idle")
     }
     private fun release() {
-        reading=null;grown=null;paused=false;interrupted=false
+        reading=null;grown=null;saying=null;paused=false;interrupted=false
         filePlaybackReady=false;filePlaybackPaused=false
         player?.let{runCatching{it.release()}};player=null
         if(keepTtsWarm)tts?.let{runCatching{it.stop()}} else releaseTts()
@@ -130,7 +132,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         }
     }
     private fun hold(){
-        paused=true
+        paused=true;saying=null
         generation++;job?.cancel();job=null;tts?.let{runCatching{it.stop()}}
         publish("paused")
     }
@@ -240,8 +242,13 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         val events=Channel<Pair<Char,Int>>(Channel.UNLIMITED)
         fun event(kind:Char,id:String?){if(id!=null&&id.startsWith(prefix))id.removePrefix(prefix).toIntOrNull()?.let{events.trySend(kind to it)}}
         engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-            override fun onStart(id:String?)=event('s',id)
-            override fun onDone(id:String?)=event('d',id)
+            override fun onStart(id:String?){
+                if(id!=null&&id.startsWith(prefix))saying=id.removePrefix(prefix).toIntOrNull()?.let(now.pieces::getOrNull)
+                    ?.let{said->my.aksara.nativeapp.feature.sara.SaraReading(said.text,if(now.localOnly)1f else ListenSpeed.of(app)).also{it.start()}}
+                event('s',id)
+            }
+            override fun onRangeStart(id:String?,start:Int,end:Int,frame:Int){if(id!=null&&id.startsWith(prefix))saying?.word(start)}
+            override fun onDone(id:String?){if(id!=null&&id.startsWith(prefix))saying=null;event('d',id)}
             @Deprecated("Deprecated in Java") override fun onError(id:String?)=event('e',id)
             override fun onError(id:String?,code:Int)=event('e',id)
         })

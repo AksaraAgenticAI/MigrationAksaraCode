@@ -14,6 +14,8 @@ The local Android tokenizer bridge is built from Hugging Face tokenizers Rust cr
 
 The Liquid Touch wallpaper fluid adapts the curl, vorticity, divergence, pressure and advection shaders of WebGL-Fluid-Simulation, Copyright (c) 2017 Pavel Dobryakov, under the MIT License. The full text is included at assets/licenses/WebGL-Fluid-Simulation-MIT.txt.
 
+The character Sara is "Victoria Rubin", a VRoid sample model by pixiv Inc. Her file states the licence CC0 and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. The renderer is Aksara's own and follows the public VRM 0.x, VRM 1.0 and MToon specifications.
+
 These notices do not replace the license terms, copyright notices or attribution requirements of other components. See the repository-level THIRD_PARTY_NOTICES.md for the dependency inventory and current review status.
 
 ## Free Fallback provider marks

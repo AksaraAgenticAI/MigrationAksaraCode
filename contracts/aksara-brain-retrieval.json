@@ -23,7 +23,7 @@
     "aksara-overview",
     "dashboard-widgets",
     "feature-status",
-    "forge-product"
+    "voice-audio"
    ]
   },
   {
@@ -122,7 +122,7 @@
    "ranked": [
     "live-translation",
     "offline-use",
-    "customization",
+    "voice-audio",
     "selected-text"
    ]
   },
@@ -134,9 +134,9 @@
    },
    "ranked": [
     "customization",
+    "sara-character",
     "execution-local-media",
-    "offline-use",
-    "studio-antara"
+    "offline-use"
    ]
   },
   {
@@ -162,7 +162,7 @@
     "byok-adaptive",
     "provider-access",
     "execution-paid-media",
-    "customization"
+    "ai-models"
    ]
   },
   {
@@ -334,9 +334,9 @@
    },
    "ranked": [
     "product-history",
+    "sara-character",
     "linux-agent",
-    "retired-features",
-    "aksara-dashboard"
+    "retired-features"
    ]
   },
   {
@@ -638,8 +638,8 @@
    "ranked": [
     "customization",
     "integrated-apps",
-    "feature-status",
-    "retired-features"
+    "sara-character",
+    "feature-status"
    ]
   },
   {
@@ -867,8 +867,8 @@
    },
    "ranked": [
     "writing-studio",
-    "offline-use",
-    "today-library"
+    "today-library",
+    "offline-use"
    ]
   },
   {
@@ -1014,6 +1014,7 @@
    },
    "ranked": [
     "execution-lifecycle",
+    "listening",
     "execution-cortex-receipts",
     "experience-design"
    ]
@@ -1041,8 +1042,8 @@
    "ranked": [
     "android-ownership",
     "live-translation",
-    "thinking-context",
-    "creator-philosophy"
+    "sara-character",
+    "thinking-context"
    ]
   },
   {
@@ -1080,7 +1081,7 @@
     "execution-editor-debugger",
     "product-history",
     "feature-status",
-    "retired-features"
+    "cortex-workstation"
    ]
   },
   {
@@ -1104,7 +1105,7 @@
    },
    "ranked": [
     "system-bridge",
-    "voice-audio",
+    "listening",
     "android-ownership",
     "aksara-overview"
    ]
@@ -1156,13 +1157,55 @@
    ]
   },
   {
-   "id": "retired-sara-ms",
-   "question": "Ada tak Sara dalam Aksara?",
+   "id": "listening-ms",
+   "question": "Macam mana nak dengar jawapan dibaca kuat masa skrin tutup?",
    "expect": {
-    "first": "retired-features"
+    "first": "listening"
    },
    "ranked": [
-    "retired-features"
+    "listening",
+    "experience-design",
+    "execution-lifecycle",
+    "dashboard-widgets"
+   ]
+  },
+  {
+   "id": "listening-en",
+   "question": "Can it read a reply aloud and change the reading speed?",
+   "expect": {
+    "first": "listening"
+   },
+   "ranked": [
+    "listening",
+    "sara-character",
+    "voice-audio",
+    "ai-models"
+   ]
+  },
+  {
+   "id": "sara-ms",
+   "question": "Siapa Sara dalam Voice Chat dan macam mana nak tukar watak?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "aksara-overview",
+    "retired-features",
+    "voice-audio"
+   ]
+  },
+  {
+   "id": "sara-en",
+   "question": "Can I import my own VRM anime character?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "byok-adaptive",
+    "conversation-history",
+    "execution-paid-media"
    ]
   },
   {
@@ -1195,8 +1238,8 @@
    "ranked": [
     "integrated-apps",
     "camera-media",
-    "retired-features",
-    "product-history"
+    "product-history",
+    "retired-features"
    ]
   },
   {
@@ -1214,7 +1257,8 @@
     "first": "conversation-history"
    },
    "ranked": [
-    "conversation-history"
+    "conversation-history",
+    "sara-character"
    ]
   },
   {
@@ -1332,8 +1376,8 @@
    "ranked": [
     "offline-use",
     "app-update",
-    "aksara-overview",
-    "aksara-dashboard"
+    "voice-audio",
+    "aksara-overview"
    ]
   },
   {
@@ -1385,7 +1429,7 @@
     "local-runtimes",
     "feature-status",
     "ai-models",
-    "app-update"
+    "listening"
    ]
   },
   {
@@ -1412,7 +1456,8 @@
     ]
    },
    "ranked": [
-    "askesis-memory"
+    "askesis-memory",
+    "execution-local-media"
    ]
   },
   {
@@ -1437,7 +1482,8 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity"
+    "reverse-gravity",
+    "listening"
    ]
   },
   {
@@ -1493,7 +1539,7 @@
     "app-update",
     "product-history",
     "aksara-overview",
-    "feature-status"
+    "retired-features"
    ]
   },
   {

@@ -1186,7 +1186,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                 }
                             }
                             }
-                            if(ReplyListener.messageId!=null)ReplyListenBar{followVoice=true}
+                            if(ReplyListener.messageId!=null){ReplyReader();ReplyListenBar{followVoice=true}}
                             if(foundShown!=null)ChatFoundBar(foundShown,onMove={found=foundShown.copy(at=it)},onClose={found=null})
                             val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
                             if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(

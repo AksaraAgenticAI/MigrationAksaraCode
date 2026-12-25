@@ -140,7 +140,7 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
     /** The least time between two frames. */
     val pace: Long get() = if (scene.swift) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS
 
-    fun DrawScope.paint(now: Long, at: Offset?, leanX: Float, leanY: Float) {
+    fun DrawScope.paint(now: Long, at: Offset?, leanX: Float, leanY: Float, between: DrawScope.() -> Unit = {}) {
         val seconds = liveSeconds(now)
         if (at != null) {
             // The same crop as the shader: the kittens stay at the right edge.
@@ -160,6 +160,7 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
             uniforms(shader)
             drawRect(brush, Offset(left, top), Size(right - left, bottom - top))
         }
+        between()
         with(scene) { details(images) }
     }
 

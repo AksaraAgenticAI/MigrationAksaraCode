@@ -27,8 +27,24 @@ test("a reply is read like a book, from its first whole sentence, and tells a no
 });
 test("a live wallpaper on the phone itself runs apart from Aksara, only while it is seen",()=>{
  const manifest=fs.readFileSync(path.join(root,"android-native/app/src/main/AndroidManifest.xml"),"utf8"),phone=read("feature/chat/PhoneWallpaper.kt");
- for(const name of ["KittensPhoneWallpaper","RosePhoneWallpaper"])assert.match(manifest,new RegExp(name+'"[^>]*android:process=":wallpaper" android:permission="android.permission.BIND_WALLPAPER"'));
+ for(const name of ["KittensPhoneWallpaper","RosePhoneWallpaper","SaraPhoneWallpaper"])assert.match(manifest,new RegExp(name+'"[^>]*android:process=":wallpaper" android:permission="android.permission.BIND_WALLPAPER"'));
  assert.match(phone,/onVisibilityChanged\(visible: Boolean\) \{ if \(visible\) wake\(\) else rest\(\) \}/);
  // Owner decision: Battery Saver never makes a still picture of it, here or inside Aksara.
  for(const file of [phone,read("feature/chat/LiveWallpaper.kt")]){assert.doesNotMatch(file,/PowerManager|isPowerSaveMode|aksaraAnimationsEnabled/);assert.match(file,/aksaraAnimationsWanted\(/);}
+});
+
+test("Sara is a body for the voice: drawn on the phone, without a network, a web view or a memory of her own",()=>{
+ const folder=path.join(root,"android-native/app/src/main/java/my/aksara/nativeapp/feature/sara");
+ const all=fs.readdirSync(folder).map(f=>fs.readFileSync(path.join(folder,f),"utf8")).join("\n");
+ assert.doesNotMatch(all,/https?:|okhttp|WebView|UnifiedMemory|SharedHttp|MediaProjection|AudioRecord/);
+ // Only Remove animations makes her stand still.
+ assert.doesNotMatch(all,/PowerManager|isPowerSaveMode|aksaraAnimationsEnabled/);
+ assert.match(read("feature/sara/SaraFigure.kt"),/val moving = aksaraAnimationsWanted\(context\)/);
+ // The licence that lets her be shipped is in her own file.
+ const file=fs.readFileSync(path.join(root,"android-native/app/src/main/assets/sara/sara.vrm"));
+ const vrm=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)).toString("utf8")).extensions.VRM;
+ assert.equal(vrm.meta.licenseName,"CC0");assert.equal(vrm.meta.commercialUssageName,"Allow");
+ // Where she cannot be drawn the ink speaks again.
+ const voice=read("feature/voice/VoiceScreen.kt");
+ assert.match(voice,/instead=\{LaunchedEffect\(Unit\)\{bodiless=true\}\}/);assert.match(voice,/VoiceInk\(\{measuredLevel\}/);
 });
