@@ -82,4 +82,14 @@ class LiveScenesTest {
         }
         assertTrue("with ${roll(true)}, without ${roll(false)}", roll(true) > 1.8 * roll(false))
     }
+
+    /** Faster than this, five heads behind the text made a reader dizzy. A quick glance or a stroke is something else. */
+    @Test fun theirSwayToTheMusicStaysGentle() {
+        fun sway(music: Boolean): List<Float> {val scene = KittenScene(); val at = mutableListOf<Float>(); scene.live(60, 13.0, music) { at += scene.pose[2] }; return at}
+        // The same scene twice, so what remains is the music alone.
+        val alone = sway(true).zip(sway(false)) { with, without -> (with - without).toDouble() }
+        val fastest = alone.zipWithNext { a, b -> abs(b - a) * 30 }.max()
+        assertTrue("sways ${alone.max()}", alone.max() > .05)
+        assertTrue("$fastest radians a second", fastest < .25)
+    }
 }

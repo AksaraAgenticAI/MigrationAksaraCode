@@ -98,7 +98,8 @@ internal class KittenScene : LiveScene {
 
     private fun live(step: Double, finger: FloatArray?) {
         now += step
-        // They fall in with the music, and out of it, over a second or two. Slow and steady: nothing listens to the sound.
+        // They fall in with the music, and out of it, over a second or two. Nothing listens to the sound, and they are
+        // behind the words of a chat: one sway takes four seconds, as slow as breathing, so that nobody grows dizzy.
         groove += ((if (music) 1.0 else 0.0) - groove) * (1 - exp(-step * 1.2))
         for (i in 0 until COUNT) {
             val kitten = kittens[i]
@@ -129,7 +130,7 @@ internal class KittenScene : LiveScene {
             val tilt = (if (!curious) 0.0 else if (chance(glance, i + 31) < .5) -.105 else .105) + x * .03
             // Neighbours sway one after another, like a row of people at a concert. A sleeper does not.
             val beat = now * SWAY + i * .55; val dance = groove * (1 - look[i * 4 + 2])
-            val goal = doubleArrayOf(x * .78 + .10 * dance * sin(beat), y * .62 + .07 * dance * sin(beat * 2), (if (stroking) .07 * sin(now * 2.6) else tilt) + .16 * dance * sin(beat))
+            val goal = doubleArrayOf(x * .78 + .06 * dance * sin(beat), y * .62 + .03 * dance * sin(beat * 2), (if (stroking) .07 * sin(now * 2.6) else tilt) + .12 * dance * sin(beat))
             for (j in 0..2) {
                 val stiff = (if (j == 2) 24 else 30) * if (alert) 1.7 else .75
                 val damp = (if (j == 2) 8.4 else 9.2) * if (alert) 1.25 else .85
@@ -234,7 +235,7 @@ internal class KittenScene : LiveScene {
         }
     }
 
-    private companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = 4.2; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
+    private companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = 1.6; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
         /** The width of the picture, and where the kittens begin; they go on to its right edge. */
         const val WIDE = 1064f; const val FROM = 500f }
 
