@@ -19,7 +19,7 @@ The result is in `checkouts/`, which is generated and ignored by Git. It is prep
 
 ## Stream's look
 
-Stream's screens are Aksara's. `newpipe/overlay/` holds the complete layouts, drawables and styles, and the glass itself in `org.schabi.newpipe.aksara` and `net.newpipe.app.aksara`; `patches/0004-aksara-look.patch` connects them to the upstream code. The files use upstream's names without a prefix, because the prefix is added after the overlay. `AksaraApplication` passes the theme, wallpaper and font. When a new pin changes a layout that the overlay replaces, carry its new views and ids over: view binding fails to compile if one is missing.
+Stream's screens are Aksara's. `newpipe/overlay/` holds the complete layouts, drawables and styles, and the glass itself in `org.schabi.newpipe.aksara` and `net.newpipe.app.aksara`; `patches/0004-aksara-look.patch` connects them to the upstream code. The files use upstream's names without a prefix, because the prefix is added after the overlay. `AksaraApplication` passes the theme, wallpaper and font. The glass, wallpaper and font are the module `look`, which Browser, Warden, Mochy and Editor use too: their screens are connected to it by the patch named `aksara-look` (Browser: `0001-run-inside-aksara.patch`). When a new pin changes a layout that the overlay replaces, carry its new views and ids over: view binding fails to compile if one is missing.
 
 ## Updating a pin
 

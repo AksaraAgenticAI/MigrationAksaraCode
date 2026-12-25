@@ -99,6 +99,7 @@ composeCompiler {
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
+    implementation(project(path=":look"))
     implementation(project(":mochy:lastfm"))
     implementation(project(":mochy:shazamkit"))
     implementation(project(":mochy:api"))

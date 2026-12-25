@@ -126,6 +126,14 @@ Owner-approved 2026-12-24 (Stream in Aksara's own look):
 - Stream keeps its own Theme setting: "Same as Aksara" is the default, and Light, Dark or Black fix it for Stream alone.
 - Only the look and the layouts are Aksara's. Search, playback, subscriptions, playlists, downloads and settings are upstream's own code, and no function was removed.
 
+Owner-approved 2026-12-25 (Liquid Glass 2.0 in every integrated app and Weather). This supersedes earlier wording for the same surfaces:
+
+- Browser, Warden, Mochy and Editor take the same wallpaper, lens, font, letter shadow and green accent as Stream, from the one shared module `integrations/look`. An integrated app does not carry a glass of its own.
+- Warden and Browser follow Light and Dark. Mochy and Editor are dark apps: in Aksara's Light and Dark they keep their dark look.
+- Editor's preview and timeline stay on a solid dark page, so the picture being edited is judged against a neutral colour. Its projects, settings, tools, dialogs and menus are glass.
+- In Mochy a theme or background chosen inside Mochy goes before Aksara's look. The player and the album, artist and playlist pages keep the colours of their cover.
+- Weather's readings and forecast are glass over the live sky, one piece per group. Light and Dark keep a dark panel there, because the text over the sky is always light.
+
 Owner-approved 2026-12-25 (two living wallpapers, soft chat edge, lyrics in the island). This supersedes earlier wording for the same surfaces:
 
 - Built-in wallpapers: every earlier one is removed, still and live, with its file. A Parliament of Kittens (five kittens that hold on to the right edge of the screen) and Rose in the Mist (a misty wood behind a crimson maple) replace them. Each has a still and a live version. The kittens are the default, live on Android 13 and later and still below that. A saved choice that no longer exists becomes the kittens, still or live as it was. Imported photos and videos are kept.

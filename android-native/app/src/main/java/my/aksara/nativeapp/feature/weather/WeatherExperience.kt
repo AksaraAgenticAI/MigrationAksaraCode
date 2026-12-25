@@ -34,6 +34,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -96,7 +98,11 @@ internal class WeatherViewModel:ViewModel() {
 
 private val sceneInk=Color(0xFFF7F8F8)
 private val sceneMuted=Color(0xFFD9E0E3)
-private val scenePanel=Color(0xFF0C1418).copy(alpha=.5f)
+
+/** Glass over the live sky. Light and Dark keep a dark panel, because the sky's own light ink is written on it. */
+@Composable private fun SkyGlass(modifier:Modifier,radius:Dp,content:@Composable BoxScope.()->Unit) =
+    AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Floating,
+        surfaceTint=if(AksaraThemeState.isDefault)null else Color(0xFF0C1418).copy(alpha=.72f),content=content)
 
 @Composable private fun conditionLabel(condition:SkyCondition)=when(condition){
     SkyCondition.CLEAR->uiLabel("Clear","Cerah")
@@ -150,7 +156,9 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     val code=if(showingNow)current?.code?.takeIf{it>=0}?:hour?.code else hour?.code
     val scene=weatherScene(code,minute,hour?.isDay,day?.sunrise,day?.sunset,if(showingNow)current?.windKmh?:hour?.windKmh else hour?.windKmh,hour?.windFrom,hour?.rainMm)
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,expanded=true){
-        WeatherSceneView(scene,Modifier.matchParentSize())
+        val sky=rememberHazeState()
+        WeatherSceneView(scene,Modifier.matchParentSize().hazeSource(sky))
+        CompositionLocalProvider(LocalBackdrop provides sky){
         BoxWithConstraints(Modifier.fillMaxSize()){
             val body=maxHeight-56.dp
             val wide=maxWidth>maxHeight&&maxWidth>=560.dp||maxWidth>=840.dp
@@ -178,6 +186,7 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
                 }
             }
         }
+        }
     }
 }
 
@@ -201,14 +210,14 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
             feels?.let{AksaraText(uiLabel("Feels like ","Terasa seperti ")+degrees(it),size=14f,line=20f,color=sceneMuted)}
             Spacer(Modifier.height(10.dp))
             @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            SkyGlass(Modifier,22.dp){FlowRow(Modifier.padding(horizontal=14.dp,vertical=11.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
                 hour?.rain?.let{Reading("rain-drops",uiLabel("Rain chance","Kebarangkalian hujan"),"$it%")}
                 hour?.rainMm?.takeIf{it>0.0}?.let{Reading("ink-drop",uiLabel("Rainfall","Jumlah hujan"),String.format(Locale.US,"%.1f mm",it))}
                 (if(now)current?.windKmh?:hour?.windKmh else hour?.windKmh)?.let{Reading("wind",uiLabel("Wind","Angin"),"${it.roundToInt()} "+uiLabel("km/h","km/j"))}
                 hour?.gustKmh?.let{Reading("wind",uiLabel("Gusts","Angin kencang"),"${it.roundToInt()} "+uiLabel("km/h","km/j"))}
                 hour?.uv?.takeIf{it>0.0}?.let{Reading("uv-index","UV",String.format(Locale.US,"%.0f",it))}
                 (if(now)current?.humidity?:hour?.humidity else hour?.humidity)?.let{Reading("ink-drop",uiLabel("Humidity","Kelembapan"),"$it%")}
-            }
+            }}
             Spacer(Modifier.height(8.dp))
         }
         FeedNotice(model,allowed,celsius!=null,locale,onAllow,onRetry)
@@ -216,7 +225,7 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
 }
 
 @Composable private fun Reading(icon:String,label:String,value:String) {
-    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(scenePanel).padding(horizontal=11.dp,vertical=8.dp).semantics(mergeDescendants=true){},
+    Row(Modifier.semantics(mergeDescendants=true){},
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
         AksaraIcon(icon,Modifier.size(15.dp),sceneInk)
         AksaraText(label,size=11f,line=15f,color=sceneMuted)
@@ -245,7 +254,7 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
         else->null
     }
     if(text.isNotBlank())AksaraText(text,Modifier.widthIn(max=420.dp),size=if(hasReading)12f else 16f,line=if(hasReading)17f else 23f,color=if(hasReading)sceneMuted else sceneInk)
-    if(action!=null){Spacer(Modifier.height(10.dp));Box(Modifier.clip(RoundedCornerShape(16.dp)).background(scenePanel).aksaraBouncyClick(onClick=action.second).padding(horizontal=18.dp,vertical=13.dp)){AksaraText(action.first,size=14f,line=18f,weight=600,color=sceneInk)}}
+    if(action!=null){Spacer(Modifier.height(10.dp));SkyGlass(Modifier.aksaraBouncyClick(onClick=action.second),22.dp){AksaraText(action.first,Modifier.padding(horizontal=18.dp,vertical=13.dp),size=14f,line=18f,weight=600,color=sceneInk)}}
 }
 
 @Composable private fun ForecastPanel(modifier:Modifier,timeline:ForecastTimeline,index:Int,nowIndex:Int?,clock:Instant,metric:WeatherMetric,
@@ -257,7 +266,7 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     val shown=if(metric in metrics)metric else metrics.firstOrNull()
     val locale=if(uiLabel("en","ms")=="en")Locale.ENGLISH else Locale.forLanguageTag("ms-MY")
     val todayText=uiLabel("Today","Hari ini")
-    Column(modifier.clip(RoundedCornerShape(26.dp)).background(scenePanel).padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    SkyGlass(modifier,26.dp){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         if(shown!=null&&hours.size>=2){
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 metrics.forEach{option->
@@ -288,7 +297,7 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
             }
         }
         AksaraText(uiLabel("Open-Meteo forecast. Not an official METMalaysia warning.","Ramalan Open-Meteo. Bukan amaran rasmi METMalaysia."),size=10f,line=14f,color=sceneMuted)
-    }
+    }}
 }
 
 /** One day of real hourly samples. Drag or tap to choose an hour; TalkBack and keyboards move it in steps. */

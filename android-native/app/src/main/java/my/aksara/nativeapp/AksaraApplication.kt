@@ -37,7 +37,8 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
             ConcatApplication.PROCESS -> ConcatApplication.start(this) { integratedLook(this) }
             WardenApp.PROCESS -> WardenApp.start(this) { integratedLook(this) }
             NewPipeApp.PROCESS -> NewPipeApp.start(this,{integratedLook(this)})
-            MochyApp.PROCESS -> MochyApp.start(this)
+            // Mochy's process has folders of its own; Aksara's appearance is read from Aksara's.
+            MochyApp.PROCESS -> MochyApp.start(this) { integratedLook(baseContext) }
             BrowserApp.PROCESS -> BrowserApp.start(this, incognito = false) { integratedLook(this) }
             BrowserApp.INCOGNITO_PROCESS -> BrowserApp.start(this, incognito = true) { integratedLook(this) }
         }

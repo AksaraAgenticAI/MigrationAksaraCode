@@ -14,12 +14,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,19 +67,17 @@ val aksaraShadow: Shadow? get() = if (AksaraLook.isGlass) Shadow(Color(0x8F00000
 fun aksaraTypography(base: Typography): Typography {
     val font = aksaraFont()
     val shadow = aksaraShadow
-    return remember(base, font, shadow) {
-        fun TextStyle.own() = copy(fontFamily = font, shadow = shadow, letterSpacing = 0.sp)
-        with(base) {
-            Typography(
-                displayLarge.own(), displayMedium.own(), displaySmall.own(),
-                headlineLarge.own(), headlineMedium.own(), headlineSmall.own(),
-                titleLarge.own(), titleMedium.own(), titleSmall.own(),
-                bodyLarge.own(), bodyMedium.own(), bodySmall.own(),
-                labelLarge.own(), labelMedium.own(), labelSmall.own(),
-            )
-        }
-    }
+    return remember(base, font, shadow) { base.each { copy(fontFamily = font, shadow = shadow, letterSpacing = 0.sp) } }
 }
+
+/** Every style of this typography, changed by [change]. */
+fun Typography.each(change: TextStyle.() -> TextStyle) = Typography(
+    displayLarge.change(), displayMedium.change(), displaySmall.change(),
+    headlineLarge.change(), headlineMedium.change(), headlineSmall.change(),
+    titleLarge.change(), titleMedium.change(), titleSmall.change(),
+    bodyLarge.change(), bodyMedium.change(), bodySmall.change(),
+    labelLarge.change(), labelMedium.change(), labelSmall.change(),
+)
 
 /**
  * Aksara's glass behind a composable, or [flat] in Light and Dark. A [sheet] stands on the bottom edge: only its upper
@@ -106,6 +109,16 @@ fun Modifier.aksaraPane(shape: Shape, flat: Color, selected: Boolean = false): M
 @Composable
 fun Modifier.aksaraWallpaper(plain: Color): Modifier =
     if (AksaraLook.isGlass) picture(remember { WallpaperPicture() }, 0f, false) else background(plain)
+
+/** The wallpaper again in front of what scrolls, as strong as [strength] is opaque: what is behind it fades away. */
+@Composable
+fun Modifier.aksaraWallpaperFade(strength: Brush): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(strength, blendMode = BlendMode.DstIn)
+        }
+        .aksaraWallpaper(Color.Transparent)
 
 private val SELECTED = intArrayOf(android.R.attr.state_selected)
 private val UNSELECTED = intArrayOf()

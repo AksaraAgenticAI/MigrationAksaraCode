@@ -1,0 +1,2434 @@
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/App.kt b/app/src/main/kotlin/com/mochyy/mochymusic/App.kt
+index e93f431..c501350 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/App.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/App.kt
+@@ -46,6 +46,8 @@ import kotlinx.coroutines.flow.map
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.runBlocking
+ import kotlinx.coroutines.withContext
++import my.aksara.look.AksaraLook
++import my.aksara.look.AksaraWindows
+ import timber.log.Timber
+ import com.mochyy.mochymusic.link.isLowRamDevice
+ import com.mochyy.mochymusic.link.isTelevision
+@@ -360,8 +362,9 @@ class App private constructor(private val application: Application) : ContextWra
+ 
+         /** once per process, from the hosting application's onCreate */
+         @Synchronized
+-        fun start(application: Application) {
++        fun start(application: Application, look: () -> AksaraLook) {
+             if (started != null) return
++            AksaraWindows().follow(application, look)
+             attach(application)
+             started = App(application).also { it.onCreate() }
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+index 6016366..f46d58f 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+@@ -231,6 +231,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.map
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
++import my.aksara.look.aksaraWallpaper
+ import timber.log.Timber
+ import javax.inject.Inject
+ 
+@@ -1319,6 +1320,7 @@ class MainActivity : ComponentActivity() {
+                                                 },
+                                             )
+                                     ) {
++                                    if (com.mochyy.mochymusic.ui.theme.LookTheme.glass) Box(Modifier.fillMaxSize().aksaraWallpaper(Color.Black))
+                                     // skip route observation unless a look module actually supplied an app background
+                                     if (com.mochyy.mochymusic.modules.skin.ActiveSkin.appBackground != null) {
+                                         com.mochyy.mochymusic.ui.utils.OwnScope {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/core/AudioDeviceBottomSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/core/AudioDeviceBottomSheet.kt
+index 3a2f0a2..5224af0 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/core/AudioDeviceBottomSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/core/AudioDeviceBottomSheet.kt
+@@ -89,7 +89,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.ModalBottomSheet
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.SliderDefaults
+ import androidx.compose.material3.Surface
+@@ -132,6 +131,7 @@ import com.mochyy.mochymusic.constants.AudioQualityKey
+ import com.mochyy.mochymusic.utils.rememberEnumPreference
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.launch
++import my.aksara.look.AksaraBottomSheet
+ 
+ data class AudioDevice(
+     val name: String,
+@@ -305,7 +305,7 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
+         }
+     }
+ 
+-    ModalBottomSheet(
++    AksaraBottomSheet(
+         onDismissRequest = onDismiss,
+         sheetState = bottomSheetState,
+         modifier = modifier
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Dialog.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Dialog.kt
+index 28f967f..1695479 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Dialog.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Dialog.kt
+@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.focus.FocusRequester
+ import androidx.compose.ui.focus.focusRequester
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.input.ImeAction
+@@ -48,7 +49,12 @@ import androidx.compose.ui.window.Dialog
+ import androidx.compose.ui.window.DialogProperties
+ import com.mochyy.mochymusic.R
+ 
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import kotlinx.coroutines.delay
++import my.aksara.look.aksaraGlass
++
++@Composable
++private fun Modifier.glassDialog() = if (LookTheme.glass) aksaraGlass(28.dp, Color.Transparent) else this
+ 
+ @Composable
+ fun DefaultDialog(
+@@ -65,10 +71,11 @@ fun DefaultDialog(
+         properties = DialogProperties(usePlatformDefaultWidth = false)
+     ) {
+         Surface(
+-            modifier = Modifier.padding(24.dp),
++            modifier = Modifier.padding(24.dp).glassDialog(),
+             shape = AlertDialogDefaults.shape,
+-            color = com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(AlertDialogDefaults.containerColor),
+-            tonalElevation = if (com.mochyy.mochymusic.ui.theme.LookTheme.noGrey) 0.dp else AlertDialogDefaults.TonalElevation,
++            color = if (LookTheme.glass) Color.Transparent else LookTheme.cardFill(AlertDialogDefaults.containerColor),
++            contentColor = MaterialTheme.colorScheme.onSurface,
++            tonalElevation = if (LookTheme.noGrey || LookTheme.glass) 0.dp else AlertDialogDefaults.TonalElevation,
+             border = com.mochyy.mochymusic.ui.theme.LookTheme.border,
+         ) {
+             Column(
+@@ -190,10 +197,11 @@ fun ListDialog(
+         properties = DialogProperties(usePlatformDefaultWidth = false),
+     ) {
+         Surface(
+-            modifier = Modifier.padding(24.dp),
++            modifier = Modifier.padding(24.dp).glassDialog(),
+             shape = AlertDialogDefaults.shape,
+-            color = AlertDialogDefaults.containerColor,
+-            tonalElevation = AlertDialogDefaults.TonalElevation,
++            color = if (LookTheme.glass) Color.Transparent else AlertDialogDefaults.containerColor,
++            contentColor = MaterialTheme.colorScheme.onSurface,
++            tonalElevation = if (LookTheme.glass) 0.dp else AlertDialogDefaults.TonalElevation,
+         ) {
+             Column(
+                 horizontalAlignment = Alignment.CenterHorizontally,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
+index df85699..57b1f43 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
+@@ -32,6 +32,7 @@ import com.mochyy.mochymusic.ui.theme.LookShapes
+ import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.utils.rememberEnumPreference
+ import com.mochyy.mochymusic.utils.rememberPreference
++import my.aksara.look.aksaraGlass
+ 
+ // the floating chrome, the nav bar and the mini player, drawn to the figma with 131313 at 78% over the blurred app, a 2px white hairline at 5% just inside the edge and a faint shadow under it, both bars use what's here so they can't drift apart
+ 
+@@ -44,7 +45,12 @@ private val ChromeOutlineColor = Color.White.copy(alpha = 0.05f)
+ private val ChromeOutlineStroke = Stroke(ChromeOutlineWidthPx)
+ 
+ /** Lifts the chrome off a light page without looking like a dark halo on a black one. */
+-val ChromeShadow = Shadow(radius = 6.3.dp, color = Color.Black.copy(alpha = 0.12f), spread = 2.dp)
++val ChromeShadow: Shadow get() = if (aksaraChrome) NoShadow else FrostShadow
++private val FrostShadow = Shadow(radius = 6.3.dp, color = Color.Black.copy(alpha = 0.12f), spread = 2.dp)
++private val NoShadow = Shadow(radius = 0.dp, color = Color.Transparent)
++
++/** the bars are aksara's glass, unless a look brought a glass of its own */
++private val aksaraChrome: Boolean get() = LookTheme.glass && com.mochyy.mochymusic.modules.skin.ActiveSkin.glass == null
+ 
+ /** The lit tab's pill in the nav bar, and the round press behind the mini player's buttons. */
+ val ChromeHighlightColor: Color get() = if (LookTheme.pureOutline || LookTheme.noGrey) Color.Transparent else Color.White.copy(alpha = 0.1f)
+@@ -82,6 +88,11 @@ fun FrostedChromeGlass(
+     // lets chrome bars outside LocalAppContentObscured pause fallback captures behind the open player
+     obscured: (() -> Boolean)? = null,
+ ) {
++    if (aksaraChrome) {
++        // a lens over the wallpaper: nothing behind it is captured or blurred, so it costs less than the frost
++        Box(modifier.fillMaxSize().aksaraGlass(100.dp, GlassChromeColor))
++        return
++    }
+     if (LookTheme.noBlur) {
+         Box(modifier = modifier.fillMaxSize().background(LookTheme.cardFill(Color.Black)))
+         return
+@@ -175,6 +186,7 @@ fun DrawScope.drawChromeOutline(
+     cornerRadius: Float,
+     alpha: Float = 1f,
+ ) {
++    if (aksaraChrome) return
+     // a theme that draws things as lines puts its own line round the bars, square when its corners are
+     val line = LookTheme.line?.takeIf { LookTheme.outline > 0.dp }
+     val width = if (line != null) LookTheme.outline.toPx() else ChromeOutlineWidthPx
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/GlassKit.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/GlassKit.kt
+index 6f8dccf..df1d90e 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/GlassKit.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/GlassKit.kt
+@@ -38,6 +38,7 @@ import com.mochyy.mochymusic.constants.DisableBlurKey
+ import com.mochyy.mochymusic.link.isTelevision
+ import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.utils.rememberPreference
++import my.aksara.look.aksaraWallpaperFade
+ 
+ @Stable
+ class GlassState {
+@@ -703,6 +704,9 @@ fun GlassPillBackground(
+ 
+ enum class BlurDirection { TopToBottom, BottomToTop }
+ 
++private val WallpaperAbove = Brush.verticalGradient(0f to Color.Black, 0.6f to Color.Black, 1f to Color.Transparent)
++private val WallpaperBelow = Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Black, 1f to Color.Black)
++
+ // the hairline where a flat bar's blur stops, when progressive blur is off
+ private val FlatBarEdgeColor = Color.White.copy(alpha = 0.16f)
+ private val FlatBarEdgeWidth = 1.dp
+@@ -732,7 +736,14 @@ fun ProgressiveGlassBackground(
+     steps: Int = 5,
+     fallbackBlur: Boolean = true,
+     obscured: () -> Boolean = { false },
++    // true on a page that stands on aksara's wallpaper: what scrolls under the bar fades into it, without a blur to compute
++    onWallpaper: Boolean = false,
+ ) {
++    if (onWallpaper && LookTheme.glass) {
++        val strength = if (direction == BlurDirection.BottomToTop) WallpaperAbove else WallpaperBelow
++        Box(modifier.aksaraWallpaperFade(strength))
++        return
++    }
+     if (LookTheme.noBlur) {
+         val flat = LookTheme.cardFill(foundationColor ?: Color.Black)
+         val lineColor = LookTheme.line
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
+index 6bd2957..4dd9c7d 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
+@@ -118,6 +118,7 @@ import com.mochyy.mochymusic.playback.queues.YouTubeQueue
+ import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
+ import com.mochyy.mochymusic.ui.player.findPlaybackCanvas
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ import com.mochyy.mochymusic.ui.utils.resize
+@@ -157,6 +158,7 @@ import kotlin.math.PI
+ import kotlin.math.exp
+ import kotlin.math.floor
+ import kotlin.math.sin
++import my.aksara.look.aksaraWallpaperFade
+ 
+ /** the hero takes this share of the screen height (527 of 874 in the Figma frame) */
+ const val HeroHeightFraction = 0.6f
+@@ -1141,6 +1143,8 @@ private fun BoxScope.HeroBlurBand(
+ // the figma dim and the top and bottom gradients folded into one gradient, so it's one pass over the hero instead of three under every video frame
+ @Composable
+ internal fun BoxScope.HeroScrims() {
++    // the cover ends in black, or in the wallpaper the page stands on
++    val end = if (LookTheme.glass) 0.3f else 1f
+     Box(
+         modifier = Modifier
+             .matchParentSize()
+@@ -1154,16 +1158,19 @@ internal fun BoxScope.HeroScrims() {
+                     topEnd to heroScrimBlack(0f),
+                     bottomStart to heroScrimBlack(0f),
+                     bottomStart + 0.457f * (bottomEnd - bottomStart) to heroScrimBlack(0.59f),
+-                    bottomEnd to heroScrimBlack(1f),
+-                    1f to heroScrimBlack(1f),
++                    bottomEnd to heroScrimBlack(end),
++                    1f to heroScrimBlack(end),
+                     startY = 0f,
+                     endY = size.height,
+                 )
+                 onDrawBehind { drawRect(scrim) }
+             }
+     )
++    if (LookTheme.glass) Box(Modifier.matchParentSize().aksaraWallpaperFade(HeroIntoWallpaper))
+ }
+ 
++private val HeroIntoWallpaper = Brush.verticalGradient(0.7f to Color.Transparent, 1f to Color.Black)
++
+ private const val HeroDim = 0.36f
+ 
+ // a tv's hero: dark behind the words at the left and into the rows below, the cover at the right left as bright as it is
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HubCards.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HubCards.kt
+index c7c2b50..f288db5 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HubCards.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HubCards.kt
+@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.unit.Dp
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ 
+ val HubCardColor = Color(0xFF222225)
+@@ -18,6 +19,6 @@ val HubCardColor = Color(0xFF222225)
+ fun Modifier.hubCard(interaction: MutableInteractionSource, corner: Dp, onClick: () -> Unit, color: Color = HubCardColor): Modifier = this
+     .pressBounce(interaction, pressedScale = 0.97f)
+     .clip(RoundedCornerShape(corner))
+-    .background(color)
++    .background(LookTheme.glassFill(color))
+     .clickable(interaction, null, onClick = onClick)
+     .damageBoundary()
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt
+index 20969d2..a908221 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt
+@@ -23,6 +23,7 @@ import com.mochyy.mochymusic.R
+ import com.mochyy.mochymusic.ui.theme.LookShapes
+ import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
++import my.aksara.look.aksaraGlass
+ 
+ /**
+  * DropdownMenu that automatically adapts to the active [LookTheme]:
+@@ -57,12 +58,12 @@ fun LookDropdownMenu(
+     DropdownMenu(
+         expanded = expanded,
+         onDismissRequest = onDismissRequest,
+-        modifier = modifier,
++        modifier = if (LookTheme.glass) modifier.aksaraGlass(18.dp, container) else modifier,
+         offset = offset,
+         shape = shape,
+-        containerColor = container,
+-        tonalElevation = if (themed) 0.dp else 3.dp,
+-        shadowElevation = if (themed) 0.dp else 3.dp,
++        containerColor = if (LookTheme.glass) Color.Transparent else container,
++        tonalElevation = if (themed || LookTheme.glass) 0.dp else 3.dp,
++        shadowElevation = if (themed || LookTheme.glass) 0.dp else 3.dp,
+         border = border,
+         content = content,
+     )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PopupSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PopupSheet.kt
+index 0d42115..fa24f4f 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PopupSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PopupSheet.kt
+@@ -93,6 +93,7 @@ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.launch
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
++import my.aksara.look.aksaraGlass
+ 
+ // backing state for a popup sheet stack, three composition local copies exist so menus, info pages and overlays like donate don't fight over one showing slot
+ @Stable
+@@ -544,6 +545,10 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
+         }
+     }
+ 
++    // aksara's glass, unless the sheet has a colour that means something or a look brought its own sheet
++    val glassSheet = com.mochyy.mochymusic.ui.theme.LookTheme.glass && activeSheet == null &&
++        frame.surface.let { it == null || it.alpha < 1f || com.mochyy.mochymusic.ui.theme.LookTheme.isPlain(it) }
++
+     fun settle(velocityPx: Float) {
+         pulling = false
+         if (!currentInteractive) {
+@@ -696,10 +701,11 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
+                 this.shape = shape
+                 clip = true
+             }
+-            .drawBehind {
++            .then(
++                if (glassSheet) Modifier.aksaraGlass(if (effectiveFloating) FloatingCorner else if (centred) 28.dp else 24.dp, defaultSurface, sheet = !centred && !effectiveFloating)
+                 // steps up to the row gray as it recedes, so the strip peeking above the front sheet reads as its own layer
+-                drawRect(surfaceColor())
+-            }
++                else Modifier.drawBehind { drawRect(surfaceColor()) }
++            )
+             .then(if (sheetStroke != null) Modifier.border(sheetStroke, sheetStrokeColor, shape) else Modifier)
+             // the whole sheet is a touch target, or a tap on an empty patch fell through to the backdrop or the sheet behind and closed something
+             .pointerInput(Unit) {}
+@@ -720,7 +726,7 @@ private fun BoxWithConstraintsScope.PopupSheetFrame(
+             minHeight = minHeight,
+             dragHandle = dragHandle,
+             bend = remember(bend) { { bend.value } },
+-            surfaceColor = surfaceColor,
++            surfaceColor = surfaceColor.takeIf { !glassSheet },
+             contentModifier = Modifier.nestedScroll(nestedScrollConnection),
+             bodyModifier = Modifier.onPlaced { frame.bodyCoords = it },
+         )
+@@ -834,7 +840,8 @@ private fun SheetBody(
+     minHeight: Dp,
+     dragHandle: Modifier,
+     bend: () -> Float,
+-    surfaceColor: () -> Color,
++    // null on glass, which has no colour the rows could melt into
++    surfaceColor: (() -> Color)?,
+     contentModifier: Modifier,
+     bodyModifier: Modifier = Modifier,
+ ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SettingsGroup.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SettingsGroup.kt
+index 661eaff..cea999a 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SettingsGroup.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SettingsGroup.kt
+@@ -49,6 +49,7 @@ import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ import com.mochyy.mochymusic.ui.utils.animateFloatOnChange
++import my.aksara.look.aksaraGlass
+ 
+ private val ClassicCardShape by squarable { RoundedCornerShape(20.dp) }
+ private val GroupedCardShape by squarable { RoundedCornerShape(28.dp) }
+@@ -151,10 +152,10 @@ private fun GroupedItems(items: List<SettingsItem>) {
+     val clusters = remember(items) { clusterItems(items) }
+ 
+     Card(
+-        modifier = Modifier.fillMaxWidth(),
++        modifier = Modifier.fillMaxWidth().then(if (LookTheme.glass) Modifier.aksaraGlass(24.dp, Color.Transparent) else Modifier),
+         shape = GroupedCardShape,
+         colors = CardDefaults.cardColors(
+-            containerColor = LookTheme.cardFill(com.mochyy.mochymusic.ui.screens.search.SearchColors.Field)
++            containerColor = if (LookTheme.glass) Color.Transparent else LookTheme.cardFill(com.mochyy.mochymusic.ui.screens.search.SearchColors.Field)
+         ),
+         border = LookTheme.border,
+         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt
+index 734c730..eee0505 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt
+@@ -260,6 +260,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
+                         .graphicsLayer { alpha = collapseProgress }
+                 ) {
+                     ProgressiveGlassBackground(
++                    onWallpaper = true,
+                         state = glassState,
+                         maxBlurRadius = { 40f },
+                         foundationColor = headerFoundationColor.copy(alpha = 0.55f),
+@@ -284,7 +285,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
+                                 } else {
+                                     SolidColor(Color.Black.copy(alpha = FlatBarScrimAlpha))
+                                 }
+-                                onDrawBehind { drawRect(brush = gradient) }
++                                onDrawBehind { if (!LookTheme.glass) drawRect(brush = gradient) }
+                             }
+                     )
+                 }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt
+index 6a100fb..7d3258f 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt
+@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.launch
+ import java.util.concurrent.atomic.AtomicLong
+ import kotlin.math.roundToInt
++import my.aksara.look.aksaraGlass
+ 
+ @androidx.compose.runtime.Immutable
+ data class TopToast(
+@@ -171,9 +172,8 @@ private fun ToastPill(toast: TopToast) {
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .graphicsLayer { translationY = lift.value }
+-                .then(if (toastBorder == null) Modifier.shadow(14.dp, toastShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
+-                .clip(toastShape)
+-                .background(ToastCard)
++                .then(if (toastBorder == null && !com.mochyy.mochymusic.ui.theme.LookTheme.glass) Modifier.shadow(14.dp, toastShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
++                .then(if (com.mochyy.mochymusic.ui.theme.LookTheme.glass) Modifier.aksaraGlass(30.dp, ToastCard) else Modifier.clip(toastShape).background(ToastCard))
+                 .then(if (toastBorder != null) Modifier.border(toastBorder, toastShape) else Modifier)
+             .pointerInput(toast.id) {
+                 // dragging up closes it; it follows the finger only that way
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
+index ba06b7a..af1a905 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
+@@ -71,6 +71,7 @@ import com.mochyy.mochymusic.ui.component.onChrome
+ import com.mochyy.mochymusic.ui.component.rememberSheetGrabberBend
+ import com.mochyy.mochymusic.ui.component.underSheetHandle
+ import com.mochyy.mochymusic.modules.skin.ActiveSkin
++import my.aksara.look.aksaraGlass
+ 
+ val MenuSurface: Color get() = com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(Color(0xFF0B0B0C))
+ val MenuRowSurface: Color get() = com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(Color(0xFF161619))
+@@ -352,6 +353,7 @@ fun MenuSheetSurface(
+         val activeSheet = ActiveSkin.sheet
+         val sheetBaseColor = resolvedSheetSurface()
+         val sheetRecedeColor = resolvedSheetRowSurface()
++        val glassSheet = com.mochyy.mochymusic.ui.theme.LookTheme.glass && activeSheet == null
+         val sheetDim = activeSheet?.sheet?.dim ?: 0.6f
+         val sheetStroke = activeSheet?.sheet?.stroke ?: com.mochyy.mochymusic.ui.theme.LookTheme.outline.takeIf { it > 0.dp }
+         val sheetStrokeColor = activeSheet?.sheet?.strokeColor?.onChrome(
+@@ -543,10 +545,11 @@ fun MenuSheetSurface(
+                     shape = sheetShape
+                     clip = true
+                 }
+-                .drawBehind {
++                .then(
++                    if (glassSheet) Modifier.aksaraGlass(if (floating) FloatingCorner else 30.dp, sheetBaseColor, sheet = !floating)
+                     // steps up to the row gray as it recedes so the strip peeking above the sheet in front reads as its own layer instead of melting into it
+-                    drawRect(surfaceColor())
+-                }
++                    else Modifier.drawBehind { drawRect(surfaceColor()) }
++                )
+                 .then(if (sheetStroke != null) Modifier.border(sheetStroke, sheetStrokeColor, sheetShape) else Modifier)
+         ) {
+             val dragHandle = Modifier.draggable(
+@@ -567,7 +570,7 @@ fun MenuSheetSurface(
+ 
+             SheetHandleRow(
+                 bend = remember(bend) { { bend.value } },
+-                fade = surfaceColor,
++                fade = surfaceColor.takeIf { !glassSheet },
+                 // the bar sits low in its row, so the strip a covered sheet peeks above the one in front still shows it
+                 barOffset = 6.dp,
+                 modifier = Modifier
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ComingSoonScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ComingSoonScreen.kt
+index adf06f8..08e36d7 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ComingSoonScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ComingSoonScreen.kt
+@@ -3,6 +3,7 @@
+ package com.mochyy.mochymusic.ui.screens
+ 
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableSystemBars
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Box
+@@ -45,7 +46,7 @@ fun ComingSoonScreen(
+     Column(
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(MaterialTheme.colorScheme.background)
++            .background(LookTheme.page)
+     ) {
+         Row(
+             verticalAlignment = Alignment.CenterVertically,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
+index 225e6ea..cce1b86 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
+@@ -1893,6 +1893,7 @@ fun HomeScreen(
+                             }
+                     ) {
+                         ProgressiveGlassBackground(
++                    onWallpaper = true,
+                             state = homeGlassState,
+                             maxBlurRadius = { 50f },
+                             foundationColor = backgroundColor,
+@@ -1919,7 +1920,7 @@ fun HomeScreen(
+                                     androidx.compose.ui.graphics.SolidColor(Color.Black.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
+                                 }
+                                 onDrawBehind {
+-                                    drawRect(brush = fade, alpha = heroScrollProgressProvider().coerceIn(0f, 1f))
++                                    if (!com.mochyy.mochymusic.ui.theme.LookTheme.glass) drawRect(brush = fade, alpha = heroScrollProgressProvider().coerceIn(0f, 1f))
+                                 }
+                             }
+                     )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt
+index 07ca8dd..73e7b80 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt
+@@ -316,7 +316,7 @@ private fun NavGraphBuilder.settingsGridComposable(
+                         sourceCornerRadius = com.mochyy.mochymusic.ui.screens.settings.SettingsGridCardCornerRadius,
+                         requireSource = true,
+                     )
+-                    .background(if (customBg) androidx.compose.ui.graphics.Color.Transparent else androidx.compose.ui.graphics.Color.Black),
++                    .background(if (customBg) androidx.compose.ui.graphics.Color.Transparent else com.mochyy.mochymusic.ui.theme.LookTheme.page),
+             ) {
+                 content(entry)
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt
+index 47d9ee8..08c80f2 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt
+@@ -604,11 +604,11 @@ fun LabSelect(
+                 shape = androidx.compose.foundation.shape.RoundedCornerShape(pillCorner.value)
+                 clip = true
+             }
+-            .background(LabSelectColor)
++            .background(LookTheme.glassFill(LabSelectColor))
+     } else {
+         Modifier
+             .clip(LabSelectShape)
+-            .background(LabSelectColor)
++            .background(LookTheme.glassFill(LabSelectColor))
+             .border(1.dp, edge, LabSelectShape)
+     }
+     Column(
+@@ -648,7 +648,7 @@ fun LabSelect(
+             exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
+         ) {
+             Column {
+-                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(LabSelectEdge))
++                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(LookTheme.glassFill(LabSelectEdge)))
+                 Column(
+                     Modifier
+                         .heightIn(max = maxListHeight)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabPage.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabPage.kt
+index 053bb59..6f7cae5 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabPage.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabPage.kt
+@@ -67,6 +67,7 @@ import com.mochyy.mochymusic.R
+ import com.mochyy.mochymusic.ui.component.BlurEffectCache
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import kotlin.math.roundToInt
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+@@ -115,7 +116,7 @@ fun AudioLabPage(
+     SubcomposeLayout(
+         modifier = modifier
+             .fillMaxSize()
+-            .background(Color.Black),
++            .background(LookTheme.page),
+     ) { constraints ->
+         val maxWidth = constraints.maxWidth.toDp()
+         val viewport = constraints.maxHeight.toDp()
+@@ -248,7 +249,7 @@ fun LabGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
+         modifier = modifier
+             .fillMaxWidth()
+             .clip(LabGroupShape)
+-            .background(Color(0xFF1A1A1C))
++            .background(LookTheme.glassFill(Color(0xFF1A1A1C)))
+             .padding(12.dp),
+         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+         content = content,
+@@ -326,7 +327,7 @@ private fun LabBadge(text: String) {
+     Box(
+         modifier = Modifier
+             .clip(RoundedCornerShape(50))
+-            .background(Color(0xFF2C2C2E))
++            .background(LookTheme.glassFill(Color(0xFF2C2C2E)))
+             .border(1.5.dp, Color(0xFFFFF59D), RoundedCornerShape(50))
+             .padding(horizontal = 12.dp, vertical = 3.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt
+index d770063..da5aca5 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt
+@@ -54,6 +54,7 @@ import com.mochyy.mochymusic.constants.ProviderWaitMinSeconds
+ import com.mochyy.mochymusic.ui.component.DefaultPlayerSeekBarSlider
+ import com.mochyy.mochymusic.ui.component.SettingsItem
+ import com.mochyy.mochymusic.ui.screens.settings.ValueTitle
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import kotlin.math.roundToInt
+ import com.mochyy.mochymusic.constants.StudioForVideosKey
+ import com.mochyy.mochymusic.module.ServiceIds
+@@ -333,7 +334,7 @@ private fun ProviderOrderSection(
+                 modifier = Modifier
+                     .size(34.dp)
+                     .clip(CircleShape)
+-                    .background(PlusButtonBg)
++                    .background(LookTheme.glassFill(PlusButtonBg))
+                     .clickable(onClick = onAddClick),
+                 contentAlignment = Alignment.Center,
+             ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/LabHeaderCard.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/LabHeaderCard.kt
+index 8e102d4..4e09c9c 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/LabHeaderCard.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/LabHeaderCard.kt
+@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.em
+ import androidx.compose.ui.unit.sp
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ 
+@@ -50,7 +51,7 @@ internal fun LabHeaderCardFrame(modifier: Modifier = Modifier, content: @Composa
+         modifier = modifier
+             .size(LabCardWidth, LabCardHeight)
+             .clip(CardShape)
+-            .background(CardColor)
++            .background(LookTheme.glassFill(CardColor))
+             .border(1.5.dp, CardEdge, CardShape),
+         content = content,
+     )
+@@ -93,7 +94,7 @@ internal fun LabCardFace(
+                 .fillMaxWidth()
+                 .weight(1f)
+                 .clip(RoundedCornerShape(18.dp))
+-                .background(PanelColor),
++                .background(LookTheme.glassFill(PanelColor)),
+         ) {
+             bars(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 14.dp))
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt
+index 8c5263b..4641280 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt
+@@ -81,6 +81,7 @@ import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
+ import com.mochyy.mochymusic.ui.screens.settings.appmanager.StackIconView
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import kotlin.math.abs
+ import kotlin.math.roundToInt
+@@ -212,7 +213,7 @@ internal fun ProviderOrderBoard(
+                             .offset { IntOffset(0, (slotIndex * slotPx).roundToInt()) }
+                             .size(badgeSize)
+                             .clip(CircleShape)
+-                            .background(StepCircleBg),
++                            .background(LookTheme.glassFill(StepCircleBg)),
+                         contentAlignment = Alignment.Center,
+                     ) {
+                         AnimatedContent(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/chylog/ChyLogsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/chylog/ChyLogsScreen.kt
+index f729fa7..7fd1b22 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/chylog/ChyLogsScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/chylog/ChyLogsScreen.kt
+@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
+ import com.mochyy.mochymusic.BuildConfig
+ import com.mochyy.mochymusic.R
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.utils.chylog.ChyLog
+ import com.mochyy.mochymusic.utils.chylog.ChyLogEntries
+ import com.mochyy.mochymusic.utils.chylog.ChyLogEntry
+@@ -105,7 +106,7 @@ fun ChyLogsScreen(onRestart: () -> Unit) {
+     Column(
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(Color.Black)
++            .background(LookTheme.page)
+             .verticalScroll(rememberScrollState())
+             .windowInsetsPadding(WindowInsets.systemBars)
+             .padding(horizontal = Gutter),
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt
+index cc3f39b..de54a2a 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt
+@@ -54,6 +54,7 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
+ import com.mochyy.mochymusic.ui.component.pressBounce
+ import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import dagger.hilt.android.EntryPointAccessors
+ 
+ private val PillSurface = Color(0xFF1C1C1F)
+@@ -107,7 +108,7 @@ fun ControllingPill(
+                     .semantics { contentDescription = label }
+                     .pressBounce(interaction, pressedScale = 0.92f)
+                     .clip(CircleShape)
+-                    .background(PillSurface)
++                    .background(LookTheme.glassFill(PillSurface))
+                     .clickable(interactionSource = interaction, indication = RemoteFocus) { menuState.showRoomSheet(navController) }
+                     .padding(horizontal = 6.dp, vertical = 5.dp),
+                 contentAlignment = Alignment.CenterStart,
+@@ -172,7 +173,7 @@ fun ControllingPill(
+                 .semantics { contentDescription = label }
+                 .pressBounce(interaction, pressedScale = 0.92f)
+                 .clip(CircleShape)
+-                .background(PillSurface)
++                .background(LookTheme.glassFill(PillSurface))
+                 .clickable(interactionSource = interaction, indication = RemoteFocus) { sheets.showDeviceSheet(link, device.id) }
+                 .padding(start = 10.dp, end = 9.dp, top = 7.dp, bottom = 7.dp),
+             verticalAlignment = Alignment.CenterVertically,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/equalizer/AutoEqTab.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/equalizer/AutoEqTab.kt
+index 6e82083..aa1eb32 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/equalizer/AutoEqTab.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/equalizer/AutoEqTab.kt
+@@ -86,6 +86,7 @@ import com.mochyy.mochymusic.ui.screens.audiolab.LabTextAction
+ import com.mochyy.mochymusic.ui.screens.audiolab.LabToggleRow
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.viewmodels.AudioLabViewModel
+ import com.mochyy.mochymusic.viewmodels.AutoEqIndex
+@@ -294,7 +295,7 @@ private fun SelectedHeadphone(
+ @Composable
+ private fun FormGlyph(form: HeadphoneForm) {
+     Box(
+-        modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
++        modifier = Modifier.size(40.dp).clip(CircleShape).background(LookTheme.glassFill(Color(0xFF2C2C2E))),
+         contentAlignment = Alignment.Center,
+     ) {
+         Icon(painterResource(R.drawable.headset_applemusic), null, tint = Color.White, modifier = Modifier.size(20.dp))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryLocalTab.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryLocalTab.kt
+index 42b8a16..e03e2af 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryLocalTab.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryLocalTab.kt
+@@ -40,6 +40,7 @@ import androidx.navigation.NavController
+ import com.mochyy.mochymusic.R
+ import com.mochyy.mochymusic.importer.LocalFolderPaths
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.viewmodels.LocalFolderCard
+ import com.mochyy.mochymusic.viewmodels.LocalFolderTreeRow
+ import com.mochyy.mochymusic.viewmodels.LocalFolders
+@@ -207,7 +208,7 @@ private fun AddFolderCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+     ) {
+         Box(
+             contentAlignment = Alignment.Center,
+-            modifier = Modifier.size(28.dp).clip(CircleShape).background(AddFolderOutline),
++            modifier = Modifier.size(28.dp).clip(CircleShape).background(LookTheme.glassFill(AddFolderOutline)),
+         ) {
+             Icon(
+                 painter = painterResource(R.drawable.add),
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryOfflineTab.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryOfflineTab.kt
+index d63c3cf..0435bd5 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryOfflineTab.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryOfflineTab.kt
+@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.sp
+ import com.mochyy.mochymusic.ui.screens.search.SearchColors
+ import com.mochyy.mochymusic.ui.screens.search.SearchHorizontalPadding
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import androidx.compose.foundation.lazy.LazyListScope
+ import androidx.compose.foundation.lazy.items
+@@ -105,7 +106,7 @@ private fun OfflineHeaderPill(icon: Int, text: String, onClick: () -> Unit) {
+         verticalAlignment = Alignment.CenterVertically,
+         modifier = Modifier
+             .clip(RoundedCornerShape(percent = 50))
+-            .background(OfflinePillFill)
++            .background(LookTheme.glassFill(OfflinePillFill))
+             .clickable(role = Role.Button, onClick = onClick)
+             .heightIn(min = 32.dp)
+             .padding(start = 10.dp, end = 14.dp),
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryScaffold.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryScaffold.kt
+index b92c0fe..1f380f4 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryScaffold.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryScaffold.kt
+@@ -35,6 +35,7 @@ import com.mochyy.mochymusic.ui.screens.search.SearchField
+ import com.mochyy.mochymusic.ui.screens.search.SearchGlassTopBar
+ import com.mochyy.mochymusic.ui.screens.search.SearchHorizontalPadding
+ import com.mochyy.mochymusic.ui.screens.search.searchTopBarHeight
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.viewmodels.ShelfAlbum
+ import com.mochyy.mochymusic.module.catalog.AlbumItem
+ import com.mochyy.mochymusic.module.catalog.CatalogArtistRef as InnertubeArtist
+@@ -63,7 +64,7 @@ fun LibraryScaffold(
+     Box(
+         modifier = modifier
+             .fillMaxSize()
+-            .background(SearchColors.page(pureBlack)),
++            .background(LookTheme.page),
+     ) {
+         // only the list is recorded, the top bar draws this recording as its glass so recording the bar too made the node draw itself and crashed natively when a scroll settled with the title collapsed, and it's recorded while scrolling so the blur stays up
+         Box(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
+index 73aff46..788d0db 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
+@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
+ import com.mochyy.mochymusic.R
+ import com.mochyy.mochymusic.ui.screens.search.SearchColors
+ import com.mochyy.mochymusic.ui.screens.search.SearchHorizontalPadding
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.viewmodels.LibraryShelfKind
+ import com.mochyy.mochymusic.ui.component.RemoteFocus
+@@ -172,7 +173,7 @@ fun LibraryManagePill(text: String, onClick: () -> Unit, modifier: Modifier = Mo
+             contentAlignment = Alignment.Center,
+             modifier = Modifier
+                 .clip(RoundedCornerShape(percent = 50))
+-                .background(Color(0xFF2E2E31))
++                .background(LookTheme.glassFill(Color(0xFF2E2E31)))
+                 .clickable(role = Role.Button, onClick = onClick)
+                 .heightIn(min = 30.dp)
+                 .padding(horizontal = 18.dp, vertical = 6.dp),
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LocalFolderScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LocalFolderScreen.kt
+index 12e7afb..b15cce7 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LocalFolderScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LocalFolderScreen.kt
+@@ -66,6 +66,7 @@ import com.mochyy.mochymusic.ui.menu.SongMenu
+ import com.mochyy.mochymusic.ui.screens.search.SearchColors
+ import com.mochyy.mochymusic.ui.screens.search.SearchHorizontalPadding
+ import com.mochyy.mochymusic.ui.screens.search.rememberCollapseProgress
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.viewmodels.LocalFolderCard
+ import com.mochyy.mochymusic.viewmodels.LocalFolderPage
+@@ -268,7 +269,7 @@ private fun FolderPathChips(page: LocalFolderPage, onOpen: (String) -> Unit) {
+             verticalAlignment = Alignment.CenterVertically,
+             modifier = Modifier
+                 .clip(RoundedCornerShape(percent = 50))
+-                .background(ChipTrack)
++                .background(LookTheme.glassFill(ChipTrack))
+                 .padding(3.dp),
+         ) {
+             page.crumbs.forEachIndexed { index, crumb ->
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt
+index 1261d36..fc76772 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt
+@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyRow
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.lazy.rememberLazyListState
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+@@ -161,6 +160,7 @@ import com.mochyy.mochymusic.viewmodels.LocalPlaylistViewModel
+ import com.mochyy.mochymusic.backend.CatalogBackend
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.launch
++import my.aksara.look.AksaraAlertDialog
+ import sh.calvin.reorderable.ReorderableItem
+ import sh.calvin.reorderable.rememberReorderableLazyListState
+ import java.time.LocalDateTime
+@@ -1090,7 +1090,7 @@ fun LocalPlaylistScreen(
+     }
+ 
+     if (showSortDialog) {
+-        AlertDialog(
++        AksaraAlertDialog(
+             onDismissRequest = { showSortDialog = false },
+             title = { Text(stringResource(R.string.playlist_sort_order)) },
+             text = {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
+index b505c88..f8da966 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
+@@ -80,6 +80,7 @@ import com.mochyy.mochymusic.ui.screens.settings.figureSp
+ import com.mochyy.mochymusic.ui.screens.setup.onboarding.idCardName
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableSystemBars
+ import com.mochyy.mochymusic.viewmodels.ListenTotal
+@@ -198,7 +199,7 @@ internal fun UserProfilePage(
+                 .padding(horizontal = 30.dp)
+                 .fillMaxWidth()
+                 .height(1.dp)
+-                .background(DividerGrey),
++                .background(LookTheme.glassFill(DividerGrey)),
+         )
+         Spacer(Modifier.height(24.dp))
+         ListensRow(state, viewModel, onOpenStats = { navController.navigate("stats") })
+@@ -258,7 +259,7 @@ private fun EditProfilePill(onClick: () -> Unit, modifier: Modifier = Modifier)
+         ),
+         modifier = modifier
+             .clip(CircleShape)
+-            .background(PillGrey)
++            .background(LookTheme.glassFill(PillGrey))
+             .clickable(onClick = onClick)
+             .padding(horizontal = 15.dp, vertical = 8.dp),
+     )
+@@ -297,7 +298,7 @@ private fun ListensCard(total: ListenTotal, width: Dp, onClick: () -> Unit, modi
+         modifier = modifier
+             .width(width)
+             .clip(RoundedCornerShape(18.dp))
+-            .background(ListensCardGrey)
++            .background(LookTheme.glassFill(ListensCardGrey))
+             .clickable(onClick = onClick)
+             .padding(start = 22.dp, end = 16.dp, top = 18.dp, bottom = 14.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt
+index 519fafa..ade63a6 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt
+@@ -90,6 +90,7 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
+ import com.mochyy.mochymusic.ui.screens.showEditHomeSheet
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.utils.rememberPreference
+@@ -331,7 +332,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
+                     modifier = Modifier
+                         .fillMaxWidth()
+                         .clip(RoundedCornerShape(18.dp))
+-                        .background(PopupCardSurface)
++                        .background(LookTheme.glassFill(PopupCardSurface))
+                         .drawBehind {
+                             val spacing = 14.dp.toPx()
+                             val radius = 1.dp.toPx()
+@@ -434,7 +435,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .clip(RoundedCornerShape(16.dp))
+-                            .background(PopupCardSurface),
++                            .background(LookTheme.glassFill(PopupCardSurface)),
+                     ) {
+                         otherProfiles.forEachIndexed { index, profile ->
+                             if (index > 0) {
+@@ -554,7 +555,7 @@ private fun MorphAvatarCircle(
+         contentAlignment = Alignment.Center,
+         modifier = modifier
+             .clip(CircleShape)
+-            .background(Color(0xFF2B2B30))
++            .background(LookTheme.glassFill(Color(0xFF2B2B30)))
+             .then(
+                 if (borderAlpha > 0.01f) {
+                     Modifier.border(1.5.dp, Color.White.copy(alpha = 0.85f * borderAlpha), CircleShape)
+@@ -602,7 +603,7 @@ private fun PopupActionRow(
+         modifier = Modifier
+             .fillMaxWidth()
+             .clip(RoundedCornerShape(14.dp))
+-            .background(PopupCardSurface)
++            .background(LookTheme.glassFill(PopupCardSurface))
+             .clickable(enabled = enabled, onClick = onClick)
+             .padding(horizontal = 12.dp, vertical = 10.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileSheetHost.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileSheetHost.kt
+index 030edaf..b7ab943 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileSheetHost.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileSheetHost.kt
+@@ -65,6 +65,7 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
+ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
+ import com.mochyy.mochymusic.ui.screens.setup.onboarding.idCardName
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import kotlin.math.roundToInt
+ 
+@@ -258,7 +259,7 @@ private fun FlyingCard(controller: ProfileSheetController, origin: OriginHolder)
+                 shape = RoundedCornerShape(CardCorner)
+                 clip = true
+             }
+-            .background(ProfileRowSurface),
++            .background(LookTheme.glassFill(ProfileRowSurface)),
+     ) {
+         // 1) Fading ID-card chrome (card number header, "ID CARD OF", joined date) - photo & name fly separately below
+         Box(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfilesSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfilesSheet.kt
+index 806cd3b..a5dc626 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfilesSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfilesSheet.kt
+@@ -78,6 +78,7 @@ import com.mochyy.mochymusic.ui.screens.recap.Emphasized
+ import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
+ import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbError
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.viewmodels.TransferStep
+ import com.mochyy.mochymusic.viewmodels.TransferViewModel
+@@ -316,7 +317,7 @@ internal fun ProfileRowFace(profile: MochyProfile, modifier: Modifier = Modifier
+             .fillMaxWidth()
+             .height(84.dp)
+             .clip(RoundedCornerShape(22.dp))
+-            .background(ProfileRowSurface),
++            .background(LookTheme.glassFill(ProfileRowSurface)),
+     ) {
+         Spacer(Modifier.width(16.dp))
+         Box(contentAlignment = Alignment.Center) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/recap/StatsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/recap/StatsScreen.kt
+index 4221c39..1694762 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/recap/StatsScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/recap/StatsScreen.kt
+@@ -86,6 +86,7 @@ import com.mochyy.mochymusic.ui.component.PopupSheetHandle
+ import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
+ import com.mochyy.mochymusic.ui.component.glassRoot
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.resize
+ import com.mochyy.mochymusic.ui.utils.stableSystemBars
+ import com.mochyy.mochymusic.utils.rememberPreference
+@@ -203,7 +204,7 @@ fun StatsScreen(navController: NavController) {
+             }
+     }
+ 
+-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
++    Box(modifier = Modifier.fillMaxSize().background(LookTheme.page)) {
+         Box(modifier = Modifier.fillMaxSize().glassRoot(glassState, isActive = { collapse > 0f })) {
+             LazyColumn(
+                 state = listState,
+@@ -326,6 +327,7 @@ fun StatsScreen(navController: NavController) {
+         ) {
+             if (showGlass) {
+                 ProgressiveGlassBackground(
++                    onWallpaper = true,
+                     state = glassState,
+                     maxBlurRadius = { 50f * collapse },
+                     foundationColor = Color.Black.copy(alpha = 0.5f),
+@@ -339,7 +341,9 @@ fun StatsScreen(navController: NavController) {
+                     .rememberProgressiveBlur()
+             Box(
+                 Modifier.fillMaxSize().background(
+-                    if (progressiveBar) {
++                    if (LookTheme.glass) {
++                        androidx.compose.ui.graphics.SolidColor(Color.Transparent)
++                    } else if (progressiveBar) {
+                         Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.7f), Color.Transparent))
+                     } else {
+                         androidx.compose.ui.graphics.SolidColor(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/LocalSearchScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/LocalSearchScreen.kt
+index da52f86..735e7ee 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/LocalSearchScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/LocalSearchScreen.kt
+@@ -63,6 +63,7 @@ import com.mochyy.mochymusic.ui.component.LocalMenuState
+ import com.mochyy.mochymusic.ui.component.PlaylistListItem
+ import com.mochyy.mochymusic.ui.component.SongListItem
+ import com.mochyy.mochymusic.ui.menu.SongMenu
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.utils.listItemShape
+ import com.mochyy.mochymusic.viewmodels.LocalFilter
+ import com.mochyy.mochymusic.viewmodels.LocalSearchViewModel
+@@ -118,7 +119,7 @@ fun LocalSearchScreen(
+             .asPaddingValues(),
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
++            .background(LookTheme.page)
+             .let { base ->
+                 if (isLandscape) {
+                     base.windowInsetsPadding(
+@@ -131,7 +132,7 @@ fun LocalSearchScreen(
+             Box(
+                 modifier = Modifier
+                     .fillMaxWidth()
+-                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
++                    .background(LookTheme.page)
+             ) {
+                 ChipsRow(
+                     chips = listOf(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt
+index e5ebce7..dee2ad7 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt
+@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.WindowInsets
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import androidx.compose.foundation.layout.height
+@@ -321,7 +322,7 @@ fun OnlineSearchResult(
+     Box(
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(SearchColors.page(pureBlack))
++            .background(LookTheme.page)
+     ) {
+         Box(
+             modifier = Modifier
+@@ -831,7 +832,7 @@ fun OnlineSearchResult(
+                     modifier = Modifier
+                         .fillMaxSize()
+                         .graphicsLayer { alpha = searchActiveProgress.value.coerceIn(0f, 1f) }
+-                        .background(SearchColors.page(pureBlack)),
++                        .background(LookTheme.page),
+                 ) {
+                     Box(
+                         modifier = Modifier
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchScreen.kt
+index 0a959d8..06e676c 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchScreen.kt
+@@ -66,6 +66,7 @@ import com.mochyy.mochymusic.models.toMediaMetadata
+ import com.mochyy.mochymusic.playback.queues.YouTubeQueue
+ import com.mochyy.mochymusic.ui.component.LocalMenuState
+ import com.mochyy.mochymusic.ui.component.YouTubeListItem
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.utils.listItemShape
+ import com.mochyy.mochymusic.utils.getGroupedShape
+ import androidx.compose.material3.Surface
+@@ -140,7 +141,7 @@ fun OnlineSearchScreen(
+         contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues(),
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
++            .background(LookTheme.page)
+     ) {
+         // an empty field shows what was opened from search lately, like spotify's recent searches
+         if (query.isEmpty()) {
+@@ -416,7 +417,7 @@ fun OnlineSearchScreen(
+                             }
+                         }
+                     )
+-                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
++                    .background(LookTheme.page)
+                     .animateItem()
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+index 9442949..e77c611 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+@@ -105,6 +105,7 @@ import com.mochyy.mochymusic.ui.utils.resize
+ import com.mochyy.mochymusic.ui.component.containerTransformSource
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.ui.component.RemoteFocus
++import my.aksara.look.aksaraGlass
+ 
+ val SearchHorizontalPadding = 24.dp
+ 
+@@ -255,6 +256,7 @@ fun SearchGlassTopBar(
+                     }
+             ) {
+                 ProgressiveGlassBackground(
++                    onWallpaper = true,
+                     state = glassState,
+                     maxBlurRadius = { 42f },
+                     foundationColor = pageColor,
+@@ -267,7 +269,7 @@ fun SearchGlassTopBar(
+         }
+         // a flat bar only when there's glass under it, without blur the fade is all that keeps the title readable
+         val flatBar = blurActive && !rememberProgressiveBlur()
+-        if (showGlass) {
++        if (showGlass && !LookTheme.glass) {
+             Box(
+                 modifier = Modifier
+                     .matchParentSize()
+@@ -492,8 +494,7 @@ fun SearchField(
+         modifier = modifier
+             .fillMaxWidth()
+             .height(SearchFieldHeight)
+-            .clip(fieldShape)
+-            .background(pillBackground)
++            .then(if (LookTheme.glass) Modifier.aksaraGlass(SearchFieldHeight / 2, pillBackground) else Modifier.clip(fieldShape).background(pillBackground))
+             .then(
+                 if (readOnlyClick != null) {
+                     Modifier.clickable(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchScreen.kt
+index 2bdd239..bb14657 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchScreen.kt
+@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.foundation.layout.asPaddingValues
+ import androidx.compose.ui.unit.Dp
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -122,7 +123,7 @@ fun SearchScreen(
+         Box(
+             modifier = Modifier
+                 .fillMaxSize()
+-                .background(SearchColors.page(pureBlack))
++                .background(LookTheme.page)
+         ) {
+             SearchBrowseContent(
+                 listState = rememberLazyListState(),
+@@ -274,7 +275,7 @@ fun SearchScreen(
+     Box(
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(SearchColors.page(pureBlack))
++            .background(LookTheme.page)
+     ) {
+ 
+         Box(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchSidePane.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchSidePane.kt
+index 8f289db..81fb78c 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchSidePane.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchSidePane.kt
+@@ -44,6 +44,7 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
+ import com.mochyy.mochymusic.ui.component.glassRoot
+ import com.mochyy.mochymusic.ui.component.navigateToTab
+ import com.mochyy.mochymusic.ui.screens.Screens
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.utils.rememberPreference
+ import com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel
+ import com.mochyy.mochymusic.module.catalog.WatchEndpoint
+@@ -153,7 +154,7 @@ fun SearchSidePane(
+         Box(
+             modifier = Modifier
+                 .fillMaxSize()
+-                .background(SearchColors.page(pureBlack))
++                .background(LookTheme.page)
+                 .glassRoot(glassState, isActive = { collapse.value > 0.01f }),
+         ) {
+             val top = searchActiveTopPadding() + if (providers.isEmpty()) 0.dp else 52.dp
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/suggestions/SuggestionRegionSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/suggestions/SuggestionRegionSheet.kt
+index 3cce1a0..60d31aa 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/suggestions/SuggestionRegionSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/suggestions/SuggestionRegionSheet.kt
+@@ -28,6 +28,7 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import kotlinx.coroutines.launch
++import my.aksara.look.AksaraBottomSheet
+ 
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+@@ -50,7 +51,7 @@ fun SuggestionRegionSheet(
+     val scope = rememberCoroutineScope()
+     val bottomSheetState = rememberModalBottomSheetState()
+ 
+-    ModalBottomSheet(
++    AksaraBottomSheet(
+         onDismissRequest = onDismiss,
+         sheetState = bottomSheetState,
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt
+index 7356412..f6a1254 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt
+@@ -71,6 +71,7 @@ import com.mochyy.mochymusic.ui.screens.search.rememberCollapseProgress
+ import com.mochyy.mochymusic.ui.screens.search.searchTopBarHeight
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.utils.rememberPreference
+ 
+@@ -201,7 +202,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
+     Box(
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(if (customBg) Color.Transparent else Color.Black),
++            .background(if (customBg) Color.Transparent else LookTheme.page),
+     ) {
+         Box(
+             modifier = Modifier
+@@ -243,7 +244,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
+                                         .fillMaxWidth()
+                                         .padding(horizontal = 20.dp, vertical = 5.dp)
+                                         .clip(SearchResultShape)
+-                                        .background(BubbleColor)
++                                        .background(LookTheme.glassFill(BubbleColor))
+                                         .clickable {
+                                             SettingsHighlight.pending = item.key
+                                             open(com.mochyy.mochymusic.ui.screens.devices.steeredSettingsRoute(section.id))
+@@ -255,7 +256,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
+                                             modifier = Modifier
+                                                 .size(38.dp)
+                                                 .clip(CircleShape)
+-                                                .background(IconBgColor),
++                                                .background(LookTheme.glassFill(IconBgColor)),
+                                             contentAlignment = Alignment.Center
+                                         ) {
+                                             Icon(
+@@ -309,7 +310,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
+                                     .fillMaxWidth()
+                                     .padding(horizontal = 20.dp, vertical = 5.dp)
+                                     .clip(SearchResultShape)
+-                                    .background(BubbleColor)
++                                    .background(LookTheme.glassFill(BubbleColor))
+                                     .clickable {
+                                         SettingsHighlight.pending = entry.highlightKey
+                                         open(entry.route)
+@@ -321,7 +322,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
+                                         modifier = Modifier
+                                             .size(38.dp)
+                                             .clip(CircleShape)
+-                                            .background(IconBgColor),
++                                            .background(LookTheme.glassFill(IconBgColor)),
+                                         contentAlignment = Alignment.Center
+                                     ) {
+                                         Icon(
+@@ -586,7 +587,7 @@ internal fun CategoryBubble(
+             .fillMaxWidth()
+             .height(64.dp)
+             .clip(CategoryBubbleShape)
+-            .background(if (selected) SelectedBubbleColor else BubbleColor)
++            .background(LookTheme.glassFill(if (selected) SelectedBubbleColor else BubbleColor))
+             .clickable(onClick = onClick)
+             .padding(horizontal = 16.dp),
+         contentAlignment = Alignment.CenterStart
+@@ -599,7 +600,7 @@ internal fun CategoryBubble(
+                 modifier = Modifier
+                     .size(40.dp)
+                     .clip(CircleShape)
+-                    .background(IconBgColor),
++                    .background(LookTheme.glassFill(IconBgColor)),
+                 contentAlignment = Alignment.Center
+             ) {
+                 Icon(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
+index 020a64b..1560146 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
+@@ -185,6 +185,7 @@ import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
+ import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableSystemBars
+ import com.mochyy.mochymusic.utils.rememberPreference
+@@ -1233,7 +1234,7 @@ private fun ActionTile(
+             .height(114.dp)
+             .tactilePressScale(interaction)
+             .clip(ProfileCardShape)
+-            .background(PageCard)
++            .background(LookTheme.glassFill(PageCard))
+             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+             .padding(horizontal = 18.dp, vertical = 18.dp),
+     ) {
+@@ -1274,7 +1275,7 @@ private fun MascotBannerCard(
+             .height(94.dp)
+             .tactilePressScale(interaction)
+             .clip(ProfileCardShape)
+-            .background(PageCard)
++            .background(LookTheme.glassFill(PageCard))
+             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+             .padding(start = 16.dp, end = 20.dp),
+     ) {
+@@ -1356,7 +1357,7 @@ private fun VersionCard(
+             .fillMaxWidth()
+             .tactilePressScale(interaction)
+             .clip(ProfileCardShape)
+-            .background(PageCard)
++            .background(LookTheme.glassFill(PageCard))
+             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onCardClick)
+             .clipToBounds(),
+     ) {
+@@ -1464,7 +1465,7 @@ private fun DeveloperCard(onClick: () -> Unit) {
+             .fillMaxWidth()
+             .tactilePressScale(interaction)
+             .clip(ProfileCardShape)
+-            .background(PageCard)
++            .background(LookTheme.glassFill(PageCard))
+             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+             .padding(horizontal = 18.dp, vertical = 16.dp),
+     ) {
+@@ -1506,7 +1507,7 @@ private fun SocialsTile(onClick: () -> Unit) {
+             .height(94.dp)
+             .tactilePressScale(interaction)
+             .clip(ProfileCardShape)
+-            .background(PageCard)
++            .background(LookTheme.glassFill(PageCard))
+             .drawWithCache {
+                 val topStar = buildRoundedStarPath(
+                     center = Offset(size.width * 0.67f, size.height * 0.14f),
+@@ -1570,7 +1571,7 @@ private fun SupportTile(
+             .height(112.dp)
+             .tactilePressScale(interaction)
+             .clip(ProfileCardShape)
+-            .background(PageCard)
++            .background(LookTheme.glassFill(PageCard))
+             .drawWithCache {
+                 val star = buildRoundedStarPath(
+                     center = Offset(size.width * 0.94f, size.height * 0.50f),
+@@ -1613,7 +1614,7 @@ private fun PlaygroundTile(
+             .height(112.dp)
+             .tactilePressScale(interaction)
+             .clip(ProfileCardShape)
+-            .background(PageCard)
++            .background(LookTheme.glassFill(PageCard))
+             .drawWithCache {
+                 val tri = buildRoundedPolygonPath(
+                     center = Offset(size.width * 0.88f, size.height * 0.24f),
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsGridView.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsGridView.kt
+index 4b6ab06..4307927 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsGridView.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsGridView.kt
+@@ -78,6 +78,7 @@ import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleSettingsGridPages
+ import com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute
+ import com.mochyy.mochymusic.ui.screens.settings.storage.StorageRoute
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ import kotlin.math.PI
+@@ -598,7 +599,7 @@ private fun GridRecommendationsCard(
+         modifier = Modifier
+             .fillMaxWidth()
+             .clip(SettingsGridCardShape)
+-            .background(SettingsGridCardColor),
++            .background(LookTheme.glassFill(SettingsGridCardColor)),
+     ) {
+         recommendations.forEachIndexed { index, recommendation ->
+             if (index > 0) {
+@@ -761,7 +762,7 @@ internal fun SettingsViewSwitcher(
+             modifier = Modifier
+                 .size(width = pillWidth, height = pillHeight)
+                 .clip(pillShape)
+-                .background(Color(0xFF232325)),
++                .background(LookTheme.glassFill(Color(0xFF232325))),
+         ) {
+             // Sliding active pill indicator
+             Box(
+@@ -772,7 +773,7 @@ internal fun SettingsViewSwitcher(
+                         translationX = slideFraction.value * size.width
+                     }
+                     .clip(thumbShape)
+-                    .background(Color(0xFF3E3E42)),
++                    .background(LookTheme.glassFill(Color(0xFF3E3E42))),
+             )
+ 
+             // Subtle vertical center divider matching the mockup
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt
+index c7e870a..a3bcc66 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt
+@@ -34,6 +34,7 @@ import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRou
+ import com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute
+ import com.mochyy.mochymusic.ui.screens.settings.storage.StorageRoute
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ 
+ // the settings list's own route; on a wide screen it stays at the left while its pages open beside it
+ const val SettingsListRoute = "mochy_settings"
+@@ -128,7 +129,7 @@ fun SettingsPanePlaceholder() {
+     Box(
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(Color.Black),
++            .background(LookTheme.page),
+         contentAlignment = Alignment.Center,
+     ) {
+         Column(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRecommendations.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRecommendations.kt
+index e52dd3b..ddf636b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRecommendations.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRecommendations.kt
+@@ -72,6 +72,7 @@ import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRou
+ import com.mochyy.mochymusic.ui.screens.settings.integrations.scrobbleServiceRoute
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.utils.PreferencesCache
+ import com.mochyy.mochymusic.utils.dataStore
+@@ -330,7 +331,7 @@ internal fun RecommendedCard(recommendations: List<RecommendedSetting>, open: (S
+             .fillMaxWidth()
+             .padding(horizontal = 20.dp)
+             .clip(RoundedCornerShape(24.dp))
+-            .background(BubbleColor)
++            .background(LookTheme.glassFill(BubbleColor))
+             .padding(horizontal = 8.dp, vertical = 10.dp),
+     ) {
+         Text(
+@@ -376,7 +377,7 @@ private fun RecommendationRow(recommendation: RecommendedSetting, onClick: () ->
+             modifier = Modifier
+                 .size(44.dp)
+                 .clip(CircleShape)
+-                .background(IconBgColor),
++                .background(LookTheme.glassFill(IconBgColor)),
+             contentAlignment = Alignment.Center,
+         ) {
+             Icon(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt
+index 90c508f..af99604 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/appmanager/AppManagerScreen.kt
+@@ -66,6 +66,7 @@ import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
+ import com.mochyy.mochymusic.ui.screens.settings.modules.showFindModulesSheet
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.isWideLayout
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.ui.utils.stableSystemBars
+@@ -316,7 +317,7 @@ private fun TopBar(template: String, dimmed: Boolean, onBack: () -> Unit, onTemp
+ @Composable
+ private fun RoundButton(icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+     Box(
+-        modifier.size(40.dp).clip(CircleShape).background(Color(0xFF1F1F23)).clickable(enabled = enabled, onClick = onClick),
++        modifier.size(40.dp).clip(CircleShape).background(LookTheme.glassFill(Color(0xFF1F1F23))).clickable(enabled = enabled, onClick = onClick),
+         contentAlignment = Alignment.Center,
+     ) {
+         Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(18.dp))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevProfiles.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevProfiles.kt
+index ce136c3..0813038 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevProfiles.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevProfiles.kt
+@@ -53,6 +53,7 @@ import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+ import com.mochyy.mochymusic.ui.component.pressBounce
+ import com.mochyy.mochymusic.ui.screens.donate.showDonateSheet
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.SoftBlurTransformation
+ import com.mochyy.mochymusic.ui.component.RemoteFocus
+@@ -246,7 +247,7 @@ private fun DevLinkRow(label: String, onClick: () -> Unit) {
+             .fillMaxWidth()
+             .height(42.dp)
+             .clip(RoundedCornerShape(14.dp))
+-            .background(DevCard)
++            .background(LookTheme.glassFill(DevCard))
+             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+             .padding(horizontal = 18.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt
+index d8ea42a..59ba6a2 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt
+@@ -52,6 +52,7 @@ import com.mochyy.mochymusic.ui.component.OdometerNumber
+ import com.mochyy.mochymusic.ui.component.RemoteFocus
+ import com.mochyy.mochymusic.ui.component.pressBounce
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import java.time.Instant
+ import java.time.temporal.ChronoUnit
+@@ -88,7 +89,7 @@ internal fun DevPanel(
+             modifier
+                 .fillMaxWidth()
+                 .clip(RoundedCornerShape(DevCardCorner))
+-                .background(DevCard)
++                .background(LookTheme.glassFill(DevCard))
+                 .padding(DevCardPad)
+                 .animateContentSize(tween(260, easing = FastOutSlowInEasing)),
+         content = content,
+@@ -305,7 +306,7 @@ private fun IssueList(
+                     Modifier
+                         .align(Alignment.CenterHorizontally)
+                         .clip(CircleShape)
+-                        .background(DevPill)
++                        .background(LookTheme.glassFill(DevPill))
+                         .clickable(onClick = onShowAll)
+                         .padding(horizontal = 16.dp, vertical = 8.dp),
+             )
+@@ -325,7 +326,7 @@ private fun IssueRow(
+             Modifier
+                 .fillMaxWidth()
+                 .clip(RoundedCornerShape(18.dp))
+-                .background(DevRow)
++                .background(LookTheme.glassFill(DevRow))
+                 .clickable(onClick = onClick)
+                 .padding(horizontal = 14.dp, vertical = 12.dp),
+     ) {
+@@ -367,7 +368,7 @@ private fun SkeletonRow() {
+             .height(56.dp)
+             .graphicsLayer { alpha = pulse }
+             .clip(RoundedCornerShape(18.dp))
+-            .background(DevRow),
++            .background(LookTheme.glassFill(DevRow)),
+     )
+ }
+ 
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DeveloperSpaceScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DeveloperSpaceScreen.kt
+index f32d611..361357c 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DeveloperSpaceScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DeveloperSpaceScreen.kt
+@@ -52,6 +52,7 @@ import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
+ import com.mochyy.mochymusic.ui.component.glassRoot
+ import com.mochyy.mochymusic.ui.component.pressBounce
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableSystemBars
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.drop
+@@ -101,7 +102,7 @@ fun DeveloperSpaceScreen(navController: NavController, initialPage: Int = 0) {
+     val glassState = remember { GlassState() }
+     val ready = stats != null || !loading
+ 
+-    Box(Modifier.fillMaxSize().background(Color.Black)) {
++    Box(Modifier.fillMaxSize().background(LookTheme.page)) {
+         // glassRoot wraps the content only, the glass bar is a sibling or it crashes (see docs/notes/settings.md)
+         Box(
+             Modifier
+@@ -142,6 +143,7 @@ fun DeveloperSpaceScreen(navController: NavController, initialPage: Int = 0) {
+         ) {
+             if (showBar) {
+                 ProgressiveGlassBackground(
++                    onWallpaper = true,
+                     state = glassState,
+                     maxBlurRadius = { 50f },
+                     foundationColor = Color.Black.copy(alpha = 0.5f),
+@@ -160,7 +162,7 @@ fun DeveloperSpaceScreen(navController: NavController, initialPage: Int = 0) {
+                         } else {
+                             androidx.compose.ui.graphics.SolidColor(Color.Black.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
+                         }
+-                        onDrawBehind { drawRect(brush) }
++                        onDrawBehind { if (!LookTheme.glass) drawRect(brush) }
+                     },
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountHeader.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountHeader.kt
+index c9d229a..1dc7247 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountHeader.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountHeader.kt
+@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.Icon
+@@ -94,7 +95,7 @@ internal fun YouTubeAccountHeader(
+                 modifier = Modifier
+                     .size(40.dp)
+                     .clip(RoundedCornerShape(12.dp))
+-                    .background(HeaderButton)
++                    .background(LookTheme.glassFill(HeaderButton))
+                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = RemoteFocus, onClick = onSwitchAccount),
+             ) {
+                 Icon(
+@@ -131,7 +132,7 @@ private fun SyncPill(syncing: Boolean, onClick: () -> Unit) {
+         horizontalArrangement = Arrangement.spacedBy(8.dp),
+         modifier = Modifier
+             .clip(CircleShape)
+-            .background(HeaderButton)
++            .background(LookTheme.glassFill(HeaderButton))
+             .clickable(
+                 interactionSource = remember { MutableInteractionSource() },
+                 indication = RemoteFocus,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountsSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountsSheet.kt
+index af5ecb5..e1e63c5 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountsSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/importsync/YouTubeAccountsSheet.kt
+@@ -47,6 +47,7 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
+ import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+ import com.mochyy.mochymusic.ui.screens.profiles.ProfileRowSurface
+ import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
+ 
+@@ -118,7 +119,7 @@ private fun AccountRow(account: CatalogAccount, busy: Boolean, onClick: (() -> U
+             .fillMaxWidth()
+             .height(84.dp)
+             .clip(RoundedCornerShape(22.dp))
+-            .background(ProfileRowSurface)
++            .background(LookTheme.glassFill(ProfileRowSurface))
+             .then(
+                 if (onClick != null) {
+                     Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = RemoteFocus, onClick = onClick)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationRow.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationRow.kt
+index 50b2135..725bc18 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationRow.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationRow.kt
+@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ 
+@@ -60,7 +61,7 @@ internal fun IntegrationRow(
+             .fillMaxWidth()
+             .heightIn(min = 64.dp)
+             .clip(CardShape)
+-            .background(CardColor)
++            .background(LookTheme.glassFill(CardColor))
+             .clickable(onClick = onClick)
+             .padding(horizontal = 16.dp, vertical = 12.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/FindModulesSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/FindModulesSheet.kt
+index 48034c1..d7c0ae6 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/FindModulesSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/FindModulesSheet.kt
+@@ -75,6 +75,7 @@ import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
+ import com.mochyy.mochymusic.ui.screens.search.SearchColors
+ import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+ import kotlinx.coroutines.launch
+@@ -557,7 +558,7 @@ private fun AddModuleHomeStep(
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .clip(RoundedCornerShape(18.dp))
+-                    .background(Color(0xFF2B2B2F))
++                    .background(LookTheme.glassFill(Color(0xFF2B2B2F)))
+                     .clickable(enabled = !checking, onClick = onOpenStore)
+                     .padding(horizontal = 14.dp, vertical = 12.dp),
+             ) {
+@@ -597,7 +598,7 @@ internal fun AddSourceTile(
+         modifier = modifier
+             .height(70.dp)
+             .clip(RoundedCornerShape(16.dp))
+-            .background(Color(0xFF2B2B2F))
++            .background(LookTheme.glassFill(Color(0xFF2B2B2F)))
+             .clickable(enabled = enabled, onClick = onClick)
+             .padding(horizontal = 14.dp, vertical = 12.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserParts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserParts.kt
+index 3c86656..4a324bb 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserParts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserParts.kt
+@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
+ import com.mochyy.mochymusic.modules.browser.isAiTag
+ import com.mochyy.mochymusic.ui.component.containerTransformSource
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ import com.mochyy.mochymusic.modules.browser.FeedResult
+@@ -124,7 +125,7 @@ internal fun FeaturedCard(
+         modifier
+             .containerTransformSource(moduleTransitionKey(module.id), cornerRadius = CardRadius, coverUrl = module.banner)
+             .clip(CardShape)
+-            .background(BrowserCard)
++            .background(LookTheme.glassFill(BrowserCard))
+             .clickable { onOpen(module) },
+     ) {
+         BannerArt(module.banner ?: module.icon, bannerRatio)
+@@ -182,7 +183,7 @@ internal fun BrowserRowCard(module: FeedModule, action: BrowserAction, fetching:
+             .fillMaxWidth()
+             .containerTransformSource(moduleTransitionKey(module.id), cornerRadius = CardRadius, coverUrl = module.banner)
+             .clip(CardShape)
+-            .background(BrowserCard)
++            .background(LookTheme.glassFill(BrowserCard))
+             .clickable { onOpen(module) },
+     ) {
+         ModuleRow(module, action, fetching, onAction, getLabel = true, detail = false, kindLine = true, modifier = Modifier.padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp))
+@@ -204,7 +205,7 @@ internal fun BrowserModuleCard(
+             .fillMaxWidth()
+             .containerTransformSource(moduleTransitionKey(module.id), cornerRadius = CardRadius, coverUrl = module.banner)
+             .clip(CardShape)
+-            .background(BrowserCard)
++            .background(LookTheme.glassFill(BrowserCard))
+             .clickable { onOpen(module) },
+     ) {
+         module.banner?.let { BannerArt(it, ListBannerRatio) }
+@@ -322,7 +323,7 @@ internal fun UpdatesRow(pending: List<PendingUpdate>, onClick: () -> Unit, modif
+             .fillMaxWidth()
+             .height(65.dp)
+             .clip(CardShape)
+-            .background(BrowserRaised)
++            .background(LookTheme.glassFill(BrowserRaised))
+             .clickable(onClick = onClick)
+             .padding(start = 23.dp, end = 12.dp),
+         verticalAlignment = Alignment.CenterVertically,
+@@ -355,7 +356,7 @@ internal fun UpdateLogo(update: PendingUpdate, size: Int, modifier: Modifier) {
+ /** the grey stand-in for a card while the list is on its way, the same shape as the cards it waits for */
+ @Composable
+ internal fun BrowserBoneCard(modifier: Modifier = Modifier) {
+-    Row(modifier.fillMaxWidth().height(70.dp).clip(CardShape).background(BrowserCard).padding(start = 13.dp, end = 22.dp), verticalAlignment = Alignment.CenterVertically) {
++    Row(modifier.fillMaxWidth().height(70.dp).clip(CardShape).background(LookTheme.glassFill(BrowserCard)).padding(start = 13.dp, end = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+         Box(Modifier.size(49.dp).clip(RoundedCornerShape(11.dp)).background(BrowserBone))
+         Spacer(Modifier.width(12.dp))
+         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+@@ -378,7 +379,7 @@ internal fun BrowserNote(
+     secondary: String? = null,
+     onSecondary: () -> Unit = {},
+ ) {
+-    Column(modifier.fillMaxWidth().padding(top = 26.dp).clip(CardShape).background(BrowserCard).padding(20.dp)) {
++    Column(modifier.fillMaxWidth().padding(top = 26.dp).clip(CardShape).background(LookTheme.glassFill(BrowserCard)).padding(20.dp)) {
+         title?.let {
+             Text(it, color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+             Spacer(Modifier.height(8.dp))
+@@ -451,7 +452,7 @@ private fun SearchByTile(label: String, tint: Color, modules: List<FeedModule>,
+         modifier
+             .height(82.dp)
+             .clip(RoundedCornerShape(22.dp))
+-            .background(BrowserCard)
++            .background(LookTheme.glassFill(BrowserCard))
+             .clickable(onClick = onClick)
+             .drawBehind {
+                 drawCircle(tint.copy(alpha = 0.72f), radius = size.height * 0.48f, center = Offset(size.height * 0.14f, size.height * 0.64f))
+@@ -482,7 +483,7 @@ private fun TileIcons(modules: List<FeedModule>, modifier: Modifier = Modifier)
+     if (modules.isEmpty()) return
+     Row(modifier, horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+         modules.forEach { module ->
+-            Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(BrowserCard).padding(1.5.dp)) {
++            Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(LookTheme.glassFill(BrowserCard)).padding(1.5.dp)) {
+                 ModuleLogo(module.moduleId ?: module.id, module.name, size = 21, art = module.icon, corner = 0.28f, fromStore = true)
+             }
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserScreen.kt
+index 775bd03..ee5e061 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleBrowserScreen.kt
+@@ -89,6 +89,7 @@ import com.mochyy.mochymusic.ui.component.glassRoot
+ import com.mochyy.mochymusic.ui.player.BackdropBlurTransformation
+ import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.utils.rememberPreference
+ import com.mochyy.mochymusic.viewmodels.ModuleBrowserViewModel
+@@ -202,7 +203,7 @@ fun ModuleBrowserScreen(
+         else -> null
+     }
+ 
+-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.TopCenter) {
++    Box(Modifier.fillMaxSize().background(LookTheme.page), contentAlignment = Alignment.TopCenter) {
+         if (store != null) TopPicksGlow(glow, list)
+         Box(Modifier.fillMaxSize().widthIn(max = StoreMaxWidth)) {
+             LazyColumn(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleChartScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleChartScreen.kt
+index 3460132..4747b17 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleChartScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleChartScreen.kt
+@@ -37,6 +37,7 @@ import com.mochyy.mochymusic.modules.browser.FeedModule
+ import com.mochyy.mochymusic.modules.browser.FeedResult
+ import com.mochyy.mochymusic.modules.browser.StoreChart
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.viewmodels.ModuleBrowserViewModel
+ import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+@@ -68,7 +69,7 @@ fun ModuleChartScreen(
+     // a ranked list of plain rows, numbered, its name the only words above it
+     val rows = remember(list) { list.withIndex().toList() }
+ 
+-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.TopCenter) {
++    Box(Modifier.fillMaxSize().background(LookTheme.page), contentAlignment = Alignment.TopCenter) {
+         LazyColumn(
+             modifier = Modifier.fillMaxSize().widthIn(max = ChartMaxWidth),
+             contentPadding = PaddingValues(top = statusTop + 24.dp, bottom = 140.dp),
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt
+index 44a83e3..4d7bb15 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt
+@@ -137,6 +137,7 @@ import com.mochyy.mochymusic.ui.screens.artist.ArtistBanner
+ import com.mochyy.mochymusic.ui.screens.artist.ArtistName
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.utils.makeTimeString
+ import com.mochyy.mochymusic.utils.rememberPreference
+@@ -761,7 +762,7 @@ private fun HeroPortraitCard(
+             .aspectRatio(0.73f)
+             .homeSharedElement(coverTransitionKey(pick.item), corner, pick.item.thumbnail)
+             .clip(RoundedCornerShape(corner))
+-            .background(Color(0xFF1A1A1E))
++            .background(LookTheme.glassFill(Color(0xFF1A1A1E)))
+             .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(corner))
+             .combinedClickable(onClick = onClick, onLongClick = onMenu),
+     ) {
+@@ -1246,7 +1247,7 @@ private fun EditorialNewFeatureCard(
+                 .aspectRatio(1.48f)
+                 .homeSharedElement("album-${album.id}", 14.dp, album.thumbnail)
+                 .clip(RoundedCornerShape(14.dp))
+-                .background(Color(0xFF1C1C20)),
++                .background(LookTheme.glassFill(Color(0xFF1C1C20))),
+         ) {
+             AsyncImage(
+                 model = req,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt
+index a8ff6f2..c6a3f61 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt
+@@ -48,6 +48,7 @@ import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
+ import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import java.io.File
+ 
+@@ -293,7 +294,7 @@ internal fun DashedSlot(text: String, onClick: () -> Unit, compact: Boolean = fa
+         modifier = Modifier
+             .fillMaxWidth()
+             .clip(RoundedCornerShape(24.dp))
+-            .background(Color(0xFF1A1A1D))
++            .background(LookTheme.glassFill(Color(0xFF1A1A1D)))
+             .clickable(onClick = onClick)
+             .padding(horizontal = 20.dp, vertical = if (compact) 14.dp else 22.dp),
+     ) {
+@@ -318,7 +319,7 @@ private fun PlusSquare(size: Dp) {
+         modifier = Modifier
+             .size(size)
+             .clip(RoundedCornerShape(size * 0.28f))
+-            .background(Color(0xFF28282D)),
++            .background(LookTheme.glassFill(Color(0xFF28282D))),
+         contentAlignment = Alignment.Center,
+     ) {
+         Icon(painterResource(R.drawable.add), null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(size * 0.46f))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleRankingScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleRankingScreen.kt
+index 006e864..7c2187f 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleRankingScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleRankingScreen.kt
+@@ -48,6 +48,7 @@ import com.mochyy.mochymusic.modules.browser.FeedModule
+ import com.mochyy.mochymusic.modules.browser.FeedResult
+ import com.mochyy.mochymusic.modules.browser.StoreChart
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.viewmodels.ModuleBrowserViewModel
+ import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+@@ -82,7 +83,7 @@ fun ModuleRankingScreen(navController: NavController, chart: StoreChart, viewMod
+     val slideWidth = min(LocalConfiguration.current.screenWidthDp.dp, SlideMaxWidth)
+     val trend = chart == StoreChart.Trending
+ 
+-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.TopCenter) {
++    Box(Modifier.fillMaxSize().background(LookTheme.page), contentAlignment = Alignment.TopCenter) {
+         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 140.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+             item(key = "hero", contentType = "hero") { RankingHero(chart, ranking.firstOrNull(), statusTop) }
+             if (store != null && sections.isEmpty()) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt
+index eb430a3..8bc6da9 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt
+@@ -68,6 +68,7 @@ import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+ import com.mochyy.mochymusic.ui.component.coverTintBackground
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.viewmodels.ModulesViewModel
+ import kotlinx.coroutines.launch
+@@ -104,7 +105,7 @@ fun ModuleScreen(navController: NavController, id: String, viewModel: ModulesVie
+     Box(
+         Modifier
+             .fillMaxSize()
+-            .background(Color.Black)
++            .background(LookTheme.page)
+             .coverTintBackground(art, seed = id),
+     ) {
+         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsPages.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsPages.kt
+index 1463d7d..e3215e8 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsPages.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsPages.kt
+@@ -35,6 +35,7 @@ import com.mochyy.mochymusic.ui.screens.settings.SettingsGridCardCornerRadius
+ import com.mochyy.mochymusic.ui.screens.settings.settingsCardTransformKey
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ import dagger.hilt.android.EntryPointAccessors
+@@ -57,11 +58,11 @@ fun ModuleSettingsPages(open: (String) -> Unit, selected: String? = null) {
+                 .fillMaxWidth()
+                 .height(64.dp)
+                 .clip(BubbleShape)
+-                .background(if (selected == row.route) SelectedBubbleColor else BubbleColor)
++                .background(LookTheme.glassFill(if (selected == row.route) SelectedBubbleColor else BubbleColor))
+                 .clickable { open(row.route) }
+                 .padding(horizontal = 16.dp),
+         ) {
+-            Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF333338)), contentAlignment = Alignment.Center) {
++            Box(Modifier.size(40.dp).clip(CircleShape).background(LookTheme.glassFill(Color(0xFF333338))), contentAlignment = Alignment.Center) {
+                 ModuleLogo(row.moduleId, row.moduleName, size = 40, corner = 0.5f)
+                 if (row.icon != null) {
+                     AsyncImage(
+@@ -102,7 +103,7 @@ fun ModuleSettingsGridPages(
+                     },
+                 )
+                 .clip(GridCardShape)
+-                .background(if (selected == row.route) GridSelectedCardColor else GridCardColor)
++                .background(LookTheme.glassFill(if (selected == row.route) GridSelectedCardColor else GridCardColor))
+                 .clickable { open(row.route) }
+                 .padding(horizontal = 16.dp, vertical = 15.dp),
+         ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreChrome.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreChrome.kt
+index fa918c3..ad35333 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreChrome.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreChrome.kt
+@@ -199,6 +199,7 @@ internal fun StoreSearchField(query: String, onQuery: (String) -> Unit, modifier
+ private fun StoreBlur(glass: GlassState, veil: State<Float>, height: Dp) {
+     Box(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = veil.value }) {
+         ProgressiveGlassBackground(
++                    onWallpaper = true,
+             state = glass,
+             maxBlurRadius = { 40f * veil.value },
+             foundationColor = Color.Black.copy(alpha = 0.55f),
+@@ -210,7 +211,7 @@ private fun StoreBlur(glass: GlassState, veil: State<Float>, height: Dp) {
+         Box(
+             Modifier.fillMaxSize().drawWithCache {
+                 val scrim = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.85f), 0.45f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent)
+-                onDrawBehind { drawRect(scrim) }
++                onDrawBehind { if (!com.mochyy.mochymusic.ui.theme.LookTheme.glass) drawRect(scrim) }
+             },
+         )
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreScreen.kt
+index c419597..d3e9100 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleStoreScreen.kt
+@@ -23,6 +23,7 @@ import com.mochyy.mochymusic.ui.component.LocalBlurQuality
+ import com.mochyy.mochymusic.ui.component.ScrollAwayCover
+ import com.mochyy.mochymusic.ui.component.rememberElementBlurAvailable
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.theme.squarable
+ import com.mochyy.mochymusic.ui.utils.scrollEdgeFade
+@@ -141,7 +142,7 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
+             .fillMaxSize()
+             // grows out of the card that was tapped, like a playlist out of its cover
+             .containerTransformTarget(moduleTransitionKey(post), sourceCornerRadius = CardRadius)
+-            .background(Color.Black)
++            .background(LookTheme.page)
+             .coverTintBackground(art, seed = post),
+     ) {
+         // on a tablet or a phone on its side the words stay in a readable column under the full-width banner
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
+index c532e58..336e9ab 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
+@@ -44,6 +44,7 @@ import com.mochyy.mochymusic.di.ModulesEntryPoint
+ import com.mochyy.mochymusic.modules.skin.ActiveSkin
+ import com.mochyy.mochymusic.modules.skin.Takeover
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableStatusBarsPadding
+ import dagger.hilt.android.EntryPointAccessors
+@@ -148,7 +149,7 @@ private fun ModuleSafetyBanner(
+         horizontalArrangement = Arrangement.spacedBy(8.dp),
+         modifier = Modifier
+             .fillMaxWidth()
+-            .background(Color(0xFF141417))
++            .background(LookTheme.glassFill(Color(0xFF141417)))
+             .stableStatusBarsPadding()
+             .padding(horizontal = 16.dp, vertical = 10.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt
+index 0f3cca9..f1b4a03 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulesScreen.kt
+@@ -63,6 +63,7 @@ import com.mochyy.mochymusic.ui.screens.settings.appmanager.appManagerRoute
+ import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.ui.utils.stableSystemBars
+@@ -97,7 +98,7 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
+     val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
+     val bottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
+ 
+-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
++    BoxWithConstraints(Modifier.fillMaxSize().background(LookTheme.page)) {
+         val columns = when {
+             maxWidth >= 900.dp -> 4
+             maxWidth >= 600.dp -> 3
+@@ -152,7 +153,7 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
+                 Row(
+                     Modifier
+                         .clip(CircleShape)
+-                        .background(Color(0xFF232327))
++                        .background(LookTheme.glassFill(Color(0xFF232327)))
+                         .clickable {
+                             overlay.showFindModulesSheet(
+                                 viewModel = viewModel,
+@@ -180,7 +181,7 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
+ @Composable
+ private fun HubBack(onClick: () -> Unit) {
+     Box(
+-        Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF1F1F23)).clickable(onClick = onClick),
++        Modifier.size(40.dp).clip(CircleShape).background(LookTheme.glassFill(Color(0xFF1F1F23))).clickable(onClick = onClick),
+         contentAlignment = Alignment.Center,
+     ) {
+         Icon(painterResource(R.drawable.arrow_back_ios), stringResource(R.string.back_content_desc), tint = Color.White, modifier = Modifier.size(18.dp))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/PlaylistPermissions.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/PlaylistPermissions.kt
+index 639a7f8..1422456 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/PlaylistPermissions.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/PlaylistPermissions.kt
+@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.items
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Switch
+@@ -32,6 +31,7 @@ import com.mochyy.mochymusic.modules.ModuleEntry
+ import com.mochyy.mochymusic.modules.ModuleOrigin
+ import com.mochyy.mochymusic.modules.libexpose.PlaylistGrants
+ import com.mochyy.mochymusic.modules.libexpose.canExpose
++import my.aksara.look.AksaraAlertDialog
+ 
+ @Composable
+ internal fun PlaylistPermissions(entry: ModuleEntry) {
+@@ -48,7 +48,7 @@ internal fun PlaylistPermissions(entry: ModuleEntry) {
+     val choices = playlists.filter { it.playlist.canExpose() }
+     var startup by remember(grants) { mutableStateOf(grants.startup) }
+ 
+-    AlertDialog(
++    AksaraAlertDialog(
+         onDismissRequest = { open = false },
+         title = { Text(stringResource(R.string.libexpose_title)) },
+         text = {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/storage/StorageParts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/storage/StorageParts.kt
+index 82137a4..92a8a29 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/storage/StorageParts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/storage/StorageParts.kt
+@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
+ import com.mochyy.mochymusic.ui.component.pressBounce
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import kotlin.math.roundToInt
+ import com.mochyy.mochymusic.ui.component.RemoteFocus
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+@@ -105,7 +106,7 @@ internal fun StorageCardColumn(modifier: Modifier = Modifier, content: @Composab
+         modifier = modifier
+             .fillMaxWidth()
+             .clip(RoundedCornerShape(24.dp))
+-            .background(StorageCard)
++            .background(LookTheme.glassFill(StorageCard))
+             .padding(horizontal = 20.dp, vertical = 18.dp),
+         content = content,
+     )
+@@ -132,7 +133,7 @@ internal fun UsageBar(parts: List<BarPart>, total: Long, modifier: Modifier = Mo
+             .fillMaxWidth()
+             .height(10.dp)
+             .clip(CircleShape)
+-            .background(StorageTrack)
++            .background(LookTheme.glassFill(StorageTrack))
+             .drawBehind {
+                 val minSliver = 3.dp.toPx()
+                 var x = 0f
+@@ -279,7 +280,7 @@ internal fun StorageActionButton(
+             .heightIn(min = 50.dp)
+             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+             .clip(CircleShape)
+-            .background(StorageCard)
++            .background(LookTheme.glassFill(StorageCard))
+             .clickable(interactionSource = interaction, indication = RemoteFocus, enabled = enabled, onClick = onClick)
+             .padding(horizontal = 20.dp, vertical = 9.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/EditSocialProfileScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/EditSocialProfileScreen.kt
+index 34e4752..b67155c 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/EditSocialProfileScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/EditSocialProfileScreen.kt
+@@ -80,6 +80,7 @@ import com.mochyy.mochymusic.ui.screens.profile.ProfileStore
+ import com.mochyy.mochymusic.ui.screens.setup.PhotoCropperContainer
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.utils.dataStore
+@@ -335,7 +336,7 @@ private fun BannerBox(banner: String?, onClick: () -> Unit, onRemove: () -> Unit
+             .fillMaxWidth()
+             .height(156.dp)
+             .clip(RoundedCornerShape(18.dp))
+-            .background(Color(0xFF28282B))
++            .background(LookTheme.glassFill(Color(0xFF28282B)))
+             .clickable(onClick = onClick),
+     ) {
+         if (banner != null) {
+@@ -393,7 +394,7 @@ private fun AvatarRow(localPhoto: String?, discordAvatar: String?, onPick: () ->
+             modifier = Modifier
+                 .size(92.dp)
+                 .clip(CircleShape)
+-                .background(Color(0xFF28282B))
++                .background(LookTheme.glassFill(Color(0xFF28282B)))
+                 .clickable(onClick = onPick),
+         ) {
+             val preview = localPhoto?.let(ProfileStore::toCoilModel) ?: discordAvatar
+@@ -425,7 +426,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
+         modifier = Modifier
+             .fillMaxWidth()
+             .clip(RoundedCornerShape(14.dp))
+-            .background(Color(0xFF262629))
++            .background(LookTheme.glassFill(Color(0xFF262629)))
+             .clickable { onChange(!checked) }
+             .padding(horizontal = 18.dp, vertical = 12.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialKit.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialKit.kt
+index 9d34a2b..dc0ee1e 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialKit.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialKit.kt
+@@ -47,6 +47,7 @@ import com.mochyy.mochymusic.social.SocialShare
+ import com.mochyy.mochymusic.ui.screens.recap.recapDots
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ 
+ internal object SocialColors {
+@@ -161,7 +162,7 @@ internal fun StatCard(label: String, value: String, modifier: Modifier = Modifie
+         modifier
+             .width(width)
+             .clip(RoundedCornerShape(14.dp))
+-            .background(SocialColors.Card)
++            .background(LookTheme.glassFill(SocialColors.Card))
+             .padding(start = 15.dp, end = 15.dp, top = 22.dp, bottom = 12.dp),
+     ) {
+         SocialText(label, 13.sp, color = Color(0xFFCFCFD4), weight = FontWeight.Medium)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt
+index 65933c9..2266a5c 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt
+@@ -68,6 +68,7 @@ import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
+ import com.mochyy.mochymusic.ui.screens.profile.landedOnly
+ import com.mochyy.mochymusic.ui.screens.profile.reveal
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ 
+ internal class ProfileActions(
+@@ -106,7 +107,7 @@ internal fun BannerHeader(
+                 .fillMaxWidth()
+                 .height(if (showAvatar) height - avatarSize / 2 else height)
+                 .clipToBounds()
+-                .then(if (banner == null) Modifier.background(Color(0xFF1A1A1C)) else Modifier)
++                .then(if (banner == null) Modifier.background(LookTheme.glassFill(Color(0xFF1A1A1C))) else Modifier)
+                 .drawWithContent {
+                     drawContent()
+                     drawRect(fade)
+@@ -280,7 +281,7 @@ internal fun ActiveRoomCard(
+             .fillMaxWidth()
+             .pressBounce(interaction, pressedScale = 0.97f)
+             .clip(RoundedCornerShape(18.dp))
+-            .background(SocialColors.Card)
++            .background(LookTheme.glassFill(SocialColors.Card))
+             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+             .padding(horizontal = 18.dp, vertical = 16.dp),
+     ) {
+@@ -424,7 +425,7 @@ internal fun WideProfile(
+                 .width(cardWidth)
+                 .padding(top = top + 16.dp, bottom = bottom + 16.dp)
+                 .clip(RoundedCornerShape(28.dp))
+-                .background(Color(0xFF131314))
++                .background(LookTheme.glassFill(Color(0xFF131314)))
+                 .verticalScroll(cardScroll),
+         ) {
+             BannerHeader(
+@@ -462,7 +463,7 @@ private fun CardRow(@DrawableRes icon: Int, label: String, tint: Color, onClick:
+             .fillMaxWidth()
+             .height(42.dp)
+             .clip(RoundedCornerShape(12.dp))
+-            .background(SocialColors.Card)
++            .background(LookTheme.glassFill(SocialColors.Card))
+             .clickable(onClick = onClick)
+             .padding(horizontal = 14.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
+index 7f8d91e..c3d6130 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
+@@ -60,6 +60,7 @@ import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
+ import com.mochyy.mochymusic.ui.screens.profile.reveal
+ import com.mochyy.mochymusic.ui.screens.together.TogetherColors
+ import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.utils.rememberPreference
+@@ -240,7 +241,7 @@ private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modi
+             .fillMaxWidth()
+             .height(78.dp)
+             .clip(RoundedCornerShape(16.dp))
+-            .background(Color(0xFF232325))
++            .background(LookTheme.glassFill(Color(0xFF232325)))
+             .clickable(enabled = !connecting, onClick = onClick)
+             .padding(horizontal = 26.dp),
+     ) {
+@@ -260,7 +261,7 @@ private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modif
+         modifier = modifier
+             .fillMaxWidth()
+             .clip(RoundedCornerShape(18.dp))
+-            .background(Color(0xFF232325))
++            .background(LookTheme.glassFill(Color(0xFF232325)))
+             .padding(20.dp),
+     ) {
+         Row(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherKit.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherKit.kt
+index 87a57c1..b3ce613 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherKit.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherKit.kt
+@@ -24,6 +24,7 @@ import com.mochyy.mochymusic.together.ServerCheck
+ import com.mochyy.mochymusic.together.TogetherServers
+ import com.mochyy.mochymusic.ui.screens.social.SocialText
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ 
+ object TogetherRoutes {
+     const val Hub = "together?local={local}"
+@@ -85,7 +86,7 @@ internal fun ServerPill(url: String, check: ServerCheck?, onClick: () -> Unit) {
+         horizontalArrangement = Arrangement.spacedBy(8.dp),
+         modifier = Modifier
+             .clip(CircleShape)
+-            .background(Color(0xFF3A3A3C))
++            .background(LookTheme.glassFill(Color(0xFF3A3A3C)))
+             .clickable(onClick = onClick)
+             .padding(horizontal = 12.dp, vertical = 6.dp),
+     ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherSheets.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherSheets.kt
+index 9a0e46a..5af622b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherSheets.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/together/TogetherSheets.kt
+@@ -109,6 +109,7 @@ import com.mochyy.mochymusic.ui.screens.social.SocialText
+ import com.mochyy.mochymusic.ui.screens.social.SocialTile
+ import com.mochyy.mochymusic.ui.theme.CircleShape
+ import com.mochyy.mochymusic.ui.theme.InterFontFamily
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+ import com.mochyy.mochymusic.utils.dataStore
+ import com.mochyy.mochymusic.utils.rememberPreference
+@@ -415,7 +416,7 @@ internal fun CreateRoomBody(
+                 modifier = Modifier
+                     .size(46.dp, 52.dp)
+                     .clip(RoundedCornerShape(14.dp))
+-                    .background(Color(0xFF2E2E32)),
++                    .background(LookTheme.glassFill(Color(0xFF2E2E32))),
+             ) {
+                 SocialText(size.toString(), 28.sp, weight = FontWeight.Bold)
+             }
+@@ -431,7 +432,7 @@ internal fun CreateRoomBody(
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .clip(RoundedCornerShape(16.dp))
+-                .background(TogetherColors.SeatsPlain)
++                .background(LookTheme.glassFill(TogetherColors.SeatsPlain))
+                 .clickable { roomBased = !roomBased }
+                 .padding(horizontal = 16.dp, vertical = 12.dp),
+         ) {
+@@ -901,7 +902,7 @@ private fun RoomNowPlayingCard(room: RoomUi, cardBg: Color) {
+             .background(cardBg)
+             .padding(14.dp),
+     ) {
+-        Box(Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3F4A4C))) {
++        Box(Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)).background(LookTheme.glassFill(Color(0xFF3F4A4C)))) {
+             if (track?.thumb != null) AsyncImage(track.thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+         }
+         Column(Modifier.weight(1f)) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
+index 47e9215..ebd90ca 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
+@@ -22,8 +22,26 @@ import androidx.compose.ui.unit.dp
+ import com.mochyy.mochymusic.modules.skin.ActiveSkin
+ import com.mochyy.mochymusic.modules.skin.ThemeDetailLayout
+ import kotlin.math.floor
++import my.aksara.look.AksaraLook
+ 
+ object LookTheme {
++    /** Aksara's glass over Aksara's wallpaper. A look or a background picked inside Mochy takes its place. */
++    val glass: Boolean get() = AksaraLook.isGlass
++
++    /** what a page paints behind itself: nothing while the wallpaper is to be seen */
++    val page: Color get() = if (glass) Color.Transparent else background ?: Color.Black
++
++    /** a dark card or button as a soft fill on the glass, every other colour as it is */
++    fun glassFill(color: Color): Color = when {
++        !glass || !isPlain(color) || color == Color.Black -> color
++        color.red < 0.1f -> Color(0x63081521)
++        else -> Color(0x29FFFFFF)
++    }
++
++    /** true for one of mochy's own dark greys, which stand for no particular colour */
++    fun isPlain(color: Color): Boolean = color.alpha == 1f && color.red < 0.26f &&
++        maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue) < 0.05f
++
+     /** taps flash and flicker out instead of mochy's soft highlight */
+     val flickerPress: Boolean get() = ActiveSkin.theme?.flickerPress == true
+ 
+@@ -106,7 +124,7 @@ object LookTheme {
+     val border: BorderStroke? get() = line?.takeIf { outline > 0.dp }?.let { BorderStroke(outline, it) }
+ 
+     /** [color] for a card's fill, or the theme's own surface while it draws cards as lines or suppresses grey */
+-    fun cardFill(color: Color): Color = if (border != null || noGrey) surface ?: background ?: color else color
++    fun cardFill(color: Color): Color = if (border != null || noGrey) surface ?: background ?: color else glassFill(color)
+ 
+     /** image or box placeholder without grey when a look theme is active */
+     fun placeholderFill(fallback: Color): Color = if (noGrey) surface ?: background ?: Color.Black else fallback
+@@ -116,7 +134,7 @@ object LookTheme {
+ fun Modifier.lookFill(color: Color, shape: Shape): Modifier {
+     val width = LookTheme.outline
+     val line = LookTheme.line
+-    if (width <= 0.dp || line == null) return background(color, shape)
++    if (width <= 0.dp || line == null) return background(LookTheme.glassFill(color), shape)
+     return background(LookTheme.surface ?: LookTheme.background ?: Color.Black, shape).border(width, line, shape)
+ }
+ 
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+index 5fff5d4..49220b7 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+@@ -30,6 +30,9 @@ import com.materialkolor.score.Score
+ import com.mochyy.mochymusic.modules.skin.ActiveSkin
+ import com.mochyy.mochymusic.modules.skin.ActiveTheme
+ import com.mochyy.mochymusic.ui.component.FlickerTap
++import my.aksara.look.AksaraLook
++import my.aksara.look.aksaraShadow
++import my.aksara.look.each
+ 
+ val DefaultThemeColor = Color(0xFF8E8E8E)
+ 
+@@ -82,6 +85,8 @@ fun MochyTheme(
+     val baseColorScheme = if (darkTheme) DarkBaseColorScheme else LightBaseColorScheme
+ 
+     val look = ActiveSkin.theme
++    // decided before anything is drawn: a look or a background of mochy's own goes before aksara's
++    AksaraLook.fixed = look != null || ActiveSkin.appBackground != null
+     val colorScheme = remember(baseColorScheme, pureBlack, darkTheme, look) {
+         if (darkTheme && pureBlack) {
+             baseColorScheme.pureBlack(true)
+@@ -91,7 +96,8 @@ fun MochyTheme(
+     }
+ 
+     val resolvedFonts = AppFonts.resolvedFonts()
+-    val typography = remember(resolvedFonts) { appTypography(resolvedFonts) }
++    val shadow = aksaraShadow
++    val typography = remember(resolvedFonts, shadow) { appTypography(resolvedFonts).each { copy(shadow = shadow) } }
+     MaterialTheme(
+         colorScheme = colorScheme,
+         typography = typography,
