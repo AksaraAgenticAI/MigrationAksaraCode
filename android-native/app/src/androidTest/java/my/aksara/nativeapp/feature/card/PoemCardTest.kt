@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,7 +31,9 @@ class PoemCardTest {
             assertEquals(shape.width,picture.width);assertEquals(shape.height,picture.height)
             // Opaque to the corners: nothing of the card is left unpainted.
             for(x in listOf(0,shape.width/2,shape.width-1))for(y in listOf(0,shape.height/2,shape.height-1))assertEquals(255,picture.getPixel(x,y) ushr 24)
-            assertTrue((0 until shape.width step 4).map{picture.getPixel(it,shape.height/2)}.toSet().size>1)
+            // The words are there: below the drawing at the top, some row has more than the background's one colour. Which
+            // row depends on where the lines fall, and the middle one can lie between two of them.
+            assertTrue("$background $shape",(shape.height/3 until shape.height*9/10 step 4).any{y->(0 until shape.width step 4).map{picture.getPixel(it,y)}.toSet().size>1})
             picture.recycle()
         }
     }

@@ -1,13 +1,17 @@
 package my.aksara.nativeapp.feature.library
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.chrisbanes.haze.HazeState
 import my.aksara.nativeapp.VisualTestActivity
+import my.aksara.nativeapp.core.design.LocalBackdrop
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -24,7 +28,9 @@ class BookListenTest {
     @Test fun theHeadphonesStartTheBookAndItsPlaceIsKept() {
         val text=(1..60).joinToString("\n\n"){"Paragraph $it begins here. It ends with this sentence."}
         val blocks=readingBlocks(text)
-        compose.setContent{GutenbergReader(id,"Test book","Author",text,blocks,prefs,0){}}
+        compose.setContent{
+            CompositionLocalProvider(LocalBackdrop provides remember{HazeState()}){GutenbergReader(id,"Test book","Author",text,blocks,prefs,0){}}
+        }
         compose.onNodeWithContentDescription("Listen to this book").performClick()
         compose.waitUntil(15_000){BookListener.book?.id==id}
         compose.onNodeWithTag("book-listen-bar").assertIsDisplayed()
