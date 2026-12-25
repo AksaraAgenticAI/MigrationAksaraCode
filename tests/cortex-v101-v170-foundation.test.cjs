@@ -140,8 +140,8 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
  const rc=read(script);
  assert.match(runtime,/"aksara-signature-terminal"/);
  assert.match(screen,/"--rcfile", "\/usr\/local\/bin\/aksara-signature-terminal", "-i"/);
- for(const label of ['Aksara Linux • Cortex Engine Terminal','Developer Workstation Environment','Native ELF Loader','Android Sandbox','uname -r','uname -m','git symbolic-ref','CORTEX_PROMPT_EXIT'])assert.ok(rc.includes(label));
- assert.doesNotMatch(rc,/PTY Ready|Rootless|PRoot-free/);
+ for(const label of ['Aksara Linux • Cortex Engine Terminal','Native ELF Loader','Android Sandbox','uname -r','uname -m','git symbolic-ref','CORTEX_PROMPT_EXIT'])assert.ok(rc.includes(label));
+ assert.doesNotMatch(rc,/Developer Workstation Environment|PTY Ready|Rootless|PRoot-free/);
  const result=require('node:child_process').spawnSync('bash',['-n',script],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);
 });

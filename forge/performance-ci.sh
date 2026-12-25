@@ -52,6 +52,7 @@ for setting in window_animation_scale transition_animation_scale animator_durati
   adb shell settings put global "$setting" 1
 done
 adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put secure show_ime_with_hard_keyboard 1
 failed=0
 # Runs one instrumentation and requires its own report of success; adb itself also succeeds for failed tests.
 instrument() {
@@ -82,9 +83,17 @@ macro() {
   done
 }
 replace io.renaissance.benchmark "$apks/base-benchmark.apk"
-macro base 'AksaraMacrobenchmark#coldStartup,my.aksara.macrobenchmark.AksaraMacrobenchmark#chatDashboardMotion'
+pair='AksaraMacrobenchmark#coldStartup,my.aksara.macrobenchmark.AksaraMacrobenchmark#chatDashboardMotion'
+macro base "$pair"
 replace io.renaissance.benchmark "$apks/head-benchmark.apk"
-macro head AksaraMacrobenchmark
+macro head "$pair"
+# The rest runs on its own, so that a failure there does not take the comparison with it.
+rest=()
+for test in coldStartupUncompiled coldStartupCompiled chatDashboardMotionUncompiled chatDashboardMotionCompiled chatKeyboardMotion; do
+  rest+=("my.aksara.macrobenchmark.AksaraMacrobenchmark#$test")
+done
+list=$(IFS=,; echo "${rest[*]}")
+macro head-more "${list#my.aksara.macrobenchmark.}"
 macro profile AksaraBaselineProfileGenerator
 adb uninstall io.renaissance.benchmark
 

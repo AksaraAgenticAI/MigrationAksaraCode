@@ -14,8 +14,7 @@ if [[ -n $_cortex_kernel && ${AKSARA_ANDROID_RELEASE:-} =~ ^[0-9]+(\.[0-9]+)*$ ]
 fi
 _cortex_arch=$(uname -m 2>/dev/null)
 # 88 and 124 are Aksara's own two colours; the app sets them for the theme and the wallpaper.
-printf '\033[38;5;88m%s\033[0m\n' 'Aksara Linux • Cortex Engine Terminal'
-printf '\033[90m%s\033[0m\n\n' 'Developer Workstation Environment'
+printf '\033[38;5;88m%s\033[0m\n\n' 'Aksara Linux • Cortex Engine Terminal'
 _cortex_line() { printf '\033[38;5;88m%-13s\033[0m %s\n' "$1" "$2"; }
 _cortex_line OS "${_cortex_os:-Unavailable}"
 _cortex_line Kernel "${_cortex_kernel:-Unavailable}"

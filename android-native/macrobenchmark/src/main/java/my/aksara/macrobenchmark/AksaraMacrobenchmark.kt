@@ -1,5 +1,6 @@
 package my.aksara.macrobenchmark
 
+import android.os.SystemClock
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.StartupMode
@@ -67,13 +68,22 @@ class AksaraMacrobenchmark {
         iterations = 6
     ) {
         startActivityAndWait()
-        val composer = device.findObject(By.clazz("android.widget.EditText"))
-            ?: throw AssertionError("Chat composer unavailable in UI hierarchy")
+        // Back is pressed only once the keyboard is open, because without a keyboard it leaves the chat. The composer is looked
+        // up each time: its node is replaced when the layout moves with the keyboard.
+        fun keyboard(open: Boolean) {
+            val end = SystemClock.uptimeMillis() + 10_000
+            while (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true") != open) {
+                if (SystemClock.uptimeMillis() > end) throw AssertionError("Keyboard did not ${if (open) "open" else "close"}")
+                Thread.sleep(100)
+            }
+            Thread.sleep(400)
+        }
         repeat(10) {
-            composer.click()
-            device.waitForIdle()
+            (device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10_000)
+                ?: throw AssertionError("Chat composer unavailable in UI hierarchy")).click()
+            keyboard(open = true)
             device.pressBack()
-            device.waitForIdle()
+            keyboard(open = false)
         }
     }
 }
