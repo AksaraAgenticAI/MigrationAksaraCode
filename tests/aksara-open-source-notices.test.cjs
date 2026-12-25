@@ -19,3 +19,20 @@ test("the licence texts the page opens are packaged, and the combined work is st
  assert.match(page,/GNU AGPL 3\.0/);assert.match(page,/no warranty/);
  assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"),/OpenSourceNotices\(\)/);
 });
+
+test("every packaged asset and font has an owner in the licence inventory",()=>{
+ const rules=JSON.parse(read("android-native/ci/license-rules.json"));
+ const match=name=>rules.apk.find(r=>new RegExp(r.path).test(name));
+ const files=require("node:child_process").execFileSync("git",["ls-files","android-native/app/src"],{cwd:root,encoding:"utf8"}).split("\n");
+ const names=files.flatMap(f=>{
+  const asset=f.match(/^android-native\/app\/src\/(?:main|cortex)\/(assets\/.+)$/),font=f.match(/\/res\/(font\/[^.]+)\.ttf$/);
+  return asset?[asset[1]]:font?["res:"+font[1]]:[];
+ });
+ assert.ok(names.length>50);
+ assert.deepEqual(names.filter(n=>!match(n)),[]);
+ assert.equal(match("assets/new-model/weights.bin"),undefined);
+ for(const r of [...rules.apk,...rules.workstation])assert.ok(rules.components[r.component],r.component);
+ for(const [key,c] of Object.entries(rules.components))assert.ok(c.name&&c.licence&&c.source,key);
+ const listed=read("docs/licenses/components.tsv");
+ for(const c of Object.values(rules.components))assert.ok(listed.includes(`\t${c.name}\t`),c.name);
+});

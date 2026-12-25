@@ -1,0 +1,365 @@
+inside	module	version	licence	source
+Concat (Rust)	adler2	2.0.1	0BSD OR MIT OR Apache-2.0	https://github.com/oyvindln/adler2
+Concat (Rust)	aho-corasick	1.1.5	Unlicense OR MIT	https://github.com/BurntSushi/aho-corasick
+Concat (Rust)	aho-corasick	1.1.5	Unlicense OR MIT	https://github.com/BurntSushi/aho-corasick (*)
+Concat (Rust)	allocator-api2	0.2.21	MIT OR Apache-2.0	https://github.com/zakarumych/allocator-api2
+Concat (Rust)	android_log-sys	0.3.2	MIT OR Apache-2.0	https://github.com/rust-mobile/android_log-sys-rs
+Concat (Rust)	android_logger	0.15.1	MIT OR Apache-2.0	https://github.com/rust-mobile/android_logger-rs
+Concat (Rust)	android_system_properties	0.1.6	MIT OR Apache-2.0	https://github.com/nical/android_system_properties
+Concat (Rust)	anyhow	1.0.104	MIT OR Apache-2.0	https://github.com/dtolnay/anyhow
+Concat (Rust)	arrayref	0.3.9	BSD-2-Clause	https://github.com/droundy/arrayref
+Concat (Rust)	arrayvec	0.7.8	MIT OR Apache-2.0	https://github.com/bluss/arrayvec
+Concat (Rust)	ash	0.38.0+1.3.281	MIT OR Apache-2.0	https://github.com/ash-rs/ash
+Concat (Rust)	ash	0.38.0+1.3.281	MIT OR Apache-2.0	https://github.com/ash-rs/ash (*)
+Concat (Rust)	base64	0.22.1	MIT OR Apache-2.0	https://github.com/marshallpierce/rust-base64
+Concat (Rust)	base64	0.23.1	MIT OR Apache-2.0	https://github.com/marshallpierce/rust-base64
+Concat (Rust)	bit-set	0.10.0	Apache-2.0 OR MIT	https://github.com/contain-rs/bit-set
+Concat (Rust)	bit-set	0.10.0	Apache-2.0 OR MIT	https://github.com/contain-rs/bit-set (*)
+Concat (Rust)	bit-vec	0.9.1	Apache-2.0 OR MIT	https://github.com/contain-rs/bit-vec
+Concat (Rust)	bitflags	1.3.2	MIT/Apache-2.0	https://github.com/bitflags/bitflags
+Concat (Rust)	bitflags	2.13.1	MIT OR Apache-2.0	https://github.com/bitflags/bitflags
+Concat (Rust)	block-buffer	0.10.4	MIT OR Apache-2.0	https://github.com/RustCrypto/utils
+Concat (Rust)	bytemuck	1.25.2	Zlib OR Apache-2.0 OR MIT	https://github.com/Lokathor/bytemuck
+Concat (Rust)	bytemuck	1.25.2	Zlib OR Apache-2.0 OR MIT	https://github.com/Lokathor/bytemuck (*)
+Concat (Rust)	bytemuck_derive	1.12.0	Zlib OR Apache-2.0 OR MIT	https://github.com/Lokathor/bytemuck
+Concat (Rust)	byteorder	1.5.0	Unlicense OR MIT	https://github.com/BurntSushi/byteorder
+Concat (Rust)	byteorder-lite	0.1.0	Unlicense OR MIT	https://github.com/image-rs/byteorder-lite
+Concat (Rust)	bytes	1.12.1	MIT	https://github.com/tokio-rs/bytes
+Concat (Rust)	camino	1.2.6	MIT OR Apache-2.0	https://github.com/camino-rs/camino
+Concat (Rust)	cargo-platform	0.3.3	MIT OR Apache-2.0	https://github.com/rust-lang/cargo
+Concat (Rust)	cargo_metadata	0.23.1	MIT	https://github.com/oli-obk/cargo_metadata
+Concat (Rust)	cfg-if	1.0.4	MIT OR Apache-2.0	https://github.com/rust-lang/cfg-if
+Concat (Rust)	codespan-reporting	0.13.1	Apache-2.0	https://github.com/brendanzab/codespan
+Concat (Rust)	color_quant	1.1.0	MIT	https://github.com/image-rs/color_quant.git
+Concat (Rust)	combine	4.6.8	MIT	https://github.com/Marwes/combine
+Concat (Rust)	concat-api	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-core	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-doc	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-doc	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-effects	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-effects	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-export	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-export	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-host	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-host	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-import	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-log	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-log	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-media	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-media	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-mobile	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-render	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-render	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-sched	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-speech	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-speech	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-stretch	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-text	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-vision	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-vision	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	concat-worker	0.2.14	AGPL-3.0-or-later	 (*)
+Concat (Rust)	concat-worker	0.2.14	AGPL-3.0-or-later	https://github.com/jub0t/concat
+Concat (Rust)	core_maths	0.1.1	MIT	https://github.com/robertbastian/core_maths
+Concat (Rust)	core_maths	0.1.1	MIT	https://github.com/robertbastian/core_maths (*)
+Concat (Rust)	cpal	0.18.2	Apache-2.0	https://github.com/RustAudio/cpal
+Concat (Rust)	cpufeatures	0.2.17	MIT OR Apache-2.0	https://github.com/RustCrypto/utils
+Concat (Rust)	crc32fast	1.5.1	MIT OR Apache-2.0	https://github.com/srijs/rust-crc32fast
+Concat (Rust)	crc32fast	1.5.1	MIT OR Apache-2.0	https://github.com/srijs/rust-crc32fast (*)
+Concat (Rust)	crypto-common	0.1.7	MIT OR Apache-2.0	https://github.com/RustCrypto/traits
+Concat (Rust)	dasp_sample	0.11.0	MIT OR Apache-2.0	https://github.com/rustaudio/sample.git
+Concat (Rust)	data-url	0.3.2	MIT OR Apache-2.0	https://github.com/servo/rust-url
+Concat (Rust)	digest	0.10.7	MIT OR Apache-2.0	https://github.com/RustCrypto/traits
+Concat (Rust)	displaydoc	0.2.7	MIT OR Apache-2.0	https://github.com/yaahc/displaydoc
+Concat (Rust)	displaydoc	0.2.7	MIT OR Apache-2.0	https://github.com/yaahc/displaydoc (*)
+Concat (Rust)	dlib	0.5.3	MIT	https://github.com/elinorbgr/dlib
+Concat (Rust)	document-features	0.2.12	MIT OR Apache-2.0	https://github.com/slint-ui/document-features
+Concat (Rust)	document-features	0.2.12	MIT OR Apache-2.0	https://github.com/slint-ui/document-features (*)
+Concat (Rust)	env_filter	0.1.4	MIT OR Apache-2.0	https://github.com/rust-cli/env_logger
+Concat (Rust)	equivalent	1.0.2	Apache-2.0 OR MIT	https://github.com/indexmap-rs/equivalent
+Concat (Rust)	errno	0.3.14	MIT OR Apache-2.0	https://github.com/lambda-fairy/rust-errno
+Concat (Rust)	fastrand	2.5.0	Apache-2.0 OR MIT	https://github.com/smol-rs/fastrand
+Concat (Rust)	fdeflate	0.3.7	MIT OR Apache-2.0	https://github.com/image-rs/fdeflate
+Concat (Rust)	fdeflate	0.3.7	MIT OR Apache-2.0	https://github.com/image-rs/fdeflate (*)
+Concat (Rust)	ffmpeg-sys-the-third	6.0.0+ffmpeg-9.0	WTFPL	https://github.com/shssoichiro/ffmpeg-the-third
+Concat (Rust)	ffmpeg-the-third	6.0.0+ffmpeg-9.0	WTFPL	https://github.com/shssoichiro/ffmpeg-the-third
+Concat (Rust)	flate2	1.1.10	MIT OR Apache-2.0	https://github.com/rust-lang/flate2-rs
+Concat (Rust)	flate2	1.1.10	MIT OR Apache-2.0	https://github.com/rust-lang/flate2-rs (*)
+Concat (Rust)	float-cmp	0.9.0	MIT	https://github.com/mikedilger/float-cmp
+Concat (Rust)	foldhash	0.2.0	Zlib	https://github.com/orlp/foldhash
+Concat (Rust)	font-types	0.12.4	MIT OR Apache-2.0	https://github.com/googlefonts/fontations
+Concat (Rust)	fontdb	0.23.0	MIT	https://github.com/RazrFalcon/fontdb
+Concat (Rust)	fontdb	0.24.0	MIT	https://github.com/RazrFalcon/fontdb
+Concat (Rust)	form_urlencoded	1.2.2	MIT OR Apache-2.0	https://github.com/servo/rust-url
+Concat (Rust)	fs-err	3.3.2	MIT OR Apache-2.0	https://github.com/andrewhickman/fs-err
+Concat (Rust)	generic-array	0.14.7	MIT	https://github.com/fizyk20/generic-array.git
+Concat (Rust)	generic-array	0.14.7	MIT	https://github.com/fizyk20/generic-array.git (*)
+Concat (Rust)	getrandom	0.2.17	MIT OR Apache-2.0	https://github.com/rust-random/getrandom
+Concat (Rust)	getrandom	0.4.3	MIT OR Apache-2.0	https://github.com/rust-random/getrandom
+Concat (Rust)	gif	0.14.2	MIT OR Apache-2.0	https://github.com/image-rs/image-gif
+Concat (Rust)	glow	0.17.0	MIT OR Apache-2.0 OR Zlib	https://github.com/grovesNL/glow
+Concat (Rust)	gpu-allocator	0.28.0	MIT OR Apache-2.0	https://github.com/Traverse-Research/gpu-allocator
+Concat (Rust)	half	2.7.1	MIT OR Apache-2.0	https://github.com/VoidStarKat/half-rs
+Concat (Rust)	half	2.7.1	MIT OR Apache-2.0	https://github.com/VoidStarKat/half-rs (*)
+Concat (Rust)	harfrust	0.12.0	MIT	https://github.com/harfbuzz/harfrust
+Concat (Rust)	hashbrown	0.16.1	MIT OR Apache-2.0	https://github.com/rust-lang/hashbrown
+Concat (Rust)	hashbrown	0.17.1	MIT OR Apache-2.0	https://github.com/rust-lang/hashbrown
+Concat (Rust)	hashbrown	0.17.1	MIT OR Apache-2.0	https://github.com/rust-lang/hashbrown (*)
+Concat (Rust)	heck	0.5.0	MIT OR Apache-2.0	https://github.com/withoutboats/heck
+Concat (Rust)	icu_collections	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	icu_collections	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x (*)
+Concat (Rust)	icu_locale_core	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	icu_locale_core	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x (*)
+Concat (Rust)	icu_normalizer	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	icu_normalizer_data	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	icu_properties	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	icu_properties_data	2.3.0	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	icu_provider	2.3.1	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	icu_provider	2.3.1	Unicode-3.0	https://github.com/unicode-org/icu4x (*)
+Concat (Rust)	idna	1.1.0	MIT OR Apache-2.0	https://github.com/servo/rust-url/
+Concat (Rust)	idna_adapter	1.2.2	Apache-2.0 OR MIT	https://github.com/hsivonen/idna_adapter
+Concat (Rust)	image-webp	0.2.4	MIT OR Apache-2.0	https://github.com/image-rs/image-webp
+Concat (Rust)	imagesize	0.15.0	MIT	https://github.com/Roughsketch/imagesize
+Concat (Rust)	indexmap	2.14.0	Apache-2.0 OR MIT	https://github.com/indexmap-rs/indexmap
+Concat (Rust)	indexmap	2.14.0	Apache-2.0 OR MIT	https://github.com/indexmap-rs/indexmap (*)
+Concat (Rust)	itoa	1.0.18	MIT OR Apache-2.0	https://github.com/dtolnay/itoa
+Concat (Rust)	jni	0.22.4	MIT OR Apache-2.0	https://github.com/jni-rs/jni-rs
+Concat (Rust)	jni-macros	0.22.4	MIT OR Apache-2.0	https://github.com/jni-rs/jni-rs
+Concat (Rust)	jni-sys	0.3.1	MIT OR Apache-2.0	https://github.com/jni-rs/jni-sys
+Concat (Rust)	jni-sys	0.3.1	MIT OR Apache-2.0	https://github.com/jni-rs/jni-sys (*)
+Concat (Rust)	jni-sys	0.4.1	MIT OR Apache-2.0	https://github.com/jni-rs/jni-sys
+Concat (Rust)	jni-sys	0.4.1	MIT OR Apache-2.0	https://github.com/jni-rs/jni-sys (*)
+Concat (Rust)	jni-sys-macros	0.4.1	MIT OR Apache-2.0	https://github.com/jni-rs/jni-sys
+Concat (Rust)	khronos-egl	6.0.0	MIT/Apache-2.0	https://github.com/timothee-haudebourg/khronos-egl
+Concat (Rust)	kurbo	0.13.1	Apache-2.0 OR MIT	https://github.com/linebender/kurbo
+Concat (Rust)	kurbo	0.13.1	Apache-2.0 OR MIT	https://github.com/linebender/kurbo (*)
+Concat (Rust)	libc	0.2.189	MIT OR Apache-2.0	https://github.com/rust-lang/libc
+Concat (Rust)	libloading	0.8.9	ISC	https://github.com/nagisa/rust_libloading/
+Concat (Rust)	libloading	0.8.9	ISC	https://github.com/nagisa/rust_libloading/ (*)
+Concat (Rust)	libm	0.2.16	MIT	https://github.com/rust-lang/compiler-builtins
+Concat (Rust)	linux-raw-sys	0.12.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	https://github.com/sunfishcode/linux-raw-sys
+Concat (Rust)	litemap	0.8.3	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	litrs	1.0.0	MIT OR Apache-2.0	https://github.com/LukasKalbertodt/litrs
+Concat (Rust)	lock_api	0.4.14	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot
+Concat (Rust)	log	0.4.34	MIT OR Apache-2.0	https://github.com/rust-lang/log
+Concat (Rust)	matrixmultiply	0.3.11	MIT/Apache-2.0	https://github.com/bluss/matrixmultiply/
+Concat (Rust)	memchr	2.8.3	Unlicense OR MIT	https://github.com/BurntSushi/memchr
+Concat (Rust)	memmap2	0.9.11	MIT OR Apache-2.0	https://github.com/RazrFalcon/memmap2-rs
+Concat (Rust)	memmap2	0.9.11	MIT OR Apache-2.0	https://github.com/RazrFalcon/memmap2-rs (*)
+Concat (Rust)	miniz_oxide	0.8.9	MIT OR Zlib OR Apache-2.0	https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
+Concat (Rust)	miniz_oxide	0.8.9	MIT OR Zlib OR Apache-2.0	https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide (*)
+Concat (Rust)	miniz_oxide	0.9.1	MIT OR Zlib OR Apache-2.0	https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
+Concat (Rust)	naga	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	naga	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu (*)
+Concat (Rust)	naga-types	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	naga-types	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu (*)
+Concat (Rust)	ndarray	0.17.2	MIT OR Apache-2.0	https://github.com/rust-ndarray/ndarray
+Concat (Rust)	ndk	0.9.0	MIT OR Apache-2.0	https://github.com/rust-mobile/ndk
+Concat (Rust)	ndk	0.9.0	MIT OR Apache-2.0	https://github.com/rust-mobile/ndk (*)
+Concat (Rust)	ndk-context	0.1.1	MIT OR Apache-2.0	https://github.com/rust-windowing/android-ndk-rs
+Concat (Rust)	ndk-sys	0.6.0+11769913	MIT OR Apache-2.0	https://github.com/rust-mobile/ndk
+Concat (Rust)	ndk-sys	0.6.0+11769913	MIT OR Apache-2.0	https://github.com/rust-mobile/ndk (*)
+Concat (Rust)	num-complex	0.4.6	MIT OR Apache-2.0	https://github.com/rust-num/num-complex
+Concat (Rust)	num-derive	0.4.2	MIT OR Apache-2.0	https://github.com/rust-num/num-derive
+Concat (Rust)	num-integer	0.1.47	MIT OR Apache-2.0	https://github.com/rust-num/num-integer
+Concat (Rust)	num-traits	0.2.19	MIT OR Apache-2.0	https://github.com/rust-num/num-traits
+Concat (Rust)	num-traits	0.2.19	MIT OR Apache-2.0	https://github.com/rust-num/num-traits (*)
+Concat (Rust)	num_enum	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	https://github.com/illicitonion/num_enum
+Concat (Rust)	num_enum_derive	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	https://github.com/illicitonion/num_enum
+Concat (Rust)	once_cell	1.21.4	MIT OR Apache-2.0	https://github.com/matklad/once_cell
+Concat (Rust)	openssl-probe	0.2.1	MIT OR Apache-2.0	https://github.com/rustls/openssl-probe
+Concat (Rust)	ordered-float	5.5.0	MIT	https://github.com/reem/rust-ordered-float
+Concat (Rust)	ort	2.0.0-rc.13	MIT OR Apache-2.0	https://github.com/pykeio/ort
+Concat (Rust)	ort-sys	2.0.0-rc.13	MIT OR Apache-2.0	https://github.com/pykeio/ort
+Concat (Rust)	parking_lot	0.12.5	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot
+Concat (Rust)	parking_lot	0.12.5	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot (*)
+Concat (Rust)	parking_lot_core	0.9.12	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot
+Concat (Rust)	percent-encoding	2.3.2	MIT OR Apache-2.0	https://github.com/servo/rust-url/
+Concat (Rust)	pico-args	0.5.0	MIT	https://github.com/RazrFalcon/pico-args
+Concat (Rust)	pin-project-lite	0.2.17	Apache-2.0 OR MIT	https://github.com/taiki-e/pin-project-lite
+Concat (Rust)	png	0.17.16	MIT OR Apache-2.0	https://github.com/image-rs/image-png
+Concat (Rust)	png	0.17.16	MIT OR Apache-2.0	https://github.com/image-rs/image-png (*)
+Concat (Rust)	png	0.18.1	MIT OR Apache-2.0	https://github.com/image-rs/image-png
+Concat (Rust)	png	0.18.1	MIT OR Apache-2.0	https://github.com/image-rs/image-png (*)
+Concat (Rust)	pollster	0.4.0	Apache-2.0/MIT	https://github.com/zesterer/pollster
+Concat (Rust)	polycool	0.4.0	MIT OR Apache-2.0	https://github.com/linebender/kurbo
+Concat (Rust)	potential_utf	0.1.6	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	presser	0.3.1	MIT OR Apache-2.0	https://github.com/EmbarkStudios/presser
+Concat (Rust)	proc-macro-crate	3.5.0	MIT OR Apache-2.0	https://github.com/bkchr/proc-macro-crate
+Concat (Rust)	proc-macro2	1.0.107	MIT OR Apache-2.0	https://github.com/dtolnay/proc-macro2
+Concat (Rust)	proc-macro2	1.0.107	MIT OR Apache-2.0	https://github.com/dtolnay/proc-macro2 (*)
+Concat (Rust)	profiling	1.0.18	MIT OR Apache-2.0	https://github.com/aclysma/profiling
+Concat (Rust)	quick-error	2.0.1	MIT/Apache-2.0	http://github.com/tailhook/quick-error
+Concat (Rust)	quote	1.0.47	MIT OR Apache-2.0	https://github.com/dtolnay/quote
+Concat (Rust)	quote	1.0.47	MIT OR Apache-2.0	https://github.com/dtolnay/quote (*)
+Concat (Rust)	raw-window-handle	0.6.2	MIT OR Apache-2.0 OR Zlib	https://github.com/rust-windowing/raw-window-handle
+Concat (Rust)	rawpointer	0.2.1	MIT/Apache-2.0	https://github.com/bluss/rawpointer/
+Concat (Rust)	read-fonts	0.41.0	MIT OR Apache-2.0	https://github.com/googlefonts/fontations
+Concat (Rust)	read-fonts	0.41.0	MIT OR Apache-2.0	https://github.com/googlefonts/fontations (*)
+Concat (Rust)	regex	1.13.1	MIT OR Apache-2.0	https://github.com/rust-lang/regex
+Concat (Rust)	regex-automata	0.4.18	MIT OR Apache-2.0	https://github.com/rust-lang/regex
+Concat (Rust)	regex-syntax	0.8.11	MIT OR Apache-2.0	https://github.com/rust-lang/regex
+Concat (Rust)	renderdoc-sys	1.1.0	MIT OR Apache-2.0	https://github.com/ebkalderon/renderdoc-rs
+Concat (Rust)	resvg	0.48.1	Apache-2.0 OR MIT	https://github.com/linebender/resvg
+Concat (Rust)	rgb	0.8.53	MIT	https://github.com/kornelski/rust-rgb
+Concat (Rust)	ring	0.17.14	Apache-2.0 AND ISC	https://github.com/briansmith/ring
+Concat (Rust)	ring	0.17.14	Apache-2.0 AND ISC	https://github.com/briansmith/ring (*)
+Concat (Rust)	roxmltree	0.21.1	MIT OR Apache-2.0	https://github.com/RazrFalcon/roxmltree
+Concat (Rust)	rustc-hash	1.1.0	Apache-2.0/MIT	https://github.com/rust-lang-nursery/rustc-hash
+Concat (Rust)	rustix	1.1.4	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	https://github.com/bytecodealliance/rustix
+Concat (Rust)	rustls	0.23.46	Apache-2.0 OR ISC OR MIT	https://github.com/rustls/rustls
+Concat (Rust)	rustls	0.23.46	Apache-2.0 OR ISC OR MIT	https://github.com/rustls/rustls (*)
+Concat (Rust)	rustls-native-certs	0.8.4	Apache-2.0 OR ISC OR MIT	https://github.com/rustls/rustls-native-certs
+Concat (Rust)	rustls-pki-types	1.15.1	MIT OR Apache-2.0	https://github.com/rustls/pki-types
+Concat (Rust)	rustls-pki-types	1.15.1	MIT OR Apache-2.0	https://github.com/rustls/pki-types (*)
+Concat (Rust)	rustls-webpki	0.103.16	ISC	https://github.com/rustls/webpki
+Concat (Rust)	rustversion	1.0.23	MIT OR Apache-2.0	https://github.com/dtolnay/rustversion
+Concat (Rust)	rustybuzz	0.20.1	MIT	https://github.com/harfbuzz/rustybuzz
+Concat (Rust)	scopeguard	1.2.0	MIT OR Apache-2.0	https://github.com/bluss/scopeguard
+Concat (Rust)	semver	1.0.28	MIT OR Apache-2.0	https://github.com/dtolnay/semver
+Concat (Rust)	serde	1.0.229	MIT OR Apache-2.0	https://github.com/serde-rs/serde
+Concat (Rust)	serde	1.0.229	MIT OR Apache-2.0	https://github.com/serde-rs/serde (*)
+Concat (Rust)	serde_core	1.0.229	MIT OR Apache-2.0	https://github.com/serde-rs/serde
+Concat (Rust)	serde_derive	1.0.229	MIT OR Apache-2.0	https://github.com/serde-rs/serde
+Concat (Rust)	serde_derive	1.0.229	MIT OR Apache-2.0	https://github.com/serde-rs/serde (*)
+Concat (Rust)	serde_json	1.0.151	MIT OR Apache-2.0	https://github.com/serde-rs/json
+Concat (Rust)	serde_json	1.0.151	MIT OR Apache-2.0	https://github.com/serde-rs/json (*)
+Concat (Rust)	serde_spanned	1.1.1	MIT OR Apache-2.0	https://github.com/toml-rs/toml
+Concat (Rust)	sha2	0.10.9	MIT OR Apache-2.0	https://github.com/RustCrypto/hashes
+Concat (Rust)	simd-adler32	0.3.10	MIT	https://github.com/mcountryman/simd-adler32
+Concat (Rust)	simd_cesu8	1.2.0	Apache-2.0 OR MIT	https://github.com/seancroach/simd_cesu8
+Concat (Rust)	simdutf8	0.1.5	MIT OR Apache-2.0	https://github.com/rusticstuff/simdutf8
+Concat (Rust)	simplecss	0.2.2	Apache-2.0 OR MIT	https://github.com/linebender/simplecss
+Concat (Rust)	siphasher	1.0.3	MIT/Apache-2.0	https://github.com/jedisct1/rust-siphash
+Concat (Rust)	skrifa	0.44.0	MIT OR Apache-2.0	https://github.com/googlefonts/fontations
+Concat (Rust)	slotmap	1.1.1	Zlib	https://github.com/orlp/slotmap
+Concat (Rust)	smallvec	1.16.6	MIT OR Apache-2.0	https://github.com/smallvec/smallvec
+Concat (Rust)	socks	0.3.4	MIT/Apache-2.0	https://github.com/sfackler/rust-socks
+Concat (Rust)	spirv	0.4.0+sdk-1.4.341.0	Apache-2.0	https://github.com/gfx-rs/rspirv
+Concat (Rust)	stable_deref_trait	1.2.1	MIT OR Apache-2.0	https://github.com/storyyeller/stable_deref_trait
+Concat (Rust)	static_assertions	1.1.0	MIT OR Apache-2.0	https://github.com/nvzqz/static-assertions-rs
+Concat (Rust)	strict-num	0.1.1	MIT	https://github.com/RazrFalcon/strict-num
+Concat (Rust)	strict-num	0.1.1	MIT	https://github.com/RazrFalcon/strict-num (*)
+Concat (Rust)	subtle	2.6.1	BSD-3-Clause	https://github.com/dalek-cryptography/subtle
+Concat (Rust)	svgtypes	0.16.1	Apache-2.0 OR MIT	https://github.com/linebender/svgtypes
+Concat (Rust)	svgtypes	0.16.1	Apache-2.0 OR MIT	https://github.com/linebender/svgtypes (*)
+Concat (Rust)	syn	2.0.119	MIT OR Apache-2.0	https://github.com/dtolnay/syn
+Concat (Rust)	syn	2.0.119	MIT OR Apache-2.0	https://github.com/dtolnay/syn (*)
+Concat (Rust)	syn	3.0.10	MIT OR Apache-2.0	https://github.com/dtolnay/syn
+Concat (Rust)	syn	3.0.10	MIT OR Apache-2.0	https://github.com/dtolnay/syn (*)
+Concat (Rust)	synstructure	0.13.2	MIT	https://github.com/mystor/synstructure
+Concat (Rust)	synstructure	0.13.2	MIT	https://github.com/mystor/synstructure (*)
+Concat (Rust)	tempfile	3.27.0	MIT OR Apache-2.0	https://github.com/Stebalien/tempfile
+Concat (Rust)	thiserror	1.0.69	MIT OR Apache-2.0	https://github.com/dtolnay/thiserror
+Concat (Rust)	thiserror	2.0.20	MIT OR Apache-2.0	https://github.com/dtolnay/thiserror
+Concat (Rust)	thiserror	2.0.20	MIT OR Apache-2.0	https://github.com/dtolnay/thiserror (*)
+Concat (Rust)	thiserror-impl	1.0.69	MIT OR Apache-2.0	https://github.com/dtolnay/thiserror
+Concat (Rust)	thiserror-impl	2.0.20	MIT OR Apache-2.0	https://github.com/dtolnay/thiserror
+Concat (Rust)	tiny-skia	0.12.0	BSD-3-Clause	https://github.com/linebender/tiny-skia
+Concat (Rust)	tiny-skia	0.12.0	BSD-3-Clause	https://github.com/linebender/tiny-skia (*)
+Concat (Rust)	tiny-skia-path	0.12.0	BSD-3-Clause	https://github.com/linebender/tiny-skia/tree/master/path
+Concat (Rust)	tiny-skia-path	0.12.0	BSD-3-Clause	https://github.com/linebender/tiny-skia/tree/master/path (*)
+Concat (Rust)	tinystr	0.8.4	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	tinyvec	1.12.0	Zlib OR Apache-2.0 OR MIT	https://github.com/Lokathor/tinyvec
+Concat (Rust)	tinyvec	1.12.0	Zlib OR Apache-2.0 OR MIT	https://github.com/Lokathor/tinyvec (*)
+Concat (Rust)	tinyvec_macros	0.1.1	MIT OR Apache-2.0 OR Zlib	https://github.com/Soveu/tinyvec_macros
+Concat (Rust)	toml	1.1.5+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml
+Concat (Rust)	toml	1.1.5+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml (*)
+Concat (Rust)	toml_datetime	1.1.1+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml
+Concat (Rust)	toml_datetime	1.1.1+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml (*)
+Concat (Rust)	toml_edit	0.25.13+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml
+Concat (Rust)	toml_parser	1.1.3+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml
+Concat (Rust)	toml_parser	1.1.3+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml (*)
+Concat (Rust)	toml_writer	1.1.2+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml
+Concat (Rust)	tracing	0.1.44	MIT	https://github.com/tokio-rs/tracing
+Concat (Rust)	tracing-core	0.1.36	MIT	https://github.com/tokio-rs/tracing
+Concat (Rust)	ttf-parser	0.25.1	MIT OR Apache-2.0	https://github.com/harfbuzz/ttf-parser
+Concat (Rust)	ttf-parser	0.25.1	MIT OR Apache-2.0	https://github.com/harfbuzz/ttf-parser (*)
+Concat (Rust)	typenum	1.20.1	MIT OR Apache-2.0	https://github.com/paholg/typenum
+Concat (Rust)	unicode-bidi	0.3.18	MIT OR Apache-2.0	https://github.com/servo/unicode-bidi
+Concat (Rust)	unicode-bidi-mirroring	0.4.0	MIT/Apache-2.0	https://github.com/RazrFalcon/unicode-bidi-mirroring
+Concat (Rust)	unicode-ccc	0.4.0	MIT/Apache-2.0	https://github.com/RazrFalcon/unicode-ccc
+Concat (Rust)	unicode-ident	1.0.24	(MIT OR Apache-2.0) AND Unicode-3.0	https://github.com/dtolnay/unicode-ident
+Concat (Rust)	unicode-linebreak	0.1.5	Apache-2.0	https://github.com/axelf4/unicode-linebreak
+Concat (Rust)	unicode-properties	0.1.4	MIT/Apache-2.0	https://github.com/unicode-rs/unicode-properties
+Concat (Rust)	unicode-script	0.5.8	MIT OR Apache-2.0	https://github.com/unicode-rs/unicode-script
+Concat (Rust)	unicode-vo	0.1.0	MIT/Apache-2.0	https://github.com/RazrFalcon/unicode-vo
+Concat (Rust)	unicode-width	0.2.2	MIT OR Apache-2.0	https://github.com/unicode-rs/unicode-width
+Concat (Rust)	uniffi	0.32.2	MPL-2.0	https://github.com/mozilla/uniffi-rs
+Concat (Rust)	uniffi_core	0.32.2	MPL-2.0	https://github.com/mozilla/uniffi-rs
+Concat (Rust)	uniffi_internal_macros	0.32.2	MPL-2.0	https://github.com/mozilla/uniffi-rs
+Concat (Rust)	uniffi_internal_macros	0.32.2	MPL-2.0	https://github.com/mozilla/uniffi-rs (*)
+Concat (Rust)	uniffi_macros	0.32.2	MPL-2.0	https://github.com/mozilla/uniffi-rs
+Concat (Rust)	uniffi_meta	0.32.2	MPL-2.0	https://github.com/mozilla/uniffi-rs
+Concat (Rust)	uniffi_pipeline	0.32.2	MPL-2.0	https://github.com/mozilla/uniffi-rs
+Concat (Rust)	untrusted	0.9.0	ISC	https://github.com/briansmith/untrusted
+Concat (Rust)	ureq	2.12.1	MIT OR Apache-2.0	https://github.com/algesten/ureq
+Concat (Rust)	ureq	2.12.1	MIT OR Apache-2.0	https://github.com/algesten/ureq (*)
+Concat (Rust)	url	2.5.8	MIT OR Apache-2.0	https://github.com/servo/rust-url
+Concat (Rust)	usvg	0.48.1	Apache-2.0 OR MIT	https://github.com/linebender/resvg
+Concat (Rust)	utf8_iter	1.0.4	Apache-2.0 OR MIT	https://github.com/hsivonen/utf8_iter
+Concat (Rust)	wayland-sys	0.31.11	MIT	https://github.com/smithay/wayland-rs
+Concat (Rust)	webpki-roots	0.26.11	CDLA-Permissive-2.0	https://github.com/rustls/webpki-roots
+Concat (Rust)	webpki-roots	0.26.11	CDLA-Permissive-2.0	https://github.com/rustls/webpki-roots (*)
+Concat (Rust)	webpki-roots	1.0.10	CDLA-Permissive-2.0	https://github.com/rustls/webpki-roots
+Concat (Rust)	weezl	0.1.12	MIT OR Apache-2.0	https://github.com/image-rs/weezl
+Concat (Rust)	wgpu	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	wgpu	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu (*)
+Concat (Rust)	wgpu-core	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	wgpu-core-deps-windows-linux-android	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	wgpu-hal	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	wgpu-hal	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu (*)
+Concat (Rust)	wgpu-naga-bridge	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	wgpu-naga-bridge	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu (*)
+Concat (Rust)	wgpu-types	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
+Concat (Rust)	wgpu-types	30.0.1	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu (*)
+Concat (Rust)	whisper-rs	0.16.0	Unlicense	https://codeberg.org/tazz4843/whisper-rs
+Concat (Rust)	whisper-rs-sys	0.15.0	Unlicense	https://codeberg.org/tazz4843/whisper-rs
+Concat (Rust)	winnow	1.0.4	MIT	https://github.com/winnow-rs/winnow
+Concat (Rust)	writeable	0.6.4	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	xmlwriter	0.1.0	MIT	https://github.com/RazrFalcon/xmlwriter
+Concat (Rust)	yoke	0.8.3	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	yoke	0.8.3	Unicode-3.0	https://github.com/unicode-org/icu4x (*)
+Concat (Rust)	yoke-derive	0.8.2	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	zerocopy	0.8.56	BSD-2-Clause OR Apache-2.0 OR MIT	https://github.com/google/zerocopy
+Concat (Rust)	zerocopy-derive	0.8.56	BSD-2-Clause OR Apache-2.0 OR MIT	https://github.com/google/zerocopy
+Concat (Rust)	zerofrom	0.1.8	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	zerofrom	0.1.8	Unicode-3.0	https://github.com/unicode-org/icu4x (*)
+Concat (Rust)	zerofrom-derive	0.1.7	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	zeroize	1.9.0	Apache-2.0 OR MIT	https://github.com/RustCrypto/utils
+Concat (Rust)	zerotrie	0.2.5	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	zerotrie	0.2.5	Unicode-3.0	https://github.com/unicode-org/icu4x (*)
+Concat (Rust)	zerovec	0.11.8	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	zerovec	0.11.8	Unicode-3.0	https://github.com/unicode-org/icu4x (*)
+Concat (Rust)	zerovec-derive	0.11.6	Unicode-3.0	https://github.com/unicode-org/icu4x
+Concat (Rust)	zmij	1.0.23	MIT	https://github.com/dtolnay/zmij
+Concat (Rust)	zune-core	0.5.3	MIT OR Apache-2.0 OR Zlib	https://github.com/etemesi254/zune-image
+Concat (Rust)	zune-jpeg	0.5.15	MIT OR Apache-2.0 OR Zlib	https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg
+firestack (Go)	git.schwanenlied.me/yawning/x448.git	v0.0.0-20170617130356-01b048fb03d6	MIT	https://pkg.go.dev/git.schwanenlied.me/yawning/x448.git
+firestack (Go)	github.com/aead/chacha20	v0.0.0-20180709150244-8b13a72661da	MIT	https://pkg.go.dev/github.com/aead/chacha20
+firestack (Go)	github.com/aead/poly1305	v0.0.0-20180717145839-3fee0db0b635	MIT	https://pkg.go.dev/github.com/aead/poly1305
+firestack (Go)	github.com/celzero/firestack	d3d530ea3e	MPL-2.0	https://pkg.go.dev/github.com/celzero/firestack
+firestack (Go)	github.com/celzero/gotrie	v0.0.0-20250314130138-a2756ab2f6bd	MPL-2.0	https://pkg.go.dev/github.com/celzero/gotrie
+firestack (Go)	github.com/cisco/go-hpke	v0.0.0-20210215210317-01c430f1f302	BSD-2-Clause	https://pkg.go.dev/github.com/cisco/go-hpke
+firestack (Go)	github.com/cisco/go-tls-syntax	v0.0.0-20200617162716-46b0cfb76b9b	BSD-2-Clause	https://pkg.go.dev/github.com/cisco/go-tls-syntax
+firestack (Go)	github.com/cloudflare/circl	v1.6.3	BSD-3-Clause	https://pkg.go.dev/github.com/cloudflare/circl
+firestack (Go)	github.com/cloudflare/odoh-go	v1.0.0	MIT	https://pkg.go.dev/github.com/cloudflare/odoh-go
+firestack (Go)	github.com/coder/websocket	v1.8.14	ISC	https://pkg.go.dev/github.com/coder/websocket
+firestack (Go)	github.com/elazarl/goproxy	v0.0.0-20230808193330-2592e75ae04a	BSD-3-Clause	https://pkg.go.dev/github.com/elazarl/goproxy
+firestack (Go)	github.com/google/btree	v1.1.2	Apache-2.0	https://pkg.go.dev/github.com/google/btree
+firestack (Go)	github.com/jedisct1/go-dnsstamps	v0.0.0-20200621175006-302248eecc94	MIT	https://pkg.go.dev/github.com/jedisct1/go-dnsstamps
+firestack (Go)	github.com/jedisct1/xsecretbox	v0.0.0-20190909160646-b731c21297f9	MIT	https://pkg.go.dev/github.com/jedisct1/xsecretbox
+firestack (Go)	github.com/k-sone/critbitgo	v1.4.0	MIT	https://pkg.go.dev/github.com/k-sone/critbitgo
+firestack (Go)	github.com/miekg/dns	v1.1.72	BSD-3-Clause	https://pkg.go.dev/github.com/miekg/dns
+firestack (Go)	github.com/patrickmn/go-cache	v2.1.0+incompatible	MIT	https://pkg.go.dev/github.com/patrickmn/go-cache
+firestack (Go)	github.com/txthinking/runnergroup	v0.0.0-20210608031112-152c7c4432bf	MIT	https://pkg.go.dev/github.com/txthinking/runnergroup
+firestack (Go)	github.com/txthinking/socks5	v0.0.0-20260601051520-339b044ab0eb	MIT	https://pkg.go.dev/github.com/txthinking/socks5
+firestack (Go)	go4.org/unsafe/assume-no-moving-gc	v0.0.0-20231121144256-b99613f794b6	BSD-3-Clause	https://pkg.go.dev/go4.org/unsafe/assume-no-moving-gc
+firestack (Go)	golang.org/x/crypto	v0.53.0	BSD-3-Clause	https://pkg.go.dev/golang.org/x/crypto
+firestack (Go)	golang.org/x/exp	v0.0.0-20241004190924-225e2abe05e6	BSD-3-Clause	https://pkg.go.dev/golang.org/x/exp
+firestack (Go)	golang.org/x/mobile	v0.0.0-20260508232728-bebd421c7fa8	BSD-3-Clause	https://pkg.go.dev/golang.org/x/mobile
+firestack (Go)	golang.org/x/net	v0.56.0	BSD-3-Clause	https://pkg.go.dev/golang.org/x/net
+firestack (Go)	golang.org/x/sys	v0.46.0	BSD-3-Clause	https://pkg.go.dev/golang.org/x/sys
+firestack (Go)	golang.org/x/text	v0.39.0	BSD-3-Clause	https://pkg.go.dev/golang.org/x/text
+firestack (Go)	golang.org/x/time	v0.12.0	BSD-3-Clause	https://pkg.go.dev/golang.org/x/time
+firestack (Go)	golang.zx2c4.com/wireguard	v0.0.0-20250521234502-f333402bd9cb	MIT	https://pkg.go.dev/golang.zx2c4.com/wireguard
+firestack (Go)	gvisor.dev/gvisor	v0.0.0-20260508212337-96dad6a2da94	Apache-2.0	https://pkg.go.dev/gvisor.dev/gvisor

@@ -1,0 +1,769 @@
+source_package	version	packages	licences	source
+acl	2.3.2-2	libacl1	GPL-2+; LGPL-2+	https://launchpad.net/ubuntu/+source/acl/2.3.2-2
+acorn	8.16.0+ds+~cs25.18.7-4	node-acorn	Apache-2.0; BSD-2-clause; Expat	https://launchpad.net/ubuntu/+source/acorn/8.16.0+ds+~cs25.18.7-4
+ada-url	3.4.3-1	libada-url0-3	Apache-2.0; Apache-2.0 and Expat; BSD-3-Clause; Expat	https://launchpad.net/ubuntu/+source/ada-url/3.4.3-1
+adduser	3.153ubuntu1	adduser	GPL-2+	https://launchpad.net/ubuntu/+source/adduser/3.153ubuntu1
+alsa-lib	1.2.15.3-1ubuntu1.3	libasound2-data libasound2t64	LGPL-2.1+	https://launchpad.net/ubuntu/+source/alsa-lib/1.2.15.3-1ubuntu1.3
+aom	3.13.1-2ubuntu0.1	libaom3	BSD-2-Clause; BSD-2-clause; BSD-3-Clause; BSD-3-clause; Expat; ISC; public-domain-md5	https://launchpad.net/ubuntu/+source/aom/3.13.1-2ubuntu0.1
+apparmor	5.0.2-0ubuntu1~26.04.1	libapparmor1	BSD-3-clause; BSD-3-clause or GPL-2+; GPL-2; GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/apparmor/5.0.2-0ubuntu1~26.04.1
+apt	3.2.2ubuntu0.1	apt libapt-pkg7.0	BSD-3-clause; Expat; GPL-2; GPL-2+; GPL-2+ and curl; curl	https://launchpad.net/ubuntu/+source/apt/3.2.2ubuntu0.1
+argon2	0~20190702+dfsg-5	libargon2-1	Apache-2.0; CC0; CC0 or Apache-2.0	https://launchpad.net/ubuntu/+source/argon2/0~20190702+dfsg-5
+aria2	1.37.0+debian-4	aria2 libaria2-0	GPL-2+; GPL-2+ with OpenSSL exception	https://launchpad.net/ubuntu/+source/aria2/1.37.0+debian-4
+attr	1:2.5.2-4ubuntu0.1	libattr1	GPL-2+; LGPL-2+	https://launchpad.net/ubuntu/+source/attr/1:2.5.2-4ubuntu0.1
+audit	1:4.1.2-1ubuntu0.1	libaudit-common libaudit1	GPL-2; LGPL-2.1	https://launchpad.net/ubuntu/+source/audit/1:4.1.2-1ubuntu0.1
+autoconf	2.72-3.1ubuntu2	autoconf	GFDL-1.3+; GPL-2+; GPL-2+ with Autoconf exception; GPL-3+; GPL-3+ with Autoconf exception; GPL-3+ with Texinfo exception; MIT-X-Consortium; no-modification; other; permissive; permissive-long-disclaimer; permissive-short-disclaimer; permissive-without-disclaimer; permissive-without-notices-or-disclaimer	https://launchpad.net/ubuntu/+source/autoconf/2.72-3.1ubuntu2
+automake	1:1.18.1-3build1	automake	GFDL-NIV-1.3+; GPL-2+; GPL-3+; permissive	https://launchpad.net/ubuntu/+source/automake/1:1.18.1-3build1
+autotools-dev	20240727.1build1	autotools-dev	see /usr/share/doc/autotools-dev/copyright	https://launchpad.net/ubuntu/+source/autotools-dev/20240727.1build1
+babeltrace	1.5.11-5build1	libbabeltrace1	GPL-2; GPL-3+; LGPL-2.1; MIT	https://launchpad.net/ubuntu/+source/babeltrace/1.5.11-5build1
+base-files	14ubuntu6.3	base-files	GPL-2+; verbatim	https://launchpad.net/ubuntu/+source/base-files/14ubuntu6.3
+base-passwd	3.6.8	base-passwd	GPL-2; public-domain	https://launchpad.net/ubuntu/+source/base-passwd/3.6.8
+bash	5.3-2ubuntu1	bash	BSD-4-clause-UC; BSD-4-clause-UC and MIT-like; GFDL-NIV-1.3; GPL-2+; GPL-3+; GPL-3+ with Bison exception; Latex2e; MIT-like; permissive	https://launchpad.net/ubuntu/+source/bash/5.3-2ubuntu1
+bash-completion	1:2.16.0-8build1	bash-completion	GPL-2+	https://launchpad.net/ubuntu/+source/bash-completion/1:2.16.0-8build1
+bind9	1:9.20.24-1ubuntu0.5	bind9-dnsutils bind9-host bind9-libs	BSD-2-clause; BSD-3-clause; CC0-1.0; FSFAP; ISC; ISC or MPL-2.0; MPL-2.0; MPL-2.0 and ISC; MPL-2.0 and ISC and BSD-2-clause and BSD-3-clause; MPL-2.0 and public-domain	https://launchpad.net/ubuntu/+source/bind9/1:9.20.24-1ubuntu0.5
+binutils	2.46-3ubuntu2.2	binutils binutils-aarch64-linux-gnu binutils-common libbinutils libctf-nobfd0 libctf0 libgprofng0 libsframe3	see /usr/share/doc/binutils-aarch64-linux-gnu/copyright; see /usr/share/doc/binutils-common/copyright; see /usr/share/doc/binutils/copyright; see /usr/share/doc/libbinutils/copyright; see /usr/share/doc/libctf-nobfd0/copyright; see /usr/share/doc/libctf0/copyright; see /usr/share/doc/libgprofng0/copyright; see /usr/share/doc/libsframe3/copyright	https://launchpad.net/ubuntu/+source/binutils/2.46-3ubuntu2.2
+binutils-gold	2.44-3build1	binutils-gold binutils-gold-aarch64-linux-gnu	see /usr/share/doc/binutils-gold-aarch64-linux-gnu/copyright; see /usr/share/doc/binutils-gold/copyright	https://launchpad.net/ubuntu/+source/binutils-gold/2.44-3build1
+brotli	1.2.0-3ubuntu0.1	libbrotli1 python3-brotli	MIT	https://launchpad.net/ubuntu/+source/brotli/1.2.0-3ubuntu0.1
+bubblewrap	0.11.1-1ubuntu0.3	bubblewrap	LGPL-2+; pd-bubblewrap.jpg	https://launchpad.net/ubuntu/+source/bubblewrap/0.11.1-1ubuntu0.3
+bzip2	1.0.8-6ubuntu0.1	bzip2 libbz2-1.0	BSD-variant; GPL-2	https://launchpad.net/ubuntu/+source/bzip2/1.0.8-6ubuntu0.1
+c-ares	1.34.6-1ubuntu0.2	libcares2	APSL-2.0; BSD-3-clause; Expat; Expat or ISC; FSFAP; FSFUL; FSFULLR; GPL-2+ with Autoconf-data exception; GPL-2+ with Libtool exception; GPL-3+ with Autoconf-2.0~Archive exception; GPL-3+ with Autoconf-data exception; ISC; LGPL-2.1+; X11	https://launchpad.net/ubuntu/+source/c-ares/1.34.6-1ubuntu0.2
+ca-certificates	20261130ubuntu0.26.04.1	ca-certificates	GPL-2+; MPL-2.0	https://launchpad.net/ubuntu/+source/ca-certificates/20261130ubuntu0.26.04.1
+ca-certificates-java	20260311ubuntu0.26.04.2	ca-certificates-java	see /usr/share/doc/ca-certificates-java/copyright	https://launchpad.net/ubuntu/+source/ca-certificates-java/20260311ubuntu0.26.04.2
+cairo	1.18.4-3	libcairo-gobject2 libcairo2	see /usr/share/doc/libcairo-gobject2/copyright; see /usr/share/doc/libcairo2/copyright	https://launchpad.net/ubuntu/+source/cairo/1.18.4-3
+cdebconf	0.280ubuntu1	libdebconfclient0	BSD-2-Clause; BSD-2-clause; GPL-2+	https://launchpad.net/ubuntu/+source/cdebconf/0.280ubuntu1
+chardet	5.2.0+dfsg-2build1	python3-chardet	LGPL-2.1+; non-given-in-english	https://launchpad.net/ubuntu/+source/chardet/5.2.0+dfsg-2build1
+chromaprint	1.6.0-2build1	libchromaprint1	BSD-3-clause; Expat; LGPL-2.1+	https://launchpad.net/ubuntu/+source/chromaprint/1.6.0-2build1
+cjson	1.7.19-2	libcjson1	Apache-2.0; MIT	https://launchpad.net/ubuntu/+source/cjson/1.7.19-2
+cmake	4.2.3-2ubuntu2	cmake cmake-data	Apache-2.0; BSD-0-Clause; BSD-2-Clause; BSD-2-Clause or ISC; BSD-3-Clause; BSD-3-clause; BSD-4-Clause; Expat; FSFAP; GPL-2+ with Bison exception; GPL-3+ with Bison exception; ISC; Zlib	https://launchpad.net/ubuntu/+source/cmake/4.2.3-2ubuntu2
+codec2	1.2.0-4	libcodec2-1.2	JMVBSD; KISSFFTBSD; LGPL-2.1	https://launchpad.net/ubuntu/+source/codec2/1.2.0-4
+colors.js	1.4.0-4build1	node-colors	Expat	https://launchpad.net/ubuntu/+source/colors.js/1.4.0-4build1
+contourpy	1.3.3-1build1	python3-contourpy	BSD-3-Clause	https://launchpad.net/ubuntu/+source/contourpy/1.3.3-1build1
+coreutils	9.7-3ubuntu2.1	gnu-coreutils	BSD-4-clause-UC; FSFULLR; GFDL-NIV-1.3; GPL-3+; GPL-3+ and BSD-4-clause-UC; GPL-3+ and ISC; ISC	https://launchpad.net/ubuntu/+source/coreutils/9.7-3ubuntu2.1
+coreutils-from	0.0.0~ubuntu25	coreutils coreutils-from-gnu	GPL-3	https://launchpad.net/ubuntu/+source/coreutils-from/0.0.0~ubuntu25
+curl	8.18.0-1ubuntu2.9	curl libcurl3t64-gnutls libcurl4t64	BSD-4-Clause-UC; FSFUL; FSFUL or curl; FSFULLR; FSFULLR or GPL-2+ with Libtool exception; GPL-2+ with Autoconf-data exception; GPL-2+ with Libtool exception; GPL-3+ with Autoconf-data exception; ISC; OLDAP-2.8; X11; curl; curl or ISC	https://launchpad.net/ubuntu/+source/curl/8.18.0-1ubuntu2.9
+cyrus-sasl2	2.1.28+dfsg1-9ubuntu3.1	libsasl2-2 libsasl2-modules-db	BSD-2-clause; BSD-2-clause and MIT-CMU; BSD-2.2-clause; BSD-3-Clause-Attribution; BSD-3-Clause-Attribution and IBM-as-is; BSD-3-Clause-Attribution and MIT-Export; BSD-3-clause; BSD-3-clause-JANET; BSD-3-clause-JANET and BSD-3-Clause-Attribution; BSD-3-clause-PADL; BSD-3-clause-PADL and MIT-OpenVision; BSD-4-clause-UC; FSFULLR; FSFULLR and MIT-CMU; GPL-3; GPL-3+; IBM-as-is; MIT-CMU; MIT-Export; MIT-OpenVision; OpenLDAP; RSA-MD	https://launchpad.net/ubuntu/+source/cyrus-sasl2/2.1.28+dfsg1-9ubuntu3.1
+dash	0.5.12-12ubuntu3	dash	BSD-3-Clause; BSD-3-clause; GPL-2+; public-domain	https://launchpad.net/ubuntu/+source/dash/0.5.12-12ubuntu3
+dav1d	1.5.3-1	libdav1d7	BSD-2-clause; ISC; ISC and BSD-2-clause; public-domain	https://launchpad.net/ubuntu/+source/dav1d/1.5.3-1
+db5.3	5.3.28+dfsg2-10ubuntu1	libdb5.3t64	Artistic or BSD-3-clause; BSD-3-clause; BSD-3-clause-fjord; GPL; GPL or Artistic; GPL-3; MIT-old; Ms-PL; Sleepycat; Sleepycat and BSD-3-clause; TCL-like; X11; zlib	https://launchpad.net/ubuntu/+source/db5.3/5.3.28+dfsg2-10ubuntu1
+dbus	1.16.2-2ubuntu4.1	libdbus-1-3	AFL-2.1; BSD-3-clause; BSD-3-clause and BSD-3-clause-generic; BSD-3-clause-generic; Expat; GPL-2+; GPL-2+ or AFL-2.1, and Expat and Tcl-BSDish; LGPL-2.1+; Tcl-BSDish; g10-permissive	https://launchpad.net/ubuntu/+source/dbus/1.16.2-2ubuntu4.1
+debconf	1.5.92	debconf	BSD-2-clause	https://launchpad.net/ubuntu/+source/debconf/1.5.92
+debianutils	5.23.2build1	debianutils	GPL-2+; SMAIL-GPL; public-domain	https://launchpad.net/ubuntu/+source/debianutils/5.23.2build1
+diffutils	1:3.12-1ubuntu0.1	diffutils	FSFAP; FSFULLR; GFDL-NIV-1.3; GPL-2+; GPL-3+; GPL-3+ and FSFULLR; GPL-3+ with autoconf exception; GPL-3+ with texinfo exception; LGPL-2.0+; LGPL-2.1+; LGPL-3.0+; LGPL-3.0+ or GPL-2+; X11; public-domain	https://launchpad.net/ubuntu/+source/diffutils/1:3.12-1ubuntu0.1
+dpkg	1.23.7ubuntu1.1	dpkg dpkg-dev libdpkg-perl	GPL-2+; public-domain-s-s-d	https://launchpad.net/ubuntu/+source/dpkg/1.23.7ubuntu1.1
+e2fsprogs	1.47.2-3ubuntu4	e2fsprogs libcom-err2 libext2fs2t64 libss2 logsave	0BSD; Apache-2; BSD-3-Clause; BSD-3-Clause-Variant; BSD-4-Clause-CMU; Expat; GPL or MIT-US-export; GPL-2; GPL-2+; GPL-2+ with Texinfo exception; ISC; Kazlib; LGPL-2; Latex2e	https://launchpad.net/ubuntu/+source/e2fsprogs/1.47.2-3ubuntu4
+elfutils	0.194-4	libdebuginfod-common libdebuginfod1t64 libdw1t64 libelf1t64	GFDL-NIV-1.3; GPL-3+; GPL-3+ with Bison exception; LGPL-2.1+; LGPL-3+ or GPL-2+	https://launchpad.net/ubuntu/+source/elfutils/0.194-4
+eslint	6.4.0~dfsg+~6.1.9-12	eslint	CC-BY-SA-2.0~UK; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/eslint/6.4.0~dfsg+~6.1.9-12
+expat	2.7.4-1ubuntu0.5	libexpat1 libexpat1-dev	MIT	https://launchpad.net/ubuntu/+source/expat/2.7.4-1ubuntu0.5
+ffmpeg	7:8.0.1-3ubuntu2	ffmpeg libavcodec62 libavdevice62 libavfilter11 libavformat62 libavutil60 libswresample6 libswscale9	BSD-1-clause; BSD-2-clause; BSD-2-clause or LGPL-2.1+; BSD-3-clause; BSD-3-clause or LGPL-2.1+; BSL; BSL or LGPL-2.1+; Expat; GPL-2+; GPL-3+; IJG; ISC; LGPL-2+; LGPL-2.1+; LGPL-2.1+ and BSD-2-clause; LGPL-2.1+ and BSD-3-clause; LGPL-2.1+ and BSL; LGPL-2.1+ and Expat; LGPL-2.1+ and Sundry; Sundry; Zlib; man-page; public-domain	https://launchpad.net/ubuntu/+source/ffmpeg/7:8.0.1-3ubuntu2
+fftw3	3.3.10-2fakesync1build3	libfftw3-double3	GPL-2+	https://launchpad.net/ubuntu/+source/fftw3/3.3.10-2fakesync1build3
+file	1:5.46-5build2	file libmagic-mgc libmagic1t64	BSD-2-Clause-alike; BSD-2-Clause-netbsd; BSD-2-Clause-regents; MIT-Old-Style-with-legal-disclaimer-2; public-domain	https://launchpad.net/ubuntu/+source/file/1:5.46-5build2
+findutils	4.10.0-3build2	findutils	BSD-3-clause; BSD-3-clause or GPL-3+; BSD-3-clause or LGPL-2.1+; BSD-3-clause or LGPL-3+; FSFAP; FSFULLR; FSFULLR or GPL or LGPL; GFDL-NIV-1.3+; GFDL-NIV-1.3+ or GFDL-NIV-1.3+; GPL; GPL with automake exception; GPL-2+; GPL-2+ with Autoconf-data exception; GPL-3+; GPL-3+ with Autoconf-data exception; GPL-3+ with Bison-2.2 exception; ISC; ISC or LGPL-2.1+; LGPL; LGPL-2+; LGPL-2.1+; LGPL-3; LGPL-3+; X11; public-domain	https://launchpad.net/ubuntu/+source/findutils/4.10.0-3build2
+fish	4.2.1-3.2	fish fish-common	BSD-2-Clause; GPL-2; MIT; Python; Unlicense; Unlicense or MIT	https://launchpad.net/ubuntu/+source/fish/4.2.1-3.2
+flac	1.5.0+ds-5	libflac14	BSD-3-clause; GFDL-1.1+; GPL-2+; GPL-2+ or LGPL-2.1+; ISC; LGPL-2+; LGPL-2.1+; Public-domain	https://launchpad.net/ubuntu/+source/flac/1.5.0+ds-5
+flite	2.2-7build1	libflite1	see /usr/share/doc/libflite1/copyright	https://launchpad.net/ubuntu/+source/flite/2.2-7build1
+fontconfig	2.17.1-3ubuntu1	fontconfig fontconfig-config libfontconfig1	see /usr/share/doc/fontconfig-config/copyright; see /usr/share/doc/fontconfig/copyright; see /usr/share/doc/libfontconfig1/copyright	https://launchpad.net/ubuntu/+source/fontconfig/2.17.1-3ubuntu1
+fonts-dejavu	2.37-8build1	fonts-dejavu-core fonts-dejavu-extra fonts-dejavu-mono	GPL-2+; bitstream-vera	https://launchpad.net/ubuntu/+source/fonts-dejavu/2.37-8build1
+fonts-urw-base35	20200910-8build1	fonts-urw-base35	AGPL-3; AGPL-3 with Font exception; CC-BY-4.0; GPL-2+	https://launchpad.net/ubuntu/+source/fonts-urw-base35/20200910-8build1
+fonttools	4.61.1-3build1	python3-fonttools	Apache-2.0; BSD-3-Clause-Adobe; Expat; GPL-2 with font exception; GPL-2 with font exception or OFL-1.1; OFL-1.1; X11-Unicode	https://launchpad.net/ubuntu/+source/fonttools/4.61.1-3build1
+freetype	2.14.2+dfsg-1ubuntu0.2	libfreetype6	BSD-3-Clause; BSL-1.0; Expat; FSFAP; FTL; FTL and Expat; GPL-2+; GPL-3+; MIT-Modern-Variant; MIT-SMC; OpenGroup-MIT; Public-Domain; Zlib	https://launchpad.net/ubuntu/+source/freetype/2.14.2+dfsg-1ubuntu0.2
+freetype-py	2.5.1-2	python3-freetype	BSD-3-clause; BSD-3-clause and BSL-1.0; BSL-1.0; Bitstream-Vera; OFL-1.1	https://launchpad.net/ubuntu/+source/freetype-py/2.5.1-2
+fribidi	1.0.16-5	libfribidi0	LGPL-2.1+	https://launchpad.net/ubuntu/+source/fribidi/1.0.16-5
+game-music-emu	0.6.4-1	libgme0	LGPL-2.1+; MIT	https://launchpad.net/ubuntu/+source/game-music-emu/0.6.4-1
+gawk	1:5.3.2-1ubuntu1.1	gawk	GPL-3+	https://launchpad.net/ubuntu/+source/gawk/1:5.3.2-1ubuntu1.1
+gcc-15	15.2.0-16ubuntu1	cpp-15 cpp-15-aarch64-linux-gnu g++-15 g++-15-aarch64-linux-gnu gcc-15 gcc-15-aarch64-linux-gnu gcc-15-base libgcc-15-dev libobjc-15-dev libstdc++-15-dev	see /usr/share/doc/cpp-15-aarch64-linux-gnu/copyright; see /usr/share/doc/cpp-15/copyright; see /usr/share/doc/g++-15-aarch64-linux-gnu/copyright; see /usr/share/doc/g++-15/copyright; see /usr/share/doc/gcc-15-aarch64-linux-gnu/copyright; see /usr/share/doc/gcc-15-base/copyright; see /usr/share/doc/gcc-15/copyright; see /usr/share/doc/libgcc-15-dev/copyright; see /usr/share/doc/libobjc-15-dev/copyright; see /usr/share/doc/libstdc++-15-dev/copyright	https://launchpad.net/ubuntu/+source/gcc-15/15.2.0-16ubuntu1
+gcc-16	16-20260322-1ubuntu1.1	gcc-16-base libasan8 libatomic1 libcc1-0 libgcc-s1 libgfortran5 libgomp1 libhwasan0 libitm1 liblsan0 libobjc4 libstdc++6 libtsan2 libubsan1	see /usr/share/doc/gcc-16-base/copyright; see /usr/share/doc/libasan8/copyright; see /usr/share/doc/libatomic1/copyright; see /usr/share/doc/libcc1-0/copyright; see /usr/share/doc/libgcc-s1/copyright; see /usr/share/doc/libgfortran5/copyright; see /usr/share/doc/libgomp1/copyright; see /usr/share/doc/libhwasan0/copyright; see /usr/share/doc/libitm1/copyright; see /usr/share/doc/liblsan0/copyright; see /usr/share/doc/libobjc4/copyright; see /usr/share/doc/libstdc++6/copyright; see /usr/share/doc/libtsan2/copyright; see /usr/share/doc/libubsan1/copyright	https://launchpad.net/ubuntu/+source/gcc-16/16-20260322-1ubuntu1.1
+gcc-defaults	1.230ubuntu1	cpp cpp-aarch64-linux-gnu g++ g++-aarch64-linux-gnu gcc gcc-aarch64-linux-gnu	see /usr/share/doc/cpp-aarch64-linux-gnu/copyright; see /usr/share/doc/cpp/copyright; see /usr/share/doc/g++-aarch64-linux-gnu/copyright; see /usr/share/doc/g++/copyright; see /usr/share/doc/gcc-aarch64-linux-gnu/copyright; see /usr/share/doc/gcc/copyright	https://launchpad.net/ubuntu/+source/gcc-defaults/1.230ubuntu1
+gdb	17.1-2ubuntu1	gdb	BSD-3-clause; GPL-2+; GPL-3+; GPL-3+ and LGPL-2.1+; GPL-3+ with GCC-Runtime-3.1 exception; LGPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/gdb/17.1-2ubuntu1
+gdbm	1.26-1build1	libgdbm-compat4t64 libgdbm6t64	GFDL-NIV-1.3+; GPL-2+; GPL-3+	https://launchpad.net/ubuntu/+source/gdbm/1.26-1build1
+gdk-pixbuf	2.44.5+dfsg-4ubuntu1	libgdk-pixbuf-2.0-0 libgdk-pixbuf2.0-common	CC0-1.0; GPL-2+; LGPL-2+; LGPL-2+ and LGPL-2.1+ and CC0-1.0; LGPL-2.1+	https://launchpad.net/ubuntu/+source/gdk-pixbuf/2.44.5+dfsg-4ubuntu1
+gh	2.46.0-4	gh	BSD-3-Clause; Expat	https://launchpad.net/ubuntu/+source/gh/2.46.0-4
+git	1:2.53.0-1ubuntu1.2	git git-man	Apache-2.0; BSD-3-clause; Boost; EDL-1.0; Expat; GPL-1+ or Artistic-1; GPL-2; GPL-2+; ISC; LGPL-2+; LGPL-2.1+; dlmalloc; mingw-runtime	https://launchpad.net/ubuntu/+source/git/1:2.53.0-1ubuntu1.2
+git-lfs	3.7.1-1ubuntu0.1	git-lfs	Expat	https://launchpad.net/ubuntu/+source/git-lfs/3.7.1-1ubuntu0.1
+glib2.0	2.88.0-1ubuntu0.1	libglib2.0-0t64	AFL-2.0; AFL-2.0 or LGPL-2.1+; Apache-2.0 with LLVM exception; CC-BY-SA-3.0; CC0-1.0; CC0-1.0 or Mingw-PD; Expat; FSFULLR; GPL-2+; Iconv-PD; Janik-permissive; Janik-permissive and old-glib-tests; Kuchling-PD; LGPL-2+; LGPL-2.1+; LGPL-2.1+ and Kuchling-PD and Plumb-PD; LGPL-3+; Mingw-PD; Plumb-PD; Unicode-DFS-2016; bzip2-1.0.6; cmph; old-glib-tests	https://launchpad.net/ubuntu/+source/glib2.0/2.88.0-1ubuntu0.1
+glibc	2.43-2ubuntu2.7	libc-bin libc-gconv-modules-extra libc6	BSD-2-clause; BSD-2-clause or GPL-2; BSD-3-clause-Berkeley; BSD-3-clause-Berkeley and BSD-3-clause-WIDE; BSD-3-clause-Berkeley and DEC; BSD-3-clause-Berkeley and DEC and IBM and ISC; BSD-3-clause-Berkeley and DEC and ISC; BSD-3-clause-Berkeley and DEC and ISC and LGPL-2.1+; BSD-3-clause-Berkeley and DEC and LGPL-2.1+; BSD-3-clause-Berkeley and ISC; BSD-3-clause-Berkeley and LGPL-2.1+; BSD-3-clause-Berkeley and LGPL-2.1+ and Univ-Coimbra; BSD-3-clause-Carnegie; BSD-3-clause-Oracle; BSD-3-clause-WIDE; BSD-like-Spencer; BSL-1.0; CORE-MATH; Carnegie; Carnegie and LGPL-2.1+; DEC; FSFAP; GFDL-1.3; GPL-2; GPL-2+; GPL-2+-with-link-exception; GPL-3+; IBM; IBM and ISC; ISC; ISC and LGPL-2.1+; Inner-Net; Inner-Net and LGPL-2.1+; LGPL-2+; LGPL-2.1+; LGPL-2.1+ and GPL-2; LGPL-2.1+ and SunPro; LGPL-2.1+-with-link-exception; LGPL-3+; MIT-like-Lord; PCRE; SunPro; Unicode-DFS-2016; Univ-Coimbra; public-domain	https://launchpad.net/ubuntu/+source/glibc/2.43-2ubuntu2.7
+glibc	2.43-2ubuntu2.8	libc-dev-bin libc6-dev	BSD-2-clause; BSD-2-clause or GPL-2; BSD-3-clause-Berkeley; BSD-3-clause-Berkeley and BSD-3-clause-WIDE; BSD-3-clause-Berkeley and DEC; BSD-3-clause-Berkeley and DEC and IBM and ISC; BSD-3-clause-Berkeley and DEC and ISC; BSD-3-clause-Berkeley and DEC and ISC and LGPL-2.1+; BSD-3-clause-Berkeley and DEC and LGPL-2.1+; BSD-3-clause-Berkeley and ISC; BSD-3-clause-Berkeley and LGPL-2.1+; BSD-3-clause-Berkeley and LGPL-2.1+ and Univ-Coimbra; BSD-3-clause-Carnegie; BSD-3-clause-Oracle; BSD-3-clause-WIDE; BSD-like-Spencer; BSL-1.0; CORE-MATH; Carnegie; Carnegie and LGPL-2.1+; DEC; FSFAP; GFDL-1.3; GPL-2; GPL-2+; GPL-2+-with-link-exception; GPL-3+; IBM; IBM and ISC; ISC; ISC and LGPL-2.1+; Inner-Net; Inner-Net and LGPL-2.1+; LGPL-2+; LGPL-2.1+; LGPL-2.1+ and GPL-2; LGPL-2.1+ and SunPro; LGPL-2.1+-with-link-exception; LGPL-3+; MIT-like-Lord; PCRE; SunPro; Unicode-DFS-2016; Univ-Coimbra; public-domain	https://launchpad.net/ubuntu/+source/glibc/2.43-2ubuntu2.8
+glycin	2.1.5+ds-0ubuntu0.2	glycin-loaders glycin-thumbnailers libglycin-2-0	CC-BY-SA-3.0; CC0-1.0; CC0-1.0 and CC-BY-SA-3.0; LGPL-2.1+; LGPL-2.1+ or MPL-2.0; MPL-2.0	https://launchpad.net/ubuntu/+source/glycin/2.1.5+ds-0ubuntu0.2
+gmp	2:6.3.0+dfsg-5ubuntu2	libgmp10	GPL-2+; GPL-2+ or LGPL-3+; GPL-3+; GPL-3+ with Bison exception; LGPL-3+	https://launchpad.net/ubuntu/+source/gmp/2:6.3.0+dfsg-5ubuntu2
+gnupg2	2.4.8-4ubuntu3.2	dirmngr gnupg gpg gpg-agent gpgconf gpgsm gpgv	BSD-3-clause; CC0-1.0; Expat; GPL-2+; GPL-3+; GPL-3+ or BSD-3-clause; LGPL-2.1+; LGPL-3+; LGPL-3+ or GPL-2+; RFC-Reference; TinySCHEME; permissive	https://launchpad.net/ubuntu/+source/gnupg2/2.4.8-4ubuntu3.2
+gnutls28	3.8.12-2ubuntu1.1	libgnutls30t64	Apache-2.0; BSD-3-Clause; CC0 license; Expat; FSFAP; GPLv3+; LGPLv2.1+; LGPLv3+_or_GPLv2+; MIT OR Unlicense; The main library is licensed under GNU Lesser	https://launchpad.net/ubuntu/+source/gnutls28/3.8.12-2ubuntu1.1
+golang-1.26	1.26.8-1~ubuntu0.26.04.2	golang-1.26-go golang-1.26-src	Apache-2.0; BSD-2-Clause; BSD-3-Clause-svgpan; BSD-3-clause; Expat; Go; noderivs	https://launchpad.net/ubuntu/+source/golang-1.26/1.26.8-1~ubuntu0.26.04.2
+golang-defaults	2:1.26~1	golang-go golang-src	Go	https://launchpad.net/ubuntu/+source/golang-defaults/2:1.26~1
+golang-mvdan-sh	3.12.0-1	shfmt	BSD-3-clause	https://launchpad.net/ubuntu/+source/golang-mvdan-sh/3.12.0-1
+gpm	1.20.7-12build1	libgpm2	GPL-2.0+; GPL-3.0+	https://launchpad.net/ubuntu/+source/gpm/1.20.7-12build1
+graphite2	1.3.14-11ubuntu1.1	libgraphite2-3	Artistic; Artistic or GPL-1+; GPL-1+; GPL-2+; LGPL-2.1+; LGPL-2.1+ or GPL-2+ or MPL-1.1; LGPL-2.1+ or MPL-1.1 or GPL-2+; MPL-1.1; custom-sil-open-font-license; public-domain	https://launchpad.net/ubuntu/+source/graphite2/1.3.14-11ubuntu1.1
+grep	3.12-1	grep	BSD-3-clause; BSD-3-clause or GPL-3+; FSFAP; FSFAP or GFDL-1.3+; FSFUL; FSFULLR; FSFULLR and/or GPL and/or LGPL; GFDL-1.3+; GPL; GPL-2+; GPL-3+; ISC; ISC or LGPL-2.1+; LGPL; LGPL-2+; LGPL-2.1+; LGPL-3+; X11; public-domain	https://launchpad.net/ubuntu/+source/grep/3.12-1
+groff	1.23.0-10	groff-base	see /usr/share/doc/groff-base/copyright	https://launchpad.net/ubuntu/+source/groff/1.23.0-10
+gyp	0.16.2-2build1	gyp	Apache-2.0; Apache-2.0 or BSD-2-clause; BSD-2-clause; BSD-3-clause~Google	https://launchpad.net/ubuntu/+source/gyp/0.16.2-2build1
+gzip	1.14-1~exp2ubuntu1.1	gzip	FSF-manpages; GFDL-1.3+-no-invariant; GPL-3+	https://launchpad.net/ubuntu/+source/gzip/1.14-1~exp2ubuntu1.1
+harfbuzz	12.3.2-2	libharfbuzz0b	Apache-2.0; CC0-1.0; GPL-2+ with Font exception; GPL-3+; ISC; MIT; Monotype; OFL-1.1; UFL-1.0; Unicode	https://launchpad.net/ubuntu/+source/harfbuzz/12.3.2-2
+hicolor-icon-theme	0.18-2build1	hicolor-icon-theme	GPL-2+	https://launchpad.net/ubuntu/+source/hicolor-icon-theme/0.18-2build1
+highway	1.3.0-2	libhwy1t64	Apache-2.0	https://launchpad.net/ubuntu/+source/highway/1.3.0-2
+hostname	3.25build1	hostname	GPL-2	https://launchpad.net/ubuntu/+source/hostname/3.25build1
+htop	3.4.1-5build2	htop	GPL-2+	https://launchpad.net/ubuntu/+source/htop/3.4.1-5build2
+icu	78.2-2ubuntu1.1	libicu78	GPL-3; MIT	https://launchpad.net/ubuntu/+source/icu/78.2-2ubuntu1.1
+imagemagick	8:7.1.2.18+dfsg1-1	imagemagick imagemagick-7-common imagemagick-7.q16 libmagickcore-7.q16-10 libmagickwand-7.q16-10	BSD-with-FSF-change-public-domain; GNU-All-Permissive-License; GPL-2+; GPL2+-with-Autoconf-Macros-exception; GPL3+-with-Autoconf-Macros-exception; GPL3+-with-Autoconf-Macros-exception-GNU; ImageMagick; ImageMagickLicensePartEZXML; ImageMagickLicensePartFIG; ImageMagickLicensePartGsview; ImageMagickLicensePartOpenSSH; ImageMagickPartGraphicsMagick; ImageMagickPartlibjpeg; ImageMagickPartlibsquish; LGPL-3+; Magick++; Makefile-in; Makefile-in and Imagemagick; Perllikelicence; aclocal	https://launchpad.net/ubuntu/+source/imagemagick/8:7.1.2.18+dfsg1-1
+init-system-helpers	1.69	init-system-helpers	BSD-3-clause; GPL-2+	https://launchpad.net/ubuntu/+source/init-system-helpers/1.69
+iproute2	6.19.0-1ubuntu1.1	iproute2	GPL-2	https://launchpad.net/ubuntu/+source/iproute2/6.19.0-1ubuntu1.1
+iptables	1.8.11-2ubuntu3	libxtables12	Artistic; GPL-2; GPL-2+; custom	https://launchpad.net/ubuntu/+source/iptables/1.8.11-2ubuntu3
+iputils	3:20250605-1ubuntu1	iputils-ping	BSD-3-clause; GPL-2+; public-domain	https://launchpad.net/ubuntu/+source/iputils/3:20250605-1ubuntu1
+isl	0.27-1build1	libisl23	BSD-2-clause; LGPL-2.1+; MIT	https://launchpad.net/ubuntu/+source/isl/0.27-1build1
+jackd2	1.9.22~dfsg-5build1	libjack-jackd2-0	BSD-2-clause; BSD-3-clause; Expat; GPL-2; GPL-2+; GPL-2~either; GPL-2~or; LGPL-2+; LGPL-2.1+; public-domain~Kroon	https://launchpad.net/ubuntu/+source/jackd2/1.9.22~dfsg-5build1
+jansson	2.14-2build4	libjansson4	Expat	https://launchpad.net/ubuntu/+source/jansson/2.14-2build4
+jaraco.context	6.0.1-2	python3-jaraco.context	Expat	https://launchpad.net/ubuntu/+source/jaraco.context/6.0.1-2
+jaraco.text	4.0.0-1build1	python3-jaraco.text	Expat; GPL-2+	https://launchpad.net/ubuntu/+source/jaraco.text/4.0.0-1build1
+java-common	0.77	default-jdk-headless default-jre-headless java-common	GPL-2+	https://launchpad.net/ubuntu/+source/java-common/0.77
+jbigkit	2.1-6.1ubuntu3	libjbig0	GPL-2+	https://launchpad.net/ubuntu/+source/jbigkit/2.1-6.1ubuntu3
+jemalloc	5.3.0-4	libjemalloc2	BSD-2-Clause; BSD-2-Clause-Chemeris; BSD-3-Clause; BSD-3-Clause-Google; BSD-3-Clause-Hiroshima-University; Expat	https://launchpad.net/ubuntu/+source/jemalloc/5.3.0-4
+jpeg-xl	0.11.1-6ubuntu4.4	libjxl0.11	BSD-3-clause-Google; ISC-License	https://launchpad.net/ubuntu/+source/jpeg-xl/0.11.1-6ubuntu4.4
+jq	1.8.1-4ubuntu2.2	jq libjq1	CC-BY-3.0; Expat; GPL-2.0+; ICU-1.8.1+; MIT	https://launchpad.net/ubuntu/+source/jq/1.8.1-4ubuntu2.2
+json-c	0.18+ds-3	libjson-c5	Expat	https://launchpad.net/ubuntu/+source/json-c/0.18+ds-3
+keyutils	1.6.3-6ubuntu3	libkeyutils1	GPL-2+; LGPL-2+	https://launchpad.net/ubuntu/+source/keyutils/1.6.3-6ubuntu3
+kiwisolver	1.4.10~rc0-1build1	python3-kiwisolver	BSD-3-Clause	https://launchpad.net/ubuntu/+source/kiwisolver/1.4.10~rc0-1build1
+krb5	1.22.1-2ubuntu4.3	libgssapi-krb5-2 libk5crypto3 libkrb5-3 libkrb5support0	see /usr/share/doc/libgssapi-krb5-2/copyright; see /usr/share/doc/libk5crypto3/copyright; see /usr/share/doc/libkrb5-3/copyright; see /usr/share/doc/libkrb5support0/copyright	https://launchpad.net/ubuntu/+source/krb5/1.22.1-2ubuntu4.3
+lame	3.101~svn6525+dfsg-2ubuntu0.1	libmp3lame0	BSD-3-clause; GPL-1+; LGPL-2+; LGPL-2.1+; zlib/libpng	https://launchpad.net/ubuntu/+source/lame/3.101~svn6525+dfsg-2ubuntu0.1
+lapack	3.12.1-7ubuntu1	libblas3 liblapack3	BSD-3-clause; BSD-3-clause-intel	https://launchpad.net/ubuntu/+source/lapack/3.12.1-7ubuntu1
+lcms2	2.17-1ubuntu0.2	liblcms2-2	GPL-2+; GPL-3; IJG; MIT	https://launchpad.net/ubuntu/+source/lcms2/2.17-1ubuntu0.2
+lerc	4.0.0+ds-5ubuntu2	liblerc4	Apache-2.0	https://launchpad.net/ubuntu/+source/lerc/4.0.0+ds-5ubuntu2
+less	668-1build1	less	GPL-3+; GPL-3+ or Less; GPL-3+ or Less, and X11; Less; Spencer-86; X11; public-domain	https://launchpad.net/ubuntu/+source/less/668-1build1
+libarchive	3.8.5-1ubuntu2.4	libarchive13t64	Apache-2.0; Apache-2.0 or CC0-1.0 or OpenSSL+SSLeay; BSD-1-clause-UCB; BSD-124-clause-UCB; BSD-2-clause; BSD-2-clause and BSD-1-clause-UCB; BSD-2-clause and BSD-124-clause-UCB; BSD-2-clause and BSD-3-clause-UCB; BSD-2-clause and Expat; BSD-3-clause-UCB; BSD-4-clause-UCB; CC0-1.0; Expat; OpenSSL+SSLeay; PD	https://launchpad.net/ubuntu/+source/libarchive/3.8.5-1ubuntu2.4
+libass	1:0.17.4-2	libass9	BSD-2-clause; GPL-2+; ISC; NTP; Unlicense	https://launchpad.net/ubuntu/+source/libass/1:0.17.4-2
+libassuan	3.0.2-2build1	libassuan9	FSFULLR; FSFULLRWD; GPL-2+ with Autoconf-data exception; GPL-2+ with Libtool exception; GPL-2.with.nonstandard.Autoconf-data.exception; GPL-3+; GPL-3+ with Autoconf-2.0~Archive exception; GPL-3+ with Autoconf-data exception; LGPL-2.1; LGPL-2.1+; LGPL-3+; X11	https://launchpad.net/ubuntu/+source/libassuan/3.0.2-2build1
+libasyncns	0.8-7	libasyncns0	LGPL-2.1+	https://launchpad.net/ubuntu/+source/libasyncns/0.8-7
+libavc1394	0.5.4-5build4	libavc1394-0	GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libavc1394/0.5.4-5build4
+libbluray	1:1.4.1-1	libbluray3	BSD-2-clause; BSD-3-clause; Expat; GPL-2+; ISC; ISC and BSD-2-clause; LGPL-2.1+; MPL-1.0; MPL-1.0 or GPL-2+ or LGPL-2.1+	https://launchpad.net/ubuntu/+source/libbluray/1:1.4.1-1
+libbpf	1.6.3-1ubuntu1	libbpf1	BSD-2-Clause; BSD-3-Clause; GPL-2 with Linux-syscall-note exception; GPL-2 with Linux-syscall-note exception OR BSD-3-Clause; GPL-2+; GPL-2.0; LGPL-2.1; LGPL-2.1 or BSD-2-Clause	https://launchpad.net/ubuntu/+source/libbpf/1.6.3-1ubuntu1
+libbs2b	3.1.0+dfsg-8build1	libbs2b0	Expat; FSF-unlimited; GPL-2+; GPL-3+; MIT+FSF-public	https://launchpad.net/ubuntu/+source/libbs2b/3.1.0+dfsg-8build1
+libbsd	0.12.2-2build2	libbsd0	BSD-2-clause; BSD-2-clause-NetBSD; BSD-2-clause-author; BSD-2-clause-verbatim; BSD-3-clause; BSD-3-clause-John-Birrell; BSD-3-clause-Regents; BSD-3-clause-Regents and BSD-2-clause-NetBSD; BSD-3-clause-author; BSD-5-clause-Peter-Wemm; Beerware; Expat; ISC; ISC-Original; public-domain	https://launchpad.net/ubuntu/+source/libbsd/0.12.2-2build2
+libcap-ng	0.8.5-4build5	libcap-ng0	GPL-2+; GPL-3; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libcap-ng/0.8.5-4build5
+libcap2	1:2.75-10ubuntu2	libcap2 libcap2-bin	BSD-3-clause; BSD-3-clause or GPL-2; BSD-3-clause or GPL-2+; GPL-2; GPL-2+	https://launchpad.net/ubuntu/+source/libcap2/1:2.75-10ubuntu2
+libcbor	0.10.2-2ubuntu3	libcbor0.10	Expat	https://launchpad.net/ubuntu/+source/libcbor/0.10.2-2ubuntu3
+libcdio	2.2.0-4build1	libcdio19t64	GFDL-1.2; GPL-2+ with autoconf-macro exception; GPL-3; GPL-3 and GFDL-1.2	https://launchpad.net/ubuntu/+source/libcdio/2.2.0-4build1
+libcdio-paranoia	10.2+2.0.2-2	libcdio-cdda2t64 libcdio-paranoia2t64	FSFAP; FSFULLR; GFDL-NIV-1.2; GPL-3+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libcdio-paranoia/10.2+2.0.2-2
+libdatrie	0.2.14-1	libdatrie1	GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libdatrie/0.2.14-1
+libdc1394	2.2.6-6	libdc1394-25	GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libdc1394/2.2.6-6
+libdecor-0	0.2.5-1	libdecor-0-0	Expat; GPL-3.0+	https://launchpad.net/ubuntu/+source/libdecor-0/0.2.5-1
+libdeflate	1.23-2ubuntu1	libdeflate0	Expat	https://launchpad.net/ubuntu/+source/libdeflate/1.23-2ubuntu1
+libdrm	2.4.134-3~ubuntu0.26.04.1	libdrm-amdgpu1 libdrm-common libdrm2	Expat; GPL-2	https://launchpad.net/ubuntu/+source/libdrm/2.4.134-3~ubuntu0.26.04.1
+libdvdnav	7.0.0-2	libdvdnav4	Expat; GPL-2+	https://launchpad.net/ubuntu/+source/libdvdnav/7.0.0-2
+libdvdread	7.0.1-1	libdvdread8t64	Expat; GPL-2; GPL-2 or GPL-3; GPL-2+; GPL-3; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libdvdread/7.0.1-1
+libedit	3.1-20251016-1	libedit2	BSD-3-clause	https://launchpad.net/ubuntu/+source/libedit/3.1-20251016-1
+liberror-perl	0.17030-1	liberror-perl	Artistic; Artistic or GPL-1+; GPL-1+; MIT/X11	https://launchpad.net/ubuntu/+source/liberror-perl/0.17030-1
+libevent	2.1.12-stable-10ubuntu0.3	libevent-core-2.1-7t64	BSD-2-clause; BSD-3-clause; BSL; Expat; FSFUL; FSFULLR; FSFULLR-No-Warranty; GPL-2+; GPL-3+; ISC; curl	https://launchpad.net/ubuntu/+source/libevent/2.1.12-stable-10ubuntu0.3
+libffi	3.5.2-4	libffi8	Expat; GPL; GPL-2+; GPL-3+; MPL-1.1 or GPL-2+ or LGPL-2.1+; X11; public-domain	https://launchpad.net/ubuntu/+source/libffi/3.5.2-4
+libfido2	1.16.0-2build1	libfido2-1	BSD-2-clause; ISC; ISC and BSD-2-clause; public-domain	https://launchpad.net/ubuntu/+source/libfido2/1.16.0-2build1
+libfontenc	1:1.1.8-1build2	libfontenc1	see /usr/share/doc/libfontenc1/copyright	https://launchpad.net/ubuntu/+source/libfontenc/1:1.1.8-1build2
+libgc	1:8.2.12-1	libgc1	see /usr/share/doc/libgc1/copyright	https://launchpad.net/ubuntu/+source/libgc/1:8.2.12-1
+libgcrypt20	1.12.0-2ubuntu1.1	libgcrypt20	see /usr/share/doc/libgcrypt20/copyright	https://launchpad.net/ubuntu/+source/libgcrypt20/1.12.0-2ubuntu1.1
+libgit2	1.9.1+ds-1ubuntu1.3	libgit2-1.9	BSD-2-clause; BSD-3-clause; BSD-3-clause-modified; CC0-1.0; GPL-2 with linking exception, origin admission; GPL-2+; LGPL-2.1+; MIT; OpenSSL; OpenSSL or SSLeay; SSLeay	https://launchpad.net/ubuntu/+source/libgit2/1.9.1+ds-1ubuntu1.3
+libgpg-error	1.58-2	libgpg-error0	BSD-3-clause; GPL-3+; LGPL-2.1+; LGPL-2.1+ or BSD-3-clause; g10-permissive	https://launchpad.net/ubuntu/+source/libgpg-error/1.58-2
+libgsm	1.0.23-2	libgsm1	TU-Berlin-2.0	https://launchpad.net/ubuntu/+source/libgsm/1.0.23-2
+libheif	1.21.2-3ubuntu0.8	libheif-plugin-aomdec libheif1	BSD-2-clause; BSD-3-clause; BSD-4-Clause-UC; BSL-1.0; Expat; GPL-3+; LGPL-3+; LGPL-3+ and BSD-2-clause	https://launchpad.net/ubuntu/+source/libheif/1.21.2-3ubuntu0.8
+libidn2	2.3.8-4build1	libidn2-0	Expat; FSFAP; GPL-2+; GPL-3+; LGPL-2.1+; LGPL-3+; LGPL-3+ or GPL-2+; Unicode	https://launchpad.net/ubuntu/+source/libidn2/2.3.8-4build1
+libiec61883	1.2.0-8	libiec61883-0	GPL-2+; LGPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libiec61883/1.2.0-8
+libimagequant	4.4.1-1	libimagequant0	CC0; GPL-3.0+	https://launchpad.net/ubuntu/+source/libimagequant/4.4.1-1
+libjpeg-turbo	2.1.5-4ubuntu4	libjpeg-turbo8	BSD-3-clause; BSD-BY-LC-NE; Expat; NTP; Zlib; zlib	https://launchpad.net/ubuntu/+source/libjpeg-turbo/2.1.5-4ubuntu4
+libjpeg8-empty	8c-2ubuntu12	libjpeg8	LGPL-2.1	https://launchpad.net/ubuntu/+source/libjpeg8-empty/8c-2ubuntu12
+libjsoncpp	1.9.6-5	libjsoncpp26	Expat_or_PublicDomain_or_DualExpatPD; GPL-3+	https://launchpad.net/ubuntu/+source/libjsoncpp/1.9.6-5
+libksba	1.6.7-2build1	libksba8	FSFUL; LGPL-2.1-or-later	https://launchpad.net/ubuntu/+source/libksba/1.6.7-2build1
+liblqr	0.4.2-2.2	liblqr-1-0	GPLv3	https://launchpad.net/ubuntu/+source/liblqr/0.4.2-2.2
+libmaxminddb	1.12.2-1build2	libmaxminddb0	Apache-2.0; Apache-2.0 or Expat; BSD-2-clause and BSD-3-clause; Expat; LGPL-3.0+	https://launchpad.net/ubuntu/+source/libmaxminddb/1.12.2-1build2
+libmd	1.1.0-2build4	libmd0	BSD-2-clause; BSD-2-clause-NetBSD; BSD-3-clause; BSD-3-clause-Aaron-D-Gifford; Beerware; ISC; public-domain-md4; public-domain-md5; public-domain-sha1	https://launchpad.net/ubuntu/+source/libmd/1.1.0-2build4
+libmnl	1.0.5-3build1	libmnl0	GPL-2+; LGPL-2.1	https://launchpad.net/ubuntu/+source/libmnl/1.0.5-3build1
+libmysofa	1.3.3+dfsg-1ubuntu2	libmysofa1	BSD-3-clause; CC-BY-4.0; CC-BY-SA-3.0; cipic; listen-ircam; mit-kemar; public-domain	https://launchpad.net/ubuntu/+source/libmysofa/1.3.3+dfsg-1ubuntu2
+libogg	1.3.6-2	libogg0	BSD-3-clause; rfc3533-license; rfc5334-license	https://launchpad.net/ubuntu/+source/libogg/1.3.6-2
+libonig	6.9.10-1build1	libonig5	BSD-2-clause; FSFAP; GPL-2+; X11	https://launchpad.net/ubuntu/+source/libonig/6.9.10-1build1
+libopenmpt	0.8.4-1	libopenmpt0t64	BSD-3-clause; BSD-3-clause or BSL-1.0; BSL-1.0; GNU-All-Permissive-License; GNU-All-Permissive-License-FSF; GPL-2+ with Autoconf exception; GPL-2+ with LibTool exception; GPL-3+ with AutoConf exception; GPL-3+ with Autoconf Macros exception; X11	https://launchpad.net/ubuntu/+source/libopenmpt/0.8.4-1
+libpgm	5.3.128~dfsg-2.1build2	libpgm-5.3-0t64	BSD-3-clause; BSD-3-clause and ISC; ISC; LGPL-2+; LGPL-2.1	https://launchpad.net/ubuntu/+source/libpgm/5.3.128~dfsg-2.1build2
+libpipeline	1.5.8-2	libpipeline1	GPL-2+; GPL-3+	https://launchpad.net/ubuntu/+source/libpipeline/1.5.8-2
+libplacebo	7.360.0-3	libplacebo360	CC0; Expat; LGPL-2.1+; LGPL-2.1+ and CC0; LGPL-2.1+ and Zlib; LGPL-2.1+ or Expat; Zlib	https://launchpad.net/ubuntu/+source/libplacebo/7.360.0-3
+libpng1.6	1.6.57-1ubuntu0.1	libpng16-16t64	Apache-2.0; BSD-3-clause; BSD-like-with-advertising-clause; GPL-2+; GPL-2+ or BSD-like-with-advertising-clause; expat; libpng; libpng OR Apache-2.0 OR BSD-3-clause	https://launchpad.net/ubuntu/+source/libpng1.6/1.6.57-1ubuntu0.1
+libpsl	0.21.2-1.1build2	libpsl5t64	Chromium; MIT; gnulib	https://launchpad.net/ubuntu/+source/libpsl/0.21.2-1.1build2
+librabbitmq	0.15.0-1ubuntu0.26.04.2	librabbitmq4	Expat	https://launchpad.net/ubuntu/+source/librabbitmq/0.15.0-1ubuntu0.26.04.2
+libraw	0.21.5b-1ubuntu1.1	libraw23t64	CC-BY-SA-3.0; CDDL-1.0; GPL-2+; LGPL-2.1; LGPL-2.1 or CDDL-1.0	https://launchpad.net/ubuntu/+source/libraw/0.21.5b-1ubuntu1.1
+libraw1394	2.1.2-2build4	libraw1394-11	see /usr/share/doc/libraw1394-11/copyright	https://launchpad.net/ubuntu/+source/libraw1394/2.1.2-2build4
+librist	0.2.11+dfsg-1build1	librist4	BSD-1-clause; BSD-2-clause; ISC; ISC and BSD-2-clause; public-domain	https://launchpad.net/ubuntu/+source/librist/0.2.11+dfsg-1build1
+librsvg	2.61.3+dfsg-3ubuntu0.1	librsvg2-2	0BSD; Apache-2.0; Apache-2.0, and BSD-2-clause, and BSD-3-clause, and Expat, and Apache-2.0 or Expat or 0BSD, and Apache-2.0 or Boost-1.0, and Apache-2.0 or Expat, and Expat or Unlicense, and MPL-2.0, and Sun-permissive, and zlib; BSD-2-clause; BSD-3-clause; Boost-1.0; CC-zero-waive-1.0-us; Expat; LGPL-2+; MPL-2.0; OFL-1.1; Sun-permissive; Unlicense; zlib	https://launchpad.net/ubuntu/+source/librsvg/2.61.3+dfsg-3ubuntu0.1
+libsamplerate	0.2.2-4build2	libsamplerate0	BSD-2-clause; FSFAP; GPL-2+; GPL-3+	https://launchpad.net/ubuntu/+source/libsamplerate/0.2.2-4build2
+libsdl2	2.32.10+dfsg-6	libsdl2-2.0-0 libsdl2-classic	Apache-2.0; BSD-3-clause; BSD-3-clause or GPL-3 or hidapi-orig, and zlib/libpng; BSD-3-clause-chromium; BSD-3-clause-kitware; BrownUn_UnCalifornia_ErikCorry; Expat; Expat and MIT-open-group; Expat-like; GPL-3; Gareth_McCaughan; LGPL-2.1+; MIT-open-group; Mozilla-permissive; Mozilla-permissive and Expat and zlib/libpng; PublicDomain_David_Ludwig; PublicDomain_Edgar_Simo; PublicDomain_Sam_Lantinga; RSA_Data_Security; SGI-Free-Software-License-B; SunPro; hidapi-orig; zlib-libpng-like-permissive; zlib/libpng; zlib/libpng and Expat-like and Apache-2.0; zlib/libpng and RSA_Data_Security; zlib/libpng and zlib-libpng-like-permissive	https://launchpad.net/ubuntu/+source/libsdl2/2.32.10+dfsg-6
+libseccomp	2.6.0-2ubuntu5	libseccomp2	LGPL-2.1	https://launchpad.net/ubuntu/+source/libseccomp/2.6.0-2ubuntu5
+libselinux	3.9-4build1	libselinux1	GPL-2; public-domain	https://launchpad.net/ubuntu/+source/libselinux/3.9-4build1
+libsemanage	3.9-1build1	libsemanage-common libsemanage2	GPL-2; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libsemanage/3.9-1build1
+libsepol	3.9-2	libsepol2	GPL-2; GPL-2+; LGPL-2.1+; Zlib	https://launchpad.net/ubuntu/+source/libsepol/3.9-2
+libsndfile	1.2.2-4ubuntu0.26.04.2	libsndfile1	Apache-2.0; BSD-2-clause; BSD-3-clause; BSD-3-clause and LGPL-2.1+; FSFAP; GPL-2+; GPL-3+; LGPL-2+; LGPL-2.1+; NTP; gsm; sun	https://launchpad.net/ubuntu/+source/libsndfile/1.2.2-4ubuntu0.26.04.2
+libsodium	1.0.18-2	libsodium23	BSD-2-clause; CC0; GPL-2+; ISC; MIT; public-domain	https://launchpad.net/ubuntu/+source/libsodium/1.0.18-2
+libsoxr	0.1.3-4.1	libsoxr0	LGPL-2.1+; Spherepack; permissive1; permissive2	https://launchpad.net/ubuntu/+source/libsoxr/0.1.3-4.1
+libssh	0.11.3-1ubuntu2.1	libssh-4	BSD-2-clause; BSD-3-clause; ISC; LGPL-2.1; LGPL-2.1+~OpenSSL; LGPL-2.1+~OpenSSL or BSD-2-clause or BSD-3-clause; public-domain	https://launchpad.net/ubuntu/+source/libssh/0.11.3-1ubuntu2.1
+libssh2	1.11.1-1ubuntu0.26.04.4	libssh2-1t64	BSD3; ISC	https://launchpad.net/ubuntu/+source/libssh2/1.11.1-1ubuntu0.26.04.4
+libtasn1-6	4.21.0-2	libtasn1-6	see /usr/share/doc/libtasn1-6/copyright	https://launchpad.net/ubuntu/+source/libtasn1-6/4.21.0-2
+libtext-charwidth-perl	0.04-11build4	libtext-charwidth-perl	Artistic; Artistic or GPL-1+; GPL-1+	https://launchpad.net/ubuntu/+source/libtext-charwidth-perl/0.04-11build4
+libtext-wrapi18n-perl	0.06-10	libtext-wrapi18n-perl	Artistic; Artistic or GPL-1+; GPL-1+	https://launchpad.net/ubuntu/+source/libtext-wrapi18n-perl/0.06-10
+libthai	0.1.30-1	libthai-data libthai0	GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libthai/0.1.30-1
+libtheora	1.2.0+dfsg-6	libtheoradec2 libtheoraenc2	BSD-3-Clause; BSD-4-Clause; GPL-2+; LGPL-2+	https://launchpad.net/ubuntu/+source/libtheora/1.2.0+dfsg-6
+libtirpc	1.3.7-0.1	libtirpc-common libtirpc3t64	BSD-2-Clause; BSD-3-Clause; BSD-4-Clause; GPL-2; LGPL-2.1+; PERMISSIVE; __AUTO_PERMISSIVE__	https://launchpad.net/ubuntu/+source/libtirpc/1.3.7-0.1
+libtool	2.5.4-9	libltdl7 libtool	GFDL-NIV-1.3+; GPL-2+	https://launchpad.net/ubuntu/+source/libtool/2.5.4-9
+libudfread	1.2.0-2	libudfread3	Expat; LGPL-2.1+	https://launchpad.net/ubuntu/+source/libudfread/1.2.0-2
+libunibreak	6.1-3build1	libunibreak6	Zlib; unicode-data	https://launchpad.net/ubuntu/+source/libunibreak/6.1-3build1
+libunistring	1.3-2build1	libunistring5	BSD-3-clause or LGPL-2.1+; BSD-3-clause or LGPL-3+; FreeSoftware; GFDL-1.2+ or GPL-3+ or LGPL-3; GFDL-1.3+; GPL-2+; GPL-2+ with distribution exception; GPL-2+ with distribution exception, Expat and GPL-2+; GPL-3+; ISC or LGPL-2.1+; LGPL-2+; LGPL-2+ or LGPL-3+; LGPL-2.1+; LGPL-3; LGPL-3+; Unicode-DFS-2016; X11; bsd-3-clause; gfdl-1.2+; gfdl-1.3+; isc; public-domain; unicode-dfs-2016	https://launchpad.net/ubuntu/+source/libunistring/1.3-2build1
+liburcu	0.15.6-1	liburcu8t64	BSD-2-Clause; CC-BY-4.0; CC-BY-4.0 or Expat or GPL-2 or LGPL-2.1; CC0-1.0; Expat; Expat~Boehm; FSFAP; GPL-2; GPL-2 with Autoconf-data exception; GPL-2+; GPL-2+ with Autoconf-2.0~Archive exception; GPL-3+; GPL-3+ with Autoconf-2.0~Archive exception; LGPL-2.1; LGPL-2.1+	https://launchpad.net/ubuntu/+source/liburcu/0.15.6-1
+libusb-1.0	2:1.0.29-2build1	libusb-1.0-0	FSFAP; GPL-2+; LGPL-2.1+; MIT	https://launchpad.net/ubuntu/+source/libusb-1.0/2:1.0.29-2build1
+libuv1	1.51.0-2ubuntu1	libuv1-dev libuv1t64	Apache-2.0; BSD-2-clause; CC-BY-4.0; Expat; GPL3+ with autoconf exception; ISC	https://launchpad.net/ubuntu/+source/libuv1/1.51.0-2ubuntu1
+libva	2.23.0-1ubuntu1.1	libva-drm2 libva-x11-2 libva2	Expat; Expat-advertising; GPL-2+; other	https://launchpad.net/ubuntu/+source/libva/2.23.0-1ubuntu1.1
+libvdpau	1.5-4	libvdpau1	Expat; other	https://launchpad.net/ubuntu/+source/libvdpau/1.5-4
+libvidstab	1.1.0-2.1	libvidstab1.1	GPL-2.0+	https://launchpad.net/ubuntu/+source/libvidstab/1.1.0-2.1
+libvorbis	1.3.7-3build2	libvorbis0a libvorbisenc2 libvorbisfile3	BSD-3-Clause; RFC-special	https://launchpad.net/ubuntu/+source/libvorbis/1.3.7-3build2
+libvpx	1.16.0-3	libvpx12	BSD-3-Clause; Expat; ISC; public-domain	https://launchpad.net/ubuntu/+source/libvpx/1.16.0-3
+libwebp	1.5.0-0.1build1	libsharpyuv0 libwebp7 libwebpdemux2 libwebpmux3	Apache-2.0; BSD-3-Clause	https://launchpad.net/ubuntu/+source/libwebp/1.5.0-0.1build1
+libx11	2:1.8.13-1ubuntu0.1	libx11-6 libx11-data libx11-xcb1	see /usr/share/doc/libx11-6/copyright; see /usr/share/doc/libx11-data/copyright; see /usr/share/doc/libx11-xcb1/copyright	https://launchpad.net/ubuntu/+source/libx11/2:1.8.13-1ubuntu0.1
+libxau	1:1.0.11-1build2	libxau6	see /usr/share/doc/libxau6/copyright	https://launchpad.net/ubuntu/+source/libxau/1:1.0.11-1build2
+libxcb	1.17.0-2ubuntu1	libxcb-dri3-0 libxcb-present0 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb1	see /usr/share/doc/libxcb-dri3-0/copyright; see /usr/share/doc/libxcb-present0/copyright; see /usr/share/doc/libxcb-randr0/copyright; see /usr/share/doc/libxcb-render0/copyright; see /usr/share/doc/libxcb-shape0/copyright; see /usr/share/doc/libxcb-shm0/copyright; see /usr/share/doc/libxcb-sync1/copyright; see /usr/share/doc/libxcb-xfixes0/copyright; see /usr/share/doc/libxcb1/copyright	https://launchpad.net/ubuntu/+source/libxcb/1.17.0-2ubuntu1
+libxcrypt	1:4.5.1-1	libcrypt-dev libcrypt1	see /usr/share/doc/libcrypt-dev/copyright; see /usr/share/doc/libcrypt1/copyright	https://launchpad.net/ubuntu/+source/libxcrypt/1:4.5.1-1
+libxcursor	1:1.2.3-1build1	libxcursor1	see /usr/share/doc/libxcursor1/copyright	https://launchpad.net/ubuntu/+source/libxcursor/1:1.2.3-1build1
+libxdmcp	1:1.1.5-2	libxdmcp6	OpenGroup-MIT	https://launchpad.net/ubuntu/+source/libxdmcp/1:1.1.5-2
+libxext	2:1.3.4-1build3	libxext6	see /usr/share/doc/libxext6/copyright	https://launchpad.net/ubuntu/+source/libxext/2:1.3.4-1build3
+libxfixes	1:6.0.0-2build2	libxfixes3	see /usr/share/doc/libxfixes3/copyright	https://launchpad.net/ubuntu/+source/libxfixes/1:6.0.0-2build2
+libxi	2:1.8.2-2ubuntu0.26.04.2	libxi6	see /usr/share/doc/libxi6/copyright	https://launchpad.net/ubuntu/+source/libxi/2:1.8.2-2ubuntu0.26.04.2
+libxkbcommon	1.13.1-1	libxkbcommon0	see /usr/share/doc/libxkbcommon0/copyright	https://launchpad.net/ubuntu/+source/libxkbcommon/1.13.1-1
+libxml2	2.15.2+dfsg-0.1ubuntu0.3	libxml2-16	ISC; MIT-1	https://launchpad.net/ubuntu/+source/libxml2/2.15.2+dfsg-0.1ubuntu0.3
+libxrandr	2:1.5.4-1build1	libxrandr2	see /usr/share/doc/libxrandr2/copyright	https://launchpad.net/ubuntu/+source/libxrandr/2:1.5.4-1build1
+libxrender	1:0.9.12-1ubuntu0.26.04.1	libxrender1	see /usr/share/doc/libxrender1/copyright	https://launchpad.net/ubuntu/+source/libxrender/1:0.9.12-1ubuntu0.26.04.1
+libxshmfence	1.3.3-1build1	libxshmfence1	see /usr/share/doc/libxshmfence1/copyright	https://launchpad.net/ubuntu/+source/libxshmfence/1.3.3-1build1
+libxslt	1.1.45-0.1	libxslt1.1	see /usr/share/doc/libxslt1.1/copyright	https://launchpad.net/ubuntu/+source/libxslt/1.1.45-0.1
+libxss	1:1.2.3-1build4	libxss1	see /usr/share/doc/libxss1/copyright	https://launchpad.net/ubuntu/+source/libxss/1:1.2.3-1build4
+libxv	2:1.0.13-1	libxv1	MIT	https://launchpad.net/ubuntu/+source/libxv/2:1.0.13-1
+libyaml	0.2.5-2build3	libyaml-0-2	Expat; permissive	https://launchpad.net/ubuntu/+source/libyaml/0.2.5-2build3
+libzstd	1.5.7+dfsg-3ubuntu0.1	libzstd1 zstd	BSD-3-clause; BSD-3-clause or GPL-2; Expat; GPL-2; zlib	https://launchpad.net/ubuntu/+source/libzstd/1.5.7+dfsg-3ubuntu0.1
+lilv	0.26.2-1	liblilv-0-0	0BSD; ISC	https://launchpad.net/ubuntu/+source/lilv/0.26.2-1
+linux	7.0.0-48.48	linux-libc-dev	see /usr/share/doc/linux-libc-dev/copyright	https://launchpad.net/ubuntu/+source/linux/7.0.0-48.48
+llhttp	9.3.3~really9.3.0+~cs12.11.8-3build1	libllhttp9.3 node-llhttp	CC0-1.0; Expat	https://launchpad.net/ubuntu/+source/llhttp/9.3.3~really9.3.0+~cs12.11.8-3build1
+llvm-defaults	0.71	clang	GPL-2+	https://launchpad.net/ubuntu/+source/llvm-defaults/0.71
+llvm-toolchain-21	1:21.1.8-6ubuntu1	clang-21 libclang-common-21-dev libclang-cpp21 libclang1-21 libllvm21 llvm-21-linker-tools	APACHE-2-LLVM-EXCEPTIONS; BSD-3-Clause; BSD-3-clause; MIT; solar-public-domain	https://launchpad.net/ubuntu/+source/llvm-toolchain-21/1:21.1.8-6ubuntu1
+llvm-toolchain-22	1:22.1.2-1ubuntu1	libllvm22	APACHE-2-LLVM-EXCEPTIONS; BSD-3-Clause; BSD-3-clause; MIT; solar-public-domain	https://launchpad.net/ubuntu/+source/llvm-toolchain-22/1:22.1.2-1ubuntu1
+lm-sensors	1:3.6.2-2build1	libsensors-config libsensors5	GPL-2; GPL-2+; LGPL-2.1+; Linux-man-pages-copyleft	https://launchpad.net/ubuntu/+source/lm-sensors/1:3.6.2-2build1
+lmdb	0.9.31-1build2	liblmdb0	OpenLDAP-2.8	https://launchpad.net/ubuntu/+source/lmdb/0.9.31-1build2
+lsof	4.99.4+dfsg-2build2	liblsof0 lsof	BSD-4-clause; FSFAP; GPL-2+; PD; Purdue	https://launchpad.net/ubuntu/+source/lsof/4.99.4+dfsg-2build2
+lto-disabled-list	79	lto-disabled-list	GPL-2+	https://launchpad.net/ubuntu/+source/lto-disabled-list/79
+lua-lpeg	1.1.0-3	lua-lpeg	MIT/X	https://launchpad.net/ubuntu/+source/lua-lpeg/1.1.0-3
+lua-luv	1.51.0-1-1	lua-luv	Apache-2.0; BSD-3-clause; Expat	https://launchpad.net/ubuntu/+source/lua-luv/1.51.0-1-1
+lua5.4	5.4.8-1build1	lua5.4	Expat	https://launchpad.net/ubuntu/+source/lua5.4/5.4.8-1build1
+luajit	2.1.0+openresty20251030-1	libluajit-5.1-2 libluajit-5.1-common	MIT/X; PD	https://launchpad.net/ubuntu/+source/luajit/2.1.0+openresty20251030-1
+lxml	6.0.2-1ubuntu0.1	python3-lxml	GPL2 or later	https://launchpad.net/ubuntu/+source/lxml/6.0.2-1ubuntu0.1
+lyx	2.5.0-1	fonts-lyx	BSD-2-Mark-Modifications; BSD-3-Clause; BSL-1.0; BaKoMa; CC0-1.0; GPL-2+; LGPL-2.1+; public-domain	https://launchpad.net/ubuntu/+source/lyx/2.5.0-1
+lz4	1.10.0-8	liblz4-1	BSD-2-clause; BSD-2-clause or GPL-2+; GPL-2+	https://launchpad.net/ubuntu/+source/lz4/1.10.0-8
+m4	1.4.21-1	m4	see /usr/share/doc/m4/copyright	https://launchpad.net/ubuntu/+source/m4/1.4.21-1
+make-dfsg	4.4.1-3	make	GPL-3+	https://launchpad.net/ubuntu/+source/make-dfsg/4.4.1-3
+man-db	2.13.1-1build1	man-db	GPL-2+; GPL-3+	https://launchpad.net/ubuntu/+source/man-db/2.13.1-1build1
+matplotlib	3.10.7+dfsg1-2build1	python-matplotlib-data python3-matplotlib	ANTIGRAIN; Adobe-Fonts; BSD; BSD-3-Clause; CC-BY-4.0; Custom-BAKOMA; Custom-DEJAVU; Custom-PSF-compatible; Custom-STIX; Custom-Tcl-Tk; Custom-knuth; Custom-ppr; Matplotlib-License	https://launchpad.net/ubuntu/+source/matplotlib/3.10.7+dfsg1-2build1
+mawk	1.3.4.20260129-1	mawk	CC-BY-3.0; GPL-2.0-only; X11	https://launchpad.net/ubuntu/+source/mawk/1.3.4.20260129-1
+mbedtls	3.6.5-0.1ubuntu2	libmbedcrypto16	Apache-2.0; Apache-2.0 or GPL-2+; GPL-2+	https://launchpad.net/ubuntu/+source/mbedtls/3.6.5-0.1ubuntu2
+media-types	14.0.0build1	media-types	ad-hoc	https://launchpad.net/ubuntu/+source/media-types/14.0.0build1
+mesa	26.2.4-1ubuntu1~26.04.1	libgbm1 mesa-libgallium	Apache-2.0; BSD-2-clause; BSD-3-google; BSL; GPL; GPL-1+; GPL-2; GPL-2 or MIT; Khronos; MIT; MLAA; SGI	https://launchpad.net/ubuntu/+source/mesa/26.2.4-1ubuntu1~26.04.1
+meson	1.10.1-1ubuntu2	meson	Apache-2.0	https://launchpad.net/ubuntu/+source/meson/1.10.1-1ubuntu2
+micro	2.0.15-2	micro	Apache-2.0; BSD-3-clause; MIT	https://launchpad.net/ubuntu/+source/micro/2.0.15-2
+more-itertools	10.8.0-1build1	python3-more-itertools	MIT-style	https://launchpad.net/ubuntu/+source/more-itertools/10.8.0-1build1
+mpclib3	1.3.1-3	libmpc3	see /usr/share/doc/libmpc3/copyright	https://launchpad.net/ubuntu/+source/mpclib3/1.3.1-3
+mpfr4	4.2.2-3	libmpfr6	see /usr/share/doc/libmpfr6/copyright	https://launchpad.net/ubuntu/+source/mpfr4/4.2.2-3
+mpg123	1.33.3-2	libmpg123-0t64	LGPL-2.1	https://launchpad.net/ubuntu/+source/mpg123/1.33.3-2
+mpmath	1.3.0-2	python3-mpmath	BSD-3-clause	https://launchpad.net/ubuntu/+source/mpmath/1.3.0-2
+mtr	0.95-1.1ubuntu2	mtr-tiny	GPL-2+	https://launchpad.net/ubuntu/+source/mtr/0.95-1.1ubuntu2
+nano	8.7.1-1ubuntu0.1	nano	GFDL-NIV+; GFDL-NIV+ or GPL-3+; GPL-3+	https://launchpad.net/ubuntu/+source/nano/8.7.1-1ubuntu0.1
+ncdu	1.22-1build1	ncdu	Expat; GPL; Zlib	https://launchpad.net/ubuntu/+source/ncdu/1.22-1build1
+ncurses	6.6+20251231-1	libncurses6 libncursesw6 libtinfo6 ncurses-base ncurses-bin	BSD-3-clause; MIT/X11; X11	https://launchpad.net/ubuntu/+source/ncurses/6.6+20251231-1
+neovim	0.11.6-1	neovim neovim-runtime	Apache; Apache-with-Exception; BSD-2-clause; BSD-3-clause; CC-BY-3.0; EDL-1; Expat; GPL-2; GPL-3+; ISC; LGPL-2.1+; MS-RL; Tee; Vim; Vim-Regexp; clint	https://launchpad.net/ubuntu/+source/neovim/0.11.6-1
+net-tools	2.10-2ubuntu1	net-tools	GPL-2+	https://launchpad.net/ubuntu/+source/net-tools/2.10-2ubuntu1
+netbase	6.5build1	netbase	GPL-2	https://launchpad.net/ubuntu/+source/netbase/6.5build1
+netcat-openbsd	1.234-1	netcat-openbsd	BSD-2-Clause; BSD-3-Clause	https://launchpad.net/ubuntu/+source/netcat-openbsd/1.234-1
+nettle	3.10.2-1	libhogweed6t64 libnettle8t64	Expat; GAP; GPL-2; GPL-2+; GPL-3+ with Autoconf exception; LGPL-2+; LGPL-3+; LGPL-3+ or GPL-2+; public-domain	https://launchpad.net/ubuntu/+source/nettle/3.10.2-1
+nghttp2	1.68.0-2ubuntu0.3	libnghttp2-14	BSD-2-clause; Expat; GPL-3+ with autoconf exception; MIT; all-permissive	https://launchpad.net/ubuntu/+source/nghttp2/1.68.0-2ubuntu0.3
+ninja-build	1.13.2-1	ninja-build	Apache-2.0; other	https://launchpad.net/ubuntu/+source/ninja-build/1.13.2-1
+node-abbrev	1.1.1+~1.1.2-1	node-abbrev	Expat; Expat or ISC; ISC	https://launchpad.net/ubuntu/+source/node-abbrev/1.1.1+~1.1.2-1
+node-ajv	8.17.1~ds+~3.0.1+~3.1.0-4build1	node-ajv	BSD-3-clause; Expat	https://launchpad.net/ubuntu/+source/node-ajv/8.17.1~ds+~3.0.1+~3.1.0-4build1
+node-ajv-keywords	5.1.0-4	node-ajv-keywords	Expat	https://launchpad.net/ubuntu/+source/node-ajv-keywords/5.1.0-4
+node-ampproject-remapping	2.2.0+~cs5.15.37-1	node-ampproject-remapping	Apache-2.0; Expat	https://launchpad.net/ubuntu/+source/node-ampproject-remapping/2.2.0+~cs5.15.37-1
+node-ansi-escapes	5.0.0+really.4.3.1-1	node-ansi-escapes	Expat; GPL-3.0+	https://launchpad.net/ubuntu/+source/node-ansi-escapes/5.0.0+really.4.3.1-1
+node-ansi-regex	6.2.2+~cs4.0.2-1build3	node-ansi-regex	Expat	https://launchpad.net/ubuntu/+source/node-ansi-regex/6.2.2+~cs4.0.2-1build3
+node-ansi-styles	6.2.3-1	node-ansi-styles	Expat	https://launchpad.net/ubuntu/+source/node-ansi-styles/6.2.3-1
+node-anymatch	3.1.3+~cs8.0.6-1	node-anymatch	Expat; ISC	https://launchpad.net/ubuntu/+source/node-anymatch/3.1.3+~cs8.0.6-1
+node-aproba	2.1.0-1	node-aproba	ISC	https://launchpad.net/ubuntu/+source/node-aproba/2.1.0-1
+node-archy	1.0.0-7	node-archy	Expat	https://launchpad.net/ubuntu/+source/node-archy/1.0.0-7
+node-are-we-there-yet	4.0.2+~1.1.2-1	node-are-we-there-yet	Expat; ISC	https://launchpad.net/ubuntu/+source/node-are-we-there-yet/4.0.2+~1.1.2-1
+node-argparse	2.0.1-3	node-argparse	Expat	https://launchpad.net/ubuntu/+source/node-argparse/2.0.1-3
+node-arrify	2.0.1-3	node-arrify	Expat	https://launchpad.net/ubuntu/+source/node-arrify/2.0.1-3
+node-assert	2.0.0+~cs3.9.8-2	node-assert	Expat	https://launchpad.net/ubuntu/+source/node-assert/2.0.0+~cs3.9.8-2
+node-async	3.2.6+dfsg-3	node-async	Apache-2.0; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-async/3.2.6+dfsg-3
+node-async-each	1.0.3-3	node-async-each	Expat	https://launchpad.net/ubuntu/+source/node-async-each/1.0.3-3
+node-babel-plugin-add-module-exports	1.0.4+dfsg1~cs5.8.0-4	node-babel-plugin-add-module-exports	Expat	https://launchpad.net/ubuntu/+source/node-babel-plugin-add-module-exports/1.0.4+dfsg1~cs5.8.0-4
+node-babel-plugin-lodash	3.3.4+~cs2.0.1-8build1	node-babel-plugin-lodash	CC0-1.0; Expat; Expat or CC0-1.0	https://launchpad.net/ubuntu/+source/node-babel-plugin-lodash/3.3.4+~cs2.0.1-8build1
+node-babel-polyfills	0~20220913+ds1-1	node-babel-helper-define-polyfill-provider node-babel-plugin-polyfill-corejs2 node-babel-plugin-polyfill-corejs3 node-babel-plugin-polyfill-regenerator	Expat	https://launchpad.net/ubuntu/+source/node-babel-polyfills/0~20220913+ds1-1
+node-babel7	7.20.15+ds1+~cs214.269.168-16	node-babel7 node-babel7-runtime	Apache-2.0; BSD-2-Clause; BSD-3-Clause; Expat	https://launchpad.net/ubuntu/+source/node-babel7/7.20.15+ds1+~cs214.269.168-16
+node-balanced-match	2.0.0-1	node-balanced-match	Expat	https://launchpad.net/ubuntu/+source/node-balanced-match/2.0.0-1
+node-base64-js	1.5.1+dfsg+~1.3.0-3	node-base64-js	Expat	https://launchpad.net/ubuntu/+source/node-base64-js/1.5.1+dfsg+~1.3.0-3
+node-binary-extensions	2.2.0-2	node-binary-extensions	Expat	https://launchpad.net/ubuntu/+source/node-binary-extensions/2.2.0-2
+node-brace-expansion	2.0.1+~1.1.0-2	node-brace-expansion	Expat	https://launchpad.net/ubuntu/+source/node-brace-expansion/2.0.1+~1.1.0-2
+node-braces	3.0.3+~3.0.5-1	node-braces	Expat	https://launchpad.net/ubuntu/+source/node-braces/3.0.3+~3.0.5-1
+node-browserslist	4.28.1+~cs8.14.48-1	node-browserslist	Apache-2.0; Expat	https://launchpad.net/ubuntu/+source/node-browserslist/4.28.1+~cs8.14.48-1
+node-builtins	5.0.1-1	node-builtins	Expat	https://launchpad.net/ubuntu/+source/node-builtins/5.0.1-1
+node-cacache	17.0.3+ds1+~cs8.2.7-3	node-cacache	Expat; ISC	https://launchpad.net/ubuntu/+source/node-cacache/17.0.3+ds1+~cs8.2.7-3
+node-camelcase	7.0.0-4	node-camelcase	Expat	https://launchpad.net/ubuntu/+source/node-camelcase/7.0.0-4
+node-caniuse-lite	1.0.30001780+dfsg+~1.0.5-1	node-caniuse-lite	CC-BY-4.0; Expat	https://launchpad.net/ubuntu/+source/node-caniuse-lite/1.0.30001780+dfsg+~1.0.5-1
+node-chalk	5.6.2+dfsg-5build3	node-chalk	Expat	https://launchpad.net/ubuntu/+source/node-chalk/5.6.2+dfsg-5build3
+node-chokidar	3.6.0-5	node-chokidar	Expat	https://launchpad.net/ubuntu/+source/node-chokidar/3.6.0-5
+node-chownr	3.0.0-2	node-chownr	BlueOak-1.0.0; ISC	https://launchpad.net/ubuntu/+source/node-chownr/3.0.0-2
+node-chrome-trace-event	1.0.3-2	node-chrome-trace-event	Expat	https://launchpad.net/ubuntu/+source/node-chrome-trace-event/1.0.3-2
+node-ci-info	4.4.0+~cs8.2.0-3build3	node-ci-info	Expat	https://launchpad.net/ubuntu/+source/node-ci-info/4.4.0+~cs8.2.0-3build3
+node-cjs-module-lexer	1.2.3+dfsg-1	node-cjs-module-lexer	Expat	https://launchpad.net/ubuntu/+source/node-cjs-module-lexer/1.2.3+dfsg-1
+node-cli-table	0.3.11+~cs0.13.4-3	node-cli-table	Expat	https://launchpad.net/ubuntu/+source/node-cli-table/0.3.11+~cs0.13.4-3
+node-cliui	7.0.4+repack+1+~cs1.4.2-2	node-cliui	Apache-2.0; GPL-3.0+; ISC	https://launchpad.net/ubuntu/+source/node-cliui/7.0.4+repack+1+~cs1.4.2-2
+node-clone	2.1.2+~2.1.4-1	node-clone	Expat	https://launchpad.net/ubuntu/+source/node-clone/2.1.2+~2.1.4-1
+node-clone-deep	4.0.1+~cs7.0.2-1	node-clone-deep	Expat	https://launchpad.net/ubuntu/+source/node-clone-deep/4.0.1+~cs7.0.2-1
+node-color-convert	2.0.1+~cs2.0.0-2	node-color-convert	Expat	https://launchpad.net/ubuntu/+source/node-color-convert/2.0.1+~cs2.0.0-2
+node-color-name	1.1.4+~1.1.1-2	node-color-name	Expat	https://launchpad.net/ubuntu/+source/node-color-name/1.1.4+~1.1.1-2
+node-columnify	1.6.0+~1.5.4-1	node-columnify	Expat	https://launchpad.net/ubuntu/+source/node-columnify/1.6.0+~1.5.4-1
+node-commander	14.0.3-7	node-commander	Expat	https://launchpad.net/ubuntu/+source/node-commander/14.0.3-7
+node-commondir	1.0.1+~1.0.0-1	node-commondir	Expat	https://launchpad.net/ubuntu/+source/node-commondir/1.0.1+~1.0.0-1
+node-concat-stream	2.0.0+~2.0.3-1	node-concat-stream	Expat	https://launchpad.net/ubuntu/+source/node-concat-stream/2.0.0+~2.0.3-1
+node-console-control-strings	1.1.0-3	node-console-control-strings	ISC	https://launchpad.net/ubuntu/+source/node-console-control-strings/1.1.0-3
+node-convert-source-map	2.0.0+~2.0.3-2	node-convert-source-map	Expat	https://launchpad.net/ubuntu/+source/node-convert-source-map/2.0.0+~2.0.3-2
+node-copy-concurrently	1.0.5-11	node-copy-concurrently	ISC	https://launchpad.net/ubuntu/+source/node-copy-concurrently/1.0.5-11
+node-core-js	3.33.2-1build2	node-core-js node-core-js-compat node-core-js-pure	BSD-3-Clause; Expat	https://launchpad.net/ubuntu/+source/node-core-js/3.33.2-1build2
+node-core-util-is	1.0.3-1	node-core-util-is	Expat	https://launchpad.net/ubuntu/+source/node-core-util-is/1.0.3-1
+node-corepack	0.24.0-5build1	node-corepack	Expat	https://launchpad.net/ubuntu/+source/node-corepack/0.24.0-5build1
+node-css-loader	6.8.1+~cs14.0.17-2	node-css-loader	Expat; ISC	https://launchpad.net/ubuntu/+source/node-css-loader/6.8.1+~cs14.0.17-2
+node-css-selector-tokenizer	0.8.0+~cs4.8.3-1	node-css-selector-tokenizer	Expat	https://launchpad.net/ubuntu/+source/node-css-selector-tokenizer/0.8.0+~cs4.8.3-1
+node-debbundle-es-to-primitive	1.2.1+~cs9.7.25-2	node-debbundle-es-to-primitive	Expat	https://launchpad.net/ubuntu/+source/node-debbundle-es-to-primitive/1.2.1+~cs9.7.25-2
+node-debug	4.4.3+~4.1.13-1	node-debug	Expat	https://launchpad.net/ubuntu/+source/node-debug/4.4.3+~4.1.13-1
+node-decamelize	4.0.0-2	node-decamelize	Expat	https://launchpad.net/ubuntu/+source/node-decamelize/4.0.0-2
+node-decompress-response	6.0.0-3	node-decompress-response	Expat	https://launchpad.net/ubuntu/+source/node-decompress-response/6.0.0-3
+node-deep-equal	2.2.3+~cs43.15.94-1	node-deep-equal	Expat	https://launchpad.net/ubuntu/+source/node-deep-equal/2.2.3+~cs43.15.94-1
+node-deep-is	0.1.4-1	node-deep-is	Expat	https://launchpad.net/ubuntu/+source/node-deep-is/0.1.4-1
+node-defaults	1.0.4+~1.0.3-1	node-defaults	Expat	https://launchpad.net/ubuntu/+source/node-defaults/1.0.4+~1.0.3-1
+node-define-properties	1.2.1+~cs2.2.3-1	node-define-properties	Expat	https://launchpad.net/ubuntu/+source/node-define-properties/1.2.1+~cs2.2.3-1
+node-define-property	2.0.2+really+2.0.2-3	node-define-property	Expat	https://launchpad.net/ubuntu/+source/node-define-property/2.0.2+really+2.0.2-3
+node-defined	1.0.1+~1.0.2-1	node-defined	Expat	https://launchpad.net/ubuntu/+source/node-defined/1.0.1+~1.0.2-1
+node-del	7.1.0-2	node-del	Expat	https://launchpad.net/ubuntu/+source/node-del/7.1.0-2
+node-delegates	1.0.0-3	node-delegates	Expat	https://launchpad.net/ubuntu/+source/node-delegates/1.0.0-3
+node-depd	2.0.0-2	node-depd	Expat	https://launchpad.net/ubuntu/+source/node-depd/2.0.0-2
+node-diff	5.0.0~dfsg+~5.0.1-6	node-diff	BSD-3-clause; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-diff/5.0.0~dfsg+~5.0.1-6
+node-doctrine	3.0.0-4	node-doctrine	Apache-2.0	https://launchpad.net/ubuntu/+source/node-doctrine/3.0.0-4
+node-electron-to-chromium	1.5.322-1	node-electron-to-chromium	Expat; ISC	https://launchpad.net/ubuntu/+source/node-electron-to-chromium/1.5.322-1
+node-encoding	0.1.13-2	node-encoding	Expat	https://launchpad.net/ubuntu/+source/node-encoding/0.1.13-2
+node-enhanced-resolve	5.15.0-1	node-enhanced-resolve	Expat	https://launchpad.net/ubuntu/+source/node-enhanced-resolve/5.15.0-1
+node-envinfo	7.11.0+~cs14.3.0-7build1	node-envinfo	Expat	https://launchpad.net/ubuntu/+source/node-envinfo/7.11.0+~cs14.3.0-7build1
+node-err-code	2.0.3+dfsg-3	node-err-code	Expat	https://launchpad.net/ubuntu/+source/node-err-code/2.0.3+dfsg-3
+node-errno	1.0.0-3	node-errno	Expat	https://launchpad.net/ubuntu/+source/node-errno/1.0.0-3
+node-error-ex	1.3.4-1	node-error-ex	Expat	https://launchpad.net/ubuntu/+source/node-error-ex/1.3.4-1
+node-es-abstract	1.20.4+~cs26.27.47-2	node-es-abstract	Expat	https://launchpad.net/ubuntu/+source/node-es-abstract/1.20.4+~cs26.27.47-2
+node-es-module-lexer	1.1.0+dfsg-3	node-es-module-lexer	Expat	https://launchpad.net/ubuntu/+source/node-es-module-lexer/1.1.0+dfsg-3
+node-es6-error	4.1.1-5	node-es6-error	Expat	https://launchpad.net/ubuntu/+source/node-es6-error/4.1.1-5
+node-escape-string-regexp	4.0.0-2	node-escape-string-regexp	Expat	https://launchpad.net/ubuntu/+source/node-escape-string-regexp/4.0.0-2
+node-escodegen	2.1.0+dfsg+~0.0.10-2	node-escodegen	BSD-2-Clause; Expat	https://launchpad.net/ubuntu/+source/node-escodegen/2.1.0+dfsg+~0.0.10-2
+node-eslint-scope	7.1.1+~3.7.4-1	node-eslint-scope	BSD-2-clause~HOLDER; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-eslint-scope/7.1.1+~3.7.4-1
+node-eslint-utils	3.0.0-4	node-eslint-utils	Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-eslint-utils/3.0.0-4
+node-eslint-visitor-keys	3.3.0+~1.0.0-2	node-eslint-visitor-keys	Apache-2.0; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-eslint-visitor-keys/3.3.0+~1.0.0-2
+node-espree	9.4.1~dfsg-2	node-espree	BSD-2-Clause; BSD-2-Clause and Expat; BSD-3-Clause~Ecma; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-espree/9.4.1~dfsg-2
+node-esprima	4.0.1+ds+~4.0.3-2	node-esprima	BSD-2-Clause; BSD-2-clause; Expat	https://launchpad.net/ubuntu/+source/node-esprima/4.0.1+ds+~4.0.3-2
+node-esquery	1.4.2~ds-2	node-esquery	BSD-3-clause; GPL-3+	https://launchpad.net/ubuntu/+source/node-esquery/1.4.2~ds-2
+node-esrecurse	4.3.0-2	node-esrecurse	BSD-2-Clause	https://launchpad.net/ubuntu/+source/node-esrecurse/4.3.0-2
+node-estraverse	5.3.0+ds+~5.1.1-1	node-estraverse	BSD-2-Clause; BSD-2-clause; Expat	https://launchpad.net/ubuntu/+source/node-estraverse/5.3.0+ds+~5.1.1-1
+node-esutils	2.0.3+~2.0.2-2	node-esutils	BSD-2-clause; Expat	https://launchpad.net/ubuntu/+source/node-esutils/2.0.3+~2.0.2-2
+node-events	3.3.0+~3.0.3-1	libjs-events node-events	Expat	https://launchpad.net/ubuntu/+source/node-events/3.3.0+~3.0.3-1
+node-execa	8.0.1+dfsg1+~cs12.0.0-1build2	node-execa	Apache-2.0; Expat	https://launchpad.net/ubuntu/+source/node-execa/8.0.1+dfsg1+~cs12.0.0-1build2
+node-fancy-log	1.3.3+~cs1.3.1-2	node-fancy-log	Expat; ISC	https://launchpad.net/ubuntu/+source/node-fancy-log/1.3.3+~cs1.3.1-2
+node-fast-deep-equal	3.1.3-3	node-fast-deep-equal	Expat	https://launchpad.net/ubuntu/+source/node-fast-deep-equal/3.1.3-3
+node-fast-levenshtein	2.0.6+ds-3	node-fast-levenshtein	Expat	https://launchpad.net/ubuntu/+source/node-fast-levenshtein/2.0.6+ds-3
+node-fetch	3.3.2+~cs11.4.11-3	node-fetch	Expat	https://launchpad.net/ubuntu/+source/node-fetch/3.3.2+~cs11.4.11-3
+node-file-entry-cache	6.0.1+~3.0.4+~2.0.0+~1.0.0+~2.0.1-5	node-file-entry-cache node-flat-cache node-write	Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-file-entry-cache/6.0.1+~3.0.4+~2.0.0+~1.0.0+~2.0.1-5
+node-fill-range	7.1.1+~7.0.3-1	node-fill-range	Expat	https://launchpad.net/ubuntu/+source/node-fill-range/7.1.1+~7.0.3-1
+node-find-cache-dir	3.3.2+~3.2.1-1	node-find-cache-dir	Expat	https://launchpad.net/ubuntu/+source/node-find-cache-dir/3.3.2+~3.2.1-1
+node-find-up	6.3.0-8	node-find-up	Expat	https://launchpad.net/ubuntu/+source/node-find-up/6.3.0-8
+node-flatted	3.4.2~ds-1	node-flatted	GPL-3+; ISC; public-domain	https://launchpad.net/ubuntu/+source/node-flatted/3.4.2~ds-1
+node-for-in	1.0.2-4	node-for-in	Expat	https://launchpad.net/ubuntu/+source/node-for-in/1.0.2-4
+node-for-own	1.0.0-3	node-for-own	Expat	https://launchpad.net/ubuntu/+source/node-for-own/1.0.0-3
+node-foreground-child	4.0.3-1	node-foreground-child	Blue Oak Model License; ISC	https://launchpad.net/ubuntu/+source/node-foreground-child/4.0.3-1
+node-fs-readdir-recursive	1.1.0+~1.1.3-1	node-fs-readdir-recursive	Expat	https://launchpad.net/ubuntu/+source/node-fs-readdir-recursive/1.1.0+~1.1.3-1
+node-fs-write-stream-atomic	1.0.10-6	node-fs-write-stream-atomic	ISC	https://launchpad.net/ubuntu/+source/node-fs-write-stream-atomic/1.0.10-6
+node-function-bind	1.1.2+~cs2.1.14-2	node-function-bind	Expat	https://launchpad.net/ubuntu/+source/node-function-bind/1.1.2+~cs2.1.14-2
+node-functional-red-black-tree	1.0.1+20181105-8	node-functional-red-black-tree	Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-functional-red-black-tree/1.0.1+20181105-8
+node-gauge	4.0.4-2	node-gauge	ISC	https://launchpad.net/ubuntu/+source/node-gauge/4.0.4-2
+node-get-caller-file	2.0.5+~cs1.1.1-4	node-get-caller-file	ISC	https://launchpad.net/ubuntu/+source/node-get-caller-file/2.0.5+~cs1.1.1-4
+node-get-stream	8.0.1-11	node-get-stream	Expat	https://launchpad.net/ubuntu/+source/node-get-stream/8.0.1-11
+node-glob	10.3.6+~cs0.4.15-8build1	node-glob	CC-BY-SA-4.0; Expat; GPL-2+; ISC	https://launchpad.net/ubuntu/+source/node-glob/10.3.6+~cs0.4.15-8build1
+node-glob-parent	6.0.2+~5.1.3-1	node-glob-parent	Expat; ISC	https://launchpad.net/ubuntu/+source/node-glob-parent/6.0.2+~5.1.3-1
+node-globals	13.23.0-1	node-globals	Expat	https://launchpad.net/ubuntu/+source/node-globals/13.23.0-1
+node-globby	13.1.3+~cs16.25.40-4	node-globby	Expat; ISC	https://launchpad.net/ubuntu/+source/node-globby/13.1.3+~cs16.25.40-4
+node-got	11.8.5+~cs58.13.36-6	node-got	Apache-2.0; BSD-2-Clause; Expat	https://launchpad.net/ubuntu/+source/node-got/11.8.5+~cs58.13.36-6
+node-graceful-fs	4.2.11-1	node-graceful-fs	BSD-2-clause; Expat; ISC	https://launchpad.net/ubuntu/+source/node-graceful-fs/4.2.11-1
+node-gyp	12.1.0+~6.1.0-3	node-gyp	Apache-2.0; Apache-2.0 or BSD-2-clause; BSD-2-clause; BSD-3-clause~Google; Expat; ISC	https://launchpad.net/ubuntu/+source/node-gyp/12.1.0+~6.1.0-3
+node-handlebars	3:4.7.7+~4.1.0-1	handlebars	Apache-2.0; Expat; LGPL-3	https://launchpad.net/ubuntu/+source/node-handlebars/3:4.7.7+~4.1.0-1
+node-has-flag	5.0.1-1	node-has-flag	Expat	https://launchpad.net/ubuntu/+source/node-has-flag/5.0.1-1
+node-has-unicode	2.0.1-5	node-has-unicode	ISC	https://launchpad.net/ubuntu/+source/node-has-unicode/2.0.1-5
+node-hosted-git-info	9.0.2-1build1	node-hosted-git-info	ISC	https://launchpad.net/ubuntu/+source/node-hosted-git-info/9.0.2-1build1
+node-iconv-lite	0.6.3-3	node-iconv-lite	Expat	https://launchpad.net/ubuntu/+source/node-iconv-lite/0.6.3-3
+node-icss-utils	5.1.0+~5.1.2-1	node-icss-utils	Expat; ISC	https://launchpad.net/ubuntu/+source/node-icss-utils/5.1.0+~5.1.2-1
+node-ieee754	1.2.1-3	node-ieee754	BSD-3-Clause	https://launchpad.net/ubuntu/+source/node-ieee754/1.2.1-3
+node-iferr	1.0.2+~1.0.4-1	node-iferr	Expat	https://launchpad.net/ubuntu/+source/node-iferr/1.0.2+~1.0.4-1
+node-ignore	5.2.1-1	node-ignore	Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-ignore/5.2.1-1
+node-imurmurhash	0.1.4+dfsg+~0.1.1-2	node-imurmurhash	Expat	https://launchpad.net/ubuntu/+source/node-imurmurhash/0.1.4+dfsg+~0.1.1-2
+node-indent-string	4.0.0-2	node-indent-string	Expat	https://launchpad.net/ubuntu/+source/node-indent-string/4.0.0-2
+node-inherits	2.0.4-6	libjs-inherits node-inherits	ISC	https://launchpad.net/ubuntu/+source/node-inherits/2.0.4-6
+node-ini	3.0.1-2	node-ini	Expat	https://launchpad.net/ubuntu/+source/node-ini/3.0.1-2
+node-interpret	2.2.0-3	node-interpret	Expat	https://launchpad.net/ubuntu/+source/node-interpret/2.2.0-3
+node-ip	2.0.1+~1.1.3-3	node-ip	Expat	https://launchpad.net/ubuntu/+source/node-ip/2.0.1+~1.1.3-3
+node-ip-regex	4.3.0+~4.1.1-1	node-ip-regex	Expat	https://launchpad.net/ubuntu/+source/node-ip-regex/4.3.0+~4.1.1-1
+node-is-arrayish	0.3.4-1	node-is-arrayish	Expat	https://launchpad.net/ubuntu/+source/node-is-arrayish/0.3.4-1
+node-is-binary-path	2.1.0-5	node-is-binary-path	Expat	https://launchpad.net/ubuntu/+source/node-is-binary-path/2.1.0-5
+node-is-buffer	2.0.5-2	node-is-buffer	Expat	https://launchpad.net/ubuntu/+source/node-is-buffer/2.0.5-2
+node-is-descriptor	3.0.0-2	node-is-descriptor	Expat	https://launchpad.net/ubuntu/+source/node-is-descriptor/3.0.0-2
+node-is-extendable	1.0.1-3	node-is-extendable	Expat	https://launchpad.net/ubuntu/+source/node-is-extendable/1.0.1-3
+node-is-extglob	2.1.1-5	node-is-extglob	Expat	https://launchpad.net/ubuntu/+source/node-is-extglob/2.1.1-5
+node-is-glob	4.0.3-2	node-is-glob	Expat	https://launchpad.net/ubuntu/+source/node-is-glob/4.0.3-2
+node-is-number	7.0.0-4	node-is-number	Expat	https://launchpad.net/ubuntu/+source/node-is-number/7.0.0-4
+node-is-path-cwd	2.2.0-2	node-is-path-cwd	Expat	https://launchpad.net/ubuntu/+source/node-is-path-cwd/2.2.0-2
+node-is-path-inside	3.0.3-2	node-is-path-inside	Expat	https://launchpad.net/ubuntu/+source/node-is-path-inside/3.0.3-2
+node-is-plain-obj	3.0.0-2	node-is-plain-obj	Expat	https://launchpad.net/ubuntu/+source/node-is-plain-obj/3.0.0-2
+node-is-plain-object	5.0.0-8	node-is-plain-object	Expat	https://launchpad.net/ubuntu/+source/node-is-plain-object/5.0.0-8
+node-is-stream	3.0.0-5	node-is-stream	Expat	https://launchpad.net/ubuntu/+source/node-is-stream/3.0.0-5
+node-is-windows	1.0.2+~cs1.0.0-1	node-is-windows	Expat	https://launchpad.net/ubuntu/+source/node-is-windows/1.0.2+~cs1.0.0-1
+node-isarray	2.0.5-4	node-isarray	Expat	https://launchpad.net/ubuntu/+source/node-isarray/2.0.5-4
+node-isexe	2.0.0+~2.0.1-5	node-isexe	Expat; ISC	https://launchpad.net/ubuntu/+source/node-isexe/2.0.0+~2.0.1-5
+node-isobject	4.0.0-2	node-isobject	Expat	https://launchpad.net/ubuntu/+source/node-isobject/4.0.0-2
+node-istanbul	0.4.5+repack10+~cs98.25.59-7	node-istanbul	BSD-3-Clause; BSD-3-Clause-babel-plugin-istanbul; Expat; ISC	https://launchpad.net/ubuntu/+source/node-istanbul/0.4.5+repack10+~cs98.25.59-7
+node-jest	29.6.2~ds3+~cs73.45.28-3build3	node-jest-debbundle node-jest-worker	Apache-2.0; Expat; ISC	https://launchpad.net/ubuntu/+source/node-jest/29.6.2~ds3+~cs73.45.28-3build3
+node-js-tokens	8.0.0-2	node-js-tokens	Apache-2.0; Expat; Expat or Apache-2.0	https://launchpad.net/ubuntu/+source/node-js-tokens/8.0.0-2
+node-js-yaml	4.1.1+dfsg+~4.0.9-1	node-js-yaml	Expat	https://launchpad.net/ubuntu/+source/node-js-yaml/4.1.1+dfsg+~4.0.9-1
+node-jsesc	3.0.2+~3.0.1-1	node-jsesc	Expat	https://launchpad.net/ubuntu/+source/node-jsesc/3.0.2+~3.0.1-1
+node-json-buffer	3.0.1+~3.0.2-1	node-json-buffer	Expat	https://launchpad.net/ubuntu/+source/node-json-buffer/3.0.1+~3.0.2-1
+node-json-parse-better-errors	1.0.2+~cs3.3.1-3	node-json-parse-better-errors	Expat	https://launchpad.net/ubuntu/+source/node-json-parse-better-errors/1.0.2+~cs3.3.1-3
+node-json-schema	0.4.0+~7.0.15-1	node-json-schema	BSD-3-clause~Dojo; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-json-schema/0.4.0+~7.0.15-1
+node-json-schema-traverse	1.0.0-3	node-json-schema-traverse	Expat	https://launchpad.net/ubuntu/+source/node-json-schema-traverse/1.0.0-3
+node-json-stable-stringify	1.0.2+repack1+~cs1.0.34-2	node-json-stable-stringify	Expat	https://launchpad.net/ubuntu/+source/node-json-stable-stringify/1.0.2+repack1+~cs1.0.34-2
+node-json5	2.2.3+dfsg-3	node-json5	Expat	https://launchpad.net/ubuntu/+source/node-json5/2.2.3+dfsg-3
+node-jsonify	0.0.1-1	node-jsonify	public-domain	https://launchpad.net/ubuntu/+source/node-jsonify/0.0.1-1
+node-jsonparse	1.3.1-10	node-jsonparse	Expat	https://launchpad.net/ubuntu/+source/node-jsonparse/1.3.1-10
+node-kind-of	6.0.3+dfsg-2	node-kind-of	Expat	https://launchpad.net/ubuntu/+source/node-kind-of/6.0.3+dfsg-2
+node-levn	0.4.1+dfsg-2	node-levn	Expat	https://launchpad.net/ubuntu/+source/node-levn/0.4.1+dfsg-2
+node-loader-runner	4.3.1-1	node-loader-runner	Expat	https://launchpad.net/ubuntu/+source/node-loader-runner/4.3.1-1
+node-locate-path	7.1.1-2	node-locate-path	Expat; GPL-3.0+	https://launchpad.net/ubuntu/+source/node-locate-path/7.1.1-2
+node-lodash	4.17.23+dfsg-1	node-lodash node-lodash-packages	Expat; GPL-2+	https://launchpad.net/ubuntu/+source/node-lodash/4.17.23+dfsg-1
+node-long	5.2.3-3	node-long	Apache-2.0	https://launchpad.net/ubuntu/+source/node-long/5.2.3-3
+node-lowercase-keys	2.0.0-2	node-lowercase-keys	Expat	https://launchpad.net/ubuntu/+source/node-lowercase-keys/2.0.0-2
+node-lru-cache	10.0.1-3	node-lru-cache	Expat; ISC	https://launchpad.net/ubuntu/+source/node-lru-cache/10.0.1-3
+node-make-dir	3.1.0-3	node-make-dir	Expat	https://launchpad.net/ubuntu/+source/node-make-dir/3.1.0-3
+node-memfs	3.4.12+~cs1.0.3-1	node-memfs	Expat; ISC; public-domain	https://launchpad.net/ubuntu/+source/node-memfs/3.4.12+~cs1.0.3-1
+node-memory-fs	0.5.0+~0.3.3-2	node-memory-fs	Expat	https://launchpad.net/ubuntu/+source/node-memory-fs/0.5.0+~0.3.3-2
+node-merge-stream	2.0.0+~1.1.2-2	node-merge-stream	Expat	https://launchpad.net/ubuntu/+source/node-merge-stream/2.0.0+~1.1.2-2
+node-micromatch	4.0.8+~4.0.10-2	node-micromatch	Expat; ISC	https://launchpad.net/ubuntu/+source/node-micromatch/4.0.8+~4.0.10-2
+node-mime	4.1.0+dfsg+~cs8.97.10-6build5	node-mime	Expat	https://launchpad.net/ubuntu/+source/node-mime/4.1.0+dfsg+~cs8.97.10-6build5
+node-mime-types	3.0.2+~3.0.1-1	node-mime-types	Expat	https://launchpad.net/ubuntu/+source/node-mime-types/3.0.2+~3.0.1-1
+node-mimic-fn	4.0.0-6	node-mimic-fn	Expat	https://launchpad.net/ubuntu/+source/node-mimic-fn/4.0.0-6
+node-mimic-response	3.1.0-9	node-mimic-response	Expat	https://launchpad.net/ubuntu/+source/node-mimic-response/3.1.0-9
+node-minimatch	9.0.3-6	node-minimatch	Expat; ISC	https://launchpad.net/ubuntu/+source/node-minimatch/9.0.3-6
+node-minimist	1.2.8+~cs5.3.5-1	node-minimist	Expat	https://launchpad.net/ubuntu/+source/node-minimist/1.2.8+~cs5.3.5-1
+node-minipass	5.0.0+~cs13.3.24-1build1	node-minipass	Expat; ISC	https://launchpad.net/ubuntu/+source/node-minipass/5.0.0+~cs13.3.24-1build1
+node-mkdirp	2.1.6+~cs5.2.1-5	node-mkdirp	Expat	https://launchpad.net/ubuntu/+source/node-mkdirp/2.1.6+~cs5.2.1-5
+node-move-concurrently	1.0.1-7	node-move-concurrently	ISC	https://launchpad.net/ubuntu/+source/node-move-concurrently/1.0.1-7
+node-ms	2.1.3+~cs0.7.31-3	node-ms	Expat	https://launchpad.net/ubuntu/+source/node-ms/2.1.3+~cs0.7.31-3
+node-mute-stream	0.0.8+~0.0.1-3	node-mute-stream	Expat; GPL-3.0+; ISC	https://launchpad.net/ubuntu/+source/node-mute-stream/0.0.8+~0.0.1-3
+node-n3	1.16.3+~1.2.3+~1.10.4-3	node-n3	Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-n3/1.16.3+~1.2.3+~1.10.4-3
+node-negotiator	0.6.3+~0.6.1-1	node-negotiator	Expat	https://launchpad.net/ubuntu/+source/node-negotiator/0.6.3+~0.6.1-1
+node-neo-async	2.6.2+~cs3.0.0-3	node-neo-async	Expat	https://launchpad.net/ubuntu/+source/node-neo-async/2.6.2+~cs3.0.0-3
+node-nopt	9.0.0-1build1	node-nopt	ISC	https://launchpad.net/ubuntu/+source/node-nopt/9.0.0-1build1
+node-normalize-package-data	8.0.0+~2.4.4-3build1	node-normalize-package-data	BSD-2-clause; Expat	https://launchpad.net/ubuntu/+source/node-normalize-package-data/8.0.0+~2.4.4-3build1
+node-normalize-path	3.0.0+~3.0.2-1	node-normalize-path	Expat	https://launchpad.net/ubuntu/+source/node-normalize-path/3.0.0+~3.0.2-1
+node-npm-bundled	2.0.1-2	node-npm-bundled	ISC	https://launchpad.net/ubuntu/+source/node-npm-bundled/2.0.1-2
+node-npm-package-arg	10.0.0+~3.0.0-2	node-npm-package-arg	ISC	https://launchpad.net/ubuntu/+source/node-npm-package-arg/10.0.0+~3.0.0-2
+node-npm-run-path	5.1.0+~4.0.0-9	node-npm-run-path	Expat	https://launchpad.net/ubuntu/+source/node-npm-run-path/5.1.0+~4.0.0-9
+node-npmlog	7.0.1+~4.1.4-1	node-npmlog	Expat; ISC	https://launchpad.net/ubuntu/+source/node-npmlog/7.0.1+~4.1.4-1
+node-object-assign	4.1.1-7	node-object-assign	Expat	https://launchpad.net/ubuntu/+source/node-object-assign/4.1.1-7
+node-object-inspect	1.12.2+~cs1.8.1-1	node-object-inspect	Expat	https://launchpad.net/ubuntu/+source/node-object-inspect/1.12.2+~cs1.8.1-1
+node-once	1.4.1-1	node-once	BSD-2-clause; ISC	https://launchpad.net/ubuntu/+source/node-once/1.4.1-1
+node-optimist	0.6.1+~0.0.30-2	node-optimist	Expat	https://launchpad.net/ubuntu/+source/node-optimist/0.6.1+~0.0.30-2
+node-optionator	0.9.1+dfsg+~cs1.2.3-1	node-optionator	Expat	https://launchpad.net/ubuntu/+source/node-optionator/0.9.1+dfsg+~cs1.2.3-1
+node-osenv	0.1.5+~0.1.3-1	node-osenv	BSD-2-clause; Expat	https://launchpad.net/ubuntu/+source/node-osenv/0.1.5+~0.1.3-1
+node-p-cancelable	2.1.1-1	node-p-cancelable	Expat	https://launchpad.net/ubuntu/+source/node-p-cancelable/2.1.1-1
+node-p-limit	4.0.0+~cs4.0.0-5	node-p-limit	Expat	https://launchpad.net/ubuntu/+source/node-p-limit/4.0.0+~cs4.0.0-5
+node-p-locate	6.0.0-14	node-p-locate	Expat	https://launchpad.net/ubuntu/+source/node-p-locate/6.0.0-14
+node-p-map	4.0.0+~3.1.0+~3.0.1-2	node-p-map	Expat	https://launchpad.net/ubuntu/+source/node-p-map/4.0.0+~3.1.0+~3.0.1-2
+node-parse-json	5.2.0+~cs5.1.7-2	node-parse-json	Expat	https://launchpad.net/ubuntu/+source/node-parse-json/5.2.0+~cs5.1.7-2
+node-path-dirname	1.0.2-2	node-path-dirname	Expat	https://launchpad.net/ubuntu/+source/node-path-dirname/1.0.2-2
+node-path-exists	5.0.0-9	node-path-exists	Expat	https://launchpad.net/ubuntu/+source/node-path-exists/5.0.0-9
+node-path-is-absolute	2.0.0-2	node-path-is-absolute	Expat	https://launchpad.net/ubuntu/+source/node-path-is-absolute/2.0.0-2
+node-path-is-inside	1.0.2+~1.0.3-1	node-path-is-inside	Expat; WTFPL; WTFPL OR Expat	https://launchpad.net/ubuntu/+source/node-path-is-inside/1.0.2+~1.0.3-1
+node-path-scurry	1.9.2-2	node-path-scurry	BlueOak-1.0.0; BlueOak-1.0.0 or Expat; Expat; License: BlueOak-1.0.0	https://launchpad.net/ubuntu/+source/node-path-scurry/1.9.2-2
+node-path-type	4.0.0-3	node-path-type	Expat	https://launchpad.net/ubuntu/+source/node-path-type/4.0.0-3
+node-picocolors	1.1.1-1	node-picocolors	ISC	https://launchpad.net/ubuntu/+source/node-picocolors/1.1.1-1
+node-pify	5.0.0+~cs5.0.1-1	node-pify	Expat	https://launchpad.net/ubuntu/+source/node-pify/5.0.0+~cs5.0.1-1
+node-pkg-dir	5.0.0-2	node-pkg-dir	Expat	https://launchpad.net/ubuntu/+source/node-pkg-dir/5.0.0-2
+node-postcss	8.5.8+~cs9.3.30-1	node-postcss	BSD-3-Clause; Expat	https://launchpad.net/ubuntu/+source/node-postcss/8.5.8+~cs9.3.30-1
+node-postcss-modules-extract-imports	3.1.0-1	node-postcss-modules-extract-imports	ISC	https://launchpad.net/ubuntu/+source/node-postcss-modules-extract-imports/3.1.0-1
+node-postcss-modules-values	4.0.0+~4.0.2-1	node-postcss-modules-values	Expat; ISC	https://launchpad.net/ubuntu/+source/node-postcss-modules-values/4.0.0+~4.0.2-1
+node-postcss-value-parser	4.2.0-1	node-postcss-value-parser	Expat	https://launchpad.net/ubuntu/+source/node-postcss-value-parser/4.2.0-1
+node-prelude-ls	1.2.1+dfsg-3	node-prelude-ls	Expat	https://launchpad.net/ubuntu/+source/node-prelude-ls/1.2.1+dfsg-3
+node-process-nextick-args	2.0.1-3	node-process-nextick-args	Expat	https://launchpad.net/ubuntu/+source/node-process-nextick-args/2.0.1-3
+node-progress	2.0.3-2	node-progress	Expat; GPL-3.0+	https://launchpad.net/ubuntu/+source/node-progress/2.0.3-2
+node-promise-inflight	1.0.1+~1.0.3-1	node-promise-inflight	Expat; ISC	https://launchpad.net/ubuntu/+source/node-promise-inflight/1.0.1+~1.0.3-1
+node-promise-retry	2.0.1-4	node-promise-retry	Expat	https://launchpad.net/ubuntu/+source/node-promise-retry/2.0.1-4
+node-promzard	0.3.0-2	node-promzard	ISC	https://launchpad.net/ubuntu/+source/node-promzard/0.3.0-2
+node-proxy-agents	0~2025070717+~cs15.2.7-1build1	node-agent-base node-data-uri-to-buffer node-http-proxy-agent node-https-proxy-agent	BSD-3-Clause; Expat; Expat or GPL-3; GPL-3	https://launchpad.net/ubuntu/+source/node-proxy-agents/0~2025070717+~cs15.2.7-1build1
+node-prr	1.0.1-3	node-prr	Expat	https://launchpad.net/ubuntu/+source/node-prr/1.0.1-3
+node-quick-lru	6.1.1-4	node-quick-lru	Expat	https://launchpad.net/ubuntu/+source/node-quick-lru/6.1.1-4
+node-randombytes	2.1.0+~2.0.3-1	node-randombytes	Expat	https://launchpad.net/ubuntu/+source/node-randombytes/2.1.0+~2.0.3-1
+node-read	1.0.7-5	node-read	GPL-3.0+; ISC	https://launchpad.net/ubuntu/+source/node-read/1.0.7-5
+node-read-package-json	5.0.2+~2.0.0-5build1	node-read-package-json	ISC	https://launchpad.net/ubuntu/+source/node-read-package-json/5.0.2+~2.0.0-5build1
+node-read-pkg	5.2.0-2	node-read-pkg	Expat	https://launchpad.net/ubuntu/+source/node-read-pkg/5.2.0-2
+node-readable-stream	3.6.0+~cs3.0.0-4build1	node-readable-stream	Expat	https://launchpad.net/ubuntu/+source/node-readable-stream/3.6.0+~cs3.0.0-4build1
+node-readdirp	3.6.0-3	node-readdirp	Expat	https://launchpad.net/ubuntu/+source/node-readdirp/3.6.0-3
+node-rechoir	0.8.0+~0.6.4-1	node-rechoir	Expat	https://launchpad.net/ubuntu/+source/node-rechoir/0.8.0+~0.6.4-1
+node-regenerate	1.4.2-3	libjs-regenerate node-regenerate	Expat	https://launchpad.net/ubuntu/+source/node-regenerate/1.4.2-3
+node-regenerate-unicode-properties	10.2.2+ds-2	node-regenerate-unicode-properties	Expat	https://launchpad.net/ubuntu/+source/node-regenerate-unicode-properties/10.2.2+ds-2
+node-regenerator	0.15.2+~0.10.8-1	node-regenerator-runtime node-regenerator-transform	Expat	https://launchpad.net/ubuntu/+source/node-regenerator/0.15.2+~0.10.8-1
+node-regexpp	3.2.0-7	node-regexpp	Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-regexpp/3.2.0-7
+node-regexpu-core	6.2.0-2build1	node-regexpu-core	Expat	https://launchpad.net/ubuntu/+source/node-regexpu-core/6.2.0-2build1
+node-regjsgen	0.8.0+ds-1	node-regjsgen	Expat	https://launchpad.net/ubuntu/+source/node-regjsgen/0.8.0+ds-1
+node-regjsparser	0.12.0+ds-2	node-regjsparser	BSD-2-Clause	https://launchpad.net/ubuntu/+source/node-regjsparser/0.12.0+ds-2
+node-repeat-string	1.6.1+repack-1	node-repeat-string	Expat	https://launchpad.net/ubuntu/+source/node-repeat-string/1.6.1+repack-1
+node-require-directory	2.1.1+~2.1.7-1	node-require-directory	Expat	https://launchpad.net/ubuntu/+source/node-require-directory/2.1.1+~2.1.7-1
+node-resolve	1.22.10+~cs5.37.15-1	node-resolve	Expat	https://launchpad.net/ubuntu/+source/node-resolve/1.22.10+~cs5.37.15-1
+node-resolve-cwd	3.0.0-2	node-resolve-cwd	Expat	https://launchpad.net/ubuntu/+source/node-resolve-cwd/3.0.0-2
+node-resolve-from	5.0.0+~3.1.0+~3.3.0+~2.0.0-1	node-resolve-from	Expat	https://launchpad.net/ubuntu/+source/node-resolve-from/5.0.0+~3.1.0+~3.3.0+~2.0.0-1
+node-resumer	0.0.0-6	node-resumer	Expat	https://launchpad.net/ubuntu/+source/node-resumer/0.0.0-6
+node-retry	0.13.1.+~cs2.19.16-1	node-retry	Expat; GPL-3.0+	https://launchpad.net/ubuntu/+source/node-retry/0.13.1.+~cs2.19.16-1
+node-rimraf	4.4.1-6	node-rimraf	Expat; ISC	https://launchpad.net/ubuntu/+source/node-rimraf/4.4.1-6
+node-run-queue	2.0.0-3	node-run-queue	ISC	https://launchpad.net/ubuntu/+source/node-run-queue/2.0.0-3
+node-safe-buffer	5.2.1+~cs2.1.2-3	node-safe-buffer	Expat	https://launchpad.net/ubuntu/+source/node-safe-buffer/5.2.1+~cs2.1.2-3
+node-schema-utils	4.2.0~ds-4	node-schema-utils	Expat	https://launchpad.net/ubuntu/+source/node-schema-utils/4.2.0~ds-4
+node-semver	7.6.1+~7.5.8-2	node-semver	Expat; ISC	https://launchpad.net/ubuntu/+source/node-semver/7.6.1+~7.5.8-2
+node-serialize-javascript	7.0.4+~5.0.4-1	node-serialize-javascript	BSD-3-clause~Yahoo; Expat; GPL-3+	https://launchpad.net/ubuntu/+source/node-serialize-javascript/7.0.4+~5.0.4-1
+node-set-blocking	2.0.0-2	node-set-blocking	ISC	https://launchpad.net/ubuntu/+source/node-set-blocking/2.0.0-2
+node-set-immediate-shim	2.0.0-2	node-set-immediate-shim	Expat	https://launchpad.net/ubuntu/+source/node-set-immediate-shim/2.0.0-2
+node-shebang-command	2.0.0-1	node-shebang-command	Expat	https://launchpad.net/ubuntu/+source/node-shebang-command/2.0.0-1
+node-shebang-regex	3.0.0-2	node-shebang-regex	Expat	https://launchpad.net/ubuntu/+source/node-shebang-regex/3.0.0-2
+node-signal-exit	4.1.0-8	node-signal-exit	ISC	https://launchpad.net/ubuntu/+source/node-signal-exit/4.1.0-8
+node-slash	5.1.0-2build1	node-slash	Expat	https://launchpad.net/ubuntu/+source/node-slash/5.1.0-2build1
+node-slice-ansi	5.0.0+~cs9.0.0-5	node-slice-ansi	Expat	https://launchpad.net/ubuntu/+source/node-slice-ansi/5.0.0+~cs9.0.0-5
+node-source-list-map	2.0.1+dfsg+~0.1.2-1	node-source-list-map	BSD-3-clause; Expat	https://launchpad.net/ubuntu/+source/node-source-list-map/2.0.1+dfsg+~0.1.2-1
+node-source-map	0.7.0++dfsg2+really.0.6.1-15	libjs-source-map node-source-map	BSD-3-clause	https://launchpad.net/ubuntu/+source/node-source-map/0.7.0++dfsg2+really.0.6.1-15
+node-source-map-support	0.5.21+ds+~0.5.10-2	node-source-map-support	Expat	https://launchpad.net/ubuntu/+source/node-source-map-support/0.5.21+ds+~0.5.10-2
+node-spdx-correct	3.2.0+~3.1.3-1	node-spdx-correct	Apache-2.0; Expat	https://launchpad.net/ubuntu/+source/node-spdx-correct/3.2.0+~3.1.3-1
+node-spdx-exceptions	2.5.0-1	node-spdx-exceptions	CC-BY-3.0	https://launchpad.net/ubuntu/+source/node-spdx-exceptions/2.5.0-1
+node-spdx-expression-parse	4.0.0+~3.0.5-1	node-spdx-expression-parse	CC-BY-3.0; Expat; Expat and CC-BY-3.0	https://launchpad.net/ubuntu/+source/node-spdx-expression-parse/4.0.0+~3.0.5-1
+node-spdx-license-ids	3.26.0-1	node-spdx-license-ids	public-domain	https://launchpad.net/ubuntu/+source/node-spdx-license-ids/3.26.0-1
+node-sprintf-js	1.1.3+ds1+~1.1.4-2	libjs-sprintf-js node-sprintf-js	BSD-3-Clause; Expat	https://launchpad.net/ubuntu/+source/node-sprintf-js/1.1.3+ds1+~1.1.4-2
+node-ssri	9.0.1-3	node-ssri	CC0-1.0; ISC	https://launchpad.net/ubuntu/+source/node-ssri/9.0.1-3
+node-string-decoder	1.3.0-6	node-string-decoder	Expat	https://launchpad.net/ubuntu/+source/node-string-decoder/1.3.0-6
+node-string-width	4.2.3+~cs13.2.3-1	node-string-width	Expat; GPL-3.0+	https://launchpad.net/ubuntu/+source/node-string-width/4.2.3+~cs13.2.3-1
+node-strip-ansi	7.2.0-1	node-strip-ansi	Expat	https://launchpad.net/ubuntu/+source/node-strip-ansi/7.2.0-1
+node-strip-bom	4.0.0-2	node-strip-bom	Expat	https://launchpad.net/ubuntu/+source/node-strip-bom/4.0.0-2
+node-strip-eof	3.0.0-6	node-strip-eof	Expat	https://launchpad.net/ubuntu/+source/node-strip-eof/3.0.0-6
+node-strip-json-comments	4.0.0-4	node-strip-json-comments	Expat	https://launchpad.net/ubuntu/+source/node-strip-json-comments/4.0.0-4
+node-supports-color	10.2.2+ds-3	node-supports-color	Expat	https://launchpad.net/ubuntu/+source/node-supports-color/10.2.2+ds-3
+node-tapable	2.2.1-3	node-tapable	Expat	https://launchpad.net/ubuntu/+source/node-tapable/2.2.1-3
+node-tape	5.6.1+~cs8.20.19-5	node-tape	Expat	https://launchpad.net/ubuntu/+source/node-tape/5.6.1+~cs8.20.19-5
+node-tar	6.2.1+ds1+~cs6.1.13-10	node-tar	Expat; ISC	https://launchpad.net/ubuntu/+source/node-tar/6.2.1+ds1+~cs6.1.13-10
+node-terser	5.46.1-4	node-terser terser	BSD-2-clause; GPL-3+	https://launchpad.net/ubuntu/+source/node-terser/5.46.1-4
+node-text-table	0.2.0-5	node-text-table	Expat	https://launchpad.net/ubuntu/+source/node-text-table/0.2.0-5
+node-through	2.3.8+~cs0.0.33-1	node-through	Expat	https://launchpad.net/ubuntu/+source/node-through/2.3.8+~cs0.0.33-1
+node-time-stamp	2.2.0-2	node-time-stamp	Expat	https://launchpad.net/ubuntu/+source/node-time-stamp/2.2.0-2
+node-to-fast-properties	3.0.1-3	node-to-fast-properties	Expat	https://launchpad.net/ubuntu/+source/node-to-fast-properties/3.0.1-3
+node-to-regex-range	5.0.1-4	node-to-regex-range	Expat	https://launchpad.net/ubuntu/+source/node-to-regex-range/5.0.1-4
+node-tslib	2.4.1-1	node-tslib	Apache-2.0; ISC	https://launchpad.net/ubuntu/+source/node-tslib/2.4.1-1
+node-type-check	0.4.0+dfsg-3	node-type-check	Expat	https://launchpad.net/ubuntu/+source/node-type-check/0.4.0+dfsg-3
+node-typedarray	0.0.7-1	node-typedarray	Expat	https://launchpad.net/ubuntu/+source/node-typedarray/0.0.7-1
+node-undici	7.18.2+dfsg+~cs3.2.0-1build1	node-undici	BSD-3-Clause; BSD-3-Clause-DB; BSD-3-Clause-DB or GPL-2; Expat; Expat-Jsbn; GPL-2	https://launchpad.net/ubuntu/+source/node-undici/7.18.2+dfsg+~cs3.2.0-1build1
+node-unicode-canonical-property-names-ecmascript	2.0.1-1	node-unicode-canonical-property-names-ecmascript	Expat	https://launchpad.net/ubuntu/+source/node-unicode-canonical-property-names-ecmascript/2.0.1-1
+node-unicode-match-property-ecmascript	2.0.0-2	node-unicode-match-property-ecmascript	Expat	https://launchpad.net/ubuntu/+source/node-unicode-match-property-ecmascript/2.0.0-2
+node-unicode-match-property-value-ecmascript	2.2.0+ds-1build1	node-unicode-match-property-value-ecmascript	Expat	https://launchpad.net/ubuntu/+source/node-unicode-match-property-value-ecmascript/2.2.0+ds-1build1
+node-unicode-property-aliases-ecmascript	2.1.0+ds-1	node-unicode-property-aliases-ecmascript	Expat	https://launchpad.net/ubuntu/+source/node-unicode-property-aliases-ecmascript/2.1.0+ds-1
+node-unique-filename	1.1.1+ds-2	node-unique-filename	ISC	https://launchpad.net/ubuntu/+source/node-unique-filename/1.1.1+ds-2
+node-util	0.12.5+~1.0.10-2	libjs-util node-util	Expat	https://launchpad.net/ubuntu/+source/node-util/0.12.5+~1.0.10-2
+node-util-deprecate	1.0.2-4	node-util-deprecate	Expat	https://launchpad.net/ubuntu/+source/node-util-deprecate/1.0.2-4
+node-uuid	8.3.2+~8.3.4-3	node-uuid	Expat; Expat and public-domain; GPL-3+; public-domain	https://launchpad.net/ubuntu/+source/node-uuid/8.3.2+~8.3.4-3
+node-v8-compile-cache	2.4.0-4	node-v8-compile-cache	Expat; GPL-3.0+	https://launchpad.net/ubuntu/+source/node-v8-compile-cache/2.4.0-4
+node-v8flags	3.2.0+~3.1.1-1	node-v8flags	Expat	https://launchpad.net/ubuntu/+source/node-v8flags/3.2.0+~3.1.1-1
+node-validate-npm-package-license	3.0.4-3	node-validate-npm-package-license	Apache-2.0	https://launchpad.net/ubuntu/+source/node-validate-npm-package-license/3.0.4-3
+node-validate-npm-package-name	5.0.0+~4.0.0-1	node-validate-npm-package-name	Expat; ISC	https://launchpad.net/ubuntu/+source/node-validate-npm-package-name/5.0.0+~4.0.0-1
+node-watchpack	2.4.0+~cs2.8.1-1	node-watchpack	BSD-3-Clause; Expat	https://launchpad.net/ubuntu/+source/node-watchpack/2.4.0+~cs2.8.1-1
+node-wcwidth.js	1.0.2-2	node-wcwidth.js	Expat	https://launchpad.net/ubuntu/+source/node-wcwidth.js/1.0.2-2
+node-webassemblyjs	1.14.1+dfsg3+~cs1.2.7-2	node-webassemblyjs	Apache-2.0; Expat	https://launchpad.net/ubuntu/+source/node-webassemblyjs/1.14.1+dfsg3+~cs1.2.7-2
+node-webpack	5.105.4+dfsg1+~cs15.13.23-2	webpack	Expat; Zlib	https://launchpad.net/ubuntu/+source/node-webpack/5.105.4+dfsg1+~cs15.13.23-2
+node-webpack-sources	3.2.3+~3.2.0-2	node-webpack-sources	Expat	https://launchpad.net/ubuntu/+source/node-webpack-sources/3.2.3+~3.2.0-2
+node-which	2.0.2+~cs1.3.2-5	node-which	Expat; ISC	https://launchpad.net/ubuntu/+source/node-which/2.0.2+~cs1.3.2-5
+node-wide-align	1.1.3-4	node-wide-align	ISC	https://launchpad.net/ubuntu/+source/node-wide-align/1.1.3-4
+node-wordwrap	1.0.0-4	node-wordwrap	Expat	https://launchpad.net/ubuntu/+source/node-wordwrap/1.0.0-4
+node-wrap-ansi	8.0.1+~8.0.1-3	node-wrap-ansi	Expat	https://launchpad.net/ubuntu/+source/node-wrap-ansi/8.0.1+~8.0.1-3
+node-wrappy	1.0.2-3	node-wrappy	ISC	https://launchpad.net/ubuntu/+source/node-wrappy/1.0.2-3
+node-write-file-atomic	7.0.1+~4.0.3-1	node-write-file-atomic	Expat; ISC	https://launchpad.net/ubuntu/+source/node-write-file-atomic/7.0.1+~4.0.3-1
+node-xtend	4.0.2-3	node-xtend	Expat	https://launchpad.net/ubuntu/+source/node-xtend/4.0.2-3
+node-y18n	5.0.8+~5.0.0-4	node-y18n	Apache-2.0; Expat; ISC	https://launchpad.net/ubuntu/+source/node-y18n/5.0.8+~5.0.0-4
+node-yallist	4.0.0+~4.0.1-2	node-yallist	Expat; ISC	https://launchpad.net/ubuntu/+source/node-yallist/4.0.0+~4.0.1-2
+node-yargs	16.2.0+~16.0.4-7	node-yargs	Expat	https://launchpad.net/ubuntu/+source/node-yargs/16.2.0+~16.0.4-7
+node-yargs-parser	21.1.1+~21.0.0-4	node-yargs-parser	Apache-2.0; Expat; ISC	https://launchpad.net/ubuntu/+source/node-yargs-parser/21.1.1+~21.0.0-4
+nodejs	22.22.1+dfsg+~cs22.19.15-1ubuntu1	libnode-dev libnode127 nodejs	Apache-2.0; BSD-2-clause~holders; BSD-2-clause~holders and Expat; BSD-3-clause~Google; BSD-3-clause~Intel; BSD-3-clause~Intel or GPL-2; BSD-3-clause~Sun; BSD-3-clause~contributors; BSD-3-clause~contributors or W3C-Test-Suite; BSD-3-clause~holders; BSD-3-clause~holders or GPL-2; BSD-3-clause~intel or GPL-2; BSD-4-clause~author; CC0; CC0 or BSD-2-clause~holders; Expat; GPL-2; GPL3+ with autoconf exception; ISC; ISC-no-disclaim; LGPL-2.1+; MIT/X11; MPL-2.0; Python; W3C-Test-Suite; curl	https://launchpad.net/ubuntu/+source/nodejs/22.22.1+dfsg+~cs22.19.15-1ubuntu1
+norm	1.5.9+dfsg-4	libnorm1t64	BSD-2-clause; BSD-3-clause; BSD-4-clause-UC; NRL-2-clause; NRL-3-clause	https://launchpad.net/ubuntu/+source/norm/1.5.9+dfsg-4
+npm	9.2.0~ds3-1	npm	Apache-2.0; Artistic-2.0; BSD-2-Clause; Expat; ISC	https://launchpad.net/ubuntu/+source/npm/9.2.0~ds3-1
+npth	1.8-3build1	libnpth0t64	LGPL-2.1+	https://launchpad.net/ubuntu/+source/npth/1.8-3build1
+nspr	2:4.38.2-1ubuntu1	libnspr4	MPL-2.0	https://launchpad.net/ubuntu/+source/nspr/2:4.38.2-1ubuntu1
+nss	2:3.120-1ubuntu2.2	libnss3	BSD-3; MPL-2.0; Zlib; public-domain	https://launchpad.net/ubuntu/+source/nss/2:3.120-1ubuntu2.2
+numactl	2.0.19-1build1	libnuma1	see /usr/share/doc/libnuma1/copyright	https://launchpad.net/ubuntu/+source/numactl/2.0.19-1build1
+numpy	1:2.3.5+ds-3ubuntu1	python3-numpy python3-numpy-dev	Apache-2; Apache-2 or BSD-3-Clause; BSD-3-Clause; BSD-3-clause or Expat; CC0; Expat; FSFAP; ZLib; Zlib	https://launchpad.net/ubuntu/+source/numpy/1:2.3.5+ds-3ubuntu1
+ocl-icd	2.3.4-1	ocl-icd-libopencl1	Apache-2.0; BSD-2-Clause	https://launchpad.net/ubuntu/+source/ocl-icd/2.3.4-1
+openal-soft	1:1.25.1-2	libopenal-data libopenal1	Apache-2.0; BSD-3-Clause; Expat; GPL-2+; GPL-3+; LGPL-2+	https://launchpad.net/ubuntu/+source/openal-soft/1:1.25.1-2
+openjdk-25	25.0.5.1+2-1~26.04.1	openjdk-25-jdk-headless openjdk-25-jre-headless	BSD-3-Clause; GPL2 with Classpath exception; LGPL-2.1; MIT	https://launchpad.net/ubuntu/+source/openjdk-25/25.0.5.1+2-1~26.04.1
+openjpeg2	2.5.4-1ubuntu0.2	libopenjp2-7	BSD-2; BSD-3; LIBPNG; LIBTIFF; LIBTIFF-GLARSON; LIBTIFF-PIXAR; MIT; ZLIB	https://launchpad.net/ubuntu/+source/openjpeg2/2.5.4-1ubuntu0.2
+openldap	2.6.13+dfsg-0ubuntu0.26.04.1	libldap-common libldap2	BSD-3-clause; BSD-3-clause-California; BSD-3-clause-variant; BSD-4-clause-California; Beerware; Expat; Expat-ISC; Expat-UNM; F5; FSF-unlimited; FSF-unlimited and GPL-2+ with Autoconf exception; FSF-unlimited and GPL-2+ with Libtool exception; FSF-unlimited and OpenLDAP-2.8; GPL-2+; GPL-2+ with Autoconf exception; GPL-2+ with Libtool exception; GPL-2+ with Libtool exception and GPL-3+ with Libtool exception and GPL-3+; GPL-3+; GPL-3+ with Autoconf exception; GPL-3+ with Libtool exception; JCG; MIT-XC; NeoSoft-permissive; OpenLDAP-2.8; OpenLDAP-2.8 and BSD-3-clause; OpenLDAP-2.8 and BSD-3-clause-variant; OpenLDAP-2.8 and BSD-4-clause-California; OpenLDAP-2.8 and Beerware; OpenLDAP-2.8 and Expat; OpenLDAP-2.8 and Expat-ISC; OpenLDAP-2.8 and Expat-UNM; OpenLDAP-2.8 and FSF-unlimited and GPL-2+ with Libtool exception; OpenLDAP-2.8 and JCG and UMich; OpenLDAP-2.8 and UMich; OpenLDAP-2.8 and UMich and F5; UMich; public-domain	https://launchpad.net/ubuntu/+source/openldap/2.6.13+dfsg-0ubuntu0.26.04.1
+openpyxl	3.1.5+dfsg-3	python3-openpyxl	MIT	https://launchpad.net/ubuntu/+source/openpyxl/3.1.5+dfsg-3
+openssh	1:10.2p1-2ubuntu3.8	openssh-client	BSD-2-clause; BSD-3-clause; Expat-with-advertising-restriction; Mazieres-BSD-style; OpenSSH; Powell-BSD-style; public-domain	https://launchpad.net/ubuntu/+source/openssh/1:10.2p1-2ubuntu3.8
+openssl	3.5.5-1ubuntu3.8	libssl-dev libssl3t64 openssl openssl-provider-legacy	Apache-2.0; Artistic; Artistic or GPL-1+; GPL-1+	https://launchpad.net/ubuntu/+source/openssl/3.5.5-1ubuntu3.8
+opus	1.6.1-1	libopus0	BSD-2-clause; BSD-3-clause	https://launchpad.net/ubuntu/+source/opus/1.6.1-1
+p11-kit	0.26.2-2	libp11-kit0	Apache-2.0; BSD-3-clause; FSFAP; FSFULLR; GPL-2+ with Autoconf-data exception; GPL-3+ with Autoconf-data exception; ISC; LGPL-2.1+; X11; customFSFULLRWD	https://launchpad.net/ubuntu/+source/p11-kit/0.26.2-2
+pam	1.7.0-5ubuntu3.2	libpam-modules libpam-modules-bin libpam-runtime libpam0g	BSD-3-clause or GPL; BSD-tcp_wrappers; Beerware; GPL-2; GPL-2+; GPL-3; GPL-3+ with Bison exception; LGPL-2+; public-domain	https://launchpad.net/ubuntu/+source/pam/1.7.0-5ubuntu3.2
+pandas	2.3.3+dfsg-3ubuntu1	python3-pandas python3-pandas-lib	Apache-2.0; Apache-2.0 and BSD-3; Apache-2.0 or BSD-3; BSD-2; BSD-3; BSD-3 and Expat; CC-BY-SA-3.0; Expat; Expat and BSD-3; Python; Python and BSD-3; public-domain	https://launchpad.net/ubuntu/+source/pandas/2.3.3+dfsg-3ubuntu1
+pango1.0	1.57.0-1ubuntu0.1	libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0	Apache-2; Apache-2 and Bitstream-Vera and OFL-1.1; Bitstream-Vera; Chromium-BSD-style; Example; ICU; LGPL-2+; LGPL-2+ and ICU; LGPL-2+ and LGPL-2.1+; LGPL-2+ and TCL; LGPL-2.1+; OFL-1.1; TCL; Unicode	https://launchpad.net/ubuntu/+source/pango1.0/1.57.0-1ubuntu0.1
+patch	2.8-2ubuntu0.26.04.2	patch	GPL-3+	https://launchpad.net/ubuntu/+source/patch/2.8-2ubuntu0.26.04.2
+pcre2	10.46-1ubuntu0.1	libpcre2-32-0 libpcre2-8-0	BSD-2-clause; BSD-3-clause; BSD-3-clause-Cambridge with BINARY LIBRARY-LIKE PACKAGES exception; X11; public-domain	https://launchpad.net/ubuntu/+source/pcre2/10.46-1ubuntu0.1
+pcsc-lite	2.4.1-1	libpcsclite1	BSD-3-clause; GPL-3+; ISC; MIT	https://launchpad.net/ubuntu/+source/pcsc-lite/2.4.1-1
+perl	5.40.1-7ubuntu0.7	libperl5.40 perl perl-base perl-modules-5.40	Artistic; Artistic or GPL-1+; Artistic or GPL-1+ or Artistic-dist; Artistic-2; Artistic-dist; BSD-3-clause; BSD-3-clause-GENERIC; BSD-3-clause-with-weird-numbering; BSD-4-clause-POWERDOG; BZIP; CC0-1.0; DONT-CHANGE-THE-GPL; Expat; Expat or GPL-1+ or Artistic; FSFAP; GPL-1+; GPL-1+ or Artistic; GPL-1+ or Artistic or Artistic-dist; GPL-1+ or Artistic, and BSD-3-clause-GENERIC; GPL-1+ or Artistic, and BSD-4-clause-POWERDOG; GPL-1+ or Artistic, and Expat; GPL-1+ or Artistic, and Unicode; GPL-2+; GPL-2+ or Artistic; GPL-3+-WITH-BISON-EXCEPTION; LGPL-2.1; REGCOMP; REGCOMP, and GPL-1+ or Artistic; SDBM-PUBLIC-DOMAIN; TEXT-TABS; Unicode; ZLIB	https://launchpad.net/ubuntu/+source/perl/5.40.1-7ubuntu0.7
+php-defaults	99ubuntu1	php-cli php-common	Expat	https://launchpad.net/ubuntu/+source/php-defaults/99ubuntu1
+php8.5	8.5.4-0ubuntu1.8	php8.5-cli php8.5-common php8.5-readline	Apache-2.0; BSD-2-clause; BSD-2-clause and LGPL-3+; BSD-2-clause-libmagic; BSD-3-clause; BSD-3-clause and PHP-3.01; BSD-4-clause; BSD-TSRM; CC0; Expat; GD; LGPL-2+; LGPL-2.1; LGPL-3+; OpenLDAP; PHP-3.0; PHP-3.01; Zend-Engine-2.00; public-domain	https://launchpad.net/ubuntu/+source/php8.5/8.5.4-0ubuntu1.8
+pillow	12.1.1-2ubuntu1.6	python3-pil python3-pil.imagetk	Apache-2.0; GPLv3-with-GPL-font-exception; HPND; OFL-v1.1; public-domain; tcltk	https://launchpad.net/ubuntu/+source/pillow/12.1.1-2ubuntu1.6
+pinentry	1.3.2-3ubuntu1	pinentry-curses	GPL-2; GPL-2+; LGPL-3+; LGPL-3+ or GPL-2+; X11	https://launchpad.net/ubuntu/+source/pinentry/1.3.2-3ubuntu1
+pixman	0.46.4-1	libpixman-1-0	Expat	https://launchpad.net/ubuntu/+source/pixman/0.46.4-1
+pkgconf	2.5.1-4	libpkgconf7 pkg-config pkgconf pkgconf-bin	BSD-2; BSD-4; GPL-2+; ISC; X11	https://launchpad.net/ubuntu/+source/pkgconf/2.5.1-4
+popt	1.19+dfsg-2ubuntu0.26.04.1	libpopt0	GPL-2+; expat; public-domain	https://launchpad.net/ubuntu/+source/popt/1.19+dfsg-2ubuntu0.26.04.1
+prettify.js	2015.12.04+dfsg-3	libjs-prettify	Apache-2.0; Expat	https://launchpad.net/ubuntu/+source/prettify.js/2015.12.04+dfsg-3
+procps	2:4.0.4-9ubuntu1	libproc2-0 procps	GPL-2.0+; LGPL-2.0+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/procps/2:4.0.4-9ubuntu1
+psmisc	23.7-2ubuntu2	psmisc	GPL-2+	https://launchpad.net/ubuntu/+source/psmisc/23.7-2ubuntu2
+pulseaudio	1:17.0+dfsg1-2ubuntu4	libpulse0	GPL-2+; LGPL-2+; LGPL-2.1+; other	https://launchpad.net/ubuntu/+source/pulseaudio/1:17.0+dfsg1-2ubuntu4
+pycairo	1.27.0-2build2	python3-cairo	see /usr/share/doc/python3-cairo/copyright	https://launchpad.net/ubuntu/+source/pycairo/1.27.0-2build2
+pygments	2.19.2+dfsg-1	python3-pygments	Apache-2.0; Apache-2.0 and BSD-2-clause; BSD-2-clause; ISO-1986	https://launchpad.net/ubuntu/+source/pygments/2.19.2+dfsg-1
+pyparsing	3.3.2-2	python3-pyparsing	BSD-2-clause; BSD-3-clause; Expat; MIT/X11; ellis-and-grant; salvolainen	https://launchpad.net/ubuntu/+source/pyparsing/3.3.2-2
+pytest	9.0.2-4	python3-pytest	Expat	https://launchpad.net/ubuntu/+source/pytest/9.0.2-4
+python-argcomplete	3.6.3-1	python3-argcomplete	Apache-2.0	https://launchpad.net/ubuntu/+source/python-argcomplete/3.6.3-1
+python-attrs	25.4.0-1build1	python3-attr	Expat	https://launchpad.net/ubuntu/+source/python-attrs/25.4.0-1build1
+python-autocommand	2.2.2-4	python3-autocommand	LGPL-3+	https://launchpad.net/ubuntu/+source/python-autocommand/2.2.2-4
+python-certifi	2026.1.4+ds-1	python3-certifi	GPL-2; MPL-2	https://launchpad.net/ubuntu/+source/python-certifi/2026.1.4+ds-1
+python-charset-normalizer	3.4.4-2build1	python3-charset-normalizer	CC-BY-SA-3.0; CC-BY-SA-3.0 or PUBLIC-DOMAIN; Expat; PUBLIC-DOMAIN	https://launchpad.net/ubuntu/+source/python-charset-normalizer/3.4.4-2build1
+python-cycler	0.12.1-2	python3-cycler	BSD	https://launchpad.net/ubuntu/+source/python-cycler/0.12.1-2
+python-dateutil	2.9.0-4build1	python3-dateutil	BSD-3-clause	https://launchpad.net/ubuntu/+source/python-dateutil/2.9.0-4build1
+python-decorator	5.2.1-2	python3-decorator	BSD-2-clause	https://launchpad.net/ubuntu/+source/python-decorator/5.2.1-2
+python-docx	1.2.0+dfsg-3	python3-docx	BSD-2-clause; Expat	https://launchpad.net/ubuntu/+source/python-docx/1.2.0+dfsg-3
+python-et-xmlfile	2.0.0-2	python3-et-xmlfile	MIT	https://launchpad.net/ubuntu/+source/python-et-xmlfile/2.0.0-2
+python-idna	3.11-1ubuntu0.1	python3-idna	BSD-3-clause; BSD-3-clause and PSF-2; BSD-3-clause and PSF-2 and Unicode; PSF-2; Unicode	https://launchpad.net/ubuntu/+source/python-idna/3.11-1ubuntu0.1
+python-inflect	7.5.0-1build1	python3-inflect	Expat	https://launchpad.net/ubuntu/+source/python-inflect/7.5.0-1build1
+python-iniconfig	2.1.0-2	python3-iniconfig	Expat	https://launchpad.net/ubuntu/+source/python-iniconfig/2.1.0-2
+python-jaraco.functools	4.1.0-1build1	python3-jaraco.functools	Expat; GPL-2+	https://launchpad.net/ubuntu/+source/python-jaraco.functools/4.1.0-1build1
+python-lz4	4.4.5+dfsg-1build1	python3-lz4	BSD-3-clause; GPL-2+; GPL-2+ or BSD-3-clause	https://launchpad.net/ubuntu/+source/python-lz4/4.4.5+dfsg-1build1
+python-packaging	26.0-1	python3-packaging	Apache-2.0; Apache-2.0 or BSD-2-clause; BSD-2-clause; BSD-3-clause; Expat	https://launchpad.net/ubuntu/+source/python-packaging/26.0-1
+python-pip	25.1.1+dfsg-1ubuntu2	python3-pip python3-pip-whl	Apache-2.0; Apache-2.0 OR BSD-2; BSD-2; BSD-3; Expat; ISC; MPL-2; Python	https://launchpad.net/ubuntu/+source/python-pip/25.1.1+dfsg-1ubuntu2
+python-pluggy	1.6.0-2	python3-pluggy	Expat	https://launchpad.net/ubuntu/+source/python-pluggy/1.6.0-2
+python-reportlab	4.4.10-1	python3-reportlab	Apache-2; Bitstream-License; GPL-2+; GPL-2+ with Font exception; GPL-2+ with Font exception and Apache-2; ReportLab-License; Vanroose-License	https://launchpad.net/ubuntu/+source/python-reportlab/4.4.10-1
+python-rlpycairo	0.3.0-4	python3-rlpycairo	BSD-3-clause	https://launchpad.net/ubuntu/+source/python-rlpycairo/0.3.0-4
+python-tomlkit	0.13.3-2	python3-tomlkit	Expat; ISC	https://launchpad.net/ubuntu/+source/python-tomlkit/0.13.3-2
+python-typeguard	4.4.4-2	python3-typeguard	Expat	https://launchpad.net/ubuntu/+source/python-typeguard/4.4.4-2
+python-typing-extensions	4.15.0-2	python3-typing-extensions	PSF	https://launchpad.net/ubuntu/+source/python-typing-extensions/4.15.0-2
+python-tz	2025.2-5	python3-pytz	Expat	https://launchpad.net/ubuntu/+source/python-tz/2025.2-5
+python-unicodedata2	16.0.0+ds-1build2	python3-unicodedata2	Apache-2.0; PSF-2.0	https://launchpad.net/ubuntu/+source/python-unicodedata2/16.0.0+ds-1build2
+python-urllib3	2.6.3-1ubuntu1.2	python3-urllib3	Expat	https://launchpad.net/ubuntu/+source/python-urllib3/2.6.3-1ubuntu1.2
+python-xmltodict	1.0.3-1	python3-xmltodict	MIT	https://launchpad.net/ubuntu/+source/python-xmltodict/1.0.3-1
+python-zipp	3.23.0-1build1	python3-zipp	Expat	https://launchpad.net/ubuntu/+source/python-zipp/3.23.0-1build1
+python-zopfli	0.4.1-1	python3-zopfli	Apache-2.0; Apache-2.0 or CC0-1.0; CC0-1.0	https://launchpad.net/ubuntu/+source/python-zopfli/0.4.1-1
+python3-defaults	3.14.3-0ubuntu2	libpython3-dev libpython3-stdlib python3 python3-dev python3-minimal python3-tk python3-venv	see /usr/share/doc/libpython3-dev/copyright; see /usr/share/doc/libpython3-stdlib/copyright; see /usr/share/doc/python3-dev/copyright; see /usr/share/doc/python3-minimal/copyright; see /usr/share/doc/python3-tk/copyright; see /usr/share/doc/python3-venv/copyright; see /usr/share/doc/python3/copyright	https://launchpad.net/ubuntu/+source/python3-defaults/3.14.3-0ubuntu2
+python3.14	3.14.4-1ubuntu0.2	libpython3.14 libpython3.14-dev libpython3.14-minimal libpython3.14-stdlib python3.14 python3.14-dev python3.14-minimal python3.14-tk python3.14-venv	* Permission to use this software in any way is granted without; By obtaining, using, and/or copying this software and/or its; Permission  is  hereby granted,  free  of charge,  to  any person; Permission is hereby granted, free of charge, to any person obtaining; Permission to use, copy, modify, and distribute this software and; Permission to use, copy, modify, and distribute this software and its; Permission to use, copy, modify, and distribute this software for any; Redistribution and use in source and binary forms, with or without; This software is provided 'as-is', without any express or implied; This software is provided as-is, without express or implied	https://launchpad.net/ubuntu/+source/python3.14/3.14.4-1ubuntu0.2
+pyyaml	6.0.3-1build1	python3-yaml	Expat	https://launchpad.net/ubuntu/+source/pyyaml/6.0.3-1build1
+qhull	2020.2-8	libqhull-r8.0	GPL-3+; Qhull	https://launchpad.net/ubuntu/+source/qhull/2020.2-8
+rake	13.3.1-1	rake	Expat	https://launchpad.net/ubuntu/+source/rake/13.3.1-1
+raqm	0.10.4-1	libraqm0	MIT	https://launchpad.net/ubuntu/+source/raqm/0.10.4-1
+readline	8.3-4	libreadline8t64 readline-common	GFDL-NIV-1.3+; GPL-2+; GPL-3; GPL-3+; ISC-no-attribution	https://launchpad.net/ubuntu/+source/readline/8.3-4
+requests	2.32.5+dfsg-1ubuntu1.1	python3-requests	Apache; other	https://launchpad.net/ubuntu/+source/requests/2.32.5+dfsg-1ubuntu1.1
+rhash	1.4.6-1.1	librhash1	0BSD	https://launchpad.net/ubuntu/+source/rhash/1.4.6-1.1
+rpcsvc-proto	1.4.3-1build1	rpcsvc-proto	BSD-3-clause; GPL-2+-autoconf-exception; GPL-3+-autoconf-exception; MIT; permissive-autoconf-m4; permissive-autoconf-m4-no-warranty; permissive-configure; permissive-fsf; permissive-makefile-in	https://launchpad.net/ubuntu/+source/rpcsvc-proto/1.4.3-1build1
+rsync	3.5.2+ds1-2ubuntu0.26.04.1	rsync	FSF-unlimited; FSFULLR; GPL-2; GPL-2+; GPL-3; GPL-3 with Autoconf-data exception; GPL-3 with OpenSSL-xxhash exception; GPL-3+; GPL-3+ and public-domain; GPL-3+ with OpenSSL-xxhash exception; ISC; PostgreSQL; public-domain; snprintf	https://launchpad.net/ubuntu/+source/rsync/3.5.2+ds1-2ubuntu0.26.04.1
+rtmpdump	2.4+20151223.gitfa8646d.1-3	librtmp1	GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/rtmpdump/2.4+20151223.gitfa8646d.1-3
+rubberband	4.0.0+dfsg-2ubuntu1	librubberband3	BSD-3-clause; Expat; GPL-2+; Zlib; other-1	https://launchpad.net/ubuntu/+source/rubberband/4.0.0+dfsg-2ubuntu1
+ruby-csv	3.3.5-1	ruby-csv	BSD-2-clause	https://launchpad.net/ubuntu/+source/ruby-csv/3.3.5-1
+ruby-defaults	1:3.3build1	libruby ruby	RubyLicense	https://launchpad.net/ubuntu/+source/ruby-defaults/1:3.3build1
+ruby-did-you-mean	2.0.0-1	ruby-did-you-mean	Expat	https://launchpad.net/ubuntu/+source/ruby-did-you-mean/2.0.0-1
+ruby-net-telnet	0.2.0-1build1	ruby-net-telnet	Ruby	https://launchpad.net/ubuntu/+source/ruby-net-telnet/0.2.0-1build1
+ruby-ruby2-keywords	0.0.5-1build1	ruby-ruby2-keywords	BSD-2-clause	https://launchpad.net/ubuntu/+source/ruby-ruby2-keywords/0.0.5-1build1
+ruby-webrick	1.9.2-1	ruby-webrick	BSD-2-clause; BSD-2-clause or Ruby; Ruby	https://launchpad.net/ubuntu/+source/ruby-webrick/1.9.2-1
+ruby-xmlrpc	0.3.3-2build1	ruby-xmlrpc	Ruby	https://launchpad.net/ubuntu/+source/ruby-xmlrpc/0.3.3-2build1
+ruby3.3	3.3.8-2ubuntu3.2	libruby3.3 ruby3.3	3C-BSD; AllPermissions; Artistic; BSD-2-clause; BSD-2-clause or Ruby; BSD-3-clause; CC-BY-3.0-famfamfam; CC0; Expat; Expat or Ruby; GPL-1+; GPL-1+ or Artistic; PartialGplArtisticAndRuby; Permissive; PreserveNotice; PublicDomain; Ruby; SIL-1.1; Unicode; zlib/libpng	https://launchpad.net/ubuntu/+source/ruby3.3/3.3.8-2ubuntu3.2
+rubygems	3.6.7-2ubuntu2	ruby-rubygems	Custom; Expat; Expat or Custom	https://launchpad.net/ubuntu/+source/rubygems/3.6.7-2ubuntu2
+rubygems-integration	1.19build1	rubygems-integration	Expat	https://launchpad.net/ubuntu/+source/rubygems-integration/1.19build1
+rust-defaults	1.93.1ubuntu1	cargo rustc	Apache-2.0; MIT; MIT or Apache-2.0	https://launchpad.net/ubuntu/+source/rust-defaults/1.93.1ubuntu1
+rust-rav1e	0.8.1-7	librav1e0.8	BSD-2-Clause; BSD-2-clause; ISC	https://launchpad.net/ubuntu/+source/rust-rav1e/0.8.1-7
+rust-ripgrep	15.1.0-1ubuntu1	ripgrep	BSD-3-clause; MIT; Unlicense; Unlicense or MIT	https://launchpad.net/ubuntu/+source/rust-ripgrep/15.1.0-1ubuntu1
+rustc-1.93	1.93.1+dfsg-0ubuntu6	cargo-1.93 libstd-rust-1.93 libstd-rust-1.93-dev rustc-1.93	(Apache-2.0 OR MIT) AND BSD-3-Clause; 0BSD; 0BSD OR MIT OR Apache-2.0; Apache-2.0; Apache-2.0 OR MIT; Apache-2.0 WITH LLVM exception OR Apache-2.0 OR MIT; Apache-2.0 or BSL-1.0; Apache-2.0 or MIT; Apache-2.0 with LLVM exception; Apache-2.0 with LLVM exception OR Apache-2.0 OR MIT; Apache-2.0 with LLVM exception or Apache-2.0 or MIT; BSD-1-Clause-fiat-crypto; BSD-2-Clause; BSD-2-Clause OR Apache-2.0 OR MIT; BSD-2-clause; BSD-3-Clause; BSD-3-clause; BSL-1.0; CC-BY; CC0-1.0; CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM exception; CC0-1.0 OR MIT-0 OR Apache-2.0; ISC; LGPL-2.1-or-later; MIT; MIT  or  Apache-2.0; MIT OR Apache-2.0; MIT OR Apache-2.0 OR BSD-1-Clause-fiat-crypto; MIT or Apache-2.0; MIT or Apache-2.0 or Zlib; MIT or Unlicense; MIT-0; MPL-2.0; MPL-2.0+; SIL-OPEN-FONT; Unicode-3.0; Unicode-Data-Files-and-Software-License; Unlicense; Unlicense OR MIT; Unlicense or MIT; Zlib	https://launchpad.net/ubuntu/+source/rustc-1.93/1.93.1+dfsg-0ubuntu6
+scipy	1.16.3-4build1	python3-scipy	Apache-2.0; Apache-2.0+MIT; BSD-2-clause; BSD-3-Clause; BSD-3-clause; BSD-LBNL; Boost-1.0; Expat; MIT; PSF-2; bsdlike; expat; qhullbsd	https://launchpad.net/ubuntu/+source/scipy/1.16.3-4build1
+screen	4.9.1-3ubuntu2	screen	GPL-3+	https://launchpad.net/ubuntu/+source/screen/4.9.1-3ubuntu2
+sed	4.9-2ubuntu1	sed	BSD-4-clause-UC; BSL-1; GFDL-NIV-1.3+; GPL-3+; GPL-3+ and ISC; ISC; X11; pcre	https://launchpad.net/ubuntu/+source/sed/4.9-2ubuntu1
+sensible-utils	0.0.26build1	sensible-utils	All-permissive; GPL-2+; configure; installsh	https://launchpad.net/ubuntu/+source/sensible-utils/0.0.26build1
+serd	0.32.6-1	libserd-0-0	0BSD; BSD-3-clause; ISC	https://launchpad.net/ubuntu/+source/serd/0.32.6-1
+setuptools	78.1.1-0.1ubuntu0.26.04.1	python3-pkg-resources python3-setuptools python3-setuptools-whl	Apache-2.0; BSD-3-clause	https://launchpad.net/ubuntu/+source/setuptools/78.1.1-0.1ubuntu0.26.04.1
+shadow	1:4.17.4-2ubuntu3.2	login.defs passwd	BSD-3-clause; GPL-1; GPL-2+	https://launchpad.net/ubuntu/+source/shadow/1:4.17.4-2ubuntu3.2
+shared-mime-info	2.4-5build3	shared-mime-info	see /usr/share/doc/shared-mime-info/copyright	https://launchpad.net/ubuntu/+source/shared-mime-info/2.4-5build3
+shellcheck	0.11.0-2	shellcheck	GPL-3+	https://launchpad.net/ubuntu/+source/shellcheck/0.11.0-2
+shine	3.1.1-3build1	libshine3	GPL-2+; LGPL-2	https://launchpad.net/ubuntu/+source/shine/3.1.1-3build1
+simdjson	4.2.4-1	libsimdjson29	Apache-2.0; Apache-2.0 OR Expat; BSD-2-Clause; BSD-2-clause AND ISC; BSD-3-Clause; BSD-3-clause; BSL-1.0; Expat; ISC	https://launchpad.net/ubuntu/+source/simdjson/4.2.4-1
+simdutf	8.0.0-1	libsimdutf31	Apache-2.0; Apache-2.0 or Expat; BSD-3-clause; CC0-1.0; Expat; Expat or CC0-1.0	https://launchpad.net/ubuntu/+source/simdutf/8.0.0-1
+snappy	1.2.2-2	libsnappy1v5	BSD-3-Clause; CC-BY-3.0; CC-BY-4.0; MIT; public-domain	https://launchpad.net/ubuntu/+source/snappy/1.2.2-2
+socat	1.8.1.1-1ubuntu0.1	socat	GPL-2 with OpenSSL exception; GPL-3; LGPL-2.1+; MIT	https://launchpad.net/ubuntu/+source/socat/1.8.1.1-1ubuntu0.1
+sord	0.16.20-1	libsord-0-0	ISC	https://launchpad.net/ubuntu/+source/sord/0.16.20-1
+source-highlight	3.1.9-4.3build2	libsource-highlight-common libsource-highlight4t64	Expat; GPL-3+	https://launchpad.net/ubuntu/+source/source-highlight/3.1.9-4.3build2
+speex	1.2.1-3ubuntu0.26.04.1	libspeex1	BSD-3-Clause; BSD-3-Clause and custom-1; GFDL-1.1-or-later; LGPL-2.0-or-later; custom-1	https://launchpad.net/ubuntu/+source/speex/1.2.1-3ubuntu0.26.04.1
+sphinx	8.2.3-12	libjs-sphinxdoc	BSD-2-clause; BSD-3-clause; Expat; Expat and BSD-2-clause	https://launchpad.net/ubuntu/+source/sphinx/8.2.3-12
+sqlite3	3.46.1-9ubuntu0.5	libsqlite3-0 sqlite3	GPL-2+; public-domain	https://launchpad.net/ubuntu/+source/sqlite3/3.46.1-9ubuntu0.5
+sratom	0.6.20-1	libsratom-0-0	0BSD; ISC	https://launchpad.net/ubuntu/+source/sratom/0.6.20-1
+srt	1.5.4-3	libsrt1.5-gnutls	BSD-3-clause; BSD-3-clause and MPL-2.0; LGPL-2.1+; MPL-2.0; Zlib; unlicense	https://launchpad.net/ubuntu/+source/srt/1.5.4-3
+strace	6.19+ds-0ubuntu5	strace	BSD-2-Clause; BSD-3-Clause; Expat; GPL-2; GPL-2.0 with Linux-syscall-note exception; ISC; LGPL-2.1+; LGPL-2.1+ with Linux-syscall-note exception	https://launchpad.net/ubuntu/+source/strace/6.19+ds-0ubuntu5
+sudo	1.9.17p2-1ubuntu3.3	sudo	BSD-2-Clause; BSD-3-Clause; GPL-2+; ISC; Zlib; other; public-domain	https://launchpad.net/ubuntu/+source/sudo/1.9.17p2-1ubuntu3.3
+sudo-common	1.2ubuntu	sudo-common	GPL-2+; ISC	https://launchpad.net/ubuntu/+source/sudo-common/1.2ubuntu
+svt-av1	2.3.0+dfsg-1build1	libsvtav1enc2	BSD-2-clause; BSD-3-Clause-Clear; BSD-3-clause; Expat; ISC; LGPL-2.1+	https://launchpad.net/ubuntu/+source/svt-av1/2.3.0+dfsg-1build1
+sympy	1.14.0-2	python3-sympy	BSD-3-clause; GPL-2+	https://launchpad.net/ubuntu/+source/sympy/1.14.0-2
+systemd	259.9-0ubuntu0.1	libsystemd0 libudev1	CC0-1.0; Expat; GPL-2 with Linux-syscall-note exception; GPL-2+; LGPL-2.1+; public-domain	https://launchpad.net/ubuntu/+source/systemd/259.9-0ubuntu0.1
+sysvinit	3.15-5ubuntu1	sysvinit-utils	GPL-2.0; GPL-2.0+; GPL-3.0; LGPL-2.1+	https://launchpad.net/ubuntu/+source/sysvinit/3.15-5ubuntu1
+tar	1.35+dfsg-4ubuntu0.5+aksara1	tar	GPL-2+; GPL-3+; GPL-3+ with Bison exception; LGPL-2.1+; LGPL-3+	https://launchpad.net/ubuntu/+source/tar/1.35+dfsg-4ubuntu0.5+aksara1
+tcl8.6	8.6.17+dfsg-1build1	libtcl8.6	see /usr/share/doc/libtcl8.6/copyright	https://launchpad.net/ubuntu/+source/tcl8.6/8.6.17+dfsg-1build1
+tcp-wrappers	7.6.q-36build2	libwrap0	BSD-3-clause; SSH; TCP-wrappers	https://launchpad.net/ubuntu/+source/tcp-wrappers/7.6.q-36build2
+tiff	4.7.0-3ubuntu5.2	libtiff6	Hylafax	https://launchpad.net/ubuntu/+source/tiff/4.7.0-3ubuntu5.2
+tk8.6	8.6.17-1build1	libtk8.6	see /usr/share/doc/libtk8.6/copyright	https://launchpad.net/ubuntu/+source/tk8.6/8.6.17-1build1
+tmux	3.6a-2ubuntu0.3	tmux	BSD-2-clause; BSD-2-clause or ISC; BSD-2-clause-NetBSD; BSD-3-clause; ISC	https://launchpad.net/ubuntu/+source/tmux/3.6a-2ubuntu0.3
+traceroute	1:2.1.6-1build1	traceroute	GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/traceroute/1:2.1.6-1build1
+tree	2.3.1-1	tree	GPL-2+; LGPL-2.1+	https://launchpad.net/ubuntu/+source/tree/2.3.1-1
+tree-sitter	0.25.9-7	libtree-sitter0.25	Expat; Unicode	https://launchpad.net/ubuntu/+source/tree-sitter/0.25.9-7
+twolame	0.4.0-2build4	libtwolame0	LGPL-2+	https://launchpad.net/ubuntu/+source/twolame/0.4.0-2build4
+tzdata	2026f-0ubuntu0.26.04.1	tzdata	ICU; public-domain	https://launchpad.net/ubuntu/+source/tzdata/2026f-0ubuntu0.26.04.1
+ubuntu-keyring	2023.11.28.1build1	ubuntu-keyring	see /usr/share/doc/ubuntu-keyring/copyright	https://launchpad.net/ubuntu/+source/ubuntu-keyring/2023.11.28.1build1
+ucf	3.0052ubuntu1	ucf	GPL-2	https://launchpad.net/ubuntu/+source/ucf/3.0052ubuntu1
+uchardet	0.0.8-2	libuchardet0	GPL-2+; LGPL-2.1+; MPL-1.1; MPL-1.1 or GPL-2+ or LGPL-2.1+	https://launchpad.net/ubuntu/+source/uchardet/0.0.8-2
+ufolib2	0.18.1+dfsg1-1	python3-ufolib2	Apache-2.0; Expat	https://launchpad.net/ubuntu/+source/ufolib2/0.18.1+dfsg1-1
+unibilium	2.1.1-2build1	libunibilium4	LGPL-3+; MIT	https://launchpad.net/ubuntu/+source/unibilium/2.1.1-2build1
+unicode-data	16.0.0-1build1	unicode-data	see /usr/share/doc/unicode-data/copyright	https://launchpad.net/ubuntu/+source/unicode-data/16.0.0-1build1
+unzip	6.0-29ubuntu1	unzip	see /usr/share/doc/unzip/copyright	https://launchpad.net/ubuntu/+source/unzip/6.0-29ubuntu1
+utf8proc	2.10.0-2	libutf8proc3	Expat; Unicode	https://launchpad.net/ubuntu/+source/utf8proc/2.10.0-2
+util-linux	2.41.3-3ubuntu2.4	bsdextrautils bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 login mount util-linux	BSD-2-clause; BSD-3-clause; BSD-4-clause; BSLA; Expat; GPL-2; GPL-2+; GPL-3+; ISC; LGPL; LGPL-2+; LGPL-2.1+; LGPL-3+; public-domain	https://launchpad.net/ubuntu/+source/util-linux/2.41.3-3ubuntu2.4
+vim	2:9.1.2141-1ubuntu4.12	vim vim-common vim-runtime	Apache; Apache or Expat; Artistic-1; BSD-2-clause; BSD-3-clause; Compaq; EDL-1; Expat; Expat or GPL-2; Expat or Vim; GPL-1+; GPL-1+ or Artistic-1; GPL-2; GPL-2+; GPL-3+; HPND-sell; ISC; LGPL-2.1+; OPL-1+; UC; Unlicense; Vim; Vim-Regexp; X11; XPM; public-domain	https://launchpad.net/ubuntu/+source/vim/2:9.1.2141-1ubuntu4.12
+vulkan-loader	1.4.341.0-1	libvulkan1	Apache-2.0; MIT; MIT or Apache-2.0	https://launchpad.net/ubuntu/+source/vulkan-loader/1.4.341.0-1
+wayland	1.24.0-2	libwayland-client0 libwayland-cursor0 libwayland-egl1	X11	https://launchpad.net/ubuntu/+source/wayland/1.24.0-2
+wget	1.25.0-2ubuntu4.5	wget	see /usr/share/doc/wget/copyright	https://launchpad.net/ubuntu/+source/wget/1.25.0-2ubuntu4.5
+wheel	0.46.3-2	python3-wheel	Expat; GPL-3	https://launchpad.net/ubuntu/+source/wheel/0.46.3-2
+whois	5.6.6	whois	GPL (please see /usr/share/common-licenses/GPL-2).	https://launchpad.net/ubuntu/+source/whois/5.6.6
+x264	2:0.165.3222+gitb35605ac-3build1	libx264-165	BSD-3-clause; Expat; GPL-2+; GPL-2+ with other exception; ISC; LGPL-2.1+; public-domain	https://launchpad.net/ubuntu/+source/x264/2:0.165.3222+gitb35605ac-3build1
+x265	4.1-4	libx265-215	Expat; GPL-2+; ISC; LGPL-2.1+	https://launchpad.net/ubuntu/+source/x265/4.1-4
+xfonts-encodings	1:1.0.5-0ubuntu3	xfonts-encodings	see /usr/share/doc/xfonts-encodings/copyright	https://launchpad.net/ubuntu/+source/xfonts-encodings/1:1.0.5-0ubuntu3
+xfonts-utils	1:7.7+7build1	xfonts-utils	see /usr/share/doc/xfonts-utils/copyright	https://launchpad.net/ubuntu/+source/xfonts-utils/1:7.7+7build1
+xft	2.3.6-1build2	libxft2	see /usr/share/doc/libxft2/copyright	https://launchpad.net/ubuntu/+source/xft/2.3.6-1build2
+xkeyboard-config	2.46-2	xkb-data	Expat; Expat-Open-Group; Expat-open-group; HPND-sell-variant	https://launchpad.net/ubuntu/+source/xkeyboard-config/2.46-2
+xlsxwriter	3.1.9-2build1	python3-xlsxwriter	BSD-2-clause; GPL-3	https://launchpad.net/ubuntu/+source/xlsxwriter/3.1.9-2build1
+xorg	1:7.7+26ubuntu1	x11-common	see /usr/share/doc/x11-common/copyright	https://launchpad.net/ubuntu/+source/xorg/1:7.7+26ubuntu1
+xvidcore	2:1.3.7-3	libxvidcore4	GPL-2+; LGPL-2+	https://launchpad.net/ubuntu/+source/xvidcore/2:1.3.7-3
+xxhash	0.8.3-2build1	libxxhash0	BSD-2-clause; BSD-2-clause or GPL-2+; GPL-2+	https://launchpad.net/ubuntu/+source/xxhash/0.8.3-2build1
+xz-utils	5.8.3-1ubuntu0.1	liblzma5 xz-utils	0BSD; FSFUL; FSFULLR; GPL-2+; GPL-3.0-or-later-WITH-Autoconf-exception-macro; LGPL-2.1+; PD; PD-debian; none; permissive-nowarranty	https://launchpad.net/ubuntu/+source/xz-utils/5.8.3-1ubuntu0.1
+yq	3.4.3-2	yq	Apache; Apache-2.0	https://launchpad.net/ubuntu/+source/yq/3.4.3-2
+z3	4.13.3-1build1	libz3-4	Expat; GPL-2+	https://launchpad.net/ubuntu/+source/z3/4.13.3-1build1
+zeromq3	4.3.5-1build3	libzmq5	LGPL-2.0+; MIT; MPL-2.0	https://launchpad.net/ubuntu/+source/zeromq3/4.3.5-1build3
+zimg	3.0.6+ds1-1	libzimg2	GPL-3+ with AutoConf exception; WTFPL-2	https://launchpad.net/ubuntu/+source/zimg/3.0.6+ds1-1
+zip	3.0-15ubuntu3.1	zip	see /usr/share/doc/zip/copyright	https://launchpad.net/ubuntu/+source/zip/3.0-15ubuntu3.1
+zix	0.8.0-1	libzix-0-0	0BSD; 0BSD or ISC; ISC	https://launchpad.net/ubuntu/+source/zix/0.8.0-1
+zlib	1:1.3.dfsg+really1.3.1-1ubuntu3.2	zlib1g zlib1g-dev	Zlib	https://launchpad.net/ubuntu/+source/zlib/1:1.3.dfsg+really1.3.1-1ubuntu3.2
+zopfli	1.0.3-3build1	libzopfli1	Apache-2.0; GPL-3+; Zlib	https://launchpad.net/ubuntu/+source/zopfli/1.0.3-3build1
+zsh	5.9-8ubuntu3	zsh zsh-common	Artistic; Artistic or GPL-1+ or Zsh; BSD-3; Expat; GPL-1+; GPL-2; GPL-2+; PWS-Zsh-FAQ; Zsh	https://launchpad.net/ubuntu/+source/zsh/5.9-8ubuntu3
+zvbi	0.2.44-1ubuntu2	libzvbi-common libzvbi0t64	BSD-2-Clause; BSD-3-Clause; GPL-2; GPL-2+; GPL-2+ or BSD-3-Clause; LGPL-2+; LGPL-2.1+; MIT	https://launchpad.net/ubuntu/+source/zvbi/0.2.44-1ubuntu2
