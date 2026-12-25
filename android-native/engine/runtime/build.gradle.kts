@@ -7,7 +7,7 @@ android {
 }
 dependencies {
     implementation("androidx.sqlite:sqlite-bundled:2.5.1")
-    implementation("org.mozilla:rhino:1.8.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.mozilla:rhino:1.9.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }
