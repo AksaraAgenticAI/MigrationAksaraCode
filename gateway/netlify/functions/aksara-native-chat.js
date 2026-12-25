@@ -1,4 +1,5 @@
 "use strict";
+const {say,follow}=require("./lib/app-language");
 // Dedicated Android inference gateway: one request from authorization to answer, plus the turn's intent and tool
 // orchestration. The other responsibilities
 // live in lib/native-*.js: request validation, privacy patterns, prompt assembly, the Gemini adapter, research, health
@@ -80,7 +81,7 @@ function recipientScope(scope,provider){
  return provider==="apisfreellm"?scope.filter(a=>a!=="connector.use"):scope;
 }
 const nativeHandoff=Intent.NATIVE_HANDOFF_ACTIONS;
-function handoff(decision,calls=null){return {reply:"Laluan modul native dikenal pasti; pelaksanaan belum disahkan.",provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision,...(calls?.length?{nativeCalls:calls}:{})};}
+function handoff(decision,calls=null){return {reply:say("An app action was chosen; it is not confirmed yet.","Laluan modul native dikenal pasti; pelaksanaan belum disahkan."),provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision,...(calls?.length?{nativeCalls:calls}:{})};}
 // Each provider call keeps its id. A call outside this turn's offer stays in the list as rejected, so the
 // device returns an honest "not executed" result for it instead of the call disappearing.
 function scopeCalls(calls,offered,connectors){
@@ -100,11 +101,11 @@ function firstCall(calls){
 }
 async function handler(event){
  const origin=event.headers?.origin||event.headers?.Origin;
- if(origin&&origin!==(Credentials.env().ALLOWED_ORIGIN||ORIGIN))return response(403,{error:"Origin tidak dibenarkan."});
+ if(origin&&origin!==(Credentials.env().ALLOWED_ORIGIN||ORIGIN))return response(403,{error:say("This origin is not allowed.","Origin tidak dibenarkan.")});
  if(event.httpMethod==="OPTIONS")return response(204,{});
- if(event.httpMethod!=="POST")return response(405,{error:"Gunakan POST."});
- if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return response(413,{error:"Permintaan terlalu besar."});
- let p,r;try{p=JSON.parse(event.body);r=validate(p);}catch(e){return response(e.status||400,{error:e.status?e.message:"JSON tidak sah."});}
+ if(event.httpMethod!=="POST")return response(405,{error:say("Use POST.","Gunakan POST.")});
+ if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return response(413,{error:say("The request is too large.","Permintaan terlalu besar.")});
+ let p,r;try{p=JSON.parse(event.body);r=validate(p);}catch(e){return response(e.status||400,{error:e.status?e.message:say("The JSON is not valid.","JSON tidak sah.")});}
  const flags=Security.flags(),ai=Cloudflare.create({env:Credentials.env()});
  if(r.purpose==="health"){
   const target=p.probeProvider===undefined?"":p.probeProvider;
@@ -127,8 +128,8 @@ async function handler(event){
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
  if(denied)return response(denied.status,{code:denied.code,error:denied.error});
- if(throttle(ip,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?"Had permintaan chat native sementara.":"Had kerja tambahan native sementara.",retryAfterSeconds:60});
- if(GlobalGuard.active(Credentials.env())){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
+ if(throttle(ip,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?say("Too many messages for now.","Had permintaan chat native sementara."):say("Too many background requests for now.","Had kerja tambahan native sementara."),retryAfterSeconds:60});
+ if(GlobalGuard.active(Credentials.env())){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:say("The limit is reached, or the quota check is unavailable.","Had atau kawalan kuota tidak tersedia."),retryAfterSeconds:e.retryAfterSeconds||60});}}
  // A tool-only invocation must never silently become model inference.
  if(p.calculatorOnly===true){
   if(r.privateContext||r.purpose!=="chat"||r.format!=="default"||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.media.length||r.files.length||r.search||r.url||p.nativeSynthesis===true)return response(400,{error:"Calculator-only accepts an isolated arithmetic expression."});
@@ -154,8 +155,8 @@ async function handler(event){
   recent.delete(provider);
   Runtime.observe(provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
  };
- if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline,ai));}catch(e){return response(e.status||503,{error:"Benchmark tidak tersedia."});}finally{control.close();}}
- if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,"Semantik dimatikan oleh pemilik.");return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:"Semantik native tidak tersedia."});}finally{control.close();}}
+ if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline,ai));}catch(e){return response(e.status||503,{error:say("The benchmark is unavailable.","Benchmark tidak tersedia.")});}finally{control.close();}}
+ if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,say("Semantic search is turned off by the owner.","Semantik dimatikan oleh pemilik."));return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:say("Semantic search is unavailable.","Semantik native tidak tersedia.")});}finally{control.close();}}
  // Deterministic public-data lookup for a typed live proposal the device already validated. No inference,
  // no history or memory; only the place name, a device-detected JAKIM zone or consented coarse coordinates.
  if(p.liveFact!==undefined){
@@ -163,12 +164,12 @@ async function handler(event){
    const f=p.liveFact;
    if(!f||typeof f!=="object"||Array.isArray(f)||r.purpose!=="chat"||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.media.length||r.files.length)
     return response(400,{error:"Invalid live fact request."});
-   if(!flags.researchEnabled||p.webSearchEnabled===false)return response(200,{reply:"Carian fakta langsung dimatikan. Tiada jawapan diteka.",provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
+   if(!flags.researchEnabled||p.webSearchEnabled===false)return response(200,{reply:say("Live fact search is off. No answer was guessed.","Carian fakta langsung dimatikan. Tiada jawapan diteka."),provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
    const fact=await Facts.answer({kind:f.kind,when:f.when,prayer:f.prayer||null,place:typeof f.place==="string"?f.place:"",zone:typeof f.zone==="string"?f.zone:null},{coarseLocation:p.coarseLocation,signal:control.signal});
-   if(!fact?.reply)return response(200,{reply:"Fakta langsung tidak tersedia untuk permintaan ini. Tiada jawapan diteka.",provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
+   if(!fact?.reply)return response(200,{reply:say("No live fact is available for this request. No answer was guessed.","Fakta langsung tidak tersedia untuk permintaan ini. Tiada jawapan diteka."),provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
    const output={...fact,provider:"aksara_local",model:"native-live-facts",reviewApplied:false};
    return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
-  }catch(e){return response(e.status||502,{error:"Fakta langsung tidak tersedia."});}
+  }catch(e){return response(e.status||502,{error:say("The live fact is unavailable.","Fakta langsung tidak tersedia.")});}
   finally{control.close();}
  }
  // Only what this device offers this turn; a missing or empty scope offers no on-device handoffs.
@@ -367,7 +368,7 @@ async function handler(event){
    }
    if(r.semanticWeb&&["web.read","web.crawl"].includes(decision.action)&&!r.url){r.url=Cap.safePublicUrl(r.q)||(r.contextFallback?r.history.slice().reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null)||null;}
    if(decision.action==="web.crawl"&&r.url){r.crawl=true;}
-   if(["web.read","web.crawl"].includes(decision.action)&&!r.url){control.close();return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});}
+   if(["web.read","web.crawl"].includes(decision.action)&&!r.url){control.close();return response(200,{reply:say("I need the exact public HTTPS address to read or crawl that site. No page has been opened.","Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi."),provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});}
    // URL reading uses existing SSRF-checked target extraction. Never use a model-invented URL.
   }
  }
@@ -384,7 +385,7 @@ async function handler(event){
   }
   if(r.crawl&&research.webReadReport&&!research.sources.length){const report=research.webReadReport;const sources=research.sources.map(({title,url})=>({title,url}));const output={reply:WebReader.reportText(report),provider:"aksara_local",model:"native-web-crawler-v2",sources,toolsUsed:sources.length?["native_web_crawl"]:[],researchStatus:research.status,webReadReport:report,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   if(r.search&&!r.url&&!research.sources.length){
-   const output={reply:"Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.",provider:"aksara_local",model:"native-research-capability",sources:[],toolsUsed:[],researchStatus:research.status,routing:{policy:"observed_health_latency",researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null},fallbackUsed:(research.researchAttempts||[]).length>1,reviewApplied:false};
+   const output={reply:say("The search gave no source that can be confirmed, so current information is not certain.","Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan."),provider:"aksara_local",model:"native-research-capability",sources:[],toolsUsed:[],researchStatus:research.status,routing:{policy:"observed_health_latency",researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null},fallbackUsed:(research.researchAttempts||[]).length>1,reviewApplied:false};
    return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
   }
   const {ctx,question,system}=unifiedAnswer?unifiedPrompt:buildPrompt(research,calculation);
@@ -443,14 +444,14 @@ async function handler(event){
    answer=null;
   }
   if(!answer?.reply){
-   if((codeTask||functionTask)&&!emitted){const output={reply:"Pelaksanaan tool belum berjaya disahkan oleh mana-mana laluan yang tersedia.",provider:"aksara_local",model:"native-capability-recovery",researchStatus:"native_unavailable",sources:[],toolsUsed:[],fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",attempts:attempted,order}};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
+   if((codeTask||functionTask)&&!emitted){const output={reply:say("None of the available routes confirmed that the tool ran.","Pelaksanaan tool belum berjaya disahkan oleh mana-mana laluan yang tersedia."),provider:"aksara_local",model:"native-capability-recovery",researchStatus:"native_unavailable",sources:[],toolsUsed:[],fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",attempts:attempted,order}};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
    // A provider outage must not erase public evidence already acquired. No second execution or inferred claims.
    if(!emitted&&research.groundedSummary&&research.sources.length){const output={reply:research.groundedSummary,provider:research.researchProvider||"aksara_local",model:"native-research-evidence",sources:research.sources.map(({title,url})=>({title,url})),toolsUsed:research.tool?[research.tool]:[],researchStatus:research.status,routing:{researchProvider:research.researchProvider||null,researchAttempts:research.researchAttempts||[]},fallbackUsed:true,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
    if(!emitted&&r.purpose==="chat"&&r.format==="default"&&!r.privateContext&&!r.episode&&!r.doc&&!r.media.length&&!r.files.length&&(r.search||r.url)&&!functionTask){
     const refs=(research.sources||[]).filter(x=>Evidence.safeUrl(x.url)&&boundedText(x.extract,700).trim()).slice(0,5);
     if(refs.length){
      const sources=refs.map(x=>({title:boundedText(x.title,140),url:Evidence.safeUrl(x.url)}));
-     const output={reply:"Carian memperoleh petikan berikut, tetapi provider tidak berjaya menghasilkan sintesis. Ini hasil separa, bukan pengesahan keseluruhan jawapan:\n\n"+refs.map((x,i)=>(i+1)+". "+boundedText(x.title,140)+"\n"+boundedText(x.extract,700)).join("\n\n"),provider:"aksara_local",model:"native-evidence-recovery",sources,toolsUsed:[],researchStatus:research.status,reviewApplied:false};
+     const output={reply:say("The search found the excerpts below, but no provider could combine them. This is a partial result, not a confirmed answer:\n\n","Carian memperoleh petikan berikut, tetapi provider tidak berjaya menghasilkan sintesis. Ini hasil separa, bukan pengesahan keseluruhan jawapan:\n\n")+refs.map((x,i)=>(i+1)+". "+boundedText(x.title,140)+"\n"+boundedText(x.extract,700)).join("\n\n"),provider:"aksara_local",model:"native-evidence-recovery",sources,toolsUsed:[],researchStatus:research.status,reviewApplied:false};
      if(research.tool==="google_search")output.toolsUsed.push("google_search");
       else if(research.tool==="browser_search")output.toolsUsed.push("browser_search");
      else if(refs.every(x=>x.kind==="native-page"))output.toolsUsed.push("native_web_read");
@@ -468,7 +469,7 @@ async function handler(event){
   if(recoveryEligible&&!emitted&&!r.url&&!r.search&&deadline-Date.now()>700&&!control.signal.aborted){
    const recovered=await resolveIntent(r,ai,control.signal,Math.min(deadline,Date.now()+3800),{avoid:intentDecision?.provider||answer.provider,recovery:true,preAdmissionFailures,clientHandoffScope}).catch(()=>null);
    if(recovered&&nativeHandoff.has(recovered.action))return response(200,handoff(recovered));
-   if(recovered&&["web.read","web.crawl"].includes(recovered.action)&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled)return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});
+   if(recovered&&["web.read","web.crawl"].includes(recovered.action)&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled)return response(200,{reply:say("I need the exact public HTTPS address to read or crawl that site. No page has been opened.","Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi."),provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});
    if(r.webSearchEnabled&&recovered?.action==="web.search"&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled&&deadline-Date.now()>1200){
     const retryRoute={...r,search:true,webQuery:recovered.prompt||r.q};
     const rc=requestControl(Math.max(1,deadline-Date.now()-250),control.signal);
@@ -486,7 +487,7 @@ async function handler(event){
       return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
      }
     }catch(_){}finally{rc.close();}
-    return response(200,{reply:"Carian web dikenal pasti, tetapi cubaan pemulihan belum memperoleh sumber yang boleh disahkan.",provider:"aksara_local",model:"native-intent-recovery",sources:[],toolsUsed:[],researchStatus:"research_unavailable"});
+    return response(200,{reply:say("This needed a web search, but no source that can be confirmed was found.","Carian web dikenal pasti, tetapi cubaan pemulihan belum memperoleh sumber yang boleh disahkan."),provider:"aksara_local",model:"native-intent-recovery",sources:[],toolsUsed:[],researchStatus:"research_unavailable"});
    }
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
@@ -516,14 +517,14 @@ async function handler(event){
   if(trace?.status==="success"){Potential.observe("gemini","urlContext",Date.now(),answer.model);used.push("url_context");if(!sources.some(x=>x.url===r.url))sources.push({title:"Halaman dibaca melalui URL Context",url:r.url});}
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
   const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1||(research.researchAttempts||[]).length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":"standalone",order,attempts:attempted,researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null,intentElapsedMs,unifiedIntentMs,intentMode:unifiedAnswer?(unifiedText?(emitted?"unified_text_stream":"unified_text_answer"):(emitted?"unified_stream":"unified_answer")):unifiedAttempted?"unified_then_legacy":p.nativeIntentResolved===true?"already_resolved":intentEligible?"semantic_preflight":"not_needed",contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:Runtime.get(id).until>Date.now()?"cooldown":"not_admitted_for_task",status:Runtime.get(id).status||0}))},sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),...(trace?{urlTrace:trace}:{})};
-  if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply="Aku cuba membaca "+r.url+" tetapi kandungan belum berjaya disahkan ("+research.status+"). Aku tidak akan mereka hasil audit halaman.";
-  else if(r.search&&!sources.length)output.reply="Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.";
+  if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply=say("I tried to read ","Aku cuba membaca ")+r.url+say(" but its content could not be confirmed ("," tetapi kandungan belum berjaya disahkan (")+research.status+say("). I will not make up what the page says.","). Aku tidak akan mereka hasil audit halaman.");
+  else if(r.search&&!sources.length)output.reply=say("The search gave no source that can be confirmed, so current information is not certain.","Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.");
   if(research.webReadReport&&(r.crawl||research.webReadReport.failed>0||research.webReadReport.pages.some(p=>p.redirects>0)))output.reply+="\n\n"+WebReader.reportText(research.webReadReport);
-  if(Potential.functionRequest(r)&&!used.some(t=>["native_function_calculator","gateway_function_calculator"].includes(t)))output.reply="Function calling belum berjaya disahkan. Aku tidak akan mendakwa fungsi dijalankan.";
-  else if(Potential.wantsCode(r)&&!used.some(x=>["code_execution","code_interpreter"].includes(x)))output.reply+="\n\n*Pelaksanaan kod belum dapat disahkan oleh metadata tool.*";
-  if(!r.equalPool&&r.documentFallback&&answer.provider!=="gemini")output.reply+="\n\n*Laluan dokumen dengan izin: teks dokumen dan soalan semasa dihantar kepada "+answer.provider+". Sejarah dan nota memori tidak dihantar.*";
+  if(Potential.functionRequest(r)&&!used.some(t=>["native_function_calculator","gateway_function_calculator"].includes(t)))output.reply=say("The function call was not confirmed, so I will not claim that it ran.","Function calling belum berjaya disahkan. Aku tidak akan mendakwa fungsi dijalankan.");
+  else if(Potential.wantsCode(r)&&!used.some(x=>["code_execution","code_interpreter"].includes(x)))output.reply+=say("\n\n*The tool did not confirm that the code ran.*","\n\n*Pelaksanaan kod belum dapat disahkan oleh metadata tool.*");
+  if(!r.equalPool&&r.documentFallback&&answer.provider!=="gemini")output.reply+=say("\n\n*With your permission, the document text and this question were sent to ","\n\n*Laluan dokumen dengan izin: teks dokumen dan soalan semasa dihantar kepada ")+answer.provider+say(". History and memory notes were not sent.*",". Sejarah dan nota memori tidak dihantar.*");
   if(r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"&&!r.contextFallback&&r.format!=="json")output.reply+="\n\n*Selected media and current task data were shared with "+answer.provider+". Saved history and memory were not shared.*";
-  if(!r.equalPool&&r.imageFallback&&answer.provider!=="gemini")output.reply+="\n\n*Fallback imej dengan izin: imej dan soalan semasa dihantar kepada "+answer.provider+". Sejarah, nota memori dan dokumen tidak dihantar.*";
+  if(!r.equalPool&&r.imageFallback&&answer.provider!=="gemini")output.reply+=say("\n\n*With your permission, the picture and this question were sent to ","\n\n*Fallback imej dengan izin: imej dan soalan semasa dihantar kepada ")+answer.provider+say(". History, memory notes and documents were not sent.*",". Sejarah, nota memori dan dokumen tidak dihantar.*");
   // Evidence and notices must also fit the same archive envelope.
   if(output.reply.length>r.replyLimit){
    Object.assign(output,finalizeReply(output.reply,r.replyLimit,true,r.format));
@@ -552,5 +553,5 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={nativeResearch,handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={nativeResearch,handler:follow(event=>Credentials.run(event,handler)),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

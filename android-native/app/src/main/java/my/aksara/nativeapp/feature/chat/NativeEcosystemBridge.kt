@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import my.aksara.nativeapp.core.design.appText
 
 /** Typed metadata signals only. No cross-module mutable chat state or arbitrary task engine. */
 internal object NativeEcosystemBridge {
@@ -35,8 +36,8 @@ internal object NativeEcosystemBridge {
         val q=question.trim().lowercase(java.util.Locale.ROOT)
         if(q.startsWith("diagnostik linux:")){
             val id=q.substringAfter(':').trim()
-            val p=prepare(id)?:return "Pilihan diagnostik: kernel, disk, python, gcc, packages. Tiada arahan shell bebas diterima."
-            return "Cadangan diagnostik disediakan: `"+p.command+"`. Buka Aksara Linux, salin cadangan dalam masa dua minit dan jalankan sendiri jika sesuai. Tiada arahan telah dilaksanakan."
+            val p=prepare(id)?:return appText("Diagnostics: kernel, disk, python, gcc, packages. Other shell commands are not accepted.","Pilihan diagnostik: kernel, disk, python, gcc, packages. Tiada arahan shell bebas diterima.")
+            return appText("Suggested diagnostic: `","Cadangan diagnostik disediakan: `")+p.command+appText("`. Open Code, copy it within two minutes and run it yourself if it suits you. Nothing was run.","`. Buka Aksara Linux, salin cadangan dalam masa dua minit dan jalankan sendiri jika sesuai. Tiada arahan telah dilaksanakan.")
         }
         return null
     }

@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
 import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.core.network.ChatApi
 import java.io.File
@@ -36,7 +37,7 @@ internal object AutonomousRuntimeCatalog {
     }
     fun metrics():String {
         val rows=NativeRuntimeBus.state.value.metrics.filterKeys{it.startsWith("autonomous.operation.")||it.startsWith("autonomous.provider.")}
-        return if(rows.isEmpty())"Belum ada metrik runtime dalam proses ini." else rows.entries.sortedBy{it.key}.joinToString("\n"){(id,m)->"$id · ${m.success}/${m.calls} berjaya · ${m.lastMs} ms terakhir"}
+        return if(rows.isEmpty())appText("No runtime measurements yet since Aksara started.","Belum ada metrik runtime dalam proses ini.") else rows.entries.sortedBy{it.key}.joinToString("\n"){(id,m)->appText("$id · ${m.success}/${m.calls} succeeded · last ${m.lastMs} ms","$id · ${m.success}/${m.calls} berjaya · ${m.lastMs} ms terakhir")}
     }
     // Direct inference must not be cut off by old gateway-oriented planner wrappers.
     // Parent task cancellation and the actual provider transport remain authoritative.
@@ -47,7 +48,7 @@ internal object AutonomousRuntimeCatalog {
         val metric=if(api.usesPersonalInference()&&!publicEvidence)"autonomous.provider.personal" else "autonomous.provider.gateway"
         try{
             val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence)
-            require(result.reply.isNotBlank()){"Gateway tidak mengembalikan kandungan."}
+            require(result.reply.isNotBlank()){appText("The gateway returned no content.","Gateway tidak mengembalikan kandungan.")}
             NativeRuntimeBus.publish(metric,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             if(result.provider in ProviderConnectionStatus.expected)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             return result
@@ -62,11 +63,11 @@ internal object AutonomousRuntimeCatalog {
         val nativeVideo=task.kind==AutonomousCore.Kind.VIDEO&&!agent
         if((!agent||linux&&opencode)&&(!nativeVideo||linux&&ffmpeg))return null
         return buildString{
-            append("Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada operasi execution dimulakan.\n\n")
-            if(!linux)append("1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n")
-            if(agent&&!opencode)append("• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider jika perlu.\n")
-            if(nativeVideo&&!ffmpeg)append("• Pasang FFmpeg dalam Aksara Linux: sudo apt-get install -y ffmpeg\n")
-            append("\nSemak Runtime Readiness dan cuba semula selepas setup. Pengesanan binari bukan bukti konfigurasi provider berjaya.")
+            append(appText("This task needs some setup first. Nothing was run.\n\n","Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada operasi execution dimulakan.\n\n"))
+            if(!linux)append(appText("• Open Settings → Cortex and select Install Ubuntu.\n","1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n"))
+            if(agent&&!opencode)append(appText("• Open Cortex → OpenCode → Launch, install OpenCode and set up a provider if needed.\n","• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider jika perlu.\n"))
+            if(nativeVideo&&!ffmpeg)append(appText("• Install FFmpeg in Ubuntu: sudo apt-get install -y ffmpeg\n","• Pasang FFmpeg dalam Aksara Linux: sudo apt-get install -y ffmpeg\n"))
+            append(appText("\nTry again after the setup. An installed OpenCode does not prove that its provider works.","\nSemak Runtime Readiness dan cuba semula selepas setup. Pengesanan binari bukan bukti konfigurasi provider berjaya."))
         }
     }
     fun setupWarning(context:Context,task:AutonomousCore.Task):String? {

@@ -7,6 +7,7 @@ import java.util.UUID
 import java.util.zip.ZipFile
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import my.aksara.nativeapp.core.design.appText
 
 internal object AutonomousArtifactIndex {
     suspend fun copyToMessage(context:Context,sourceId:String,targetId:String):File {
@@ -23,7 +24,7 @@ internal object AutonomousArtifactIndex {
                 while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;copied+=n;require(copied<=expectedBytes);output.write(buffer,0,n)}
                 require(copied==expectedBytes)
             }}
-            require(out.length()==expectedBytes&&a.file.length()==expectedBytes&&a.file.lastModified()==modified){"Artifak sumber berubah semasa disalin."}
+            require(out.length()==expectedBytes&&a.file.length()==expectedBytes&&a.file.lastModified()==modified){appText("A file changed while it was being copied.","Artifak sumber berubah semasa disalin.")}
             AutonomousArtifacts.mark(context,targetId,a.kind,out);ok=true;return out
         }finally{if(!ok){out.delete();File(dir,"ready.json").delete();dir.delete()}}
     }

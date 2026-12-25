@@ -2,14 +2,15 @@ package my.aksara.nativeapp.core.network
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import my.aksara.nativeapp.core.design.appText
 
 /**
  * How a model turn that proposes application actions becomes a typed handoff, whichever transport carried it.
  * Shared by personal and public direct inference, so both accept and reject exactly the same proposals.
  */
 internal object NativeTurnProtocol {
-    const val INVALID_PROPOSAL="Model mencadangkan tindakan aplikasi yang tidak sah atau tidak ditawarkan. Tiada tindakan dijalankan."
-    const val INTERRUPTED_PROPOSAL="Cadangan tindakan terputus sebelum lengkap. Tiada tindakan dijalankan."
+    val INVALID_PROPOSAL get()=appText("The model proposed an app action that is not valid or was not offered. Nothing was run.","Model mencadangkan tindakan aplikasi yang tidak sah atau tidak ditawarkan. Tiada tindakan dijalankan.")
+    val INTERRUPTED_PROPOSAL get()=appText("The proposed action was cut off. Nothing was run.","Cadangan tindakan terputus sebelum lengkap. Tiada tindakan dijalankan.")
 
     /** Attach a turn's provider-native calls, validated against the actions Android offered. */
     fun called(result:ChatEvent.Done,tools:ProviderToolCalls,text:String,offered:List<String>,providerId:String,

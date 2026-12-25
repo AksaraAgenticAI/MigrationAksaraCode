@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./app-language");
 // Provider diagnostics: connection probes, cached health rows and the owner's model benchmark.
 const Cap=require("../aksara-capabilities");
 const Credentials=require("./adaptive-credentials");
@@ -16,7 +17,7 @@ const {gemini,Pool,modelFor}=require("./native-gemini");
 const recent=Credentials.scoped(()=>new Map());
 async function modelBenchmark(r,signal,deadline,ai,{geminiCall=gemini,routerCall=Router.complete}={}){
  const provider=r.benchmarkProvider;
- if(!Mesh.CHAT_PROVIDERS.includes(provider))throw fail(400,"Provider benchmark teks tidak disokong.");
+ if(!Mesh.CHAT_PROVIDERS.includes(provider))throw fail(400,say("This provider is not supported for the text benchmark.","Provider benchmark teks tidak disokong."));
  const system="Ikut format jawapan secara tepat; tiada penerangan.";
  const cases=[
   {name:"Arithmetic exact",question:"Balas hanya nombor: 37 darab 24.",check:x=>x.trim()==="888"},

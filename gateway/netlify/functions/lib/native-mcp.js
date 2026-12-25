@@ -1,4 +1,5 @@
 "use strict";
+const {say,follow}=require("./app-language");
 // The pinned MCP route: one provider, kept for the whole exchange, chooses one listed connector tool or answers.
 const Auth=require("./aksara-auth");
 const Cloudflare=require("../aksara-cloudflare-rest");
@@ -82,10 +83,10 @@ function validatePinnedMcp(p){
 }
 async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRoute,flagsFor=Security.flags,reserve=GlobalGuard.reserve,throttleCall=throttle}={}){
  const origin=event.headers?.origin||event.headers?.Origin;
- if(origin&&origin!==(Credentials.env().ALLOWED_ORIGIN||ORIGIN))return response(403,{error:"Origin tidak dibenarkan."});
+ if(origin&&origin!==(Credentials.env().ALLOWED_ORIGIN||ORIGIN))return response(403,{error:say("This origin is not allowed.","Origin tidak dibenarkan.")});
  if(event.httpMethod==="OPTIONS")return response(204,{});
- if(event.httpMethod!=="POST")return response(405,{error:"Gunakan POST."});
- if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return response(413,{error:"Permintaan terlalu besar."});
+ if(event.httpMethod!=="POST")return response(405,{error:say("Use POST.","Gunakan POST.")});
+ if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return response(413,{error:say("The request is too large.","Permintaan terlalu besar.")});
  let r;try{r=validatePinnedMcp(JSON.parse(event.body));}catch(_){return response(400,{error:"Invalid protected MCP request."});}
  const flags=flagsFor();
  if(!flags.aiEnabled||!flags.toolExecutionEnabled)return response(503,{error:"Protected MCP route unavailable."});
@@ -125,4 +126,4 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
  }catch(e){return response(event.signal?.aborted?499:e.status===429?429:503,{error:"Protected MCP inference unavailable. No provider fallback."});}
  finally{control.close();}
 }
-module.exports={handlePinnedMcp,validatePinnedMcp};
+module.exports={handlePinnedMcp:(event,options)=>follow(safe=>handlePinnedMcp(safe,options))(event),validatePinnedMcp};

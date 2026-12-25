@@ -145,7 +145,7 @@ class ChatApiTest {
         val preview=EvidenceIntegrity.formatSources(
             listOf("Hasil" to "https://example.org/a","Duplikasi" to "https://example.org/a"),
             "search_excerpt")
-        assertTrue(preview.contains("kandungan penuh halaman belum disahkan"))
+        assertTrue(preview.contains("the full pages were not checked"))
         assertEquals(1,Regex("https://example.org/a").findAll(preview).count())
         assertTrue(EvidenceIntegrity.formatSources(listOf("Palsu" to "javascript:alert(1)"),"page_text").isEmpty())
     }
@@ -154,7 +154,7 @@ class ChatApiTest {
             listOf("Sumber](https://evil.example)" to "https://example.org/a(b)"),"links_only")
         assertFalse(markdown.contains("](https://evil.example)"))
         assertTrue(markdown.contains("https://example.org/a%28b%29"))
-        assertTrue(markdown.contains("Kandungan laman belum disahkan"))
+        assertTrue(markdown.contains("The pages were not checked"))
     }
     @Test fun signedFileReceiptsAreSentToBackendWithoutUploadingFileBytes()=runBlocking {
         MockWebServer().use { server ->

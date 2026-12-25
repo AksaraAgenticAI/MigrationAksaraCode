@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.ThoughtEntry
 import org.json.JSONArray
@@ -101,7 +102,7 @@ internal object ChatPayload {
             .put("media", media?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
             .put("fileUploads", fileUploads?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
         require(result.toString().toByteArray(Charsets.UTF_8).size <= 5_350_000) {
-            "Jumlah mesej, sejarah dan lampiran melebihi had API 5.35 MB."
+            appText("The message, history and attachments together are over the 5.35 MB limit.","Jumlah mesej, sejarah dan lampiran melebihi had API 5.35 MB.")
         }
         return result
     }

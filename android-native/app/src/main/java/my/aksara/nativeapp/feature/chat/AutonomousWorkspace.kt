@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.TaskInferenceRoute
 import org.json.JSONArray
@@ -179,14 +180,14 @@ internal object AutonomousWorkspace {
                 persist()
             }catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+=angle+": timeout"}
             catch(e:CancellationException){throw e}
-            catch(e:Exception){if(strictOwned)throw e;failures+=angle+": gagal"}
+            catch(e:Exception){if(strictOwned)throw e;failures+=angle+appText(": failed",": gagal")}
         }
         require(findings.isNotEmpty()){"No research results were received."}
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
         val summary=savedSummary?:try{withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}
-            .also{savedSummary=it;persist()}}catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(e:Exception){if(strictOwned)throw e;failures+="Sintesis gagal";null}
+            .also{savedSummary=it;persist()}}catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(e:Exception){if(strictOwned)throw e;failures+=appText("Synthesis failed","Sintesis gagal");null}
         val sourcedUrls=findings.flatMap{it.answer.sources}.map{it.second.trimEnd('/')}.toSet()
-        if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+="URL yang diminta belum disahkan dalam metadata sumber."
+        if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+=appText("The requested URL was not found among the sources.","URL yang diminta belum disahkan dalam metadata sumber.")
         val report=DeepResearchEngine.report(topic,findings,summary,failures,emit)
         emit("autonomous.research",if(failures.isEmpty())"returned" else "partial")
         return withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,AutonomousCore.Kind.REPORT,report.take(100000))} to failures.isEmpty()
@@ -359,12 +360,12 @@ internal object AutonomousWorkspace {
         val id=j.getString("projectId")
         val steps=j.optJSONArray("steps")
         when{
-            state=="partial"->"Projek separa siap: "+id
-            state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
-            state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."
-            else->"Semak manifest projek."
+            state=="partial"->appText("Partly finished project: ","Projek separa siap: ")+id
+            state=="complete"->appText("Project: ","Projek: ")+id+" · "+(steps?.length()?:0)+appText(" steps completed."," langkah lengkap secara struktur.")
+            state=="imported"->appText("Agent project: ","Projek agent: ")+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."
+            else->appText("Check the project's manifest.","Semak manifest projek.")
         }
-    }.getOrDefault("Bundle tersedia; semak manifest sebelum menganggap projek lengkap.")
+    }.getOrDefault(appText("The bundle is ready; check its manifest before treating the project as finished.","Bundle tersedia; semak manifest sebelum menganggap projek lengkap."))
 
     private fun outputFolder(context:Context,id:String):File{
         uuid(id)
@@ -374,7 +375,7 @@ internal object AutonomousWorkspace {
     }
     private suspend fun bundle(context:Context,outputId:String,projectId:String,plan:Plan,receipts:JSONObject,completed:Map<String,AutonomousArtifacts.Artifact>,state:String):File{
         val size=completed.values.sumOf{it.file.length()}
-        require(size in 1..AutonomousVideo.MAX_BYTES-1_000_000){"Saiz projek melebihi kapasiti eksport."}
+        require(size in 1..AutonomousVideo.MAX_BYTES-1_000_000){appText("The project is too large to export.","Saiz projek melebihi kapasiti eksport.")}
         val dir=outputFolder(context,outputId)
         val file=File(dir,"output.zip");var success=false
         try{

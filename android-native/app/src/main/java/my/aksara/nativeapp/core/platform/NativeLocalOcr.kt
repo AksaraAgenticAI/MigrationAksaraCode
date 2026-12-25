@@ -18,6 +18,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import my.aksara.nativeapp.core.design.appText
 
 /** Explicit local OCR. Only already-selected workspace files, no cloud inference or auto upload. */
 internal object NativeLocalOcr {
@@ -46,10 +47,10 @@ internal object NativeLocalOcr {
                             try{result.eraseColor(Color.WHITE);page.render(result,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);result}
                             catch(e:Exception){result.recycle();throw e}
                         }
-                        results.add("Halaman "+(index+1)+":\n"+recognize(context,bitmap).take(4000).ifBlank{"Tiada teks dikesan."})
+                        results.add(appText("Page ","Halaman ")+(index+1)+":\n"+recognize(context,bitmap).take(4000).ifBlank{appText("No text was found.","Tiada teks dikesan.")})
                     }
-                    "OCR setempat (Latin) · $count/$total halaman\n\n"+results.joinToString("\n\n")+
-                        "\n\nSemak ejaan dan susun atur; jadual atau tulisan kabur mungkin tidak tepat."
+                    appText("Read on this device (Latin) · $count/$total pages\n\n","OCR setempat (Latin) · $count/$total halaman\n\n")+results.joinToString("\n\n")+
+                        appText("\n\nCheck the spelling and layout; tables and blurred writing may be wrong.","\n\nSemak ejaan dan susun atur; jadual atau tulisan kabur mungkin tidak tepat.")
                 }
             }finally{tmp.delete()}
         }else{
@@ -70,7 +71,7 @@ internal object NativeLocalOcr {
             val bitmap=if(rotation==0)original else try{
                 Bitmap.createBitmap(original,0,0,original.width,original.height,Matrix().apply{postRotate(rotation.toFloat())},true).also{if(it!==original)original.recycle()}
             }catch(e:Exception){original.recycle();throw e}
-            "OCR setempat (Latin)\n\n"+recognize(context,bitmap).take(12000).ifBlank{"Tiada teks dikesan."}+"\n\nSemak hasil secara visual."
+            appText("Read on this device (Latin)\n\n","OCR setempat (Latin)\n\n")+recognize(context,bitmap).take(12000).ifBlank{appText("No text was found.","Tiada teks dikesan.")}+appText("\n\nCompare this with the picture.","\n\nSemak hasil secara visual.")
         }
     }
     // Tesseract keeps a native engine per instance; one recognition at a time bounds its memory.

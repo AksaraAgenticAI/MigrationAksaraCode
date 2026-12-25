@@ -370,8 +370,8 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
         /** Guard against a provider that keeps proposing; budgets (allowance, envelope, deadline) bound real work. */
         const val MAX_ROUNDS=8
         const val INTERRUPTED_RESULTS="_The provider stopped before it finished. Results of the actions already run:_"
-        /** Actions whose receipt is the complete outcome (an asset, a task, a saved memory). */
-        val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage")
+        /** Actions whose receipt is the complete outcome (an asset, a task, a saved memory, a player's button). */
+        val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage","media.control")
         fun join(a:String,b:String)=listOf(a.trim(),b.trim()).filter{it.isNotEmpty()}.joinToString("\n\n")
         /** Every call in the step reused an earlier result: there is nothing new to send back. */
         fun onlyRepeats(step:List<Executed>)=step.isNotEmpty()&&step.all{it.repeated}

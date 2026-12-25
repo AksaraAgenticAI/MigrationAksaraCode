@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.design.appText
 import org.json.JSONObject
 import my.aksara.nativeapp.core.network.ProviderUsage
 
@@ -172,21 +173,21 @@ internal object ProviderHealthParser {
 /** Report existing gateway observations, never synthesize a successful probe from Online alone. */
 internal fun targetedProviderReport(snapshot:ProviderHealthSnapshot?,id:String,refresh:Boolean):String=buildString{
     val name=ProviderIdentity.of(id)?.name?:id
-    append("**"+name+" · Diagnostik Adaptive AI**\n\n")
+    append("**"+name+appText(" · Adaptive AI diagnostics**\n\n"," · Diagnostik Adaptive AI**\n\n"))
     val row=snapshot?.providers?.firstOrNull{it.id==id}
-    if(row==null){append("Status belum tersedia. Tiada ujian berjaya disahkan.");return@buildString}
+    if(row==null){append(appText("No status yet. No successful test is confirmed.","Status belum tersedia. Tiada ujian berjaya disahkan."));return@buildString}
     append("Status: "+row.status+"\n")
     if(row.model.isNotBlank())append("Model: "+row.model+"\n")
-    if(refresh)append(if(snapshot?.probeTarget==id)"Probe provider terpilih; semakan metadata bukan bukti inference.\n" else "Gateway tidak mengesahkan probe provider terpilih.\n")
+    if(refresh)append(if(snapshot?.probeTarget==id)appText("The selected provider was checked; a metadata check does not prove that it answers.\n","Probe provider terpilih; semakan metadata bukan bukti inference.\n") else appText("The gateway did not confirm a check of the selected provider.\n","Gateway tidak mengesahkan probe provider terpilih.\n"))
     val probe=row.connectionProbe
-    if(refresh&&(snapshot?.probeTarget!=id||snapshot.probeStatus!="completed"))append("Ujian langsung belum disahkan: "+snapshot?.probeStatus.orEmpty().ifBlank{"unavailable"}+"\n")
+    if(refresh&&(snapshot?.probeTarget!=id||snapshot.probeStatus!="completed"))append(appText("The live test is not confirmed: ","Ujian langsung belum disahkan: ")+snapshot?.probeStatus.orEmpty().ifBlank{"unavailable"}+"\n")
     if(probe!=null){
-        append("Bukti probe: "+(probe.http?.let{"HTTP $it"}?:"HTTP tidak dilaporkan")+" · "+probe.reason)
+        append(appText("Check: ","Bukti probe: ")+(probe.http?.let{"HTTP $it"}?:appText("HTTP not reported","HTTP tidak dilaporkan"))+" · "+probe.reason)
         probe.latencyMs?.let{append(" · $it ms")}
         probe.checkedAt?.let{append(" · "+java.time.Instant.ofEpochMilli(it))}
         append("\n")
-        probe.usage?.let{u->append("Token probe: input "+(u.input?.toString()?:"Unavailable")+" · output "+(u.output?.toString()?:"Unavailable")+" · total "+(u.total?.toString()?:"Unavailable")+"\n")}
-    }else append("Tiada bukti probe dalam snapshot.\n")
+        probe.usage?.let{u->append(appText("Check tokens: input ","Token probe: input ")+(u.input?.toString()?:"Unavailable")+" · output "+(u.output?.toString()?:"Unavailable")+" · total "+(u.total?.toString()?:"Unavailable")+"\n")}
+    }else append(appText("No check has been recorded.\n","Tiada bukti probe dalam snapshot.\n"))
     snapshot.potential.firstOrNull{it.id==id}?.features?.forEach{f->
         append("- "+f.id+": "+(if(f.verified)"Verified" else if(f.configured)"Configured" else if(f.supported)"Not enabled" else "Unsupported")+"\n")
     }

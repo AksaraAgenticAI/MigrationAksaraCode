@@ -37,7 +37,7 @@ internal object InstallationToken {
         token = prefs.getString(KEY, null)
     }
 
-    private fun gatewayHosts(): Set<String> =
+    internal fun gatewayHosts(): Set<String> =
         listOf(BackendRoutes.PRODUCTION, BackendRoutes.configuredOrigin)
             .mapNotNull { it.trimEnd('/').toHttpUrlOrNull()?.host }.toSet()
 

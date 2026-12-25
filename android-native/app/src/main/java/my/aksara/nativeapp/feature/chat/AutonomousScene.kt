@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.graphics.*
+import my.aksara.nativeapp.core.design.appText
 import org.json.JSONObject
 import kotlin.math.*
 import kotlin.random.Random
@@ -269,7 +270,7 @@ internal object AutonomousScene {
                         text(canvas,plan.values[i].toString(),x,525-h,20f,Color.WHITE,spacing*.9f)
                         text(canvas,plan.labels[i],x,575f,19f,Color.LTGRAY,spacing*.95f)
                     }
-                    text(canvas,"Data yang diberi pengguna",500f,630f,18f,Color.LTGRAY)
+                    text(canvas,appText("Data from the user","Data yang diberi pengguna"),500f,630f,18f,Color.LTGRAY)
                 }
             }
             canvas.restore()

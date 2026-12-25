@@ -293,7 +293,7 @@ class NativeGatewayContractTest {
                 .put("evidenceProfile",JSONObject().put("level","page_text"))
             val event=Ndjson.parse(frame.toString()) as ChatEvent.Done
             assertEquals("page_text",event.evidenceLevel)
-            assertTrue(EvidenceIntegrity.formatSources(event.sources,event.evidenceLevel).contains("Teks halaman dirujuk"))
+            assertTrue(EvidenceIntegrity.formatSources(event.sources,event.evidenceLevel).contains("The page text was read"))
             assertEquals("links_only",EvidenceIntegrity.normalizeLevel("page_text",emptyList(),1))
             assertEquals("links_only",EvidenceIntegrity.normalizeLevel("links_only",listOf(tool),1))
             assertEquals("no_external_evidence",EvidenceIntegrity.normalizeLevel("page_text",listOf(tool),0))

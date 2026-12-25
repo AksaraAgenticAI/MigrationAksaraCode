@@ -23,8 +23,8 @@ class EcosystemV2RegressionTest {
         val result=ChatEvent.Done("dapatan","gemini",listOf("A" to "https://a.example/1","B" to "https://b.example/2"),evidenceLevel="search_excerpt")
         val findings=listOf(DeepResearchEngine.Finding(DeepResearchEngine.angles.first(),result))
         val report=DeepResearchEngine.report("topik",findings,null,listOf("timeout"))
-        assertTrue(report.contains("Domain sumber berbeza: 2"))
-        assertTrue(report.contains("bukan bukti kebebasan"))
+        assertTrue(report.contains("Different source domains: 2"))
+        assertTrue(report.contains("not proof that they are independent"))
         assertTrue(report.contains("timeout"))
     }
 

@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
 import my.aksara.nativeapp.BuildConfig
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.BackendRoutes
 import kotlinx.coroutines.CancellationException
@@ -45,7 +46,7 @@ internal class NativeThinkingBenchmark(context:Context){
             if(keepHistory)add(row)
             progress(key,if(valid)"returned" else "unavailable")
         }
-        return results.joinToString("\n"){r->thinkingModeLabel(r.mode)+" · "+r.fixture+" · "+r.status+" · "+r.provider+" / "+r.model+" · "+r.ms+" ms"}+
-            "\nUjian kecil dengan jawapan tepat; bukan skor IQ atau perbandingan adil jika model berbeza. Sejarah build disimpan hanya apabila memori ON."
+        return results.joinToString("\n"){r->thinkingModeLabel(r.mode)+" · "+r.fixture+" · "+(when(r.status){"LULUS"->appText("PASS","LULUS");"GAGAL"->appText("FAIL","GAGAL");else->r.status})+" · "+r.provider+" / "+r.model+" · "+r.ms+" ms"}+
+            appText("\nA small test with exact answers; not an IQ score, nor a fair comparison between different models. Build history is kept only while memory is on.","\nUjian kecil dengan jawapan tepat; bukan skor IQ atau perbandingan adil jika model berbeza. Sejarah build disimpan hanya apabila memori ON.")
     }
 }

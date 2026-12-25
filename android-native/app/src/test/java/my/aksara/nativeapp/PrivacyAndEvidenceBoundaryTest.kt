@@ -54,7 +54,7 @@ class PrivacyAndEvidenceBoundaryTest {
             "Duplicate" to "https://example.org/path"
         ), "links_only")
         assertTrue(output.contains("[Title injected](https://example.org/path)"))
-        assertTrue(output.contains("Kandungan laman belum disahkan"))
+        assertTrue(output.contains("The pages were not checked"))
         assertFalse(output.contains("user:secret"))
         assertFalse(output.contains("javascript:"))
         assertFalse(output.contains("Duplicate"))

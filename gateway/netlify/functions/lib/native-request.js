@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./app-language");
 // The Android request protocol: validates every field into one internal request, and shapes and throttles responses.
 // Native strategy is an untrusted, validated protocol, never an arbitrary system prompt.
 const Brain=require("../aksara-shared-brain");
@@ -66,28 +67,28 @@ function nativeResults(p,providers){
  });
 }
 function validate(p){
- if(!p||p.nativeProtocol!==1||!p.nativePlan||typeof p.nativePlan!=="object")throw fail(400,"Native protocol tidak disokong.");
+ if(!p||p.nativeProtocol!==1||!p.nativePlan||typeof p.nativePlan!=="object")throw fail(400,say("This app version is not supported by the gateway.","Native protocol tidak disokong."));
  const n=p.nativePlan;
- if(!PURPOSES.has(n.purpose)||!TASKS.has(n.task)||!EFFORT.has(n.effort))throw fail(400,"Native plan tidak sah.");
+ if(!PURPOSES.has(n.purpose)||!TASKS.has(n.task)||!EFFORT.has(n.effort))throw fail(400,say("The request plan is not valid.","Native plan tidak sah."));
  const purpose=p.nativeBenchmark===true?"benchmark":typeof p.semanticQuery==="string"?"semantic":p.providerStatus===true||p.probe===true?"health":p.summarize===true?"summary":n.purpose==="reflection"?"reflection":"chat";
- if(n.purpose!==purpose||purpose!=="chat"&&n.task!==purpose)throw fail(400,"Native purpose tidak sepadan.");
+ if(n.purpose!==purpose||purpose!=="chat"&&n.task!==purpose)throw fail(400,say("The request purpose does not match.","Native purpose tidak sepadan."));
  const benchmarkProvider=purpose==="benchmark"?(p.benchmarkProvider===undefined?"gemini":p.benchmarkProvider):null;
- if(purpose==="benchmark"&&!Mesh.CHAT_PROVIDERS.includes(benchmarkProvider))throw fail(400,"Provider benchmark teks tidak disokong.");
+ if(purpose==="benchmark"&&!Mesh.CHAT_PROVIDERS.includes(benchmarkProvider))throw fail(400,say("This provider is not supported for the text benchmark.","Provider benchmark teks tidak disokong."));
  const q=typeof p.question==="string"?p.question.trim():"";
- if(q.length>32000||!["health","summary","semantic","benchmark"].includes(purpose)&&!q)throw fail(400,"Soalan tidak sah.");
- if(p.history!=null&&!Array.isArray(p.history))throw fail(400,"Sejarah tidak sah.");
+ if(q.length>32000||!["health","summary","semantic","benchmark"].includes(purpose)&&!q)throw fail(400,say("The question is not valid.","Soalan tidak sah."));
+ if(p.history!=null&&!Array.isArray(p.history))throw fail(400,say("The history is not valid.","Sejarah tidak sah."));
  const raw=Array.isArray(p.history)?p.history:[];
- if(raw.length>24||raw.some(m=>!m||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||m.content.length>32000)||raw.reduce((a,m)=>a+m.content.length,0)>120000)throw fail(400,"Had konteks native dilanggar.");
+ if(raw.length>24||raw.some(m=>!m||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||m.content.length>32000)||raw.reduce((a,m)=>a+m.content.length,0)>120000)throw fail(400,say("The conversation is too long to send.","Had konteks native dilanggar."));
  // Preserve the exact native-selected order. Never call Web Context.selectHistory.
  const history=raw.map(m=>({role:m.role,content:m.content}));
- if(p.media!=null&&!Array.isArray(p.media))throw fail(400,"Media tidak sah.");
+ if(p.media!=null&&!Array.isArray(p.media))throw fail(400,say("The media is not valid.","Media tidak sah."));
  const media=p.media||[];
- if(media.length>4||media.some(m=>!m||!MIME.has(m.mimeType)||typeof m.data!=="string"||m.data.length<4||m.data.length>5200000||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.data))||media.reduce((a,m)=>a+m.data.length,0)>5133332)throw fail(400,"Had media native dilanggar.");
- let files;try{files=Upload.parseReceipts(p.fileUploads);}catch(_){throw fail(400,"Resit lampiran besar tidak sah.");}
+ if(media.length>4||media.some(m=>!m||!MIME.has(m.mimeType)||typeof m.data!=="string"||m.data.length<4||m.data.length>5200000||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.data))||media.reduce((a,m)=>a+m.data.length,0)>5133332)throw fail(400,say("The attached media is over the limit.","Had media native dilanggar."));
+ let files;try{files=Upload.parseReceipts(p.fileUploads);}catch(_){throw fail(400,say("The large attachment's receipt is not valid.","Resit lampiran besar tidak sah."));}
  const notes=boundedText(p.memoryNotes,8000),summary=boundedText(p.summary,4000),doc=boundedText(p.documentText,40000);
  const episode=boundedText(p.episodicContext,4500);
  const documentName=boundedText(p.documentName,200);
- if(episode&&(purpose!=="chat"||!/^rujuk sesi lama:/i.test(q)))throw fail(400,"Rujukan episodik memerlukan permintaan eksplisit.");
+ if(episode&&(purpose!=="chat"||!/^rujuk sesi lama:/i.test(q)))throw fail(400,say("Past conversations are only used when asked for.","Rujukan episodik memerlukan permintaan eksplisit."));
  const ideas=Array.isArray(p.thoughtLedger)?p.thoughtLedger.slice(-8).map(x=>boundedText(x?.idea,170)).filter(Boolean):[];
  const taskInference=p.adaptiveTaskInference===true;
  const modernPoolRequested=p.equalProviderPool===true&&purpose==="chat"&&(p.nativeSynthesis!==true||taskInference);
@@ -131,7 +132,7 @@ function validate(p){
  // Benchmarks select their own explicit test recipient; embeddings retain their actual wire contract.
  // Protected context without a sharing grant keeps its one authorized recipient; none is silently added.
  let providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose==="benchmark"?[benchmarkProvider]:purpose==="semantic"?requested.filter(id=>id==="gemini"):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
- if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":"Tiada provider native dipilih.");
+ if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":say("No provider is selected.","Tiada provider native dipilih."));
  const taskRoute=p.adaptiveTaskRoute??null;
  if(taskRoute&&!taskInference||taskInference&&(purpose!=="chat"||pinnedMemoryProvider||memoryProposalPool||maintenancePool||media.length||files.length))
   throw fail(400,"Invalid project inference scope.");

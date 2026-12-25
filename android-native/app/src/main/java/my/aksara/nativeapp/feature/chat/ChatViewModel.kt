@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.runCatchingCancellable
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -660,7 +661,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val recalled=archiveRequest?.let{archive.hits(it)}.orEmpty()
         if(archiveRequest!=null){
             val local=if(!turnHost.memoryAvailable)my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Memory is unavailable.","Memori tidak tersedia.")
-                else if(archiveRequest.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Adaptive yang layak)."
+                else if(archiveRequest.topic.isBlank())appText("Format: ingat sesi lama: topic (on this device), or rujuk sesi lama: question (eligible Adaptive).","Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Adaptive yang layak).")
                 else if(recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
             if(local!=null){finishLocally(local,"native-episodic-v1");return}
         }else if(turn.nativeEligible){
@@ -745,7 +746,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             actionOffer=SemanticNativeActions.Offer(personal=route.personalRoute!=null,personalMedia=offer.personalMedia,
                 publicSearch=turn.webSearch&&route.personalSession?.publicResearchAllowed==true,
                 attachmentMediaOnly=!turn.nativeEligible&&referenceKind!=null,web=turn.webSearch,
-                connectors=offer.connectors.isNotEmpty(),memory=route.offersMemory))
+                connectors=offer.connectors.isNotEmpty(),memory=route.offersMemory,
+                player=my.aksara.nativeapp.feature.dashboard.openPlayers(app).isNotEmpty()))
         payload.put("webSearchEnabled",turn.webSearch).put("nativeLifecycleEvents",true)
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}}.orEmpty()
         if("media.generate" in offered)payload.put("actionAssets",GeneratedAssetRefs.describe(offer.assets,referenceKind))

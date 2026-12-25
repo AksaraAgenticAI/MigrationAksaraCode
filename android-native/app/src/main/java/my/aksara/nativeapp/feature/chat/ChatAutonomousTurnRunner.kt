@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
 import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.ChatApi
 
 /** Executes one typed or on-device task. Does not own messages, scopes or persistence. */
@@ -66,33 +67,33 @@ internal object ChatAutonomousTurnRunner {
             if(warning!=null){
                 responseTool="autonomous.preflight"
                 progress(responseTool,"unavailable")
-                "**Aksara Autonomous · setup diperlukan**\n\n"+warning to false
+                appText("**Aksara Autonomous · setup needed**\n\n","**Aksara Autonomous · setup diperlukan**\n\n")+warning to false
             }else{
             responseTool="autonomous.artifact"
             my.aksara.nativeapp.AksaraPermissions.offerNotifications(ctx)
             val file=AutonomousCore.execute(ctx,api,assistantId,task,progress,approve=approve)
-            val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")"Kod sumber sahaja, tidak dijalankan.\n" else ""
+            val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")appText("Source code only; it was not run.\n","Kod sumber sahaja, tidak dijalankan.\n") else ""
             val partial=file.extension=="zip"&&withContext(Dispatchers.IO){AutonomousWorkspace.partial(file)}
             val download=if(AutonomousDownload.requested(task.objective)){
                 try{
                     progress("autonomous.download","running")
                     val name=AutonomousDownload.save(ctx,assistantId,file)
                     progress("autonomous.download","returned")
-                    "\nDisimpan dalam Download: "+name
+                    appText("\nSaved in Download: ","\nDisimpan dalam Download: ")+name
                 }catch(e:CancellationException){throw e}
                 catch(_:Exception){
                     progress("autonomous.download","unavailable")
-                    "\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save."
+                    appText("\nThe file is in the app, but it could not be saved automatically. Use Save.","\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save.")
                 }
             }else ""
-            (if(partial)"**Aksara Autonomous · hasil separa**" else "**Aksara Autonomous · hasil tersedia**")+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.")+download to true
+            (if(partial)appText("**Aksara Autonomous · partial result**","**Aksara Autonomous · hasil separa**") else appText("**Aksara Autonomous · result ready**","**Aksara Autonomous · hasil tersedia**"))+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))appText("Use Play, Save or Share.","Gunakan Play, Save atau Share.") else appText("Use Open, Save or Share.","Gunakan Open, Save atau Share."))+download to true
             }
         }catch(e:Exception){
             if(e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException)throw e
             markUnavailable()
             val unknown=e is AgentOutcomeUnverified
             progress("autonomous.task",if(unknown)"partial" else "unavailable")
-            (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else "**Aksara Autonomous · gagal**")+"\n\n"+(e.message?.take(200)?:"Runtime is unavailable.")+"\nID: "+assistantId to false
+            (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else appText("**Aksara Autonomous · failed**","**Aksara Autonomous · gagal**"))+"\n\n"+(e.message?.take(200)?:"Runtime is unavailable.")+"\nID: "+assistantId to false
         }
         return Outcome(result.first, result.second, responseTool)
     }

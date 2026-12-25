@@ -7,6 +7,7 @@ import android.graphics.pdf.PdfDocument
 import android.os.SystemClock
 import android.util.AtomicFile
 import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.PersonalMediaRequest
@@ -129,7 +130,7 @@ internal object AutonomousCore {
                 try{
                     val candidate=AutonomousScene.decode(raw,allowPromo=AutonomousScene.promotionRequested(request))
                     if(candidate.style==AutonomousScene.Style.BARS)require(AutonomousScene.matchesBarData(request,candidate)){
-                        "Carta memerlukan data tepat dalam bentuk label=nombor, dipisahkan dengan koma."}
+                        appText("A chart needs exact data as label=number, separated by commas.","Carta memerlukan data tepat dalam bentuk label=nombor, dipisahkan dengan koma.")}
                     accepted=candidate
                     break
                 }catch(e:CancellationException){throw e}

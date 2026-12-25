@@ -1,4 +1,5 @@
 "use strict";
+const {say,follow}=require("./lib/app-language");
 
 const OWNER = "AksaraAgenticAI";
 const REPO = "MigrationAksaraCode";
@@ -74,12 +75,12 @@ async function ensureLabel(name, token) {
   }
 }
 function validate(req) {
-  if (!req || typeof req !== "object" || Array.isArray(req)) return { error: "Format laporan tidak sah." };
-  if (req.publicDisclosureConfirmed !== true) return { error: "Pengesahan laporan awam diperlukan." };
+  if (!req || typeof req !== "object" || Array.isArray(req)) return { error: say("The report format is not valid.","Format laporan tidak sah.") };
+  if (req.publicDisclosureConfirmed !== true) return { error: say("Confirm that the report will be public.","Pengesahan laporan awam diperlukan.") };
   const category = CATEGORIES.has(req.category) ? req.category : "other";
   const title = cleanText(req.title, 120);
   const description = cleanText(req.description, 4000);
-  if (title.length < 8 || description.length < 20) return { error: "Tajuk atau penerangan terlalu pendek." };
+  if (title.length < 8 || description.length < 20) return { error: say("The title or description is too short.","Tajuk atau penerangan terlalu pendek.") };
   const categoryLabel = category === "feature" ? "feature-request" : category === "ui" ? "ui" : category;
   const issueTitle = `[Aksara] ${title}`.slice(0, 180);
   const body = [
@@ -98,16 +99,16 @@ function validate(req) {
 }
 exports.handler = async event => {
   const origin = event.headers?.origin || event.headers?.Origin;
-  if (origin && origin !== ALLOWED_ORIGIN) return response(403, { error: "Origin tidak dibenarkan." });
+  if (origin && origin !== ALLOWED_ORIGIN) return response(403, { error: say("This origin is not allowed.","Origin tidak dibenarkan.") });
   if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers: headers(), body: "" };
-  if (event.httpMethod !== "POST") return response(405, { error: "POST sahaja." });
-  if (Buffer.byteLength(event.body || "", "utf8") > 12000) return response(413, { error: "Laporan melebihi had." });
+  if (event.httpMethod !== "POST") return response(405, { error: say("Use POST.","POST sahaja.") });
+  if (Buffer.byteLength(event.body || "", "utf8") > 12000) return response(413, { error: say("The report is too long.","Laporan melebihi had.") });
   let req;
-  try { req = JSON.parse(event.body || "{}"); } catch { return response(400, { error: "JSON tidak sah." }); }
+  try { req = JSON.parse(event.body || "{}"); } catch { return response(400, { error: say("The JSON is not valid.","JSON tidak sah.") }); }
   const report = validate(req);
   if (report.error) return response(400, { error: report.error });
   const token = process.env.AKSARA_GITHUB_ISSUES_TOKEN;
-  if (!token) return response(503, { error: "Pelaporan belum dikonfigurasi pada backend." });
+  if (!token) return response(503, { error: say("Reporting is not set up on the gateway.","Pelaporan belum dikonfigurasi pada backend.") });
   try {
     for (const label of report.labels) await ensureLabel(label, token);
     const issue = await github(`/repos/${OWNER}/${REPO}/issues`, token, {
@@ -117,7 +118,7 @@ exports.handler = async event => {
     return response(201, { success: true, number: issue.number, url: issue.html_url });
   } catch (error) {
     const status = error.status === 403 || error.status === 404 ? 502 : error.status === 422 ? 409 : 502;
-    return response(status, { error: "GitHub tidak dapat menerima laporan sekarang. Cuba lagi kemudian." });
+    return response(status, { error: say("GitHub cannot take the report right now. Try again later.","GitHub tidak dapat menerima laporan sekarang. Cuba lagi kemudian.") });
   }
 };
 exports.validate = validate;
@@ -126,3 +127,4 @@ exports.config = {
   path: "/.netlify/functions/aksara-report-issue",
   rateLimit: { windowLimit: 3, windowSize: 3600, aggregateBy: ["ip"] }
 };
+exports.handler=follow(exports.handler);

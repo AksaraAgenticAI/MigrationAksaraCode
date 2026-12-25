@@ -244,7 +244,15 @@ internal class AksaraAppearanceController(context:Context) {
 }
 /** Non-Compose system surfaces use the same persisted app language, English by default. */
 internal fun backgroundUiLabel(context:Context,english:String,malay:String):String =
-    if(context.applicationContext.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE).getString("language","en")=="ms")malay else english
+    if(malayChosen(context.applicationContext))malay else english
+private fun malayChosen(context:Context)=context.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE).getString("language","en")=="ms"
+
+/** The app's language for code that has no context of its own: messages raised below the interface. English until it is known. */
+internal object AppLanguage { @Volatile private var app:Context?=null
+    fun follow(context:Context){app=context}
+    fun text(english:String,malay:String):String=if(app?.let(::malayChosen)==true)malay else english
+}
+internal fun appText(english:String,malay:String):String=AppLanguage.text(english,malay)
 
 @Composable internal fun uiLabel(english:String,malay:String):String =
     if((LocalUiLanguage.current?:LocalAksaraAppearance.current?.state?.language)=="ms")malay else english
@@ -290,6 +298,8 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "removing model"->"Membuang model"
         "connecting voice chat"->"Menyambungkan sembang suara"
         "processing voice"->"Memproses suara"
+        "updating the voice style…"->"Menyelaraskan gaya suara…"
+        "microphone disconnected."->"Mikrofon terputus."
         "speaking"->"Bercakap"
         "refreshing dashboard data"->"Mengemas kini data Dashboard"
         "processing attachments"->"Memproses lampiran"
@@ -442,6 +452,13 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "model / provider configuration"->"Konfigurasi model / provider"
         "provider billing / credits"->"Bil / kredit provider"
         "native runtime / dependency failure"->"Kegagalan runtime native / kebergantungan"
+        "the bluetooth route is not confirmed for input and output."->"Laluan Bluetooth belum dapat disahkan pada input dan output."
+        "bluetooth is selected, but the sound still comes from another device."->"Bluetooth dipilih tetapi suara sebenar masih keluar melalui peranti lain."
+        "the sound uses bluetooth, but the microphone in use is not the bluetooth one."->"Suara melalui Bluetooth, tetapi mikrofon sebenar bukan mikrofon Bluetooth."
+        "bluetooth media is in use without a confirmed two-way call route."->"Bluetooth media digunakan tanpa laluan panggilan dua hala yang disahkan."
+        "the bluetooth output is confirmed; the microphone in use is not."->"Output Bluetooth disahkan; mikrofon sebenar belum disahkan."
+        "the sound comes out over bluetooth, but the microphone is on another device."->"Audio keluar melalui Bluetooth, tetapi mikrofon masih pada peranti lain."
+        "android refused the accessory's microphone. check the microphone in use below."->"Android menolak mikrofon aksesori. Semak MIC sebenar di bawah."
         "timeout or output limit"->"Tamat masa atau had output"
         "unsupported or incomplete stream"->"Strim tidak disokong atau tidak lengkap"
         "no engine event / startup timeout"->"Tiada peristiwa engine / tamat masa permulaan"

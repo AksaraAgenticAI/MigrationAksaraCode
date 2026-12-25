@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SavedConversationContext
@@ -122,7 +123,7 @@ internal object NativeLinuxProbe {
     fun supported(name:String)=name in commands
     suspend fun run(context:Context,name:String):String=withContext(Dispatchers.IO){
         require(CortexAgentRuntime.installed(context)){
-            "Runtime Linux aktif belum dipasang/disahkan"
+            appText("Ubuntu is not installed or not confirmed","Runtime Linux aktif belum dipasang/disahkan")
         }
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not allow diagnostics"}
         val command=requireNotNull(commands[name])

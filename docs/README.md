@@ -12,6 +12,7 @@ Keep these correct when the behaviour they describe changes.
 |---|---|
 | [Repository development instructions](../AGENTS.md) | Rules for everyone who changes this repository, people and agents alike |
 | [Aksara Forge](../forge/README.md) | Development governance, evidence rules and the change planner |
+| [Features and how they work](FEATURES.md) | Every feature, how a request is handled, and how Cortex runs |
 | [Aksara Global UI Design Contract](GLOBAL_UI_DESIGN_CONTRACT.md) | Locked interface design. Read before any UI change |
 | [Permission inventory](PERMISSIONS.md) | Every Android permission: owner, moment of request, behaviour after refusal |
 | [Semakan telefon sebenar](PHYSICAL-QA.md) | What the owner checks on a real ARM64 phone, with expected results and signs of failure |

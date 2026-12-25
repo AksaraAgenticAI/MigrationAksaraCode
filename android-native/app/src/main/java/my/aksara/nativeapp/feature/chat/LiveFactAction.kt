@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
@@ -32,6 +33,6 @@ internal object LiveFactAction {
         val data=api.post(BackendRoutes.CHAT,request)
         // Same validated wire parser as streamed answers (HTTPS-only sources, bounded fields).
         return (runCatching{Ndjson.parse(data.put("type","done").toString())}.getOrNull() as? ChatEvent.Done)
-            ?.copy(provider="aksara_local",toolsUsed=listOf(d.action))?:local("Fakta langsung tidak tersedia. Tiada jawapan diteka.")
+            ?.copy(provider="aksara_local",toolsUsed=listOf(d.action))?:local(appText("The live fact is unavailable. No answer was guessed.","Fakta langsung tidak tersedia. Tiada jawapan diteka."))
     }
 }

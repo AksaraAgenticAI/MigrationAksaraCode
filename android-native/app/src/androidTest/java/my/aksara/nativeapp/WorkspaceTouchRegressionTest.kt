@@ -216,6 +216,38 @@ class WorkspaceTouchRegressionTest {
         assertTrue("Compact status must not fill its slot",compact.width<wide.width)
         assertTrue("Compact capsule remains centered",kotlin.math.abs((compact.left+compact.right-wide.left-wide.right).value)<2f)
     }
+    @Test fun theIslandTurnsSongsAndMovesVideos(){
+        val asked=mutableListOf<String>()
+        var media by mutableStateOf(IslandMedia("Fixture video",playing=false,durationMs=100_000,positionMs=50_000,canNext=true,canSeek=true))
+        val label="Stream"
+        try{
+            NativeRuntimeBus.media[label]=IslandMediaControls(null,{asked+="play"},{asked+="previous"},{asked+="next"},{asked+="$it"})
+            compose.setContent{GlassTestHost{WorkspaceLiveActivity(false,forceVisible=true,
+                extra=listOf(WorkspaceActivity(label,"Paused",UnifiedNotificationEngine.Identity.AKSARA,module="streaming",media=media)))}}
+            val island=compose.onNodeWithContentDescription("Aksara Dynamic Island")
+            island.performTouchInput{swipeLeft()}
+            compose.runOnIdle{assertEquals("A swipe turns to the next one and does not open the island",listOf("next"),asked);asked.clear()}
+            compose.onNodeWithTag("dynamic-island-details",useUnmergedTree=true).assertDoesNotExist()
+            compose.runOnIdle{media=media.copy(canNext=false)}
+            island.performTouchInput{swipeRight()}
+            compose.runOnIdle{assertEquals("A single video goes ten seconds on",listOf("60000"),asked);asked.clear()}
+            island.performClick()
+            compose.onNodeWithContentDescription("Back 10 seconds").performClick()
+            compose.runOnIdle{assertEquals(listOf("40000"),asked);asked.clear()}
+            compose.onNodeWithTag("island-timeline",useUnmergedTree=true).performTouchInput{down(centerLeft);moveTo(center);moveTo(percentOffset(.8f,.5f));up()}
+            compose.runOnIdle{assertEquals("The player moves once, when the finger lets go",1,asked.size)
+                assertTrue("Near 80%: $asked",asked.single().toLong() in 75_000L..85_000L)}
+        }finally{compose.runOnUiThread{NativeRuntimeBus.media.remove(label)}}
+    }
+    @Test fun theGrownIslandSaysItsOwnWorkOnce(){
+        compose.setContent{GlassTestHost{WorkspaceLiveActivity(false,forceVisible=true,
+            extra=listOf(WorkspaceActivity("Update","Downloading",UnifiedNotificationEngine.Identity.AKSARA,
+                progress=UnifiedNotificationEngine.Progress(40,100),page="settings:Update")))}}
+        compose.onNodeWithContentDescription("Aksara Dynamic Island").performClick()
+        compose.onNodeWithTag("dynamic-island-details",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithText("Open Update",useUnmergedTree=true).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("40% complete",useUnmergedTree=true).assertCountEquals(1)
+    }
     @Test fun dynamicIslandWrapsStatusWithoutClippingTimerOrStop(){
         val now=36_000_001L
         var stops=0

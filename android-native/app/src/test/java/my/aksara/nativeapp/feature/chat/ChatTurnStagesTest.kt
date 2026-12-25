@@ -136,9 +136,9 @@ class ChatTurnStagesTest {
             ProviderHealthDetail("groq", "Groq", "ready", "m", null, null, "", emptyList()),
             ProviderHealthDetail("gemini", "Gemini", "online", "m", 200, 85, "probe", emptyList())), emptyList(), 0, "")
         val text = ProviderDiagnosticReport.overview(snapshot, listOf("groq" to "Ready", "gemini" to "Online"))
-        assertTrue(text, text.contains("- **Groq**: Ready · HTTP tidak dilaporkan\n"))
+        assertTrue(text, text.contains("- **Groq**: Ready · HTTP not reported\n"))
         assertTrue(text, text.contains("- **Gemini**: Online · HTTP 200 · 85 ms · probe\n"))
-        assertTrue(ProviderDiagnosticReport.overview(null, emptyList()).contains("Gateway belum disahkan"))
+        assertTrue(ProviderDiagnosticReport.overview(null, emptyList()).contains("The gateway is not confirmed"))
         assertTrue(ProviderDiagnosticReport.memoryParserWorks())
     }
 }

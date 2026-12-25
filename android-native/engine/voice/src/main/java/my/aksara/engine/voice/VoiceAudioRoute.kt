@@ -62,18 +62,18 @@ object VoiceAudioRoute {
     fun observedWarning(selectedType: Int?, inputType: Int?, outputType: Int?): String? {
         if (selectedType != null && wireless(selectedType)) {
             if (outputType == null || inputType == null)
-                return "Laluan Bluetooth belum dapat disahkan pada input dan output."
+                return "The Bluetooth route is not confirmed for input and output."
             if (!wireless(outputType))
-                return "Bluetooth dipilih tetapi suara sebenar masih keluar melalui peranti lain."
+                return "Bluetooth is selected, but the sound still comes from another device."
             if (!wireless(inputType))
-                return "Suara melalui Bluetooth, tetapi mikrofon sebenar bukan mikrofon Bluetooth."
+                return "The sound uses Bluetooth, but the microphone in use is not the Bluetooth one."
         }
         if (outputType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
-            return "Bluetooth media digunakan tanpa laluan panggilan dua hala yang disahkan."
+            return "Bluetooth media is in use without a confirmed two-way call route."
         if (outputType != null && wireless(outputType) && inputType == null)
-            return "Output Bluetooth disahkan; mikrofon sebenar belum disahkan."
+            return "The Bluetooth output is confirmed; the microphone in use is not."
         if (mismatch(outputType,inputType))
-            return "Audio keluar melalui Bluetooth, tetapi mikrofon masih pada peranti lain."
+            return "The sound comes out over Bluetooth, but the microphone is on another device."
         return null
     }
 }

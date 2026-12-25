@@ -146,6 +146,7 @@ internal fun liveToolPresentation(id:String,identity:Pair<String,String>?,englis
         "deep_research"->"Deep Research"
         "research.synthesis"->label("Research synthesis","Sintesis kajian")
         "system.monitor"->"System Monitor"
+        "media.control"->label("Music and video","Muzik dan video")
         "today.weather"->label("Weather","Cuaca")
         "today.prayer"->label("Prayer times","Waktu solat")
         "today.github"->"GitHub · commit"

@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./app-language");
 // Public research: provider search, page reading and semantic ranking of topics.
 const Cap=require("../aksara-capabilities");
 const Credentials=require("./adaptive-credentials");
@@ -20,9 +21,9 @@ async function semanticRank(p,signal,fetchFn=fetch){
  const topics=Array.isArray(p.semanticTopics)?p.semanticTopics:[];
  const blocked=/https?:\/\//i; // Other sensitive signals are classified by PRIVATE, not a second numeric veto.
  if(q.length<4||q.length>1000||PRIVATE.test(q)||blocked.test(q)||!topics.length||topics.length>16||
-    topics.some(t=>typeof t!=="string"||t.length<2||t.length>80||PRIVATE.test(t)||blocked.test(t)))throw fail(400,"Input semantik tidak layak.");
- if(Credentials.env().AKSARA_NATIVE_EMBEDDINGS!=="true")throw fail(503,"Gemini Embedding belum diaktifkan oleh pemilik.");
- const key=Credentials.env().GEMINI_API_KEY;if(!key)throw fail(503,"Gemini Embedding tidak tersedia.");
+    topics.some(t=>typeof t!=="string"||t.length<2||t.length>80||PRIVATE.test(t)||blocked.test(t)))throw fail(400,say("This text cannot be used for semantic search.","Input semantik tidak layak."));
+ if(Credentials.env().AKSARA_NATIVE_EMBEDDINGS!=="true")throw fail(503,say("Gemini Embedding is not turned on by the owner.","Gemini Embedding belum diaktifkan oleh pemilik."));
+ const key=Credentials.env().GEMINI_API_KEY;if(!key)throw fail(503,say("Gemini Embedding is unavailable.","Gemini Embedding tidak tersedia."));
  const model="models/gemini-embedding-001";
  const control=requestControl(3500,signal);
  try{
@@ -30,9 +31,9 @@ async function semanticRank(p,signal,fetchFn=fetch){
   const missing=[...new Set(topics.filter(t=>!topicVectors.has(t)))];
   const requests=[q,...missing].map((text,i)=>({model,content:{parts:[{text}]},taskType:i===0?"RETRIEVAL_QUERY":"RETRIEVAL_DOCUMENT",outputDimensionality:256}));
   const res=await fetchFn("https://generativelanguage.googleapis.com/v1beta/"+model+":batchEmbedContents",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({requests}),signal:control.signal,redirect:"error"});
-  if(!res.ok)throw fail(res.status,"Embedding upstream tidak tersedia.");
+  if(!res.ok)throw fail(res.status,say("The embedding service is unavailable.","Embedding upstream tidak tersedia."));
   const data=await res.json(),v=data?.embeddings?.map(e=>e.values);
-  if(!Array.isArray(v)||v.length!==requests.length||v.some(a=>!Array.isArray(a)||a.length!==256||a.some(n=>!Number.isFinite(n))))throw fail(502,"Embedding tidak sah.");
+  if(!Array.isArray(v)||v.length!==requests.length||v.some(a=>!Array.isArray(a)||a.length!==256||a.some(n=>!Number.isFinite(n))))throw fail(502,say("The embedding is not valid.","Embedding tidak sah."));
   missing.forEach((t,i)=>{topicVectors.set(t,v[i+1]);while(topicVectors.size>512)topicVectors.delete(topicVectors.keys().next().value);});
   const matches=topics.map(topic=>({topic,similarity:cosine(v[0],topicVectors.get(topic))})).filter(x=>x.similarity>=0.62).sort((a,b)=>b.similarity-a.similarity).slice(0,2);
   Potential.observe("gemini","embeddings",Date.now(),"gemini-embedding-001");return {model:"gemini-embedding-001",matches};

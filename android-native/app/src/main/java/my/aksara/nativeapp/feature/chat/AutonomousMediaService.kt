@@ -13,6 +13,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.MainActivity
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.BuildConfig
 import java.io.File
@@ -310,7 +311,7 @@ class AutonomousMediaService:Service(){
         }
         val steps=mutable.value?.takeIf{it.id==work.id}?.steps.orEmpty().filterKeys{it.startsWith("autonomous.project.step.")}
         val done=steps.values.count{it=="returned"}
-        val subText=if(!terminal&&steps.isNotEmpty())done.toString()+" langkah disahkan" else null
+        val subText=if(!terminal&&steps.isNotEmpty())done.toString()+appText(" steps confirmed"," langkah disahkan") else null
         val startedAtWall=mutable.value?.takeIf{it.id==work.id}?.startedAtElapsedMs?.let{started->
             System.currentTimeMillis()-(AksaraMonotonicClock.nowMillis()-started).coerceAtLeast(0L)
         }
