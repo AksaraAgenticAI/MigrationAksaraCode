@@ -42,8 +42,26 @@ internal fun bookPieceAt(blocks:List<ReadingBlock>,pieces:List<SpokenPiece>,posi
     return (low-1).coerceAtLeast(0)
 }
 
+/** Something that is read aloud until its end: a book or a reply. One of them speaks at a time; the other waits. */
+internal interface ReadAloud {
+    val active:Boolean
+    val title:String
+    fun subtitle(malay:Boolean):String
+    val piece:Int
+    val paused:Boolean
+    val playing:Boolean get()=active&&!paused
+    fun percent():Int
+    fun pauseOrResume(context:Context)
+    /** From any thread. */
+    fun pause()
+    fun skip(sentences:Int)
+    fun stop()
+    /** For the Dynamic Island. */
+    fun activity(malay:Boolean):WorkspaceActivity?
+}
+
 /** The book being read aloud. One for the app, so it goes on while the reader is closed and the screen is off. */
-internal object BookListener {
+internal object BookListener:ReadAloud {
     class Listening(val id:Int,val title:String,val author:String,val blocks:List<ReadingBlock>,val pieces:List<SpokenPiece>){
         private val headings=blocks.indices.filter{blocks[it].heading}
         fun chapter(piece:Int):String {
@@ -64,9 +82,11 @@ internal object BookListener {
     /** A book whose sentences are being found. */
     var preparing by mutableStateOf<Int?>(null);private set
     var sleepMinutes by mutableIntStateOf(0);private set
-    val piece:Int get()=voice?.piece?:0
-    val paused:Boolean get()=voice?.paused!=false
-    val playing:Boolean get()=book!=null&&!paused
+    override val piece:Int get()=voice?.piece?:0
+    override val paused:Boolean get()=voice?.paused!=false
+    override val active:Boolean get()=book!=null
+    override val title:String get()=book?.title?:"Aksara"
+    override fun subtitle(malay:Boolean):String=book?.let{it.chapter(piece).ifBlank{it.author}}.orEmpty()
     val error:String? get()=voice?.error
 
     private fun prefs(context:Context)=context.applicationContext.getSharedPreferences("gutenberg_reader",Context.MODE_PRIVATE)
@@ -114,36 +134,36 @@ internal object BookListener {
         book=null;sleep(0)
         following?.cancel();following=null
     }
-    fun pauseOrResume(context:Context){
+    override fun pauseOrResume(context:Context){
         val engine=voice?:return
         if(engine.paused){engine.resume();if(!engine.paused)BookListenService.start(context.applicationContext)} else engine.pause()
     }
-    /** From any thread. */
-    fun pause(){val now=voice?:return;scope.launch{now.pause()}}
-    fun skip(sentences:Int){voice?.moveTo(piece+sentences)}
+    override fun pause(){val now=voice?:return;scope.launch{now.pause()}}
+    override fun skip(sentences:Int){voice?.moveTo(piece+sentences)}
     fun moveTo(index:Int){voice?.moveTo(index)}
     fun nextSpeed(context:Context):Float=ListenSpeed.next(context).also{voice?.speedChanged()}
     /** Counts from now; the sentence being read then is finished first. */
     fun sleep(minutes:Int){sleepMinutes=minutes;sleepAt=if(minutes==0)0L else SystemClock.elapsedRealtime()+minutes*60_000L}
-    fun stop(){opening?.cancel();voice?.stop();close()}
+    override fun stop(){opening?.cancel();voice?.stop();close()}
 
-    /** For the Dynamic Island. */
-    fun activity():WorkspaceActivity? {
+    override fun activity(malay:Boolean):WorkspaceActivity? {
         val now=book?:return null
         val chapter=now.chapter(piece)
         return WorkspaceActivity(LABEL,(if(paused)"Paused" else "Playing")+" · "+now.title,UnifiedNotificationEngine.Identity.AKSARA,module="gutenberg",
             media=IslandMedia(now.title,listOf(chapter.ifBlank{now.author},"${percent()}%").filter{it.isNotBlank()}.joinToString(" · "),playing=!paused,canPrevious=true,canNext=true,canStop=true))
     }
-    fun percent():Int=book?.let{((piece+1)*100L/it.pieces.size.coerceAtLeast(1)).toInt()}?:0
+    override fun percent():Int=book?.let{((piece+1)*100L/it.pieces.size.coerceAtLeast(1)).toInt()}?:0
     const val LABEL="Book"
 }
 
 /**
- * Keeps the book audible with the screen off, and is its control on the lock screen and for a headset.
- * It is in the foreground only while the book is read; a waiting book leaves a notification that can be swiped away.
+ * Keeps a book or a reply audible with the screen off, and is its control on the lock screen and for a headset.
+ * It is in the foreground only while something is read; what waits leaves a notification that can be swiped away.
  */
 class BookListenService:Service() {
     companion object {
+        /** What speaks, or else what waits. */
+        private val now:ReadAloud? get()=listOf(ReplyListener,BookListener).let{all->all.firstOrNull{it.playing}?:all.firstOrNull{it.active}}
         private const val CHANNEL="aksara_book"
         private const val NOTIFICATION_ID=33241
         private const val TOGGLE="my.aksara.nativeapp.BOOK_TOGGLE"
@@ -163,15 +183,15 @@ class BookListenService:Service() {
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onCreate(){
         super.onCreate()
-        UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara · "+backgroundUiLabel(this,"Books","Buku"),NotificationManager.IMPORTANCE_LOW)
+        UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara · "+backgroundUiLabel(this,"Reading aloud","Baca kuat"),NotificationManager.IMPORTANCE_LOW)
         awake=getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"aksara:book")?.apply{setReferenceCounted(false)}
         session=MediaSession(this,"AksaraBook").apply{
             setCallback(object:MediaSession.Callback(){
-                override fun onPlay(){if(BookListener.paused)BookListener.pauseOrResume(this@BookListenService)}
-                override fun onPause(){BookListener.pause()}
-                override fun onSkipToNext(){BookListener.skip(1)}
-                override fun onSkipToPrevious(){BookListener.skip(-1)}
-                override fun onStop(){BookListener.stop()}
+                override fun onPlay(){now?.let{if(it.paused)it.pauseOrResume(this@BookListenService)}}
+                override fun onPause(){now?.pause()}
+                override fun onSkipToNext(){now?.skip(1)}
+                override fun onSkipToPrevious(){now?.skip(-1)}
+                override fun onStop(){now?.stop()}
             })
             isActive=true
         }
@@ -180,43 +200,44 @@ class BookListenService:Service() {
         // Android asks for this at every start, also when there is nothing to read any more.
         runCatching{startForeground(NOTIFICATION_ID,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)}
         when(intent?.action){
-            TOGGLE->BookListener.pauseOrResume(this)
-            BACK->BookListener.skip(-1)
-            NEXT->BookListener.skip(1)
-            STOP->BookListener.stop()
+            TOGGLE->now?.pauseOrResume(this)
+            BACK->now?.skip(-1)
+            NEXT->now?.skip(1)
+            STOP->now?.stop()
         }
-        if(BookListener.book==null){finish();return START_NOT_STICKY}
+        if(now==null){finish();return START_NOT_STICKY}
         if(!watching){watching=true;watch()}
         show()
         return START_NOT_STICKY
     }
     private fun watch(){
-        scope.launch{snapshotFlow{Triple(BookListener.book,BookListener.paused,BookListener.percent())}.distinctUntilChanged().collect{if(it.first==null)finish() else show()}}
+        scope.launch{snapshotFlow{Triple(now,now?.paused,now?.percent())}.distinctUntilChanged().collect{if(it.first==null)finish() else show()}}
         // The voice speaks in another process, so this one may sleep between two sentences without this.
-        scope.launch{snapshotFlow{BookListener.playing to BookListener.piece}.collect{(playing,_)->if(playing)awake?.acquire(5*60_000L) else release()}}
+        scope.launch{snapshotFlow{(now?.playing==true) to now?.piece}.collect{(playing,_)->if(playing)awake?.acquire(5*60_000L) else release()}}
     }
+    private val malay get()=backgroundUiLabel(this,"en","ms")=="ms"
     private fun release(){awake?.let{if(it.isHeld)it.release()}}
     private fun show(){
-        val book=BookListener.book?:return
-        session?.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,book.title).putString(MediaMetadata.METADATA_KEY_ARTIST,book.author).build())
+        val read=now?:return
+        session?.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,read.title).putString(MediaMetadata.METADATA_KEY_ARTIST,read.subtitle(malay)).build())
         session?.setPlaybackState(PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP)
-            .setState(if(BookListener.paused)PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,PlaybackState.PLAYBACK_POSITION_UNKNOWN,1f).build())
-        if(BookListener.paused){
+            .setState(if(read.paused)PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,PlaybackState.PLAYBACK_POSITION_UNKNOWN,1f).build())
+        if(read.paused){
             stopForeground(STOP_FOREGROUND_DETACH)
             UnifiedNotificationEngine.notify(this,NOTIFICATION_ID,notification())
         }else runCatching{startForeground(NOTIFICATION_ID,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)}
     }
     private fun command(action:String,code:Int)=PendingIntent.getForegroundService(this,code,Intent(this,BookListenService::class.java).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun notification():Notification {
-        val book=BookListener.book;val paused=BookListener.paused
+        val read=now;val paused=read?.paused!=false
         fun action(icon:Int,label:String,intent:PendingIntent)=Notification.Action.Builder(Icon.createWithResource(this,icon),label,intent).build()
         val open=PendingIntent.getActivity(this,0,Intent(this,my.aksara.nativeapp.MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.aksara_runtime_status)
-            .setContentTitle(book?.title?:"Aksara").setContentText(book?.let{it.chapter(BookListener.piece).ifBlank{it.author}}.orEmpty())
+            .setContentTitle(read?.title?:"Aksara").setContentText(read?.subtitle(malay).orEmpty())
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setShowWhen(false).setOngoing(!paused).setCategory(Notification.CATEGORY_TRANSPORT)
             .setContentIntent(open)
-            // Only a notification that is swiped away reaches this: the book ends, its place is kept.
+            // Only a notification that is swiped away reaches this: the reading ends; a book keeps its place.
             .setDeleteIntent(command(STOP,4))
             .addAction(action(R.drawable.aksara_vector_media_previous,backgroundUiLabel(this,"Previous sentence","Ayat sebelumnya"),command(BACK,1)))
             .addAction(if(paused)action(R.drawable.aksara_vector_play,backgroundUiLabel(this,"Play","Main"),command(TOGGLE,2)) else action(R.drawable.aksara_vector_pause,backgroundUiLabel(this,"Pause","Jeda"),command(TOGGLE,2)))
@@ -227,7 +248,7 @@ class BookListenService:Service() {
     override fun onDestroy(){
         scope.cancel();release()
         session?.let{it.isActive=false;it.release()};session=null
-        if(BookListener.playing)BookListener.pause()
+        for(read in listOf(BookListener,ReplyListener))if(read.playing)read.pause()
         super.onDestroy()
     }
 }

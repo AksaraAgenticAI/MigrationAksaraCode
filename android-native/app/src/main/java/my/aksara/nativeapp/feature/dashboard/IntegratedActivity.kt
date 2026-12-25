@@ -16,6 +16,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
 import my.aksara.nativeapp.feature.chat.LiveMusic
@@ -25,7 +26,9 @@ import my.aksara.nativeapp.feature.chat.ThoughtState
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 import my.aksara.nativeapp.feature.chat.WorkspaceActivity
 import my.aksara.nativeapp.feature.chat.parseLyricLines
+import my.aksara.nativeapp.feature.chat.ReplyListener
 import my.aksara.nativeapp.feature.library.BookListener
+import my.aksara.nativeapp.feature.library.ReadAloud
 import my.aksara.nativeapp.feature.update.UpdateCenter
 import my.aksara.nativeapp.feature.update.UpdateState
 
@@ -303,17 +306,22 @@ private val announcements=BackgroundAnnouncements()
         NativeRuntimeBus.cancellations.register(updating.label,owner){UpdateCenter.cancel()}
         onDispose{NativeRuntimeBus.cancellations.unregister(updating.label,owner)}
     }
-    val book=BookListener.activity()
-    // A book that waits stays a moment, as paused music does; the reader and its notification go on from there.
-    var bookHeld by remember{mutableStateOf(false)}
-    LaunchedEffect(BookListener.playing,book!=null){if(BookListener.playing)bookHeld=true else{delay(20_000L);bookHeld=false}}
-    if(book!=null)DisposableEffect(Unit){
+    val reading=listOf(BookListener.LABEL to BookListener,ReplyListener.LABEL to ReplyListener).mapNotNull{(label,read)->key(label){readAloud(label,read)}}
+    return remember(entries,updating,reading){listOfNotNull(updating)+reading+entries.map{it.activity}}
+}
+
+/** What waits stays a moment, as paused music does; the page and the notification go on from there. */
+@Composable private fun readAloud(label:String,read:ReadAloud):WorkspaceActivity? {
+    val context=LocalContext.current
+    val now=read.activity(uiLabel("en","ms")=="ms")
+    var held by remember{mutableStateOf(false)}
+    LaunchedEffect(read.playing,now!=null){if(read.playing)held=true else{delay(20_000L);held=false}}
+    if(now!=null)DisposableEffect(Unit){
         val owner=Any()
-        val controls=IslandMediaControls(null,playPause={BookListener.pauseOrResume(context)},previous={BookListener.skip(-1)},next={BookListener.skip(1)})
-        NativeRuntimeBus.media[BookListener.LABEL]=controls
-        NativeRuntimeBus.cancellations.register(BookListener.LABEL,owner){BookListener.stop()}
-        onDispose{NativeRuntimeBus.media.remove(BookListener.LABEL);NativeRuntimeBus.cancellations.unregister(BookListener.LABEL,owner)}
+        val controls=IslandMediaControls(null,playPause={read.pauseOrResume(context)},previous={read.skip(-1)},next={read.skip(1)})
+        NativeRuntimeBus.media[label]=controls
+        NativeRuntimeBus.cancellations.register(label,owner){read.stop()}
+        onDispose{NativeRuntimeBus.media.remove(label);NativeRuntimeBus.cancellations.unregister(label,owner)}
     }
-    val reading=book?.takeIf{bookHeld||BookListener.playing}
-    return remember(entries,updating,reading){listOfNotNull(updating,reading)+entries.map{it.activity}}
+    return now?.takeIf{held||read.playing}
 }

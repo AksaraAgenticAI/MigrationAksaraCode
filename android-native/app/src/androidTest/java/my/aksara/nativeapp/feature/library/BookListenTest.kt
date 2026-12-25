@@ -34,7 +34,7 @@ class BookListenTest {
         compose.onNodeWithContentDescription("Listen to this book").performClick()
         compose.waitUntil(15_000){BookListener.book?.id==id}
         compose.onNodeWithTag("book-listen-bar").assertIsDisplayed()
-        assertEquals("gutenberg",compose.runOnUiThread{BookListener.activity()}?.module)
+        assertEquals("gutenberg",compose.runOnUiThread{BookListener.activity(false)}?.module)
         // Paused, so that a voice reading on cannot move the place that is checked.
         compose.runOnUiThread{BookListener.pause();BookListener.moveTo(5)}
         val place=bookPosition(blocks,BookListener.book!!.pieces[5])

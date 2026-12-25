@@ -36,6 +36,29 @@ class SpokenTextTest {
         assertEquals(listOf("Tajuk","Salam dunia.","Apa khabar?","satu","dua","a, b"),SpokenText.reply(reply,ms).map{it.text})
         assertTrue(SpokenText.reply("```\nsecret\n```",ms).isEmpty())
     }
+    @Test fun itemsFollowCloselyAndKeepTheirNumber() {
+        val pieces=SpokenText.reply("Tiga perkara:\n1. Panaskan minyak.\n2. Tumis bawang.\n\nSiap \uD83D\uDE0B sekarang. Lihat https://www.contoh.my/a/b?c=1 dulu.",ms)
+        assertEquals(listOf("Tiga perkara:","1, Panaskan minyak.","2, Tumis bawang.","Siap sekarang.","Lihat contoh.my dulu."),pieces.map{it.text})
+        assertEquals(listOf(SpokenText.ITEM_PAUSE,SpokenText.ITEM_PAUSE,SpokenText.PARAGRAPH_PAUSE,SpokenText.SENTENCE_PAUSE,SpokenText.PARAGRAPH_PAUSE),pieces.map{it.pauseMs})
+    }
+    @Test fun aReplyIsReadWhileItIsWrittenAndNothingIsSaidTwice() {
+        val reply="## Rendang\nApi kecil dulu. **Kacau** selalu, jangan tinggal. Santan 3.5 cawan cukup.\n\n- Daging **empuk. Betul.**\n- Kuah pekat\n```\nkod. x\n```\nSiap. Jemput makan."
+        val whole=SpokenText.reply(reply,ms).map{it.text}
+        var before=0
+        for(end in 0..reply.length){
+            val now=SpokenText.soFar(reply.substring(0,end),ms).map{it.text}
+            assertEquals("$end",whole.take(now.size),now);assertTrue(now.size>=before);before=now.size
+        }
+        assertTrue(before>=whole.size-1)
+        assertEquals(SpokenText.SENTENCE_PAUSE,SpokenText.soFar("Satu. Dua",ms).single().pauseMs)
+        assertTrue(SpokenText.soFar("Belum habis",ms).isEmpty())
+    }
+    @Test fun aSentenceIsFoundWhereTheScreenShowsIt() {
+        val pieces=SpokenText.reply("## Tajuk\nYa. Saya **suka** kopi! Ya.\n1. Ya",ms)
+        val shown="Tajuk\nYa. Saya suka kopi! Ya.\n1. Ya"
+        assertEquals(listOf("Tajuk","Ya.","Saya suka kopi!","Ya.","1. Ya"),SpokenText.places(shown,pieces).map{it?.let{range->shown.substring(range.first,range.last+1)}})
+        assertEquals(listOf(null),SpokenText.places("Saya",SpokenText.pieces("Ya",ms)));assertEquals(listOf(null),SpokenText.places("",SpokenText.pieces("Ya",ms)))
+    }
     @Test fun theLanguageComesFromTheText() {
         assertEquals("ms",SpokenLanguage.ofCommonWords("Saya akan pergi ke kedai dengan kawan saya esok"))
         assertEquals("en",SpokenLanguage.ofCommonWords("It is a truth that a man in possession of a good fortune must be in want of a wife"))

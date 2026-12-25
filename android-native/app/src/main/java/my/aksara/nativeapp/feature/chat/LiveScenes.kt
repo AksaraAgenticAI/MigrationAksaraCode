@@ -36,6 +36,8 @@ internal interface LiveScene {
     fun advance(seconds: Double, finger: FloatArray?)
     /** What the scene can feel around it: the [hour] of the day, 0 to 24, and whether music plays. */
     fun feel(hour: Double, music: Boolean) {}
+    /** In Voice Chat: the person speaks, or Aksara does, and how loud it is, 0 to 1. */
+    fun hear(listening: Boolean, speaking: Boolean, level: Float) {}
     /** Paints the picture in one or more rectangles, each with one of the programs of [LiveWallpaperShaders.source]. */
     @RequiresApi(33) fun paint(width: Float, height: Float, leanX: Float, leanY: Float, piece: LivePiece)
     /** The small things over the picture. Drawn one by one, so that no pixel has to ask about every one of them. */
@@ -85,6 +87,12 @@ internal class KittenScene : LiveScene {
     private var drowsy = 0.0
     private var lively = 0.0
     private var music = false
+    // A conversation: since when the person speaks, whether Aksara answers, and its voice, smoothed until no word shakes a head.
+    private var listening = false
+    private var turned = 0.0
+    private var speaking = false
+    private var level = 0f
+    private var voice = 0.0
     // The hand on the fur: where it was, which way it combs, and how firmly it lies there.
     private val hand = DoubleArray(2)
     private val comb = DoubleArray(2)
@@ -104,6 +112,11 @@ internal class KittenScene : LiveScene {
     private val dust = FloatArray(DUST * 4)
 
     override fun feel(hour: Double, music: Boolean) { drowsy = drowsiness(hour); lively = liveliness(hour); this.music = music }
+
+    override fun hear(listening: Boolean, speaking: Boolean, level: Float) {
+        if (listening != this.listening) { this.listening = listening; turned = now }
+        this.speaking = speaking; this.level = level
+    }
 
     override fun advance(seconds: Double, finger: FloatArray?) {
         // After a pause they carry on from a settled pose instead of living through all of it.
@@ -129,6 +142,7 @@ internal class KittenScene : LiveScene {
 
     private fun live(step: Double, finger: FloatArray?) {
         now += step
+        voice += ((if (speaking) level.toDouble() else 0.0) - voice) * (1 - exp(-step * 1.5))
         for (i in 0 until COUNT) {
             val kitten = kittens[i]
             val pause = 3.1 + 1.7 * chance(i, 1)
@@ -148,10 +162,14 @@ internal class KittenScene : LiveScene {
                 x = ((finger[0] - face[i * 4]) / 330.0).coerceIn(-1.15, .8)
                 y = ((finger[1] - face[i * 4 + 1]) / 420.0).coerceIn(-1.1, 1.1)
             }
-            val alert = noticed || finger != null
-            kitten.dance += ((if (music && role == TOGETHER && !stroked(kitten)) 1.0 else 0.0) - kitten.dance) * (1 - exp(-step * .9))
-            kitten.rest += ((if (role == RESTS && finger == null) 1.0 else 0.0) - kitten.rest) * (1 - exp(-step * 1.1))
-            kitten.awake += ((if (finger != null) 1.0 else 0.0) - kitten.awake) * (1 - exp(-step * if (finger != null) 5.0 else .25))
+            // Who speaks to them has all five, one after the other. When Aksara answers, two of them watch the ink run.
+            val hears = listening && finger == null && now - turned > .16 * chance(i, 97) + .11 * i
+            if (hears) { x = 0.0; y = -.06 }
+            if (speaking && finger == null && role == TOGETHER) { x = -.62; y = ((INK - face[i * 4 + 1]) / 1500.0).coerceIn(-.55, .55) }
+            val alert = noticed || finger != null || hears
+            kitten.dance += ((if (music && !listening && !speaking && role == TOGETHER && !stroked(kitten)) 1.0 else 0.0) - kitten.dance) * (1 - exp(-step * .9))
+            kitten.rest += ((if (role == RESTS && finger == null && !hears) 1.0 else 0.0) - kitten.rest) * (1 - exp(-step * 1.1))
+            kitten.awake += ((if (finger != null || hears) 1.0 else 0.0) - kitten.awake) * (1 - exp(-step * if (finger != null) 5.0 else if (hears) 2.5 else .25))
             val tired = drowsy * (1 - kitten.awake)
             x *= 1 - .45 * tired + .12 * lively; y = y * (1 - .45 * tired) + .20 * tired   // a tired head hangs
             val stroking = stroked(kitten)
@@ -163,13 +181,15 @@ internal class KittenScene : LiveScene {
             val tilt = (if (role == WATCHES) (if (chance(i, 71) < .5) -.07 else .07) else if (!curious) 0.0 else if (chance(glance, i + 31) < .5) -.07 else .07) + x * .03
             // Nothing listens to the sound. One swing takes eight seconds, slower than breathing, and a sleeper does not swing.
             val beat = now * SWAY + i * .4; val dance = kitten.dance * (1 - look[i * 4 + 2])
-            val wish = doubleArrayOf(x * 5 + 12 * dance * sin(beat), y * 3 + 5 * kitten.rest + 3 * dance * sin(beat) * sin(beat))
+            // The voice moves them as breath does, each a little after the other.
+            val nod = voice * (.55 + .45 * sin(now * 1.15 - i * .7)) * (1 - look[i * 4 + 2])
+            val wish = doubleArrayOf(x * 5 + 12 * dance * sin(beat), y * 3 + 5 * kitten.rest + 3 * dance * sin(beat) * sin(beat) + 9 * nod)
             for (j in 0..1) {
                 kitten.drift[j] += (14 * (wish[j] - kitten.lean[j]) - 7.2 * kitten.drift[j]) * step
                 kitten.lean[j] += kitten.drift[j] * step
             }
             // The head arrives after the body, and never turns like a wheel: it tips a little from the neck.
-            val goal = doubleArrayOf(x * .78 + .07 * dance * sin(beat - .8), y * .62, (if (stroking) .05 * sin(now * 2.6) else tilt) + .035 * dance * sin(beat - .9))
+            val goal = doubleArrayOf(x * .78 + .07 * dance * sin(beat - .8), y * .62 + .13 * nod, (if (stroking) .05 * sin(now * 2.6) else tilt) + .035 * dance * sin(beat - .9))
             for (j in 0..2) {
                 val stiff = (if (j == 2) 12.0 else 16.0) * if (alert) 1.7 else .75
                 val damp = (if (j == 2) 7.0 else 7.8) * if (alert) 1.25 else .85
@@ -196,7 +216,7 @@ internal class KittenScene : LiveScene {
                 val beat = now / every + chance(i, ear + 51)
                 val t = part(beat) * every
                 val twitch = if (chance(floor(beat).toInt(), i * 2 + ear) > .38 - .22 * lively && t < .7) exp(-t * 6.5) * sin(t * 31) * .34 else 0.0
-                flick[i * 2 + ear] = (side * (twitch + (if (alert) -.05 else 0.0) + (if (stroking) .17 else 0.0)) + late + .012 * sin(now * 1.1 + i + ear)).toFloat()
+                flick[i * 2 + ear] = (side * (twitch + (if (hears) -.11 else if (alert) -.05 else 0.0) + (if (stroking) .17 else 0.0)) + late + .012 * sin(now * 1.1 + i + ear)).toFloat()
             }
         }
     }
@@ -314,7 +334,7 @@ internal class KittenScene : LiveScene {
         }
     }
 
-    internal companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = .75; const val NECK = 190.0; const val PART = 13.0; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
+    internal companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = .75; const val NECK = 190.0; /** How high the ink of Voice Chat runs. */ const val INK = 900f; const val PART = 13.0; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
         const val TOGETHER = 0; const val WATCHES = 1; const val RESTS = 2 /* and 3: looks about */
         /** The width of the picture, and where the kittens begin; they go on to its right edge. */
         const val WIDE = 1064f; const val FROM = 500f }

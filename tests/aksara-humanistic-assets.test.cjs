@@ -196,8 +196,8 @@ test("physical QA modal and wallpaper list preserve touch and avoid full-size bi
   const modal=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt");
   assert.ok(modal.includes("indication=null,onClick=requestClose"));
   const customize=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
-  assert.ok(customize.includes("WallpaperThumbnail(id,controller)"));
-  assert.ok(customize.includes("WallpaperThumbnail(\"custom\",controller)"));
+  assert.ok(customize.includes("WallpaperPicture(id,controller)"));
+  assert.ok(customize.includes('"custom" to uiLabel("Imported Photo"'));
   assert.ok(customize.includes("withContext(Dispatchers.IO)"));
   assert.ok(customize.includes("inSampleSize=sample"));
   assert.ok(customize.includes('AksaraSettingsRow("Liquid Glass","layers"'));

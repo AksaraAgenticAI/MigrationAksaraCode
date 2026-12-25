@@ -404,10 +404,11 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.doesNotMatch(action,/MessageContextAction\("Branch"/);
  assert.ok(action.indexOf('onListen')<action.indexOf('onCopy'));
  assert.doesNotMatch(s,/LiveExecutionFeedback\(state\)/);
- assert.match(listen,/StudioGateway.speech\(text,"gemini","ms"\)/);
+ // One voice for books and replies: nothing that is read aloud leaves the phone.
+ assert.doesNotMatch(listen,/StudioGateway|OkHttp|HttpURLConnection/);
  assert.match(listen,/TextToSpeech\(app\)/);
  assert.match(listen,/abandonAudioFocusRequest/);
- assert.match(s,/cancelSpeech\(\);listen\.stop\(\);listeningMode=false/);
+ assert.match(s,/cancelSpeech\(\);stopListening\(\)/);
  assert.ok(dashboard.indexOf('AksaraButton(uiLabel("New Chat"')>dashboard.indexOf('DashboardContent(state'));
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);

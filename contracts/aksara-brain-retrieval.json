@@ -122,8 +122,8 @@
    "ranked": [
     "live-translation",
     "offline-use",
-    "selected-text",
-    "customization"
+    "customization",
+    "selected-text"
    ]
   },
   {
@@ -162,7 +162,7 @@
     "byok-adaptive",
     "provider-access",
     "execution-paid-media",
-    "ai-models"
+    "customization"
    ]
   },
   {

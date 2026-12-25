@@ -137,4 +137,24 @@ class LiveScenesTest {
         assertTrue("trails $most", most > 1.5f && most <= 9f)
         for (i in kittens) assertTrue("kitten $i still trails ${scene.body[i * 4 + 2]}", abs(scene.body[i * 4 + 2]) < 1.2f)
     }
+
+    /** A conversation: all of them look at who speaks, even at night, and a loud and choppy answer does not shake a head. */
+    @Test fun theyListenToWhoSpeaksAndMoveSoftlyToTheAnswer() {
+        val scene = KittenScene(); scene.feel(1.0, true); scene.hear(true, false, .7f)
+        var away = 0.0; var frames = 0
+        for (n in 0 until 900) { scene.advance(200 + n / 30.0, null); if (n > 90) { frames++; for (i in kittens) away += abs(scene.gaze(i)) } }
+        assertTrue("they look away ${away / frames / 5}", away / frames / 5 < .05)
+        fun course(voice: Boolean): List<FloatArray> { val one = KittenScene(); val at = mutableListOf<FloatArray>()
+            one.feel(13.0, false)
+            for (n in 0 until 2700) { one.hear(false, voice, if (n / 5 % 2 == 0) 1f else 0f); one.advance(200 + n / 30.0, null); if (n > 90) at += one.pose.clone() + one.body }
+            return at }
+        val spoken = course(true); val quiet = course(false)
+        for (i in kittens) {
+            fun fastest(of: List<FloatArray>, k: Int) = of.map { it[k].toDouble() }.zipWithNext { a, b -> abs(b - a) * 30 }.max()
+            assertTrue("kitten $i nods at ${fastest(spoken, i * 4 + 1)}", fastest(spoken, i * 4 + 1) < maxOf(fastest(quiet, i * 4 + 1) * 1.4, .9))
+            assertTrue("kitten $i leans", spoken.maxOf { abs(it[20 + i * 4 + 1]) } < 24)
+        }
+        fun rise(of: List<FloatArray>) = kittens.sumOf { i -> of.map { it[20 + i * 4 + 1].toDouble() }.average() }
+        assertTrue("the answer is seen", rise(spoken) > rise(quiet) + 3)
+    }
 }

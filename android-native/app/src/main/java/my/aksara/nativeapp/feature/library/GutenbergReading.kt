@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ListenSpeed
 import my.aksara.nativeapp.feature.chat.SpokenPiece
+import my.aksara.nativeapp.feature.chat.spokenLight
 
 /** [start] and [end] are character offsets in the downloaded file, so a position survives any type size or window. */
 internal data class ReadingBlock(val text:String,val start:Int,val end:Int,val verse:Boolean=false,val heading:Boolean=false)
@@ -206,9 +207,7 @@ private enum class ReadingPage { GLASS,PAPER,NIGHT }
             LazyColumn(Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(horizontal=20.dp,vertical=18.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 itemsIndexed(blocks,key={index,_->index}){index,block->
                     val sentence=lit?.takeIf{it.block==index}
-                    val content=remember(block,sentence,ink){readingItalics(block.text).let{text->
-                        if(sentence==null)text else buildAnnotatedString{append(text);addStyle(SpanStyle(background=ink.copy(alpha=.17f)),sentence.from.coerceAtMost(text.length),sentence.to.coerceAtMost(text.length))}
-                    }}
+                    val content=remember(block){readingItalics(block.text)}
                     // Watches a tap without taking it, so that selecting text stays as it is.
                     val jump=if(listening==null)Modifier else Modifier.pointerInput(listening,index){awaitEachGesture{
                         val down=awaitFirstDown(requireUnconsumed=false)
@@ -217,7 +216,7 @@ private enum class ReadingPage { GLASS,PAPER,NIGHT }
                         val offset=layouts[index]?.getOffsetForPosition(up.position)?:return@awaitEachGesture
                         listening.pieces.indexOfFirst{it.block==index&&offset<it.to}.takeIf{it>=0}?.let(BookListener::moveTo)
                     }}
-                    BasicText(content,onTextLayout={layouts[index]=it},modifier=Modifier.widthIn(max=measure).fillMaxWidth().padding(top=if(block.heading)(size*1.4f).dp else 0.dp,bottom=(size*.8f).dp).then(jump),
+                    BasicText(content,onTextLayout={layouts[index]=it},modifier=Modifier.widthIn(max=measure).fillMaxWidth().padding(top=if(block.heading)(size*1.4f).dp else 0.dp,bottom=(size*.8f).dp).then(jump).spokenLight(sentence?.let{it.from until it.to},ink){layouts[index]},
                         style=if(block.heading)body.copy(fontSize=body.fontSize*1.18f,lineHeight=body.lineHeight*1.12f,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold) else body)
                 }
             }

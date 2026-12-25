@@ -171,3 +171,10 @@ Owner-approved 2026-12-25 (backup and restore):
 Owner-approved 2026-12-25 (listening):
 
 - One engine reads replies and books. A reply's menu has Pause or Continue, Speed and Stop while it is read. A book has a headphones action in the reader's header; while it is read, the sentence is lit in the page's own ink, the page follows unless the reader scrolled away, a tap goes to a sentence, and one glass bar holds previous, pause, next, speed, sleep and stop. The sleep timer finishes the sentence. The Dynamic Island shows both with their controls.
+
+Owner-approved 2026-12-25 (listening to replies, Voice Chat, live wallpapers):
+
+- A reply is listened to like a book: the sentence is lit in the text's own ink, a tap jumps to a sentence, the chat follows until the reader scrolls away, and the same kind of glass bar (previous, pause, next, speed, stop) stands above the composer. Pause and Speed left the message menu. Reading goes on outside the app with a media notification that shows nothing of the reply. The phone's voice is the only voice; no text goes to a cloud voice. Listening Mode begins at the first whole sentence.
+- Voice Chat shows Aksara's mark and one line of ink with the red seal at its end. The line is drawn from the real sound level and is straight and at rest in silence. With the kittens the page stands to the left of them; they look at the line while the person speaks and move softly while Aksara answers. One glass bar holds tune, microphone, end, speaker and captions; Personality, Thinking Mode and Volume are behind tune. No dark layer or edge lies above the bar.
+- Customize → Wallpaper: Live comes first, then Static. Every wallpaper is a tall still picture with its name below, two beside each other, and the chosen one says Selected. A chosen live wallpaper offers Use on Your Phone, which opens Android's own preview (Android 13 and later). There it draws only while it is seen, and shows one still picture under Battery Saver or without animations.
+- An activity in the Dynamic Island without a logo of its own shows a local vector icon; its bubble is never empty.

@@ -41,6 +41,15 @@
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
         <service android:name=".feature.library.BookListenService" android:exported="false" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false" />
+        <!-- The live wallpapers on the phone's own home and lock screen. Their process is their own, so they do not keep Aksara awake. -->
+        <service android:name=".feature.chat.KittensPhoneWallpaper" android:label="A Parliament of Kittens" android:exported="true" android:enabled="@bool/phone_live_wallpaper" android:process=":wallpaper" android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/phone_wallpaper_kittens" />
+        </service>
+        <service android:name=".feature.chat.RosePhoneWallpaper" android:label="Rose in the Mist" android:exported="true" android:enabled="@bool/phone_live_wallpaper" android:process=":wallpaper" android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/phone_wallpaper_rose" />
+        </service>
         <!-- They only start the process of an app of the Dashboard. See AppWarmUp. -->
         <service android:name=".core.apps.WarmMusic" android:exported="false" android:process=":music" />
         <service android:name=".core.apps.WarmStream" android:exported="false" android:process=":stream" />

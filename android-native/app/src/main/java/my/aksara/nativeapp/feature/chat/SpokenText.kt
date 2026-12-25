@@ -10,6 +10,7 @@ internal data class SpokenPiece(val text:String,val pauseMs:Long,val block:Int=0
 internal object SpokenText {
     const val SENTENCE_PAUSE=130L
     const val LINE_PAUSE=220L
+    const val ITEM_PAUSE=260L
     const val PARAGRAPH_PAUSE=480L
     const val HEADING_PAUSE=850L
     const val MAX_SENTENCE=420
@@ -47,10 +48,13 @@ internal object SpokenText {
         return found
     }
 
-    /** What the voice is given: no marks it would spell out, no line ends. */
-    fun spoken(text:String):String=text.replace('_',' ').replace(Regex("-{2,}|\u2014")," \u2014 ").replace(Regex("\\s+")," ").trim()
+    private val address=Regex("https?://(?:www\\.)?([^\\s/)>\\]]+)[^\\s)>\\]]*")
+    // Emoji and the joiners inside them: a voice would read out their names.
+    private val pictures=Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{FE0F}\\x{200D}\\x{20E3}]+")
+    /** What the voice is given: no marks it would spell out, no line ends, and of a web address only its site. */
+    fun spoken(text:String):String=text.replace(address,"$1").replace(pictures," ").replace('_',' ').replace(Regex("-{2,}|\u2014")," \u2014 ").replace(Regex("\\s+")," ").trim()
 
-    fun pieces(text:String,locale:Locale,block:Int=0,verse:Boolean=false,heading:Boolean=false):List<SpokenPiece> {
+    fun pieces(text:String,locale:Locale,block:Int=0,verse:Boolean=false,heading:Boolean=false,after:Long=if(heading)HEADING_PAUSE else PARAGRAPH_PAUSE):List<SpokenPiece> {
         val ranges=if(!verse)sentences(text,locale) else buildList{
             var from=0
             while(from<text.length){val end=text.indexOf('\n',from).let{if(it<0)text.length else it+1};add(from until end);from=end}
@@ -63,17 +67,58 @@ internal object SpokenText {
                 SpokenPiece(spoken(raw),if(verse)LINE_PAUSE else SENTENCE_PAUSE,block,from,range.first+raw.trimEnd().length)
             }
         }
-        return if(said.isEmpty())said else said.dropLast(1)+said.last().copy(pauseMs=if(heading)HEADING_PAUSE else PARAGRAPH_PAUSE)
+        return if(said.isEmpty())said else said.dropLast(1)+said.last().copy(pauseMs=after)
     }
 
     private val fences=Regex("(?ms)^[ \\t]*(?:`{3,}|~{3,}).*?(?:^[ \\t]*(?:`{3,}|~{3,})[^\\n]*$|\\z)")
     fun withoutCode(source:String):String=source.replace(fences," \n")
 
-    /** A reply: each line of it is a paragraph, an item or a heading. Code is not read. */
-    fun reply(source:String,locale:Locale):List<SpokenPiece> = withoutCode(source).lineSequence().flatMapIndexed{index,line->
-        val plain=my.aksara.nativeapp.core.design.plainMessagePreview(line.replace(Regex("\\s*\\|\\s*"),", ").trim(',',' '))
-        pieces(plain,locale,index,heading=line.trimStart().startsWith("#"))
-    }.toList()
+    private val item=Regex("^\\s*(?:[-+*]|\\d{1,3}[.)])\\s+.*")
+    private val number=Regex("^(\\s*\\d{1,3})[.)](?=\\s)")
+    /** A reply: each line of it is a paragraph, an item or a heading. Items follow each other closely. Code is not read. */
+    fun reply(source:String,locale:Locale):List<SpokenPiece> {
+        val lines=withoutCode(source).lines()
+        return lines.flatMapIndexed{index,line->
+            // The number of an item belongs to its sentence.
+            val plain=my.aksara.nativeapp.core.design.plainMessagePreview(line.replace(number,"$1,").replace(Regex("\\s*\\|\\s*"),", ").trim(',',' '))
+            val next=lines.drop(index+1).firstOrNull{it.isNotBlank()}
+            val close=next!=null&&item.matches(next)&&(item.matches(line)||line.trimEnd().endsWith(":"))||line.trimStart().startsWith("|")&&next?.trimStart()?.startsWith("|")==true
+            val heading=line.trimStart().startsWith("#")
+            pieces(plain,locale,index,heading=heading,after=if(heading)HEADING_PAUSE else if(close)ITEM_PAUSE else PARAGRAPH_PAUSE)
+        }
+    }
+    /** What can already be read of a reply that is still being written: its last sentence may go on, so that waits. */
+    fun soFar(source:String,locale:Locale):List<SpokenPiece> {
+        val start=source.lastIndexOf('\n')+1
+        val open=source.substring(start)
+        // A sentence inside marks that are not closed yet would be read with them.
+        fun closed(text:String)=Regex("\\*\\*").findAll(text).count()%2==0&&text.count{it=='`'}%2==0
+        val cut=if(open.trimStart().firstOrNull() in setOf('`','~','|'))0 else sentences(open,locale).map{it.first}.lastOrNull{closed(open.substring(0,it))}?:0
+        val found=reply(source.substring(0,start+cut),locale)
+        // The line goes on after this sentence.
+        return if(cut==0||found.isEmpty())found else found.dropLast(1)+found.last().copy(pauseMs=SENTENCE_PAUSE)
+    }
+
+    /** Where each piece stands in the text as the screen sets it, whatever marks were left out on the way; null when it is not there. */
+    fun places(shown:CharSequence,pieces:List<SpokenPiece>):List<IntRange?> {
+        val at=IntArray(shown.length);var size=0
+        val letters=StringBuilder(shown.length)
+        for(i in shown.indices)if(shown[i].isLetterOrDigit()){letters.append(shown[i]);at[size++]=i}
+        fun joined(left:Int)=left>=0&&left+1<size&&at[left]+1==at[left+1]
+        var from=0
+        return pieces.map{piece->
+            val key=piece.text.filter(Char::isLetterOrDigit)
+            var found=if(key.isEmpty())-1 else letters.indexOf(key,from)
+            // A short sentence is not a part of a longer word.
+            while(found>=0&&(joined(found-1)||joined(found+key.length-1)))found=letters.indexOf(key,found+1)
+            if(found<0)null else {
+                from=found+key.length
+                var end=at[from-1]+1
+                while(end<shown.length&&!shown[end].isWhitespace()&&!shown[end].isLetterOrDigit())end++
+                at[found] until end
+            }
+        }
+    }
 }
 
 /** The language a text is written in, so that it is read by a voice of that language. */

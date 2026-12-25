@@ -16,6 +16,9 @@ internal class VoiceCaptureLease(private val onAcquire:()->Unit={}){
     @Synchronized fun release(candidate:Any){if(owner===candidate){owner=null;busy.value=false}}
 }
 internal object VoiceCaptureOwner{
-    // A book read aloud would be heard by the microphone.
-    val lease=VoiceCaptureLease{my.aksara.nativeapp.feature.library.BookListener.pause()}
+    // What is read aloud would be heard by the microphone.
+    val lease=VoiceCaptureLease{
+        my.aksara.nativeapp.feature.library.BookListener.pause()
+        my.aksara.nativeapp.feature.chat.ReplyListener.pause()
+    }
 }
