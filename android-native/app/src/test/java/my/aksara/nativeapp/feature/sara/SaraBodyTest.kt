@@ -5,6 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.sqrt
+import my.aksara.nativeapp.feature.chat.LyricLine
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -94,5 +95,32 @@ class SaraBodyTest {
         said.mouth(10.08f, out); assertEquals(1f, out[0], 0f)
         said.word(5, 11f); said.mouth(11.06f, out); assertEquals(1f, out[1], 0f)
         assertEquals(0f, said.mouth(30f, out), 0f)
+    }
+
+    private val song = SaraSong(listOf(LyricLine(1_000, "mari sini"), LyricLine(3_000, ""), LyricLine(20_000, "lagi satu baris"), LyricLine(60_000, "\u6b4c\u3092\u6b4c\u3046")))
+
+    @Test fun `she sings a line in its own time and is quiet in the music between`() {
+        val out = FloatArray(5)
+        assertFalse(song.sings(0)); assertEquals(0f, song.mouth(500, out), 0f); assertEquals(0, song.letters(500))
+        assertTrue(song.sings(1_100)); assertEquals("the first word is lit whole", 4, song.letters(1_200)); assertEquals(9, song.letters(2_900))
+        assertFalse(song.sings(4_000)); assertTrue(song.sings(21_000)); assertFalse("music for half a minute", song.sings(40_000))
+        assertTrue((1_000L..2_800L step 20).map { song.mouth(it, out) }.count { it == 1f } > 20)
+        assertTrue("another script opens her mouth too", (60_000L..61_000L step 20).any { song.mouth(it, out) == 1f }); assertEquals(1, song.letters(60_050))
+    }
+
+    @Test fun `singing is as slow as everything else`() {
+        val rig = VrmRig(sara); val actor = SaraActor(3); actor.music = true; actor.singing = true; var before: FloatArray? = null; var fastest = 0f; var open = 0f
+        for (frame in 0 until 30 * 60) {
+            val at = frame * 1000L / 30 % 24_000
+            actor.speaking = song.sings(at); actor.level = if (actor.speaking) song.mouth(at, actor.mouth).coerceAtLeast(.3f) else 0f; if (!actor.speaking) actor.mouth.fill(0f)
+            val pose = actor.advance(1 / 30f); rig.apply(pose, 1 / 30f); open = maxOf(open, pose.face["aa"]!!)
+            val now = rig.world.copyOfRange(sara.bones.getValue("head") * 16 + 8, sara.bones.getValue("head") * 16 + 11)
+            before?.let { b -> fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - b[it]) * 30.0).let { d -> d * d } }).toFloat()) }; before = now
+        }
+        assertTrue("fastest $fastest", fastest < .55f); assertTrue("mouth $open", open > .5f)
+    }
+
+    @Test fun `singing is on until it is turned off`() {
+        assertTrue(SaraChoice.of("{}").sing); assertFalse(SaraChoice.of(SaraChoice(sing = false).json()).sing)
     }
 }

@@ -1186,8 +1186,10 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
+                            if(state.messages.isEmpty()&&screenActive&&overlay?.startsWith("voice")!=true)SongOnEmptyChat()
                             }
                             if(ReplyListener.messageId!=null){ReplyReader();ReplyListenBar{followVoice=true}}
+                            else if(state.messages.isNotEmpty()&&screenActive&&overlay?.startsWith("voice")!=true)SongInChat()
                             if(foundShown!=null)ChatFoundBar(foundShown,onMove={found=foundShown.copy(at=it)},onClose={found=null})
                             val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
                             if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(

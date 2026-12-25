@@ -15,10 +15,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** Who appears, and where. [name] is that of the imported character. */
-internal data class SaraChoice(val imported: Boolean = false, val name: String = "", val voice: Boolean = true, val listen: Boolean = true, val music: Boolean = true, val revision: Long = 0) {
-    fun json(): String = JSONObject().put("imported", imported).put("name", name).put("voice", voice).put("listen", listen).put("music", music).put("revision", revision).toString()
+internal data class SaraChoice(val imported: Boolean = false, val name: String = "", val voice: Boolean = true, val listen: Boolean = true, val music: Boolean = true, val sing: Boolean = true, val revision: Long = 0) {
+    fun json(): String = JSONObject().put("imported", imported).put("name", name).put("voice", voice).put("listen", listen).put("music", music).put("sing", sing).put("revision", revision).toString()
     companion object {
-        fun of(text: String?): SaraChoice = runCatching { JSONObject(text!!).let { SaraChoice(it.optBoolean("imported"), it.optString("name").take(60), it.optBoolean("voice", true), it.optBoolean("listen", true), it.optBoolean("music", true), it.optLong("revision")) } }.getOrDefault(SaraChoice())
+        fun of(text: String?): SaraChoice = runCatching { JSONObject(text!!).let { SaraChoice(it.optBoolean("imported"), it.optString("name").take(60), it.optBoolean("voice", true), it.optBoolean("listen", true), it.optBoolean("music", true), it.optBoolean("sing", true), it.optLong("revision")) } }.getOrDefault(SaraChoice())
     }
 }
 

@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.sara
 
 import java.util.Locale
+import my.aksara.nativeapp.feature.chat.LyricLine
+import my.aksara.nativeapp.feature.chat.lineAt
 
 /** The mood of a sentence, found from its words on the phone itself. Uncertain text is calm: a wrong smile is worse than none. */
 internal object SaraFeeling {
@@ -32,6 +34,9 @@ internal class SaraReading(val text: String, private val speed: Float) {
     }
     @Volatile private var shift = 0f; @Volatile private var started = -1f
     val mood by lazy { SaraFeeling.of(text) }
+    val length get() = times.last()
+    /** How many letters have been said at [now]. */
+    fun letters(now: Float): Int { val t = now - started + shift; return if (started < 0 || t < 0) 0 else times.binarySearch(t).let { if (it >= 0) it else -it - 1 }.coerceAtMost(text.length) }
     fun start() = start(seconds())
     fun word(at: Int) = word(at, seconds())
     fun mouth(out: FloatArray) = mouth(seconds(), out)
@@ -55,6 +60,31 @@ internal class SaraReading(val text: String, private val speed: Float) {
     companion object {
         private val epoch = System.nanoTime()
         private fun seconds() = (System.nanoTime() - epoch) / 1e9f
-        fun shape(c: Char) = when (c.lowercaseChar()) { 'a', 'á', 'à' -> 0; 'i', 'y', 'í' -> 1; 'u', 'w', 'ú' -> 2; 'e', 'é', 'è', 'ê' -> 3; 'o', 'ó' -> 4; else -> -1 }
+        fun shape(c: Char) = when (c.lowercaseChar()) { 'a', 'á', 'à' -> 0; 'i', 'y', 'í' -> 1; 'u', 'w', 'ú' -> 2; 'e', 'é', 'è', 'ê' -> 3; 'o', 'ó' -> 4
+            // Another script does not show its vowels to this table; each of its letters still opens the mouth, in a shape of its own.
+            else -> if (c.code >= 0x370 && c.isLetter()) c.code % 5 else -1 }
     }
+}
+
+/**
+ * The mouth for a song. Its words come with the time of each line only, so the letters are spread over the line: slower than
+ * speech, and never so slow that a line lasts through the music after it.
+ */
+internal class SaraSong(private val lines: List<LyricLine>) {
+    private val sung = lines.mapIndexed { i, line ->
+        if (line.text.none { it.isLetterOrDigit() }) null else {
+            val spoken = SaraReading(line.text, 1f).length; val room = ((lines.getOrNull(i + 1)?.atMs ?: (line.atMs + 8_000)) - line.atMs) / 1000f
+            SaraReading(line.text, spoken / minOf(room * .94f, spoken * 2.4f).coerceAtLeast(.2f)).also { it.start(line.atMs / 1000f) }
+        }
+    }
+    /** What the whole song feels like; a face that changes with every line would look nervous. */
+    val mood by lazy { SaraFeeling.of(lines.joinToString("\n") { it.text }) }
+    private fun now(ms: Long) = sung.getOrNull(lines.lineAt(ms))
+    /** Whether words are being sung at [ms], and not only played. */
+    fun sings(ms: Long) = now(ms)?.let { ms / 1000f - lines[lines.lineAt(ms)].atMs / 1000f < it.length } == true
+    fun mouth(ms: Long, out: FloatArray): Float { val line = now(ms); if (line == null) { out.fill(0f); return 0f }; return line.mouth(ms / 1000f, out) }
+    /** The letters of the present line that have been sung, up to the end of a word. */
+    fun letters(ms: Long): Int { val line = now(ms) ?: return 0; val n = line.letters(ms / 1000f)
+        return if (n <= 0) 0 else line.text.indexOfFirstFrom(n - 1) }
+    private fun String.indexOfFirstFrom(from: Int): Int { var i = from; while (i < length && !this[i].isWhitespace()) { if (this[i++].code >= 0x2E80) break }; return i }   // Chinese and Japanese put no spaces between words
 }

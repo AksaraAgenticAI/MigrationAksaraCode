@@ -21,6 +21,7 @@ import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
 import my.aksara.nativeapp.feature.chat.LiveMusic
 import my.aksara.nativeapp.feature.chat.LyricLine
+import my.aksara.nativeapp.feature.chat.SongOnStage
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.chat.ThoughtState
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
@@ -299,6 +300,8 @@ private val announcements=BackgroundAnnouncements()
     RegisterControls(entries)
     val music=entries.any{it.activity.module=="music"&&it.activity.media?.playing==true}
     DisposableEffect(music){LiveMusic.playing=music;onDispose{LiveMusic.playing=false}}
+    val song=entries.firstOrNull{it.activity.module=="music"&&it.activity.media!=null}?.activity?.media
+    DisposableEffect(song){SongOnStage.song=song;onDispose{SongOnStage.song=null}}
     val update by UpdateCenter.state.collectAsState()
     val updating=updateActivity(update)
     if(updating!=null&&update.release!=null)DisposableEffect(Unit){

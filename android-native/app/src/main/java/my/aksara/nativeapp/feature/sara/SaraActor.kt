@@ -18,6 +18,8 @@ internal class SaraActor(seed: Int = 7) {
     @Volatile var speaking = false
     @Volatile var thinking = false
     @Volatile var music = false
+    /** Her words are a song: she sways with it and her hands take their time. */
+    @Volatile var singing = false
     @Volatile var mood = Mood.CALM
     /** How loud she speaks, 0 to 1. */
     @Volatile var level = 0f
@@ -61,13 +63,13 @@ internal class SaraActor(seed: Int = 7) {
     fun advance(seconds: Float): VrmPose {
         val dt = seconds.coerceIn(0f, .1f); time += dt
         fun ease(now: Float, to: Float, rate: Float) = now + (to - now) * (1 - exp(-rate * dt))
-        sway = ease(sway, if (music && !speaking && !listening) 1f else 0f, 1.2f); heard = ease(heard, if (speaking) level else 0f, 5f)
+        sway = ease(sway, if (music && (singing || !speaking) && !listening) 1f else 0f, 1.2f); heard = ease(heard, if (speaking) level else 0f, 5f)
         val touch = !fingerX.isNaN(); touched = ease(touched, if (touch) 1f else 0f, 4f)
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
         // The head: to one side when she listens, away and up when she thinks, a small nod with her own words.
-        val nod = sin(time * 2.1).toFloat() * .035f * heard
+        val nod = sin(time * 2.1).toFloat() * .035f * heard * (if (singing) .4f else 1f)
         val headX = when { thinking -> -.09f; listening -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod
         val headY = if (thinking) side * .16f else if (touch) fingerX.coerceIn(-1f, 1f) * .22f else glanceX * .1f
         val headZ = when { listening -> side * .12f; thinking -> side * .06f; mood == Mood.HAPPY -> side * .07f; else -> side * .02f }
@@ -97,7 +99,7 @@ internal class SaraActor(seed: Int = 7) {
         if (speaking && time > gestureUntil && time > gestureAt && level > .16f) {
             // A hand joins a stressed word, never the same way twice in a row.
             do gesture = 1 + random.nextInt(4) while (gesture == lastGesture)
-            lastGesture = gesture; gestureUntil = time + 1.3 + random.nextDouble() * 1.4; gestureAt = gestureUntil + .5 + random.nextDouble() * 2.2
+            lastGesture = gesture; gestureUntil = time + (1.3 + random.nextDouble() * 1.4) * (if (singing) 2 else 1); gestureAt = gestureUntil + .5 + random.nextDouble() * (if (singing) 4.4 else 2.2)
         }
         if (!speaking && gesture != 0 || time > gestureUntil) gesture = 0
         when {

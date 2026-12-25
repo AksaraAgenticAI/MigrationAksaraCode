@@ -195,11 +195,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(!chat.busy&&chat.memoryEnabled&&runtime.latest["dreaming.memory"]?.status=="running"){
         add(WorkspaceActivity("Dreaming Memory",ThoughtState.REMEMBERING.label(english),thought=ThoughtState.REMEMBERING))
     }
-    if(runtime.latest["today.navigation"]?.status=="active"){
-        val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
-        val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
-        add(WorkspaceActivity("Navigation",guidance.ifBlank{if(english)"Guiding route" else "Mengikuti laluan"},progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},module="today"))
-    }
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()},startedAtElapsedMs=media.startedAtElapsedMs))
     if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Generate Image","Generating Image",module="studio"))
     if(runtime.latest["video.generate"]?.status=="running"){
@@ -405,7 +400,7 @@ private fun ThoughtState.shape()=when(this){
                 else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else if(open)10.dp else 6.dp)) {
                 val headline=!open||display.media==null
-                val lyric=if(open)null else display.media?.takeIf{it.playing}?.let{it.lyrics.getOrNull(rememberLyricLine(it))?.text?.ifEmpty{null}}
+                val lyric=if(open)null else if(display.module=="music"&&SongOnStage.sung)display.media?.title?.ifBlank{null} else display.media?.takeIf{it.playing}?.let{it.lyrics.getOrNull(rememberLyricLine(it))?.text?.ifEmpty{null}}
                 if(headline)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)

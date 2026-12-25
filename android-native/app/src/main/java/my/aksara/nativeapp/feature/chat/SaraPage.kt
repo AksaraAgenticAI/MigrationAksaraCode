@@ -43,6 +43,7 @@ import my.aksara.nativeapp.feature.sara.*
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraCompactSelector("Voice Chat",listOf("On","Off"),if(choice.voice)"On" else "Off"){save(choice.copy(voice=it=="On"))}
             AksaraCompactSelector(uiLabel("Listen","Dengar"),listOf("On","Off"),if(choice.listen)"On" else "Off"){save(choice.copy(listen=it=="On"))}
+            AksaraCompactSelector(uiLabel("Sings with Mochy","Menyanyi dengan Mochy"),listOf("On","Off"),if(choice.sing)"On" else "Off"){save(choice.copy(sing=it=="On"))}
             AksaraCompactSelector(uiLabel("Moves to Music","Ikut Muzik"),listOf("On","Off"),if(choice.music)"On" else "Off"){save(choice.copy(music=it=="On"))}
         }
     }

@@ -34,13 +34,10 @@ class WorkspaceActivityPolicyTest {
         assertEquals(started,operation.startedAtElapsedMs)
     }
 
-    @Test fun navigationAndDownloadExposeOnlyMeasuredProgress(){
-        val active=activeWorkspaceOperations(ChatState(),snapshot(
-            "today.navigation" to "active","today.navigation.guidance" to "Turn left",
-            "today.navigation.progress" to "35","model.operation" to "downloading","model.progress" to "64"))
-        assertEquals(35,active.single{it.label=="Navigation"}.progress?.percent)
+    @Test fun downloadExposesOnlyMeasuredProgress(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "downloading","model.progress" to "64"))
         assertEquals(64,active.single{it.label=="Model"}.progress?.percent)
-        assertNull(activeWorkspaceOperations(ChatState(),snapshot("today.navigation" to "idle","today.navigation.progress" to "35")).firstOrNull())
+        assertNull(activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "idle","model.progress" to "35")).firstOrNull())
     }
 
     @Test fun researchProgressUsesTheKnownEvidenceAngleCount(){
@@ -100,8 +97,8 @@ class WorkspaceActivityPolicyTest {
 
     @Test fun workOwnedByACardCarriesThatCardsLogo(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","video.generate" to "running","studio.enhance" to "running",
-            "studio.speech" to "playing","writing.export" to "running","today.navigation" to "active","media.process" to "running")).associateBy{it.label}
-        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Studio Audio" to "studio","Typewriter" to "writing","Navigation" to "today")) {
+            "studio.speech" to "playing","writing.export" to "running","media.process" to "running")).associateBy{it.label}
+        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Studio Audio" to "studio","Typewriter" to "writing")) {
             assertEquals(label,module,active.getValue(label).module)
             assertNotNull(label,my.aksara.nativeapp.feature.dashboard.dashboardModule(module)?.artwork)
         }

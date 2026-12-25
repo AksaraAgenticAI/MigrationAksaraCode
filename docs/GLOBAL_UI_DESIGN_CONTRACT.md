@@ -195,3 +195,8 @@ Owner-approved 2026-12-26 (Today, widgets and the kittens' eyes):
 - Customize → Wallpaper and Character: Use on Your Phone is a centred button with an icon like Import video, without a line of explanation.
 - A kitten closes its eyes with its own fur. The lid keeps the shape of its rim while it travels, and the fur behind it stretches up to the brow and the cheek, so no second picture lies over the face. Where the lids meet is a soft shade that tapers before the corners, never a drawn line. Fur swings a little after a movement stops, and single hairs lean with their tuft.
 - In Warden an icon on a disc has the same white ink as every other icon on glass. Red is kept for something that is blocked and for the button that deletes.
+
+Owner-approved 2026-12-26 (Sara sings, mockup approved):
+
+- While Mochy plays, an empty Main Chat shows the words in the left column and Sara below them; the wallpaper keeps the right side. The line being sung is large and lit word by word, two lines before and after it are quieter. In a conversation she stands small above the composer beside the present line and the next one, and takes no room when a song has no timed words.
+- The voice is the singer's; Sara only moves her lips, and slowly. The island shows the title while the words stand in the chat. She makes way for a keyboard, for a reply that is read and for Voice Chat, lets touches through, and is turned off with Customize → Character → Sings with Mochy.
