@@ -126,7 +126,7 @@ if [[ "$part" != capture ]]; then
   recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
   [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
   sleep 2
-  suites=(VisualHostLifecycleTest NativeSessionPersistenceTest KeptTypefacesTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
+  suites=(VisualHostLifecycleTest NativeSessionPersistenceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
     CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
     feature.backup.BackupRestoreTest feature.library.BookListenTest)

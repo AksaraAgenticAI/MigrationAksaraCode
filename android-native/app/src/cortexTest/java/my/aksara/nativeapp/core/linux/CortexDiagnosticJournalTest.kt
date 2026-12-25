@@ -6,7 +6,7 @@ import java.nio.file.Files
 import java.io.File
 
 class CortexDiagnosticJournalTest {
-    @Test fun historyIsChronologicalBoundedAndOwnedByOneAgent() {
+    @Test fun historyIsChronologicalAndBounded() {
         val dir=Files.createTempDirectory("cortex-journal").toFile()
         try {
             val journal=CortexDiagnosticJournal(dir,"opencode")
@@ -14,7 +14,7 @@ class CortexDiagnosticJournalTest {
             val tail=journal.tail()
             assertEquals(2,tail.size);assertTrue(tail[0].endsWith("stage products running"))
             assertTrue(tail[1].endsWith("EXIT 17; completed=false"))
-            assertTrue(CortexDiagnosticJournal(dir,"other").tail().isEmpty())
+            assertThrows(IllegalArgumentException::class.java){CortexDiagnosticJournal(dir,"other")}
             File(dir,"opencode.log").writeText("x".repeat(1024*1024+1))
             journal.append("next operation")
             assertTrue(File(dir,"opencode.previous.log").isFile)

@@ -23,7 +23,7 @@ Stream's screens are Aksara's. `newpipe/overlay/` holds the complete layouts, dr
 
 ## Stream's saved state
 
-Upstream marks the fields that survive a recreated screen with `@State` from `com.evernote:android-state`. That library is under EPL-1.0, which does not fit the GPL, so `renamePackages` in `upstreams.json` points the import at `org.schabi.newpipe.aksara.State`, and `SavedFields` keeps those fields in Android's own `Bundle`. `StreamSavedStateTest` checks each screen.
+Upstream marks the fields that survive a recreated screen with `@State` from `com.evernote:android-state`. That library is under EPL-1.0, which does not fit the GPL, so `renamePackages` in `upstreams.json` points the import at `org.schabi.newpipe.aksara.State`, and `SavedFields` keeps those fields in Android's own `Bundle`. `StreamSavedStateTest` checks each screen, and `StreamSavedStateDeviceTest` the round trip.
 
 ## Updating a pin
 
