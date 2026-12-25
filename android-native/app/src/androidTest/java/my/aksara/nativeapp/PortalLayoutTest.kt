@@ -58,6 +58,21 @@ class PortalLayoutTest {
         compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
     }
 
+    /** Search Chats replaces the cards with the conversation, and a tap closes the Dashboard at that message. */
+    @Test fun searchChatsOpensTheConversationAtTheMessage(){
+        val old=listOf(Message("a1","user","Resipi rendang"),Message("a2","assistant","Rendang perlukan kerisik."))
+        val current=listOf(Message("b1","user","Cuaca esok"),Message("b2","assistant","Hujan petang."))
+        val state=mutableStateOf(ChatState(loaded=true,messages=current,archive=old+current,sessionStarts=listOf("a1","b1")))
+        compose.setContent { AksaraScreen(state.value,initialOverlay="dashboard",onRestoreSession={state.value=state.value.copy(messages=old)}) }
+        compose.onNodeWithTag("dashboard-search").performClick()
+        compose.onNodeWithTag("dashboard-search-field").performTextInput("kerisik")
+        compose.waitUntil(5_000L){compose.onAllNodesWithTag("chat-search-hit").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag("dashboard-grid").assertDoesNotExist()
+        compose.onNodeWithTag("chat-search-hit").performClick()
+        compose.waitUntil(5_000L){compose.onAllNodesWithTag("chat-found").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("Rendang perlukan kerisik.").assertIsDisplayed()
+    }
+
     @Test fun literatureOpenedFromTheDashboardReturnsThere(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
@@ -76,7 +91,7 @@ class PortalLayoutTest {
             Box(Modifier.fillMaxSize()) {
                 ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
                 CompositionLocalProvider(LocalBackdrop provides scene) {
-                    CortexDashboard(rememberLazyGridState(),onClose={dialogs.closeDialog()},onOpen={dialogs.openFromDashboard(it)},
+                    CortexDashboard(rememberLazyGridState(),dialogs.tutorialSearch,{dialogs.tutorialSearch=it},onClose={dialogs.closeDialog()},onOpen={dialogs.openFromDashboard(it)},
                         onTutorials={dialogs.openFromDashboard("Tutorial Library",it)})
                 }
             }
@@ -90,13 +105,20 @@ class PortalLayoutTest {
             compose.onNodeWithTag("dashboard-module-cortex-$id").assertIsDisplayed().performClick()
             opens(target)
         }
-        compose.waitUntil(5_000L){runCatching{grid.performScrollToNode(hasText("Linux Fundamentals"))}.isSuccess}
-        compose.onNodeWithText("Linux Fundamentals").performClick()
-        compose.runOnIdle{assertEquals("Linux Fundamentals",dialogs.tutorialSubject)}
+        compose.waitUntil(5_000L){runCatching{grid.performScrollToNode(hasText("Terminal"))}.isSuccess}
+        compose.onNodeWithText("Terminal").performClick()
+        compose.runOnIdle{assertEquals("Terminal",dialogs.tutorialSubject)}
         opens("Tutorial Library")
         compose.onNodeWithTag("cortex-dashboard-search").performClick()
-        compose.runOnIdle{assertEquals("",dialogs.tutorialSubject)}
+        compose.onNodeWithTag("cortex-dashboard-search-field").performTextInput("nano")
+        compose.onNodeWithTag("tutorial-edit-file").performClick()
+        compose.runOnIdle{assertEquals("edit-file",dialogs.tutorialSubject)}
+        // The place a tutorial opens returns to that tutorial, and the Dashboard keeps the search.
+        compose.runOnIdle{dialogs.openFromTutorial(CortexTutorialPlace.KEYBOARD);assertEquals("Settings:Keyboard",dialogs.dialog);dialogs.closeDialog()}
         opens("Tutorial Library")
+        compose.onNodeWithTag("tutorial-edit-file").assertIsDisplayed()
+        compose.onNodeWithTag("cortex-dashboard-search-close").performClick()
+        compose.onNodeWithTag("cortex-dashboard-grid").assertIsDisplayed()
         // The same Keyboard page opened from Settings returns to Settings.
         compose.runOnIdle{dialogs.openFromHeader("Settings");dialogs.dialog="Settings:Keyboard";dialogs.closeDialog();assertEquals("Settings",dialogs.dialog)}
     }

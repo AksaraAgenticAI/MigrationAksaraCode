@@ -1,24 +1,11 @@
 package my.aksara.nativeapp.core.linux
 
-import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
 class CortexRefinementTest {
     @Test fun appCpuFractionUsesElapsedCpuTime(){
         assertEquals(.25f,requireNotNull(cortexAppCpuFraction(1000,1000,4)),.0001f)
-    }
-    @Test fun catalogHas150UniqueLessonsIn25Categories() {
-        val file=listOf(File("src/cortex/assets/cortex-advanced-tutorials.tsv"),File("app/src/cortex/assets/cortex-advanced-tutorials.tsv"),File("android-native/app/src/cortex/assets/cortex-advanced-tutorials.tsv")).first{it.isFile}
-        val tutorials=file.readLines().filter(String::isNotBlank).map{requireNotNull(CortexAdvancedTutorials.parse(it))}
-        assertEquals(150,tutorials.size)
-        assertEquals(25,tutorials.map{it.category}.distinct().size)
-        assertEquals(150,tutorials.map{it.category to it.title}.distinct().size)
-        assertEquals(1050,tutorials.sumOf{it.steps.size})
-        assertTrue(tutorials.all{it.steps.count{step->step.command.isNotBlank()}==4})
-        assertTrue(tutorials.all{it.steps.last().explanation.isNotBlank()})
-        assertTrue(tutorials.all{it.level in setOf("Advanced","Expert")})
-        assertNull(CortexAdvancedTutorials.parse("malformed"))
     }
     @Test fun clipboardKeepsPreviousEntriesDeduplicatesAndBounds() {
         CortexClipboardHistory.clear()

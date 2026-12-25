@@ -35,7 +35,11 @@ test("a card needs a wired route or an Activity that resolves in this package",(
   assert.ok(screen.includes('"'+route+'"')||overlay.includes('"'+route+'"'),route);
 });
 
-test("panel content follows the approved order with only New Chat fixed",()=>{
+test("panel content follows the approved order with Search Chats fixed above and New Chat below",()=>{
+ const fixed=['"dashboard-search"','ChatSearchResults(','item("heading"'].map(x=>panel.indexOf(x));
+ assert.ok(fixed.every((at,i)=>at>0&&(i===0||at>fixed[i-1])),fixed.join());
+ // Meaning is a read of the existing memory index, never a second store or a request to a provider.
+ assert.match(read(main+"feature/chat/ChatDerivedContextCoordinator.kt"),/fun searchMeaning\([\s\S]{0,600}searchArchive\(/);
  const order=['item("heading"','itemsIndexed(modules','item("chats-divider"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(panel,/DashboardHeading\("Explore AKSARA"\)/);

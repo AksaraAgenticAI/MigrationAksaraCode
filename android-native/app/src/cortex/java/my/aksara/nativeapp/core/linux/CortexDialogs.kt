@@ -37,6 +37,9 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
     var dialogOrigin by mutableStateOf("")
     var tutorialSubject by mutableStateOf("")
         private set
+    /** What is typed in the Dashboard's search; null while its pill rests. Kept while a found tutorial is open. */
+    var tutorialSearch by mutableStateOf<String?>(null)
+    private var fromTutorial by mutableStateOf(false)
     var selectedMessage by mutableStateOf<CortexMessageSelection?>(null)
     var clipboardItems by mutableStateOf(emptyList<String>())
     var browserRequest by mutableStateOf<String?>(null)
@@ -49,17 +52,26 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
     }
     /** Opened from the header, so closing it returns to the workspace. */
-    fun openFromHeader(destination:String){dialogOrigin="";dialog=destination}
+    fun openFromHeader(destination:String){dialogOrigin="";fromTutorial=false;tutorialSearch=null;dialog=destination}
     /** Opened from the Dashboard, so closing it returns there. */
     fun openFromDashboard(destination:String,tutorialSubject:String=""){
         this.tutorialSubject=tutorialSubject
         dialogOrigin=DASHBOARD
+        fromTutorial=false
         dialog=destination
+    }
+    /** The place a tutorial is about; closing it returns to that tutorial. */
+    fun openFromTutorial(place:CortexTutorialPlace){
+        fromTutorial=true
+        dialog=place.route
     }
     /** One step back: a page returns to the page it was opened from. */
     fun closeDialog(){
         clipboardItems=emptyList()
+        val tutorial=fromTutorial&&CortexTutorialPlace.entries.any{it.route==dialog}
+        if(tutorial)fromTutorial=false
         dialog=when {
+            tutorial -> "Tutorial Library"
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
                 if(dialogOrigin==DASHBOARD) "Doctor" else "Settings:Doctor"
             dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
@@ -118,7 +130,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             }
         }
     }
-    if(dialog==CortexDialogState.DASHBOARD && browserRequest==null)CortexDashboard(dashboardScroll,onClose={closeDialog()},
+    if(dialog==CortexDialogState.DASHBOARD && browserRequest==null)CortexDashboard(dashboardScroll,tutorialSearch,{tutorialSearch=it},onClose={closeDialog()},
         onOpen={openFromDashboard(it)},onTutorials={openFromDashboard("Tutorial Library",it)})
     else if(dialog=="MCP Plugins" && browserRequest==null){
         my.aksara.nativeapp.feature.chat.McpPluginsDialog(onClose={closeDialog()})
@@ -170,7 +182,9 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
                     CortexProjectFiles(inspector,vm,target)
                 }
-                "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject)
+                "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject){place->
+                    if(place==CortexTutorialPlace.TERMINAL){dialog="";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN)} else openFromTutorial(place)
+                }
                 "Settings" -> SettingsMenu()
                 "Account" -> LocalAccountSettings()
                 "Keyboard" -> AksaraSettingsCluster {

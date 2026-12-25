@@ -597,7 +597,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         onOverlayVisibilityChange = { overlayVisible=it }, sharedOverlay=workspaceChatOverlay,
         onOpenLinux={navigation.linux()},
         onOpenToday={navigation.today()},
-        onPinSession=vm::pinSession,onRenameSession=vm::renameSession,
+        onPinSession=vm::pinSession,onRenameSession=vm::renameSession,onSearchMeaning=vm::searchMeaning,
         onTaskStatus={vm.showTaskQueueStatus(taskStatusLabel)},
         screenActive=currentPage==chatPage && !todayOpen,
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
@@ -736,6 +736,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},onTaskStatus:()->Boolean={false},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     onNewSession:()->Boolean={onClear();true},
+    onSearchMeaning:suspend(String)->List<String> = {emptyList()},
     onPinSession:suspend(String,Boolean)->Boolean={_,_->false},onRenameSession:suspend(String,String)->Boolean={_,_->false},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
      attachmentPreviews:List<Attachment> = emptyList(),sentAttachmentPreviews:Pair<String,List<Attachment>>?=null,onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")}) {
@@ -887,6 +888,26 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             if(!saved.follow)list.scrollToItem(saved.index.coerceIn(0,state.messages.size),saved.offset)
         }
         checkpointRestored=true
+    }
+    // A result of Search Chats: brought to the top of the chat and lit for a moment.
+    var found by remember { mutableStateOf<ChatFound?>(null) }
+    val foundShown=found?.takeIf{target->state.messages.any{it.id==target.id}}
+    val foundLight=remember{androidx.compose.animation.core.Animatable(0f)}
+    LaunchedEffect(foundShown) {
+        val target=foundShown?:return@LaunchedEffect
+        val index=state.messages.indexOfFirst{it.id==target.id}
+        autoFollow=false
+        foundLight.snapTo(1f)
+        // The first item is the leading slot.
+        list.scrollToItem(index+1)
+        withFrameNanos { }
+        val layout=list.layoutInfo
+        val height=layout.visibleItemsInfo.firstOrNull{it.index==index+1}?.size?:0
+        val room=layout.viewportEndOffset-layout.afterContentPadding
+        // A long answer opens at the words, not at its first line.
+        if(height>room)list.scrollBy((height*ChatSearch.depth(state.messages[index],target.query)-room*.3f).coerceAtLeast(0f))
+        kotlinx.coroutines.delay(1_100)
+        foundLight.animateTo(0f,androidx.compose.animation.core.tween(700))
     }
     val checkpointAction by rememberUpdatedState(onWorkspaceCheckpoint)
     val checkpointMessageId by rememberUpdatedState(state.messages.lastOrNull()?.id)
@@ -1129,7 +1150,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
-                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
+                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
                                     if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
                                         listening=listen.activeId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
@@ -1164,6 +1185,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                 }
                             }
                             }
+                            if(foundShown!=null)ChatFoundBar(foundShown,onMove={found=foundShown.copy(at=it)},onClose={found=null})
                             val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
                             if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
@@ -1313,7 +1335,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 )) {
                 if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive,onClose={dismissOverlay()},onNavigate={open(it)},
                     onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},
-                    onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession)
+                    onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession,
+                    onSearchMeaning=onSearchMeaning,onFound={hit,query->
+                        autoFollow=false
+                        found=ChatFound(hit.messages.map{it.id}.ifEmpty{listOfNotNull(hit.target?.id)},hit.messages.lastIndex.coerceAtLeast(0),query).takeIf{it.ids.isNotEmpty()}
+                        if(state.messages.none{it.id==found?.id}){cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(hit.session.startId)}
+                    })
                 else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCamera=onCamera,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {

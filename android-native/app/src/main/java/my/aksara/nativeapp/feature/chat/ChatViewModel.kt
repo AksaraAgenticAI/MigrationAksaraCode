@@ -384,6 +384,14 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
+    /** For Search Chats: conversations with the same meaning, from the recall index on this device. */
+    suspend fun searchMeaning(query:String):List<String> {
+        if(!state.value.memoryEnabled)return emptyList()
+        return try{derivedContext.searchMeaning(query)}
+        catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){emptyList()}
+        catch(_:LinkageError){emptyList()}
+    }
     fun restoreSession(startId: String) {
         if (state.value.busy||archiveMutation) return
         journeyGeneration++
