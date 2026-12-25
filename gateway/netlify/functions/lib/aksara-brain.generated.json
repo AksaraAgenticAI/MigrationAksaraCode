@@ -168,7 +168,7 @@
    "domain": "memory",
    "title": "Kawalan, pembetulan dan pemadaman memori",
    "gist": "padam atau betulkan memori yang salah, edit nota, Memory Summary, matikan memori, lupakan maklumat, sync peranti | delete memory, fix a wrong memory, edit notes, forget, memory off, export, device sync",
-   "text": "KAWALAN MEMORI: Memory Summary ialah nota kanonik yang boleh dibaca, disunting atau dipadam. Pembetulan dan pemadaman direkod sebagai revision marker supaya nilai lama tidak kembali sebagai fakta semasa, termasuk selepas penyegerakan. Jangan pulihkan perkara yang pengguna padam. Memory OFF menghentikan penggunaan memori dan membersihkan indeks vector serta graph; Clear Memory memadam nota, matlamat dan kemahiran tersimpan tetapi mengekalkan sejarah chat. Hanya resit Android mengesahkan simpanan, perubahan atau pemadaman. Pemadaman setempat tidak menjamin rekod di pihak provider atau fail yang sudah dieksport turut dipadam."
+   "text": "KAWALAN MEMORI: Memory Summary ialah nota kanonik yang boleh dibaca, disunting atau dipadam. Pembetulan dan pemadaman direkod sebagai revision marker supaya nilai lama tidak kembali sebagai fakta semasa, termasuk selepas penyegerakan. Jangan pulihkan perkara yang pengguna padam. Memory OFF menghentikan penggunaan memori dan membersihkan indeks vector serta graph; Clear Memory memadam nota dan kemahiran tersimpan tetapi mengekalkan sejarah chat. Hanya resit Android mengesahkan simpanan, perubahan atau pemadaman. Pemadaman setempat tidak menjamin rekod di pihak provider atau fail yang sudah dieksport turut dipadam."
   },
   {
    "id": "voice-audio",
@@ -238,7 +238,7 @@
    "domain": "experience",
    "title": "Customize: tema, warna dan wallpaper",
    "gist": "tukar tema, warna ikon, warna fon, wallpaper, guna video sendiri sebagai wallpaper, bahasa aplikasi, reset | themes, icon and font colors, wallpapers, video wallpaper, app language, reset",
-   "text": "CUSTOMIZE: tema Liquid Glass (lalai), Light Mode dan Dark Mode; App Language English (lalai) atau Bahasa Melayu; Icon Color dan Font Color ialah dua pilihan berasingan dengan lapan swatch, lalai putih, dan pratonton langsung. Wallpaper lalai ialah A Parliament of Kittens: lima anak kucing mengintai dari tepi pintu. Satu lagi ialah Rose in the Mist: hutan berkabus dan pokok maple merah. Kedua-duanya mempunyai versi statik dan Live Wallpaper (Android 13 ke atas): anak kucing memandang keliling, mengikut jari, berkelip dan tidur; kabus, cahaya, burung dan daun bergerak ditiup angin. Pengguna boleh mengimport gambar, atau video sehingga 1080x1920 yang dimainkan tanpa audio. Reset to Default memulihkan semua penampilan sekali gus. Bahasa aplikasi tidak menukar bahasa chat."
+   "text": "CUSTOMIZE: tema Liquid Glass (lalai), Light Mode dan Dark Mode; App Language English (lalai) atau Bahasa Melayu; Icon Color dan Font Color ialah dua pilihan berasingan dengan lapan swatch, lalai putih, dan pratonton langsung. Wallpaper lalai ialah A Parliament of Kittens: lima anak kucing memegang tepi skrin. Satu lagi ialah Rose in the Mist: hutan berkabus dan pokok maple merah. Kedua-duanya mempunyai versi statik dan Live Wallpaper (Android 13 ke atas): anak kucing memandang keliling, mengikut jari, berkelip dan tidur; kabus, cahaya, burung dan daun bergerak ditiup angin. Pengguna boleh mengimport gambar, atau video sehingga 1080x1920 yang dimainkan tanpa audio. Reset to Default memulihkan semua penampilan sekali gus. Bahasa aplikasi tidak menukar bahasa chat."
   },
   {
    "id": "liquid-touch",

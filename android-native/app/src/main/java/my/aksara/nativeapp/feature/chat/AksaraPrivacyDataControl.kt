@@ -94,7 +94,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
             PrivacyNote(uiLabel("Review and delete local chat history, Dreaming Memory, drafts, Voice Notes and saved chat connections. Studio, profile, Cortex files and remote provider records are not deleted.","Semak dan padam sejarah chat setempat, Dreaming Memory, draf, Nota Suara dan sambungan chat yang disimpan. Studio, profil, fail Cortex dan rekod penyedia di awan tidak dipadam."))
             if(!confirmErase)AksaraButton(uiLabel("Review local deletion","Semak pemadaman setempat"),{confirmErase=true},Modifier.fillMaxWidth(),height=38.dp,enabled=enabled&&!erasing)
             else{
-                PrivacyNote(uiLabel("This also clears saved AI provider credentials, MCP registrations, device links and personal goals. This cannot be undone.","Tindakan ini turut memadam kelayakan penyedia AI yang disimpan, pendaftaran MCP, pautan peranti dan matlamat peribadi. Tindakan ini tidak boleh dibuat asal."))
+                PrivacyNote(uiLabel("This also clears saved AI provider credentials, MCP registrations and device links. This cannot be undone.","Tindakan ini turut memadam kelayakan penyedia AI yang disimpan, pendaftaran MCP dan pautan peranti. Tindakan ini tidak boleh dibuat asal."))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     AksaraButton(uiLabel("Cancel","Batal"),{confirmErase=false},Modifier.weight(1f),height=38.dp)
                     AksaraButton(uiLabel("Delete data","Padam data"),{

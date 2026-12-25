@@ -200,7 +200,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     messages=restored,restoredWorkspace=acceptedWorkspace,
                     memoryEnabled = savedContext.memoryEnabled && contextReadable, memoryNotes = if(contextReadable)savedContext.memoryNotes else "",
                     learning=AksaraContinuousLearning.snapshot(savedContext),
-                    personalGoals=if(contextReadable&&savedContext.memoryEnabled)savedContext.personalGoals else emptyList(),
                     pendingDrafts = drafts) }
                 if(archive!=snapshot.messages)persistArchive()
                 scheduleDeferredMemory()
@@ -310,9 +309,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             }
         }
     }
-    fun setMemory(enabled: Boolean, notes: String) = setMemoryInternal(enabled,notes,false)
-    internal fun clearMemory() = setMemoryInternal(false,"",true)
-    private fun setMemoryInternal(enabled:Boolean,notes:String,clearGoals:Boolean) {
+    fun setMemory(enabled: Boolean, notes: String) = setMemoryInternal(enabled,notes)
+    internal fun clearMemory() = setMemoryInternal(false,"")
+    private fun setMemoryInternal(enabled:Boolean,notes:String) {
         if (!state.value.loaded || !contextReadable || state.value.busy || archiveMutation) {
             mutable.update { it.copy(error = "Memory settings could not be saved yet. The original file is kept.") }
             return
@@ -331,7 +330,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val beforeMemoryEdit = savedContext
         val beforeSummaryStatus = state.value.summaryStatus
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes,
-            personalGoals=if(clearGoals)emptyList() else savedContext.personalGoals,
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
             learning=if(!enabled&&notes.isBlank())LearningLedger() else if(!enabled||notes!=savedContext.memoryNotes)
@@ -354,7 +352,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
         mutable.update { it.copy(memoryEnabled = enabled, memoryNotes = savedContext.memoryNotes,
-            personalGoals=if(enabled)savedContext.personalGoals else emptyList(),
             learning=AksaraContinuousLearning.snapshot(savedContext),
             summaryStatus=if(beforeMemoryEdit.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus) }
         viewModelScope.launch {
@@ -371,7 +368,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     savedContext = beforeMemoryEdit
                     mutable.update { it.copy(memoryEnabled = beforeMemoryEdit.memoryEnabled,
                         memoryNotes = beforeMemoryEdit.memoryNotes,
-                        personalGoals=if(beforeMemoryEdit.memoryEnabled)beforeMemoryEdit.personalGoals else emptyList(),
                         learning = AksaraContinuousLearning.snapshot(beforeMemoryEdit),
                         summaryStatus = beforeSummaryStatus,
                         error = "Memory notes could not be saved. Try again.") }

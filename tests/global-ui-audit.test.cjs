@@ -123,8 +123,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const memoryOwner=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(screen,/onClearMemory=vm::clearMemory/);
   assert.match(overlay,/onClearMemory=onClearMemory/);
-  assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,"",true\)/);
-  assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
+  assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,""\)/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
 });
