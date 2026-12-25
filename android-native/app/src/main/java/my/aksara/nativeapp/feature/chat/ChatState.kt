@@ -10,8 +10,6 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val resumedFromHistory: Boolean = false,
     val lastProvider: String = "", val lastModel: String = "", val lastResearchStatus: String = "", val lastToolsUsed: List<String> = emptyList(),
     val lastEvidenceLevel: String = "not_checked", val lastReviewApplied: Boolean? = null,
-    val capabilities: List<P3Intelligence.Capability> = emptyList(),
-    val modelRegistry: List<P3Intelligence.ModelInfo> = emptyList(),
     val pendingDrafts: List<PendingDraft> = emptyList(),
     val completedRequests: Int = 0, val failedRequests: Int = 0,
     val executionTools:Map<String,String> = emptyMap(), val nativeTrace:NativeRequestTrace?=null, val responsePhase: String = "idle", val lastRequestMs:Long?=null, val lastFirstTokenMs:Long?=null, val healthRoundTripMs:Long?=null, val providerRefreshing:Boolean=false,

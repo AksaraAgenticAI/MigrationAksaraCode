@@ -32,7 +32,6 @@ internal object TodayDevelopmentSource {
     const val ANDROID_REPO="https://api.github.com/repos/AksaraAgenticAI/MigrationAksaraCode"
     const val WEB_REPO="https://api.github.com/repos/ShaifulRidhwan/shaifulridhwan-penulispuisigayabebas"
     const val GATEWAY_BRANCH="native-gateway"
-    val encodedBranch: String get()=java.net.URLEncoder.encode(ANDROID_BRANCH,"UTF-8")
 }
 internal enum class TodayFreshness { LIVE, CACHED, STALE, UNAVAILABLE }
 internal data class TodayFeed<T>(

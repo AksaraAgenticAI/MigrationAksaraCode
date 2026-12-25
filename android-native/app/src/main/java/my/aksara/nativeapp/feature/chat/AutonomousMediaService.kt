@@ -27,6 +27,9 @@ internal object AutonomousVideo {
     data class Spec(val seconds:Int,val width:Int,val height:Int,
         val scene:AutonomousScene.Plan=AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara"),val fps:Int=24,val backgroundArtifactId:String?=null)
     private val request=Regex("""^(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|bina|create|generate|render|animasikan)\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:video|animasi|animation)\s+.+$""",RegexOption.IGNORE_CASE)
+    private val portraitWords=Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE)
+    private val frameRateWords=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE)
+    private val durationWords=Regex("""(\d{1,4})\s*(?:saat|seconds?|sec)\b""",RegexOption.IGNORE_CASE)
     fun matches(text:String):Boolean=text.length<=4000&&!text.contains('\n')&&request.matches(text.trim())
     val frameRates=listOf(24,30)
     fun validDimensions(width:Int,height:Int)=(width to height) in setOf(1280 to 720,1920 to 1080,720 to 1280,1080 to 1920)
@@ -36,37 +39,37 @@ internal object AutonomousVideo {
         require(!unsupportedResolution.containsMatchIn(text)){"Video resolution: choose 720p or 1080p."}
         val explicitRes=Regex("""\b(\d{3,4})p\b""",RegexOption.IGNORE_CASE).findAll(text)
         require(explicitRes.all{it.groupValues[1] in setOf("720","1080")}){"Video resolution: choose 720p or 1080p."}
-        val explicitFps=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE).findAll(text)
+        val explicitFps=frameRateWords.findAll(text)
         require(explicitFps.all{it.groupValues[1].toDoubleOrNull() in setOf(24.0,30.0)}){"Choose 24 or 30 FPS."}
         require(!Regex("""\b(?:square|1:1|4:3|3:4|21:9|9:21)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)){"Nisbah video: pilih 16:9 atau 9:16."}
-        require(!(Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)&&Regex("""\b(?:landscape|horizontal|16:9)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text))){"Pilih satu nisbah video."}
+        require(!(portraitWords.containsMatchIn(text)&&Regex("""\b(?:landscape|horizontal|16:9)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text))){"Pilih satu nisbah video."}
     }
     data class MediaProfile(val seconds:Int?,val width:Int,val height:Int,val fps:Int)
     fun mediaProfile(text:String):MediaProfile {
         requireSupportedProfile(text)
-        val durations=Regex("""(\d{1,4})\s*(?:saat|seconds?|sec)\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toInt()}.distinct().toList()
+        val durations=durationWords.findAll(text).map{it.groupValues[1].toInt()}.distinct().toList()
         val heights=Regex("""\b(720|1080)p\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toInt()}.distinct().toList()
-        val rates=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toDouble().toInt()}.distinct().toList()
+        val rates=frameRateWords.findAll(text).map{it.groupValues[1].toDouble().toInt()}.distinct().toList()
         require(durations.size<=1&&heights.size<=1&&rates.size<=1){"Parameter video bercanggah."}
         val seconds=durations.firstOrNull()
         require(seconds==null||seconds in 1..300){"Choose a duration from 1 to 300 seconds."}
         val short=heights.firstOrNull()?:720
         val long=if(short==1080)1920 else 1280
-        val portrait=Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)
+        val portrait=portraitWords.containsMatchIn(text)
         return MediaProfile(seconds,if(portrait)short else long,if(portrait)long else short,rates.firstOrNull()?:24)
     }
     fun spec(text:String):Spec {
         require(matches(text)){"Describe the subject of the video or animation."}
         requireSupportedProfile(text)
-        val duration=Regex("""(\d{1,4})\s*(?:saat|seconds?|sec)\b""",RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toInt()?:20
+        val duration=durationWords.find(text)?.groupValues?.get(1)?.toInt()?:20
         require(duration in 1..300){"Developer renderer menyokong 1 hingga 300 saat."}
         val audibleRequest=text.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice)\b""",RegexOption.IGNORE_CASE),"")
         require(!Regex("""\b(?:audio|muzik|music|suara|voice|photorealistic|fotorealistik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(audibleRequest)){"Renderer ini menjana animasi senyap; untuk projek media bebas gunakan agent pelaksana."}
         val scene=AutonomousScene.known(text)
         val hd=text.contains("1080p",true)||(scene?.style==AutonomousScene.Style.PROMO&&!text.contains("720p",true))
-        val portrait=Regex("""\b(?:portrait|potret|vertical|9:16)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)
+        val portrait=portraitWords.containsMatchIn(text)
         val (short,long)=if(hd)1080 to 1920 else 720 to 1280
-        val fps=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toDouble()?.toInt()?:24
+        val fps=frameRateWords.find(text)?.groupValues?.get(1)?.toDouble()?.toInt()?:24
         return Spec(duration,if(portrait)short else long,if(portrait)long else short,
             scene?:AutonomousScene.Plan(AutonomousScene.Style.PARTICLES,"Abstract motion"),fps)
     }

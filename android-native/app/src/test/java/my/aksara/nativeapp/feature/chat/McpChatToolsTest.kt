@@ -30,11 +30,10 @@ class McpChatToolsTest {
         assertEquals(24000,b.observationChars(true,64000,18000,1000))
         assertEquals(10000,b.observationChars(false,0,18000,1000))
     }
-    @Test fun verifiedReferenceTerminologyIsNotASecretValue(){
+    @Test fun credentialTermsAndValuesAreBothDetected(){
         val detector=my.aksara.nativeapp.core.network.NativeSensitiveInput
-        assertFalse(detector.referenceMaterialDetected("Document how to rotate an API key and count tokens."))
         assertTrue(detector.detected("Document how to rotate an API key and count tokens."))
-        assertTrue(detector.referenceMaterialDetected("API key: fixture-secret-value"))
+        assertTrue(detector.detected("API key: fixture-secret-value"))
     }
     @Test fun directModelWaitIsNotLimitedByGatewaySelectionBudget(){
         assertEquals(2120000L,McpChatTools.selectionWaitMs(true,0))

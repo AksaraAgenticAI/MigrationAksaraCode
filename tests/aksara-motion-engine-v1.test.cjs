@@ -41,7 +41,7 @@ const checks=[
       "Lifecycle.State.RESUMED",
       "LocalAksaraMotionBudget provides motionBudget",
       "LocalAksaraMotionBudget provides (destinationReady && motionBudget)",
-      "LocalAksaraPrecisionProtected provides (overlay in setOf(\"library\",\"novel\",\"quote-library\",\"terminal\"))"
+      "LocalAksaraPrecisionProtected provides (overlay in setOf(\"library\",\"novel\",\"quote-library\"))"
     ]
   ],
   [
@@ -71,26 +71,21 @@ const checks=[
     ]
   ],
   [
-    "Passive dialog exit and attachment stagger",
+    "Passive dialog exit",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt",
     [
       "passiveDialog=kind !in setOf(\"voice\",\"voice-audio\")",
       "animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy",
       "aksaraMotionDismiss(closing)",
-      "awaitPointerEvent().changes.forEach{it.consume()}",
-      "motionIndex*AksaraMotionTokens.staggerMs",
-      "onPickAttachment(category);onClose()"
+      "awaitPointerEvent().changes.forEach{it.consume()}"
     ]
   ],
   [
     "Connector and clipboard navigation",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt",
     [
-      "FeatureRow(\"Connector\",\"\",\"attachment-connector\"",
-      "FeatureRow(\"Smart Clipboard\",\"\",\"cortex-paste\"",
-      "onNavigate(\"connectors\")",
-      "aksaraMotionEntrance(kind,enabled=!state.busy)",
-      "onNavigate(\"smart-clipboard\")"
+      "onConnectors={open(\"connectors\")}",
+      "onSmartClipboard={open(\"smart-clipboard\")}"
     ]
   ],
   [
@@ -98,7 +93,6 @@ const checks=[
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt",
     [
       "aksaraMotionEntrance(listOf(expanded,privacyPage,customizePage,memoryPage),enabled=!state.busy)",
-      "aksaraBouncyClick(onClick=toggle)",
       "aksaraMotionEntrance(notice,enabled=!state.busy)"
     ]
   ],

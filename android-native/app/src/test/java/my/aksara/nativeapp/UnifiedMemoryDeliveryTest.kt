@@ -1,6 +1,5 @@
 package my.aksara.nativeapp
 
-import kotlinx.coroutines.runBlocking
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
 import org.junit.Assert.*

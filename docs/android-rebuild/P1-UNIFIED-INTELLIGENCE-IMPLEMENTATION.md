@@ -22,7 +22,6 @@ Architecture target: **Adaptive AI**. Reuse the existing shared memory, provider
 - `NativeEpisodicMemory`: retrieval from the existing encrypted conversation archive; local excerpts are excluded from cloud history.
 - `NativeSemanticRetrieval`: current opt-in remote semantic ranking of approved skill topics. This is not a local ONNX embedding runtime and must not be silently replaced or widened to private data.
 - `SessionContextStore` and `SessionStore`: Android Keystore AES-GCM encrypted canonical memory and conversation storage. Preserve their existing file formats and downgrade compatibility.
-- `P3Intelligence`: current provider-advertised capability manifest parsing. It is not yet an empirical model capability profiler.
 - `ChatApi` and existing OkHttp client: shared transport foundation. Preserve current endpoint routing, bounded requests, cancellation and no-redirect policy.
 
 ## Implementation sequence

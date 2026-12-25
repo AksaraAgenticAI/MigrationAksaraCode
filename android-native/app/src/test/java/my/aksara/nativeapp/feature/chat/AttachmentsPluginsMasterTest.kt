@@ -1,8 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import my.aksara.nativeapp.core.design.isKnownAksaraIcon
 import my.aksara.nativeapp.core.platform.AttachmentReader
 import org.junit.Assert.*
@@ -24,12 +21,6 @@ class AttachmentsPluginsMasterTest {
         assertTrue(AttachmentSendPolicy.mimeTypes(attachmentMenuItems[2].category).contains("audio/*"))
         assertArrayEquals(arrayOf("video/*"),AttachmentSendPolicy.mimeTypes("Video"))
         assertArrayEquals(arrayOf("audio/*"),AttachmentSendPolicy.mimeTypes("Audio"))
-    }
-
-    @Test fun popupAnchorsAboveButtonAndStaysOnScreen() {
-        assertEquals(IntOffset(8,342),attachmentPopupPosition(IntRect(8,600,50,642),IntSize(400,700),IntSize(220,250),8))
-        assertEquals(IntOffset(180,342),attachmentPopupPosition(IntRect(380,600,400,642),IntSize(400,700),IntSize(220,250),8))
-        assertEquals(IntOffset(8,60),attachmentPopupPosition(IntRect(8,10,50,52),IntSize(400,700),IntSize(220,250),8))
     }
 
     @Test fun mediaMimeAliasesAreCanonicalized() {

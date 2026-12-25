@@ -4,7 +4,6 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.core.storage.*
 import org.json.JSONArray

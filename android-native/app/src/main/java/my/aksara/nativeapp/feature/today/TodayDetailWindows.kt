@@ -61,7 +61,6 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
         }
     }
 }
-private fun formatNumber(num:Double):String=String.format(Locale.US,"%.1f",num)
 /** Show only one detail at a time; network requests are launched in the selected window. */
 @Composable internal fun TodayDetailWindow(
     kind:String,onClose:()->Unit,clock:java.time.ZonedDateTime,

@@ -412,7 +412,6 @@ fun StudioContent() {
         }
     }
     when(studioDialog) {
-        "speech"->StudioSpeechDialog{studioDialog=null}
         "templates"->AksaraNativeGlassDialog(onDismissRequest={studioDialog=null}){
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                 Column(Modifier.heightIn(max=580.dp).padding(12.dp)) {

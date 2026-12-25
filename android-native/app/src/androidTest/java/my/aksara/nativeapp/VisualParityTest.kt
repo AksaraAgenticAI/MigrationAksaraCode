@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -166,7 +165,7 @@ class VisualParityTest {
                             UpdateScreen(UpdatePageFixtures.states.getValue(screen),UpdateActions()){}
                         }
                         else->CompositionLocalProvider(LocalBackdrop provides scene){
-                            AksaraOverlay("response-details",ChatState(loaded=true),onClose={},onNavigate={},onRefresh={},onMode={},onPickAttachment={},onAsk={},selectedAnswer=message)
+                            AksaraOverlay("response-details",ChatState(loaded=true),onClose={},onNavigate={},onRefresh={},onMode={},onAsk={},selectedAnswer=message)
                         }
                     }
                 }

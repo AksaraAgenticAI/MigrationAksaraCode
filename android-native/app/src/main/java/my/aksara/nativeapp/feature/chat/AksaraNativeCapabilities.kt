@@ -102,11 +102,4 @@ internal object AksaraRuntimeSampler {
             android.net.TrafficStats.getUidRxBytes(Process.myUid()).takeIf{it>=0},
             android.net.TrafficStats.getUidTxBytes(Process.myUid()).takeIf{it>=0})
     }
-    fun processCpuPercent(previous: Sample?, current: Sample): Double? {
-        if (previous == null) return null
-        val wall = current.elapsedMs - previous.elapsedMs
-        val cpu = current.cpuMs - previous.cpuMs
-        if (wall <= 0 || cpu < 0) return null
-        return cpu * 100.0 / wall
-    }
 }

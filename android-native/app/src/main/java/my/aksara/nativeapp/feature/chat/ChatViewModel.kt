@@ -489,7 +489,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val assistant=Message(UUID.randomUUID().toString(),"assistant","",incomplete=true,
             provider=privateModel?.let{"aksara_local"},model=privateModel)
         val command=question.trimStart().startsWith("/")
-        val autonomous=AutonomousCore.isRequest(question)||AutonomousCore.isLegacy(question)
+        val autonomous=AutonomousCore.isRequest(question)
         val acceptedAmbient=if(!localOnly&&!publicOnly&&attachment==null&&!command&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
         ambient.rememberReply(user.id,acceptedAmbient)
         ambient.state.value?.let{ambient.consume(it.epoch)}
@@ -650,7 +650,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val personalSession=personalRoute?.let{(access,credential)->PersonalInferenceSession(app,access,credential)}
         val api=personalSession?.let{this.api.withPersonal(it)}?:this.api
         val nativeBridge=if(personalSession!=null)AksaraNativeSystemBridge(app,api)else this.nativeBridge
-        if(!turn.publicOnly&&(AutonomousCore.isRequest(question)||AutonomousCore.isLegacy(question))){
+        if(!turn.publicOnly&&AutonomousCore.isRequest(question)){
             val result=autonomousTurn.run(turn,api,question,eligible=turn.nativeEligible)
             currentCoroutineContext().ensureActive()
             if(turn.isCurrent)mutable.update{it.answeredByRunner(turn.assistant.id,result,ChatAutonomousTurn.MODEL)}
@@ -704,7 +704,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     /** What the ChatGPT route may carry for this question, or null when the question belongs to another route. */
     private suspend fun planAdmission(turn:ChatTurn,plan:ChatGptPlanModel,archiveRequest:NativeEpisodicMemory.Request?,archive:ChatArchiveRecall):ChatGptPlanTurn.Admission? {
         val question=turn.question
-        if(turn.publicOnly||AutonomousCore.isRequest(question)||AutonomousCore.isLegacy(question))return null
+        if(turn.publicOnly||AutonomousCore.isRequest(question))return null
         val excerpt=if(archiveRequest?.cloud==true&&turnHost.memoryAvailable&&!NativeSemanticRetrieval.blocksMemory(question))
             archive.shareableExcerpt(archiveRequest) else ""
         if(archiveRequest!=null&&excerpt.isBlank())return null

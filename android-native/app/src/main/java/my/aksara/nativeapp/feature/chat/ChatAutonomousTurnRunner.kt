@@ -27,9 +27,7 @@ internal object ChatAutonomousTurnRunner {
         var responseTool="autonomous.status"
         var unavailableOutcome=false
         val result=try{
-            if(typedTask==null&&AutonomousCore.isLegacy(question)){
-                "Gunakan /agent di awal arahan. Tiada tugasan dijalankan." to false
-            }else if(typedTask==null&&question.trim().startsWith("/agent artifact:",true)&&nativeEligible){
+            if(typedTask==null&&question.trim().startsWith("/agent artifact:",true)&&nativeEligible){
                 val target=question.substringAfter(":").trim()
                 responseTool="autonomous.artifact"
                 withContext(Dispatchers.IO){AutonomousArtifactIndex.copyToMessage(ctx,target,assistantId)}

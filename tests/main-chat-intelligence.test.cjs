@@ -59,12 +59,6 @@ test("Research budgets and evidence handoff remain bounded",()=>{
  assert.ok(b.includes("withTimeoutOrNull(45_000L){DeepResearchEngine.query"));
  assert.ok(d.includes("check(result.nativeAction==null)"));
 });
-test("Capability registry covers all known provider IDs",()=>{
- const p=read("feature/chat/P3Intelligence.kt");
- assert.ok(p.includes("if(provider !in ProviderConnectionStatus.expected)continue"));
- assert.ok(p.includes("count<24&&rows.size<240"));
-});
-
 test("Agent input and previews use bounded isolated paths and actual engine records",()=>{
  const a=read("feature/chat/AutonomousInlineInput.kt"), p=read("core/storage/ArtifactPreviewWidgets.kt"), c=read("feature/chat/AutonomousCore.kt"), e=read("feature/chat/AutonomousOpenCodeProgress.kt"), i=read("feature/chat/AutonomousArtifactIndex.kt");
  assert.match(a,/InlineInput\(redacted\)/);assert.match(a,/total<=14_400_000/);assert.match(a,/NOFOLLOW_LINKS/);

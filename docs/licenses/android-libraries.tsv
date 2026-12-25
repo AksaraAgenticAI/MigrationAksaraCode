@@ -367,7 +367,6 @@ com.celzero:firestack	d3d530ea3e	MPL-2.0
 com.charleskorn.kaml:kaml	0.79.0	Apache-2.0
 com.charleskorn.kaml:kaml-jvm	0.79.0	Apache-2.0
 com.duckduckgo.translatekit:translate-kit-android	0.4.2	Apache-2.0
-com.evernote:android-state	1.4.1	EPL-1.0
 com.github.TeamNewPipe:NewPipeExtractor	87dea8c68c654025d6eeb8dea80f1c211c2f5d32	GPL-3.0-or-later
 com.github.TeamNewPipe:NoNonsense-FilePicker	5.0.0	MPL-2.0
 com.github.TeamNewPipe:nanojson	e9d656ddb49a412a5a0a5d5ef20ca7ef09549996	Apache-2.0
@@ -395,7 +394,6 @@ com.google.android.material:material	1.4.0	Apache-2.0
 com.google.auto.service:auto-service-annotations	1.1.1	Apache-2.0
 com.google.auto.value:auto-value-annotations	1.6.3	Apache-2.0
 com.google.code.findbugs:jsr305	3.0.2	Apache-2.0
-com.google.code.gson:gson	2.10.1	Apache-2.0
 com.google.dagger:dagger	2.59	Apache-2.0
 com.google.dagger:dagger	2.60.1	Apache-2.0
 com.google.dagger:dagger-lint-aar	2.60.1	Apache-2.0
@@ -710,10 +708,6 @@ org.jetbrains:annotations	13.0	Apache-2.0
 org.jetbrains:annotations	23.0.0	Apache-2.0
 org.jsoup:jsoup	1.24.1	MIT
 org.jspecify:jspecify	1.0.0	Apache-2.0
-org.maplibre.gl:android-sdk-geojson	6.0.1	BSD-2-Clause
-org.maplibre.gl:android-sdk-opengl	13.7.1	BSD-2-Clause
-org.maplibre.gl:android-sdk-turf	6.0.1	BSD-2-Clause
-org.maplibre.gl:maplibre-android-gestures	0.0.4	BSD-2-Clause
 org.mozilla:rhino	1.8.0	MPL-2.0
 org.mozilla:rhino	1.8.1	MPL-2.0
 org.mozilla:rhino-engine	1.8.1	MPL-2.0

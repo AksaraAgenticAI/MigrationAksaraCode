@@ -4,12 +4,8 @@ import android.app.Application
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.core.storage.*
-import my.aksara.nativeapp.feature.today.hasTodayLocationPermission
-import my.aksara.nativeapp.feature.today.todayLocation
-import kotlin.math.round
 import org.json.JSONArray
 import org.json.JSONObject
 

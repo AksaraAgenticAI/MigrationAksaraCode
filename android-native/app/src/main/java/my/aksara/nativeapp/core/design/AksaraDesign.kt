@@ -363,48 +363,13 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean =
     if(HumanisticArtwork.usesAuthoredColor(name)) HumanisticArtwork.uniqueIcon(name)
     else AksaraVectorIcons.uniqueGlyph(AksaraVectorIcons.assetId(name))
 
-/** The restored vector UI has no ordinary bitmap artwork mode. Identity marks retain their colors. */
-internal fun useOriginalHumanisticArtwork(
-    authoredColor: Boolean, customize: Boolean, neutralIcon: Boolean,
-    customIconInk: Boolean
-): Boolean = authoredColor
-
-/** For older illustrated assets lacking a packaged ink mask, retain internal contours
- * in the alpha channel instead of flattening the entire painted interior to a solid blob. */
-internal fun detailPreservingInkAlpha(pixel:Int):Int {
-    val alpha=pixel ushr 24
-    val red=(pixel ushr 16) and 255
-    val green=(pixel ushr 8) and 255
-    val blue=pixel and 255
-    val luma=(54*red+183*green+19*blue+128) shr 8
-    val strength=255-(luma*140+127)/255
-    return (alpha*strength+127)/255
-}
-
-/** Small navigation illustrations need substantially greater interior separation than
- * large artwork. Preserve source transparency while opening bright painted areas. */
-internal fun navigationDetailInkAlpha(pixel:Int):Int {
-    val alpha=pixel ushr 24
-    val red=(pixel ushr 16) and 255
-    val green=(pixel ushr 8) and 255
-    val blue=pixel and 255
-    val luma=(54*red+183*green+19*blue+128) shr 8
-    val strength=255-((luma-32).coerceIn(0,192)*255+96)/192
-    return (alpha*strength+127)/255
-}
-
 /** The existing icon size belongs to the caller. Only the renderer changes. */
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk, directAsset:Boolean=false, navigationInk:Boolean=false) {
     val assetId=AksaraVectorIcons.assetId(name,directAsset)
     val authoredColor=AksaraVectorIcons.preserveIdentity(name,directAsset,navigationInk)
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
-    val appearance=LocalAksaraAppearance.current?.state
-    val showArtwork=useOriginalHumanisticArtwork(
-        authoredColor, customize, neutralIcon,
-        appearance?.customIconInk!=false
-    )
-    if(showArtwork) {
+    if(authoredColor) {
         val drawable=HumanisticArtwork.asset(assetId)
         if(drawable!=null) {
             Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)

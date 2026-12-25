@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.core.network.NativeCognitivePlan
-import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 class NativeV5ContractTest{

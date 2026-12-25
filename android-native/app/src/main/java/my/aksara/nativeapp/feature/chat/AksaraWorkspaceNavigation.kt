@@ -206,10 +206,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Typewriter","Exporting document",module="writing"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt",module="studio"))
-    when(runtime.latest["studio.speech"]?.status){
-        "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio",module="studio"))
-        "playing"->add(WorkspaceActivity("Studio Audio","Playing Audio",module="studio"))
-    }
     if(runtime.latest["research.workspace"]?.status=="running"){
         val phase=runtime.latest["research.workspace.phase"]?.status
         val current=runtime.latest["research.workspace.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..DeepResearchEngine.angles.size}

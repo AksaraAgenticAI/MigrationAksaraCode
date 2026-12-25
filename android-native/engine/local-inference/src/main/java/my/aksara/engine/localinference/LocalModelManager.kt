@@ -3,7 +3,6 @@ package my.aksara.engine.localinference
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Locale

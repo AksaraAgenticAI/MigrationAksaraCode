@@ -1,7 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -10,9 +9,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import my.aksara.nativeapp.core.design.*
 
 internal data class AttachmentMenuItem(val label:String,val category:String,val icon:String)
@@ -25,15 +21,6 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Web Search","WebSearch","search-module"),
     AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
 )
-
-/** Anchored directly above the composer button; stay inside the visible window. */
-internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize,gap:Int):IntOffset {
-    val x=anchor.left.coerceIn(0,(window.width-popup.width).coerceAtLeast(0))
-    val above=anchor.top-popup.height-gap
-    val below=anchor.bottom+gap
-    val y=if(above>=0) above else if(below+popup.height<=window.height) below else above.coerceAtLeast(0)
-    return IntOffset(x,y.coerceIn(0,(window.height-popup.height).coerceAtLeast(0)))
-}
 
 @Composable
 internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCamera:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={},onSharedWorkspace:()->Unit={}) {

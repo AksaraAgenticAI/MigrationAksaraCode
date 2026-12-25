@@ -5,7 +5,6 @@ import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.storage.LearningLedger
 import my.aksara.nativeapp.core.storage.Message
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test

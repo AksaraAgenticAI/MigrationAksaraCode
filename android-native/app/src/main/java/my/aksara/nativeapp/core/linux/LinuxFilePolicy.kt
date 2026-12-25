@@ -22,28 +22,3 @@ internal object LinuxFileNames {
         return base.take(80) + "-" + index + extension
     }
 }
-
-/** Which workspace paths may enter an archive: relative, inside the root, and never credentials. */
-internal object LinuxVaultPaths {
-    private val blocked = setOf(".ssh", ".gnupg", ".aws", ".kube",
-        ".npmrc", ".env", ".git-credentials", "credentials", "id_rsa",
-        "id_ed25519", "id_ecdsa")
-
-    fun safeRelative(relative: String): Boolean {
-        if (relative.isBlank() || relative.startsWith("/") ||
-            relative.contains('\\') || relative.contains('\u0000')) return false
-        val segments = relative.split('/')
-        if (segments.any { it.isEmpty() || it == "." || it == ".." }) return false
-        return true
-    }
-
-    fun includeInBackup(relative: String): Boolean {
-        if (!safeRelative(relative)) return false
-        val parts = relative.lowercase().split('/')
-        return parts.none { part ->
-            part in blocked || part.startsWith(".env.") ||
-                part.endsWith(".pem") || part.endsWith(".p12") ||
-                part.endsWith(".key")
-        } && !(parts.size >= 3 && parts.take(2) == listOf(".config", "gh"))
-    }
-}

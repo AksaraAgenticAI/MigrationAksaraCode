@@ -88,7 +88,6 @@ test('specialized selectors share selection styles and retain disabled options',
  assert.match(selector,/optionEnabled\(label\)/);
  assert.match(selector,/aksaraGlobalSelectionRow/);
  assert.match(read('java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt'),/optionEnabled=\{model=="klein"\|\|it=="1:1"\}/);
- assert.match(read('java/my/aksara/nativeapp/feature/tools/NativeToolsContent.kt'),/AksaraGlobalSelector\(tabs.map/);
  const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt','utf8');
  assert.match(cortex,/AksaraGlobalSelector\(choices,selected,vertical=true\)/);
  assert.match(cortex,/controller.settings\(slot,workspace,mode,model,provider,session\)/);

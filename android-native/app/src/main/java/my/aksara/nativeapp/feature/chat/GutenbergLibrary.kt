@@ -1,7 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*

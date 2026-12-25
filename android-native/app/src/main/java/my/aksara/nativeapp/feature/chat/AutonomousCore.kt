@@ -61,12 +61,10 @@ internal object AutonomousCore {
         }
     }
     private val entry=Regex("""^/agent(?:\s+|$)""",RegexOption.IGNORE_CASE)
-    private val legacy=Regex("""^/autonomous(?:\s+|$)""",RegexOption.IGNORE_CASE)
     fun isRequest(text:String):Boolean{
         val q=text.trim()
         return NativeExecutionIntent.matches(q) || entry.containsMatchIn(q)&&!q.startsWith("/agent native:",true)
     }
-    fun isLegacy(text:String)=legacy.containsMatchIn(text.trim())
     private fun objective(text:String):String{
         val q=text.trim()
         require(isRequest(q)){"Start the instruction with /agent."}
@@ -139,7 +137,6 @@ internal object AutonomousCore {
                 else->Task(Kind.valueOf(mode.uppercase()),Agent.GATEWAY,objective)
             }
         }
-        require(!noRun.containsMatchIn(q)){"Nothing is run when you ask not to run it."}
         resume.matchEntire(q)?.let{return Task(Kind.VIDEO,Agent.LOCAL,"resume:"+it.groupValues[1].lowercase())}
         if(q.equals("benchmark providers",true))return Task(Kind.TEXT,Agent.BENCHMARK,"providers")
         val agentExcluded=excludesAgent.containsMatchIn(q)
@@ -161,7 +158,6 @@ internal object AutonomousCore {
         if(AutonomousVideo.matches(q))return Task(Kind.VIDEO,Agent.LOCAL,q)
         natural.matchEntire(q)?.let{return Task(requireNotNull(typed(q)),Agent.GATEWAY,q)}
         auto.matchEntire(q)?.let{return Task(null,Agent.AUTO,it.groupValues[1])}
-        if(Regex("^"+prefix+verb+"\\s+.+$",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matches(q))return Task(null,Agent.AUTO,q)
         // /agent is the explicit task boundary; unfamiliar phrasing is not an unsupported capability.
         // Keep informational questions out of the execution path.
         require(!Regex("""^(?:apa\s+(?:itu|maksud)|cara\s|bagaimana\s+cara|what\s+is|how\s+to)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)){"Gunakan chat biasa untuk soalan penerangan, atau nyatakan tugasan yang hendak dilaksanakan."}

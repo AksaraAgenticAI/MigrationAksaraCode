@@ -24,7 +24,6 @@ internal object StudioGateway {
     private val client = my.aksara.nativeapp.core.network.SharedHttp.builder().addInterceptor(my.aksara.nativeapp.core.network.InstallationToken.interceptor).connectTimeout(15,TimeUnit.SECONDS)
         .readTimeout(80,TimeUnit.SECONDS).callTimeout(85,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
-    private val endpoint get() = BackendRoutes.configuredOrigin + BackendRoutes.STUDIO_IMAGE
     data class Result(val bitmap:Bitmap,val model:String,val elapsed:Long,val width:Int,val height:Int)
     data class HordeEdit(val mode:String,val image:String,val mask:String?=null)
     suspend fun generate(prompt:String,model:String,style:String,quality:String,ratio:String,seed:Long?=null,edit:HordeEdit?=null):Result = withContext(Dispatchers.IO) {
@@ -85,21 +84,6 @@ internal object StudioGateway {
                 ?: throw IOException("The Studio image could not be read.")
             Result(bitmap,json.optString("modelName",model),json.optLong("durationMs",android.os.SystemClock.elapsedRealtime()-started),bounds.outWidth,bounds.outHeight)
         }
-    }
-    data class Speech(val bytes:ByteArray,val model:String)
-    suspend fun speech(text:String,provider:String,language:String):Speech=withContext(Dispatchers.IO){
-        require(text.trim().length in 1..200){"Teks audio mesti 1–200 aksara."}
-        val body=JSONObject().put("speechAction","generate").put("provider",provider).put("language",language).put("text",text.trim())
-        val origin=BackendRoutes.nativeGatewayOrigin
-        val req=Request.Builder().url(origin+BackendRoutes.STUDIO_IMAGE).post(body.toString().toRequestBody("application/json".toMediaType())).header("Accept","application/json").header("Origin",origin).build()
-        val response=client.newCall(req).awaitBoundedText(4_800_000)
-        val json=JSONObject(response.text)
-        if(!response.isSuccessful||!json.optBoolean("ok"))throw IOException(json.optString("error","Audio failed (HTTP "+response.code+")."))
-        val encoded=json.optString("audio")
-        require(json.optString("mime")=="audio/wav"&&encoded.length in 1..4_700_000){"Audio is invalid."}
-        val bytes=Base64.decode(encoded,Base64.DEFAULT)
-        require(bytes.size in 44..3_500_000&&String(bytes,0,4,Charsets.US_ASCII)=="RIFF"&&String(bytes,8,4,Charsets.US_ASCII)=="WAVE"){"WAV is invalid."}
-        Speech(bytes,json.optString("modelName",provider))
     }
     suspend fun enhance(prompt:String):String = withContext(Dispatchers.IO) {
         val clean=StudioRules.prompt(prompt)

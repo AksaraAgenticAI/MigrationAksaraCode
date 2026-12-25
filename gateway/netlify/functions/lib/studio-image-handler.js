@@ -10,14 +10,6 @@ function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,ti
   try{
    const data=input(event,1250000);
    if(!data.hordeEdit&&Buffer.byteLength(event.body)>7000)return response(413,{error:'Permintaan terlalu besar.'});
-   if(data.speechAction!==undefined){
-    if(env.STUDIO_DISABLED==='true'||env.AKSARA_DISABLE_TOOLS==='true')return response(503,{error:'Studio direhatkan sementara.'});
-    if(data.speechAction!=='generate'||Object.keys(data).some(k=>!['speechAction','provider','text','language'].includes(k)))return response(400,{error:'Arahan audio tidak sah.'});
-    const speech=require('./studio-speech');
-    const spec=speech.validate(data,env);
-    release=await reserve(event,0);
-    return response(200,await speech.generate(spec,{env,fetchImpl}));
-   }
    if(data.hordeAction!==undefined){
     if(env.STUDIO_DISABLED==='true')return response(503,{error:'Studio direhatkan sementara.'});
     if(Object.keys(data).some(k=>!['hordeAction','ticket'].includes(k))||!['status','cancel'].includes(data.hordeAction))return response(400,{error:'Arahan Horde tidak sah.'});

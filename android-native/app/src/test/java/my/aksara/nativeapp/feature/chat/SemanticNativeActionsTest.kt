@@ -3,7 +3,6 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.core.network.NativeActionDirective
 import org.junit.Assert.*
 import org.junit.Test
-import kotlinx.coroutines.runBlocking
 import my.aksara.nativeapp.core.network.ChatEvent
 import org.json.JSONObject
 

@@ -22010,7 +22010,6 @@ HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->aksaraResolvedTextStyle-Ero
 HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->cssGradient(FLjava/util/List;)Landroidx/compose/ui/graphics/Brush;
 HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->getGlassGradient()Landroidx/compose/ui/graphics/Brush;
 HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->getLocalBackdrop()Landroidx/compose/runtime/ProvidableCompositionLocal;
-SPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->useOriginalHumanisticArtwork(ZZZZ)Z
 Lmy/aksara/nativeapp/core/design/AksaraDesignKt$$ExternalSyntheticLambda0;
 SPLmy/aksara/nativeapp/core/design/AksaraDesignKt$$ExternalSyntheticLambda0;-><init>(Z)V
 HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
@@ -23619,14 +23618,6 @@ Lmy/aksara/nativeapp/core/storage/PersonalGoals;
 SPLmy/aksara/nativeapp/core/storage/PersonalGoals;-><clinit>()V
 SPLmy/aksara/nativeapp/core/storage/PersonalGoals;-><init>()V
 SPLmy/aksara/nativeapp/core/storage/PersonalGoals;->validate(Ljava/util/List;)Ljava/util/List;
-Lmy/aksara/nativeapp/core/storage/RetiredCompanionCleanup;
-SPLmy/aksara/nativeapp/core/storage/RetiredCompanionCleanup;-><clinit>()V
-SPLmy/aksara/nativeapp/core/storage/RetiredCompanionCleanup;-><init>()V
-SPLmy/aksara/nativeapp/core/storage/RetiredCompanionCleanup;->run(Landroid/content/Context;)V
-Lmy/aksara/nativeapp/core/storage/RetiredMediaCleanup;
-SPLmy/aksara/nativeapp/core/storage/RetiredMediaCleanup;-><clinit>()V
-SPLmy/aksara/nativeapp/core/storage/RetiredMediaCleanup;-><init>()V
-SPLmy/aksara/nativeapp/core/storage/RetiredMediaCleanup;->run(Landroid/content/Context;)V
 Lmy/aksara/nativeapp/core/storage/SavedConversationContext;
 SPLmy/aksara/nativeapp/core/storage/SavedConversationContext;-><clinit>()V
 HSPLmy/aksara/nativeapp/core/storage/SavedConversationContext;-><init>(Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Lmy/aksara/nativeapp/core/storage/LearningLedger;ILjava/util/List;)V
@@ -25450,7 +25441,6 @@ SPLmy/aksara/nativeapp/feature/chat/AttachmentSendPolicy$PickerRoute;-><init>(Lj
 SPLmy/aksara/nativeapp/feature/chat/AttachmentSendPolicy$PickerRoute;->values()[Lmy/aksara/nativeapp/feature/chat/AttachmentSendPolicy$PickerRoute;
 PLmy/aksara/nativeapp/feature/chat/AutonomousCore;-><clinit>()V
 PLmy/aksara/nativeapp/feature/chat/AutonomousCore;-><init>()V
-PLmy/aksara/nativeapp/feature/chat/AutonomousCore;->isLegacy(Ljava/lang/String;)Z
 PLmy/aksara/nativeapp/feature/chat/AutonomousCore;->isRequest(Ljava/lang/String;)Z
 Lmy/aksara/nativeapp/feature/chat/AutonomousMediaService;
 SPLmy/aksara/nativeapp/feature/chat/AutonomousMediaService;-><clinit>()V

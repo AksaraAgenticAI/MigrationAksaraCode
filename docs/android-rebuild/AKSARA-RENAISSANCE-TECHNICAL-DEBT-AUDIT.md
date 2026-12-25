@@ -100,7 +100,7 @@ Largest maintained files: `CortexPreviewScreen.kt` 2,442 lines, `ChatViewModel.k
 | GW-03 | P2 | Measured | `aksara-native-chat.js` is 143 KB and the most-changed file (33 commits in 30 days) | Extract validation and streaming modules | M / M | 249 tests | Smaller review surface |
 | PROV-01 | P2 | Source-confirmed | Provider display names have three owners: `ProviderIdentity`, the `ProviderHealthSnapshot` parser and `PublicProviderCatalog`. Spellings differ (`Cloud Flare` / `CloudFlare`, `SEA Lion` / `SeaLion`) | `ProviderIdentity` owns names; others use ids | S / L | Name contract test | One spelling |
 | PROV-02 | P2 | Source-confirmed | Server-sent-event parsing: `SseEvents` is shared by BYOK and public routes, but `ChatGptPlanProtocol`, `PersonalMediaWire` and `McpSseParser` have their own | Migrate the first two; MCP needs event ids and may stay | M / M | Existing stream fixtures | One place for stream fixes |
-| INT-01 | P2 | Measured | 408 Kotlin lines use `Regex`. Most validate ids, parse formats or detect secrets, which is legitimate. Wording still decides behaviour in `AksaraMemoryProfile` (55), parts of `AutonomousWorkspace`/`AutonomousCore`, `P3Intelligence` and `TutorialIntelligence` | Treat each as a hint behind the structured intent route, one at a time | M / M | Paraphrase fixtures | Natural requests stop depending on phrasing |
+| INT-01 | P2 | Measured | 408 Kotlin lines use `Regex`. Most validate ids, parse formats or detect secrets, which is legitimate. Wording still decides behaviour in `AksaraMemoryProfile` (55), parts of `AutonomousWorkspace`/`AutonomousCore` and `TutorialIntelligence`. `P3Intelligence` was removed on 2026-12-25: nothing read its result | Treat each as a hint behind the structured intent route, one at a time | M / M | Paraphrase fixtures | Natural requests stop depending on phrasing |
 | BRAIN-01 | P1 | Reproduced | The Shared Brain has no knowledge of Liquid Touch or Reverse Gravity, none of either in the always-on core, and a compound question loses a subject | **Fixed in this PR (Stage B)** | – | Retrieval fixture | Correct product answers |
 | BRAIN-02 | P2 | Source-confirmed | The Brain and the README describe a Tutorial Library opened from the Dashboard, but `TutorialScreen` has no caller | Knowledge **corrected in this PR**; decide whether to restore or remove the screen (DEAD-02) | S / L | Feature contract | No false directions |
 
@@ -140,7 +140,7 @@ No leak was found by source review. Sensors, network callbacks and receivers eac
 
 ## 4. Dead code
 
-Method: a Kotlin identifier scan over every source set, cross-checked with R8 reachability (`-printusage`) on the default variant. Every name listed in 4.1 and 4.2 was then searched again individually in production source. File names alone mislead: `AksaraObservatory.kt` and `CodeEngineWebRuntime.kt` looked unused until their composables were traced, and both are live. R8 alone is not sufficient either: it reports `McpPluginsDialog` as unused, but the Cortex variant calls it.
+Method: a Kotlin identifier scan over every source set, cross-checked with R8 reachability (`-printusage`) on the default variant. Every name listed in 4.1 and 4.2 was then searched again individually in production source. File names alone mislead: `AksaraObservatory.kt` looked unused until its composables were traced, and it is live. `CodeEngineWebRuntime.kt` was called too, but only from an overlay branch that nothing opened; it was removed on 2026-12-25. R8 alone is not sufficient either: it reports `McpPluginsDialog` as unused, but the Cortex variant calls it.
 
 ### 4.1 Confirmed unused (no caller in any variant)
 
@@ -165,7 +165,7 @@ Method: a Kotlin identifier scan over every source set, cross-checked with R8 re
 | 37 of 95 hand-placed drawables, 587 KB (`aksara_chat_wallpaper`, `aksara_duality_v2`, `aksara_glass_sigil`, `mcp_*_mark`, `ic_camera_ultimate_*` …) | Probably unused | Resource shrinker on the shipped variant |
 | 296 humanistic resources in `humanistic-android-resources.zip` | Conditional runtime dependency | Reached by name through `HumanisticArtwork`; needs a key usage check |
 | Legacy `qwen35-08b` entry | Removed 2026-12-22 | None: it was never downloadable in `io.renaissance` |
-| `RetiredCompanionCleanup`, `RetiredMediaCleanup` | Compatibility dependency | Remove two stable releases after DIST-01 |
+| `RetiredCompanionCleanup`, `RetiredMediaCleanup` | Removed 2026-12-25 | They cleaned data that only versions before `io.renaissance` wrote. `RetiredCameraCleanup` keeps the one part that still applies |
 | Nine Python/shell utilities without a caller, for example `build-aksara-linux.sh` (235), `live-backend-smoke.mjs`, `check_e5_*.py` | Insufficient evidence | May be manual owner tools |
 
 ## 5. Duplicate implementations

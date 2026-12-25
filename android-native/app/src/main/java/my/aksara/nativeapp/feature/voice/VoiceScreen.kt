@@ -7,10 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -18,7 +15,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.draw.clipToBounds
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
@@ -26,8 +22,6 @@ import my.aksara.nativeapp.feature.chat.LiveVoice
 import my.aksara.engine.voice.VoiceState
 import androidx.compose.ui.platform.LocalContext
 import my.aksara.nativeapp.feature.sara.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     "listening" -> if(state.ready && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio) "listening" else "active"

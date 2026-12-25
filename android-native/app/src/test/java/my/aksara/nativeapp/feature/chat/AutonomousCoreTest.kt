@@ -58,7 +58,6 @@ class AutonomousCoreTest{
         val excluded=AutonomousCore.parse("/agent Buat PDF tentang Aksara tanpa guna OpenCode")
         assertEquals(AutonomousCore.Kind.PDF,excluded.kind)
         assertEquals(AutonomousCore.Agent.GATEWAY,excluded.agent)
-        assertTrue(AutonomousCore.isLegacy("/autonomous status"))
         assertFalse(AutonomousCore.isStatus("status autonomous"))
     }
     @Test fun masterNaturalTasks(){

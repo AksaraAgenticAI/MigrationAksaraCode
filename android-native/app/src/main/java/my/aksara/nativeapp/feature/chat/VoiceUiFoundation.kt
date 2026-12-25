@@ -17,10 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.voice.AksaraSpeechInput
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.text.BasicTextField
 
 /** Gesture acceptance is separate from the speech input lifetime. */
 internal class VoiceHoldGesture(private val cancelDistance:Float){

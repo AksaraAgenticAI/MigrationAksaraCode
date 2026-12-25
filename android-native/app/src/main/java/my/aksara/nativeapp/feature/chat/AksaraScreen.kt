@@ -78,7 +78,7 @@ internal fun settledImeBottom(current:Int,target:Int):Int? =
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
 internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
-    "settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","connectors","connection","thinking","quote-library","gutenberg"
+    "settings","studio","library","novel","explorer","connectors","connection","thinking","quote-library","gutenberg"
 )
 
 /** Overlay pages that rebuild completely from their route after process death. */
@@ -991,7 +991,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         val value=when {
             microphoneGranted && requested=="voice-permission" -> "voice"
             microphoneGranted && requested=="voice-permission-audio" -> "voice-audio"
-            requested=="plugin-hub" -> "connectors" // Legacy internal route aliases the shared directory.
             else -> requested
         }
         focus.clearFocus(); keyboard?.hide()
@@ -1334,7 +1333,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 }
             }
             AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
-            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","quote-library","terminal"))) {
+            if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","quote-library"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
@@ -1413,7 +1412,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                             AksaraButton(uiLabel("Replace","Gantikan"),{pendingTutorialDraft?.let{draft=it;editingId=null};pendingTutorialDraft=null;overlay=null},Modifier.weight(1f),height=38.dp)
                         }
                     }
-                }else AksaraOverlay(overlay!!, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onPickAttachment=onPickAttachment,onMemory=onMemory,onClearMemory=onClearMemory,onAsk={question->overlay=null;submit(question);Unit},onVoiceTurns=onVoiceTurns,
+                }else AksaraOverlay(overlay!!, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onMemory=onMemory,onClearMemory=onClearMemory,onAsk={question->overlay=null;submit(question);Unit},onVoiceTurns=onVoiceTurns,
                     onExportSessions=onExportSessions,onImportSessions=onImportSessions,
                     onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     composerDraft=draft,onSaveDraft=onSaveDraft,onRemoveDraft=onRemoveDraft,
@@ -1421,7 +1420,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     onEraseLocal={onEraseLocal().also{if(it){draft="";editingId=null}}},
                     onVoiceState={phase,ready->voiceIndicator=VoiceLinkState.from(phase,ready)},
                     selectedAnswer=state.messages.firstOrNull { it.id==selectedResponseId },
-                    selectedAttachmentNames=attachmentName,onAttachWorkspace={uri->overlay=null;onAttachWorkspace(uri)})
+                    onAttachWorkspace={uri->overlay=null;onAttachWorkspace(uri)})
                 }
             }
         }
