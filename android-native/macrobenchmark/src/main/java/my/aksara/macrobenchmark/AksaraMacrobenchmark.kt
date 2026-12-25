@@ -1,5 +1,6 @@
 package my.aksara.macrobenchmark
 
+import android.os.SystemClock
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.StartupMode
@@ -9,6 +10,9 @@ import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,19 +24,28 @@ private const val PACKAGE = "io.renaissance.benchmark"
 class AksaraMacrobenchmark {
     @get:Rule val benchmark = MacrobenchmarkRule()
 
-    @Test fun coldStartup() = benchmark.measureRepeated(
+    // Partial is what a person has after installation: the baseline profile and nothing else. None and Full are the ends of
+    // the scale, and show how much any profile could gain on the same device.
+    @Test fun coldStartup() = start(CompilationMode.Partial(), 15)
+    @Test fun coldStartupUncompiled() = start(CompilationMode.None())
+    @Test fun coldStartupCompiled() = start(CompilationMode.Full())
+    @Test fun chatDashboardMotion() = motion(CompilationMode.Partial())
+    @Test fun chatDashboardMotionUncompiled() = motion(CompilationMode.None())
+    @Test fun chatDashboardMotionCompiled() = motion(CompilationMode.Full())
+
+    private fun start(compilation: CompilationMode, starts: Int = 6) = benchmark.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(StartupTimingMetric()),
-        compilationMode = CompilationMode.Partial(),
+        compilationMode = compilation,
         startupMode = StartupMode.COLD,
-        iterations = 6
+        iterations = starts
     ) { startActivityAndWait() }
 
-    @Test fun chatDashboardMotion() = benchmark.measureRepeated(
+    private fun motion(compilation: CompilationMode) = benchmark.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(FrameTimingMetric()),
-        compilationMode = CompilationMode.Partial(),
-        startupMode = StartupMode.WARM,
+        compilationMode = compilation,
+        startupMode = StartupMode.COLD,
         iterations = 6
     ) {
         startActivityAndWait()
@@ -40,10 +53,11 @@ class AksaraMacrobenchmark {
         val left = device.displayWidth / 5
         val right = device.displayWidth * 4 / 5
         device.swipe(left, y, right, y, 24)
-        device.waitForIdle()
+        Thread.sleep(1_000)
         device.swipe(right, y, left, y, 24)
-        device.waitForIdle()
+        Thread.sleep(1_000)
     }
+
     // P2: Real-device keyboard open/close frame timing.
     // Missing composer fails the test, never substitutes synthetic metrics.
     @Test fun chatKeyboardMotion() = benchmark.measureRepeated(
@@ -54,31 +68,65 @@ class AksaraMacrobenchmark {
         iterations = 6
     ) {
         startActivityAndWait()
-        val composer = device.findObject(By.clazz("android.widget.EditText"))
-            ?: throw AssertionError("Chat composer unavailable in UI hierarchy")
+        // Back is pressed only once the keyboard is open, because without a keyboard it leaves the chat. The composer is looked
+        // up each time: its node is replaced when the layout moves with the keyboard.
+        fun keyboard(open: Boolean) {
+            val end = SystemClock.uptimeMillis() + 10_000
+            while (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true") != open) {
+                if (SystemClock.uptimeMillis() > end) throw AssertionError("Keyboard did not ${if (open) "open" else "close"}")
+                Thread.sleep(100)
+            }
+            Thread.sleep(400)
+        }
         repeat(10) {
-            composer.click()
-            device.waitForIdle()
+            (device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10_000)
+                ?: throw AssertionError("Chat composer unavailable in UI hierarchy")).click()
+            keyboard(open = true)
             device.pressBack()
-            device.waitForIdle()
+            keyboard(open = false)
         }
     }
 }
 
 /**
- * Capture on a real, non-debuggable, unminified target with
- * -PaksaraGenerateBaseline=true. Commit the generated profile only after capture.
+ * Records which code a person's first minutes run, so that Android compiles it ahead of time instead of interpreting it.
+ * Needs a non-debuggable, unminified target: -PaksaraGenerateBaseline=true. Commit only a captured profile.
  */
 @LargeTest
 @RunWith(AndroidJUnit4::class)
 class AksaraBaselineProfileGenerator {
     @get:Rule val profile = BaselineProfileRule()
-    @Test fun mainJourneys() = profile.collect(packageName = PACKAGE) {
-        startActivityAndWait()
-        val y = device.displayHeight / 2
-        device.swipe(device.displayWidth / 5, y, device.displayWidth * 4 / 5, y, 25)
-        device.waitForIdle()
-        device.swipe(device.displayWidth * 4 / 5, y, device.displayWidth / 5, y, 25)
-        device.waitForIdle()
+    @Test fun mainJourneys() {
+        // The application animates continuously, so a wait for an idle screen always takes its full timeout.
+        Configurator.getInstance().waitForIdleTimeout = 500
+        profile.collect(packageName = PACKAGE, maxIterations = 8) {
+            startActivityAndWait()
+            fun find(selector: BySelector) = device.wait(Until.findObject(selector), 20_000)
+                ?: throw AssertionError("Missing in the main journey: $selector")
+            fun pause() = Thread.sleep(1_500)
+            fun back() {
+                device.pressBack()
+                pause()
+                if (!device.hasObject(By.pkg(PACKAGE))) startActivityAndWait()
+            }
+            for (page in listOf("Settings", "Dashboard")) {
+                find(By.desc(page)).click()
+                pause()
+                val x = device.displayWidth / 2
+                device.swipe(x, device.displayHeight * 3 / 5, x, device.displayHeight * 2 / 5, 20)
+                pause()
+                back()
+            }
+            // Without a network the question stays unanswered; writing and sending it is what is recorded.
+            find(By.clazz("android.widget.EditText")).apply { click(); text = "Terangkan relativiti" }
+            find(By.desc("Hantar soalan")).click()
+            pause()
+            back()
+            val y = device.displayHeight / 2
+            device.swipe(device.displayWidth / 5, y, device.displayWidth * 4 / 5, y, 25)
+            pause()
+            device.swipe(device.displayWidth * 4 / 5, y, device.displayWidth / 5, y, 25)
+            pause()
+        }
     }
 }

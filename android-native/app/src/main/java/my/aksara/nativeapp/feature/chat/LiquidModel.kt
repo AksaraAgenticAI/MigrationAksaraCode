@@ -135,8 +135,7 @@ internal object LiquidPalette {
     /**
      * [pixels] is the wallpaper as shown, reduced to [WIDTH] x [HEIGHT] opaque colours. The fluid must be told apart
      * from the very picture its colours come from, so dark and middle tones are stirred up toward foam, and pale ones
-     * are stirred with the picture's own water and sky: on The Art of Returning the sea foams and the sand takes sea
-     * colour. Nothing is more saturated than muted water, so no wallpaper turns neon.
+     * are stirred with the picture's own water and sky, where it has them. Nothing is more saturated than muted water, so no wallpaper turns neon.
      */
     fun of(pixels: IntArray): IntArray {
         var ar = 0f; var ag = 0f; var ab = 0f; var weight = 0f; var coolSum = 0f

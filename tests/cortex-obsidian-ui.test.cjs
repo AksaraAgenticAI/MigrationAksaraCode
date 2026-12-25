@@ -154,7 +154,7 @@ test('The Cortex Dashboard holds the Hub cards in the owner order, then the tuto
   assert.match(s,new RegExp('"'+route.replace("Settings:","")+'"(,"[^"]+")* -> '),label+" opens a page");
   assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
  }
- const order=['DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects','"cortex-dashboard-search"'].map(x=>dashboard.indexOf(x));
+ const order=['"cortex-dashboard-search"','TutorialResults(','DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
  assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
@@ -171,14 +171,14 @@ test('The Cortex Dashboard holds the Hub cards in the owner order, then the tuto
 
 test('Tutorial Library replaces the command catalogue with searchable step-by-step guides',()=>{
  assert.match(s,/internal fun CortexTutorialLibrary\(/);
- assert.match(s,/private val cortexTutorials=listOf/);
- assert.match(s,/CortexTutorial\("Git & GitHub","Connect GitHub","Beginner → Advanced"/);
+ const tutorials=require("./lib/ui-source.cjs").cortexPart("CortexTutorials");
+ // CortexTutorialsTest compares every label, place and command in them with the app.
+ assert.ok([...tutorials.matchAll(/CortexTutorial\("([a-z-]+)",/g)].length>=25);
+ for(const gone of ["java/my/aksara/nativeapp/core/linux/CortexAdvancedTutorials.kt","assets/cortex-advanced-tutorials.tsv"])
+  assert.ok(!fs.existsSync("android-native/app/src/cortex/"+gone),gone);
  const library=s.slice(s.indexOf('internal fun CortexTutorialLibrary('),s.indexOf('private data class CortexMetrics('));
- assert.match(library,/CortexSearchField\(query/);
- assert.match(library,/LazyColumn/);
- assert.match(library,/items\(tutorial\.steps\)/);
- assert.match(library,/Copy command/);
- assert.match(s,/CortexTutorialStep\("8 · Advanced: inspect remote"/);
+ assert.match(library,/onOpen\(tutorial\.place\)/);
+ assert.match(library,/tutorial\.trouble\.text\(english\)/);
  assert.doesNotMatch(s,/CortexCommandLibrary|cortexCommandLibrary|CortexCommandEntry/);
  assert.doesNotMatch(library,/← Library|tutorial\.level,color=uiTextColor\(muted\)/);
 });
@@ -243,8 +243,7 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
 });
 test('New Cortex UI uses Humanistic icon identities and customizable text tokens without gold accents',()=>{
  assert.match(s,/AksaraSettingsRow\("Ubuntu","ubuntu"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
- assert.match(s,/Text\(step\.command,color=uiTextColor\(AksaraUnifiedGlass\.primary\)/);
- assert.match(s,/TextButton\(onClick=\{CortexClipboardHistory\.copy\(context,step\.title,step\.command,persist=true\)/);
+ assert.match(s,/AksaraText\(step\.command,[^\n]*color=AksaraUnifiedGlass\.primary\)/);
  const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
  assert.match(history,/manager\.setPrimaryClip\(clip\)/);
  assert.match(history,/ClipData\.newPlainText\(label,text\)/);
@@ -264,7 +263,7 @@ test('Tutorial Library uses searchable scrollable cards and copyable code steps'
  assert.match(search,/AksaraGlobalSearchField\(/);
  assert.match(library,/CortexSearchField\(query/);
  assert.match(library,/LazyColumn/);
- assert.match(library,/items\(tutorial\.steps\)/);
+ assert.match(library,/items\(tutorial\.steps\.size\)/);
  assert.match(library,/Copy command/);
  const sharedHistory=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
   assert.match(sharedHistory,/clipboard_history/);

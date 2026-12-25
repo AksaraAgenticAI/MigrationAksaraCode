@@ -229,8 +229,12 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "authorizing"->add(WorkspaceActivity("Connector",if(english)"Authorizing Connector" else "Membenarkan Connector"))
         "running"->add(WorkspaceActivity("Connector",if(english)"Configuring Connector" else "Mengkonfigurasi Connector"))
     }
-    if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
-    if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
+    if(runtime.latest["message.listen"]?.status in setOf("running","playing","paused")&&runtime.latest["reading.mode"]?.status!="active"){
+        val waiting=runtime.latest["message.listen"]?.status=="paused"
+        add(WorkspaceActivity("Listen",if(waiting)"Paused" else "Playing Response",
+            media=if(runtime.latest["message.listen.reply"]?.status=="active")IslandMedia(if(english)"Reading the reply" else "Membaca jawapan","Aksara",playing=!waiting,canStop=true) else null))
+    }
+    if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";"paused"->"Paused";else->"I’ll read my next response aloud."}))
     if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone",ThoughtState.LISTENING.label(english),thought=ThoughtState.LISTENING))
     if(runtime.latest["voice.notes"]?.status in setOf("running","transcribing","preparing","permission")){
         val phase=runtime.latest["voice.notes"]?.status
@@ -401,10 +405,11 @@ private fun ThoughtState.shape()=when(this){
                 else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else if(open)10.dp else 6.dp)) {
                 val headline=!open||display.media==null
+                val lyric=if(open)null else display.media?.takeIf{it.playing}?.let{it.lyrics.getOrNull(rememberLyricLine(it))?.text?.ifEmpty{null}}
                 if(headline)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
-                        AksaraText(display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)
+                        AksaraText(lyric?:display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(lyric?:display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)
                         display.progress?.takeIf{!compactDownload&&'%' !in display.status}?.let{AksaraText("${it.percent}%",size=13f,weight=550,maxLines=1,softWrap=false,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
                         if(display.label!="Recovery"&&elapsedText!=null)Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
                             AksaraText(elapsedText,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true)

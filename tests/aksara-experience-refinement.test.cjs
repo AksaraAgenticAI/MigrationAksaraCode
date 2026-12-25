@@ -208,7 +208,7 @@ test('Device feedback: stable IME handoff and content-fitting Guest bubbles',()=
  assert.match(screen,/focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true/);
  assert.match(screen,/composerThinkingPending&&!imeOpen/);
  assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);
- assert.match(screen,/identityMinimum=if\(ai\)220\.dp else singleLineIdentityWidth\(/);
+ assert.match(screen,/identityMinimum=if\(ai\)0\.dp else singleLineIdentityWidth\(/);
  assert.match(screen,/minimum=identityMinimum/);
  assert.match(screen,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
 });

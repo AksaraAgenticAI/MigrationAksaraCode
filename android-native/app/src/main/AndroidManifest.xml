@@ -15,6 +15,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -39,6 +40,7 @@
         <receiver android:name=".feature.update.UpdateReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
+        <service android:name=".feature.library.BookListenService" android:exported="false" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false" />
         <service android:name=".feature.today.TodayNavigationService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
         <activity android:name=".core.mcp.McpOAuthCallbackActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true">
             <intent-filter>
@@ -63,6 +65,10 @@
         <receiver android:name=".AksaraWeatherWidget" android:label="Aksara Cuaca" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_weather_widget_info" /></receiver>
         <receiver android:name=".AksaraPrayerWidget" android:label="Aksara Waktu Solat" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_prayer_widget_info" /></receiver>
         <receiver android:name=".AksaraQuickAccessWidget" android:label="Aksara Quick Access" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_quick_access_widget_info" /></receiver>
+        <!-- "Aksara" in the text-selection menu of other apps. It receives the selected text and nothing else. -->
+        <activity android:name=".feature.selection.SelectedTextActivity" android:label="Aksara" android:exported="true" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:enableOnBackInvokedCallback="true" android:theme="@style/Theme.Aksara.Sheet" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.intent.action.PROCESS_TEXT" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity>
         <!-- Compose lays every window size out again in place: rotation, folding and split screen keep running
              terminals, voice, uploads and unsent attachments. Density, theme and locale changes still recreate. -->
         <activity android:launchMode="singleTop" android:name=".MainActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:enableOnBackInvokedCallback="true" android:exported="true" android:theme="@style/Theme.Aksara.Launch" android:windowSoftInputMode="adjustResize">

@@ -61,6 +61,7 @@
    "ranked": [
     "memory-retrieval",
     "memory-control",
+    "conversation-history",
     "aksara-overview"
    ]
   },
@@ -97,7 +98,7 @@
    "ranked": [
     "voice-audio",
     "aksara-overview",
-    "conversation-history",
+    "backup-restore",
     "privacy-data"
    ]
   },
@@ -122,8 +123,8 @@
    "ranked": [
     "live-translation",
     "offline-use",
-    "customization",
-    "feature-status"
+    "selected-text",
+    "customization"
    ]
   },
   {
@@ -260,7 +261,7 @@
    },
    "ranked": [
     "cortex-workstation",
-    "camera-media"
+    "customization"
    ]
   },
   {
@@ -323,7 +324,7 @@
     "product-history",
     "linux-agent",
     "aksara-dashboard",
-    "aksara-overview"
+    "conversation-history"
    ]
   },
   {
@@ -428,7 +429,6 @@
    },
    "ranked": [
     "creator-philosophy",
-    "customization",
     "cortex-workstation"
    ]
   },
@@ -454,8 +454,8 @@
    "ranked": [
     "liquid-touch",
     "reverse-gravity",
-    "customization",
-    "experience-design"
+    "experience-design",
+    "feature-status"
    ]
   },
   {
@@ -467,8 +467,8 @@
    "ranked": [
     "liquid-touch",
     "reverse-gravity",
-    "customization",
-    "experience-design"
+    "experience-design",
+    "feature-status"
    ]
   },
   {
@@ -532,7 +532,7 @@
     "reverse-gravity",
     "linux-agent",
     "liquid-touch",
-    "conversation-history"
+    "experience-design"
    ]
   },
   {
@@ -544,7 +544,6 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "linux-agent",
     "experience-design"
    ]
   },
@@ -558,7 +557,7 @@
     "reverse-gravity",
     "customization",
     "integrated-apps",
-    "experience-design"
+    "selected-text"
    ]
   },
   {
@@ -581,6 +580,19 @@
    "ranked": [
     "reverse-gravity",
     "conversation-history"
+   ]
+  },
+  {
+   "id": "selected-text",
+   "question": "Macam mana nak terjemah teks yang diserlahkan dalam WhatsApp?",
+   "expect": {
+    "includes": [
+     "selected-text"
+    ]
+   },
+   "ranked": [
+    "selected-text",
+    "live-translation"
    ]
   },
   {
@@ -613,8 +625,8 @@
    },
    "ranked": [
     "aksara-overview",
-    "voice-audio",
     "liquid-touch",
+    "voice-audio",
     "dreaming-memory"
    ]
   },
@@ -627,7 +639,7 @@
    "ranked": [
     "customization",
     "integrated-apps",
-    "feature-status",
+    "conversation-history",
     "retired-features"
    ]
   },
@@ -871,6 +883,41 @@
    ]
   },
   {
+   "id": "backup-ms",
+   "question": "Macam mana nak buat backup dan pindah ke telefon baru?",
+   "expect": {
+    "first": "backup-restore"
+   },
+   "ranked": [
+    "backup-restore",
+    "dreaming-memory"
+   ]
+  },
+  {
+   "id": "backup-en",
+   "question": "How do I restore a backup on a new phone?",
+   "expect": {
+    "first": "backup-restore"
+   },
+   "ranked": [
+    "backup-restore"
+   ]
+  },
+  {
+   "id": "picture-card",
+   "question": "Macam mana nak jadikan puisi kad gambar untuk story?",
+   "expect": {
+    "includes": [
+     "writing-studio"
+    ]
+   },
+   "ranked": [
+    "writing-studio",
+    "today-library",
+    "aksara-dashboard"
+   ]
+  },
+  {
    "id": "history-delete-many",
    "question": "macam mana nak delete banyak chat sekali",
    "expect": {
@@ -889,7 +936,8 @@
     "first": "conversation-history"
    },
    "ranked": [
-    "conversation-history"
+    "conversation-history",
+    "backup-restore"
    ]
   },
   {
@@ -921,8 +969,8 @@
    "ranked": [
     "dashboard-widgets",
     "privacy-data",
-    "aksara-overview",
-    "cortex-ssh-ui"
+    "writing-studio",
+    "aksara-overview"
    ]
   },
   {
@@ -964,7 +1012,8 @@
    },
    "ranked": [
     "execution-lifecycle",
-    "execution-cortex-receipts"
+    "execution-cortex-receipts",
+    "experience-design"
    ]
   },
   {
@@ -975,7 +1024,8 @@
    },
    "ranked": [
     "privacy-data",
-    "connectors-catalogue"
+    "connectors-catalogue",
+    "backup-restore"
    ]
   },
   {
@@ -1185,8 +1235,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "customization",
-    "byok-adaptive"
+    "byok-adaptive",
+    "aksara-overview"
    ]
   },
   {
@@ -1255,8 +1305,8 @@
    "ranked": [
     "reverse-gravity",
     "product-history",
-    "system-bridge",
-    "camera-media"
+    "camera-media",
+    "system-bridge"
    ]
   },
   {
@@ -1385,8 +1435,7 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity",
-    "system-bridge"
+    "reverse-gravity"
    ]
   },
   {

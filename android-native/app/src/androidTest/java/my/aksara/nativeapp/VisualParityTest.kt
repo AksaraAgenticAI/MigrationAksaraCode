@@ -160,7 +160,7 @@ class VisualParityTest {
                             CortexModal("Settings",onClose={}){dialogs.SettingsMenu()}
                         }
                         "cortex-dashboard"->CompositionLocalProvider(LocalBackdrop provides scene){
-                            CortexDashboard(rememberLazyGridState(),onClose={},onOpen={},onTutorials={})
+                            CortexDashboard(rememberLazyGridState(),null,{},onClose={},onOpen={},onTutorials={})
                         }
                         in UpdatePageFixtures.states->CompositionLocalProvider(LocalBackdrop provides scene){
                             UpdateScreen(UpdatePageFixtures.states.getValue(screen),UpdateActions()){}

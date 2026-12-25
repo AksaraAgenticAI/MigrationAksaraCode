@@ -7,7 +7,7 @@ How a release gets its name, how an installed Aksara finds a newer one, and what
 [`contracts/aksara-release.json`](../contracts/aksara-release.json) is the only place that states the public identity: product, release name, application ID, repository, asset names and the official signing certificate. Gradle compiles it into the application (About and Update read it), `sign_release_apk.py` checks APKs against it, and `release_metadata.py` writes the release title and metadata from it. The current release name is not repeated here or anywhere else.
 
 - The release name stays the same through fixes and incremental releases. Only the owner changes it, by editing that file. No later name is reserved.
-- There is no public version number. `versionCode` and `versionName` are internal.
+- There is no public version number. `versionCode` and `versionName` are internal. The Update page shows one number, **Build**, because releases share a name: it is the run number of the release workflow, for example 782 in `versionCode` 88201.
 - `versionCode` is `10000 + run number x 100 + attempt` of the release workflow and always grows; see [Release signing](RELEASE_SIGNING.md). It alone decides which release is newer. Names, titles, tags and dates never do, so several releases may share one name.
 - Each release has its own tag: `aksara-<commit>-<run>-<attempt>`.
 

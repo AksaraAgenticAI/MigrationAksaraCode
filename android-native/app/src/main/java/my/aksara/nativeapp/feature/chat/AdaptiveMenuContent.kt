@@ -280,6 +280,6 @@ internal object LocalModelOperationOwner {
 /** Shared compact qualifier for Adaptive model and routing rows. */
 @Composable internal fun AdaptiveQualifier(label:String){
     AksaraGlassSurface(Modifier.widthIn(max=122.dp),radius=7.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
-        AksaraText(label,Modifier.padding(horizontal=5.dp,vertical=2.dp),size=9.5f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=1,softWrap=false)
+        AksaraText(label,Modifier.padding(horizontal=5.dp,vertical=2.dp),size=10f,line=13f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=1,softWrap=false)
     }
 }

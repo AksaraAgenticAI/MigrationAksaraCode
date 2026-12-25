@@ -143,7 +143,7 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(today,/"Gagal"->uiLabel\("Failed","Gagal"\)/);
  assert.match(today,/"Sedang berjalan"->uiLabel\("Running","Sedang berjalan"\)/);
  assert.match(today,/else->uiStatusLabel\(commit\.releaseApk\)/);
- assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=9\.5f,line=13f,color=ciColor\)/);
+ assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=10f,line=13f,color=ciColor\)/);
 
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);
@@ -156,7 +156,7 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(providers,/ProviderConnectionStatus\.expected\.forEach/);
  assert.match(providers,/reasonText!=summary/);
  const chatBubble=read("feature/chat/AksaraScreen.kt");
- assert.match(chatBubble,/identityMinimum=if\(ai\)220\.dp else singleLineIdentityWidth\(/);
+ assert.match(chatBubble,/identityMinimum=if\(ai\)0\.dp else singleLineIdentityWidth\(/);
  assert.match(chatBubble,/minimum=identityMinimum/);
  assert.match(chatBubble,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(chatBubble,/MessageContextAction\("Reuse","repeat"\)/);
@@ -171,28 +171,14 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
 
 });
 
-test("The Art of Returning is the default and retired wallpapers stay removed",()=>{
+test("A Parliament of Kittens is the default wallpaper",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
- const customize=read("feature/chat/AksaraCustomize.kt");
  assert.match(appearance,/wallpaper:String=defaultWallpaperId/);
  assert.match(appearance,/prefs\.getString\("wallpaper",defaultWallpaperId\)/);
- assert.match(appearance,/SDK_INT>=33\)"live:the_art_of_returning" else "the_art_of_returning"/);
- assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
- assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"the_art_of_returning" to "The Art of Returning"/);
- assert.match(customize,/"veil_of_clouds" to "Veil of Clouds"/);
- assert.doesNotMatch(appearance,/the_opened_heavens|whisper_over_a_cup/);
- assert.doesNotMatch(customize,/The Opened Heavens|the_opened_heavens|Whisper over a Cup|whisper_over_a_cup/);
- const wallpaper=read("feature/chat/ChatWallpaper.kt");
- assert.match(wallpaper,/else -> R.drawable.the_art_of_returning/);
- assert.doesNotMatch(wallpaper,/the_opened_heavens|where_the_ocean_breathes/);
- assert.doesNotMatch(appearance,/where_the_ocean_breathes/);
- assert.doesNotMatch(customize,/where_the_ocean_breathes|Where the Ocean Breathes/);
+ assert.match(appearance,/fallbackWallpaperId="a_parliament_of_kittens"/);
+ assert.match(appearance,/SDK_INT>=33\)"live:\$fallbackWallpaperId" else fallbackWallpaperId/);
  assert.match(appearance,/prefs.getString\("wallpaper",null\)!=state.wallpaper/);
- assert.ok(fs.existsSync(path.join(__dirname,"../android-native/app/src/main/res/drawable-nodpi/the_art_of_returning.jpg")));
- assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/app/src/main/res/drawable-nodpi/where_the_ocean_breathes.jpg")));
- assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow|Where Shadow Meets Light|where_shadow_meets_light/);
- assert.doesNotMatch(appearance,/"twilight_butterfly_meadow"/);
- assert.doesNotMatch(customize,/"ocean" to "Deep Ocean"/);
+ assert.match(read("feature/chat/ChatWallpaper.kt"),/else -> R.drawable.a_parliament_of_kittens/);
 });
 
 

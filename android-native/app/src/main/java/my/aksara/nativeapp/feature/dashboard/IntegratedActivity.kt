@@ -18,9 +18,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
+import my.aksara.nativeapp.feature.chat.LiveMusic
+import my.aksara.nativeapp.feature.chat.LyricLine
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 import my.aksara.nativeapp.feature.chat.WorkspaceActivity
+import my.aksara.nativeapp.feature.chat.parseLyricLines
+import my.aksara.nativeapp.feature.library.BookListener
 import my.aksara.nativeapp.feature.update.UpdateCenter
 import my.aksara.nativeapp.feature.update.UpdateState
 
@@ -145,6 +149,26 @@ private val artwork=HashMap<String,Pair<String,android.graphics.Bitmap?>>()
     return image
 }
 
+/**
+ * The words of the song that is on. Mochy looks them up, as it does for its own player, and only when asked; it answers in
+ * its session's extras. Asking happens while Aksara is on screen and the song plays, once for each song.
+ */
+internal class SongLyrics {
+    private var asked:String?=null
+    private var raw="";private var lines=emptyList<LyricLine>()
+    /** [answeredFor] and [lrc] are what the session holds now, possibly still for the song before. */
+    @Synchronized fun of(song:String?,playing:Boolean,answeredFor:String?,lrc:String?,ask:()->Unit):List<LyricLine> {
+        if(song.isNullOrEmpty())return emptyList()
+        if(answeredFor!=song){if(playing&&asked!=song){asked=song;ask()};return emptyList()}
+        if(lrc.orEmpty()!=raw){raw=lrc.orEmpty();lines=parseLyricLines(raw)}
+        return lines
+    }
+}
+private val songLyrics=SongLyrics()
+private const val LYRICS_COMMAND="my.aksara.media.action.LYRICS"
+private const val LYRICS_SONG="vivomusicmix.extra.key.meidia_id"
+private const val LYRICS_TEXT="vivomusicmix.extra.key.lyric"
+
 private fun readIntegrated(context:Context):List<IntegratedEntry> {
     val manager=context.getSystemService(NotificationManager::class.java)?:return emptyList()
     val posted=runCatching{manager.activeNotifications}.getOrDefault(emptyArray())
@@ -165,7 +189,9 @@ private fun readIntegrated(context:Context):List<IntegratedEntry> {
                 metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
                 playing==true,metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
                 playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
-                actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L,actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L)
+                actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L,actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L,
+                if(channel!="mochy_playback")emptyList() else it.extras.let{words->songLyrics.of(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID),playing==true,
+                    words?.getString(LYRICS_SONG),words?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)}})
         }
         val activity=integratedActivity(IntegratedStatus(channel,title,row.isOngoing,playing,
             extras.getInt(Notification.EXTRA_PROGRESS),extras.getInt(Notification.EXTRA_PROGRESS_MAX),
@@ -240,6 +266,8 @@ private val announcements=BackgroundAnnouncements()
             }
         }
     }
+    val music=entries.any{it.activity.module=="music"&&it.activity.media?.playing==true}
+    DisposableEffect(music){LiveMusic.playing=music;onDispose{LiveMusic.playing=false}}
     val update by UpdateCenter.state.collectAsState()
     val updating=updateActivity(update)
     if(updating!=null&&update.release!=null)DisposableEffect(Unit){
@@ -247,5 +275,17 @@ private val announcements=BackgroundAnnouncements()
         NativeRuntimeBus.cancellations.register(updating.label,owner){UpdateCenter.cancel()}
         onDispose{NativeRuntimeBus.cancellations.unregister(updating.label,owner)}
     }
-    return remember(entries,updating){listOfNotNull(updating)+entries.map{it.activity}}
+    val book=BookListener.activity()
+    // A book that waits stays a moment, as paused music does; the reader and its notification go on from there.
+    var bookHeld by remember{mutableStateOf(false)}
+    LaunchedEffect(BookListener.playing,book!=null){if(BookListener.playing)bookHeld=true else{delay(20_000L);bookHeld=false}}
+    if(book!=null)DisposableEffect(Unit){
+        val owner=Any()
+        val controls=IslandMediaControls(null,playPause={BookListener.pauseOrResume(context)},previous={BookListener.skip(-1)},next={BookListener.skip(1)})
+        NativeRuntimeBus.media[BookListener.LABEL]=controls
+        NativeRuntimeBus.cancellations.register(BookListener.LABEL,owner){BookListener.stop()}
+        onDispose{NativeRuntimeBus.media.remove(BookListener.LABEL);NativeRuntimeBus.cancellations.unregister(BookListener.LABEL,owner)}
+    }
+    val reading=book?.takeIf{bookHeld||BookListener.playing}
+    return remember(entries,updating,reading){listOfNotNull(updating,reading)+entries.map{it.activity}}
 }

@@ -31,6 +31,18 @@ private object WritingSaves {
     val lock=Mutex()
 }
 
+/** Drafts for a backup, through the same queue as the Typewriter's own saves. */
+internal object WritingDrafts {
+    private fun store(app:Context)=WritingStore(File(app.filesDir,"writing"))
+    suspend fun read(app:Context):WritingShelf=withContext(Dispatchers.IO){WritingSaves.lock.withLock{store(app).list()}}
+    /** Adds first and removes last, so an interruption leaves too many drafts and never too few. */
+    suspend fun restore(app:Context,documents:List<WritingDocument>,replace:Boolean)=withContext(Dispatchers.IO){WritingSaves.lock.withLock{
+        val store=store(app);val here=store.list().documents.mapTo(HashSet()){it.id}
+        documents.filter{replace||it.id !in here}.forEach(store::save)
+        if(replace){val kept=documents.mapTo(HashSet()){it.id};here.filter{it !in kept}.forEach(store::delete)}
+    }}
+}
+
 internal class WritingViewModel(app:Application,handle:SavedStateHandle):AndroidViewModel(app) {
     private val store=WritingStore(File(app.filesDir,"writing"))
     private val prefs=app.getSharedPreferences("aksara_writing",Context.MODE_PRIVATE)

@@ -28,11 +28,51 @@ import my.aksara.nativeapp.core.design.*
 /** What a player reports about itself through its media session. */
 internal data class IslandMedia(val title:String,val artist:String="",val playing:Boolean=true,val durationMs:Long=0,
     private val positionMs:Long=0,private val updatedAtMs:Long=0,private val speed:Float=1f,
-    val canPrevious:Boolean=false,val canNext:Boolean=false) {
+    val canPrevious:Boolean=false,val canNext:Boolean=false,val lyrics:List<LyricLine> = emptyList(),
+    /** Reading aloud can also be ended from here; a player of its own app is only paused. */
+    val canStop:Boolean=false) {
+    val moves:Boolean get()=playing&&updatedAtMs>0
+    /** Real time until the song reaches [target], or null when it does not get there by itself. */
+    fun millisUntil(target:Long,now:Long):Long? = if(moves&&speed>0f)((target-position(now))/speed).toLong().coerceAtLeast(0L) else null
     /** A session reports its position when it changes; in between it moves at the reported speed. */
     fun position(now:Long):Long {
         val moved=if(playing&&updatedAtMs>0)((now-updatedAtMs).coerceAtLeast(0L)*speed).toLong() else 0L
         return (positionMs+moved).coerceIn(0L,if(durationMs>0)durationMs else Long.MAX_VALUE)
+    }
+}
+/** One line of a song and when it is sung. A line without words is a pause in the singing. */
+internal data class LyricLine(val atMs:Long,val text:String)
+private val lyricLine=Regex("""\[(\d{1,3}):(\d{2})[.:](\d{2})](.*)""")
+internal fun parseLyricLines(lrc:String):List<LyricLine> = lrc.lineSequence().mapNotNull{lyricLine.matchEntire(it.trim())?.destructured?.let{(minutes,seconds,hundredths,text)->
+    LyricLine(minutes.toLong()*60_000+seconds.toLong()*1_000+hundredths.toLong()*10,text.trim())}}.sortedBy{it.atMs}.toList()
+/** The line being sung, or -1 before the first one. */
+internal fun List<LyricLine>.lineAt(position:Long):Int = indexOfLast{it.atMs<=position}
+
+/** Follows the song and wakes only when the line changes. */
+@Composable internal fun rememberLyricLine(media:IslandMedia?):Int {
+    var line by remember(media?.lyrics){mutableIntStateOf(media?.lyrics?.lineAt(media.position(AksaraMonotonicClock.nowMillis()))?:-1)}
+    LaunchedEffect(media){
+        val lyrics=media?.lyrics?.takeIf{it.isNotEmpty()}?:return@LaunchedEffect
+        while(true){
+            val now=AksaraMonotonicClock.nowMillis()
+            line=lyrics.lineAt(media.position(now))
+            val next=lyrics.getOrNull(line+1)?:break
+            delay((media.millisUntil(next.atMs,now)?:break).coerceAtLeast(16L))
+        }
+    }
+    return line
+}
+
+/** The line before, the line being sung and the next one. The block keeps its height, so the controls below stay still. */
+@Composable private fun IslandLyrics(lyrics:List<LyricLine>,line:Int){
+    Column(Modifier.fillMaxWidth().semantics{testTag="island-lyrics"},verticalArrangement=Arrangement.spacedBy(3.dp)){
+        for(offset in -1..1){
+            val sung=offset==0
+            val text=lyrics.getOrNull(line+offset)?.text.orEmpty().ifEmpty{if(sung)"♪" else ""}
+            AksaraText(text,Modifier.fillMaxWidth().heightIn(min=if(sung)24.dp else 19.dp).aksaraMotionChange(line),size=if(sung)15.5f else 12f,line=if(sung)22f else 18f,weight=if(sung)650 else 500,
+                maxLines=if(sung)2 else 1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                color=uiExternalStatusTextColor(if(sung)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary))
+        }
     }
 }
 internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,val previous:()->Unit,val next:()->Unit)
@@ -56,6 +96,7 @@ internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,va
                 AksaraText(media.artist.ifBlank{activity.label},size=12f,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
             }
         }
+        if(media.lyrics.isNotEmpty())IslandLyrics(media.lyrics,rememberLyricLine(media))
         if(media.durationMs>0){
             val position=media.position(now)
             IslandProgressBar(position.toFloat()/media.durationMs,null)
@@ -67,6 +108,8 @@ internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,va
             if(media.canPrevious)WorkspaceHeaderIcon("media-previous",uiLabel("Previous","Sebelumnya"),controls.previous)
             WorkspaceHeaderIcon(if(media.playing)"pause" else "play",if(media.playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),controls.playPause)
             if(media.canNext)WorkspaceHeaderIcon("media-next",uiLabel("Next","Seterusnya"),controls.next)
+            val cancellations=LocalWorkspaceCancellation.current?:NativeRuntimeBus.cancellations
+            if(media.canStop&&cancellations.available(activity.label))WorkspaceStopControl{cancellations.stop(activity.label)}
         }
     }
 }

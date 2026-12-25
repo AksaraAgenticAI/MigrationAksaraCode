@@ -176,7 +176,8 @@ private fun gutenbergPages(text:String):List<String>{
     var notice by remember{mutableStateOf<String?>(null)}
     // A book is restored by its public number after rotation or process death; its data is read again.
     var detailId by rememberSaveable{mutableIntStateOf(0)}
-    var readingId by rememberSaveable{mutableIntStateOf(0)}
+    // The Dynamic Island opens the book that is being read aloud.
+    var readingId by rememberSaveable{mutableIntStateOf(my.aksara.nativeapp.feature.library.BookListener.book?.id?:0)}
     val prefs=remember(context){context.getSharedPreferences("gutenberg_reader",Context.MODE_PRIVATE)}
     suspend fun refresh(){saved=withContext(Dispatchers.IO){localGutenbergBooks(context)};loaded=true}
     LaunchedEffect(Unit){refresh()}

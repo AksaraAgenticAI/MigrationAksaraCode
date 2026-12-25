@@ -22,7 +22,6 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
 | 8 | Attachments → Camera, benarkan, ambil satu gambar | Aplikasi kamera telefon terbuka; gambar masuk sebagai lampiran | Kamera tidak terbuka, gambar hilang selepas kembali ke Aksara, atau crash |
-| 9 | Dalam kamera: Home, kembali, tukar kamera depan/belakang, tutup, buka semula | Preview kembali setiap kali; titik hijau Android hilang bila kamera ditutup | Kamera kekal dipakai di belakang, atau tak hidup semula |
 | 10 | Settings → Cortex → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
 | 11 | Terminal: `uname -m`, `cat /etc/os-release`, `python3 --version`, `git --version` | `aarch64`, Ubuntu 26.04, dan versi sebenar | "Exec format error", "not found", atau terminal mati |
 | 12 | `sudo apt update && sudo apt install -y tree`, kemudian `tree --version` | Pakej dipasang dan boleh dijalankan | Ralat dpkg atau pakej separuh dipasang |
@@ -38,7 +37,6 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 17 | AI Models → Askesis / Dreaming Memory: muat turun (±105 MB), aktifkan, airplane mode, tanya "hai" | Status jadi Active, jawapan ringkas pada peranti. Perlahan itu biasa | Tersekat pada Validating, atau crash |
 | 18 | "Ingat, projek aku bernama Angsana". Perbualan baharu: "Apa nama projek aku?" | Angsana. Berfungsi tanpa Askesis | Tidak ingat, atau meminta Askesis |
 | 19 | Skrin Askesis / Dreaming Memory | Dreaming Active, E5 On Demand atau Installed, tiada baris Hybrid atau Qwen | Status bercanggah |
-| 20 | Ambil gambar HDR, dan satu gambar dengan telefon melintang | Hasil HDR wajar, dan gambar melintang disimpan melintang | Gambar rosak, atau hilang |
 | 21 | Usap wallpaper dalam Main Chat | Air bergerak dan reda sendiri | Skrin beku, atau scroll terganggu |
 | 22 | Goncang telefon dalam Main Chat, tunggu 2 saat | Bubble jatuh, kemudian kembali ke tempat asal | Bubble hilang atau tersusun salah |
 | 22a | Buka Dashboard (ikon menu), kemudian tekan bahagian kanan, leret ke kiri, dan Back | Panel 65% di kiri dengan wallpaper tajam di kanan; ketiga-tiga cara menutupnya | Wallpaper kabur, atau panel tersekat |
@@ -69,7 +67,7 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 
 ## D. Dashboard dan aplikasi bersepadu
 
-Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEATURE_PARITY.md](integrations/FEATURE_PARITY.md).
+Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi ada dalam [FEATURE_PARITY.md](integrations/FEATURE_PARITY.md).
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
@@ -94,18 +92,17 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 | D20 | Mochy: tukar profil, pulihkan fail transfer; kemudian semak chat, Memory dan Cortex Aksara | Hanya data Mochy berubah | **Data Aksara hilang: hentikan ujian dan lapor segera** |
 | D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan gambar dan tajuk; jeda dan main berfungsi; sentuh pill dan ia membesar di tempatnya dengan artis, masa, lagu sebelum dan seterusnya; sentuh gambar membuka aplikasi itu | Island kosong atau tajuk lama kekal |
 | D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
-| D23 | Rakam pendakian, kemudian kembali ke chat | Island memaparkan jarak dan membuka peta | Tiada paparan |
 
 ## E. Update
 
-Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluaran *Stable* bertandatangan rasmi: pasang yang pertama, kemudian terbitkan yang kedua. Bandingkan data sebelum dan selepas.
+Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Nombor Build pada E1 dan E4 ditambah selepas itu dan belum diuji. E4 hingga E12 memerlukan dua keluaran *Stable* bertandatangan rasmi: pasang yang pertama, kemudian terbitkan yang kedua. Bandingkan data sebelum dan selepas.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| E1 | Settings → Update, dan Cortex Settings → Update | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release | Skrin berbeza, badge, atau nombor teknikal |
+| E1 | Settings → Update, dan Cortex Settings → Update | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release · Build | Skrin berbeza, badge, atau nombor teknikal selain Build |
 | E2 | Buka Update dalam build QA atau pembangunan | Mesej jelas bahawa build ini tidak boleh dikemas kini; tiada butang muat turun | Ralat pelik, atau muat turun bermula |
 | E3 | Build rasmi, belum ada keluaran *Stable*: Check for Updates | "No official release is available yet." | Prerelease ditawarkan |
-| E4 | Ada keluaran *Stable* lebih baharu dengan nama yang sama | Available release, What's New yang ditulis pemilik, Download & Install | "Up to date" kerana nama sama |
+| E4 | Ada keluaran *Stable* lebih baharu dengan nama yang sama | Available release dengan nombor Build lebih tinggi, What's New yang ditulis pemilik, Download & Install | "Up to date" kerana nama sama |
 | E5 | Airplane mode, kemudian Check for Updates | Mesej sambungan dan cara cuba lagi | "Up to date" |
 | E6 | Download & Install; pusing telefon, tukar antara Main Chat dan Cortex, tekan Home | Muat turun terus berjalan; saiz, baki dan kelajuan betul; ada notifikasi | Bermula semula atau berhenti |
 | E7 | Tekan Cancel di tengah, kemudian Download & Install lagi | Berhenti serta-merta, kemudian bersambung dari tempat yang sama | Bermula dari kosong |
@@ -120,7 +117,7 @@ Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluar
 
 ## F. Settings dan Intelligence Inspector
 
-Belum satu pun baris ini diuji pada telefon.
+Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
@@ -135,3 +132,13 @@ Belum satu pun baris ini diuji pada telefon.
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |
 | F10 | Skrol separuh dalam Evaluation, tukar bahagian dan kembali, kemudian putar telefon | Bahagian dan kedudukan skrol kekal | Kembali ke Inspector atau ke atas |
 | F11 | F1, F2 dan F8 dalam landskap, tablet dan split screen | Semua baris boleh dicapai dengan skrol; pemilih bahagian sentiasa nampak | Baris terpotong, termasuk Settings dalam Cortex |
+
+## G. Kelancaran
+
+Belum satu pun baris ini diuji pada telefon.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| G1 | Buka chat panjang yang ada senarai, jadual, kod dan formula; skrol laju ke atas dan ke bawah beberapa kali | Lancar; setiap bubble terus kemas dan memaparkan teksnya sendiri | Tersentak, tanda `**` kelihatan sekejap, bubble melompat, atau teks bubble lain |
+| G2 | Pilih wallpaper hidup, biarkan seminit dalam Main Chat, kemudian buka Weather | Gerakan sekata seperti biasa | Tersekat-sekat, terlalu laju atau terlalu perlahan |
+| G3 | Ketika jawapan panjang hampir siap, tekan Home atau tutup skrin dan buka semula; ulang lima kali | Jawapan kekal dan Aksara terus berjalan | Aksara tertutup sendiri |

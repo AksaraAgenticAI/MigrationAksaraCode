@@ -9,6 +9,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
@@ -99,7 +102,9 @@ internal object MarkdownTable {
 @Composable internal fun MarkdownTableGrid(table:MarkdownTable.Table,size:Float,color:Color) {
     val light=AksaraThemeState.isLight
     val headerBackground=if(light)AksaraThemeState.secondarySurface else Color(0x33FFFFFF)
-    val rule=color.copy(alpha=.14f)
+    val open=LocalOpenText.current
+    val rule=color.copy(alpha=if(open).24f else .14f)
+    val shadow=AksaraTypography.adaptiveShadow(color,open=open)
     val code=SpanStyle(fontFamily=FluidityTypography.mono)
     val columns=table.header.size
     val maxCell=280.dp
@@ -108,10 +113,15 @@ internal object MarkdownTable {
         Layout(content={
             (listOf(table.header)+table.rows).forEachIndexed{rowIndex,row->
                 row.forEachIndexed{column,value->
-                    val style=AksaraTypography.style(size-1f,(size-1f)*1.45f,if(rowIndex==0)600 else 400,color).copy(
+                    val style=AksaraTypography.style(size-1f,(size-1f)*1.45f,if(rowIndex==0)600 else 400,color).copy(shadow=shadow,
                         textAlign=when(table.align.getOrNull(column)){MarkdownTable.Align.CENTER->TextAlign.Center;MarkdownTable.Align.END->TextAlign.End;else->TextAlign.Start})
                     BasicText(MarkdownTable.inline(value,code),
-                        Modifier.background(if(rowIndex==0)headerBackground else if(rowIndex%2==0)rule.copy(alpha=.05f) else Color.Transparent)
+                        // On the wallpaper there is no box: a rule under each row that fades out at both ends of the table.
+                        (if(open)Modifier.drawBehind{
+                            val clear=rule.copy(alpha=0f)
+                            val stops=listOf(if(column==0)clear else rule,rule,if(column==columns-1)clear else rule)
+                            if(rowIndex<table.rows.size)drawLine(Brush.horizontalGradient(stops),Offset(0f,this.size.height),Offset(this.size.width,this.size.height),1.dp.toPx())
+                        } else Modifier.background(if(rowIndex==0)headerBackground else if(rowIndex%2==0)rule.copy(alpha=.05f) else Color.Transparent))
                             .padding(horizontal=10.dp,vertical=6.dp),style=style)
                 }
             }

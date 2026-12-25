@@ -6,16 +6,6 @@ const root = path.resolve(__dirname, "..");
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const main = "android-native/app/src/main/java/my/aksara/nativeapp/";
 const {cortexWorkspace} = require("./lib/ui-source.cjs");
-test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () => {
-  const asset = "android-native/app/src/main/res/drawable-nodpi/";
-  assert.equal(fs.existsSync(path.join(root,asset,"105111.jpg")),false);
-  const crypto = require("node:crypto");
-  const bytes = fs.readFileSync(path.join(root,asset,"aksara_ocean.jpg"));
-  const blob = crypto.createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
-  assert.equal(blob,"92fc9a40e81fca1180e3ef1b9a74b6f3221a3438");
-  assert.deepEqual(bytes,fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg")));
-  assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/R\.drawable\.aksara_ocean/);
-});
 test("Cortex refreshed engineering onboarding retains consent and content; quick labels use white Inter", () => {
   const s = cortexWorkspace();
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
@@ -166,10 +156,8 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/controller.importPhoto\(uri\)/);
   assert.doesNotMatch(u,/"Typography"|Glass Appearance|Motion Profiles|Haptic Profiles|Search Settings/);
   assert.match(w,/state\?\.wallpaper=="custom"/);
-  assert.match(w,/R.drawable.aksara_ocean/);
-  assert.match(w,/R.drawable.veil_of_clouds/);
-  assert.match(u,/"Veil of Clouds"/);
-  assert.doesNotMatch(u,/"Deep Ocean"/);
+  assert.match(w,/R.drawable.a_parliament_of_kittens/);
+  assert.match(u,/"A Parliament of Kittens"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
 });

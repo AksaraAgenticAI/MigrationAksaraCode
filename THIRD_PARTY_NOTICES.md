@@ -85,6 +85,10 @@ The Android tokenizer bridge is built from the pinned Rust crate graph in `andro
 
 [Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either is included; `GravityWorld.kt` is an original implementation.
 
+### Built-in wallpapers
+
+A Parliament of Kittens and Rose in the Mist, with their depth, closed-eye and leaf pictures, were generated for Aksara on 2026-12-25 and are not photographs of a real place or of real animals. They were made with Z-Image Turbo (Apache-2.0) and its Qwen3-4B text encoder (Apache-2.0), measured with Depth Anything V2 Small (Apache-2.0) and enlarged with Real-ESRGAN (BSD-3-Clause). None of these programs or models is shipped. The AGSL shaders and the behaviour of the kittens are Aksara's own code.
+
 ## Free Fallback provider marks
 
 Local, monochrome vectors only; nothing is loaded remotely. Names and marks belong to their owners and are used solely to identify the service.

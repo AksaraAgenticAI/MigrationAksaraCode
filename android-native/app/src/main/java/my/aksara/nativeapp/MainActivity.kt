@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
     private val vaultStatus=MutableStateFlow("")
     private var backgroundAt=0L
     private var authentication:android.os.CancellationSignal?=null
-    private fun vaultPrefs()=getSharedPreferences("aksara_vault_gate",MODE_PRIVATE)
+    private fun vaultPrefs()=getSharedPreferences(AksaraIdentity.PREFERENCES,MODE_PRIVATE)
     private val captureOwners=mutableSetOf<Any>()
     internal val vaultEnabledState:kotlinx.coroutines.flow.StateFlow<Boolean> get()=vaultEnabled
     internal val vaultNoticeState:kotlinx.coroutines.flow.StateFlow<String> get()=vaultStatus
@@ -94,10 +94,7 @@ class MainActivity : ComponentActivity() {
     }}
     private fun authenticateVault(success:()->Unit){
         if(authentication!=null)return
-        val manager=getSystemService(android.hardware.biometrics.BiometricManager::class.java)
-        val methods=android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        if(manager==null||manager.canAuthenticate(methods)!=android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS){
+        if(!AksaraIdentity.available(this)){
             vaultStatus.value="Biometrics or a screen lock is not available on this device."
             android.widget.Toast.makeText(this,vaultStatus.value,android.widget.Toast.LENGTH_LONG).show()
             return
@@ -106,19 +103,11 @@ class MainActivity : ComponentActivity() {
         authentication=signal
         vaultAuthentication.value=true;refreshCapturePolicy()
         try{
-            android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle("Aksara · Confirm your identity").setSubtitle("Biometrics or screen lock")
-                .setAllowedAuthenticators(methods).build().authenticate(signal,mainExecutor,
-                    object:android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
-                        override fun onAuthenticationSucceeded(result:android.hardware.biometrics.BiometricPrompt.AuthenticationResult){
-                            if(authentication!==signal)return
-                            authentication=null;vaultAuthentication.value=false;vaultStatus.value="";success();refreshCapturePolicy()
-                        }
-                        override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
-                            if(authentication!==signal)return
-                            authentication=null;vaultAuthentication.value=false;vaultStatus.value=errString.toString().take(120);refreshCapturePolicy()
-                        }
-                    })
+            AksaraIdentity.confirm(this,signal,{
+                if(authentication===signal){authentication=null;vaultAuthentication.value=false;vaultStatus.value="";success();refreshCapturePolicy()}
+            },{message->
+                if(authentication===signal){authentication=null;vaultAuthentication.value=false;vaultStatus.value=message;refreshCapturePolicy()}
+            })
         }catch(e:Exception){authentication=null;vaultAuthentication.value=false;vaultStatus.value="Authentication is unavailable.";refreshCapturePolicy()}
     }
     private var perfStats: JankStats? = null
@@ -126,6 +115,7 @@ class MainActivity : ComponentActivity() {
     private var startupPulse: AnimatorSet? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch(Dispatchers.Default) { runCatching { FluidityTypography.warm(applicationContext) } }
         my.aksara.nativeapp.core.network.InstallationToken.install(applicationContext)
         my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()
         my.aksara.nativeapp.feature.chat.AmbientAppEntry.install(application)

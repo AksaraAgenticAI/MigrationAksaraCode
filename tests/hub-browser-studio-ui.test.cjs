@@ -75,7 +75,7 @@ test("the browser's start page, tabs and menu belong to one bar and follow Aksar
  const screen=fs.readFileSync(path.join(overlay,"AksaraBrowser.kt"),"utf8");
  for(const part of ["AddressBar","StartPage","OpenTabs","BrowserMenu","AdBlockingRow"])assert.match(screen,new RegExp("fun "+part+"\\("));
  const app=read("main/java/my/aksara/nativeapp","AksaraApplication.kt");
- assert.equal((app.match(/BrowserApp\.start\(this, incognito = (?:true|false)\) \{ browserLook\(this\) \}/g)||[]).length,2);
+ assert.equal((app.match(/BrowserApp\.start\(this, incognito = (?:true|false)\) \{ integratedLook\(this\) \}/g)||[]).length,2);
  const look=read("main/java/my/aksara/nativeapp/core/design","IntegratedAppearance.kt");
  assert.match(look,/aksara_appearance_v1/);
 });

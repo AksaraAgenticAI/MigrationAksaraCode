@@ -37,6 +37,9 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
     var dialogOrigin by mutableStateOf("")
     var tutorialSubject by mutableStateOf("")
         private set
+    /** What is typed in the Dashboard's search; null while its pill rests. Kept while a found tutorial is open. */
+    var tutorialSearch by mutableStateOf<String?>(null)
+    private var fromTutorial by mutableStateOf(false)
     var selectedMessage by mutableStateOf<CortexMessageSelection?>(null)
     var clipboardItems by mutableStateOf(emptyList<String>())
     var browserRequest by mutableStateOf<String?>(null)
@@ -49,17 +52,26 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
     }
     /** Opened from the header, so closing it returns to the workspace. */
-    fun openFromHeader(destination:String){dialogOrigin="";dialog=destination}
+    fun openFromHeader(destination:String){dialogOrigin="";fromTutorial=false;tutorialSearch=null;dialog=destination}
     /** Opened from the Dashboard, so closing it returns there. */
     fun openFromDashboard(destination:String,tutorialSubject:String=""){
         this.tutorialSubject=tutorialSubject
         dialogOrigin=DASHBOARD
+        fromTutorial=false
         dialog=destination
+    }
+    /** The place a tutorial is about; closing it returns to that tutorial. */
+    fun openFromTutorial(place:CortexTutorialPlace){
+        fromTutorial=true
+        dialog=place.route
     }
     /** One step back: a page returns to the page it was opened from. */
     fun closeDialog(){
         clipboardItems=emptyList()
+        val tutorial=fromTutorial&&CortexTutorialPlace.entries.any{it.route==dialog}
+        if(tutorial)fromTutorial=false
         dialog=when {
+            tutorial -> "Tutorial Library"
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
                 if(dialogOrigin==DASHBOARD) "Doctor" else "Settings:Doctor"
             dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
@@ -118,7 +130,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             }
         }
     }
-    if(dialog==CortexDialogState.DASHBOARD && browserRequest==null)CortexDashboard(dashboardScroll,onClose={closeDialog()},
+    if(dialog==CortexDialogState.DASHBOARD && browserRequest==null)CortexDashboard(dashboardScroll,tutorialSearch,{tutorialSearch=it},onClose={closeDialog()},
         onOpen={openFromDashboard(it)},onTutorials={openFromDashboard("Tutorial Library",it)})
     else if(dialog=="MCP Plugins" && browserRequest==null){
         my.aksara.nativeapp.feature.chat.McpPluginsDialog(onClose={closeDialog()})
@@ -170,7 +182,9 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
                     CortexProjectFiles(inspector,vm,target)
                 }
-                "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject)
+                "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject){place->
+                    if(place==CortexTutorialPlace.TERMINAL){dialog="";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN)} else openFromTutorial(place)
+                }
                 "Settings" -> SettingsMenu()
                 "Account" -> LocalAccountSettings()
                 "Keyboard" -> AksaraSettingsCluster {
@@ -236,7 +250,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                         Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
                         if(output.truncated)Text(uiLabel("Latest 65,536 characters","65,536 aksara terakhir"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
+                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(my.aksara.nativeapp.core.design.KeptFont(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
                         }
                         CortexModalAction("Delete Saved Output","trash") {
                             transcriptBusy=true
@@ -326,7 +340,7 @@ private fun CortexAbout() {
                 )
             }
             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
-            AksaraText("UNIFIED EXECUTION ENGINE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
+            AksaraText("UNIFIED EXECUTION ENGINE",size=10f,weight=650,tracking=1.1f,color=AksaraColors.muted)
             AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(2.dp))
             AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)

@@ -1,0 +1,108 @@
+name: Android performance
+# Compares a change with its base on one emulator and records the baseline profile. Runs for changes to the measurement or
+# the profile, and on request; a phone remains the only judge of how fast the application feels.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-performance.yml'
+      - 'android-native/macrobenchmark/**'
+      - 'android-native/app/src/main/baseline-prof.txt'
+      - 'android-native/app/src/androidTest/java/my/aksara/nativeapp/PerformanceFixtureTest.kt'
+      - 'android-native/ci/summarize_performance.py'
+      - 'forge/performance-ci.sh'
+  workflow_dispatch:
+concurrency:
+  group: android-performance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  native-engines:
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+    uses: ./.github/workflows/native-engines.yml
+  compare:
+    needs: native-engines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          fetch-depth: 2
+      - name: Set up the Android build
+        uses: ./.github/actions/android-build-setup
+        with:
+          github-token: ${{ github.token }}
+      - name: Build head and base with the same measurement
+        working-directory: android-native
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apks"
+          gradle() {
+            ./gradlew --no-daemon --stacktrace -PaksaraEmulatorAbi=true -PaksaraPerformanceBenchmarks=true -PaksaraGenerateBaseline=true "$@"
+          }
+          # One variant after the other: together, the compiler ran out of its 5 GB on the integrated applications.
+          build() {
+            gradle :app:assembleDebug "${@:2}"
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apks/$1-debug.apk"
+            gradle :app:assembleBenchmark
+            cp app/build/outputs/apk/benchmark/app-benchmark.apk "$RUNNER_TEMP/apks/$1-benchmark.apk"
+          }
+          build head :app:assembleDebugAndroidTest
+          gradle :macrobenchmark:assembleBenchmark
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/apks/fixtures.apk"
+          cp macrobenchmark/build/outputs/apk/benchmark/macrobenchmark-benchmark.apk "$RUNNER_TEMP/apks/macrobenchmark.apk"
+          # The application goes back, with the integrated applications it was written for and the build files that name
+          # its modules; the fixtures and the driver stay those of head. Their checkouts are prepared again by the build.
+          git rm -rq app/src/main app/src/cortex integrations
+          git checkout HEAD^1 -- app/src/main app/src/cortex integrations app/build.gradle.kts settings.gradle.kts
+          build base
+          df -h "$RUNNER_TEMP"
+      - name: Prepare disposable Forge API 35 x86_64 emulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          # QEMU links PulseAudio even with -no-audio. Install host dependencies before isolation.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxkbcommon0 libxcb-cursor0 libgl1 libegl1
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          # Use the SDK launcher: it supplies its bundled Qt, WebRTC and QEMU library paths.
+          # Bare ldd on the inner QEMU executable reports false missing dependencies.
+          launcher="$ANDROID_HOME/emulator/emulator"
+          test -x "$launcher"
+          timeout 60 "$launcher" -version 2>&1 | tee "$RUNNER_TEMP/forge-emulator-version.txt"
+          timeout 60 "$launcher" -accel-check 2>&1 | tee "$RUNNER_TEMP/forge-emulator-accel.txt"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
+          # As much memory as a phone: the app rests optional effects below 384 MB available, which is correct but not what is tested.
+          printf 'disk.dataPartition.size=8G\nhw.camera.back=emulated\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/forge-api35.avd/config.ini"
+      - name: Compare on the emulator and record the profile
+        id: compare
+        timeout-minutes: 75
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          # No inherited runner secrets, no interfaces or routes outside this namespace.
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" JAVA_HOME="$6" bash forge/performance-ci.sh forge-api35 "$7" "$8"
+          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:$JAVA_HOME/bin:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$JAVA_HOME" "$RUNNER_TEMP/performance" "$RUNNER_TEMP/apks"
+      - name: Keep the measurements and the recorded profile
+        if: ${{ !cancelled() && (steps.compare.outcome == 'success' || steps.compare.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-performance
+          path: ${{ runner.temp }}/performance/
+          retention-days: 14
+          if-no-files-found: error

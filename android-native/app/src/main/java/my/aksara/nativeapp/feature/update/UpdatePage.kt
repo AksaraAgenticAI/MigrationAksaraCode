@@ -67,7 +67,7 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
         Spacer(Modifier.height(4.dp))
         AksaraText(ReleaseIdentity.wordmark,size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
         AksaraText(ReleaseIdentity.name,size=15f,weight=600,color=AksaraColors.foregroundInk)
-        AksaraText(uiLabel("Current release","Keluaran semasa"),size=11f,color=AksaraColors.muted)
+        AksaraText(withBuild(uiLabel("Current release","Keluaran semasa"),ReleaseIdentity.build),size=11f,color=AksaraColors.muted)
     }
 }
 
@@ -122,7 +122,7 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
 
 @Composable private fun AvailableRelease(release:UpdateRelease){
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-        AksaraText(uiLabel("Available release","Keluaran tersedia"),size=11f,color=AksaraColors.muted)
+        AksaraText(withBuild(uiLabel("Available release","Keluaran tersedia"),release.build),size=11f,color=AksaraColors.muted)
         AksaraText(release.name,size=15f,weight=600,color=AksaraColors.foregroundInk)
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -134,6 +134,8 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
     }
 }
 
+/** Releases share a name, so the build number is what tells two of them apart. */
+@Composable private fun withBuild(label:String,build:Long?)=if(build==null)label else label+" · "+uiLabel("Build $build","Binaan $build")
 @Composable private fun Message(text:String)=AksaraText(text,Modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
 @Composable private fun UpdateAction(label:String,onClick:()->Unit)=AksaraButton(label,onClick,Modifier.fillMaxWidth().testTag("update-action"),size=13f,height=46.dp)
 @Composable private fun Progress(value:Float?){

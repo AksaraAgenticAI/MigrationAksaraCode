@@ -129,6 +129,7 @@ jobs:
       - run: python3 -m unittest android-native/ci/test_stage_online_workstation.py
       - run: python3 -m unittest android-native/ci/test_validate_upgrade.py
       - run: python3 -m unittest discover -s android-native/ci -p test_native_engines.py
+      - run: python3 -m unittest discover -s android-native/ci -p test_summarize_performance.py
       - run: python3 -m unittest android-native/ci/test_render_sbom_license_texts.py
       - run: python3 android-native/tools/test_pinned_download.py
       - run: python3 -m unittest discover -s android-native/ci -p test_verify_retired_assets_apk.py
@@ -168,6 +169,8 @@ jobs:
       - run: node --test tests/cortex-full-workstation.test.cjs tests/cortex-ssh-hotfix.test.cjs tests/cortex-unified-engine-parity.test.cjs
         if: ${{ !cancelled() }}
       - run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/cortex-resilience.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-doctor-functional.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs
+        if: ${{ !cancelled() }}
+      - run: node --test tests/aksara-backup.test.cjs tests/aksara-listen.test.cjs tests/aksara-picture-card.test.cjs tests/aksara-selected-text.test.cjs
         if: ${{ !cancelled() }}
 
       - name: Standalone gateway regression

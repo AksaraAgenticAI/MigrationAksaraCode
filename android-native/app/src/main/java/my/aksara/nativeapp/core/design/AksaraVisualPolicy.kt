@@ -55,8 +55,10 @@ internal object AksaraVisualPolicy {
      * wallpaper's average brightness, so a sea with a bright beach is only halfway up the scale; the threshold is low
      * enough for it. Owner-approved 2026-12-24 for clear glass: a stronger shadow, and never tint, holds white ink.
      */
+    /** A picture that is dark on average can still be bright under a line, so only a really dark one needs none. */
+    fun openShadowAlpha(risk:Float):Float=if(risk<=.06f)0f else .55f+.35f*((risk-.06f)/.24f).coerceIn(0f,1f)
     fun shadowAlpha(risk:Float,readable:Boolean=false):Float {
-        val threshold=if(readable).32f else .40f
+        val threshold=if(readable).26f else .32f
         if(risk<=threshold)return 0f
         return .48f+.16f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
     }

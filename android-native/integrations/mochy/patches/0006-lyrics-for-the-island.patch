@@ -1,0 +1,67 @@
+Aksara's Dynamic Island shows the line being sung. Mochy already writes timed lyrics into its session's extras for one
+phone maker's music card. The same place now answers Aksara too, one song at a time and only when it asks.
+
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
+index 71231af..5689202 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
+@@ -109,6 +109,7 @@ constructor(
+                 .add(MediaSessionConstants.CommandToggleShuffle)
+                 .add(MediaSessionConstants.CommandToggleRepeatMode)
+                 .add(OriginCard.PlayModeCommand)
++                .add(OriginCard.LyricsCommand)
+                 .build(),
+             MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
+         )
+@@ -129,6 +130,7 @@ constructor(
+ 
+             MediaSessionConstants.ACTION_TOGGLE_REPEAT_MODE -> session.player.toggleRepeatMode()
+             OriginCard.PlayModeCommand.customAction -> OriginCard.setLoopMode(session.player, OriginCard.loopModeAsked(args))
++            OriginCard.LyricsCommand.customAction -> publishLyrics(session)
+         }
+         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+     }
+@@ -154,6 +156,29 @@ constructor(
+         }
+     }
+ 
++    private var lyricsJob: Job? = null
++    private var lyricsFor: String? = null
++
++    // Aksara: one answer for the song that is on now, only when asked, so nothing is looked up for a screen nobody sees
++    private fun publishLyrics(session: MediaSession) {
++        val song = service.currentMediaMetadata.value ?: return
++        if (lyricsJob?.isActive == true && lyricsFor == song.id) return
++        lyricsJob?.cancel()
++        lyricsFor = song.id
++        lyricsJob = scope.launch {
++            val lines = try {
++                CarLyricsSource(database, service.lyricsHelper).load(song)
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                null
++            }
++            if (service.currentMediaMetadata.value?.id == song.id) {
++                session.setSessionExtras(OriginCard.withLyrics(session.sessionExtras, song.id, OriginCard.lrc(lines)))
++            }
++        }
++    }
++
+     // vivo's music card connected: from now on it's sent lyrics and told when its lists change
+     private fun connectOriginCard(session: MediaLibrarySession) {
+         if (originCard != null) return
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
+index 18a257a..eaf4a89 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
+@@ -48,6 +48,9 @@ internal object OriginCard {
+     // the loop button sends this, with the mode it wants next under KeyLoopMode
+     val PlayModeCommand = SessionCommand("vivomusicmix.media.action.PLAY_MODE", Bundle.EMPTY)
+ 
++    // Aksara's own island asks for the words of the song that is playing; the answer goes where the card reads them
++    val LyricsCommand = SessionCommand("my.aksara.media.action.LYRICS", Bundle.EMPTY)
++
+     // the lyrics go in the session's extras, as lrc; the misspellings are the card's own
+     private const val ExtraAction = "vivomusicmix.meida.extra.key.action"
+     private const val ActionLyricsChanged = "vivomusicmix.extra.lrc_change"

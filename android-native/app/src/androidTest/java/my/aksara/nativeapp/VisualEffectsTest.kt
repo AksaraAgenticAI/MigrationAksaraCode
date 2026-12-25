@@ -119,7 +119,10 @@ class VisualEffectsTest {
     }
 
     @Test fun aLowBatteryAndBatterySaverChangeNeitherSetting(){
-        aksara.shell("cmd battery unplug");aksara.shell("cmd battery set level 5");aksara.shell("settings put global low_power 1")
+        aksara.shell("cmd battery unplug");aksara.shell("cmd battery set level 5")
+        // Android ignores Battery Saver on a charger and does not try again, and the power service learns of the unplugging later.
+        aksara.until("the power service knows the charger is gone"){!aksara.shell("dumpsys power").contains("mIsPowered=true")}
+        aksara.shell("settings put global low_power 1")
         aksara.until("Battery Saver is on"){aksara.app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode}
         // A shell can change what Android reports to apps, not the battery's own gauge.
         aksara.until("Android reports 5%"){aksara.app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1)==5}

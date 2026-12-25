@@ -63,12 +63,13 @@ internal class ChatLocalEraseCoordinator(
                         store.save(emptyList(),emptyList())
                         store.clearSessionMarks()
                         ambient.clearLocal()
+                        my.aksara.nativeapp.core.design.MarkdownRenderers.forget()
                         // Reflect each committed deletion immediately. A later storage failure
                         // must not leave deleted conversations available to a subsequent save.
                         clearAttachment()
                         mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),sessionMarks=SessionMarks(),resumedFromHistory=false,summaryStatus="not_requested"))}
                         savedContext=SavedConversationContext(memoryEnabled=false)
-                        mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList())}
+                        mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot())}
                         contextStore.save(savedContext)
                         pendingStore.save(emptyList())
                         mutable.update{it.copy(pendingDrafts=emptyList())}
@@ -80,7 +81,7 @@ internal class ChatLocalEraseCoordinator(
                         clearAttachment()
                         mutable.update { current ->
                             clearAnswerDiagnostics(current.copy(messages=emptyList(),archive=emptyList(),
-                                sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),personalGoals=emptyList(),
+                                sessionStarts=emptyList(),memoryEnabled=false,memoryNotes="",learning=LearningSnapshot(),
                                 pendingDrafts=emptyList(),restoredWorkspace=null,resumedFromHistory=false,
                                 summaryStatus="not_requested",error=null))
                         }

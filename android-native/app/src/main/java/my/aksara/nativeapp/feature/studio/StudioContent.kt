@@ -115,8 +115,8 @@ internal object StudioGateway {
             enhanced
         }
     }
-    suspend fun save(context:Context,bitmap:Bitmap):String = withContext(Dispatchers.IO) {
-        val name="aksara-studio-"+System.currentTimeMillis()+".png"
+    suspend fun save(context:Context,bitmap:Bitmap,prefix:String="aksara-studio-"):String = withContext(Dispatchers.IO) {
+        val name=prefix+System.currentTimeMillis()+".png"
         val values=ContentValues().apply{
             put(MediaStore.Images.Media.DISPLAY_NAME,name)
             put(MediaStore.Images.Media.MIME_TYPE,"image/png")

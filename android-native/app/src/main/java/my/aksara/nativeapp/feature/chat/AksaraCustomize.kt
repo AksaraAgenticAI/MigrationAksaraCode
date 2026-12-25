@@ -55,16 +55,12 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
-    "the_art_of_returning" to "The Art of Returning",
-    "veil_of_clouds" to "Veil of Clouds",
-    "behind_the_rose_wall" to "Behind The Rose Wall",
-    "moonlight_farewell" to "Moonlight Farewell",
-    "nostalgic_horizon" to "Nostalgic Horizon",
-    "the_apothecarys_rose" to "The Apothecarys Rose",
-    "the_creation_of_cat" to "The Creation of Cat"
+    "a_parliament_of_kittens" to "A Parliament of Kittens",
+    "rose_in_the_mist" to "Rose in the Mist"
 )
 private val liveWallpaperOptions=listOf(
-    "live:the_art_of_returning" to "The Art of Returning"
+    "live:a_parliament_of_kittens" to "A Parliament of Kittens",
+    "live:rose_in_the_mist" to "Rose in the Mist"
 )
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")

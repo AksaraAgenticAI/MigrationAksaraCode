@@ -101,6 +101,18 @@ internal class ChatDerivedContextCoordinator(
         }
     }
 
+    /** Read-only: hashes of the archived questions nearest to [topic], best first. Never installs a model or changes the index. */
+    suspend fun searchMeaning(topic:String):List<String> = withContext(Dispatchers.Default) {
+        if(NativeSemanticRetrieval.blocksMemory(topic)||!NativeResourceGovernor.allowEmbeddingWork(app))return@withContext emptyList()
+        awaitPendingClear()
+        withTimeoutOrNull(2500L) {
+            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull emptyList()
+            derivedIndexMutex.withLock{engine.searchArchive(topic,NativeEpisodicMemory.SEMANTIC_CANDIDATES)}
+                .filter{it.similarity.isFinite()&&it.similarity>=NativeEpisodicMemory.MIN_SEMANTIC_SIMILARITY}
+                .sortedByDescending{it.similarity}.map{it.sourceIdHash}
+        }.orEmpty()
+    }
+
     /** Idle E5 preparation reuses the same archive fingerprint, mutex and
      * canonical vector namespace as foreground retrieval. No new model/store. */
     suspend fun prepareSemanticDreaming(archive:List<Message>,notes:String,stamps:List<FactStamp>,

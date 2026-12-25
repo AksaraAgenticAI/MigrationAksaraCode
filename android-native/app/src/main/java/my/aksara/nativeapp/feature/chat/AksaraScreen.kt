@@ -34,7 +34,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -488,7 +490,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // Main Chat only, and only while nothing is presented over it.
     val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().liveWallpaperTouch()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Flat themes use the original scene sources; wallpaper mode remains wallpaper-only.
         Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=0f) else Modifier)) {
@@ -595,7 +597,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         onOverlayVisibilityChange = { overlayVisible=it }, sharedOverlay=workspaceChatOverlay,
         onOpenLinux={navigation.linux()},
         onOpenToday={navigation.today()},
-        onPinSession=vm::pinSession,onRenameSession=vm::renameSession,
+        onPinSession=vm::pinSession,onRenameSession=vm::renameSession,onSearchMeaning=vm::searchMeaning,
         onTaskStatus={vm.showTaskQueueStatus(taskStatusLabel)},
         screenActive=currentPage==chatPage && !todayOpen,
         tutorialDraft=tutorialDraft?.takeIf{currentPage==chatPage},onTutorialDraftConsumed={tutorialDraft=null},
@@ -734,6 +736,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},onTaskStatus:()->Boolean={false},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     onNewSession:()->Boolean={onClear();true},
+    onSearchMeaning:suspend(String)->List<String> = {emptyList()},
     onPinSession:suspend(String,Boolean)->Boolean={_,_->false},onRenameSession:suspend(String,String)->Boolean={_,_->false},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
      attachmentPreviews:List<Attachment> = emptyList(),sentAttachmentPreviews:Pair<String,List<Attachment>>?=null,onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")}) {
@@ -858,6 +861,11 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("reading.mode","idle");NativeRuntimeBus.publish("microphone.capture","idle")}}
     DisposableEffect(speech){onDispose{speech.cancel()}}
     RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
+    if(listen.canPause)DisposableEffect(listen){
+        val controls=IslandMediaControls(null,playPause={if(listen.paused)listen.resume() else listen.pause()},previous={},next={})
+        NativeRuntimeBus.media["Listen"]=controls
+        onDispose{if(NativeRuntimeBus.media["Listen"]===controls)NativeRuntimeBus.media.remove("Listen")}
+    }
     LaunchedEffect(listen.error){if(listen.error!=null)NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.AUDIO_UNAVAILABLE)}
     LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -885,6 +893,26 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             if(!saved.follow)list.scrollToItem(saved.index.coerceIn(0,state.messages.size),saved.offset)
         }
         checkpointRestored=true
+    }
+    // A result of Search Chats: brought to the top of the chat and lit for a moment.
+    var found by remember { mutableStateOf<ChatFound?>(null) }
+    val foundShown=found?.takeIf{target->state.messages.any{it.id==target.id}}
+    val foundLight=remember{androidx.compose.animation.core.Animatable(0f)}
+    LaunchedEffect(foundShown) {
+        val target=foundShown?:return@LaunchedEffect
+        val index=state.messages.indexOfFirst{it.id==target.id}
+        autoFollow=false
+        foundLight.snapTo(1f)
+        // The first item is the leading slot.
+        list.scrollToItem(index+1)
+        withFrameNanos { }
+        val layout=list.layoutInfo
+        val height=layout.visibleItemsInfo.firstOrNull{it.index==index+1}?.size?:0
+        val room=layout.viewportEndOffset-layout.afterContentPadding
+        // A long answer opens at the words, not at its first line.
+        if(height>room)list.scrollBy((height*ChatSearch.depth(state.messages[index],target.query)-room*.3f).coerceAtLeast(0f))
+        kotlinx.coroutines.delay(1_100)
+        foundLight.animateTo(0f,androidx.compose.animation.core.tween(700))
     }
     val checkpointAction by rememberUpdatedState(onWorkspaceCheckpoint)
     val checkpointMessageId by rememberUpdatedState(state.messages.lastOrNull()?.id)
@@ -1111,11 +1139,15 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);open("settings")})
                 }
                 WorkspaceIslandSlot(false,state,onStop)
-                Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).padding(top=viewportHeight*.011f)) {
-                    AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
+                // Messages pass behind the header up to the top of the screen. Water and Gravity keep the area below it.
+                var chatTop by remember{mutableFloatStateOf(0f)}
+                val reach=chatReach(chatTop,margins.top)
+                Box(Modifier.zIndex(-1f).weight(1f).widthIn(max=WorkspaceContentMaxWidth).padding(top=viewportHeight*.011f)
+                    .onPlaced{chatTop=it.positionInParent().y}.testTagCompat("conversation").reachUp(reach)) {
+                    AksaraGlassSurface(Modifier.fillMaxSize(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
-                            Box(Modifier.weight(1f).fillMaxWidth().then(chatSurface)) {
-                            LazyColumn(Modifier.fillMaxSize().aksaraModalForeground(thinkingFocusVisible).testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Box(Modifier.weight(1f).fillMaxWidth().padding(top=reach).then(chatSurface)) {
+                            LazyColumn(Modifier.reachUp(reach).fillMaxSize().aksaraModalForeground(thinkingFocusVisible).chatEdges(list,reach){gravity.running}.testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=reach+if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
                                     Spacer(Modifier.height(0.dp))
@@ -1123,9 +1155,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
-                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
+                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
                                     if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
                                         listening=listen.activeId==message.id,
+                                        listenPaused=listen.activeId==message.id&&listen.paused,
+                                        onListenPause=if(listen.activeId==message.id&&listen.canPause)({if(listen.paused)listen.resume() else listen.pause()}) else null,
+                                        onListenSpeed=if(listen.activeId==message.id&&listen.canPause)({ListenSpeed.next(context);listen.speedChanged()}) else null,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
                                         onSelectText={selectionMessageId=message.id;open("message-select-text")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,UnifiedContextEngine.visibleAssistantText(message.text))}) else null,
@@ -1158,6 +1193,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                 }
                             }
                             }
+                            if(foundShown!=null)ChatFoundBar(foundShown,onMove={found=foundShown.copy(at=it)},onClose={found=null})
                             val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
                             if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
@@ -1175,7 +1211,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                             list.scrollToItem(last)
                                         }
                                     },Modifier.testTagCompat("chat-jump-latest"),
-                                    size=9.5f,height=33.dp,radius=999.dp
+                                    size=10f,height=33.dp,radius=999.dp
                                 )
                             }
 
@@ -1307,7 +1343,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 )) {
                 if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive,onClose={dismissOverlay()},onNavigate={open(it)},
                     onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},
-                    onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession)
+                    onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession,
+                    onSearchMeaning=onSearchMeaning,onFound={hit,query->
+                        autoFollow=false
+                        found=ChatFound(hit.messages.map{it.id}.ifEmpty{listOfNotNull(hit.target?.id)},hit.messages.lastIndex.coerceAtLeast(0),query).takeIf{it.ids.isNotEmpty()}
+                        if(state.messages.none{it.id==found?.id}){cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(hit.session.startId)}
+                    })
                 else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCamera=onCamera,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
@@ -1395,13 +1436,17 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
+    listenPaused:Boolean=false,onListenPause:(()->Unit)?=null,onListenSpeed:(()->Unit)?=null,
     onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null,sentAttachments:List<Attachment> = emptyList(),bubbleModifier:Modifier=Modifier) {
     val ai=message.role!="user"
     val attachmentSuffix=if(!ai&&message.text.endsWith("]"))message.text.substringAfterLast("\n\n[Lampiran: ","").removeSuffix("]").takeIf{it.isNotBlank()} else null
     val visibleMessage=if(attachmentSuffix!=null)message.text.substringBeforeLast("\n\n[Lampiran: ") else message.text
     val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(visibleMessage) else if(ai)UnifiedContextEngine.visibleAssistantText(visibleMessage,streaming=message.incomplete) else visibleMessage
+    val formatted=remember(displayText){markdownPresentationNeeded(displayText)}
     val showActions=!initial && !message.id.startsWith("welcome") && (!message.incomplete||displayText.isNotBlank())
     val actions=if(showActions) buildList {
+        if(ai&&onListenPause!=null)add(MessageContextAction(if(listenPaused)"Continue" else "Pause",if(listenPaused)"play" else "pause",onListenPause))
+        if(ai&&onListenSpeed!=null)add(MessageContextAction("Speed ${ListenSpeed.label(ListenSpeed.of(LocalContext.current))}","gauge",onListenSpeed))
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
         if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
         if(onSelectText!=null&&displayText.isNotBlank())add(MessageContextAction("Select text","file-text",onSelectText))
@@ -1421,21 +1466,19 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
         val studio=ai && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val accountName=LocalAksaraAccount.current?.name?:"Developer"
-        val identityPadding=13.dp
+        // A reply has no edge of its own, so it needs only a little room for its shadow.
+        val identityPadding=if(ai)4.dp else 13.dp
         val identityAvatar=13.dp
         val identityGap=6.dp
-        val identityMinimum=if(ai)220.dp else singleLineIdentityWidth(
+        val identityMinimum=if(ai)0.dp else singleLineIdentityWidth(
             accountName,contentWidth,aksaraResolvedTextStyle(11f,15f,550,AksaraUnifiedGlass.primary),
             horizontalPadding=identityPadding,avatar=identityAvatar,gap=identityGap,minimum=112.dp)
-        val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)26.dp else 30.dp,style,
+        val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)8.dp else 30.dp,style,
             wide=studio||video||attachmentSuffix!=null,minimum=identityMinimum)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
-            AksaraGlassSurface(
+            MessageSurface(ai,
                 Modifier.width(bubbleWidth).then(bubbleModifier).testTagCompat("bubble")
-                    .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier),
-                radius=22.dp,role=LiquidGlassRole.Bubble,
-                border=Color.Transparent,
-                bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
+                    .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier)
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=identityPadding,vertical=11.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1457,7 +1500,7 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
                         NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true,onMessageLongPress=messageLongPress)
                     } else if(displayText.isEmpty() && message.incomplete && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
-                    } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||!markdownPresentationNeeded(displayText))) {
+                    } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||!formatted)) {
                         AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
@@ -1485,15 +1528,22 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
         }
     }
 }
+/** Only what the user wrote has a bubble. A reply is a page on the wallpaper, laid out by the Markdown its provider chose. */
+@Composable private fun MessageSurface(ai:Boolean,modifier:Modifier,content:@Composable ()->Unit) {
+    if(ai)CompositionLocalProvider(LocalOpenText provides true){Box(modifier){content()}}
+    else AksaraGlassSurface(modifier,radius=22.dp,role=LiquidGlassRole.Bubble,border=Color.Transparent,
+        bubbleTint=AksaraUnifiedGlass.chatBubble){content()}
+}
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
     if(LocalFluidityEnabled.current||chatMathCandidate(value)||value.contains("```")||value.contains("~~~")){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd,onMessageLongPress=onMessageLongPress);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     val resolvedColor=uiTextColor(AksaraUnifiedGlass.primary)
     val textColor=resolvedColor.toArgb()
-    AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {
+    val open=LocalOpenText.current
+    AndroidView(modifier=Modifier.openEdge(open).then(modifier),factory={ ctx -> android.widget.TextView(ctx).apply {
         setTextColor(textColor);textSize=15f
-        typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes;includeFontPadding=false
+        typeface=KeptTypefaces.cut(ctx,R.font.dm_sans,AksaraVisualPolicy.nativeBodyAxes);includeFontPadding=false
         paint.isLinearText=true;paint.isSubpixelText=true
         setLineHeight((23.85f*resources.displayMetrics.scaledDensity).toInt());letterSpacing=AksaraVisualPolicy.trackingSp(15f)/15f;setPadding(0,0,0,0)
         setLinkTextColor(textColor)
@@ -1501,8 +1551,8 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     }},update={ view ->
         view.setTextColor(textColor)
         view.setLinkTextColor(textColor)
-        val shadow=AksaraTypography.adaptiveShadow(resolvedColor,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
-        if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
+        val shadow=AksaraTypography.adaptiveShadow(resolvedColor,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault,open=open)
+        view.letterShadow(shadow,open)
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if (view.tag != value) {
             renderer.setMarkdown(view,normalizeSafeInlineMarkdown(value))

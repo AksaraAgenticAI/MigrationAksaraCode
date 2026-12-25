@@ -6,7 +6,7 @@ index d6bb67d..d2532a5 100644
  import org.acra.ACRA.init
  import org.acra.config.CoreConfigurationBuilder
  import org.schabi.newpipe.error.ReCaptchaActivity
-+import net.newpipe.app.aksara.StreamLook
++import my.aksara.look.AksaraLook
 +import org.schabi.newpipe.aksara.AksaraScreens
  import org.schabi.newpipe.extractor.NewPipe
  import org.schabi.newpipe.extractor.downloader.Downloader
@@ -17,7 +17,7 @@ index d6bb67d..d2532a5 100644
          @Synchronized
 -        fun start(application: Application) {
 +        @JvmOverloads
-+        fun start(application: Application, look: (() -> StreamLook)? = null) {
++        fun start(application: Application, look: (() -> AksaraLook)? = null) {
              if (::instance.isInitialized) return
 +            if (look != null) AksaraScreens.follow(application, look)
              instance = App(application)
@@ -286,7 +286,7 @@ index 8f81e3c..d88a420 100644
  import androidx.core.content.ContextCompat;
  import androidx.preference.PreferenceManager;
  
-+import net.newpipe.app.aksara.StreamLook;
++import my.aksara.look.AksaraLook;
 +
  import org.schabi.newpipe.R;
  import org.schabi.newpipe.extractor.NewPipe;
@@ -310,8 +310,8 @@ index 8f81e3c..d88a420 100644
 +     * @param context context to get the preference
 +     */
 +    private static void followAksara(final Context context) {
-+        StreamLook.refresh();
-+        StreamLook.setFixed(!getSelectedThemeKey(context)
++        AksaraLook.refresh();
++        AksaraLook.setFixed(!getSelectedThemeKey(context)
 +                .equals(context.getString(R.string.auto_device_theme_key)));
 +    }
 +
@@ -323,7 +323,7 @@ index 8f81e3c..d88a420 100644
 +     */
 +    public static boolean isGlass(final Context context) {
 +        followAksara(context);
-+        return StreamLook.isGlass();
++        return AksaraLook.isGlass();
 +    }
 +
      /**
@@ -394,7 +394,7 @@ index 8f81e3c..d88a420 100644
 -            default:
 -                return false;
 -        }
-+        return StreamLook.getCurrent().getTheme() != StreamLook.Theme.LIGHT;
++        return AksaraLook.getCurrent().getTheme() != AksaraLook.Theme.LIGHT;
      }
  
      public static void setDayNightMode(final Context context) {
@@ -403,7 +403,7 @@ index 8f81e3c..d88a420 100644
              AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
          } else {
 -            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
-+            StreamLook.refresh();
++            AksaraLook.refresh();
 +            AppCompatDelegate.setDefaultNightMode(isDeviceDarkThemeEnabled(context)
 +                    ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
          }

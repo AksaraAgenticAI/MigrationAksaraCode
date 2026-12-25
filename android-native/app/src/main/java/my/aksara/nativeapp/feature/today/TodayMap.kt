@@ -200,7 +200,7 @@ internal object TodayMapConfig {
             }
             Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
                 .background(Color(0xC1324149)).padding(7.dp)) {
-                AksaraText(TodayMapConfig.credits+" • OpenFreeMap",size=9f)
+                AksaraText(TodayMapConfig.credits+" • OpenFreeMap",size=10f)
             }
         }
         AksaraGlassSurface(Modifier.align(if(beside)Alignment.TopEnd else Alignment.BottomCenter)
@@ -282,7 +282,7 @@ internal object TodayMapConfig {
                             TodayOfflineMaps.downloadSmallArea(context,current) { offlineStatus=it }
                         }
                     },Modifier.fillMaxWidth(),height=35.dp,size=10.3f)
-                    if(offlineStatus.isNotBlank())AksaraText(offlineStatus,size=9.6f,
+                    if(offlineStatus.isNotBlank())AksaraText(offlineStatus,size=10f,
                         color=AksaraColors.muted)
                 }
                 if(route!=null && routeMode=="auto") {
@@ -321,8 +321,8 @@ internal object TodayMapConfig {
                             size=10.5f,color=if(flow.roadClosed)AksaraSemanticColour.error
                             else AksaraColors.foregroundInk)
                         AksaraText(uiLabel("A single TomTom segment sample, not traffic ETA for the entire route. The key stays in this session; Aksara does not enable billing.","Sampel satu segmen TomTom, bukan ETA trafik seluruh laluan. Key kekal dalam sesi ini sahaja; tiada bil diaktifkan oleh Aksara."),
-                            size=9.5f,color=AksaraColors.muted)
-                    } else AksaraText(uiLabel("Not configured. Without a TomTom key, only standard Valhalla ETA is used.","Belum dikonfigurasikan. Tanpa kunci TomTom, hanya ETA Valhalla biasa digunakan."),size=9.5f,color=AksaraColors.muted)
+                            size=10f,color=AksaraColors.muted)
+                    } else AksaraText(uiLabel("Not configured. Without a TomTom key, only standard Valhalla ETA is used.","Belum dikonfigurasikan. Tanpa kunci TomTom, hanya ETA Valhalla biasa digunakan."),size=10f,color=AksaraColors.muted)
                 }
                 if(route!=null) {
                     AksaraButton(if(navigationActive)uiLabel("Stop guidance","Hentikan panduan") else uiLabel("Start guidance · locked screen","Mulakan panduan • skrin terkunci"),{
@@ -363,7 +363,7 @@ internal object TodayMapConfig {
                         result.kilometres,(result.seconds+59)/60),size=12f,
                         weight=700,color=AksaraColors.foregroundInk)
                     AksaraText(uiLabel("Valhalla ETA excludes traffic. The TomTom reading above is a separate segment.","ETA Valhalla tidak mengambil kira trafik. Bacaan TomTom di atas ialah segmen berasingan."),
-                        size=9.5f,color=AksaraColors.muted)
+                        size=10f,color=AksaraColors.muted)
                     result.steps.take(3).forEach { step ->
                         AksaraText("• "+step.instruction,size=10f,color=AksaraColors.muted)
                     }
@@ -382,7 +382,7 @@ internal object TodayMapConfig {
                         enabled=destination!=null)
                 }
                 AksaraText(uiLabel("Locked screen: GPS and voice continue with an active notification. Saved routes work offline, but new routes and traffic require internet.","Skrin terkunci: GPS dan suara diteruskan dengan notifikasi aktif. Laluan tersimpan boleh diikuti offline, tetapi laluan baharu dan trafik memerlukan internet."),
-                    size=9.5f,line=14f,color=AksaraColors.muted)
+                    size=10f,line=14f,color=AksaraColors.muted)
                 if(error!=null)AksaraText(error!!,size=10.5f,color=AksaraSemanticColour.error)
             }
         }

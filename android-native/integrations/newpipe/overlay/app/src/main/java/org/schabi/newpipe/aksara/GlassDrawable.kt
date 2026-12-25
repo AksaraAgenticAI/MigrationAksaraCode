@@ -7,8 +7,8 @@ import android.content.res.Resources
 import android.graphics.Color
 import android.util.AttributeSet
 import android.util.TypedValue
-import net.newpipe.app.aksara.GlassSurface
-import net.newpipe.app.aksara.WallpaperPicture
+import my.aksara.look.GlassSurface
+import my.aksara.look.WallpaperPicture
 import org.schabi.newpipe.R
 import org.xmlpull.v1.XmlPullParser
 

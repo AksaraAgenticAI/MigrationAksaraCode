@@ -123,8 +123,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const memoryOwner=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(screen,/onClearMemory=vm::clearMemory/);
   assert.match(overlay,/onClearMemory=onClearMemory/);
-  assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,"",true\)/);
-  assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
+  assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,""\)/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
 });
@@ -195,7 +194,7 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
   assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);
   assert.match(design,/optical=!locked&&selectedFamily!=FluidityTypography\.mono/);
-  assert.match(markdown,/fontVariationSettings=AksaraVisualPolicy\.nativeBodyAxes/);
+  assert.match(markdown,/typeface=KeptTypefaces\.cut\([^\n]*AksaraVisualPolicy\.nativeBodyAxes\)/);
   assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
 });
 
@@ -325,4 +324,17 @@ test("literal audio and navigation icons cannot silently fall back to help",()=>
   for(const id of ["history","audio-play","volume","nararouter","stop"])assert.ok(ids.has(id),id);
   assert.deepEqual(literalIconViolations(file,'AudioControl("history", label, action)',ids),[]);
   assert.deepEqual(literalIconViolations(file,'AksaraIcon("missing-test-icon", Modifier)',ids),["unregistered-icon:missing-test-icon"]);
+});
+
+test("No text in the app is smaller than 10",()=>{
+  const small=[];
+  const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const file=path.join(dir,entry.name);
+    if(entry.isDirectory())walk(file);
+    else if(file.endsWith(".kt"))fs.readFileSync(file,"utf8").split("\n").forEach((line,index)=>{
+      if(/\b(?:size|fontSize)\s*=[^,)]*(?:\)|\belse\s|=\s*)\s*[1-9](?:\.\d+)?(?:f\b|\.sp\b)/.test(line))small.push(file+":"+(index+1)+" "+line.trim().slice(0,120));
+    });
+  }};
+  for(const dir of ["android-native/app/src/main/java","android-native/app/src/cortex/java"])walk(path.join(root,dir));
+  assert.deepEqual(small,[]);
 });

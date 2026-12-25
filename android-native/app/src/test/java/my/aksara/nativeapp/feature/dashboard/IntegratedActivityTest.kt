@@ -27,6 +27,20 @@ class IntegratedActivityTest {
         assertEquals("Dimainkan · Song",localizedUiStatus(playing.status,true))
     }
 
+    @Test fun lyricsAreAskedForOnceAndOnlyWhileTheSongPlays() {
+        val words=SongLyrics();var asked=0
+        fun read(song:String?,playing:Boolean,answeredFor:String?=null,lrc:String?=null)=words.of(song,playing,answeredFor,lrc){asked++}.map{it.text}
+        assertTrue(read(null,true).isEmpty());assertTrue(read("a",false).isEmpty())
+        assertEquals("not for a paused or unknown song",0,asked)
+        read("a",true);read("a",true)
+        assertEquals(1,asked)
+        assertEquals(listOf("Hello"),read("a",true,"a","[00:01.00]Hello"))
+        assertTrue("never the words of the song before",read("b",true,"a","[00:01.00]Hello").isEmpty())
+        assertEquals(2,asked)
+        assertTrue("a song without timed words",read("b",true,"b","").isEmpty())
+        assertEquals(2,asked)
+    }
+
     @Test fun musicPausedAMomentAgoStaysSoItCanGoOn() {
         val paused=PausedMedia(20_000)
         assertFalse("never played here",paused.held("mochy_playback",false,1_000))

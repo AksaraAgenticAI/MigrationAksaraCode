@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.AksaraPermissions
+import my.aksara.nativeapp.core.design.backgroundUiLabel
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.feature.today.TodayRepository
 import my.aksara.nativeapp.feature.today.todayLocation
@@ -45,20 +46,24 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         else -> null
     }
 
+    private fun label(english: String, malay: String) = backgroundUiLabel(app, english, malay)
+
+    private fun refused(english: String, malay: String) = refused(label(english, malay))
+
     private fun refused(text: String) = ChatEvent.Done(text, "aksara_local", emptyList(), model = "native-action-v1", researchStatus = "native_unavailable")
 
     private fun finished(result: ChatAutonomousTurnRunner.Outcome) = ChatEvent.Done(result.text, "aksara_local", emptyList(),
         model = ChatAutonomousTurn.MODEL, researchStatus = if (result.success) "native_observation" else "native_unavailable", toolsUsed = result.reportedTools())
 
     private suspend fun runTask(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
-        if (!turn.nativeEligible) return refused("Tugasan autonomi memerlukan giliran tanpa lampiran atau Skill. Tiada tugasan dijalankan.")
+        if (!turn.nativeEligible) return refused("An autonomous task needs a message without an attachment or Skill. No task was run.", "Tugasan autonomi memerlukan giliran tanpa lampiran atau Skill. Tiada tugasan dijalankan.")
         val task = runCatching { AutonomousCore.typed(action.args.optString("mode"), action.prompt) }
             .getOrElse { return refused(it.message ?: "Task is invalid. Nothing was run.") }
         return finished(autonomous.run(turn, offer.api, action.prompt, eligible = true, task = task))
     }
 
     private suspend fun generateMedia(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
-        if (!offer.personalMedia) return refused("Tiada provider media peribadi yang dibenarkan. Tiada permintaan media dihantar.")
+        if (!offer.personalMedia) return refused("No personal media provider is allowed. No media request was sent.", "Tiada provider media peribadi yang dibenarkan. Tiada permintaan media dihantar.")
         // Resolve an issued asset handle to real bytes; the operation becomes a genuine edit or animation of that asset,
         // never a silent text-to-image substitute.
         val reference = action.args.optString("reference")
@@ -67,43 +72,43 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         var image = ChatTurnAttachments.isReferenceImage(turn.attachment)
         var audio = ChatTurnAttachments.isReferenceAudio(turn.attachment)
         if (reference == GeneratedAssetRefs.ATTACHMENT) {
-            if (!image && !audio) return refused("Tiada imej atau audio dilampirkan pada giliran ini. Tiada permintaan media dihantar.")
+            if (!image && !audio) return refused("This message has no image or audio attached. No media request was sent.", "Tiada imej atau audio dilampirkan pada giliran ini. Tiada permintaan media dihantar.")
             if (image && kind == "image") kind = "edit"
             if (image && kind == "video") kind = "animate"
         } else if (reference.isNotEmpty()) {
             val issued = offer.assets.firstOrNull { it.handle == reference }
-                ?: return refused("Rujukan aset tidak sah untuk perbualan ini. Tiada permintaan media dihantar.")
-            if (issued.kind != "image") return refused("Suntingan atau penukaran video sedia ada belum disokong oleh laluan media peribadi. Tiada permintaan media dihantar.")
+                ?: return refused("That file does not belong to this chat. No media request was sent.", "Rujukan aset tidak sah untuk perbualan ini. Tiada permintaan media dihantar.")
+            if (issued.kind != "image") return refused("Your personal media provider cannot edit or convert an existing video yet. No media request was sent.", "Suntingan atau penukaran video sedia ada belum disokong oleh laluan media peribadi. Tiada permintaan media dihantar.")
             val media = withContext(Dispatchers.IO) { GeneratedAssetRefs.loadImage(app, issued) }
-                ?: return refused("Aset rujukan tidak lagi tersedia atau melebihi had saiz suntingan. Tiada permintaan media dihantar.")
+                ?: return refused("The reference file is gone or too large to edit. No media request was sent.", "Aset rujukan tidak lagi tersedia atau melebihi had saiz suntingan. Tiada permintaan media dihantar.")
             kind = when (kind) {
                 "image", "edit" -> "edit"
                 "video", "animate" -> "animate"
-                else -> return refused("Operasi ini tidak menerima imej rujukan. Tiada permintaan media dihantar.")
+                else -> return refused("This operation does not accept a reference image. No media request was sent.", "Operasi ini tidak menerima imej rujukan. Tiada permintaan media dihantar.")
             }
             input = ActiveAttachment(listOf("generated-" + issued.handle), "", "", media, "[]", System.currentTimeMillis())
             image = true
             audio = false
         } else if (kind in setOf("edit", "animate") && !image)
-            return refused("Pilih imej rujukan dahulu: lampirkan imej atau rujuk imej yang dijana sebelum ini. Tiada permintaan media dihantar.")
+            return refused("Choose a reference image first: attach one, or refer to an image generated earlier. No media request was sent.", "Pilih imej rujukan dahulu: lampirkan imej atau rujuk imej yang dijana sebelum ini. Tiada permintaan media dihantar.")
         val proposal = PersonalMediaProposal.from(JSONObject(action.args.toString()).put("kind", kind), action.prompt, image, audio)
         val route = withContext(Dispatchers.IO) { PersonalProviderVault(app).mediaRoute(proposal) }
-            ?: return refused("Model media peribadi yang dibenarkan tidak menyokong permintaan ini. Tiada permintaan media dihantar.")
+            ?: return refused("The allowed personal media model does not support this request. No media request was sent.", "Model media peribadi yang dibenarkan tidak menyokong permintaan ini. Tiada permintaan media dihantar.")
         val command = PersonalMediaRequest.commandFor(route.second.profile, proposal)
-            ?: return refused("Model media peribadi yang dibenarkan tidak menyokong parameter ini. Tiada permintaan media dihantar.")
+            ?: return refused("The allowed personal media model does not support these settings. No media request was sent.", "Model media peribadi yang dibenarkan tidak menyokong parameter ini. Tiada permintaan media dihantar.")
         val api = if (offer.personalSession != null && route.second.profile == offer.personalRoute?.second?.profile) offer.api
             else host.api.withPersonal(PersonalInferenceSession(app, route.first, route.second))
         return finished(autonomous.run(turn, api, command, eligible = true, attachment = input, mediaCommand = command))
     }
 
     private suspend fun changeMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
-        if (offer.personalRoute == null && !AdaptiveContextSharing.allowed(app)) return refused("Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
-        if (!host.memoryAvailable) return refused("Memori dimatikan. Tiada perubahan disimpan.")
+        if (offer.personalRoute == null && !AdaptiveContextSharing.allowed(app)) return refused("Context sharing is off. No change was saved.", "Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
+        if (!host.memoryAvailable) return refused("Memory is off. No change was saved.", "Memori dimatikan. Tiada perubahan disimpan.")
         val operation = action.args.optString("op")
         val old = savedContext
         val learned = AksaraMemoryProfile.applyTypedProposal(old.memoryNotes, offer.memoryQuestion, action.args)
-            ?: return refused("Perubahan memori tidak dapat dipadankan dengan tepat kepada kata-kata anda. Tiada perubahan disimpan.")
-        if (learned == old.memoryNotes) return refused("Memori sudah sepadan. Tiada perubahan disimpan.")
+            ?: return refused("The memory change does not match your own words exactly. No change was saved.", "Perubahan memori tidak dapat dipadankan dengan tepat kepada kata-kata anda. Tiada perubahan disimpan.")
+        if (learned == old.memoryNotes) return refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
         val updated = AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned, turn.user.at, turn.user.id,
             if (operation == "replace") "correction" else AksaraMemoryProfile.revisionKind(offer.memoryQuestion)), "owner")
         // Never enqueue the same user turn for a second, deferred memory mutation.
@@ -112,24 +117,24 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
             withContext(NonCancellable) { host.commitOwnerMemory(old, next) }
             host.derivedContext.ownerMemoryChanged(old.memoryNotes, next.memoryNotes)
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { return refused("Gagal menyimpan memori pengguna. Tiada perubahan disahkan.") }
+        catch (_: Exception) { return refused("Memory could not be saved. No change is confirmed.", "Gagal menyimpan memori pengguna. Tiada perubahan disahkan.") }
         val before = old.memoryNotes.lines().filter { it.isNotBlank() }
         val after = next.memoryNotes.lines().filter { it.isNotBlank() }
         val added = after.filter { it !in before }.joinToString("; ") { it.substringAfter(" => ", it) }
         val text = when (operation) {
-            "delete" -> "Memori dipadam (" + before.count { it !in after } + " entri)."
-            "replace" -> "Memori dikemas kini: $added"
-            else -> "Memori disimpan: $added"
+            "delete" -> before.count { it !in after }.let { label("Memory deleted ($it entries).", "Memori dipadam ($it entri).") }
+            "replace" -> label("Memory updated: $added", "Memori dikemas kini: $added")
+            else -> label("Memory saved: $added", "Memori disimpan: $added")
         }
         return ChatEvent.Done(text, "aksara_local", emptyList(), model = "native-memory-v1", researchStatus = "native_observation", toolsUsed = listOf("memory.$operation"))
     }
 
     /** The owner's original words stay the request for privacy admission, and every connector action keeps its approval card. */
     private suspend fun useConnector(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
-        if (offer.personalRoute == null && !AdaptiveContextSharing.allowed(app)) return refused("Perkongsian konteks dimatikan. Tiada tindakan connector dihantar.")
+        if (offer.personalRoute == null && !AdaptiveContextSharing.allowed(app)) return refused("Context sharing is off. No connector action was sent.", "Perkongsian konteks dimatikan. Tiada tindakan connector dihantar.")
         val connector = action.args.optString("connector")
         if (offer.connectors.none { it.first == connector })
-            return refused("Connector yang dicadangkan tidak didaftarkan untuk giliran ini. Tiada tindakan connector dihantar.")
+            return refused("The suggested connector is not registered for this message. No connector action was sent.", "Connector yang dicadangkan tidak didaftarkan untuk giliran ini. Tiada tindakan connector dihantar.")
         host.state.update { v -> v.copy(messages = v.messages.map { if (it.id == turn.user.id) it.copy(researchStatus = "mcp_private_request") else it }) }
         withContext(NonCancellable) { host.persistArchive() }
         return McpChatTools.run(app, offer.api, turn.question,
@@ -140,17 +145,17 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
             },
             progress = host.toolProgress(turn, phase = "native_tool"),
             targetIds = listOf(connector))
-            ?: refused("Connector tidak menghasilkan keputusan. Tiada tindakan connector dihantar.")
+            ?: refused("The connector returned no result. No connector action was sent.", "Connector tidak menghasilkan keputusan. Tiada tindakan connector dihantar.")
     }
 
     private suspend fun searchWeb(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
         val query = action.prompt
         val session = offer.personalSession
         return when {
-            !turn.webSearch -> refused("Web Search dimatikan dalam tetapan. Tiada carian dibuat.")
+            !turn.webSearch -> refused("Web Search is off in Settings. No search was made.", "Web Search dimatikan dalam tetapan. Tiada carian dibuat.")
             session == null -> PublicSearchAction.run(host.api, query) { status -> host.toolProgress(turn)("web.search", status) }
             !session.publicResearchAllowed || query.isBlank() || !offer.api.canSharePublicResearchTopic(query) || !publicEvidenceEligible(query) ->
-                refused("Carian awam tidak dibenarkan untuk pertanyaan ini pada laluan peribadi. Tiada data dihantar.")
+                refused("Public search is not allowed for this question with your personal provider. No data was sent.", "Carian awam tidak dibenarkan untuk pertanyaan ini pada laluan peribadi. Tiada data dihantar.")
             else -> DeepResearchEngine.collaboratePublic(offer.api, query, host.toolProgress(turn))
         }
     }
@@ -160,14 +165,14 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
      * Prayer times for another day send only the zone detected on the device.
      */
     private suspend fun liveFact(turn: ChatTurn, action: NativeActionDirective): ChatEvent.Done {
-        if (!turn.webSearch) return refused("Web Search dimatikan dalam tetapan. Tiada fakta langsung diambil.")
+        if (!turn.webSearch) return refused("Web Search is off in Settings. No live fact was fetched.", "Web Search dimatikan dalam tetapan. Tiada fakta langsung diambil.")
         if (action.prompt.isNotBlank()) return LiveFactAction.fetch(host.api, action, true, null)
-        if (action.action != "live.prayer") return refused("Nyatakan nama tempat untuk ramalan ini.")
+        if (action.action != "live.prayer") return refused("Name a place for this forecast.", "Nyatakan nama tempat untuk ramalan ini.")
         if (!AksaraPermissions.request(app, AksaraPermission.LOCATION))
-            return refused("Kebenaran lokasi belum diberikan. Nyatakan nama tempat atau benarkan lokasi dalam Dashboard.")
-        val location = withTimeoutOrNull(3_500L) { todayLocation(app) } ?: return refused("Lokasi semasa tidak tersedia. Nyatakan nama tempat.")
+            return refused("Location is not allowed yet. Name a place, or allow location in the Dashboard.", "Kebenaran lokasi belum diberikan. Nyatakan nama tempat atau benarkan lokasi dalam Dashboard.")
+        val location = withTimeoutOrNull(3_500L) { todayLocation(app) } ?: return refused("Your current location is unavailable. Name a place.", "Lokasi semasa tidak tersedia. Nyatakan nama tempat.")
         val zone = withTimeoutOrNull(8_000L) { runCatching { TodayRepository(app).prayerZone(location) }.getOrNull() }
-            ?: return refused("Zon solat JAKIM untuk lokasi semasa tidak dapat dikesan. Nyatakan nama tempat.")
+            ?: return refused("The JAKIM prayer zone for your location could not be found. Name a place.", "Zon solat JAKIM untuk lokasi semasa tidak dapat dikesan. Nyatakan nama tempat.")
         return LiveFactAction.fetch(host.api, action, true, zone)
     }
 }

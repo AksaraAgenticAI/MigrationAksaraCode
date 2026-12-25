@@ -52,13 +52,14 @@ test("Customize exposes three persistent appearance modes and preserves the orig
 test("Main chat uses a contextual menu and retains provider provenance", () => {
   const chat = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
   const bubble = chat.slice(chat.indexOf("@Composable fun AksaraChatBubble("), chat.indexOf("/** Restored Aksara identity:"));
-  assert.match(bubble, /AksaraGlassSurface[\s\S]*if\(!ai\) \{[\s\S]*LocalAccountAvatar[\s\S]*NativeMarkdown/);
+  assert.match(bubble, /MessageSurface\(ai,[\s\S]*if\(!ai\) \{[\s\S]*LocalAccountAvatar[\s\S]*NativeMarkdown/);
   assert.doesNotMatch(bubble,/AksaraBrandAvatar\(/);
   const inspector=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraIntelligenceInspector.kt");
   assert.match(inspector,/answer\.provider\?\.let/);
   for (const label of ["Copy","Reuse","Edit","Listen","Regenerate","Details","Delete"]) assert.ok(bubble.includes('"' + label + '"'),label);
   assert.doesNotMatch(bubble,/MessageContextAction\("Branch"/);
-  assert.match(bubble, /bubbleTint=if\(ai\)AksaraUnifiedGlass\.assistantBubble else AksaraUnifiedGlass\.userBubble/);
+  // Only the user's message has a bubble; a reply lies on the wallpaper with its own letter shadow.
+  assert.match(chat, /if\(ai\)CompositionLocalProvider\(LocalOpenText provides true\)\{Box\(modifier\)\{content\(\)\}\}\s*else AksaraGlassSurface\(modifier,radius=22\.dp,role=LiquidGlassRole\.Bubble/);
   assert.match(bubble, /val messageLongPress:\(\(\)->Unit\)\?=if\(onMenu!=null&&actions\.isNotEmpty\(\)\)\(\{onMenu\(actions\)\}\) else null/);
   assert.match(bubble, /onLongClick=messageLongPress/);
   assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),onMessageLongPress=messageLongPress\)/);

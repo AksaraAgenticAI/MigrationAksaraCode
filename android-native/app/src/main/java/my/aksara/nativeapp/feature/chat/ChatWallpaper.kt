@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
 import my.aksara.nativeapp.R
 import dev.chrisbanes.haze.HazeState
 
@@ -41,9 +40,9 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 
 @Composable private fun ChatWallpaperContent(modifier:Modifier){
     val appearance=LocalAksaraAppearance.current
-    val requestedWallpaper=appearance?.state?.wallpaper ?: "the_art_of_returning"
+    val requestedWallpaper=appearance?.state?.wallpaper ?: fallbackWallpaperId
     val imported=requestedWallpaper=="custom"||requestedWallpaper=="video"
-    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{imported}?:"the_art_of_returning")}
+    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{imported}?:fallbackWallpaperId)}
     if(!imported)SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
@@ -78,18 +77,11 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     }
     // Built-in wallpaper assets are local Android resources; display names live in Customize.
     // The live wallpaper on protected literary screens shows its static artwork.
-    Image(painterResource(wallpaperResource(if(imported)lastBuiltIn else requestedWallpaper)),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+    StillWallpaper(if(imported)lastBuiltIn else requestedWallpaper,modifier.fillMaxSize())
 }
 
 /** Packaged artwork resource for a static or live wallpaper id. */
 internal fun wallpaperResource(id: String): Int = when (liveWallpaperBase(id)) {
-    "ocean" -> R.drawable.aksara_ocean
-    "behind_the_rose_wall" -> R.drawable.behind_the_rose_wall
-    "moonlight_farewell" -> R.drawable.moonlight_farewell
-    "nostalgic_horizon" -> R.drawable.nostalgic_horizon
-    "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
-    "the_creation_of_cat" -> R.drawable.the_creation_of_cat
-    "the_art_of_returning" -> R.drawable.the_art_of_returning
-    "veil_of_clouds" -> R.drawable.veil_of_clouds
-    else -> R.drawable.the_art_of_returning
+    "rose_in_the_mist" -> R.drawable.rose_in_the_mist
+    else -> R.drawable.a_parliament_of_kittens
 }

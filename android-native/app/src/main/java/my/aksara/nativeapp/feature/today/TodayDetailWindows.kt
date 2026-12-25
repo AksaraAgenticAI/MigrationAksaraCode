@@ -468,7 +468,7 @@ private val reminders=listOf(
             (if(allDays)entries else entries.take(7)).forEach { entry ->
                 AksaraText(entry.date+" • "+formatDashboardHijri(entry.hijri),size=10.5f,color=AksaraSemanticColour.primary)
                 AksaraText(entry.times.joinToString("   ") { it.first+": "+it.second },
-                    size=9.5f,line=15f)
+                    size=10f,line=15f)
             }
             if(entries.size>7)AksaraButton(if(allDays)uiLabel("Show less","Ringkaskan") else uiLabel("Show all","Lihat semua")+" "+entries.size+" "+uiLabel("days","hari"),
                 {allDays=!allDays},Modifier.fillMaxWidth(),height=34.dp,size=10f)
