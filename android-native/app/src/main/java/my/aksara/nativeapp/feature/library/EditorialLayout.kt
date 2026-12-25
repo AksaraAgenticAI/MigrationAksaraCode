@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -50,6 +51,14 @@ internal fun editorialHeroHeight(widthDp:Float,heightDp:Float):Float =
         .background(if(active)ink.copy(alpha=.14f) else Color.Transparent)
         .aksaraBouncyClick(enabled=enabled,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
         AksaraIcon(icon,Modifier.size(20.dp),if(enabled)ink else ink.copy(alpha=.5f))
+    }
+}
+
+/** Ends what is going on: the same red glass everywhere, from ending a voice session to stopping a reading. */
+@Composable internal fun EditorialEnd(icon:String,label:String,onClick:()->Unit,modifier:Modifier=Modifier,size:Dp=40.dp,iconSize:Dp=18.dp) {
+    AksaraGlassSurface(modifier.size(size).aksaraBouncyClick(onClick=onClick).semantics{contentDescription=label},radius=999.dp,
+        brush=Brush.linearGradient(listOf(Color(189,75,84,214),Color(105,33,52,214))),border=Color.Transparent,surfaceTint=Color(0xFFB32635),role=LiquidGlassRole.Row){
+        AksaraIcon(icon,Modifier.align(Alignment.Center).size(iconSize),Color.White)
     }
 }
 

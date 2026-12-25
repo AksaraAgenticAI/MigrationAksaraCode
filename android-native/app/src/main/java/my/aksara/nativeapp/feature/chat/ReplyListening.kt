@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.library.BookListenService
 import my.aksara.nativeapp.feature.library.EditorialAction
+import my.aksara.nativeapp.feature.library.EditorialEnd
 import my.aksara.nativeapp.feature.library.ReadAloud
 import my.aksara.nativeapp.feature.sara.*
 
@@ -261,7 +262,7 @@ internal suspend fun BringIntoViewRequester.showSpoken(top:Float,bottom:Float,wi
             EditorialAction(if(ReplyListener.paused)"play" else "pause",if(ReplyListener.paused)uiLabel("Continue","Sambung") else uiLabel("Pause","Jeda"),{onMoved();ReplyListener.pauseOrResume(context)},active=true)
             EditorialAction("media-next",uiLabel("Next sentence","Ayat seterusnya"),{onMoved();ReplyListener.skip(1)})
             AksaraButton(ListenSpeed.label(ListenSpeed.of(context)),{ReplyListener.nextSpeed(context)},Modifier.widthIn(min=84.dp),icon="gauge",height=40.dp,size=13f)
-            EditorialAction("stop",uiLabel("Stop","Henti"),{ReplyListener.stop()})
+            EditorialEnd("stop",uiLabel("Stop","Henti"),{ReplyListener.stop()})
         }
     }
 }

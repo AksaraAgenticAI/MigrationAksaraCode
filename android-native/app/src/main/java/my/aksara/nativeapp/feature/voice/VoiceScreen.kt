@@ -192,14 +192,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     } else AksaraButton("",onMic,Modifier.width(56.dp).semantics {
                         contentDescription=micDescription
                     },icon="mic",height=56.dp,radius=999.dp,iconSize=24.dp)
-                    AksaraGlassSurface(Modifier.size(56.dp).aksaraBouncyClick(onClick=onClose)
-                        .semantics{contentDescription=endCallDescription;testTag="voice-end-session"},
-                        radius=999.dp,brush=Brush.linearGradient(listOf(
-                            Color(189,75,84,214),Color(105,33,52,214))),
-                        border=Color.Transparent,surfaceTint=Color(0xFFB32635),role=LiquidGlassRole.Row) {
-                        AksaraIcon("end",Modifier.align(Alignment.Center).size(24.dp),
-                            Color.White)
-                    }
+                    my.aksara.nativeapp.feature.library.EditorialEnd("end",endCallDescription,onClose,Modifier.semantics{testTag="voice-end-session"},size=56.dp,iconSize=24.dp)
                     AksaraButton("",onSpeaker,Modifier.width(56.dp).semantics {
                         contentDescription=speakerDescription
                     },icon="speaker",height=56.dp,radius=999.dp,iconSize=24.dp)

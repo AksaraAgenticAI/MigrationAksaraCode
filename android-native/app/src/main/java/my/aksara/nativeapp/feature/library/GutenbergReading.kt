@@ -247,7 +247,7 @@ private enum class ReadingPage { GLASS,PAPER,NIGHT }
                     val choices=BookListener.sleepChoices
                     BookListener.sleep(choices[(choices.indexOf(BookListener.sleepMinutes)+1)%choices.size])
                 },Modifier.weight(1f),icon="moon",height=40.dp,size=13f)
-                AksaraButton(uiLabel("Stop","Henti"),{BookListener.stop()},Modifier.weight(1f),icon="stop",height=40.dp,size=13f)
+                EditorialEnd("stop",uiLabel("Stop","Henti"),{BookListener.stop()})
             }
         }
     }

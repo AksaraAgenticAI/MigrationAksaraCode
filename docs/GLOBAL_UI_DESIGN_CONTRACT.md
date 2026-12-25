@@ -184,4 +184,5 @@ Owner-approved 2026-12-25 (Sara, the character):
 - Sara gives Aksara's voice a body; she is not a second assistant. In Voice Chat she takes the place of the mark and the ink, which return when she is turned off or cannot be drawn. She stands beside the kittens and dissolves at the bottom. Captions and warnings lie in one glass panel above the control bar; room is kept for it, so words never lie on her dress.
 - While a reply is read she stands small above the listening bar, not over the keyboard, and lets touches through.
 - Every movement is slow and has a spring of its own: the head never turns faster than about half a radian a second. A blink is never laid over a smile that closes the eyes. She stands still only for Android's Remove animations; Battery Saver does not stop her.
+- Stop in the listening bars of replies and books is the same red glass as the end of a voice session.
 - Customize → Character: pictures of the characters two beside each other, where she appears, Use on Your Phone, and Import VRM. On the phone's own wallpaper she stands before Rose in the Mist, below the clock. She is not a wallpaper of the chat, where text would lie on her.
