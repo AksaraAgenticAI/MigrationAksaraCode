@@ -51,7 +51,7 @@ private fun blend(a: Double, b: Double, t: Double) = a + (b - a) * t
 private fun cells(x: Double) = (part(x / 32) * 32).toFloat()
 private fun phase(x: Double) = (part(x / TURN) * TURN).toFloat()
 
-/** Five kittens at a door. They look about, follow a finger, blink, move their ears, breathe; one of them dozes off. */
+/** Five kittens that hold on to the right edge of the phone. They look about, follow a finger, blink, move their ears, breathe; one of them dozes off. */
 internal class KittenScene : LiveScene {
     private class Kitten { val pose = DoubleArray(3); val speed = DoubleArray(3); val gaze = DoubleArray(2); var stroked = -99.0; var pupil = 0.0 }
     private val kittens = List(COUNT) { Kitten() }
@@ -154,19 +154,18 @@ internal class KittenScene : LiveScene {
         sway[2] = cells(x * 5.3 + breeze * 2.4); sway[3] = cells(y * 5.3 + 8)
         for (i in 0 until DUST) {
             val h = chance(i, 1); val h2 = chance(i, 4)
-            dust.put(i * 4, part(h + t * blend(.004, .013, h2) + .02 * sin(t * .4 + i)) * 1152, part(h2 * 7 - t * blend(.005, .014, h) + .012 * sin(t * .6 + i * 2)) * 2370,
+            dust.put(i * 4, part(h + t * blend(.004, .013, h2) + .02 * sin(t * .4 + i)) * WIDE, part(h2 * 7 - t * blend(.005, .014, h) + .012 * sin(t * .6 + i * 2)) * 2370,
                 blend(1.6, 6.5, h * h), blend(.55, .20, h * h) * (.6 + .4 * sin(t * 1.3 + i * 5)))
         }
     }
 
     @RequiresApi(33) override fun paint(width: Float, height: Float, leanX: Float, leanY: Float, piece: LivePiece) {
-        val scale = maxOf(width / 1152, height / 2370)
-        fun x(a: Float) = width - (1152 - a) * scale
+        val scale = maxOf(width / WIDE, height / 2370)
+        fun x(a: Float) = width - (WIDE - a) * scale
         fun y(a: Float) = height / 2 + (a - 1185) * scale
         val light = { shader: RuntimeShader -> shader.setFloatUniform("sway", sway); shader.setFloatUniform("sunny", (.80 + .20 * sin(last * .23)).toFloat()) }
-        // Nothing but light moves on the wall and on the door.
+        // Nothing but light moves on the wall.
         piece.draw(WALL, 0f, 0f, x(FROM) + 2, height, light)
-        piece.draw(WALL, x(TO) - 2, 0f, width, height, light)
         for (i in 0 until COUNT) {
             val top = if (i == 0) 0f else y((face[i * 4 - 3] + face[i * 4 + 1]) / 2)
             val bottom = if (i == COUNT - 1) height else y((face[i * 4 + 1] + face[i * 4 + 5]) / 2) + 2
@@ -176,11 +175,11 @@ internal class KittenScene : LiveScene {
                 shader.setFloatUniform("face", near[0]); shader.setFloatUniform("ears", near[1]); shader.setFloatUniform("pose", near[2])
                 shader.setFloatUniform("flick", near[3]); shader.setFloatUniform("roll", roll)
             }
-            if (bottom > 0 && top < height) piece.draw(BODY, x(FROM), top, x(TO), bottom, body)
+            if (bottom > 0 && top < height) piece.draw(BODY, x(FROM), top, width, bottom, body)
             // The eyes, where the head has carried them.
             val middleX = (eyes[i * 4] + eyes[i * 4 + 2]) / 2 + pose[i * 4] * 46
             val middleY = (eyes[i * 4 + 1] + eyes[i * 4 + 3]) / 2 + pose[i * 4 + 1] * 46
-            piece.draw(EYES, x(middleX - 142), y(middleY - 122), minOf(x(middleX + 142), x(TO)), y(middleY + 122)) { shader ->
+            piece.draw(EYES, x(middleX - 142), y(middleY - 122), minOf(x(middleX + 142), width), y(middleY + 122)) { shader ->
                 body(shader)
                 shader.setFloatUniform("shut", FloatArray(2) { closed[i * 2 + it] - if (it == 0) i * 320 else 0 })
                 shader.setFloatUniform("eyes", FloatArray(4) { eyes[i * 4 + it] })
@@ -202,17 +201,17 @@ internal class KittenScene : LiveScene {
     }
 
     override fun DrawScope.details(pictures: List<Bitmap>) {
-        val scale = maxOf(size.width / 1152, size.height / 2370)
+        val scale = maxOf(size.width / WIDE, size.height / 2370)
         for (i in 0 until DUST) {
-            val place = Offset(size.width - (1152 - dust[i * 4]) * scale, size.height / 2 + (dust[i * 4 + 1] - 1185) * scale)
+            val place = Offset(size.width - (WIDE - dust[i * 4]) * scale, size.height / 2 + (dust[i * 4 + 1] - 1185) * scale)
             val radius = dust[i * 4 + 2] * scale
             drawCircle(Brush.radialGradient(.25f to SUNLIT, 1f to Color.Transparent, center = place, radius = radius), radius, place, alpha = dust[i * 4 + 3] * .5f)
         }
     }
 
     private companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
-        /** Where the kittens are, from left to right. */
-        const val FROM = 500f; const val TO = 1066f }
+        /** The width of the picture, and where the kittens begin; they go on to its right edge. */
+        const val WIDE = 1064f; const val FROM = 500f }
 
     // Measured on the artwork: the middle, tilt and depth of each face, its eyes, its ears, and where its closed eyes belong.
     private val face = floatArrayOf(898f, 373f, -0.4873f, 0.3686f, 901f, 766f, -0.4891f, 0.4510f, 862f, 1172f, -0.6294f, 0.5020f, 885f, 1658f, -0.5739f, 0.5255f, 875f, 2166f, -0.7587f, 0.6431f)
@@ -322,21 +321,20 @@ internal object LiveWallpaperShaders {
         float fbm(float2 p) { return float(grain.eval(fract(p/32.0)*256.0).g); }
     """
 
-    /** The wall and the door: a photograph, and the sun through a tree outside the window. */
+    /** The wall: a photograph, and the sun through a tree outside the window. */
     private const val LIGHT = """
         uniform shader photo;
         uniform shader depth;
         uniform float2 sway[2];   // where the shadows of the leaves are, at two sizes
         uniform float sunny;
-        const float2 ART = float2(1152.0, 2370.0);
-        const float DOOR = 1068.0;
+        const float2 ART = float2(1064.0, 2370.0);
         half3 view(float2 a) { return photo.eval(clamp(a, float2(1.0), ART-float2(1.0))).rgb; }
         float nearness(float2 a) { return float(depth.eval(clamp(a*0.25, float2(1.0), ART*0.25-float2(1.0))).r); }
         float2 place(float2 p) { float s = max(size.x/ART.x, size.y/ART.y); return float2(ART.x-(size.x-p.x)/s, (p.y-size.y*0.5)/s+ART.y*0.5); }
         half4 lit(half3 c, float2 a, float z) {
             float2 q = float2(a.x*0.9131-a.y*0.4078, a.x*0.4078+a.y*0.9131)*float2(0.0021, 0.0033);
             float leafy = fbm(q*1.7+sway[0])*0.68+noise(q*5.3+sway[1])*0.32;
-            float sun = smoothstep(0.44, 0.62, leafy)*sunny*(0.79+0.42*z)*(1.0-0.62*smoothstep(DOOR-6.0, DOOR+6.0, a.x));
+            float sun = smoothstep(0.44, 0.62, leafy)*sunny*(0.79+0.42*z);
             return half4(clamp(c*(half3(0.90, 0.875, 0.865)+half3(0.26, 0.21, 0.14)*half(sun)), half3(0.0), half3(1.0)), 1.0);
         }
     """
@@ -369,7 +367,7 @@ internal object LiveWallpaperShaders {
                 e = a-ears[i].zw; stem = ears[i].zw+(face[i].xy-ears[i].zw)*0.42;
                 move += exp(-dot(e, e)/4200.0)*(spin(a-stem, flick[i].zw)-(a-stem));
             }
-            return a-move*(1.0-smoothstep(DOOR-150.0, DOOR-8.0, a.x));   // the door stands still
+            return a-move*(1.0-smoothstep(ART.x-150.0, ART.x-4.0, a.x));   // where they hold on, nothing slips
         }
     """
     private const val HEAD = """

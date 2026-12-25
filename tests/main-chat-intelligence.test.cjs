@@ -156,7 +156,7 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(providers,/ProviderConnectionStatus\.expected\.forEach/);
  assert.match(providers,/reasonText!=summary/);
  const chatBubble=read("feature/chat/AksaraScreen.kt");
- assert.match(chatBubble,/identityMinimum=if\(ai\)220\.dp else singleLineIdentityWidth\(/);
+ assert.match(chatBubble,/identityMinimum=if\(ai\)0\.dp else singleLineIdentityWidth\(/);
  assert.match(chatBubble,/minimum=identityMinimum/);
  assert.match(chatBubble,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(chatBubble,/MessageContextAction\("Reuse","repeat"\)/);

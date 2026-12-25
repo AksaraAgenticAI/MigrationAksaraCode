@@ -12,7 +12,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import kotlin.math.roundToInt
 import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import androidx.compose.ui.viewinterop.AndroidView
@@ -90,7 +93,9 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                 val codeBackground=AksaraUnifiedGlass.muted.copy(alpha=if(AksaraThemeState.isLight).16f else .22f)
                 val codeLabel=if(AksaraThemeState.isLight)AksaraThemeState.secondary else Color(0xFFE5E7EA)
                 val codeInk=if(AksaraThemeState.isLight)AksaraThemeState.foreground else Color(0xFFF1F3F5)
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(codeBackground).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                // On the wallpaper itself the block brings the tint that a message surface would have given it.
+                val codeBase=if(LocalOpenText.current&&AksaraThemeState.isDefault)AksaraUnifiedGlass.chatBubble else Color.Transparent
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(codeBase).background(codeBackground).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         AksaraText(part.language,size=10f,color=codeLabel,weight=500)
                         Spacer(Modifier.weight(1f))
@@ -161,6 +166,22 @@ internal object MarkdownRenderers {
     fun forget()=bySize.clear()
 }
 
+/** Room around open text for its shadow, which a view would otherwise cut off in a straight line. The text itself does not move. */
+internal val openShadowRoom=10.dp
+internal fun Modifier.openEdge(open:Boolean):Modifier=if(!open)this else layout{measurable,constraints->
+    val room=openShadowRoom.roundToPx()
+    val placeable=measurable.measure(constraints.offset(room*2,room*2))
+    layout(placeable.width-room*2,placeable.height-room*2){placeable.place(-room,-room)}
+}
+/** A TextView clips its drawing at its shadow radius, and a blur reaches further than that: give it the room, then the real radius. */
+internal fun android.widget.TextView.letterShadow(shadow:androidx.compose.ui.graphics.Shadow?,open:Boolean){
+    val room=if(open)(openShadowRoom.value*resources.displayMetrics.density).roundToInt() else 0
+    if(paddingLeft!=room)setPadding(room,room,room,room)
+    if(shadow==null){setShadowLayer(0f,0f,0f,0);return}
+    setShadowLayer(maxOf(shadow.blurRadius,room.toFloat()),shadow.offset.x,shadow.offset.y,shadow.color.toArgb())
+    if(open)paint.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb())
+}
+
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
 @Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
@@ -177,8 +198,9 @@ internal object MarkdownRenderers {
     }
     // Every state is read here. A state read inside update posts to a view that may just have left the window, which crashes.
     val content=parsed?.second
-    val shadow=AksaraTypography.adaptiveShadow(color,context.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
-    AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
+    val open=LocalOpenText.current
+    val shadow=AksaraTypography.adaptiveShadow(color,context.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault,open=open)
+    AndroidView(modifier=Modifier.openEdge(open).fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         typeface=ctx.resources.getFont(if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
         fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
@@ -196,7 +218,7 @@ internal object MarkdownRenderers {
         view.letterSpacing=AksaraVisualPolicy.trackingSp(size)/size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
         if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())
-        if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
+        view.letterShadow(shadow,open)
         val height=(line*view.resources.displayMetrics.scaledDensity).toInt()
         if(view.lineHeight!=height)view.setLineHeight(height)
         if(content!=null) {

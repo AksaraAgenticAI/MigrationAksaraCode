@@ -543,8 +543,8 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "linux-agent",
-    "experience-design"
+    "experience-design",
+    "linux-agent"
    ]
   },
   {
@@ -964,7 +964,8 @@
    },
    "ranked": [
     "execution-lifecycle",
-    "execution-cortex-receipts"
+    "execution-cortex-receipts",
+    "experience-design"
    ]
   },
   {
@@ -1230,7 +1231,7 @@
     "product-history",
     "camera-media",
     "retired-features",
-    "memory-control"
+    "experience-design"
    ]
   },
   {

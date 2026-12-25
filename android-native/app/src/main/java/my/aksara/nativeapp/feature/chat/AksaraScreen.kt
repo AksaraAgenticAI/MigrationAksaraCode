@@ -1428,21 +1428,19 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
         val studio=ai && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val accountName=LocalAksaraAccount.current?.name?:"Developer"
-        val identityPadding=13.dp
+        // A reply has no edge of its own, so it needs only a little room for its shadow.
+        val identityPadding=if(ai)4.dp else 13.dp
         val identityAvatar=13.dp
         val identityGap=6.dp
-        val identityMinimum=if(ai)220.dp else singleLineIdentityWidth(
+        val identityMinimum=if(ai)0.dp else singleLineIdentityWidth(
             accountName,contentWidth,aksaraResolvedTextStyle(11f,15f,550,AksaraUnifiedGlass.primary),
             horizontalPadding=identityPadding,avatar=identityAvatar,gap=identityGap,minimum=112.dp)
-        val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)26.dp else 30.dp,style,
+        val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)8.dp else 30.dp,style,
             wide=studio||video||attachmentSuffix!=null,minimum=identityMinimum)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
-            AksaraGlassSurface(
+            MessageSurface(ai,
                 Modifier.width(bubbleWidth).then(bubbleModifier).testTagCompat("bubble")
-                    .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier),
-                radius=22.dp,role=LiquidGlassRole.Bubble,
-                border=Color.Transparent,
-                bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
+                    .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier)
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=identityPadding,vertical=11.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1492,13 +1490,20 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
         }
     }
 }
+/** Only what the user wrote has a bubble. A reply is a page on the wallpaper, laid out by the Markdown its provider chose. */
+@Composable private fun MessageSurface(ai:Boolean,modifier:Modifier,content:@Composable ()->Unit) {
+    if(ai)CompositionLocalProvider(LocalOpenText provides true){Box(modifier){content()}}
+    else AksaraGlassSurface(modifier,radius=22.dp,role=LiquidGlassRole.Bubble,border=Color.Transparent,
+        bubbleTint=AksaraUnifiedGlass.chatBubble){content()}
+}
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
     if(LocalFluidityEnabled.current||chatMathCandidate(value)||value.contains("```")||value.contains("~~~")){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd,onMessageLongPress=onMessageLongPress);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     val resolvedColor=uiTextColor(AksaraUnifiedGlass.primary)
     val textColor=resolvedColor.toArgb()
-    AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {
+    val open=LocalOpenText.current
+    AndroidView(modifier=Modifier.openEdge(open).then(modifier),factory={ ctx -> android.widget.TextView(ctx).apply {
         setTextColor(textColor);textSize=15f
         typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes;includeFontPadding=false
         paint.isLinearText=true;paint.isSubpixelText=true
@@ -1508,8 +1513,8 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     }},update={ view ->
         view.setTextColor(textColor)
         view.setLinkTextColor(textColor)
-        val shadow=AksaraTypography.adaptiveShadow(resolvedColor,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
-        if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
+        val shadow=AksaraTypography.adaptiveShadow(resolvedColor,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault,open=open)
+        view.letterShadow(shadow,open)
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if (view.tag != value) {
             renderer.setMarkdown(view,normalizeSafeInlineMarkdown(value))
