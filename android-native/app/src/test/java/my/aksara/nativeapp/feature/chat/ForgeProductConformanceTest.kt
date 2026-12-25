@@ -244,4 +244,12 @@ class ForgeProductConformanceTest {
         fixture.privateReplaySurvivesProviderChangeAndEditedPrefix()
         fixture.adaptiveMenuRoutesKeepProviderDetailBackStack()
     }
+
+    @Test fun durableRecoveryNeverRequeuesStartedWorkOrTrustsMissingArtifacts() {
+        val fixture = AutonomousReceiptTest()
+        fixture.serviceReceiptCannotClaimMissingArtifact()
+        fixture.durableStopCannotBeOverwrittenByStartup()
+        fixture.paidTaskIdentityCannotBeReusedAfterDispatch()
+        fixture.recoveryReusesOnlyVerifiedLinkedVideoArtifacts()
+    }
 }
