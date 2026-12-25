@@ -152,3 +152,7 @@ Owner-approved 2026-12-25 (Aksara in other apps):
 Owner-approved 2026-12-25 (picture cards):
 
 - A poem, a quotation or a Typewriter page becomes a picture: Story 9:16 or Post 1:1, on the poem's own drawing, the kittens or the mist. The choices and the preview sit in the shared Liquid Glass dialog. A quotation always carries its author and work. No Aksara mark is printed on the card. A stanza is divided only when it does not fit on a card of its own, and nothing is reworded or left out without saying so.
+
+Owner-approved 2026-12-25 (backup and restore):
+
+- Settings → Privacy has Backup & Restore. Both open in the shared Liquid Glass dialog. Backup: the parts first, then the passphrase, then the system's own place picker. Restore: the passphrase, then what is inside, then Merge or Replace all; replacing asks once more when this phone already has something. A wrong passphrase or a damaged file is said plainly and changes nothing. What a backup leaves out is written on the screen.

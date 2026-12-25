@@ -98,8 +98,8 @@
    "ranked": [
     "voice-audio",
     "aksara-overview",
-    "privacy-data",
-    "conversation-history"
+    "backup-restore",
+    "privacy-data"
    ]
   },
   {
@@ -545,8 +545,7 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "experience-design",
-    "linux-agent"
+    "experience-design"
    ]
   },
   {
@@ -627,8 +626,8 @@
    },
    "ranked": [
     "aksara-overview",
-    "voice-audio",
     "liquid-touch",
+    "voice-audio",
     "dreaming-memory"
    ]
   },
@@ -811,8 +810,7 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch",
-    "aksara-dashboard"
+    "liquid-touch"
    ]
   },
   {
@@ -886,6 +884,27 @@
    ]
   },
   {
+   "id": "backup-ms",
+   "question": "Macam mana nak buat backup dan pindah ke telefon baru?",
+   "expect": {
+    "first": "backup-restore"
+   },
+   "ranked": [
+    "backup-restore",
+    "dreaming-memory"
+   ]
+  },
+  {
+   "id": "backup-en",
+   "question": "How do I restore a backup on a new phone?",
+   "expect": {
+    "first": "backup-restore"
+   },
+   "ranked": [
+    "backup-restore"
+   ]
+  },
+  {
    "id": "picture-card",
    "question": "Macam mana nak jadikan puisi kad gambar untuk story?",
    "expect": {
@@ -918,7 +937,8 @@
     "first": "conversation-history"
    },
    "ranked": [
-    "conversation-history"
+    "conversation-history",
+    "backup-restore"
    ]
   },
   {
@@ -1005,7 +1025,8 @@
    },
    "ranked": [
     "privacy-data",
-    "connectors-catalogue"
+    "connectors-catalogue",
+    "backup-restore"
    ]
   },
   {
@@ -1285,8 +1306,8 @@
    "ranked": [
     "reverse-gravity",
     "product-history",
-    "camera-media",
-    "system-bridge"
+    "system-bridge",
+    "camera-media"
    ]
   },
   {
@@ -1415,8 +1436,7 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity",
-    "system-bridge"
+    "reverse-gravity"
    ]
   },
   {

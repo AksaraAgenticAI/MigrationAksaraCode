@@ -90,6 +90,10 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
                 PrivacyNote(uiLabel("Image OCR runs entirely on-device with a packaged open-source engine. It makes no network requests and sends no usage metrics.","OCR imej diproses sepenuhnya pada peranti dengan enjin sumber terbuka yang dibungkus. Tiada permintaan rangkaian dan tiada metrik penggunaan dihantar."))
             }
         }
+        PrivacySection(uiLabel("Backup & Restore","Backup & Pulihkan")){
+            PrivacyNote(uiLabel("One locked file with your chats, memory, drafts and settings, kept where you choose. API keys and sign-ins are not included.","Satu fail berkunci berisi chat, memori, draf dan tetapan anda, disimpan di tempat pilihan anda. Kunci API dan log masuk tidak disertakan."))
+            my.aksara.nativeapp.feature.backup.BackupEntry(enabled&&!erasing)
+        }
         PrivacySection(uiLabel("Delete Local Chat Data","Padam Data Chat Setempat")){
             PrivacyNote(uiLabel("Review and delete local chat history, Dreaming Memory, drafts, Voice Notes and saved chat connections. Studio, profile, Cortex files and remote provider records are not deleted.","Semak dan padam sejarah chat setempat, Dreaming Memory, draf, Nota Suara dan sambungan chat yang disimpan. Studio, profil, fail Cortex dan rekod penyedia di awan tidak dipadam."))
             if(!confirmErase)AksaraButton(uiLabel("Review local deletion","Semak pemadaman setempat"),{confirmErase=true},Modifier.fillMaxWidth(),height=38.dp,enabled=enabled&&!erasing)

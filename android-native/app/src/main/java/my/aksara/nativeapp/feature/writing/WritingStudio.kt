@@ -82,6 +82,8 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
 @Composable internal fun WritingStudio(onClose:()->Unit) {
     val model=viewModel<WritingViewModel>()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP){model.flush()}
+    // A restored backup may have changed the shelf while this screen was closed.
+    LaunchedEffect(Unit){model.refresh()}
     val document=model.document
     var renaming by rememberSaveable{mutableStateOf<String?>(null)}
     var deleting by rememberSaveable{mutableStateOf<String?>(null)}

@@ -133,6 +133,14 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         ambient = ambient, clearAttachment = { activeAttachment = null },
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
+    internal val backup = ChatBackupCoordinator(
+        app, mutable, store, contextStore, pendingStore, archiveMutex, contextMutex, pendingMutex,
+        storageReadable = { storageReadable }, contextReadable = { contextReadable }, pendingReadable = { pendingReadable },
+        archiveMutation = { archiveMutation }, setArchiveMutation = { archiveMutation = it }, incrementEraseEpoch = { eraseEpoch++ },
+        readContext = { savedContext }, writeContext = { savedContext = it },
+        workspaceCheckpoint = workspaceCheckpoint, sessionMarks = sessionMarks, derivedContext = derivedContext,
+        clearAttachment = { activeAttachment = null }, clearAnswerDiagnostics = ::clearAnswerDiagnostics
+    )
     private val inferenceTransport = ChatInferenceTransport(mutable, { savedContext }, { savedContext = it }, ::refreshProviders) { english, malay ->
         my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(), english, malay)
     }

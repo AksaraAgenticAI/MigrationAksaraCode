@@ -227,6 +227,13 @@
    "text": "LIBRARY dibuka melalui kad Literature dalam Dashboard. Ia memuatkan Puisi Gaya Bebas, iaitu karya puisi Shaiful Ridhwan, bersama novel Antara Cahaya dan Gelap; kedua-duanya boleh dibaca luar talian. Project Gutenberg, pada kad Gutenberg, memaparkan rak karya klasik dan memuat turun buku awam untuk dibaca luar talian; pembaca mengingati kedudukan bacaan, saiz huruf dan warna halaman. Carian menapis senarai pilihan dan nombor buku, bukan keseluruhan katalog Gutenberg. Words of Wisdom, pada kad Philosophy, ialah petikan bersumber dalam lapan kategori: Stoicism, Existentialism, Absurdism, Islamic Philosophy, Eastern Philosophy, Classical Philosophy, Modern Philosophy dan Philosophy of Love. Teks karya dan petikan dilindungi: jangan ubah, sambung atau atribusikan ayat rekaan kepada pengarangnya."
   },
   {
+   "id": "backup-restore",
+   "domain": "ecosystem",
+   "title": "Backup & Restore",
+   "gist": "backup penuh, sandaran, pulihkan backup, pindah ke telefon baru | full backup, restore backup, move to a new phone",
+   "text": "BACKUP & RESTORE: Settings → Privacy → Buat backup menghasilkan satu fail berkunci AES-256 dengan kata laluan pilihan pengguna, disimpan di tempat pilihannya, dan dibuka semula untuk disemak sebelum dikira siap. Isinya dipilih: Chat (dengan nama dan pin), Memori, draf Typewriter, Tetapan dan Voice Notes (tidak dipilih pada mulanya). Kunci API, log masuk, persetujuan perkongsian dan data aplikasi terbina seperti Mochy tidak disertakan. Pulihkan menunjukkan isi fail dahulu; Gabung mengekalkan semua dalam telefon dan menambah yang tiada, Ganti semua menggantikan bahagian yang ada dalam backup selepas pengesahan. Kata laluan salah atau fail rosak tidak mengubah apa-apa, dan kata laluan yang terlupa tidak boleh dipulihkan."
+  },
+  {
    "id": "writing-studio",
    "domain": "ecosystem",
    "title": "Writing: mesin taip",

@@ -37,6 +37,7 @@
   {"name":"A Parliament of Kittens","section":"customization","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LiveWallpaper.kt"]},
   {"name":"Project Gutenberg","section":"today-library","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/GutenbergLibrary.kt"]},
   {"name":"Writing","section":"writing-studio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/writing/WritingStudio.kt"]},
+  {"name":"Backup & Restore","section":"backup-restore","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/backup/BackupDialog.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatBackupCoordinator.kt"]},
   {"name":"Picture Card","section":"writing-studio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/card/PoemCardDialog.kt"]},
   {"name":"Weather","section":"dashboard-widgets","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/weather/WeatherExperience.kt"]},
   {"name":"Mochy","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"]},
