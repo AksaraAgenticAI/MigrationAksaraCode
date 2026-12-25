@@ -67,7 +67,7 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 
 ## D. Dashboard dan aplikasi bersepadu
 
-Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEATURE_PARITY.md](integrations/FEATURE_PARITY.md).
+Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi ada dalam [FEATURE_PARITY.md](integrations/FEATURE_PARITY.md).
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
@@ -95,7 +95,7 @@ Belum satu pun baris ini diuji pada telefon. Kelas setiap fungsi ada dalam [FEAT
 
 ## E. Update
 
-Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluaran *Stable* bertandatangan rasmi: pasang yang pertama, kemudian terbitkan yang kedua. Bandingkan data sebelum dan selepas.
+Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Nombor Build pada E1 dan E4 ditambah selepas itu dan belum diuji. E4 hingga E12 memerlukan dua keluaran *Stable* bertandatangan rasmi: pasang yang pertama, kemudian terbitkan yang kedua. Bandingkan data sebelum dan selepas.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
@@ -117,7 +117,7 @@ Belum satu pun baris ini diuji pada telefon. E4 hingga E12 memerlukan dua keluar
 
 ## F. Settings dan Intelligence Inspector
 
-Belum satu pun baris ini diuji pada telefon.
+Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
