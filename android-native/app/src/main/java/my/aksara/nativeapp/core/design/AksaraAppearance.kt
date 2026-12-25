@@ -202,7 +202,7 @@ internal class AksaraAppearanceController(context:Context) {
     fun gravityChat(enabled:Boolean){if(enabled!=state.gravityChat)apply(state.copy(gravityChat=enabled))}
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
     /** User-selected local presentation mode, independent of provider and session. */
-    fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
+    fun language(value:String){if(value in setOf("en","ms")){apply(state.copy(language=value));my.aksara.nativeapp.AksaraHomeWidget.refreshAll(app)}}
     fun colors(icon:String,accent:String,customIconInk:Boolean=state.customIconInk):Boolean {
         if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
         apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),customIconInk=customIconInk))

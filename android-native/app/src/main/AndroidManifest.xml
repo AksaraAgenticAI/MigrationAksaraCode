@@ -14,7 +14,6 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -60,7 +59,6 @@
         <service android:name=".core.apps.WarmBrowser" android:exported="false" android:process=":browser" />
         <service android:name=".core.apps.WarmWarden" android:exported="false" android:process=":warden" />
         <service android:name=".core.apps.WarmEditor" android:exported="false" android:process=":concat" />
-        <service android:name=".feature.today.TodayNavigationService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
         <activity android:name=".core.mcp.McpOAuthCallbackActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -80,9 +78,9 @@
         <provider android:name="ai.onnxruntime.TelemetryInitializer" android:authorities="${applicationId}.onnxruntime_telemetry_initializer" tools:node="remove" />
         <service android:name=".AksaraQuickTile" android:label="Aksara" android:icon="@drawable/aksara_icon_transparent" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <receiver android:name=".AksaraTodayWidget" android:label="Aksara Today" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_today_widget_info" /></receiver>
-        <receiver android:name=".AksaraClockWidget" android:label="Aksara Jam" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_clock_widget_info" /></receiver>
-        <receiver android:name=".AksaraWeatherWidget" android:label="Aksara Cuaca" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_weather_widget_info" /></receiver>
-        <receiver android:name=".AksaraPrayerWidget" android:label="Aksara Waktu Solat" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_prayer_widget_info" /></receiver>
+        <receiver android:name=".AksaraClockWidget" android:label="Aksara Clock" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_clock_widget_info" /></receiver>
+        <receiver android:name=".AksaraWeatherWidget" android:label="Aksara Weather" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_weather_widget_info" /></receiver>
+        <receiver android:name=".AksaraPrayerWidget" android:label="Aksara Prayer Times" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_prayer_widget_info" /></receiver>
         <receiver android:name=".AksaraQuickAccessWidget" android:label="Aksara Quick Access" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_quick_access_widget_info" /></receiver>
         <!-- "Aksara" in the text-selection menu of other apps. It receives the selected text and nothing else. -->
         <activity android:name=".feature.selection.SelectedTextActivity" android:label="Aksara" android:exported="true" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:enableOnBackInvokedCallback="true" android:theme="@style/Theme.Aksara.Sheet" android:windowSoftInputMode="adjustResize">

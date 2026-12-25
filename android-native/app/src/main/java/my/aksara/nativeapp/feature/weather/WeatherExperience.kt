@@ -77,18 +77,20 @@ internal class WeatherViewModel:ViewModel() {
             if(previous==null||previous.distanceTo(found)>1500f){current=null;forecast=null}
             dashboard.latestLocation=found
             coroutineScope{
-                launch{TodayRepository(context).weather(found,force).let{current=it;dashboard.weather=it}}
+                launch{TodayRepository(context).weather(found,force).let{current=it}}
                 launch{forecast=TodayDetailRepository(context).forecast(found.latitude,found.longitude,force,maxHours=168)}
                 if(TodayAreaPolicy.shouldResolve(dashboard.city,dashboard.lastCityAttempt,now,false,force))launch{
                     dashboard.lastCityAttempt=now
                     resolveTodayArea(context,found)?.let{dashboard.city=it;dashboard.cityLocation=Location(found);dashboard.cityStale=false}
                 }
             }
+            val feed=current;val reading=feed?.value;val at=feed?.updatedAt
+            if(reading!=null&&at!=null)withContext(Dispatchers.IO){my.aksara.nativeapp.AksaraWidgetSnapshot.publishWeather(context,reading,dashboard.city,at)}
         } finally { loading=false }
     }
     suspend fun forget(context:Context,dashboard:TodayDashboardViewModel) {
         current=null;forecast=null;located=null
-        dashboard.latestLocation=null;dashboard.weather=null;dashboard.clearCity()
+        dashboard.latestLocation=null;dashboard.clearCity()
         withContext(Dispatchers.IO){
             context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE).edit().clear().apply()
             TodayRepository(context).clearLocationData();TodayDetailRepository(context).clearLocationData()

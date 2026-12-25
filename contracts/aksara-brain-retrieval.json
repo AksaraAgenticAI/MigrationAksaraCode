@@ -21,8 +21,8 @@
    },
    "ranked": [
     "aksara-overview",
-    "dashboard-widgets",
     "feature-status",
+    "dashboard-widgets",
     "voice-audio"
    ]
   },
@@ -1506,9 +1506,9 @@
    },
    "ranked": [
     "listening",
+    "dashboard-widgets",
     "experience-design",
-    "execution-lifecycle",
-    "dashboard-widgets"
+    "execution-lifecycle"
    ]
   },
   {

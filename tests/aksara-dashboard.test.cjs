@@ -105,9 +105,24 @@ test('Applications built together share one media button receiver and one Materi
  assert.ok(fs.readFileSync('android-native/build.gradle.kts','utf8').includes(version));
 });
 
-test('MapLibre starts before its HTTP client is set',()=>{
- const maps=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayOfflineMaps.kt','utf8');
- assert.ok(maps.indexOf('MapLibre.getInstance(')>0&&maps.indexOf('MapLibre.getInstance(')<maps.indexOf('HttpRequestUtil.setOkHttpClient('));
+test('The map is gone with its library, service and permission, and an update deletes what it kept',()=>{
+ const read=name=>fs.readFileSync('android-native/app/'+name,'utf8');
+ assert.doesNotMatch(read('build.gradle.kts'),/maplibre/i);
+ assert.doesNotMatch(read('src/main/AndroidManifest.xml'),/FOREGROUND_SERVICE_LOCATION|TodayNavigationService/);
+ assert.match(read('src/main/java/my/aksara/nativeapp/feature/chat/AmbientIntelligence.kt'),/RetiredMapCleanup\.run\(app\)/);
+});
+
+test('Widgets carry no gold, no frame and no sample as if it were a reading',()=>{
+ const res='android-native/app/src/main/res/';
+ for(const name of ['clock','weather','prayer','today','quick_access']){
+  const layout=fs.readFileSync(res+`layout/aksara_${name}_widget.xml`,'utf8'),info=fs.readFileSync(res+`xml/aksara_${name}_widget_info.xml`,'utf8');
+  assert.doesNotMatch(layout,/#[0-9A-Fa-f]{6}|AKSARA ·|Kali/,name);
+  assert.match(info,/initialLayout="@layout\/aksara_widget_loading"/,name);
+ }
+ assert.doesNotMatch(fs.readFileSync(res+'drawable/aksara_widget_background.xml','utf8'),/stroke|gradient/);
+ const widgets=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/AksaraHomeWidgets.kt','utf8');
+ assert.match(widgets,/open\(context,"weather",54\)/);
+ assert.doesNotMatch(widgets,/setExact|requestLocationUpdates|getCurrentLocation/);
 });
 
 test('A card never says its own name twice',()=>{

@@ -3,11 +3,9 @@ package my.aksara.nativeapp.feature.today
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.network.awaitBoundedText
 import okhttp3.Request
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.time.YearMonth
@@ -29,15 +27,7 @@ internal data class TodayForecast(
     val hours:List<TodayForecastHour>,val days:List<TodayForecastDay>,val utcOffsetSeconds:Int?=null
 )
 internal data class TodayPrayerDate(val date:String,val hijri:String,val times:List<Pair<String,String>>)
-internal data class TodayRevision(val sha:String,val message:String,val author:String,val date:String)
-internal data class TodayRelease(
-    val tag:String,val title:String,val date:String,val prerelease:Boolean,val apkPublished:Boolean
-)
-internal data class TodayDevelopment(
-    val android:List<TodayRevision>,val web:List<TodayRevision>,val releases:List<TodayRelease>
-)
-
-/** No fabricated live weather, prayer time, CI status, or release information. */
+/** No fabricated live weather or prayer time. */
 internal object TodayDetailParsers {
     private fun JSONObject?.numbers(key:String):(Int)->Double? {
         val values=this?.optJSONArray(key)
@@ -116,34 +106,6 @@ internal object TodayDetailParsers {
         require(result.isNotEmpty()) { "Jadual bulanan kosong" }
         return result.take(31)
     }
-    fun commits(raw:String):List<TodayRevision> {
-        val values=JSONArray(raw)
-        return (0 until values.length().coerceAtMost(20)).mapNotNull { i ->
-            val o=values.optJSONObject(i) ?: return@mapNotNull null
-            val meta=o.optJSONObject("commit") ?: return@mapNotNull null
-            val sha=o.optString("sha")
-            val message=meta.optString("message").lineSequence().firstOrNull().orEmpty()
-            if(sha.length<7 || message.isBlank())return@mapNotNull null
-            TodayRevision(sha,message,meta.optJSONObject("author")?.optString("name")
-                .orEmpty().ifBlank { "Tidak diketahui" },
-                meta.optJSONObject("committer")?.optString("date").orEmpty())
-        }
-    }
-    fun releases(raw:String):List<TodayRelease> {
-        val values=JSONArray(raw)
-        return (0 until values.length().coerceAtMost(15)).mapNotNull { i ->
-            val o=values.optJSONObject(i) ?: return@mapNotNull null
-            if(o.optBoolean("draft",false))return@mapNotNull null
-            val tag=o.optString("tag_name")
-            if(tag.isBlank())return@mapNotNull null
-            val assets=o.optJSONArray("assets") ?: JSONArray()
-            val apk=(0 until assets.length()).any { j ->
-                assets.optJSONObject(j)?.optString("name")?.endsWith(".apk",true)==true
-            }
-            TodayRelease(tag,o.optString("name").ifBlank { tag },
-                o.optString("published_at"),o.optBoolean("prerelease",false),apk)
-        }
-    }
 }
 
 /** Fetches only when a detail window opens; 15s network cap and stale-cache fallback. */
@@ -217,20 +179,6 @@ internal class TodayDetailRepository(context:Context) {
         return cached("month:$zone:$month",12L*60L*60_000L,TodayDetailParsers::prayerMonth) {
             get("https://solat.my/api/monthly/$zone/"+month.monthValue)
         }
-    }
-    suspend fun development():TodayDevelopment=withContext(Dispatchers.IO) {
-        val base=TodayDevelopmentSource.ANDROID_REPO
-        // Independent feeds load concurrently, retaining individual TTL and stale fallback.
-        val android=async { cached("commits:migrated-android-development",20L*60_000L,TodayDetailParsers::commits) {
-            get("$base/commits?sha=${TodayDevelopmentSource.encodedBranch}&per_page=12")
-        } }
-        val web=async { cached("commits:legacy-web-main",60L*60_000L,TodayDetailParsers::commits) {
-            get("${TodayDevelopmentSource.WEB_REPO}/commits?sha=main&per_page=10")
-        } }
-        val releases=async { cached("releases:migrated-android",30L*60_000L,TodayDetailParsers::releases) {
-            get("$base/releases?per_page=12")
-        } }
-        TodayDevelopment(android.await().value.orEmpty(),web.await().value.orEmpty(),releases.await().value.orEmpty())
     }
 }
 

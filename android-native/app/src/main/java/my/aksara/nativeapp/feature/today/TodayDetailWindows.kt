@@ -26,12 +26,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -63,113 +61,80 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
         }
     }
 }
-@Composable private fun readableDate(iso:String):String {
-    val locale=if(uiLabel("en","ms")=="en")Locale.ENGLISH else ms
-    return runCatching {
-    Instant.parse(iso).atZone(kl)
-        .format(DateTimeFormatter.ofPattern("dd MMM yyyy • HH:mm",locale))
-    }.getOrElse { iso.take(19) }
-}
 private fun formatNumber(num:Double):String=String.format(Locale.US,"%.1f",num)
 /** Show only one detail at a time; network requests are launched in the selected window. */
 @Composable internal fun TodayDetailWindow(
     kind:String,onClose:()->Unit,clock:java.time.ZonedDateTime,
-    weather:TodayFeed<TodayWeather>?,prayer:TodayFeed<TodayPrayer>?,
-    coins:TodayFeed<List<TodayCoin>>?,github:TodayFeed<TodayCommit>?,
-    location:Location?,city:String?,detailRepo:TodayDetailRepository,
-    onNavigate:(String)->Unit={},
+    prayer:TodayFeed<TodayPrayer>?,coins:TodayFeed<List<TodayCoin>>?,
+    location:Location?,detailRepo:TodayDetailRepository,
     onPrayerZoneSelected:(String)->Unit={}
 ) {
-    var forecast by remember(kind,location?.latitude,location?.longitude) {
-        mutableStateOf<TodayFeed<TodayForecast>?>(null)
-    }
     var monthly by remember(kind,prayer?.value?.zone) {
         mutableStateOf<TodayFeed<List<TodayPrayerDate>>?>(null)
     }
-    var dev by remember(kind) { mutableStateOf<TodayDevelopment?>(null) }
     val marketContext=LocalContext.current
     val marketRepo=remember(marketContext) { TodayMarketQuotes(marketContext) }
     var market by remember(kind) { mutableStateOf<TodayMarketResult?>(null) }
     var btcTrend by remember(kind) { mutableStateOf<TodayFeed<List<Double>>?>(null) }
-    LaunchedEffect(kind,location?.latitude,location?.longitude) {
-        if(kind=="weather" && location!=null)
-            forecast=detailRepo.forecast(location.latitude,location.longitude)
-    }
     LaunchedEffect(kind,prayer?.value?.zone) {
         val zone=prayer?.value?.zone
         if(kind=="prayer" && !zone.isNullOrBlank())monthly=detailRepo.prayerMonth(zone)
     }
     LaunchedEffect(kind) {
-        if(kind=="development")dev=detailRepo.development()
         if(kind=="crypto") {
             launch { market=marketRepo.quotes() }
             launch { btcTrend=detailRepo.btcHistory() }
         }
     }
     val title=when(kind) {
-        "clock"->uiLabel("Time & Calendar","Masa & Kalendar")
-        "weather"->uiLabel("Weather & Forecast","Cuaca & Ramalan")
-        "map"->"AKSARA MAP"
+        "calendar"->uiLabel("Calendar & Holidays","Kalendar & Cuti")
         "prayer"->uiLabel("Prayer Times & Reflections","Waktu Solat & Tazkirah")
         "crypto"->uiLabel("Crypto Market & Shariah","Pasaran Kripto & Syariah")
-        "development"->uiLabel("Development Activity","Aktiviti Pembangunan")
         else->"AKSARA TODAY"
     }
     var showDiagnostics by remember(kind){mutableStateOf(false)}
-    AksaraGlassModal(onClose=onClose,preferredHeight=if(kind=="map")840.dp else 720.dp) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=720.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             AksaraDialogHeader(title,onClose)
-            if(kind=="map") {
-                TodayFullMap(location,city,Modifier.weight(1f))
-            } else {
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    val activeFeed:TodayFeed<*>?=when(kind) {
-                        "weather" -> weather
-                        "prayer" -> prayer
-                        "crypto" -> coins
-                        "development" -> github
-                        else -> null
-                    }
-                    if(activeFeed?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale data","Data lama"),size=11f,color=AksaraSemanticColour.warning)
-                    when(kind) {
-                        "clock" -> ClockCalendarDetail(clock,prayer?.value?.hijri,location)
-                        "weather" -> WeatherDetail(weather,forecast,city,location!=null,
-                            onOpenMap={ onNavigate("map") })
-                        "prayer" -> PrayerDetail(prayer,monthly,clock.toLocalTime(),onPrayerZoneSelected)
-                        "crypto" -> CryptoDetail(coins,market,btcTrend)
-                        "development" -> DevelopmentDetail(github,dev)
-                    }
-                    if(kind in setOf("clock","weather","prayer","crypto","development")) {
-                        AksaraButton(if(showDiagnostics)uiLabel("Hide data information","Sembunyikan maklumat data") else uiLabel("Data information","Maklumat data"),{showDiagnostics=!showDiagnostics},Modifier.fillMaxWidth(),height=36.dp)
-                    }
-                    if(showDiagnostics && kind in setOf("clock","weather","prayer","crypto","development")) {
-                        GlassSection(uiLabel("Data information","Maklumat data")) {
-                            WindowLine(uiLabel("Source","Sumber"),when(kind) {
-                                "clock" -> "Malaysia Holiday API · JPM"
-                                "weather" -> "Open-Meteo"
-                                "prayer" -> "JAKIM e-Solat"
-                                "crypto" -> "CoinGecko · CoinPaprika · SC Malaysia"
-                                else -> "GitHub API"
-                            })
-                            if(kind=="crypto"&&(market?.cached==true||coins?.fromCache==true))DetailNote(uiLabel("Cached prices","Harga cache"))
-                            if(kind=="crypto")DetailNote("SC Malaysia · sc.com.my/digital-assets · "+TodayShariahReference.checkedOn+". Asset status does not certify leveraged products or platforms. MATIC and POL require separate verification. Not investment advice or a fatwa.")
-                            if(kind=="weather")DetailNote("Open-Meteo forecast; not an official METMalaysia warning.")
-                            if(kind=="clock")DetailNote("Holiday dates may change; verify official announcements.")
-                            if(kind!="clock")WindowLine(uiLabel("Status","Status"),when(activeFeed?.freshness) {
-                                TodayFreshness.LIVE -> uiLabel("Received from source","Diterima daripada sumber")
-                                TodayFreshness.CACHED -> uiLabel("Fresh cache","Cache masih segar")
-                                TodayFreshness.STALE -> uiLabel("Stale data; refresh failed","Data lama, refresh gagal")
-                                else -> uiLabel("Unavailable","Tidak tersedia")
-                            })
-                            if(kind!="clock")WindowLine(uiLabel("Last updated","Kemas kini terakhir"),activeFeed?.updatedAt?.let {
-                                Instant.ofEpochMilli(it).atZone(kl).format(
-                                    DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm",ms))
-                            } ?: uiLabel("Unknown","Tidak diketahui"))
-                            activeFeed?.error?.takeIf { it.isNotBlank() }?.let {
-                                DetailNote(uiLabel("Source error: ","Ralat sumber: ")+it)
-                            }
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                val activeFeed:TodayFeed<*>?=when(kind) {
+                    "prayer" -> prayer
+                    "crypto" -> coins
+                    else -> null
+                }
+                if(activeFeed?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale data","Data lama"),size=11f,color=AksaraSemanticColour.warning)
+                when(kind) {
+                    "calendar" -> CalendarDetail(clock,prayer?.value?.hijri,location)
+                    "prayer" -> PrayerDetail(prayer,monthly,clock.toLocalTime(),onPrayerZoneSelected)
+                    "crypto" -> CryptoDetail(coins,market,btcTrend)
+                }
+                if(kind in setOf("calendar","prayer","crypto")) {
+                    AksaraButton(if(showDiagnostics)uiLabel("Hide data information","Sembunyikan maklumat data") else uiLabel("Data information","Maklumat data"),{showDiagnostics=!showDiagnostics},Modifier.fillMaxWidth(),height=36.dp)
+                }
+                if(showDiagnostics && kind in setOf("calendar","prayer","crypto")) {
+                    GlassSection(uiLabel("Data information","Maklumat data")) {
+                        WindowLine(uiLabel("Source","Sumber"),when(kind) {
+                            "calendar" -> "Malaysia Holiday API · JPM"
+                            "prayer" -> "JAKIM e-Solat"
+                            else -> "CoinGecko · CoinPaprika · SC Malaysia"
+                        })
+                        if(kind=="crypto"&&(market?.cached==true||coins?.fromCache==true))DetailNote(uiLabel("Cached prices","Harga cache"))
+                        if(kind=="crypto")DetailNote("SC Malaysia · sc.com.my/digital-assets · "+TodayShariahReference.checkedOn+". Asset status does not certify leveraged products or platforms. MATIC and POL require separate verification. Not investment advice or a fatwa.")
+                        if(kind=="calendar")DetailNote("Holiday dates may change; verify official announcements.")
+                        if(kind!="calendar")WindowLine(uiLabel("Status","Status"),when(activeFeed?.freshness) {
+                            TodayFreshness.LIVE -> uiLabel("Received from source","Diterima daripada sumber")
+                            TodayFreshness.CACHED -> uiLabel("Fresh cache","Cache masih segar")
+                            TodayFreshness.STALE -> uiLabel("Stale data; refresh failed","Data lama, refresh gagal")
+                            else -> uiLabel("Unavailable","Tidak tersedia")
+                        })
+                        if(kind!="calendar")WindowLine(uiLabel("Last updated","Kemas kini terakhir"),activeFeed?.updatedAt?.let {
+                            Instant.ofEpochMilli(it).atZone(kl).format(
+                                DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm",ms))
+                        } ?: uiLabel("Unknown","Tidak diketahui"))
+                        activeFeed?.error?.takeIf { it.isNotBlank() }?.let {
+                            DetailNote(uiLabel("Source error: ","Ralat sumber: ")+it)
                         }
                     }
                 }
@@ -178,7 +143,7 @@ private fun formatNumber(num:Double):String=String.format(Locale.US,"%.1f",num)
     }
 }
 
-@Composable private fun ClockCalendarDetail(clock:java.time.ZonedDateTime,hijri:String?,location:Location?) {
+@Composable private fun CalendarDetail(clock:java.time.ZonedDateTime,hijri:String?,location:Location?) {
     val context=LocalContext.current
     val locale=if(uiLabel("en","ms")=="en") Locale.ENGLISH else ms
     var month by remember { mutableStateOf(YearMonth.from(clock)) }
@@ -196,11 +161,8 @@ private fun formatNumber(num:Double):String=String.format(Locale.US,"%.1f",num)
         if(state!=null)holidays=holidaysRepo.fetch(month.year,state)
     }
     GlassSection("") {
-        AksaraText(clock.format(DateTimeFormatter.ofPattern("HH:mm:ss")),
-            size=38f,weight=650,tabularNums=true)
-        AksaraText(clock.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",locale)),
-            size=12f,color=muted)
-        DetailNote(uiLabel("Device time · ","Waktu peranti • ")+clock.zone.id)
+        AksaraText(clock.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale)),size=26f,line=32f,weight=650)
+        AksaraText(clock.format(DateTimeFormatter.ofPattern("EEEE",locale)),size=12f,color=muted)
         if(!hijri.isNullOrBlank())AksaraText(formatDashboardHijri(hijri),size=13f,weight=550,color=muted)
     }
     GlassSection("") {
@@ -327,64 +289,6 @@ internal fun formatDashboardHijri(raw:String):String {
 }
 
 /** Actual Open-Meteo temperature samples, never a synthetic activity sparkline. */
-@Composable private fun HourlyTemperatureChart(hours:List<TodayForecastHour>) {
-    val values=hours
-    if(values.size<2)return
-    DashboardSampleChart(values.map{it.celsius},values.map{it.time.replace("T"," • ")},startAtFirst=true){formatNumber(it)+"°C"}
-}
-
-@Composable private fun WeatherDetail(
-    current:TodayFeed<TodayWeather>?,forecast:TodayFeed<TodayForecast>?,
-    city:String?,hasLocation:Boolean,onOpenMap:()->Unit
-) {
-    GlassSection("") {
-        AksaraText(city ?: uiLabel("Area name unavailable","Nama kawasan tidak tersedia"),size=13f,weight=650)
-        if(current?.value!=null) {
-            AksaraText(formatNumber(current.value.celsius)+"°C",size=36f,weight=650,color=AksaraSemanticColour.primary,tabularNums=true)
-            current.value.feelsLike?.let{WindowLine("Feels like",formatNumber(it)+"°C")}
-            current.value.humidity?.let{WindowLine("Humidity","$it%")}
-            WindowLine(uiLabel("Wind","Angin"),formatNumber(current.value.windKmh)+uiLabel(" km/h"," km/j"))
-            current.value.rainChance?.let { WindowLine(uiLabel("Daily rain chance","Potensi hujan harian"),it.toString()+"%") }
-            current.value.rainNext3Hours?.let { WindowLine(uiLabel("3-hour rain chance","Potensi hujan 3 jam"),it.toString()+"%") }
-            current.value.temperatureTrend3Hours?.let {
-                WindowLine(uiLabel("3-hour temperature change","Perubahan suhu 3 jam"),String.format(Locale.US,"%+.1f°C",it))
-            }
-        } else DetailNote(if(!hasLocation)uiLabel("Location permission required.","Lokasi belum dibenarkan.") else uiLabel("Current readings unavailable.","Bacaan semasa belum tersedia."))
-
-    }
-    val data=forecast?.value
-    if(data==null) {
-        GlassSection(uiLabel("Forecast","Ramalan")) {
-            DetailNote(if(!hasLocation)uiLabel("Allow Dashboard location access for forecasts.","Benarkan lokasi di dashboard untuk mendapatkan ramalan.")
-                else if(forecast==null)uiLabel("Loading forecast…","Memuatkan ramalan sebenar…") else uiLabel("Forecast unavailable.","Ramalan tidak tersedia. Cuba semula kemudian."))
-        }
-        return
-    }
-    GlassSection(uiLabel("Hourly Forecast","Ramalan setiap jam")) {
-        val now=LocalDateTime.now(kl).toString().take(16)
-        val hours=data.hours.filter { it.time.take(16)>=now }.take(18)
-            .ifEmpty { data.hours.take(12) }
-        HourlyTemperatureChart(hours)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            hours.forEach { hour ->
-                Column(Modifier.width(106.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    DetailNote(hour.time.replace("T"," • "))
-                    AksaraText(formatNumber(hour.celsius)+"°C",size=18f,weight=650,tabularNums=true)
-                    DetailNote(uiLabel("Rain ","Hujan ")+hour.rain+"%")
-                    DetailNote(uiLabel("Feels like ","Terasa ")+formatNumber(hour.feels)+"°C")
-                    DetailNote(uiLabel("Humidity ","Kelembapan ")+hour.humidity+"%")
-                }
-            }
-        }
-    }
-    GlassSection(uiLabel("7-Day Forecast","Ramalan 7 hari")) {
-        data.days.forEach { item ->
-            WindowLine(item.date,
-                formatNumber(item.low)+"–"+formatNumber(item.high)+"°C • "+item.rain+uiLabel("% rain","% hujan"))
-        }
-    }
-}
-
 private val reminders=listOf(
     "Periksa niat sebelum memulakan tugas. Perkara kecil juga bernilai apabila dibuat dengan amanah.",
     "Luangkan beberapa minit untuk menilai cara kita melayani orang lain hari ini.",
@@ -534,58 +438,6 @@ private val reminders=listOf(
                 if(asset.symbol=="MATIC")DetailNote(uiLabel("MATIC and POL require separate status verification.","Token MATIC lama telah beralih kepada POL. Status Syariah POL perlu semakan berasingan; harga POL tidak dipaparkan sebagai MATIC."))
             }
             Spacer(Modifier.height(6.dp))
-        }
-    }
-}
-
-@Composable private fun DevelopmentDetail(
-    current:TodayFeed<TodayCommit>?,development:TodayDevelopment?
-) {
-    val commits=uiLabel("Commits","Komit")
-    val releases=uiLabel("Releases","Keluaran")
-    var showReleases by remember { mutableStateOf(false) }
-    val selected=if(showReleases)releases else commits
-    my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf(commits,releases),selected){showReleases=it==releases}
-    GlassSection(uiLabel("Installed APK","APK dipasang")){
-        AksaraText("Aksara Beta",size=16f,weight=650)
-        if(BuildConfig.BUILD_RUN_NUMBER.isNotBlank())WindowLine(uiLabel("Build","Binaan"),BuildConfig.BUILD_RUN_NUMBER)
-        else WindowLine(uiLabel("Version code","Kod versi"),BuildConfig.VERSION_CODE.toString())
-        val knownSha=BuildConfig.SOURCE_COMMIT_SHA
-        WindowLine(uiLabel("Source SHA","SHA sumber"),knownSha.take(10).ifBlank{uiLabel("Not reported","Tidak dilaporkan")})
-        if(knownSha.isNotBlank()&&current?.value!=null)
-            WindowLine(uiLabel("Source match","Padanan sumber"),if(knownSha.equals(current.value.sha,ignoreCase=true))uiLabel("Current commit","Komit semasa") else uiLabel("Different commit","Komit berbeza"))
-    }
-    if(!showReleases){
-        GlassSection(uiLabel("Latest Android commit","Komit Android terkini")){
-            val row=current?.value
-            if(row==null)DetailNote(uiLabel("Not verified","Belum disahkan"))
-            else{
-                AksaraText(row.displayMessage,size=12f,weight=650)
-                if(!BuildConfig.SOURCE_COMMIT_SHA.equals(row.sha,ignoreCase=true))WindowLine("SHA",row.sha.take(10))
-                WindowLine(uiLabel("CI (same SHA)","CI (SHA sama)"),if(row.ci=="Lulus")uiLabel("Passed","Lulus") else row.ci)
-                WindowLine("Release APK",if(row.releaseApk=="Lulus")uiLabel("Passed","Lulus") else row.releaseApk)
-                if(row.author!=null&&!row.displayMessage.contains("merged by",ignoreCase=true))DetailNote(row.author)
-            }
-        }
-        GlassSection(uiLabel("Android commits","Komit Android")){
-            if(development==null)DetailNote(uiLabel("Loading…","Memuatkan…"))
-            else if(development.android.isEmpty())DetailNote(uiLabel("No commit history available","Sejarah komit tidak tersedia"))
-            else development.android.distinctBy{it.sha}.sortedByDescending{it.date}.forEach { rev ->
-                AksaraText(rev.message,size=11.5f,weight=600)
-                DetailNote(rev.sha.take(8)+" · "+rev.author+" · "+readableDate(rev.date))
-                Spacer(Modifier.height(5.dp))
-            }
-        }
-    }else{
-        GlassSection(uiLabel("GitHub Releases & APK","Keluaran GitHub & APK")){
-            if(development==null)DetailNote(uiLabel("Loading…","Memuatkan…"))
-            else if(development.releases.isEmpty())DetailNote(uiLabel("No releases available","Tiada keluaran tersedia"))
-            else development.releases.distinctBy{it.tag}.sortedByDescending{it.date}.forEach { release ->
-                AksaraText(release.title,size=11.5f,weight=650)
-                DetailNote(release.tag+" · "+readableDate(release.date)+" · "+if(release.prerelease)uiLabel("Prerelease","Pratonton") else uiLabel("Release","Keluaran"))
-                AksaraText(if(release.apkPublished)uiLabel("APK published","APK diterbitkan") else uiLabel("No APK asset","Tiada aset APK"),size=10.5f,color=AksaraSemanticColour.status(if(release.apkPublished)"Ready" else "Unverified"))
-                Spacer(Modifier.height(5.dp))
-            }
         }
     }
 }

@@ -219,7 +219,7 @@ index b34fae4..8d5d9d6 100644
      api(libs.compose.material3)
      api(libs.compose.ui.tooling.preview)
 diff --git a/core-design/src/main/java/dev/warden/design/Bento.kt b/core-design/src/main/java/dev/warden/design/Bento.kt
-index 2f064ab..e2376e6 100644
+index 2f064ab..3934ed5 100644
 --- a/core-design/src/main/java/dev/warden/design/Bento.kt
 +++ b/core-design/src/main/java/dev/warden/design/Bento.kt
 @@ -3,41 +3,38 @@ package dev.warden.design
@@ -297,7 +297,24 @@ index 2f064ab..e2376e6 100644
              .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
              .padding(Spacing.l),
          verticalArrangement = Arrangement.spacedBy(Spacing.s),
-@@ -106,10 +105,10 @@ fun StatusChip(on: Boolean, label: String, modifier: Modifier = Modifier) {
+@@ -73,11 +72,13 @@ fun Tile(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content:
+     )
+ }
+ 
+-/** Small icon on a soft disc of its own hue: where the palette shows up in the chrome. */
++/** Small icon on a soft disc: one ink on glass, like every other icon of Aksara; its own hue in Light. */
+ @Composable
+ fun IconBadge(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier) {
+-    Box(modifier.size(36.dp).background(color.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = color)
++    val c = Warden.colors
++    val ink = if (c.isDark) c.text else color
++    Box(modifier.size(36.dp).background(ink.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
++        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink)
+     }
+ }
+ 
+@@ -106,10 +107,10 @@ fun StatusChip(on: Boolean, label: String, modifier: Modifier = Modifier) {
  /** Section heading: small uppercase monospace, muted. */
  @Composable
  fun SectionLabel(text: String, modifier: Modifier = Modifier) {
@@ -310,7 +327,7 @@ index 2f064ab..e2376e6 100644
  @Composable
  fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
      val c = Warden.colors
-@@ -118,8 +117,7 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
+@@ -118,8 +119,7 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
              label,
              Modifier
                  .clip(RoundedCornerShape(50))
@@ -320,7 +337,7 @@ index 2f064ab..e2376e6 100644
                  .selectable(selected, role = Role.RadioButton, onClick = onClick)
                  .padding(horizontal = Spacing.l, vertical = Spacing.s),
              style = Warden.type.label,
-@@ -128,7 +126,7 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
+@@ -128,7 +128,7 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
      }
  }
  
@@ -329,7 +346,7 @@ index 2f064ab..e2376e6 100644
  @Composable
  fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, modifier: Modifier = Modifier) {
      val c = Warden.colors
-@@ -136,11 +134,11 @@ fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, mo
+@@ -136,11 +136,11 @@ fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, mo
          modifier
              .aspectRatio(0.82f)
              .clip(RoundedCornerShape(Radii.medium))
@@ -343,7 +360,7 @@ index 2f064ab..e2376e6 100644
          Column {
              // Shrinks to fit the square rather than clipping ("1.1K" at large font scales).
              CountUpText(
-@@ -150,10 +148,11 @@ fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, mo
+@@ -150,10 +150,11 @@ fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, mo
                  autoSize = TextAutoSize.StepBased(12.sp, Warden.type.headline.fontSize),
              )
              Text(
@@ -357,7 +374,7 @@ index 2f064ab..e2376e6 100644
              )
          }
      }
-@@ -215,7 +214,7 @@ fun Sparkline(
+@@ -215,7 +216,7 @@ fun Sparkline(
                  val last = Offset((values.size - 1) * step, y(values.last()))
                  drawCircle(color.copy(alpha = 0.22f), 9.dp.toPx(), last)
                  drawCircle(color, 4.dp.toPx(), last)
@@ -366,7 +383,7 @@ index 2f064ab..e2376e6 100644
              }
          }
          if (startLabel != null || endLabel != null) {
-@@ -235,7 +234,7 @@ fun ChoiceChips(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
+@@ -235,7 +236,7 @@ fun ChoiceChips(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
      }
  }
  
@@ -1952,7 +1969,7 @@ index bca28ec..9af22eb 100644
          title = { Text(stringResource(R.string.wg_rename), style = Warden.type.title) },
          text = { Field(R.string.wg_f_name, name, { name = it }, R.string.wg_f_name_hint) },
 diff --git a/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt b/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt
-index 6c96a08..e7b743a 100644
+index 6c96a08..6000797 100644
 --- a/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt
 +++ b/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt
 @@ -1,31 +1,26 @@
@@ -2056,8 +2073,12 @@ index 6c96a08..e7b743a 100644
          onDismissRequest = { open = false },
          title = { Text(stringResource(R.string.settings_bl_add_title), style = Warden.type.title) },
          text = {
-@@ -369,7 +369,7 @@ private fun ClearHistoryRow() {
-         Text(stringResource(R.string.settings_clear), Modifier.weight(1f), style = Warden.type.body, color = c.blocked)
+@@ -366,10 +366,10 @@ private fun ClearHistoryRow() {
+         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+     ) {
+         IconBadge(DesignR.drawable.ph_prohibit, c.blocked)
+-        Text(stringResource(R.string.settings_clear), Modifier.weight(1f), style = Warden.type.body, color = c.blocked)
++        Text(stringResource(R.string.settings_clear), Modifier.weight(1f), style = Warden.type.body, color = c.text)
      }
      if (confirm) {
 -        AlertDialog(

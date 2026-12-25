@@ -94,7 +94,8 @@ test("Dashboard detail sections and tiles use borderless non-optical rows",()=>{
   assert.match(screen,/radius=19\.dp,role=LiquidGlassRole\.Row,border=Color\.Transparent/);
   assert.match(detail,/radius=16\.dp,role=LiquidGlassRole\.Row,\s*border=Color\.Transparent/);
   assert.doesNotMatch(detail,/AksaraModalStyle\.border|border=if\(date==selected\)/);
-  assert.match(screen,/AksaraText\(commit\.dashboardMessage,Modifier\.fillMaxWidth\(\),\s*size=10\.8f,line=14f,weight=600,maxLines=1,softWrap=false,\s*overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
+  const update=read(main+"feature/update/UpdatePage.kt");
+  assert.match(update,/private fun LatestChange[\s\S]*?role=LiquidGlassRole\.Row,border=Color\.Transparent[\s\S]*?maxLines=2,overflow=TextOverflow\.Ellipsis/);
 });
 
 test("Post-release refinement keeps fixed directories, direct setup and shared provider icons",()=>{

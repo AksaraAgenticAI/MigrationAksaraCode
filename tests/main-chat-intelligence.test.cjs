@@ -128,22 +128,20 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(dashboard,/icon="new-message"[^\n]*contentColor=AksaraUnifiedGlass\.primary/);
 
  const today=read("feature/today/TodayScreen.kt");
- assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);
- assert.match(today,/String\.format\(Locale\.US,"%.1f°C",value\.celsius\),size=if\(compact\)25f else 33f/);
- assert.match(today,/AksaraText\(dateLabel,Modifier\.weight\(1f\)/);
- assert.match(today,/AksaraText\(\(dashboard\.city\?\.let\{if\(dashboard\.cityStale\)it\+" · "\+uiLabel\("Cached","Cache"\)else it\}\?:uiLabel\("Current location","Lokasi semasa"\)\)\.take\(32\),Modifier\.weight\(1f\)/);
- assert.match(today,/AksaraText\(malaysiaEvent,Modifier\.weight\(1f\)[^\n]*maxLines=2,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
+ // The date and the holiday share a row; the day number leads and a long holiday name wraps to two lines.
+ assert.match(today,/calendarDay\.dayOfMonth\.toString\(\),size=30f/);
+ assert.match(today,/val \(event,remaining\)=malaysiaEvent/);
+ assert.match(today,/AksaraText\(event,[^\n]*maxLines=2,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(today,/nextStateHoliday\(current\.entries,calendarDay\)/);
- assert.match(today,/todayCondition\(value\.code\).*value\.windKmh/);
- assert.doesNotMatch(today,/Android ·|commit\.sha|localIsoTime\(commit\.date\)|apkIdentity/);
+ assert.doesNotMatch(today,/timeFormatter|repo\.weather|repo\.github|Development Activity|celsius/);
  assert.doesNotMatch(today,/AksaraIcon\("activity"/);
- assert.match(today,/"Development Activity"/);
- assert.match(today,/val releaseLabel=when\(commit\.releaseApk\)\{/);
- assert.match(today,/"Lulus"->uiLabel\("Passed","Lulus"\)/);
- assert.match(today,/"Gagal"->uiLabel\("Failed","Gagal"\)/);
- assert.match(today,/"Sedang berjalan"->uiLabel\("Running","Sedang berjalan"\)/);
- assert.match(today,/else->uiStatusLabel\(commit\.releaseApk\)/);
- assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=10f,line=13f,color=ciColor\)/);
+
+ // GitHub is one card in Update: the last change and whether an APK of it exists.
+ const update=read("feature/update/UpdatePage.kt");
+ assert.match(update,/TodayRepository\(context\)\.github\(\)/);
+ assert.match(update,/commit\.releaseApk=="Lulus"->uiLabel\("Released","Dikeluarkan"\)/);
+ assert.match(update,/else->uiLabel\("Not released yet","Belum dikeluarkan"\)/);
+ assert.match(update,/if\(latest!=null\)LatestChange\(latest\)/);
 
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);

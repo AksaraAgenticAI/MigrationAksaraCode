@@ -5,7 +5,6 @@ import my.aksara.nativeapp.AksaraPermissions
 import my.aksara.nativeapp.rememberAksaraPermission
 import my.aksara.nativeapp.core.runCatchingCancellable
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1035,6 +1034,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             "settings"->open("settings")
             // The Dashboard button in one of the integrated apps.
             "dashboard"->open("dashboard")
+            // The Weather widget.
+            "weather"->open("weather")
             "memory-summary"->open("settings:memory-summary")
             "task-status"->{if(!onTaskStatus()){
                 draft=taskStatusLabel;editingId=null

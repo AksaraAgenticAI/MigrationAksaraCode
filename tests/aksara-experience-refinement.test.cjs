@@ -116,7 +116,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
  assert.doesNotMatch(component,/placeholder:|height: Dp/);
- for(const file of ['chat/QuoteFilsafatLibrary.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+ for(const file of ['chat/QuoteFilsafatLibrary.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
@@ -195,7 +195,7 @@ test('Settings shares a single icon column and label baseline across account, Ad
 test('Dashboard Search migration preserves independent prayer zone input and crypto chart',()=>{
  const detail=read('java/my/aksara/nativeapp/feature/today/TodayDetailWindows.kt');
  const prayer=detail.slice(detail.indexOf('fun PrayerDetail('),detail.indexOf('fun MarketPriceChart('));
- const crypto=detail.slice(detail.indexOf('fun CryptoDetail('),detail.indexOf('fun DevelopmentDetail('));
+ const crypto=detail.slice(detail.indexOf('fun CryptoDetail('),detail.length);
  assert.match(prayer,/BasicTextField\(zoneInput/);
  assert.doesNotMatch(prayer,/AksaraGlobalSearchField\(/);
  assert.match(detail,/fun MarketPriceChart\(/);
