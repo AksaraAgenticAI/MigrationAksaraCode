@@ -124,7 +124,7 @@ test('One Cortex identity and lifecycle for engineering work', () => {
 
 test('Markdown tables render as a measured, horizontally scrolling grid', () => {
   const md = read(app + 'core/design/FluidityMarkdown.kt');
-  assert.match(md, /MarkdownTable\.split\(text\)/);
+  assert.match(md, /MarkdownTable\.split\(part\.text\)/);
   const table = read(app + 'core/design/MarkdownTable.kt');
   assert.match(table, /horizontalScroll\(rememberScrollState\(\)\)/);
   assert.match(table, /maxIntrinsicHeight/);
