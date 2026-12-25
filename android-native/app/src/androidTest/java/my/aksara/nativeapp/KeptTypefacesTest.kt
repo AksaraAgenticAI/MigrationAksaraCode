@@ -24,7 +24,11 @@ class KeptTypefacesTest {
         val before = width(face, "Antara cahaya dan gelap 0")
         repeat(4) { round ->
             // More typefaces than any cache of the system holds, none of them kept.
-            repeat(24) { width(android.graphics.Typeface.Builder(context.resources.assets, "fonts/jetbrains_mono_nl_regular.ttf").setFontVariationSettings("'wght' ${100 + round * 24 + it}").build(), "x$round$it") }
+            repeat(24) {
+                val passing = Paint().apply { typeface = context.resources.getFont(R.font.inter_variable) }
+                assertTrue(passing.setFontVariationSettings("'wght' ${100 + round * 24 + it}"))
+                width(passing.typeface, "x$round$it")
+            }
             Runtime.getRuntime().gc()
             System.runFinalization()
             // A text that was not measured before asks the font file itself.
