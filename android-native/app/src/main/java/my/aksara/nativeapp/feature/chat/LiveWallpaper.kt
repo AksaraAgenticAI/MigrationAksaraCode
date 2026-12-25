@@ -158,8 +158,9 @@ private const val LIVE_REST_MILLIS = 20L
             var last = 0L
             // Declared endless, so a test that waits for the screen to settle does not wait for the sea.
             while (true) {
-                val moved = withInfiniteAnimationFrameNanos { now ->
-                    (now - last >= LIVE_FRAME_NANOS).also { if (it) { last = now; time.floatValue = liveSeconds(now) } }
+                var moved = false
+                withInfiniteAnimationFrameNanos { now ->
+                    if (now - last >= LIVE_FRAME_NANOS) { last = now; time.floatValue = liveSeconds(now); moved = true }
                 }
                 // Let the main thread sleep instead of waking for every refresh of the display in between.
                 if (moved) kotlinx.coroutines.delay(LIVE_REST_MILLIS)

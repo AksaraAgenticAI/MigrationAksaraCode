@@ -175,6 +175,9 @@ internal object MarkdownRenderers {
             if(parsed?.first!=source)parsed=withContext(Dispatchers.Default){renderer.parse(source)}?.let{source to it}
         }
     }
+    // Every state is read here. A state read inside update posts to a view that may just have left the window, which crashes.
+    val content=parsed?.second
+    val shadow=AksaraTypography.adaptiveShadow(color,context.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         typeface=ctx.resources.getFont(if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
@@ -193,11 +196,9 @@ internal object MarkdownRenderers {
         view.letterSpacing=AksaraVisualPolicy.trackingSp(size)/size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
         if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())
-        val shadow=AksaraTypography.adaptiveShadow(color,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
         if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
         val height=(line*view.resources.displayMetrics.scaledDensity).toInt()
         if(view.lineHeight!=height)view.setLineHeight(height)
-        val content=parsed?.second
         if(content!=null) {
             if(view.tag!==content){renderer.show(view,content);view.tag=content}
         }else if(view.tag!=value){view.text=value;view.tag=value}
