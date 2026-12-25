@@ -62,8 +62,6 @@ internal object AutonomousWorkspace {
             return null
         }
         val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
-        val explicitTeam=Regex("""\bhermes\b""").containsMatchIn(s)&&Regex("""\bopencode\b""").containsMatchIn(s)&&Regex("""\b(?:guna|gunakan|menggunakan|kerjasama|kolaborasi|team)\b""").containsMatchIn(s)
-        if(explicitTeam&&(software||Regex("""\b(?:guna|gunakan|menggunakan|dengan bantuan)\s+(?:hermes\s+(?:dan|&|and)\s+opencode|opencode\s+(?:dan|&|and)\s+hermes)\b""").containsMatchIn(s)))return AutonomousCore.Agent.PROJECT_TEAM
         if(software)return AutonomousCore.Agent.PROJECT_AGENT
         val codeExecution=Regex("""\b(?:kod|code|skrip|script|program|python|javascript|typescript|kotlin|java|rust|golang|bash|shell|html|css|sql|cpp)\b""").containsMatchIn(s)&&Regex("""\b(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)&&!Regex("""\b(?:tanpa|without|jangan|do not)\s+(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)
         if(codeExecution&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
@@ -439,7 +437,7 @@ internal object AutonomousWorkspace {
             val id=j.getString("projectId")
             val steps=j.optJSONArray("steps")
             when{
-                state=="partial"&&j.optString("agentReview")=="unresolved"->"Projek separa siap; review Hermes belum lulus. Semak hasil dan AKSARA-REVIEW dalam bundle: "+id
+                state=="partial"&&j.optString("agentReview")=="unresolved"->"Projek separa siap; semakan agent belum lulus. Semak hasil dan AKSARA-REVIEW dalam bundle: "+id
                 state=="partial"->"Projek separa siap; sambung dengan /agent projectresume: "+id
                 state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
                 state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."

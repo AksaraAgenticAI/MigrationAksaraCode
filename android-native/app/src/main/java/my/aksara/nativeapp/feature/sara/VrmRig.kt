@@ -18,8 +18,11 @@ internal class VrmPose {
     /** The bend of every finger, 0 straight to 1 closed. */
     var leftFingers = .25f; var rightFingers = .25f
     val face = HashMap<String, Float>()
+    /** Brows, eyes and mouth apart, for a file that has them (VrmModel.FINE); empty when only whole faces are meant. */
+    val fine = HashMap<String, Float>()
     var lookLeft = 0f; var lookUp = 0f
-    var rise = 0f
+    /** Metres on a figure of ordinary size: up, and to the side that a turn about y brings forward. */
+    var rise = 0f; var shift = 0f
     fun set(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] = x; turns[o + 1] = y; turns[o + 2] = z }
     fun add(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] += x; turns[o + 1] += y; turns[o + 2] += z }
 }
@@ -71,8 +74,10 @@ internal class VrmRig(val model: VrmModel) {
 
     fun apply(pose: VrmPose, seconds: Float) {
         for (b in Bone.entries) { val node = bones[b.ordinal]; if (node >= 0 && b != Bone.LEFT_EYE && b != Bone.RIGHT_EYE) { val o = b.ordinal * 3; bend(node, pose.turns[o], pose.turns[o + 1], pose.turns[o + 2]) } }
-        fingers.forEachIndexed { side, nodes -> val f = (if (side == 0) pose.leftFingers else pose.rightFingers) * 1.25f; for (node in nodes) bend(node, 0f, 0f, if (side == 0) -f else f) }
-        val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span
+        fingers.forEachIndexed { side, nodes -> val f = (if (side == 0) pose.leftFingers else pose.rightFingers) * 1.25f; nodes.forEachIndexed { i, node ->
+            // A hand at rest is not a paddle: each finger closes more than the one before it.
+            val c = f * (.72f + .19f * (i * 4 / nodes.size)); bend(node, 0f, 0f, if (side == 0) -c else c) } }
+        val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span; place[hip * 3] = model.place[hip * 3] + (if (model.first) pose.shift else -pose.shift) * span
         face(pose); spread()
         val time = seconds.coerceIn(0f, .1f)
         if (!rested) { springs.forEach { it.rest() }; repeat(90) { step(1 / 60f) }; rested = true }
@@ -86,8 +91,10 @@ internal class VrmRig(val model: VrmModel) {
         shapes.values.forEach { it.fill(0f) }
         // A smile that closes the eyes and a blink on top of it would push the lids through the face.
         var open = 1f; var free = 1f
-        for ((name, w) in pose.face) model.expressions[name]?.let { if (it.coversBlink) open -= w; if (it.coversMouth) free -= w }
-        for ((name, weight) in pose.face) {
+        val fine = model.fine && pose.fine.isNotEmpty()
+        val faces = if (fine) pose.face.filterKeys { it !in WHOLE } + pose.fine else pose.face
+        for ((name, w) in faces) model.expressions[name]?.let { if (it.coversBlink) open -= w; if (it.coversMouth) free -= w }
+        for ((name, weight) in faces) {
             val w = (weight * when (name) { "blink", "blinkLeft", "blinkRight" -> open.coerceIn(0f, 1f); "aa", "ih", "ou", "ee", "oh" -> free.coerceIn(0f, 1f); else -> 1f }).coerceIn(0f, 1f)
             if (w > .001f) show(name, w)
         }
@@ -98,6 +105,7 @@ internal class VrmRig(val model: VrmModel) {
         if (a >= 0) bend(a, pitch, left * (if (left > 0) g.outer else g.inner) * radians, 0f)
         if (b >= 0) bend(b, pitch, left * (if (left > 0) g.inner else g.outer) * radians, 0f)
     }
+    private companion object { val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry") }
     private fun show(name: String, weight: Float) { model.expressions[name]?.shapes?.forEach { s -> shapes[s.mesh]?.let { if (s.target in it.indices) it[s.target] += s.weight * weight } } }
 
     /** The matrices of a skin, ready for the vertex shader: 16 numbers a joint. */

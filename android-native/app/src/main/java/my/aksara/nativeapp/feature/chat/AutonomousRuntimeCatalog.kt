@@ -26,13 +26,12 @@ internal object AutonomousRuntimeCatalog {
         Skill("git","Version control",listOf("usr/bin/git"),listOf("git")),
         Skill("gcc","Native compilation",listOf("usr/bin/gcc"),listOf("build-essential")),
         Skill("sqlite","Local database",listOf("usr/bin/sqlite3"),listOf("sqlite3")),
-        Skill("hermes","Hermes Agent",listOf("root/.local/bin/hermes","usr/local/bin/hermes"),emptyList()),
         Skill("opencode","OpenCode Agent",listOf("usr/local/bin/opencode"),emptyList())
     )
     fun available(context:Context,skill:Skill):Boolean {
         if(!CortexAgentRuntime.installed(context))return false
         val root=CortexAgentRuntime.root(context)
-        if(skill.id in setOf("hermes","opencode")) return CortexAgentRuntime.detected(context,skill.id)
+        if(skill.id=="opencode") return CortexAgentRuntime.detected(context,skill.id)
         return skill.paths.any{File(root,it).exists()}
     }
     fun inventory(context:Context):String = skills.joinToString("\n"){s->
@@ -67,13 +66,11 @@ internal object AutonomousRuntimeCatalog {
     }
     /** Read-only preflight: require only dependencies actually used by the task.
      * Remote provider benchmarks do not execute a local Linux agent. */
-    fun setupWarning(task:AutonomousCore.Task,linux:Boolean,hermes:Boolean,opencode:Boolean,python:Boolean,ffmpeg:Boolean):String? {
+    fun setupWarning(task:AutonomousCore.Task,linux:Boolean,opencode:Boolean,python:Boolean,ffmpeg:Boolean):String? {
         if(task.personalMedia!=null)return null // Cloud media does not require a Linux/FFmpeg installation.
         val needs=when(task.agent){
-            AutonomousCore.Agent.PROJECT_TEAM->!linux||!hermes||!opencode
-            AutonomousCore.Agent.HERMES->!linux||!hermes
-            AutonomousCore.Agent.OPENCODE->!linux||!opencode
-            AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT->!linux||(!hermes&&!opencode)
+            AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.MEDIA_AGENT,
+            AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM->!linux||!opencode
             AutonomousCore.Agent.PYTHON->!linux||!python
             AutonomousCore.Agent.SETUP->!linux
             else->false
@@ -84,13 +81,8 @@ internal object AutonomousRuntimeCatalog {
             append("Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada operasi execution dimulakan.\n\n")
             if(!linux)append("1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n")
             when(task.agent){
-                AutonomousCore.Agent.PROJECT_TEAM->{
-                    if(!hermes)append("• Buka Cortex → Hermes Agent → Launch, pasang Hermes Agent dan konfigurasi provider.\n")
-                    if(!opencode)append("• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider.\n")
-                }
-                AutonomousCore.Agent.HERMES->if(!hermes)append("• Cortex → Hermes Agent → Launch; pasang dan konfigurasi provider.\n")
-                AutonomousCore.Agent.OPENCODE->if(!opencode)append("• Cortex → OpenCode → Launch; pasang dan konfigurasi provider.\n")
-                AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT->if(!hermes&&!opencode)append("• Cortex → OpenCode → Launch atau Launch Hermes; pasang sekurang-kurangnya satu dan konfigurasi provider.\n")
+                AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.MEDIA_AGENT,
+                AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM->if(!opencode)append("• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider jika perlu.\n")
                 AutonomousCore.Agent.PYTHON->if(!python)append("• Pasang Python dalam Linux menggunakan skill setup.\n")
                 else->Unit
             }
@@ -102,7 +94,7 @@ internal object AutonomousRuntimeCatalog {
         if(task.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(task.objective))return null
         val linux=CortexAgentRuntime.installed(context)
         fun detected(id:String)=linux&&skills.firstOrNull{it.id==id}?.let{available(context,it)}==true
-        return setupWarning(task,linux,detected("hermes"),detected("opencode"),detected("python"),detected("ffmpeg"))
+        return setupWarning(task,linux,detected("opencode"),detected("python"),detected("ffmpeg"))
     }
     data class BenchmarkReport(val text:String,val completed:Int,val partial:Int,val unavailable:Int){
         val successful:Boolean get()=completed>0

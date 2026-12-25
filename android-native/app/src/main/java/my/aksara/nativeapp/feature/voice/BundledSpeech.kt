@@ -8,11 +8,11 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import my.aksara.engine.speechlocal.SherpaOnnxNative
+import my.aksara.nativeapp.core.network.RuntimeTelemetry
 import my.aksara.nativeapp.feature.chat.GlobalModelExecution
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.sqrt
 
 internal enum class SpeechEngine { SHERPA, ANDROID }
 
@@ -99,8 +99,12 @@ internal object BundledSpeech {
                 var healthy = false
                 try {
                     block(session).also { healthy = true }
+                } catch (e: CancellationException) {
+                    // Cancelling stops between two decoding steps, so the loaded model is as good as before.
+                    healthy = true
+                    throw e
                 } finally {
-                    // Only a session whose block completed normally is eligible for reuse.
+                    // A session whose decoding failed is never reused.
                     if (healthy && recycle(session)) {
                         warm = session; warmPath = path.absolutePath
                         evictJob = housekeeping.launch {
@@ -113,30 +117,55 @@ internal object BundledSpeech {
         }
     }
 
+    /** [onProgress] gets the share decoded so far (0 to 100) and the words found up to there. */
     suspend fun transcribe(app: Application, file: File, onPreparing: (Boolean) -> Unit,
-                           onProgress: (Int, Int) -> Unit): String {
+                           onProgress: (Int, String) -> Unit): String {
         val text = StringBuilder()
         onPreparing(true)
         try {
             decode(app) { decoder ->
                 withContext(Dispatchers.Main.immediate) { onPreparing(false) }
                 val segmenter = SpeechUtterances(decoder)
+                val gain = SpeechGain()
+                val began = SystemClock.elapsedRealtime()
+                var decoded = 0L
                 VoicePcmDecoder.decodeEach(file) { samples, index, total ->
                     var at = 0
+                    var reported = 0
                     while (at < samples.size) {
                         currentCoroutineContext().ensureActive()
                         val end = minOf(at + 320, samples.size)
-                        segmenter.accept(samples.copyOfRange(at, end), end - at)?.let { appendSpeech(text, it) }
+                        val window = samples.copyOfRange(at, end)
+                        gain.apply(window, window.size)
+                        segmenter.accept(window, window.size)?.let { appendSpeech(text, it) }
                         at = end
+                        if (at - reported >= SAMPLE_RATE || at == samples.size) {
+                            reported = at
+                            val share = SpeechProgress.percent(index, total, at, samples.size)
+                            val words = joined(text, segmenter.partial())
+                            withContext(Dispatchers.Main.immediate) { onProgress(share, words) }
+                        }
                     }
-                    withContext(Dispatchers.Main.immediate) { onProgress(index, total) }
+                    decoded += samples.size
                 }
                 appendSpeech(text, segmenter.finish())
+                RuntimeTelemetry.speechPace(decoded * 1000 / SAMPLE_RATE, SystemClock.elapsedRealtime() - began)
             }
         } finally { onPreparing(false) }
         return text.toString().ifBlank { error("No speech recognized") }
     }
 }
+
+private const val SAMPLE_RATE = SpeechReplay.SAMPLE_RATE
+
+internal object SpeechProgress {
+    /** Chunk [index] (from 1) of [total] is decoded up to [at] of its [size] samples. */
+    fun percent(index: Int, total: Int, at: Int, size: Int): Int =
+        if (total <= 0 || size <= 0) 0 else (((index - 1) + at.toDouble() / size) / total * 100).toInt().coerceIn(0, 100)
+}
+
+private fun joined(text: CharSequence, partial: String) =
+    listOf(text.toString(), partial).filter(String::isNotBlank).joinToString(" ")
 
 internal fun appendSpeech(output: StringBuilder, segment: String) {
     if (segment.isBlank()) return
@@ -225,21 +254,30 @@ internal class SpeechUtterances(private val decoder: UtteranceDecoder) {
  * and Stop during preparation still transcribes what was captured. */
 internal class SherpaMicCapture {
     private val finishRequested = AtomicBoolean()
-    fun finish() { finishRequested.set(true) }
+    @Volatile private var microphone: PcmCapture? = null
+
+    /** Done: the microphone closes now, so decoding ends at the last word instead of chasing new sound. */
+    fun finish() { finishRequested.set(true); microphone?.closeMicrophone() }
+
+    /** Cancel: gives the microphone back at once, however long the decoder still needs to notice. */
+    fun close() { finishRequested.set(true); microphone?.stop() }
 
     /** Streams from the shared [PcmCapture]; the same capture feeds the Android engine. */
     suspend fun listen(app: Context, autoTurn: Boolean, ready: suspend () -> Unit,
-                       preview: suspend (String, Float) -> Unit, onLevel: (Float) -> Unit = {},
+                       preview: suspend (String) -> Unit, onLevel: (Float) -> Unit = {},
                        shared: PcmCapture? = null, from: Long? = null): String {
-        if (finishRequested.get()) { shared?.stop(); return "" }
+        // Finished before it began: with captured audio in hand there is still something to decode.
+        val recorded = shared?.takeIf { finishRequested.get() && it.ring.written > 0L }
+        if (finishRequested.get() && recorded == null) { shared?.stop(); return "" }
         val failure = java.util.concurrent.atomic.AtomicReference<String?>(null)
         // A capture handed over by another engine keeps its microphone and everything it has buffered;
         // this session owns it from here and stops it when done.
-        val capture = shared?.takeIf { it.isRunning }?.also { it.rebind(onLevel) { message -> failure.set(message) } }
+        val capture = shared?.takeIf { it.isRunning || it === recorded }?.also { it.rebind(onLevel) { message -> failure.set(message) } }
             ?: PcmCapture(bufferSeconds = PREPARATION_BUFFER_SECONDS).also { fresh ->
                 shared?.stop()
                 check(fresh.start(onLevel = onLevel, onFailure = { failure.set(it) })) { "Microphone unavailable" }
             }
+        microphone = capture
         try {
             // Capture is live from here; the model loads while audio accumulates in the ring.
             ready()
@@ -252,14 +290,18 @@ internal class SherpaMicCapture {
 
     private suspend fun transcribe(decoder: SherpaOnnxNative.Session, capture: PcmCapture,
                                    failure: java.util.concurrent.atomic.AtomicReference<String?>,
-                                   autoTurn: Boolean, preview: suspend (String, Float) -> Unit, from: Long?): String {
+                                   autoTurn: Boolean, preview: suspend (String) -> Unit, from: Long?): String {
         val text = StringBuilder()
         val segmenter = SpeechUtterances(decoder)
         // Start at the oldest buffered sample: speech during model preparation is decoded, not dropped.
         var cursor = maxOf(capture.ring.oldest(), from ?: 0L) and 1L.inv()
         val bytes = ByteArray(640)
         val normalized = FloatArray(bytes.size / 2)
+        val gain = SpeechGain()
+        val began = SystemClock.elapsedRealtime()
+        val first = cursor
         var samplesSincePreview = 0
+        var shown = ""
         var lastFrame = SystemClock.elapsedRealtime()
         fun frame(): Int {
             val (next, n) = capture.ring.read(cursor, bytes) { capture.ring.written }
@@ -269,6 +311,7 @@ internal class SherpaMicCapture {
             for (i in 0 until even / 2) {
                 normalized[i] = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort() / 32768f
             }
+            gain.apply(normalized, even / 2)
             return even / 2
         }
         while (!finishRequested.get()) {
@@ -280,18 +323,14 @@ internal class SherpaMicCapture {
                 delay(10); continue
             }
             lastFrame = SystemClock.elapsedRealtime()
-            var power = 0f
-            for (i in 0 until n) power += normalized[i] * normalized[i]
             val completed = segmenter.accept(normalized, n)
             samplesSincePreview += n
             if (completed != null || samplesSincePreview >= 1600) {
-                val partial = segmenter.partial()
-                val level = (sqrt(power / n) * 6f).coerceIn(0f, 1f)
-                if (completed != null) {
-                    appendSpeech(text, completed)
-                    preview(text.toString(), level)
-                    if (autoTurn && text.isNotBlank()) return text.toString()
-                } else preview(listOf(text.toString(), partial).filter(String::isNotBlank).joinToString(" "), level)
+                if (completed != null) appendSpeech(text, completed)
+                // The decoder waits for the screen here, so it goes there only with new words.
+                val words = joined(text, if (completed != null) "" else segmenter.partial())
+                if (words != shown) { shown = words; preview(words) }
+                if (completed != null) if (autoTurn && text.isNotBlank()) return text.toString()
                 samplesSincePreview = 0
             }
         }
@@ -303,6 +342,7 @@ internal class SherpaMicCapture {
             segmenter.accept(normalized, n)?.let { appendSpeech(text, it) }
         }
         appendSpeech(text, segmenter.finish())
+        RuntimeTelemetry.speechPace((cursor - first) / SpeechReplay.BYTES_PER_MS, SystemClock.elapsedRealtime() - began)
         return text.toString()
     }
 

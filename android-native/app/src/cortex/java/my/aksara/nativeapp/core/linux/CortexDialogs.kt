@@ -183,7 +183,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             }
         },
         onClose={closeDialog()},
-        runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor","Projects","Backup")
+        runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Packages","GitHub","SSH","Doctor","Projects","Backup")
     ) {
             when(dialog.removePrefix("Settings:")) {
                 "SSH" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexSshManagerPanel(vm,onTerminal={target,operation->
@@ -217,8 +217,8 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                         if(!extraKeys)vm.resetExtraModifiers()
                     },if(extraKeys)"On" else "Off",iconColor=AksaraUnifiedGlass.primary)
                 }
-                "Ubuntu","OpenCode","Hermes" -> {
-                    val slot=when(dialog.substringAfter("Settings:")){"Ubuntu"->CortexSlot.MAIN;"OpenCode"->CortexSlot.OPENCODE;else->CortexSlot.HERMES}
+                "Ubuntu","OpenCode" -> {
+                    val slot=if(dialog.substringAfter("Settings:")=="Ubuntu")CortexSlot.MAIN else CortexSlot.OPENCODE
                     if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
                     CortexProfiles(slot,canChange={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null},onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
                     CortexModalAction("Open "+slot.label,slot.icon){vm.selectSlot(slot);dialog=""}
@@ -338,7 +338,6 @@ internal fun CortexDialogState.SettingsMenu() {
     AksaraSettingsCluster {
         AksaraSettingsRow("Ubuntu","ubuntu",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
         AksaraSettingsRow("OpenCode","opencode",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-        AksaraSettingsRow("Hermes","hermes-agent",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
     }
     AksaraSettingsCluster {
         AksaraSettingsRow("System Monitor","system-monitor",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)

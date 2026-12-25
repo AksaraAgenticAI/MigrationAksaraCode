@@ -42,7 +42,7 @@ internal object CortexArchive {
     internal val secrets=listOf(".ssh",".gnupg",".git-credentials",".netrc",".npmrc",".yarnrc.yml",".pypirc",".aws",".azure",".kube",".docker",".terraform.d",".vault-token",
         ".config/gh",".config/hub",".config/gcloud",".config/git/credentials",".config/op",".config/rclone",".config/containers",".cargo/credentials",".cargo/credentials.toml",
         ".gem/credentials",".bash_history",".python_history",".node_repl_history",
-        ".hermes",".claude",".claude.json",".codex",".gemini",".config/opencode",".local/share/opencode",".local/share/keyrings",".local/state/aksara-agents",".local/state/aksara-workspaces",".aksara*")
+        ".claude",".claude.json",".codex",".gemini",".config/opencode",".local/share/opencode",".local/share/keyrings",".local/state/aksara-agents",".local/state/aksara-workspaces",".aksara*")
     /** Made again by the tools themselves. */
     internal val caches=listOf(".cache",".npm",".bun/install/cache",".cargo/registry",".gradle/caches",".local/share/Trash",".local/share/pnpm/store","aksara-imports/.import-*")
 

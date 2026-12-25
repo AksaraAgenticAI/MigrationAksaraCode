@@ -10,7 +10,6 @@ const gradle=read('android-native/app/build.gradle.kts');
 const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
 const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
 test('workstation uses arm64 sealed payload, network-isolated checks, online APK budget',()=>{
-  assert.match(build,/scripts\.bundles\.native/);
   assert.match(build,/sha256sum -c/);
   assert.match(build,/unshare --net/);
   assert.match(build,/apt-mark hold libc6 libc-bin/);
@@ -40,7 +39,6 @@ test('fresh initialization checks actual local execution before a durable receip
   assert.match(runtime,/private fun verifyShell\(context: Context, installing: Boolean\): Boolean \{\s+requireAccess\(context, installing\)/);
   assert.match(runtime,/verifyWorkstationIfNeeded/);
   assert.match(runtime,/verifyWorkstation\(context, installing\)[\s\S]*AtomicFile/);
-  assert.match(smoke,/hermes tools list/);
   assert.match(smoke,/ffprobe/);
   assert.match(smoke,/gcc "\$scratch\/probe\.c"/);
   assert.match(smoke,/WORKSTATION_LOCAL_OK/);
@@ -69,52 +67,6 @@ test('attested development overlay is installed before the compiler apt transact
   assert.match(overlay,/status\.workstation-new/);
 });
 
-test('Hermes native staging uses the upstream isolated PM entry point',()=>{
-  assert.match(build,/from scripts\.bundles\.native import stage_native/);
-  assert.match(build,/stage_native\(Namespace\(out=sys\.argv\[1\]/);
-  assert.doesNotMatch(build,/python3 -B -m scripts\.bundles\.native/);
-});
-
-test('Hermes bytecode coverage uses isolated staged Python and still rejects missing caches',()=>{
-  const {spawnSync}=require('node:child_process');
-  const os=require('node:os'), path=require('node:path');
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hermes-bytecode-'));
-  const patch=build.match(/python3 - "\$work\/hermes-src\/scripts\/bundles\/bytecode\.py" <<'PY'\n([\s\S]*?)\nPY\n/);
-  assert.ok(patch,'pinned bytecode builder patch missing');
-  const fixture=path.join(tmp,'bytecode.py');
-  const source=[
-    'import subprocess, sys',
-    'from pathlib import Path',
-    'def _uncovered(root):',
-    '    from importlib.util import cache_from_source',
-    '    assert sys.flags.isolated, "coverage must use isolated staged Python"',
-    '    return [p for p in root.glob("*.py") if not Path(cache_from_source(p)).exists()], 0',
-    'def check(python, source_root):',
-    '    if True:',
-    '        missing, _unparseable = _uncovered(source_root)',
-    '        return missing',
-  ].join('\n')+'\n';
-  const run=(args)=>{
-    const p=spawnSync('python3',args,{encoding:'utf8'});
-    assert.equal(p.status,0,p.stderr||p.error?.message);
-    return p.stdout;
-  };
-  try {
-    fs.writeFileSync(fixture,source);
-    run(['-c',patch[1],fixture]);
-    run(['-c',[
-      'import pathlib, runpy, sys, py_compile',
-      'base=pathlib.Path(sys.argv[1])',
-      'root=base/"payload"; root.mkdir()',
-      'module=root/"sample.py"; module.write_text("x=1\\n")',
-      'check=runpy.run_path(str(base/"bytecode.py"))["check"]',
-      'assert check(sys.executable,root)==[module]',
-      'py_compile.compile(str(module),doraise=True)',
-      'assert check(sys.executable,root)==[]',
-    ].join('\n'),tmp]);
-  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
-});
-
 test('workstation detaches pseudo-filesystems before symlink normalization and never walks them',()=>{
   const {spawnSync}=require('node:child_process');
   const os=require('node:os'), path=require('node:path');
@@ -140,25 +92,7 @@ test('workstation detaches pseudo-filesystems before symlink normalization and n
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
 
-test('Cortex configures requested toolsets once through profile YAML and verifies the real CLI list',()=>{
-  assert.match(build,/yaml\.safe_load/);
-  assert.match(build,/config\["platform_toolsets"\] = platform_toolsets/);
-  assert.match(build,/platform_toolsets\.get\("cli", \["hermes-cli"\]\)/);
-  assert.match(build,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
-  assert.doesNotMatch(build,/config\["toolsets"\] = toolsets/);
-  assert.doesNotMatch(build,/tools enable video video_gen x_search stt kanban context_engine a2a/);
-  assert.match(build,/config set stt\.enabled true/);
-  assert.match(build,/\.aksara-full-toolsets-v1/);
-  assert.match(build,/for name in \("video", "video_gen", "x_search", "kanban", "context_engine", "a2a"\)/);
-  // Optional toolsets are persisted; credentials/plugins decide runtime availability.
-  assert.match(build,/Hermes CLI optional toolset was not persisted/);
-  assert.match(build,/Hermes core toolset not enabled/);
-  assert.match(build,/grep -Eq/);
-  assert.doesNotMatch(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
-  assert.doesNotMatch(build,/Hermes toolset not enabled/);
-});
-test('Android excludes only incompatible CUDA accelerator before sealing and retains online payload budget',()=>{
-  assert.match(build,/name != "llamacpp-cuda"/);
+test('the sealed archive keeps the online payload budget',()=>{
   assert.match(build,/zstd -T2 -19/);
   assert.match(build,/rootfs-size\.txt/);
   assert.match(build,/test "\$bytes" -lt 2100000000/);
@@ -189,7 +123,6 @@ test('final archive passes without repair and disposable tree proves offline rec
   assert.match(runtime,/workstation-repair-v2/);
   assert.match(runtime,/runCatching \{ verifyWorkstationIfNeeded\(context, installing\) \}\.onFailure/);
   assert.match(runtime,/workstationWarning =/);
-  assert.match(smoke,/HERMES FAIL/);
 });
 
 test('Ubuntu full-capability payload installs a safe pkg helper and capability probes',()=>{
@@ -233,19 +166,6 @@ test('existing Ubuntu installations receive full-capability helpers and an expli
   assert.match(smoke,/full-capability-v1/);
 });
 
-
-test('Hermes optional toolsets are configured non-interactively in the profile YAML',()=>{
-  const builder=read('android-native/scripts/build-cortex-workstation.sh');
-  assert.match(builder,/yaml\.safe_load/);
-  assert.match(builder,/config\["platform_toolsets"\] = platform_toolsets/);
-  assert.match(builder,/platform_toolsets\.get\("cli", \["hermes-cli"\]\)/);
-  assert.match(builder,/"hermes-cli", "video", "video_gen", "x_search", "stt", "kanban", "context_engine", "a2a"/);
-  assert.doesNotMatch(builder,/config\["toolsets"\] = toolsets/);
-  assert.doesNotMatch(builder,/tools enable video/);
-  assert.match(builder,/Hermes profile config was not created/);
-  assert.match(builder,/Hermes STT config-only capability is not enabled/);
-  assert.match(builder,/Video\/X search\/context engine\/A2A may legitimately remain unavailable/);
-});
 
 test('dual distribution preserves one runtime and explicit consent',()=>{
   const gradle=read('android-native/app/build.gradle.kts');
@@ -291,6 +211,22 @@ test('bootstrap and snapshot compatibility is checked before any expensive works
   const patcher=read('android-native/scripts/patch-cortex-tar-source.py');
   assert.ok(patcher.includes(`if version != "${reviewed}":`));
 });
+test('installed Python modules are compiled reproducibly',()=>{
+  assert.match(build,/compileall -q -f --invalidation-mode checked-hash "\$python_site\/pptx"/);
+  assert.ok(build.indexOf('compileall -q -f --invalidation-mode checked-hash "$python_site/pptx"') < build.indexOf('sudo tar --sort=name'));
+  assert.match(build,/importlib\.util\.MAGIC_NUMBER/);
+});
+
+test('uv comes from its own pinned release and nothing that may not be redistributed is added',()=>{
+  assert.match(build,/uv_sha256=4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403/);
+  assert.match(build,/"\$uv_sha256" "\$work\/uv\.tgz" \| sha256sum -c -/);
+  assert.match(build,/inside uv --version/);
+  assert.match(build,/find "\$root\/tmp" -maxdepth 1 -name '\.bun-\*'/);
+  assert.doesNotMatch(build,/hermes|widevine|bitwarden|\bbws\b|chromium/i);
+  // The runtime reads this as the identity of the image: 40 hexadecimal digits.
+  assert.match(build,/\[\[ "\$revision" =~ \^\[0-9a-f\]\{40\}\$ \]\]/);
+});
+
 test('separate tools have source or archive identity pins and explicit evidence',()=>{
   assert.match(build,/gh_commit=b54f7a3bde50df3c31fdd68b638a0c0378a0ad58/);
   assert.match(build,/rev-parse HEAD\)" = "\$gh_commit"/);
@@ -302,19 +238,6 @@ test('separate tools have source or archive identity pins and explicit evidence'
   for(const field of ['aptIndexReceiptSha256','cortexBaseSha256','cortexOverlaySha256','cortexUpstreamApkSha256','opencodeBinarySha256','pythonPptxSha256']){
     assert.ok(build.includes(field),field);
   }
-});
-
-test('Hermes bytecode uses canonical installed path and retains isolated compilation',()=>{
-  assert.ok(build.includes('"-s", str(root), "-p", "/opt/aksara/hermes", str(source_root)'));
-  assert.match(build,/Hermes compileall path contract changed/);
-  assert.ok(build.includes('export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$pin")" TZ=UTC PYTHONHASHSEED=0'));
-  assert.ok(build.indexOf('export SOURCE_DATE_EPOCH=') < build.indexOf('raise SystemExit(stage_native('));
-  assert.match(build,/compileall -q -f --invalidation-mode checked-hash "\$python_site\/pptx"/);
-  assert.ok(build.indexOf('compileall -q -f --invalidation-mode checked-hash "$python_site/pptx"') < build.indexOf('sudo tar --sort=name'));
-  assert.match(build,/importlib\.util\.MAGIC_NUMBER/);
-
-  assert.match(build,/--invalidation-mode", "unchecked-hash"/);
-  assert.match(build,/offline-repair-smoke\.txt/);
 });
 
 test('Final Cortex APK verifies the approved native inference payload before publication',()=>{

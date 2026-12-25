@@ -351,7 +351,6 @@ class AutonomousMediaService:Service(){
         "autonomous.scene"->"Merancang scene"
         "autonomous.render"->"Linux · FFmpeg"
         "autonomous.verify"->"Mengesahkan artifak"
-        "autonomous.hermes"->"Cortex"
         "autonomous.opencode"->"Cortex"
         "autonomous.input"->"Menyediakan lampiran"
         "autonomous.agent.response"->"Cortex · respons"

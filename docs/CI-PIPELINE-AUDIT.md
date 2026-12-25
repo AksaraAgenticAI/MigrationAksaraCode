@@ -13,7 +13,7 @@ How the repository builds, checks and releases Aksara. Signing and the owner's r
 | `aksara-cortex-preview.yml` | manual | Workstation, Cortex, Release. Never rename it: its run number is part of the version code |
 | `android-source-check.yml` | push, pull request, manual | Source contracts, gateway and Forge tests, workflow lint, UI audit, and Android compile, JVM tests and package checks |
 | `native-engines.yml` | called by the two above | The Editor engine and Sherpa: kept while their inputs stay the same, built otherwise |
-| `cortex-hermes-preflight.yml` | pull request | Cortex and Hermes host contract |
+| `cortex-agent-preflight.yml` | pull request | Cortex and OpenCode host contract |
 | `mcp-public-runtime.yml` | pull request, manual | Public MCP runtime contract |
 | `android-sbom.yml` | pull request, manual | Dependency inventory |
 | `voice-model-evaluation.yml` | pull request, manual | Voice model evaluation |
@@ -30,6 +30,5 @@ which writes the build cache that every pull request starts from.
 - **Native engines.** The Editor engine (Rust, FFmpeg) and Sherpa are workflow artifacts named after a hash of their inputs, kept for 90 days. `ci/native_engines.py` checks where a build came from and every file in it. A run on `main`, and so every release, accepts only what `main` built itself.
 - **Workstation inputs.** Only files that end up in the Ubuntu image rebuild it. The application installs its other Cortex scripts itself.
 - **Gateway probe.** The live readiness probe in the Cortex job is diagnostic. The release check that compares the deployed gateway's identity revision is a gate, so the gateway has to be deployed before a release that raises the revision.
-- **Pinned upstream sources.** Hermes preflight retries transient HTTP errors and falls back to the authenticated GitHub API for the same pinned commit. An HTTP 429 there is an external limit, not a regression.
 - **Actions** are referenced by version tag and updated by Dependabot. Pinning them by commit is a separate hardening decision.
 - **Branch evidence.** A run on another commit, a source-only success or a skipped job is not evidence for the merged result.

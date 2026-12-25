@@ -5,6 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.sqrt
+import my.aksara.nativeapp.feature.chat.LyricLine
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -94,5 +95,77 @@ class SaraBodyTest {
         said.mouth(10.08f, out); assertEquals(1f, out[0], 0f)
         said.word(5, 11f); said.mouth(11.06f, out); assertEquals(1f, out[1], 0f)
         assertEquals(0f, said.mouth(30f, out), 0f)
+    }
+
+    private val song = SaraSong(listOf(LyricLine(1_000, "mari sini"), LyricLine(3_000, ""), LyricLine(20_000, "lagi satu baris"), LyricLine(60_000, "\u6b4c\u3092\u6b4c\u3046")))
+
+    @Test fun `she sings a line in its own time and is quiet in the music between`() {
+        val out = FloatArray(5)
+        assertFalse(song.sings(0)); assertEquals(0f, song.mouth(500, out), 0f); assertEquals(0, song.letters(500))
+        assertTrue(song.sings(1_100)); assertEquals("the first word is lit whole", 4, song.letters(1_200)); assertEquals(9, song.letters(2_900))
+        assertFalse(song.sings(4_000)); assertTrue(song.sings(21_000)); assertFalse("music for half a minute", song.sings(40_000))
+        assertTrue((1_000L..2_800L step 20).map { song.mouth(it, out) }.count { it == 1f } > 20)
+        assertTrue("another script opens her mouth too", (60_000L..61_000L step 20).any { song.mouth(it, out) == 1f }); assertEquals(1, song.letters(60_050))
+    }
+
+    @Test fun `singing is as slow as everything else`() {
+        val rig = VrmRig(sara); val actor = SaraActor(3); actor.music = true; actor.singing = true; var before: FloatArray? = null; var fastest = 0f; var open = 0f
+        for (frame in 0 until 30 * 60) {
+            val at = frame * 1000L / 30 % 24_000
+            actor.speaking = song.sings(at); actor.level = if (actor.speaking) song.mouth(at, actor.mouth).coerceAtLeast(.3f) else 0f; if (!actor.speaking) actor.mouth.fill(0f)
+            val pose = actor.advance(1 / 30f); rig.apply(pose, 1 / 30f); open = maxOf(open, pose.face["aa"]!!)
+            val now = rig.world.copyOfRange(sara.bones.getValue("head") * 16 + 8, sara.bones.getValue("head") * 16 + 11)
+            before?.let { b -> fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - b[it]) * 30.0).let { d -> d * d } }).toFloat()) }; before = now
+        }
+        assertTrue("fastest $fastest", fastest < .55f); assertTrue("mouth $open", open > .5f)
+    }
+
+    @Test fun `singing is on until it is turned off`() {
+        assertTrue(SaraChoice.of("{}").sing); assertFalse(SaraChoice.of(SaraChoice(sing = false).json()).sing)
+    }
+
+    @Test fun `the light of a cover keeps skin skin and changes slowly`() {
+        fun all(c: Long) = IntArray(100) { c.toInt() }
+        assertNull(coverLight(all(0xFF777777))); assertNull(coverLight(all(0xFF000000)))
+        val blue = coverLight(all(0xFF1040F0))!!; assertEquals(1f, blue[2], 0f); assertTrue(blue.all { it in .74f..1f }); assertTrue(blue[0] < .8f)
+        val actor = SaraActor(); actor.cover = blue; actor.advance(1 / 30f); assertTrue(actor.tint[0] > .98f)
+        repeat(150) { actor.advance(1 / 30f) }; assertEquals(blue[0], actor.tint[0], .02f)
+        actor.cover = null; repeat(200) { actor.advance(1 / 30f) }; assertEquals(1f, actor.tint[0], .02f)
+    }
+
+    private fun spot(rig: VrmRig, bone: String) = rig.world.copyOfRange(rig.model.bones.getValue(bone) * 16 + 12, rig.model.bones.getValue(bone) * 16 + 15)
+    private fun span(all: List<FloatArray>, axis: Int) = all.maxOf { it[axis] } - all.minOf { it[axis] }
+
+    @Test fun `her whole body is alive while her feet stay put`() {
+        for (dancing in listOf(false, true)) {
+            val rig = VrmRig(sara); val actor = SaraActor(3); actor.music = dancing
+            val seen = listOf("hips", "chest", "leftHand", "leftFoot").associateWith { ArrayList<FloatArray>() }
+            repeat(30 * 40) { frame -> rig.apply(actor.advance(1 / 30f), 1 / 30f); if (frame > 90) seen.forEach { (bone, all) -> all += spot(rig, bone) } }
+            assertTrue("hips", span(seen.getValue("hips"), 0) > .015f); assertTrue("chest", span(seen.getValue("chest"), 0) > .015f); assertTrue("arms hang loose", span(seen.getValue("leftHand"), 0) > .025f)
+            assertTrue("foot ${span(seen.getValue("leftFoot"), 0)}", span(seen.getValue("leftFoot"), 0) < .008f)
+        }
+    }
+    @Test fun `a turn of the head goes through the neck and the back and no joint arrives with another`() {
+        val actor = SaraActor(3); actor.fingerX = 1f; actor.fingerY = 0f
+        fun turn(b: Bone) = abs(actor.pose.turns[b.ordinal * 3 + 1])
+        repeat(18) { actor.advance(1 / 30f) }; val early = turn(Bone.UPPER_CHEST) / turn(Bone.HEAD)
+        repeat(180) { actor.advance(1 / 30f) }
+        for (b in listOf(Bone.CHEST, Bone.UPPER_CHEST, Bone.NECK, Bone.HEAD)) assertTrue("$b", turn(b) > .012f)
+        assertTrue("the back follows the head", early < turn(Bone.UPPER_CHEST) / turn(Bone.HEAD) + .1f)
+    }
+    @Test fun `every gesture is calm`() {
+        val rig = VrmRig(sara); val actor = SaraActor(9); actor.speaking = true; actor.level = .5f; var before: FloatArray? = null; var fastest = 0f
+        repeat(30 * 90) { rig.apply(actor.advance(1 / 30f), 1 / 30f); val now = spot(rig, "rightHand"); before?.let { b -> fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - b[it]) * 30.0).let { d -> d * d } }).toFloat()) }; before = now }
+        assertTrue("metres a second $fastest", fastest < 1.5f)
+    }
+    @Test fun `brows eyes and mouth feel apart from each other and leave the lips to the words`() {
+        assertTrue(sara.fine)
+        val target = sara.expressions.getValue("MTH_Joy").shapes[0]; val brow = sara.expressions.getValue("BRW_Sorrow").shapes[0]; val whole = sara.expressions.getValue("happy").shapes[0]
+        val rig = VrmRig(sara); val actor = SaraActor()
+        fun show(mood: Mood, speaks: Boolean) { actor.mood = mood; actor.speaking = speaks; actor.level = .4f; repeat(120) { rig.apply(actor.advance(1 / 30f), 1 / 30f); rig.shapes.values.forEach { all -> assertTrue(all.all { it in 0f..1.001f }) } } }
+        fun weight(s: VrmShape) = rig.shapes.getValue(s.mesh)[s.target]
+        show(Mood.HAPPY, false); assertTrue("${weight(target)}", weight(target) > .35f); assertEquals("a whole face is not laid over the parts", 0f, weight(whole), 0f)
+        show(Mood.HAPPY, true); assertTrue("her grin makes room for vowels", weight(target) < .05f)
+        show(Mood.SAD, false); assertTrue(weight(brow) > .6f); assertTrue(weight(target) < .05f)
     }
 }

@@ -37,6 +37,7 @@ Keep these correct when the behaviour they describe changes.
 | [Words of Wisdom: Malaysian Malay revision and source audit](WORDS_OF_WISDOM_MALAY_SOURCES.md) | Sources of the Malay wisdom collection |
 | [Aksara Video Editor: Open-Source Evaluation](video-editor/OPEN_SOURCE_EVALUATION.md) | Licences evaluated for video editing |
 | [Third-Party Notices and Service Terms](../THIRD_PARTY_NOTICES.md) | Third-party licences and attributions |
+| [Licence inventory](licenses/README.md) | Owner, licence and source of every file in a published release |
 
 ## Historical records
 

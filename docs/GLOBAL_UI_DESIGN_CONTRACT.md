@@ -186,3 +186,18 @@ Owner-approved 2026-12-25 (Sara, the character):
 - Every movement is slow and has a spring of its own: the head never turns faster than about half a radian a second. A blink is never laid over a smile that closes the eyes. She stands still only for Android's Remove animations; Battery Saver does not stop her.
 - Stop in the listening bars of replies and books is the same red glass as the end of a voice session.
 - Customize → Character: pictures of the characters two beside each other, where she appears, Use on Your Phone, and Import VRM. On the phone's own wallpaper she stands before Rose in the Mist, below the clock. She is not a wallpaper of the chat, where text would lie on her.
+
+Owner-approved 2026-12-26 (Today, widgets and the kittens' eyes):
+
+- Today shows only what no other page shows: the five prayer times as a timeline with the next one large and its countdown, the date with its Hijri date, the next public holiday, and three crypto prices. The clock, the weather, GitHub and the map are gone. Weather has its own page, and maps, routes and navigation left the app together with their library and their saved offline maps.
+- Settings → Update has the only GitHub card: the latest change of Aksara, and whether it is installed, released or not released yet.
+- The five home-screen widgets share one quiet card without an outline, Aksara's own vector icons and Aksara's language, and follow the size the person gives them. Android does not let a widget draw Liquid Glass, so they do not imitate it.
+- Customize → Wallpaper and Character: Use on Your Phone is a centred button with an icon like Import video, without a line of explanation.
+- A kitten closes its eyes with its own fur. The lid keeps the shape of its rim while it travels, and the fur behind it stretches up to the brow and the cheek, so no second picture lies over the face. Where the lids meet is a soft shade that tapers before the corners, never a drawn line. Fur swings a little after a movement stops, and single hairs lean with their tuft.
+- In Warden an icon on a disc has the same white ink as every other icon on glass. Red is kept for something that is blocked and for the button that deletes.
+
+Owner-approved 2026-12-26 (Sara sings, mockup approved):
+
+- While Mochy plays, an empty Main Chat shows the words in the left column and Sara below them; the wallpaper keeps the right side. The line being sung is large and lit word by word, two lines before and after it are quieter. In a conversation she stands small above the composer beside the present line and the next one, and takes no room when a song has no timed words.
+- The voice is the singer's; Sara only moves her lips, and slowly. The island shows the title while the words stand in the chat. She makes way for a keyboard, for a reply that is read and for Voice Chat, lets touches beside the words through, and is turned off with Customize → Character → Sings with Mochy.
+- A tapped line is where the song goes on. The live kittens look over to her most of the time, slowly and never all together, and one keeps resting. The light on her takes a soft colour from the cover, melts into the next song's, and stays plain for a grey cover.

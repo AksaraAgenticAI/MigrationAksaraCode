@@ -70,7 +70,7 @@ internal class SaraStage(context: Context, private val source: SaraSource, priva
         val body = rig!!
         if (moving) cue(actor)
         body.apply(actor.advance(if (moving) seconds else 0f), seconds)
-        renderer!!.draw(body, width, height, look.shot, look.light, look.fade)
+        renderer!!.draw(body, width, height, look.shot, FloatArray(3) { look.light[it] * actor.tint[it] }, look.fade)
         // The picture is complete before anybody else reads it.
         GLES30.glFinish()
         if (!EGL14.eglSwapBuffers(display, surface)) {

@@ -57,9 +57,12 @@ test("Today and Cortex use direct navigation without slide, and the header keeps
   assert.match(s,/if\(todayOpen\) TodayScreen/);
   assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });
-test("Dashboard retains its five remaining destinations, ocean and freshness; prayer countdown is detail-only",()=>{
+test("Today opens its calendar, prayer and market details and keeps wallpaper and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
-  for(const key of ["clock","weather","prayer","crypto","development"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  for(const key of ["calendar","prayer","crypto"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  // Weather has its own app, GitHub lives in Update, and the map is gone.
+  for(const key of ["clock","weather","development","map"])assert.ok(!s.includes('"'+key+'"'),key);
+  assert.match(s,/PrayerRow\(name,shown,if\(upcoming\)countdown\?\.second else null/);
   assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\)\)/);
   assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
   assert.match(s,/val upcoming=name==countdown\?\.first/);
@@ -95,9 +98,9 @@ test("Cortex header carries no engine selector; tasks and environment live insid
   assert.match(m,/hapticFeedback&&selected!=true/);
 });
 
-test("Today has one direct workspace route, one overlay host and five shared glass tiles",()=>{
+test("Today has one direct workspace route, one overlay host and four shared glass tiles",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
-  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,5);
+  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,4);
   assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
   assert.match(s,/role=LiquidGlassRole\.Row,border=Color\.Transparent,content=content/);
   assert.doesNotMatch(s,/var showLocationDialog/);
@@ -210,7 +213,7 @@ test("one shared header and one parent route replace overlapping navigation chro
   assert.match(c,/AksaraOverlay\(overlay!!, state, onClose=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
   assert.doesNotMatch(s,/val tabs=listOf/);
-  assert.match(t,/detailWindow=if\(detailWindow=="map"\)"weather" else null/);
+  assert.match(t,/detailWindow=null/);
   assert.match(t,/onClose=\{closeDetail\(\)\}/);
   assert.doesNotMatch(d,/AksaraButton\("[‹›<>]"/);
   assert.match(d,/contentDescription=previousMonth\},icon="arrow-left"/);
@@ -428,8 +431,8 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
 
   const provider=read(main+"feature/chat/ProviderHealthContent.kt");
   // The AI Models directory no longer duplicates Cortex agent status; the agents keep their Cortex owner.
-  assert.doesNotMatch(provider,/opencode|hermes|Agentic/i);
-  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/HERMES\("Hermes Agent","hermes-agent"/);
+  assert.doesNotMatch(provider,/opencode|Agentic/i);
+  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/OPENCODE\("OpenCode","opencode"/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
@@ -437,10 +440,11 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   assert.match(notification,/heightIn\(min=43\.dp\)/);
   assert.match(notification,/Column\(Modifier\.fillMaxWidth\(\),verticalArrangement=Arrangement\.spacedBy\(8\.dp\)\)/);
   assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
-  assert.match(today,/cardHeight\(if\(compact\)\.31f else \.26f,112\)/);
-  assert.match(today,/cardHeight\(if\(compact\)\.29f else \.33f,132\)/);
-  assert.match(today,/cardHeight\(\.20f,96\)\),uiLabel\("Crypto market","Pasaran kripto"\)/);
-  assert.match(today,/cardHeight\(if\(compact\)\.20f else \.21f,88\)\),\"GitHub\"/);
+  // Owner, 26 December: Today holds prayer times, the date, the next holiday and crypto; what other pages show is not repeated.
+  assert.equal(today.match(/^\s*TodayCard\(Modifier/gm)?.length,4);
+  assert.match(today,/uiLabel\("Prayer Times","Waktu Solat"\)/);
+  assert.match(today,/uiLabel\("Next holiday","Cuti seterusnya"\)/);
+  assert.doesNotMatch(today,/TodayMap|"GitHub"|TodayWeather/);
 
   const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
   assert.match(cortexRuntime,/const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"/);

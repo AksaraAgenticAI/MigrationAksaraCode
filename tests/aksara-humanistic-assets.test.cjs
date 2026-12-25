@@ -39,7 +39,7 @@ test("owner-approved Humanistic resource archive is local, complete and byte-uni
   const masks=Object.entries(manifest.inkMasks);
   assert.equal(stored.size,assets.length+masks.length);
   assert.equal(masks.length,44);
-  assert.ok(assets.length>=242);
+  assert.ok(assets.length>=241);
   const resources=new Set(), digests=new Set();
   for(const [id,a] of assets){
     assert.ok(!resources.has(a.resource),id);
@@ -100,7 +100,7 @@ test("ordinary UI restores local vectors while protected artwork remains bundled
   for(const m of vector.matchAll(/"([^"]+)" to R\.drawable\.[a-z0-9_]+/g)) ids.add(m[1]);
   const protectedIds=new Set([...registry.slice(registry.indexOf("private val protectedIdentityIds"),registry.indexOf("fun asset(id")).matchAll(/"([^"]+)"/g)].map(m=>m[1]));
   for(const id of Object.keys(manifest.assets)) assert.ok(protectedIds.has(id)||ids.has(id),"missing vector: "+id);
-  for(const id of ["chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","paste","voice-notes","fusion-core"]) assert.ok(ids.has(id),id);
+  for(const id of ["chatgpt","github","ubuntu","opencode","btc","eth","sol","paste","voice-notes","fusion-core"]) assert.ok(ids.has(id),id);
   assert.match(vector,/paths\[id\] \?: paths\.getValue\("help"\)/);
   assert.match(design,/Unregistered vector icon/);
   assert.match(registry,/fun tintedAsset\(id: String\): Int\? = inkMasks\[id\] \?: asset\(id\)/);

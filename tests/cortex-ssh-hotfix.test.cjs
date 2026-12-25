@@ -41,8 +41,8 @@ test('project Vault selection is local-only and manual MCP reuses the existing c
  const engine=require('./lib/cortex-engine-source.cjs').engineSource();
  assert.match(manager,/if\(target\.remote\|\|slot==CortexSlot\.MAIN\|\|checking\|\|taskLocked\)return/);
  assert.match(engine,/require\(kind=="project-turn"&&project\?\.target\?\.remote==false\)/);
- assert.match(engine,/CortexProfileVault\.selected\(context,slot\)\?\.takeIf\{it\.info==expected\}/);
- assert.match(engine,/credential\.applyTo\(environment\(\)\)/);
+ assert.match(engine,/CortexProfileVault\.selected\(context,CortexSlot\.OPENCODE\)\?\.takeIf\{it\.info==expected\}/);
+ assert.match(engine,/credential\(\)\?\.applyTo\(environment\(\)\)/);
  assert.match(screen,/McpPluginsDialog\(onClose=\{closeDialog\(\)\}\)/);
  assert.doesNotMatch(manager,/McpIntegrationService|callTool\(/);
 });
@@ -76,7 +76,7 @@ test('Adaptive selection stays in the named local or SSH workspace',()=>{
  assert.doesNotMatch(screen,/onEnvironment|CortexEnvironmentButton|"Execution Environment"/);
  assert.match(screen,/ssh\.profiles\.firstOrNull\{!it\.remote&&CortexComposerRoute\.within\(cwd,CortexComposerRoute\.localPath\(it\.label\)\)\}/);
  assert.match(screen,/canSubmitTask\(prompt:String\):Boolean=selectedSlot==CortexSlot\.MAIN&&ssh\.selected==null/);
- assert.match(manager,/automaticSlot\(\)\?:CortexSlot.valueOf\(EngineeringRoutePolicy.preferred\(\).name\)/);
+ assert.match(manager,/automaticSlot\(\)\?:CortexSlot\.OPENCODE/);
  assert.match(manager,/automaticSlots\[request.target.revision\]=request.slot/);
  assert.doesNotMatch(manager,/fun CortexSshEnvironmentPanel|fun registerLocal/);
  assert.match(screen,/CortexSshConversation\(vm.ssh,selectedSlot,vm.automaticEngineering/);

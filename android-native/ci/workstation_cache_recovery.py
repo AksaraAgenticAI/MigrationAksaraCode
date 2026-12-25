@@ -16,7 +16,7 @@ ARTIFACT = "Cortex-Full-Workstation-ARM64"
 FILES = {
     "bootstrap-arm64.tar.zst", "workstation-manifest.json", "ubuntu-packages.tsv",
     "offline-smoke.txt", "final-archive-smoke.txt", "offline-repair-smoke.txt",
-    "dpkg-audit.txt", "hermes-toolsets.txt", "python_pptx-1.0.2-py3-none-any.whl",
+    "dpkg-audit.txt", "python_pptx-1.0.2-py3-none-any.whl",
     "pnpm-10.34.7.tgz", "gh-linux-arm64", "tar-cortex-source.tar.gz", "tar-compatibility-smoke.txt", "final-tar-compatibility-smoke.txt",
 }
 SHA = re.compile(r"[0-9a-f]{40}")

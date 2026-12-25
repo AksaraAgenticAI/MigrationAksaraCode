@@ -20,7 +20,7 @@ test('Main Chat mic: capture opens and reports ready before the bundled model lo
   const ready = listen.indexOf('ready()');
   const decode = listen.indexOf('BundledSpeech.decode(');
   assert.ok(start > 0 && ready > start && decode > ready, 'mic must be live and ready before model preparation');
-  assert.match(listen, /shared\?\.takeIf \{ it\.isRunning \}\?\.also \{ it\.rebind\(onLevel\)/, 'a handed-over capture keeps its microphone and buffer');
+  assert.match(listen, /shared\?\.takeIf \{ it\.isRunning \|\| it === recorded \}\?\.also \{ it\.rebind\(onLevel\)/, 'a handed-over capture keeps its microphone and buffer');
   assert.match(s, /var cursor = maxOf\(capture\.ring\.oldest\(\), from \?: 0L\) and 1L\.inv\(\)/, 'speech captured during preparation is decoded');
   const input = read(app + 'feature/voice/AksaraSpeechInput.kt');
   assert.match(input, /RECHECK_MS=24L\*60\*60\*1000/, 'Android recogniser refusal must expire');
@@ -110,15 +110,15 @@ test('Cortex runtime awareness is collected at task start, not assumed', () => {
 
 test('One Cortex identity and lifecycle for engineering work', () => {
   const nav = read(app + 'feature/chat/AksaraWorkspaceNavigation.kt');
-  assert.match(nav, /"Cortex" to listOf\("opencode","hermes"\)/);
+  assert.match(nav, /"Cortex" to listOf\("opencode"\)/);
   const controller = read(cortex + 'CortexNativeAgentController.kt');
   assert.ok(!/activityLabel=if\(slot==CortexSlot\.OPENCODE\)"OpenCode"/.test(controller));
   assert.match(controller, /CORTEX_ACTIVITY="Cortex"/);
   const panel = read(cortex + 'CortexNativeAgentPanel.kt');
-  assert.ok(!panel.includes('"OpenCode Agent"') && !panel.includes('CortexSlot.HERMES->"Hermes Agent"'));
+  assert.ok(!panel.includes('"OpenCode Agent"'));
   assert.match(panel, /if\(health!="Online"&&!busy&&!queueRunning\)/);
   for (const file of ['feature/chat/LiveExecution.kt', 'feature/chat/AutonomousMediaService.kt']) {
-    assert.ok(!/"(?:OpenCode|Hermes)(?: Agent)? · /.test(read(app + file)), `${file} still labels work with an engine name`);
+    assert.ok(!/"OpenCode(?: Agent)? · /.test(read(app + file)), `${file} still labels work with an engine name`);
   }
 });
 

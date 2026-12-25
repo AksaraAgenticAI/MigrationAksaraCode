@@ -21,6 +21,7 @@ import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
 import my.aksara.nativeapp.feature.chat.LiveMusic
 import my.aksara.nativeapp.feature.chat.LyricLine
+import my.aksara.nativeapp.feature.chat.SongOnStage
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.chat.ThoughtState
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
@@ -216,7 +217,7 @@ internal fun readIntegrated(context:Context,inside:String?=null):List<Integrated
                 playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
                 actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L,actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L,
                 if(channel!="mochy_playback")emptyList() else it.extras.let{words->songLyrics.of(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID),playing==true,
-                    words?.getString(LYRICS_SONG),words?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)}})
+                    words?.getString(LYRICS_SONG),words?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)}},canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L)
         }
         val activity=integratedActivity(IntegratedStatus(channel,title,row.isOngoing,playing,
             extras.getInt(Notification.EXTRA_PROGRESS),extras.getInt(Notification.EXTRA_PROGRESS_MAX),
@@ -229,7 +230,7 @@ internal fun readIntegrated(context:Context,inside:String?=null):List<Integrated
         }
         val controls=controller?.let{player->IslandMediaControls(artworkOf(channel,media?.title+"\n"+media?.artist,metadata,notification,context),
             playPause={if(player.playbackState?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING))player.transportControls.pause() else player.transportControls.play()},
-            previous={player.transportControls.skipToPrevious()},next={player.transportControls.skipToNext()})}
+            previous={player.transportControls.skipToPrevious()},next={player.transportControls.skipToNext()},seek={player.transportControls.seekTo(it)})}
         IntegratedEntry(activity,stop,controls)
     }.distinctBy{it.activity.label}
     val finished=buildMap{
@@ -299,6 +300,8 @@ private val announcements=BackgroundAnnouncements()
     RegisterControls(entries)
     val music=entries.any{it.activity.module=="music"&&it.activity.media?.playing==true}
     DisposableEffect(music){LiveMusic.playing=music;onDispose{LiveMusic.playing=false}}
+    val mochy=entries.firstOrNull{it.activity.module=="music"&&it.activity.media!=null}
+    DisposableEffect(mochy){SongOnStage.song=mochy?.activity?.media;SongOnStage.controls=mochy?.controls;onDispose{SongOnStage.song=null;SongOnStage.controls=null}}
     val update by UpdateCenter.state.collectAsState()
     val updating=updateActivity(update)
     if(updating!=null&&update.release!=null)DisposableEffect(Unit){

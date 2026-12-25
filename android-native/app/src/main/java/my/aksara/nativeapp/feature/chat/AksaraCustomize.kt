@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import my.aksara.nativeapp.R
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -133,9 +132,7 @@ private val liveWallpaperOptions=listOf(
             }
             if(live&&appearance.wallpaper in liveWallpaperIds){
                 val none=uiLabel("This phone cannot show live wallpapers.","Telefon ini tidak menyokong live wallpaper.")
-                AksaraSettingsCluster {
-                    AksaraSettingsRow(uiLabel("Use on Your Phone","Guna di Telefon"),"phone",{notice=if(PhoneWallpaper.offer(context,appearance.wallpaper))"" else none},uiLabel("Home & lock screen","Skrin utama & kunci"))
-                }
+                AksaraButton(uiLabel("Use on Your Phone","Guna di Telefon"),{notice=if(PhoneWallpaper.offer(context,appearance.wallpaper))"" else none},Modifier.fillMaxWidth(),icon="phone")
             }
             if(live) AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Video","Import Video"),{notice="";videoPicker.launch("video/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
             else AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{notice="";photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)

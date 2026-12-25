@@ -46,7 +46,9 @@ internal data class TodayWeather(
     val feelsLike:Double?=null,val humidity:Int?=null,
     val rainNext3Hours:Int?=null, val temperatureTrend3Hours:Double?=null,val maxTemperatureNext3Hours:Double?=null
 )
-internal data class TodayPrayer(val zone:String,val hijri:String,val times:List<Pair<String,String>>,val nextDaySubuh:String?=null,val date:LocalDate?=null,val source:String="JAKIM e-Solat")
+internal data class TodayPrayer(val zone:String,val hijri:String,val times:List<Pair<String,String>>,val nextDaySubuh:String?=null,val date:LocalDate?=null,val source:String="JAKIM e-Solat",
+    /** Every dated day the source sent, today included, so a widget still has tomorrow without a network. */
+    val days:Map<LocalDate,List<String>> = emptyMap())
 internal data class TodayCoin(val symbol:String,val usd:Double,val change24h:Double,val updatedAt:String)
 internal data class TodayCommit(
     val sha:String,val message:String,val date:String,val url:String,val ci:String,val ciUrl:String?,
@@ -57,7 +59,7 @@ internal data class TodayCommit(
     val dashboardMessage:String get()=pullRequest?.dashboardMessage ?: message
 }
 
-internal data class TodayPullRequest(val number:Int,val author:String?,val merger:String?,val approvers:List<String>) {
+internal data class TodayPullRequest(val number:Int,val author:String?,val merger:String?,val approvers:List<String>,val title:String="") {
     val dashboardMessage:String get()=buildString {
         append("PR #").append(number)
         val names=approvers.map(::todayGitHubDisplayName).distinct()
@@ -189,7 +191,12 @@ internal object TodayParsers {
             ?.optString("fajr")?.take(5)?.takeIf {
                 it.matches(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]"))
             }
-        return TodayPrayer(zone,item.optString("hijri"),values,tomorrow,today,root.optString("aksaraSource").ifBlank{"JAKIM e-Solat"})
+        val clock=Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+        val days=indexed.mapNotNull { row ->
+            val date=jakimDate(row.optString("date"))?.takeIf { it>=today } ?: return@mapNotNull null
+            date to fields.map { (_,key) -> row.optString(key).take(5) }.also { if(!it.all(clock::matches))return@mapNotNull null }
+        }.toMap()
+        return TodayPrayer(zone,item.optString("hijri"),values,tomorrow,today,root.optString("aksaraSource").ifBlank{"JAKIM e-Solat"},days)
     }
 
     fun zone(text:String):String {
@@ -294,7 +301,7 @@ internal object TodayParsers {
             val state=review.optString("state")
             if(state in setOf("APPROVED","CHANGES_REQUESTED","DISMISSED")) latest[reviewer]=state
         }
-        return TodayPullRequest(number,login(pr,"user"),login(pr,"merged_by"),latest.filterValues{it=="APPROVED"}.keys.toList())
+        return TodayPullRequest(number,login(pr,"user"),login(pr,"merged_by"),latest.filterValues{it=="APPROVED"}.keys.toList(),pr.optString("title").trim())
     }
 }
 
@@ -403,8 +410,10 @@ internal class TodayRepository(context:Context) {
         }
     }
 
-    fun clearLocationData() {
+    /** The timetable of a [zone] chosen by hand says nothing about a location, and stays for use without a network. */
+    fun clearLocationData(zone:String?=null) {
         val keys=prefs.all.keys.filter {
+            if(zone!=null&&it.startsWith("prayer-v3:manual:$zone:"))return@filter false
             it.startsWith("weather:") || it.startsWith("prayer:")
                 || it.startsWith("prayer-v3:") || it.startsWith("prayer-zone:")
         }

@@ -43,14 +43,13 @@ import my.aksara.nativeapp.feature.sara.*
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraCompactSelector("Voice Chat",listOf("On","Off"),if(choice.voice)"On" else "Off"){save(choice.copy(voice=it=="On"))}
             AksaraCompactSelector(uiLabel("Listen","Dengar"),listOf("On","Off"),if(choice.listen)"On" else "Off"){save(choice.copy(listen=it=="On"))}
+            AksaraCompactSelector(uiLabel("Sings with Mochy","Menyanyi dengan Mochy"),listOf("On","Off"),if(choice.sing)"On" else "Off"){save(choice.copy(sing=it=="On"))}
             AksaraCompactSelector(uiLabel("Moves to Music","Ikut Muzik"),listOf("On","Off"),if(choice.music)"On" else "Off"){save(choice.copy(music=it=="On"))}
         }
     }
     if(android.os.Build.VERSION.SDK_INT>=33){
         val none=uiLabel("This phone cannot show live wallpapers.","Telefon ini tidak menyokong live wallpaper.")
-        AksaraSettingsCluster {
-            AksaraSettingsRow(uiLabel("Use on Your Phone","Guna di Telefon"),"phone",{notice=if(PhoneWallpaper.offer(context,PhoneWallpaper.SARA))"" else none},"Live wallpaper")
-        }
+        AksaraButton(uiLabel("Use on Your Phone","Guna di Telefon"),{notice=if(PhoneWallpaper.offer(context,PhoneWallpaper.SARA))"" else none},Modifier.fillMaxWidth(),icon="phone")
     }
     AksaraButton(if(reading)uiLabel("Importing…","Mengimport…") else uiLabel("Import VRM","Import VRM"),{notice="";picker.launch("*/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!reading)
     if(notice.isNotBlank())AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)

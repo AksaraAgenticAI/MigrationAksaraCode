@@ -4,29 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EngineeringRoutePolicyTest {
-    @Test fun engineeringStartsOnTheCodingAgentAndOnlyTypedGeneralJobsUseTheGeneralAgent(){
-        assertEquals(EngineeringRoutePolicy.Engine.OPENCODE,EngineeringRoutePolicy.preferred())
-        assertEquals(EngineeringRoutePolicy.Engine.HERMES,EngineeringRoutePolicy.preferred(generalPurposeTask=true))
-    }
-    @Test fun fallbackOnlyBeforeStartAndNotAcrossPinnedSession(){
-        val o=EngineeringRoutePolicy.Engine.OPENCODE
-        val h=EngineeringRoutePolicy.Engine.HERMES
-        assertEquals(h,EngineeringRoutePolicy.select(o,setOf(h)))
-        assertNull(EngineeringRoutePolicy.select(o,setOf(h),pinned=o))
-        assertNull(EngineeringRoutePolicy.select(o,setOf(h),requirePreferred=true))
-        assertEquals(h,EngineeringRoutePolicy.select(o,setOf(o,h),pinned=h))
-        assertNull(EngineeringRoutePolicy.select(o,emptySet()))
-    }
-
-    @Test fun hermesProtocolKeepsPromptOutOfArgvAndRejectsInvalidExit(){
-        val args=EngineeringRoutePolicy.hermesStreamArgs("/home/work space","session-1")
-        assertEquals(listOf("--in","/home/work space","chat","--oneshot","--format","stream-json","--query-file","-","--resume","session-1"),args)
-        assertFalse(EngineeringRoutePolicy.hermesStreamArgs("").contains("--resume"))
-        assertTrue(EngineeringRoutePolicy.completedHermesResult(0))
-        assertFalse(EngineeringRoutePolicy.completedHermesResult("0"))
-        assertFalse(EngineeringRoutePolicy.completedHermesResult(null))
-        assertFalse(EngineeringRoutePolicy.completedHermesResult(1))
-        assertTrue(runCatching{EngineeringRoutePolicy.hermesStreamArgs("","-- bad")}.isFailure)
+    @Test fun onlyAStoppedStepAndAnIntegerZeroFinishATurn(){
+        assertTrue(EngineeringRoutePolicy.completedOpenCodeStep("stop"))
+        for(reason in listOf("","tool-calls","length","error"))assertFalse(reason,EngineeringRoutePolicy.completedOpenCodeStep(reason))
+        assertTrue(EngineeringRoutePolicy.completedExit(0))
+        for(code in listOf("0",null,1,false,0L))assertFalse("$code",EngineeringRoutePolicy.completedExit(code))
     }
 
     @Test fun receiptMustMatchPinnedSessionAndAdmission(){

@@ -56,8 +56,8 @@ class VoicePublicToolsTest {
         assertEquals(AutonomousCore.Agent.AUTO,AutonomousCore.typed("auto","Susun nota").agent)
         assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.typed("project","Aplikasi kalkulator").agent)
         // An objective that merely mentions a command word stays data, not a second command.
-        assertEquals("status: /agent run hermes: rm",AutonomousCore.typed("text","status: /agent run hermes: rm").objective)
-        assertTrue(runCatching{AutonomousCore.typed("hermes","x")}.isFailure)
+        assertEquals("status: /agent run opencode: rm",AutonomousCore.typed("text","status: /agent run opencode: rm").objective)
+        assertTrue(runCatching{AutonomousCore.typed("opencode","x")}.isFailure)
         assertTrue(runCatching{AutonomousCore.typed("pdf","")}.isFailure)
     }
     @Test fun webSearchSwitchIsEnforcedAtTheExecutionBoundary(){

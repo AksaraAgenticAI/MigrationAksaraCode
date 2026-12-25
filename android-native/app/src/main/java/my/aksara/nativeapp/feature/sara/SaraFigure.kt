@@ -30,6 +30,17 @@ internal fun saraLight(wallpaper: String, flat: Boolean): FloatArray = when {
     else -> floatArrayOf(.97f, .92f, .86f)
 }
 
+/** The light a cover throws: the colour its vivid parts share, soft enough for skin to stay skin. Null for a grey cover. */
+internal fun coverLight(pixels: IntArray): FloatArray? {
+    val sum = DoubleArray(3); var weight = 0.0
+    for (p in pixels) {
+        val c = intArrayOf(p shr 16 and 255, p shr 8 and 255, p and 255); val top = c.max(); val vivid = (top - c.min()) / 255.0
+        val w = vivid * vivid; weight += w; for (i in 0..2) sum[i] += w * c[i]
+    }
+    val top = sum.max(); if (weight < pixels.size * .01 || top <= 0.0) return null
+    return FloatArray(3) { (.74 + .26 * sum[it] / top).toFloat() }
+}
+
 /**
  * The chosen character, alive. [cue] tells her what happens and runs on her own thread. She stands still only when the
  * person removed animations; Battery Saver does not stop her. Where a phone cannot draw her, [instead] is shown.

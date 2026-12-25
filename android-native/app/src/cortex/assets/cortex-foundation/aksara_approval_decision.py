@@ -14,7 +14,7 @@ def main():
         return 64
     row=json.loads(payload)
     agent,job,nonce,session,choice=(row[k] for k in ("agent","job","nonce","session","choice"))
-    if (agent not in ("opencode","hermes") or choice not in ("once","deny","always") or
+    if (agent!="opencode" or choice not in ("once","deny","always") or
         not all(re.fullmatch("[a-f0-9]{32}", value) for value in (job,nonce)) or
         not re.fullmatch("[A-Za-z0-9_.:-]{1,160}",session)):
         return 64

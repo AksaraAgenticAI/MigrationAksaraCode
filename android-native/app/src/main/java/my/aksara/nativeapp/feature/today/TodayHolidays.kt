@@ -17,11 +17,10 @@ internal fun nextStateHoliday(entries:List<TodayHoliday>,today:LocalDate):TodayH
     entries.filter{!it.date.isBefore(today)}.minByOrNull{it.date}
 
 /** Calendar-day difference, not elapsed hours; same-day and singular labels are explicit. */
-internal fun holidayCountdownLabel(event:TodayHoliday,today:LocalDate,english:Boolean):String {
+internal fun holidayCountdown(event:TodayHoliday,today:LocalDate,english:Boolean):String {
     val days=java.time.temporal.ChronoUnit.DAYS.between(today,event.date).coerceAtLeast(0)
-    val remaining=if(english)when(days){0L->"Today";1L->"1 day away";else->"$days days away"}
-        else when(days){0L->"Today";else->"In $days days"}
-    return localizedHolidayName(event.name,english)+" · "+remaining
+    return if(english)when(days){0L->"Today";1L->"1 day away";else->"$days days away"}
+        else if(days==0L)"Hari ini" else "$days hari lagi"
 }
 
 /** Translate known source labels for display only; preserve unmatched official names. */

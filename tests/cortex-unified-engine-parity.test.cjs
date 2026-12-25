@@ -34,8 +34,9 @@ test("Terminal is the unified workspace: no selector, no Hub entries, tasks and 
 });
 
 test("engineering routing is structural: no regex or keyword gate",()=>{
-  const policy=fs.readFileSync(path.join(root,"android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/EngineeringRoutePolicy.kt"),"utf8");
-  const preferred=policy.slice(policy.indexOf("fun preferred("),policy.indexOf("fun preferred(")+240);
-  assert.match(preferred,/generalPurposeTask/);
-  assert.doesNotMatch(preferred,/Regex|toRegex|Pattern\.compile|contains\(/);
+  const screen=require("./lib/ui-source.cjs").cortexWorkspace();
+  const route=screen.slice(screen.indexOf("private fun automaticRoute("),screen.indexOf("internal fun canRequestEngineering("));
+  assert.match(route,/val slot=CortexSlot\.OPENCODE/);
+  assert.match(route,/return slot\.takeIf\(::readyForNativeRun\)/);
+  assert.doesNotMatch(route,/Regex|toRegex|Pattern\.compile|contains\(|prompt\./);
 });

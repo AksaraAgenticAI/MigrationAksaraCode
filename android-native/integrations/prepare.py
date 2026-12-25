@@ -134,11 +134,13 @@ def prefix_resources(root, spec):
 
 
 def rename_packages(root, spec):
-    """An upstream's own copy of a library package moves aside when another integration uses the library itself."""
+    """Moves an upstream to another package: its own copy of a library, or Aksara's replacement of one."""
     for old, new in spec.get("renamePackages", {}).items():
         name = re.compile(rf"\b{re.escape(old)}\b")
         for module in spec["modules"]:
-            for file in (root / module.replace(":", "/") / "src").rglob("*.kt"):
+            for file in (root / module.replace(":", "/") / "src").rglob("*"):
+                if file.suffix not in (".kt", ".java") or not file.is_file():
+                    continue
                 text = file.read_text()
                 changed = name.sub(new, text)
                 if changed != text:

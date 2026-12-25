@@ -21,8 +21,8 @@
    },
    "ranked": [
     "aksara-overview",
-    "dashboard-widgets",
     "feature-status",
+    "dashboard-widgets",
     "voice-audio"
    ]
   },
@@ -234,7 +234,7 @@
     "linux-agent",
     "cortex-ssh-ui",
     "cortex-workstation",
-    "execution-editor-debugger"
+    "cortex-agents"
    ]
   },
   {
@@ -244,10 +244,7 @@
     "first": "cortex-agents"
    },
    "ranked": [
-    "cortex-agents",
-    "ai-models",
-    "linux-agent",
-    "offline-use"
+    "cortex-agents"
    ]
   },
   {
@@ -531,7 +528,7 @@
     "reverse-gravity",
     "linux-agent",
     "liquid-touch",
-    "experience-design"
+    "sara-character"
    ]
   },
   {
@@ -567,7 +564,8 @@
    },
    "ranked": [
     "reverse-gravity",
-    "liquid-touch"
+    "liquid-touch",
+    "execution-lifecycle"
    ]
   },
   {
@@ -625,8 +623,8 @@
    "ranked": [
     "aksara-overview",
     "liquid-touch",
-    "voice-audio",
-    "dreaming-memory"
+    "dreaming-memory",
+    "voice-audio"
    ]
   },
   {
@@ -681,14 +679,14 @@
   },
   {
    "id": "providers-kilo-ms",
-   "question": "Adakah Kilo hanya boleh digunakan dalam Hermes?",
+   "question": "Adakah Kilo hanya boleh digunakan dalam Cortex?",
    "expect": {
     "first": "adaptive-providers"
    },
    "ranked": [
     "adaptive-providers",
     "offline-use",
-    "ai-models",
+    "execution-editor-debugger",
     "provider-access"
    ]
   },
@@ -819,10 +817,7 @@
     "first": "cortex-agents"
    },
    "ranked": [
-    "cortex-agents",
-    "ai-models",
-    "linux-agent",
-    "offline-use"
+    "cortex-agents"
    ]
   },
   {
@@ -982,7 +977,8 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models"
+    "ai-models",
+    "cortex-agents"
    ]
   },
   {
@@ -1093,8 +1089,8 @@
    "ranked": [
     "execution-cortex-receipts",
     "execution-paid-media",
-    "cortex-ssh-ui",
-    "cortex-agents"
+    "cortex-agents",
+    "cortex-ssh-ui"
    ]
   },
   {
@@ -1119,8 +1115,8 @@
    "ranked": [
     "execution-paid-media",
     "offline-use",
-    "camera-media",
-    "adaptive-providers"
+    "cortex-agents",
+    "studio-antara"
    ]
   },
   {
@@ -1154,58 +1150,6 @@
    },
    "ranked": [
     "retired-features"
-   ]
-  },
-  {
-   "id": "listening-ms",
-   "question": "Macam mana nak dengar jawapan dibaca kuat masa skrin tutup?",
-   "expect": {
-    "first": "listening"
-   },
-   "ranked": [
-    "listening",
-    "experience-design",
-    "execution-lifecycle",
-    "dashboard-widgets"
-   ]
-  },
-  {
-   "id": "listening-en",
-   "question": "Can it read a reply aloud and change the reading speed?",
-   "expect": {
-    "first": "listening"
-   },
-   "ranked": [
-    "listening",
-    "sara-character",
-    "voice-audio",
-    "ai-models"
-   ]
-  },
-  {
-   "id": "sara-ms",
-   "question": "Siapa Sara dalam Voice Chat dan macam mana nak tukar watak?",
-   "expect": {
-    "first": "sara-character"
-   },
-   "ranked": [
-    "sara-character",
-    "aksara-overview",
-    "retired-features",
-    "voice-audio"
-   ]
-  },
-  {
-   "id": "sara-en",
-   "question": "Can I import my own VRM anime character?",
-   "expect": {
-    "first": "sara-character"
-   },
-   "ranked": [
-    "sara-character",
-    "byok-adaptive",
-    "conversation-history",
-    "execution-paid-media"
    ]
   },
   {
@@ -1282,7 +1226,7 @@
     "reverse-gravity",
     "liquid-touch",
     "byok-adaptive",
-    "aksara-overview"
+    "sara-character"
    ]
   },
   {
@@ -1552,6 +1496,58 @@
    },
    "ranked": [
     "app-update"
+   ]
+  },
+  {
+   "id": "listening-ms",
+   "question": "Macam mana nak dengar jawapan dibaca kuat masa skrin tutup?",
+   "expect": {
+    "first": "listening"
+   },
+   "ranked": [
+    "listening",
+    "dashboard-widgets",
+    "experience-design",
+    "execution-lifecycle"
+   ]
+  },
+  {
+   "id": "listening-en",
+   "question": "Can it read a reply aloud and change the reading speed?",
+   "expect": {
+    "first": "listening"
+   },
+   "ranked": [
+    "listening",
+    "sara-character",
+    "voice-audio",
+    "ai-models"
+   ]
+  },
+  {
+   "id": "sara-ms",
+   "question": "Siapa Sara dalam Voice Chat dan macam mana nak tukar watak?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "aksara-overview",
+    "retired-features",
+    "voice-audio"
+   ]
+  },
+  {
+   "id": "sara-en",
+   "question": "Can I import my own VRM anime character?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "byok-adaptive",
+    "conversation-history",
+    "execution-paid-media"
    ]
   }
  ]

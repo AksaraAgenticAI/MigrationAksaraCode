@@ -39,7 +39,7 @@ internal object AutonomousTaskQueue {
         }
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
-    private fun externalAgent(entry:Entry)=runCatching{AutonomousCore.parse(entry.command).agent in setOf(AutonomousCore.Agent.HERMES,AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.Agent.SETUP)}.getOrDefault(false)
+    private fun externalAgent(entry:Entry)=runCatching{AutonomousCore.parse(entry.command).agent in setOf(AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.Agent.SETUP)}.getOrDefault(false)
     fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false,owned:Boolean=false,exportCheckpoint:Boolean=false):String=when{
         entry.state in setOf("queued","failed","unknown")->entry.state
         entry.state in setOf("complete","partial")&&!artifactExists->"interrupted"

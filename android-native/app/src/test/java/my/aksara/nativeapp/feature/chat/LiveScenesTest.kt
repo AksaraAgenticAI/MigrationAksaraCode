@@ -157,4 +157,16 @@ class LiveScenesTest {
         fun rise(of: List<FloatArray>) = kittens.sumOf { i -> of.map { it[20 + i * 4 + 1].toDouble() }.average() }
         assertTrue("the answer is seen", rise(spoken) > rise(quiet) + 3)
     }
+
+    /** Sara sings at the left: they look over, not all the time and not all of them, and no faster than to music alone. */
+    @Test fun theyWatchWhoSingsAndStayCalm() {
+        fun course(singer: FloatArray?): List<FloatArray> { val scene = KittenScene(); val at = mutableListOf<FloatArray>(); scene.watch(singer); scene.live(120, 13.0, true) { at += scene.pose.clone() + scene.look }; return at }
+        val sung = course(floatArrayOf(250f, 1500f)); val alone = course(null)
+        fun over(of: List<FloatArray>) = of.sumOf { f -> kittens.count { f[20 + it * 4] < -.6f } }.toDouble() / of.size
+        assertTrue("${over(sung)} of five look, without her ${over(alone)}", over(sung) in 1.5..4.0 && over(sung) > over(alone) + 1)
+        for (i in kittens) for (k in 0..2) {
+            fun fastest(of: List<FloatArray>) = of.map { it[i * 4 + k].toDouble() }.zipWithNext { a, b -> abs(b - a) * 30 }.max()
+            assertTrue("kitten $i turns at ${fastest(sung)}, alone ${fastest(alone)}", fastest(sung) < maxOf(.9, fastest(alone) * 1.05))
+        }
+    }
 }

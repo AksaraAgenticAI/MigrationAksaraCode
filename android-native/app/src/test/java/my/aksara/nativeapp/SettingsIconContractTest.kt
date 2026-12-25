@@ -39,7 +39,7 @@ class SettingsIconContractTest {
         assertFalse(isKnownAksaraIcon("unregistered-icon"))
         assertTrue(AksaraVectorIcons.pathData("unregistered-icon").isNotEmpty())
         assertEquals(AksaraVectorIcons.paths.getValue("help"),AksaraVectorIcons.pathData("unregistered-icon"))
-        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-notion","connector-sentry","nararouter")){
+        for(id in listOf("chatgpt","github","ubuntu","opencode","btc","eth","sol","connector-notion","connector-sentry","nararouter")){
             assertTrue("Navigation vector missing: "+id,AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(id)))
             assertFalse(AksaraVectorIcons.preserveIdentity(id,navigationInk=true))
             assertTrue(AksaraVectorIcons.preserveIdentity(id))
@@ -118,7 +118,7 @@ class SettingsIconContractTest {
         assertEquals(0,navigationDetailInkAlpha(0xFFFFFFFF.toInt()))
         assertEquals(128,navigationDetailInkAlpha(0x80000000.toInt()))
         assertTrue(navigationDetailInkAlpha(0xFF333333.toInt())>navigationDetailInkAlpha(0xFFCCCCCC.toInt()))
-        for(id in listOf("browser","photos","documents","voice","storage","github","ubuntu","opencode","hermes-agent")){
+        for(id in listOf("browser","photos","documents","voice","storage","github","ubuntu","opencode")){
             assertTrue(HumanisticArtwork.hasPaintedArtwork(id,true))
         }
         assertTrue(HumanisticArtwork.usesAuthoredColor("github"))

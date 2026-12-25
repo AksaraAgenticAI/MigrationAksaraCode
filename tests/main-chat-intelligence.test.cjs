@@ -94,7 +94,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(report,/\.put\("title",title\)/);assert.match(report,/\.put\("description",description\)/);
 
  const provider=read("feature/chat/ProviderHealthContent.kt");
- assert.doesNotMatch(provider,/opencode|hermes/i);
+ assert.doesNotMatch(provider,/opencode/i);
  assert.match(provider,/Modifier\.size\(ProviderListIconSize\)/);
  const brand=read("feature/chat/ProviderBrandIcon.kt");
  assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
@@ -128,22 +128,20 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(dashboard,/icon="new-message"[^\n]*contentColor=AksaraUnifiedGlass\.primary/);
 
  const today=read("feature/today/TodayScreen.kt");
- assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);
- assert.match(today,/String\.format\(Locale\.US,"%.1f°C",value\.celsius\),size=if\(compact\)25f else 33f/);
- assert.match(today,/AksaraText\(dateLabel,Modifier\.weight\(1f\)/);
- assert.match(today,/AksaraText\(\(dashboard\.city\?\.let\{if\(dashboard\.cityStale\)it\+" · "\+uiLabel\("Cached","Cache"\)else it\}\?:uiLabel\("Current location","Lokasi semasa"\)\)\.take\(32\),Modifier\.weight\(1f\)/);
- assert.match(today,/AksaraText\(malaysiaEvent,Modifier\.weight\(1f\)[^\n]*maxLines=2,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
+ // The date and the holiday share a row; the day number leads and a long holiday name wraps to two lines.
+ assert.match(today,/calendarDay\.dayOfMonth\.toString\(\),size=30f/);
+ assert.match(today,/val \(event,remaining\)=malaysiaEvent/);
+ assert.match(today,/AksaraText\(event,[^\n]*maxLines=2,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(today,/nextStateHoliday\(current\.entries,calendarDay\)/);
- assert.match(today,/todayCondition\(value\.code\).*value\.windKmh/);
- assert.doesNotMatch(today,/Android ·|commit\.sha|localIsoTime\(commit\.date\)|apkIdentity/);
+ assert.doesNotMatch(today,/timeFormatter|repo\.weather|repo\.github|Development Activity|celsius/);
  assert.doesNotMatch(today,/AksaraIcon\("activity"/);
- assert.match(today,/"Development Activity"/);
- assert.match(today,/val releaseLabel=when\(commit\.releaseApk\)\{/);
- assert.match(today,/"Lulus"->uiLabel\("Passed","Lulus"\)/);
- assert.match(today,/"Gagal"->uiLabel\("Failed","Gagal"\)/);
- assert.match(today,/"Sedang berjalan"->uiLabel\("Running","Sedang berjalan"\)/);
- assert.match(today,/else->uiStatusLabel\(commit\.releaseApk\)/);
- assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=10f,line=13f,color=ciColor\)/);
+
+ // GitHub is one card in Update: the last change and whether an APK of it exists.
+ const update=read("feature/update/UpdatePage.kt");
+ assert.match(update,/TodayRepository\(context\)\.github\(\)/);
+ assert.match(update,/commit\.releaseApk=="Lulus"->uiLabel\("Released","Dikeluarkan"\)/);
+ assert.match(update,/else->uiLabel\("Not released yet","Belum dikeluarkan"\)/);
+ assert.match(update,/if\(latest!=null\)LatestChange\(latest\)/);
 
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);
@@ -275,21 +273,11 @@ test("MCP approval is bound to the selected registration and cancellable transpo
 test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
  assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
- assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw if\(hermes\)HermesOutcomeUnverified\(\) else OpenCodeOutcomeUnverified\(\)/);
+ assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw OpenCodeOutcomeUnverified\(\)/);
  assert.match(core,/catch\(e:AgentOutcomeUnverified\)\{outcome="unknown"/);
  assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)&&approvalNonce\.isEmpty\(\)/);
  assert.match(events,/pending\[call\]=key/);
  assert.match(events,/EngineeringRoutePolicy\.completedOpenCodeStep\(reason\)/);
-});
-
-test("Main Chat and Code share finite Hermes stream arguments and verified receipt contract",()=>{
- const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
- assert.match(core,/EngineeringRoutePolicy\.hermesStreamArgs\(folder\.absolutePath\)/);
- assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
- assert.match(core,/running\.outputStream\.use\{if\(hermes\)it\.write/);
- assert.match(events,/hermesResultSeen\|\|identity\?\.accepts\(session\)!=true/);
- assert.match(events,/EngineeringRoutePolicy\.completedHermesResult\(j\.opt\("exit_code"\)\)/);
- assert.match(policy,/exitCode is Int&&exitCode==0/);
 });
 
 test("Main Chat and Code share dispatch identity and refuse unrelated bridge receipts",()=>{
@@ -301,7 +289,8 @@ test("Main Chat and Code share dispatch identity and refuse unrelated bridge rec
 test("Cortex finite OpenCode uses private bridge identity without implicit approval",()=>{
  const core=read("feature/chat/AutonomousCore.kt"),events=read("feature/chat/AutonomousOpenCodeProgress.kt");
  assert.match(core,/environment\(\)\["AKSARA_NATIVE_FINITE"\]="1"/);
- assert.match(core,/AutonomousOpenCodeProgress\(hermesJob,openCodeJob,interactive=approve!=null\)/);
+ assert.match(core,/AutonomousOpenCodeProgress\(openCodeJob,interactive=approve!=null\)/);
+ assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
  assert.match(events,/identity\?\.accepts\(job,session,admission\)!=true/);
  assert.match(events,/cortex_opencode_permission_required/);
 });

@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const s=require("./lib/ui-source.cjs").cortexWorkspace();
 const n=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraRuntimeService.kt','utf8');
 test('Cortex fixed slots use real session count',()=>{
- assert.match(s,/MAX_CORTEX_SESSIONS = 3/);
+ assert.match(s,/MAX_CORTEX_SESSIONS = 2/);
  assert.match(s,/val next = TerminalSession\(/);
  assert.match(s,/sessions\[CortexSlot.MAIN\] = next/);
  assert.match(s,/closing\.forEach \{ it\.finishIfRunning\(\) \}/);
@@ -46,7 +46,6 @@ test('Cortex header carries no resource indicators; System Monitor keeps the ful
 test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/OPENCODE\("OpenCode","opencode"/);
- assert.match(s,/HERMES\("Hermes Agent","hermes-agent"/);
  assert.match(s,/CortexSlot.entries/);
  assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
@@ -90,16 +89,14 @@ test('Enter icon has no separate circle, border or background',()=>{
  assert.match(motion,/pressLayer\.combinedClickable\(/);
 });
 
-test('Agent bootstrap checks dependencies and streams pinned Hermes UV',()=>{
+test('Agent bootstrap checks dependencies and installs the pinned OpenCode',()=>{
  const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
  assert.match(script,/curl:curl/);
  assert.match(script,/sudo apt-get install --no-remove -y/);
- assert.match(script,/ensure_agent_prerequisites "\$agent"[\s\S]*?"install_\$agent"/);
+ assert.match(script,/ensure_agent_prerequisites workstation[\s\S]*?"install_\$agent"/);
  assert.match(script,/cortex_receipt "\$state\/installed-\$agent" verified/);
- assert.match(script,/4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403/);
- assert.match(script,/tar -xOzf "\$archive" "\$member" > "\$tmp\/\$name"/);
- assert.match(script,/prepare_pinned_uv\s+official_stage venv 1200/);
- assert.match(script,/timeout 45 "\$entry\/uv" --version/);
+ assert.match(script,/fed468566215fd38b26abab99018240c0d30772d3f45aee25621664ceff7e360/);
+ assert.match(script,/tar -xOzf "\$archive" "\$member" > "\$tmp\/opencode"/);
 });
 
 test('Cortex agents use a consistent root path and OpenCode disables mouse capture',()=>{
@@ -108,10 +105,9 @@ test('Cortex agents use a consistent root path and OpenCode disables mouse captu
  const script=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-agents','utf8');
  assert.match(runtime,/Files.isSameFile\(root.toPath\(\), alias.toPath\(\)\)/);
  assert.match(runtime,/fun agentEnv\(/);
- assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app,slot==CortexSlot.HERMES\)/);
- assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context,hermesAppIdentity\)/);
+ assert.match(s,/prepared.third,CortexPreviewRuntime.agentEnv\(app\)/);
+ assert.match(bridge,/CortexPreviewRuntime.agentEnv\(context\)/);
  assert.match(script,/OPENCODE_CLI_CONFIG_CONTENT='\{"mouse":false\}'/);
- assert.match(script,/subprocess.run\(\[real, "--version"\]/);
 });
 
 test('Cortex GitHub and package panels stay concise and preserve package counts',()=>{
@@ -203,7 +199,7 @@ test('Smart Clipboard shares the same UI, pastes without sending and can clear',
  assert.doesNotMatch(s,/clipboardPreview/);
 });
 
-test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizing',()=>{
+test('Cortex Ubuntu and OpenCode composer variants share Main Chat sizing',()=>{
  assert.equal((s.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
  const command=s.slice(s.indexOf('internal fun CortexCommandBar('),s.indexOf('internal fun CortexModalAction('));
  assert.match(command,/if\(adaptive\)[\s\S]*heightIn\(min=48\.dp,max=164\.dp\)/);
@@ -215,9 +211,8 @@ test('Cortex header drops the selector; remaining chrome keeps its geometry',()=
  assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
  assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
  assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
- assert.doesNotMatch(thinking,/humanistic_hermes_agent/);
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
- assert.doesNotMatch(provider,/hermes/i);
+ assert.doesNotMatch(provider,/opencode/i);
 });
 test('Nothing sits above the empty composer; the reading rows live in the Dashboard',()=>{
  const main=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
@@ -286,7 +281,6 @@ test('Hub rows use local Humanistic artwork, neutral material and Customize text
  const registry=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt","utf8");
  assert.match(registry,/"ubuntu" to R\.drawable\.humanistic_ubuntu/);
  assert.match(registry,/"opencode" to R\.drawable\.humanistic_opencode/);
- assert.match(registry,/"hermes-agent" to R\.drawable\.humanistic_hermes_agent/);
  // Clean Workspace (owner-approved 2026-12-21): no panel around the terminal; agent bubbles keep their glass.
  assert.doesNotMatch(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(s,/SessionChip|Role\.Tab/);

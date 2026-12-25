@@ -31,17 +31,12 @@ def run(work,execute,rows,report,publish,redact):
             raise RuntimeError('Invalid or missing workload artifact: '+name)
         return path.read_text()
 
-    def task(agent,prompt,session=''):
-        argv=['bash','/usr/local/bin/aksara-agents','headless',agent]
-        if agent=='opencode':
-            argv+=['run','--format','json','--agent','build']
-            if session:argv+=['--session',session]
-            argv+=['--',prompt]
-        else:
-            argv+=['--in',str(work),'chat','--oneshot','--format','stream-json','--query-file','-']
-            if session:argv+=['--resume',session]
-        result,evidence=execute(argv,cwd=work,input=prompt if agent=='hermes' else None,timeout=1800)
-        stream=VerificationStream(agent)
+    def task(prompt,session=''):
+        argv=['bash','/usr/local/bin/aksara-agents','headless','opencode','run','--format','json','--agent','build']
+        if session:argv+=['--session',session]
+        argv+=['--',prompt]
+        result,evidence=execute(argv,cwd=work,timeout=1800)
+        stream=VerificationStream('opencode')
         for line in result.iter_lines() if hasattr(result,"iter_lines") else result.stdout.splitlines():stream.accept(line)
         evidence['structured']={'session':stream.session,'events':stream.events,
             'tools':[{**t,'command':redact(t['command']) if isinstance(t.get('command'),str) else None} for t in stream.tools],
@@ -61,7 +56,7 @@ def run(work,execute,rows,report,publish,redact):
         'with the run command. Use the normal authorized tools; do not bypass approval policy. Finish with a concise '
         'description and actual test result. Remember this task marker for our next turn: '+marker)
     try:
-        opencode,evidence=task('opencode',prompt)
+        opencode,evidence=task(prompt)
         mark('O04','PASS','Actual assistant response completed during project workload',[evidence])
         commands=test_commands(opencode)
         if any(t['exit_code']==0 for t in commands):mark('O09','PASS','Observed authorized test command with reported exit 0',[evidence])
@@ -99,38 +94,37 @@ def run(work,execute,rows,report,publish,redact):
         'Review only the existing agent-project subdirectory of the current shared workspace. Do not change its source/tests '
         'or any provider configuration. Do not launch other agents. Inspect calculator.py and test_calculator.py, read '
         'the token from agent-project/.cortex-review-token.txt, and run python3 -m unittest -v in agent-project. '
-        'Write agent-project/hermes-review.json with token (the actual token read), answer_2_3 (the evaluated add(2,3) result), '
+        'Write agent-project/review.json with token (the actual token read), answer_2_3 (the evaluated add(2,3) result), '
         'files (the reviewed filenames), and summary (your concrete review). Report actual test outcomes, not guessed success. '
         'Use normal authorized tools and preserve upstream approvals. Finish with a concise actual result. '
         'Remember this separate task marker for our next turn: '+marker)
     try:
-        hermes,evidence=task('hermes',prompt)
-        mark('H07','PASS','Actual Hermes assistant response completed during project review',[evidence])
-        review=json.loads(artifact('hermes-review.json'))
-        if any(hashlib.sha256(artifact(name).encode()).hexdigest()!=digest for name,digest in protected.items()):raise RuntimeError('Hermes changed protected project source/tests during the review task')
+        # A new session reviews, so it knows only what the project files say.
+        reviewer,evidence=task(prompt)
+        if reviewer.session and reviewer.session==opencode.session:raise RuntimeError('The review did not run in a second session')
+        review=json.loads(artifact('review.json'))
+        if any(hashlib.sha256(artifact(name).encode()).hexdigest()!=digest for name,digest in protected.items()):raise RuntimeError('The review changed protected project source/tests during the review task')
         if not isinstance(review,dict) or review.get('token')!=nonce or review.get('answer_2_3')!=5 or not isinstance(review.get('summary'),str) or not review['summary'].strip():
-            raise RuntimeError('Hermes review did not contain the actual file token and correct project result')
+            raise RuntimeError('The review did not contain the actual file token and correct project result')
         if not isinstance(review.get('files'),list) or not {'calculator.py','test_calculator.py'}<=set(review['files']):
-            raise RuntimeError('Hermes review did not identify the actual project files')
-        mark('H10','PASS','Actual review artifact contains the independently checked workspace token/result',[evidence])
-        mark('H09','PASS','Hermes read the private workload token and wrote the independently checked review artifact',[evidence])
-        mark('I05','PASS','Hermes reviewed the project created by OpenCode and executed by Ubuntu',[evidence])
-        mark('I02','PASS','The same actual project files were accessed by OpenCode, Ubuntu and Hermes',[{'workspace':str(work),'artifacts':['agent-project/calculator.py','agent-project/test_calculator.py','agent-project/hermes-review.json']}])
-        commands=test_commands(hermes)
-        workflow['stages']['hermes_review_and_tests']={'status':'PASS' if any(t['exit_code']==0 for t in commands) else 'BLOCKED',
+            raise RuntimeError('The review did not identify the actual project files')
+        mark('I05','PASS','A second OpenCode session reviewed the project executed by Ubuntu; its artifact holds the independently checked token and result',[evidence])
+        mark('I02','PASS','The same actual project files were accessed by both OpenCode sessions and Ubuntu',[{'workspace':str(work),'artifacts':['agent-project/calculator.py','agent-project/test_calculator.py','agent-project/review.json']}])
+        commands=test_commands(reviewer)
+        workflow['stages']['review_and_tests']={'status':'PASS' if any(t['exit_code']==0 for t in commands) else 'BLOCKED',
             'reason':'Explicit successful test-command exit observed' if any(t['exit_code']==0 for t in commands) else 'Review artifact verified; no successful test-command exit was reported',
             'evidence':[evidence]}
     except Exception as exc:
-        reason=redact(str(exc));mark('H10','FAIL',reason,[]);mark('I05','FAIL',reason,[])
+        reason=redact(str(exc));mark('I05','FAIL',reason,[])
         workflow.update(status='FAIL',reason=reason);publish();return
 
     # Continuation is recorded separately: this does not claim Android cancellation was tested.
-    for agent,stream in [('opencode',opencode),('hermes',hermes)]:
-        key=agent+'_continuation'
+    for name,stream in [('build',opencode),('review',reviewer)]:
+        key=name+'_continuation'
         if not stream.session:
             workflow['stages'][key]={'status':'BLOCKED','reason':'Engine did not publish a safe session identifier'};continue
         try:
-            continued,evidence=task(agent,'Without using tools or editing files, reply only with the task marker I gave you in our preceding turn.',stream.session)
+            continued,evidence=task('Without using tools or editing files, reply only with the task marker I gave you in our preceding turn.',stream.session)
             if continued.session!=stream.session or continued.answer.strip()!=marker or continued.tools:
                 raise RuntimeError('Continuation did not preserve the actual session/context marker without tools')
             workflow['stages'][key]={'status':'PASS','evidence':[evidence]}

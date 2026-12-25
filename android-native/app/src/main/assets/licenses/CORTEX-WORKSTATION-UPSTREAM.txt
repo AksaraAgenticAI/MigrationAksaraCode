@@ -261,13 +261,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-UPSTREAM: https://github.com/NousResearch/hermes-agent/blob/8fc0374447313e276f6b9a2764bfc750190c966a/LICENSE
-Git blob: 75410e73319c72cd3e991a501c5455eb78f38375
+UPSTREAM: https://github.com/astral-sh/uv/blob/0.13.5/LICENSE-MIT
+Git blob: 014835144877ea9c926d027ece3e1a26290cf481
 Scope: upstream project license, not all bundled or transitive dependencies.
 ================================================================================
 MIT License
 
-Copyright (c) 2025 Nous Research
+Copyright (c) 2025 Astral Software Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -9,7 +9,6 @@ const probe=read(kotlin+'CortexPanelProbe.kt');
 const controller=read(kotlin+'CortexNativeAgentController.kt');
 const engine=require('./lib/cortex-engine-source.cjs').engineSource();
 const panel=read(kotlin+'CortexNativeAgentPanel.kt');
-const bridge=read(root+'assets/cortex-foundation/aksara_hermes_bridge.py');
 const doctor=read(root+'assets/cortex-foundation/aksara-doctor');
 function section(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i);return s.slice(i,j);}
 test('dialog open auto loads; manual refresh and full inventory UI removed',()=>{
@@ -52,14 +51,6 @@ test('Cortex header is clean: no selector, no resource indicators, no tabs',()=>
   assert.match(screen,/DashboardModule\("cortex-github","GitHub"/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
 });
-test('Hermes automatic profile migration uses private atomic files and no manual keys',()=>{
-  const free=read(root+'assets/cortex-foundation/aksara_hermes_auto_free.py');
-  assert.match(free,/os\.replace\(tmp, path\)/);
-  assert.match(free,/secrets\.token_hex\(32\)/);
-  assert.match(free,/auth_data\.pop\("credential_pool", None\)/);
-  assert.match(bridge,/prepare\(profile_home\(\)\)/);
-  assert.doesNotMatch(controller,/hermesProfileConfigured/);
-});
 test('elapsed duration comes from monotonic task clock; cards use observed artifacts',()=>{
   assert.match(controller,/val started=android.os.SystemClock.elapsedRealtime\(\)/);
   assert.match(controller,/durationMs=\(android.os.SystemClock.elapsedRealtime\(\)-started\)/);
@@ -67,11 +58,10 @@ test('elapsed duration comes from monotonic task clock; cards use observed artif
   assert.match(panel,/previewArtifact=entry.relative/);
 });
 
-test('Hermes has no manual provider catalog; OpenCode credentials stay independent',()=>{
+test('OpenCode credentials stay independent',()=>{
  const catalog=read(kotlin+'CortexAgentCredential.kt');
- assert.match(catalog,/CortexSlot.HERMES->emptyList\(\)/);
  assert.match(catalog,/CortexSlot.OPENCODE->listOf\("openrouter","anthropic"\)/);
- assert.match(panel,/if\(providerSetup&&slot==CortexSlot.OPENCODE\)/);
+ assert.match(panel,/if\(providerSetup\)/);
  assert.match(panel,/AksaraGlassModal\(onClose=\{providerMenu=false\}/);
  assert.match(panel,/CortexAgentProviders.defaultModel\(slot,id\)/);
 });
@@ -94,7 +84,7 @@ test('team handoff shares workspace and unresolved review survives queue recover
  const bundle=read(chat+'AutonomousAgentBundle.kt');
  const queue=read(chat+'AutonomousTaskQueue.kt');
  assert.match(core,/teamPlan=plan.take\(12000\),workspaceOverride=shared/);
- assert.match(core,/OpenCode team builder is unavailable/);
+ assert.match(core,/Team needs OpenCode installed/);
  assert.match(bundle,/if\(reviewPassed==false\)"partial"/);
  assert.match(queue,/entry.state=="partial"\|\|artifactPartial/);
  assert.match(controller,/place\(state\(it\),null\)==place\(old,req\)/);
@@ -123,15 +113,11 @@ test('native queue persists before admission and never replays an interrupted ta
  assert.match(history,/put\("durationMs",row.durationMs\)/);
  assert.match(panel,/Continue Remaining/);
 });
-test('approval recovery resumes an exact official session and offline audit is scoped',()=>{
- const agents=read(root+'assets/cortex-foundation/aksara-agents');
- assert.match(agents,/resume-approval-locked/);
- assert.match(agents,/aksara_hermes_bridge\.py interactive --resume "\$3"/);
- assert.match(panel,/Review in Hermes Session/);
- assert.match(doctor,/--skill-audit/);
+test('the offline audit is scoped and a repair excludes a running agent',()=>{
+  assert.match(doctor,/--skill-audit/);
  assert.match(doctor,/Shell heredoc/);
  assert.match(doctor,/--repair-workstation/);
- assert.match(doctor,/session-opencode.lock.*session-hermes.lock/);
+ assert.match(doctor,/session-opencode.lock.*aksara-workstation --runtime/);
 });
 
 test('locked signature terminal is installed and parsed as Bash',()=>{
@@ -162,7 +148,7 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  const bubble=section(panel,'internal fun CortexAgentBubble','internal fun AgentButton');
  assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Developer"\) else cortexEngineName\(slot\)/);
  // Replies are labelled with the engine that produced them; the model's own self-description is not rewritten.
- assert.match(panel,/internal fun cortexEngineName\(slot:CortexSlot\)=when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"opencode";CortexSlot\.HERMES->"hermes"\}/);
+ assert.match(panel,/internal fun cortexEngineName\(slot:CortexSlot\)=when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"opencode"\}/);
  assert.doesNotMatch(panel,/Big Pickle|big-pickle"\s*->|replace\([^)]*Big Pickle/i);
  assert.match(bubble,/LocalAccountAvatar\(Modifier.size\(13.dp\)\)/);
  assert.match(bubble,/horizontalAlignment=Alignment.Start/);
@@ -179,7 +165,6 @@ test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  assert.doesNotMatch(panel,/Text\("❯ User"/);
  const header=section(panel,'AksaraText(cortexEngineName(slot)','if(busy&&s.operation!="install"){');
  assert.match(panel,/AgentLine\(uiLabel\("Engine","Engine"\),cortexEngineName\(slot\)\)/);
- assert.match(panel,/Adaptive Router/);
  assert.match(header,/IconButton\(onClick=/);
  assert.ok(header.indexOf('Text(cortexEngineName(slot)')<header.indexOf('IconButton(onClick='));
  assert.doesNotMatch(header,/Agentic Coding Agent|Autonomous Intelligence Agent|CortexAgentOrbit/);
@@ -215,12 +200,10 @@ test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves
   assert.match(panel,/AksaraSemanticColour\.status\(s\.status\)/);
 });
 
-test('Automatic Code composer and dispatch use identical pinned route eligibility',()=>{
-  const route=section(screen,'private fun automaticRoute','internal fun resumeHermesApproval');
-  assert.match(route,/target\.workspace==current\.workspace/);
-  assert.match(route,/target\.profileId==current\.profileId/);
-  assert.match(route,/current\.session\.isNotBlank\(\)\|\|current\.status in setOf\("Interrupted","Outcome Unknown"\)/);
-  assert.match(route,/EngineeringRoutePolicy\.select\(EngineeringRoutePolicy\.preferred\(\),eligible,pinned\)/);
+test('Automatic Code composer and dispatch use identical route eligibility',()=>{
+  const route=section(screen,'private fun automaticRoute','internal fun sshReady');
+  assert.match(route,/nativeAgents\.queueRunning\(slot\)\|\|nativeAgents\.state\(slot\)\.pending!=null\)return null/);
+  assert.match(route,/return slot\.takeIf\(::readyForNativeRun\)/);
   assert.match(route,/if\(automaticEngineering\)return automaticRoute\(prompt\)!=null/);
   assert.match(route,/val target=automaticRoute\(prompt\)\?:return false/);
   assert.match(screen,/if\(nativeSelected\) vm\.canRequestEngineering\(input\)/);
@@ -633,9 +616,9 @@ test('Gemini reference image generation shares paid single-post and image input 
 test('Explicit Chat approval reuses the Code inbox, is bound to an active turn and grants once only',()=>{
  const main='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
  const core=read(main+'AutonomousCore.kt'),inbox=read(main+'EngineeringApprovalInbox.kt'),screen=read(main+'AksaraScreen.kt'),progress=read(main+'AutonomousOpenCodeProgress.kt');
- assert.ok(core.includes('task.agent in setOf(Agent.HERMES,Agent.OPENCODE)&&task.kind!=Kind.VIDEO'));
+ assert.ok(core.includes('task.agent==Agent.OPENCODE&&task.kind!=Kind.VIDEO'));
  assert.ok(core.includes('while(caller.isActive&&!decision.isCompleted)'));
- assert.ok(core.includes('else if(openCodeJob!=null)pb.environment()["AKSARA_NATIVE_FINITE"]="1"'));
+ assert.ok(core.includes('else pb.environment()["AKSARA_NATIVE_FINITE"]="1"'));
  assert.ok(core.includes('EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")'));
  assert.ok(inbox.includes('record.optString("session_id")==approval.session'));
  assert.ok(inbox.includes('Files.createLink(target.toPath(),temp.toPath())'));
@@ -649,8 +632,8 @@ test('Chat and Code validate approval fields through the same parser',()=>{
  const root='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
  const inbox=read(root+'EngineeringApprovalInbox.kt'),progress=read(root+'AutonomousOpenCodeProgress.kt');
  assert.ok(engine.includes('EngineeringApproval.parse(j,id,sid)'));
- assert.ok(progress.includes('EngineeringApproval.parse(j,if(hermesJob!=null)"hermes" else "opencode",session)'));
- assert.ok(inbox.includes('event.opt(sessionField)!=session'));
+ assert.ok(progress.includes('EngineeringApproval.parse(j,"opencode",session)'));
+ assert.ok(inbox.includes('event.opt("sessionID")!=session'));
  assert.ok(inbox.includes('Character.FORMAT.toInt()'));
  assert.ok(inbox.includes('event.opt("always_allowed")==true'));
 });

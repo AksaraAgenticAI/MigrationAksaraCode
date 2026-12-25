@@ -30,7 +30,9 @@ internal data class IslandMedia(val title:String,val artist:String="",val playin
     private val positionMs:Long=0,private val updatedAtMs:Long=0,private val speed:Float=1f,
     val canPrevious:Boolean=false,val canNext:Boolean=false,val lyrics:List<LyricLine> = emptyList(),
     /** Reading aloud can also be ended from here; a player of its own app is only paused. */
-    val canStop:Boolean=false) {
+    val canStop:Boolean=false,val canSeek:Boolean=false) {
+    /** The same song, gone to [target]: shown at once, before the player has said so itself. */
+    fun movedTo(target:Long,now:Long)=copy(positionMs=target,updatedAtMs=now)
     val moves:Boolean get()=playing&&updatedAtMs>0
     /** Real time until the song reaches [target], or null when it does not get there by itself. */
     fun millisUntil(target:Long,now:Long):Long? = if(moves&&speed>0f)((target-position(now))/speed).toLong().coerceAtLeast(0L) else null
@@ -75,7 +77,7 @@ internal fun List<LyricLine>.lineAt(position:Long):Int = indexOfLast{it.atMs<=po
         }
     }
 }
-internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,val previous:()->Unit,val next:()->Unit)
+internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,val previous:()->Unit,val next:()->Unit,val seek:((Long)->Unit)?=null)
 
 @Composable internal fun IslandArtwork(activity:WorkspaceActivity,size:Dp,radius:Dp){
     val artwork=NativeRuntimeBus.media[activity.label]?.artwork

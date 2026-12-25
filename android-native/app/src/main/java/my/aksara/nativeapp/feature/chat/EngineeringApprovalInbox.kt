@@ -17,9 +17,8 @@ internal data class EngineeringApproval(val job:String,val nonce:String,val sess
             val prompt=event.opt("prompt_id") as? String?:return null
             val command=event.opt("command") as? String?:return null
             val description=event.opt("description") as? String?:return null
-            val sessionField=if(agent=="hermes")"session_id" else "sessionID"
             if(event.has("always_allowed")&&event.opt("always_allowed") !is Boolean)return null
-            if(agent !in setOf("hermes","opencode")||event.opt(sessionField)!=session||
+            if(agent!="opencode"||event.opt("sessionID")!=session||
                 !Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||
                 !Regex("[A-Za-z0-9_.:-]{1,160}").matches(session)||!Regex("[A-Za-z0-9_.:-]{1,160}").matches(prompt)||
                 command.isBlank()||command.length>8000||description.length>2000||
@@ -39,7 +38,7 @@ internal object EngineeringApprovalInbox {
             require(child.isDirectory&&!Files.isSymbolicLink(child.toPath())&&child.canonicalFile.parentFile==dir)
             dir=child.canonicalFile
         }
-        require(approval.agent in setOf("hermes","opencode"))
+        require(approval.agent=="opencode")
         val job=File(dir,approval.agent+"-"+approval.job+".json")
         require(job.isFile&&!Files.isSymbolicLink(job.toPath())&&job.length() in 1..16384)
         val record=JSONObject(Files.newInputStream(job.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS).use{String(it.readNBytes(16385),Charsets.UTF_8)})

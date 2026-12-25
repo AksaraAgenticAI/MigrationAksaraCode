@@ -52,7 +52,7 @@ class CortexBackupTest {
         assertEquals("A=1",File(back,"projects/demo/.env").readText());assertTrue(File(back,".bashrc").isFile)
     }
     @Test fun keysAndSignInsStayOnThePhone(){
-        val left=listOf(".ssh/id_ed25519",".config/gh/hosts.yml",".git-credentials",".netrc",".hermes/.env",".local/share/opencode/auth.json",".aksara-auto-free-token",".aws/credentials",".local/state/aksara-agents/x",".cache/big",".npm/x",".bash_history")
+        val left=listOf(".ssh/id_ed25519",".config/gh/hosts.yml",".git-credentials",".netrc",".local/share/opencode/auth.json",".aksara-auto-free-token",".aws/credentials",".local/state/aksara-agents/x",".cache/big",".npm/x",".bash_history")
         left.forEach{put(it,"rahsia")}
         // The same names inside a project are the person's own work.
         put("projects/site/.ssh/readme","docs");put("projects/site/.cache/keep","mine");put(".config/nvim/init.lua","lua")

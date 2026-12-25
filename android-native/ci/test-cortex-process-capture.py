@@ -1,7 +1,6 @@
 """Real host process/pipe/deadline tests, not Android runtime acceptance."""
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import tempfile
@@ -81,23 +80,6 @@ class ProcessCaptureTest(unittest.TestCase):
         code='import subprocess,sys,time;child=subprocess.Popen([sys.executable,"-c","import time;time.sleep(30)"],start_new_session=True);open(sys.argv[1],"w").write(str(child.pid))'
         result=self.run_command([sys.executable,'-c',code,str(marker)])
         self.assertEqual(0,result.returncode);self.assertFalse(alive(int(marker.read_text())))
-
-    def test_live_recorded_shared_hermes_authority_outlives_its_client(self):
-        import json
-        package=self.root/'hermes_cli';package.mkdir();(package/'__init__.py').touch()
-        profile=self.root/'profile';profile.mkdir()
-        (package/'main.py').write_text('import os,json,time\nfrom pathlib import Path\ntext=Path("/proc/self/stat").read_text();fields=text[text.rfind(")")+2:].split()\nPath(os.environ["HERMES_HOME"],"gateway.lock").write_text(json.dumps({"kind":"hermes-gateway","pid":os.getpid(),"start_time":int(fields[19])}))\ntime.sleep(30)\n')
-        marker=self.root/'gateway-pid'
-        code='import os,sys,subprocess,time\nfrom pathlib import Path\nenv={**os.environ,"HERMES_HOME":sys.argv[1],"HERMES_GATEWAY_DETACHED":"1"}\nchild=subprocess.Popen([sys.executable,"-m","hermes_cli.main","gateway","run","--quiet"],cwd=sys.argv[2],env=env,start_new_session=True)\nPath(sys.argv[3]).write_text(str(child.pid))\nwhile not Path(sys.argv[1],"gateway.lock").exists():time.sleep(.01)'
-        pid=None
-        try:
-            result=self.run_command([sys.executable,'-c',code,str(profile),str(self.root),str(marker)])
-            self.assertEqual(0,result.returncode)
-            pid=int(marker.read_text());self.assertTrue(alive(pid),'shared authority was killed with its completed client')
-        finally:
-            if pid is not None:
-                try:os.kill(pid,signal.SIGTERM)
-                except ProcessLookupError:pass
 
     def test_full_stream_remains_available_after_bounded_summary_tail(self):
         result=self.run_command([sys.executable,'-c','print("FIRST");print("x"*1000);print("y\\n"*40000);print("LAST")'])

@@ -50,31 +50,6 @@ class TodayDetailParsersTest {
         assertEquals("05:52",result[0].times[0].second)
     }
 
-    @Test fun excludesDraftReleasesAndNeverInventsApkPublication() {
-        val releases=TodayDetailParsers.releases("""[
-          {"tag_name":"draft","draft":true,"assets":[{"name":"app.apk"}]},
-          {"tag_name":"test","draft":false,"prerelease":true,
-           "published_at":"2026-11-11T00:00:00Z","assets":[{"name":"README.txt"}]},
-          {"tag_name":"installable","draft":false,"prerelease":false,
-           "published_at":"2026-11-11T01:00:00Z","assets":[{"name":"AKSARA.apk"}]}
-        ]""")
-        assertEquals(2,releases.size)
-        assertFalse(releases.first().apkPublished)
-        assertTrue(releases.last().apkPublished)
-        assertTrue(releases.first().prerelease)
-    }
-
-    @Test fun commitsAreGroundedInActualShaAndCommitMetadata() {
-        val commits=TodayDetailParsers.commits("""[
-          {"sha":"a1b2c3d4e5","commit":{"message":"Fix audio\nMore details",
-           "author":{"name":"S. Ridhwan"},"committer":{"date":"2026-11-11T01:00:00Z"}}},
-          {"sha":"short","commit":{"message":"Invalid"}}
-        ]""")
-        assertEquals(1,commits.size)
-        assertEquals("Fix audio",commits[0].message)
-        assertEquals("S. Ridhwan",commits[0].author)
-    }
-
     @Test fun scShariahWhitelistIsStrictAndNotAUniversalHalalClaim() {
         assertEquals(15,TodayShariahReference.listed.size)
         assertEquals(8,TodayShariahReference.unverified.size)

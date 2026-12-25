@@ -28,7 +28,7 @@ internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=fals
         "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
         "SSH" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
-        "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Dependency Inventory","Runtime Event Journal" -> 530.dp
+        "Account","Keyboard","Ubuntu","OpenCode","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Dependency Inventory","Runtime Event Journal" -> 530.dp
         "Privacy" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor","Projects","Backup" -> 530.dp
@@ -56,7 +56,7 @@ internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=fals
 internal fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp,blur=4.dp,brush=GlassGradient,border=Color.Transparent) {
         Row(Modifier.fillMaxWidth().padding(11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            AksaraIcon(icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary,navigationInk=icon in setOf("opencode","hermes-agent"),directAsset=icon in setOf("opencode","hermes-agent"))
+            AksaraIcon(icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary,navigationInk=icon=="opencode",directAsset=icon=="opencode")
             Text(label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)),modifier=Modifier.weight(1f))
         }
     }

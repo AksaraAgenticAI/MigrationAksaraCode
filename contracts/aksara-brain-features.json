@@ -60,7 +60,6 @@
   {"name":"Native ELF Loader","section":"linux-agent","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt"]},
   {"name":"Ubuntu","section":"linux-agent","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"],"core":true},
   {"name":"OpenCode","section":"cortex-agents","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexAgentRuntime.kt"],"core":true},
-  {"name":"Hermes","section":"cortex-agents","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt"],"core":true},
   {"name":"Cortex Doctor","section":"cortex-workstation","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDoctorHealth.kt"]},
   {"name":"SSH","section":"cortex-ssh-ui","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt"],"core":true}
  ],

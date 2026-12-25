@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,14 +25,12 @@ import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.*
 import java.io.File
 
-/** Terminal, OpenCode and Hermes: the most sessions the workspace can hold. */
-internal const val MAX_CORTEX_SESSIONS = 3
+/** Terminal and OpenCode: the most sessions the workspace can hold. */
+internal const val MAX_CORTEX_SESSIONS = 2
 
 internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
     MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
-    OPENCODE("OpenCode","opencode","Agentic coding · Debugging · Project development"),
-    HERMES("Hermes Agent","hermes-agent","Autonomous tasks · Tools · Workflow");
-
+    OPENCODE("OpenCode","opencode","Agentic coding · Debugging · Project development")
 }
 
 internal object CortexSessionOwner {
@@ -62,7 +59,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     // Keep command drafts in memory only across workspace switches, never in saved-instance state.
     internal var mainDraft by mutableStateOf("")
     internal var openDraft by mutableStateOf("")
-    internal var hermesDraft by mutableStateOf("")
     internal var automaticDraft by mutableStateOf("")
     internal var automaticEngineering by mutableStateOf(false)
     internal val mainHistory=mutableStateListOf<String>()
@@ -105,8 +101,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
         if(nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot))return
-        if(slot==CortexSlot.HERMES&&operation in setOf("provider","antigravity"))return
-        if(operation in setOf("provider","setup","update","repair","install","execution-policy","antigravity"))nativeAgents.invalidateVerification(slot)
+        if(operation in setOf("provider","setup","update","repair","install"))nativeAgents.invalidateVerification(slot)
         rawSlots[slot]=true
         if(!rawActive(slot)) launchAgent(slot,operation)
     }
@@ -148,7 +143,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     private var refreshPending = false
     private var agentLaunchJob: Job? = null
     private var agentRefreshJob: Job? = null
-    private fun agentId(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE) "opencode" else "hermes"
+    private fun agentId(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE) "opencode" else error("No agent in "+slot.name)
     private fun refreshAgents() {
         if (agentRefreshJob?.isActive == true) { refreshPending = true; return }
         agentRefreshJob = viewModelScope.launch {
@@ -299,19 +294,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal val composer=CortexComposer(this,app,viewModelScope)
     internal val backup=CortexBackup(app,viewModelScope)
     private fun automaticRoute(prompt:String):CortexSlot?{
-        val origin=selectedSlot.takeIf{it!=CortexSlot.MAIN}?:lastTaskSlot?:CortexSlot.OPENCODE
-        if(status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(origin)||rawActive(origin)||nativeAgents.activeSlots().isNotEmpty()||
-            listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).any{nativeAgents.queueRunning(it)||nativeAgents.state(it).pending!=null})return null
-        val current=nativeAgents.state(origin)
-        fun engine(slot:CortexSlot)=EngineeringRoutePolicy.Engine.valueOf(slot.name)
-        val eligible=listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).filter{slot->
-            val target=nativeAgents.state(slot)
-            !raw(slot)&&!rawActive(slot)&&readyForNativeRun(slot)&&target.workspace==current.workspace&&
-                (slot==origin||target.session.isBlank()&&target.mode==current.mode&&target.profileId==current.profileId&&target.provider==current.provider)
-        }.map(::engine).toSet()
-        val pinned=engine(origin).takeIf{current.session.isNotBlank()||current.status in setOf("Interrupted","Outcome Unknown")}
-        val route=EngineeringRoutePolicy.select(EngineeringRoutePolicy.preferred(),eligible,pinned)?:return null
-        return CortexSlot.valueOf(route.name)
+        val slot=CortexSlot.OPENCODE
+        if(status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(slot)||rawActive(slot)||nativeAgents.activeSlots().isNotEmpty()||
+            nativeAgents.queueRunning(slot)||nativeAgents.state(slot).pending!=null)return null
+        return slot.takeIf(::readyForNativeRun)
     }
     // Composer readiness and actual dispatch must agree on the same pinned/eligible route.
     internal fun canRequestEngineering(prompt:String):Boolean{
@@ -327,13 +313,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         selectSlot(target)
         automaticEngineering=true
         return true
-    }
-    internal fun resumeHermesApproval(){
-        val slot=CortexSlot.HERMES
-        val session=nativeAgents.state(slot).session
-        if(!Regex("[A-Za-z0-9_.:-]{1,160}").matches(session)||nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot))return
-        rawSlots[slot]=true
-        launchAgent(slot,"resume-approval",session)
     }
     internal fun sshReady(slot:CortexSlot):Boolean {
         val owner=if(slot==CortexSlot.MAIN)CortexSlot.OPENCODE else slot
@@ -362,9 +341,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         launchAgent(slot,operation,project=target)
         return true
     }
-    internal fun launchAgent(slot:CortexSlot,operation:String="run",resumeId:String="",project:CortexProject?=null) {
+    internal fun launchAgent(slot:CortexSlot,operation:String="run",project:CortexProject?=null) {
         if(project!=null&&(operation !in setOf("shell","agent","sftp","connect")||nativeAgents.queueRunning(slot)||status!="Ready"))return
-        if((project==null&&operation !in setOf("run","provider","execution-policy","resume-approval")) || (operation in setOf("execution-policy","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        if((project==null&&operation !in setOf("run","provider")) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val environment=ssh.selected
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
@@ -383,11 +362,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                             val args=listOf(operation,project.name,"--revision",project.revision)+
                                 if(operation=="agent")listOf(agentId(slot)) else emptyList()
                             CortexPreviewRuntime.agentArgv(app,"-c","exec /usr/local/bin/aksara-workspace \"\$@\"","aksara",*args.toTypedArray())
-                        }else CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)+if(operation=="resume-approval")" "+resumeId else ""))
+                        }else CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)))
                 }
                 if(project!=null&&(selectedSlot!=slot||ssh.selected!=environment||nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot)))return@launch
                 sessions.remove(slot)?.finishIfRunning()
-                val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app,slot==CortexSlot.HERMES),3000,this@CortexPreviewViewModel)
+                val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
                 if(resourceWarning==null) agentErrors.remove(slot) else agentErrors[slot]=resourceWarning
                 if(project!=null){
@@ -604,7 +583,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         readySince = android.os.SystemClock.elapsedRealtime()
         refreshAgents()
         publishSessions()
-        detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu, OpenCode and Hermes are available; set up a provider if needed." else if (developerReady) "Ubuntu is ready. OpenCode and Hermes install missing tools automatically." else "Ubuntu passed; the glibc development overlay is incomplete. Close the session and run Doctor again."
+        detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu and OpenCode are available; set up a provider if needed." else if (developerReady) "Ubuntu is ready. OpenCode installs missing tools automatically." else "Ubuntu passed; the glibc development overlay is incomplete. Close the session and run Doctor again."
         CortexPreviewRuntime.workstationWarning?.let { warning ->
             detail = "Ubuntu sedia · Full Workstation Degraded. " + warning
         }

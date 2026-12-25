@@ -117,7 +117,7 @@ class AksaraPermissionsTest {
     }
     @Test fun platformRulesFollowTheApiLevel(){
         val coarse:(String)->Boolean={it==Manifest.permission.ACCESS_COARSE_LOCATION}
-        assertTrue(LOCATION.granted(35,coarse));assertFalse(PRECISE_LOCATION.granted(35,coarse))
+        assertTrue(LOCATION.granted(35,coarse));assertFalse(LOCATION.granted(35){false})
         assertTrue(NOTIFICATIONS.granted(32){false});assertFalse(NOTIFICATIONS.granted(33){false})
         assertFalse(BLUETOOTH.granted(31){false})
     }

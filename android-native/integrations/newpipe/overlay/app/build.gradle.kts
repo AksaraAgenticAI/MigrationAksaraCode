@@ -5,7 +5,6 @@
 // license export are development tools of the upstream project and are left out.
 plugins {
     id("com.android.library")
-    alias(libs.plugins.android.legacy.kapt)
     alias(libs.plugins.google.ksp)
     alias(libs.plugins.jetbrains.kotlin.parcelize)
     alias(libs.plugins.jetbrains.kotlinx.serialization)
@@ -84,8 +83,6 @@ dependencies {
 
     // Third-party libraries
     implementation(libs.livefront.bridge)
-    implementation(libs.evernote.statesaver.core)
-    kapt(libs.evernote.statesaver.compiler)
 
     // HTML parser
     implementation(libs.jsoup)

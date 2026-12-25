@@ -110,7 +110,6 @@ internal object AksaraVectorIcons {
         "volume" to listOf("M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"),
         "haptic" to listOf("M9 3.5h6a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 19V5A1.5 1.5 0 0 1 9 3.5zM11 17.5h2M4 9v6M20 9v6M1.5 10.5v3M22.5 10.5v3"),
         "help" to listOf("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM9 8a3 3 0 1 1 4 3c-1 1-1 2-1 3M12 18h.1"),
-        "hermes-agent" to listOf("M12 2l3 5 6 2-5 4-1 7-3-4-3 4-1-7-5-4 6-2zM12 9v4"),
         "home" to listOf("m3 10 9-7 9 7", "M5 9v12h14V9", "M9 21v-8h6v8"),
         "image" to listOf("M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M8 9a1.5 1.5 0 1 0 0-3a1.5 1.5 0 1 0 0 3Z", "m3 18 6-6 4 4 3-3 5 5"),
         "image-generation" to listOf("M3 4h18v16H3zM5 17l5-5 3 3 3-4 3 6M7 7h.1M17 2v6M14 5h6"),

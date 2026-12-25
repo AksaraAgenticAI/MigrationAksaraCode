@@ -1,0 +1,35 @@
+name: Cortex agent preflight
+on:
+  pull_request:
+    paths:
+      - 'android-native/app/src/cortex/assets/cortex-foundation/**'
+      - 'android-native/ci/test-cortex-*.py'
+      - 'tests/cortex-*.test.cjs'
+      - '.github/workflows/cortex-agent-preflight.yml'
+permissions:
+  contents: read
+concurrency:
+  group: agent-preflight-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Verify shell and Python syntax
+        run: |
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-resilience
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor
+          bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-workstation
+          bash -n android-native/scripts/build-cortex-workstation.sh
+          python3 -m py_compile android-native/app/src/cortex/assets/cortex-foundation/aksara_opencode_bridge.py
+          python3 android-native/ci/test-cortex-opencode-bridge.py
+      # clangd is not on the runner image; without it two workspace tests would skip themselves.
+      - name: Check the tools the tests need
+        run: |
+          command -v clangd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clangd; }
+          node scripts/check-test-tools.cjs
+      - name: Run native agent source and host orchestration regressions (no APK)
+        run: node --test tests/cortex-agentic-v60.test.cjs tests/cortex-resilience.test.cjs tests/cortex-workstation.test.cjs tests/cortex-v101-v170-foundation.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-full-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-obsidian-ui.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs

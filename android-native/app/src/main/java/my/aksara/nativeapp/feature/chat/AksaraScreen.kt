@@ -5,7 +5,6 @@ import my.aksara.nativeapp.AksaraPermissions
 import my.aksara.nativeapp.rememberAksaraPermission
 import my.aksara.nativeapp.core.runCatchingCancellable
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1007,7 +1006,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         if(value=="library-shortcut"){literarySearchId=-1;overlay="library";return}
         if(value=="novel"){overlay="library";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
-        if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
+        if(value in setOf("launch-ubuntu","launch-opencode")){
             overlay=null
             // CortexPreviewScreen consumes requestedSlot and selects its native agent panel.
             workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
@@ -1035,6 +1034,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             "settings"->open("settings")
             // The Dashboard button in one of the integrated apps.
             "dashboard"->open("dashboard")
+            // The Weather widget.
+            "weather"->open("weather")
             "memory-summary"->open("settings:memory-summary")
             "task-status"->{if(!onTaskStatus()){
                 draft=taskStatusLabel;editingId=null
@@ -1185,8 +1186,10 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
+                            if(state.messages.isEmpty()&&screenActive&&overlay?.startsWith("voice")!=true)SongOnEmptyChat()
                             }
                             if(ReplyListener.messageId!=null){ReplyReader();ReplyListenBar{followVoice=true}}
+                            else if(state.messages.isNotEmpty()&&screenActive&&overlay?.startsWith("voice")!=true)SongInChat()
                             if(foundShown!=null)ChatFoundBar(foundShown,onMove={found=foundShown.copy(at=it)},onClose={found=null})
                             val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
                             if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(

@@ -156,7 +156,7 @@ const checks=[
     ]
   ],
   [
-    "OpenCode and Hermes factual progress",
+    "OpenCode factual progress",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt",
     [
       "aksaraMotionChange(live)",

@@ -98,7 +98,7 @@ internal object SpeechReplay{
  * next is opened and the ring continues, and only when every source is silenced is the
  * failure reported, with a message that names the real cause instead of "no speech".
  */
-internal class PcmCapture(bufferSeconds:Int=12){
+internal class PcmCapture(bufferSeconds:Int=30){
     val ring=PcmRing(SpeechReplay.SAMPLE_RATE*2*bufferSeconds.coerceIn(1,60))
     @Volatile private var running=false
     @Volatile var source="none";private set
@@ -107,7 +107,10 @@ internal class PcmCapture(bufferSeconds:Int=12){
     private val sinks=mutableListOf<Sink>()
     @Volatile private var levelListener:(Float)->Unit={}
     @Volatile private var failureListener:(String)->Unit={}
+    private val presence=SpeechPresence()
     val isRunning:Boolean get()=running
+    /** Audible speech captured so far, whether or not a recogniser understood it. */
+    val voicedMs:Long get()=presence.voicedMs
 
     /** Hands the live capture to another engine session without closing the microphone or losing buffered audio. */
     fun rebind(onLevel:(Float)->Unit,onFailure:(String)->Unit){levelListener=onLevel;failureListener=onFailure}
@@ -131,7 +134,13 @@ internal class PcmCapture(bufferSeconds:Int=12){
         val order=listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION to "voice_recognition",MediaRecorder.AudioSource.MIC to "mic")
         var index=0
         var rec:AudioRecord?=null
-        while(index<order.size&&rec==null){rec=open(order[index].first);if(rec==null)index++}
+        // A microphone that was closed a moment ago can take a few frames to come free.
+        for(attempt in 0 until OPEN_ATTEMPTS){
+            if(attempt>0)Thread.sleep(OPEN_RETRY_MS)
+            index=0
+            while(index<order.size&&rec==null){rec=open(order[index].first);if(rec==null)index++}
+            if(rec!=null)break
+        }
         if(rec==null)return false
         levelListener=onLevel;failureListener=onFailure
         source=order[index].second;running=true
@@ -145,7 +154,9 @@ internal class PcmCapture(bufferSeconds:Int=12){
                     val n=current.read(buffer,0,buffer.size)
                     if(n<0){if(running)failureListener("Microphone stopped");break}
                     if(n==0)continue
-                    ring.append(buffer,n);levelListener(SpeechReplay.rms(buffer,n))
+                    ring.append(buffer,n)
+                    val level=SpeechReplay.rms(buffer,n)
+                    presence.add(level,(n/SpeechReplay.BYTES_PER_MS).toLong());levelListener(level)
                     if(SpeechReplay.isDigitalSilence(buffer,n))zeroMs+=n/SpeechReplay.BYTES_PER_MS else zeroMs=0
                     if(zeroMs>=SILENCE_SWITCH_MS){
                         zeroMs=0
@@ -206,13 +217,23 @@ internal class PcmCapture(bufferSeconds:Int=12){
         }
     }
 
-    fun stop(){
+    /** Closes the microphone. What it recorded stays readable, by a sink that is flushing or by another engine. */
+    fun closeMicrophone(){
         running=false
-        synchronized(sinks){sinks.toList()}.forEach{it.abort()}
         // The capture thread owns the AudioRecord; each read returns within one 40 ms frame.
         runCatching{thread?.join(1_000)}
         ring.close()
         thread=null
     }
-    private companion object{const val SILENCE_SWITCH_MS=1_500}
+
+    fun stop(){
+        running=false
+        synchronized(sinks){sinks.toList()}.forEach{it.abort()}
+        closeMicrophone()
+    }
+    private companion object{
+        const val SILENCE_SWITCH_MS=1_500
+        const val OPEN_ATTEMPTS=3
+        const val OPEN_RETRY_MS=60L
+    }
 }

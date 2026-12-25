@@ -45,6 +45,8 @@ internal class AksaraSpeechInput(private val context:Context){
     private var pendingText=""
     private var sessionOpen=false
     private var heardService=false
+    private var captureStartedAt=0L
+    private var lastTextAt=0L
     private var pendingFallbackReason=""
     private var strikes=0
     private var purposeCallback:((String)->Unit)?=null
@@ -77,14 +79,15 @@ internal class AksaraSpeechInput(private val context:Context){
         return false
     }
 
-    private fun startSherpa(purpose:String, onResult:(String)->Unit, shared:PcmCapture?=null, from:Long?=null):Boolean {
+    private fun startSherpa(purpose:String, onResult:(String)->Unit, shared:PcmCapture?=null, from:Long?=null, finishing:Boolean=false):Boolean {
         val capture=SherpaMicCapture()
+        if(finishing)capture.finish()
         if(!VoiceCaptureOwner.lease.acquire(capture)){shared?.stop();error="Microphone is in use";return false}
         val token=++generation
         RuntimeTelemetry.speechSession(requestedEngine(),"sherpa",fallbackReason=pendingFallbackReason.also{pendingFallbackReason=""})
         sherpaCapture=capture
         val autoTurn=finishOnUtterance
-        owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
+        owner=purpose;partial="";level=0f;stopping=finishing;result=onResult;probing=true
         error=null;recovery=null
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try {
@@ -92,10 +95,9 @@ internal class AksaraSpeechInput(private val context:Context){
                     ready={withContext(Dispatchers.Main.immediate){
                         if(generation==token){recognitionReady=true;probing=false}
                     }},
-                    preview={draft,amplitude->withContext(Dispatchers.Main.immediate){
-                        if(generation==token&&!stopping){partial=draft;level=amplitude}
+                    preview={draft->withContext(Dispatchers.Main.immediate){
+                        if(generation==token&&!stopping)partial=draft
                     }},
-                    // Live input level while the model is still preparing; the session is already capturing.
                     onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
                     shared=shared,from=from)
                 if(generation==token){
@@ -178,6 +180,7 @@ internal class AksaraSpeechInput(private val context:Context){
         pcm=capture
         RuntimeTelemetry.speechSession(requestedEngine(),if(system)"android-system" else "android-on-device",capture.source)
         strikes=0;purposeCallback=onResult
+        captureStartedAt=SystemClock.elapsedRealtime();lastTextAt=0L
         attemptLanguage=language;attemptSystem=system;failures=0;languageRetried=false;lastSpeechEnd=null;pendingText=""
         owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
         // The capture already buffers audio, so the UI can be ready before the recogniser connects.
@@ -185,6 +188,7 @@ internal class AksaraSpeechInput(private val context:Context){
         try{
             val engine=newRecognizer(system)
             recognizer=engine
+            if(!system)watch(token)
             if(Build.VERSION.SDK_INT>=33&&!system)probeThenBegin(engine,token,purpose,language,onResult) else beginRecognition(token)
             return true
         }catch(e:Exception){
@@ -288,7 +292,7 @@ internal class AksaraSpeechInput(private val context:Context){
         private val transcript=SpeechSegments()
         private fun current()=generation==token&&recognitionSession==session
         private fun update(raw:String){
-            pendingText=transcript.preview(raw)
+            pendingText=transcript.preview(raw);lastTextAt=SystemClock.elapsedRealtime()
             if(!stopping)partial=sessionSegments.preview(pendingText)
         }
         override fun onReadyForSpeech(params:Bundle?){if(current())heardService=true}
@@ -332,7 +336,7 @@ internal class AksaraSpeechInput(private val context:Context){
             strikes++
             Log.i("AksaraSpeech","recogniser did not take app audio ranMs=$ran unreadBytes=$unread heard=$heardService code=$code source=${pcm?.source} strikes=$strikes")
             if(strikes>=SpeechAudioSourceProbe.STRIKES){useBuiltInEngine();return}
-        }else if(clean.isNotBlank())strikes=0
+        }else if(clean.isNotBlank()){strikes=0;muteSessions=0}
         if(clean.isNotBlank()){
             sessionSegments.add(clean)
             failures=0
@@ -367,6 +371,27 @@ internal class AksaraSpeechInput(private val context:Context){
         scheduleRestart(token,delay,kind==SpeechRestartPolicy.Kind.RECREATE)
     }
 
+    /** Not one word yet, although the person has been speaking. */
+    private fun wordless()=pendingText.isBlank()&&sessionSegments.text().isBlank()
+
+    /**
+     * A service can hold a session open and return nothing, or keep every word for the end. Neither ever ends the
+     * session, so it is watched while the person speaks: the built-in engine takes over the same recording and shows
+     * the words, including those already spoken.
+     */
+    private fun watch(token:Long){
+        handler.postDelayed({
+            if(generation==token&&owner!=null&&!stopping&&wordless()){
+                val voiced=pcm?.voicedMs?:0L
+                if(!SpeechPatience.mute(voiced,SystemClock.elapsedRealtime()-captureStartedAt))watch(token)
+                else{
+                    if(++muteSessions>=SpeechAudioSourceProbe.STRIKES)AndroidAudioSource.markUnsupported(context)
+                    handOffToBundled("recogniser returned no words for ${voiced}ms of speech")
+                }
+            }
+        },SpeechPatience.WATCH_MS)
+    }
+
     /** The recognition service demonstrably does not read app-owned audio; continue on the built-in engine. */
     private fun useBuiltInEngine(){
         owner?:return
@@ -384,11 +409,11 @@ internal class AksaraSpeechInput(private val context:Context){
      * so words spoken before the hand-over are transcribed and the user never has to start again.
      * Text the Android recogniser already finalised is kept in front of the bundled transcript.
      */
-    private fun handOffToBundled(reason:String):Boolean{
+    private fun handOffToBundled(reason:String,finishing:Boolean=false):Boolean{
         val purpose=owner?:return false
         val callback=purposeCallback?:return false
-        if(purpose=="hold"||!BundledSpeech.isAvailable(context))return false
-        val capture=pcm?.takeIf{it.isRunning}
+        if(!BundledSpeech.isAvailable(context))return false
+        val capture=pcm?.takeIf{it.isRunning||finishing}
         val earlier=sessionSegments.text().trim()
         // Audio the Android recogniser already turned into text is not decoded twice.
         val from=capture?.let{if(earlier.isBlank())null else SpeechReplay.resumeCursor(it.ring.written,it.ring.oldest(),lastSpeechEnd)}
@@ -397,7 +422,7 @@ internal class AksaraSpeechInput(private val context:Context){
         pendingFallbackReason="$reason; continued on built-in engine"
         RuntimeTelemetry.speechNote("speech session handed to built-in engine: $reason")
         val deliver:(String)->Unit=if(earlier.isBlank())callback else {text->callback(listOf(earlier,text).filter(String::isNotBlank).joinToString(" "))}
-        return startSherpa(purpose,deliver,capture,from)
+        return startSherpa(purpose,deliver,capture,from,finishing)
     }
 
     private fun failureMessage(code:Int?)=when(code){
@@ -428,6 +453,9 @@ internal class AksaraSpeechInput(private val context:Context){
         if(owner==null)return
         val callback=result
         val text=sessionSegments.preview(pendingText).trim()
+        // The service stayed silent but somebody spoke: the recording is still here, so read it instead of giving up.
+        val spoken=stopping&&SpeechPatience.spoken(pcm?.voicedMs?:0L)
+        if(text.isBlank()&&spoken&&handOffToBundled("recogniser returned nothing after Done",finishing=true))return
         release()
         if(text.isBlank()){error=failure?:"No speech recognized";return}
         error=failure
@@ -441,6 +469,7 @@ internal class AksaraSpeechInput(private val context:Context){
         if(owner==null||stopping)return
         sherpaCapture?.let{stopping=true;level=0f;it.finish();return}
         stopping=true;level=0f
+        pcm?.closeMicrophone()
         val active=sink
         if(active==null){completeAndroid();return}
         // Flush every captured byte, then end the audio so the service finalises its text.
@@ -448,15 +477,24 @@ internal class AksaraSpeechInput(private val context:Context){
         runCatching{recognizer?.stopListening()}
         // Finalisation is bounded; whatever the service has by then is kept.
         timeout?.let(handler::removeCallbacks)
-        val finalize=Runnable{if(owner!=null)completeAndroid()}
-        timeout=finalize;handler.postDelayed(finalize,FINALIZE_MS)
+        awaitLastWords(generation,SystemClock.elapsedRealtime())
+    }
+    private fun awaitLastWords(token:Long,doneAt:Long){
+        val check=Runnable{
+            if(generation==token&&owner!=null){
+                val now=SystemClock.elapsedRealtime()
+                if(SpeechPatience.settled(now-doneAt,now-maxOf(lastTextAt,doneAt)))completeAndroid() else awaitLastWords(token,doneAt)
+            }
+        }
+        timeout=check;handler.postDelayed(check,FINALIZE_STEP_MS)
     }
     fun cancel(){release();error=null;recovery=null}
     private fun release(){
         generation++;recognitionSession++;sessionOpen=false;probing=false;recognitionReady=false;pendingText=""
         timeout?.let(handler::removeCallbacks);timeout=null
-        sherpaCapture?.finish();sherpaCapture=null
         sherpaJob?.cancel();sherpaJob=null
+        // The microphone is free from here, not when the decoder gets round to noticing.
+        sherpaCapture?.let{it.close();VoiceCaptureOwner.lease.release(it)};sherpaCapture=null
         sink?.abort();sink=null
         pcm?.stop();pcm=null
         val engine=recognizer;recognizer=null
@@ -464,7 +502,11 @@ internal class AksaraSpeechInput(private val context:Context){
         engine?.let{runCatching{it.cancel()};runCatching{it.destroy()}}
         VoiceCaptureOwner.lease.release(this)
     }
-    private companion object{const val FINALIZE_MS=6_000L}
+    private companion object{
+        const val FINALIZE_STEP_MS=300L
+        /** Sessions in this process in which the service heard speech and wrote nothing. */
+        var muteSessions=0
+    }
 }
 
 /** How Android recogniser endings are treated. Endpointing is normal; only repeated hard failures stop a session. */

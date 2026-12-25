@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const B=require("../netlify/functions/aksara-shared-brain"),H=require("../netlify/functions/lib/aksara-horde-queue"),C=require("../studio-antara-config");
 // All canonical text (compact core, persona and every retrievable section). Retrieval is covered in the native gateway suite.
 const ALL=B.CORE+"\n"+B.PERSONA+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
-test("one brain has product, engines and provider boundaries",()=>{for(const name of ["Native System Bridge","Kali Linux","OpenCode","Hermes","/agent","Studio Antara","Deep Research","SEA Lion","Crow LLM","Horde"])assert.ok(ALL.includes(name),name);assert.equal(B.attach(B.attach("task")),B.attach("task"));});
+test("one brain has product, engines and provider boundaries",()=>{for(const name of ["Native System Bridge","Kali Linux","OpenCode","/agent","Studio Antara","Deep Research","SEA Lion","Crow LLM","Horde"])assert.ok(ALL.includes(name),name);assert.equal(B.attach(B.attach("task")),B.attach("task"));});
 test("Horde signed receipt expires and cannot be modified",()=>{const env={AIHORDE_API_KEY:"test-secret"},id="12345678-1234-1234-1234-123456789abc",now=1790000000000;const receipt=H.issue(id,env,now);assert.equal(H.verify(receipt,env,now),id);assert.throws(()=>H.verify(receipt.replace(/^1/,"2"),env,now));assert.throws(()=>H.verify(receipt,env,now+600001));});
 test("Horde Studio square configuration never charges Cloudflare neurons",()=>{const s=C.settings({prompt:"test image",model:"horde"});assert.equal(s.width,512);assert.equal(C.estimate(s),0);assert.throws(()=>C.settings({prompt:"test image",model:"horde",ratio:"9:16"}));});
 
@@ -12,12 +12,12 @@ test("Horde Studio submits an explicit job and returns a signed receipt without 
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
- assert.equal(B.REVISION,29);
+ assert.equal(B.REVISION,31);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const value of ["BYOK","Hybrid","Camera","Lightning Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation","Benchmark","Gemini Live","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
- // Kilo serves Adaptive Chat from the device as well as Hermes, and no provider is promised to be online.
- assert.match(ALL,/Kilo digunakan oleh Adaptive dalam Chat; Hermes dalam Cortex mempunyai laluan Kilo sendiri/);
+ // Kilo serves Adaptive Chat from the device and no provider is promised to be online.
+ assert.match(ALL,/Kilo digunakan oleh Adaptive dalam Chat, bukan oleh agent Cortex/);
  assert.match(ALL,/Configured atau Ready bukan bukti Online/);
  // Chat Skill Plugins/registry were retired; Skills and generic MCP live in Cortex.
  for(const gone of ["Aksara Intelligence V9","100 core playbook","Skill (dahulu Skill Plugins)"])assert.ok(!ALL.includes(gone),gone);

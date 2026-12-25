@@ -93,7 +93,7 @@ class CortexDoctorHealthTest {
         assertEquals("GCC",c.label); assertEquals(false,c.required); assertEquals("compile, link, execute",c.detail)
         val old=CortexDoctorHealth.evidence("[FAIL 2] C link")!!
         assertEquals(Status.FAILED,old.status); assertEquals("C link",old.label); assertNull(old.required)
-        val dependency=CortexDoctorHealth.evidence("[MISSING/DEGRADED] Hermes -> rg -> ripgrep (not registered): binary missing")!!
+        val dependency=CortexDoctorHealth.evidence("[MISSING/DEGRADED] OpenCode -> rg -> ripgrep (not registered): binary missing")!!
         assertEquals(Status.FAILED,dependency.status); assertEquals("binary missing",dependency.detail)
         assertEquals(Status.FAILED,CortexDoctorHealth.evidence("[MISSING] GCC")!!.status)
         assertEquals(Status.NOT_TESTED,CortexDoctorHealth.evidence("[FOUND] git present (not execution tested)")!!.status)

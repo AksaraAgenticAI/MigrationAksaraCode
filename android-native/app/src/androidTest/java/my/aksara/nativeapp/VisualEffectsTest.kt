@@ -180,4 +180,34 @@ class VisualEffectsTest {
         waterMoves();listeners(1)
         assertEquals(1,waterThreads())
     }
+
+    /** The mean colour at the lower left, where the two pictures differ most and no kitten moves. */
+    private fun corner():IntArray{
+        val shot=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val sum=LongArray(3);var count=0L
+        for(y in shot.height*3/4 until shot.height*19/20 step 23)for(x in 8 until shot.width/3 step 23){
+            val pixel=shot.getPixel(x,y);count++
+            sum[0]+=(pixel shr 16 and 255).toLong();sum[1]+=(pixel shr 8 and 255).toLong();sum[2]+=(pixel and 255).toLong()
+        }
+        return IntArray(3){(sum[it]/count).toInt()}
+    }
+    private fun far(a:IntArray,b:IntArray)=(0..2).sumOf{abs(a[it]-b[it])}
+
+    /** The kittens' eyes were once drawn over the picture of the mist, because the picture of the wallpaper before stayed. */
+    @Test fun aLiveWallpaperNeverKeepsThePictureOfTheOneBefore(){
+        val kittens="live:a_parliament_of_kittens";val mist="live:rose_in_the_mist"
+        val wallpaper=androidx.compose.runtime.mutableStateOf(kittens)
+        aksara.screen=ActivityScenario.launch(VisualTestActivity::class.java)
+        aksara.screen.onActivity{it.setContent{my.aksara.nativeapp.feature.chat.LiveShaderWallpaper(wallpaper.value,Modifier.fillMaxSize())}}
+        Thread.sleep(3_000);val first=corner()
+        aksara.main{wallpaper.value=mist}
+        var other=first
+        aksara.until("the mist replaces the kittens",detail={"${first.toList()} ${other.toList()}"}){other=corner();far(first,other)>60}
+        repeat(3){
+            aksara.main{wallpaper.value=kittens}
+            aksara.until("the kittens are back",detail={"${first.toList()} ${corner().toList()}"}){far(first,corner())<30}
+            aksara.main{wallpaper.value=mist}
+            aksara.until("the mist is back",detail={"${other.toList()} ${corner().toList()}"}){far(other,corner())<30}
+        }
+    }
 }
