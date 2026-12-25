@@ -69,6 +69,8 @@ internal fun Modifier.liveWallpaperTouch(): Modifier = pointerInput(Unit) {
 
 /** Ambient motion is slow; 30 frames a second keeps it smooth and halves shader and glass-blur work. */
 private const val LIVE_FRAME_NANOS = 30_000_000L
+/** For the half second of a blink: every refresh of a 60 Hz display. */
+private const val LIVE_SWIFT_NANOS = 15_000_000L
 /** Short enough to be awake for the frame that is due on any display. */
 private const val LIVE_REST_MILLIS = 20L
 private const val DAY_MILLIS = 86_400_000L
@@ -93,6 +95,7 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
     val art by produceState(LiveArtwork.cached(liveMaps(id)), id) {
         if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, liveMaps(id)) }
     }
+    val scene = remember(id) { if (id == "live:rose_in_the_mist") MistScene() else KittenScene() }
     val time = remember { mutableLongStateOf(System.nanoTime()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(id) {
@@ -103,16 +106,15 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             while (true) {
                 var moved = false
                 withInfiniteAnimationFrameNanos { now ->
-                    if (now - last >= LIVE_FRAME_NANOS) { last = now; time.longValue = now; moved = true }
+                    if (now - last >= if (scene.swift) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS) { last = now; time.longValue = now; moved = true }
                 }
                 // Let the main thread sleep instead of waking for every refresh of the display in between.
-                if (moved) kotlinx.coroutines.delay(LIVE_REST_MILLIS)
+                if (moved && !scene.swift) kotlinx.coroutines.delay(LIVE_REST_MILLIS)
             }
         }
     }
     val images = art
     if (images == null) { StillWallpaper(id, modifier); return }
-    val scene = remember(id) { if (id == "live:rose_in_the_mist") MistScene() else KittenScene() }
     val programs = remember(id, images) {
         source.map { code ->
             val shader = RuntimeShader(code)

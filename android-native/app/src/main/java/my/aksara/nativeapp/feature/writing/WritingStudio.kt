@@ -107,6 +107,10 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
     }}
     if(exporting&&document!=null)ExportDialog(model,document,document.displayTitle(untitled),onCard={exporting=false;card=document}){exporting=false}
     card?.let{page->PoemCardDialog(remember(page){CardContent(WritingText.plain(page.sheets),page.title,face=WritingExport.typeface(context,page.face))}){card=null}}
+    WritingProblemDialog(model)
+}
+
+@Composable internal fun WritingProblemDialog(model:WritingViewModel) {
     model.problem?.let{problem->
         AksaraGlassAlertDialog({model.problem=null},title={AksaraText(uiLabel("Not completed","Tidak selesai"),size=17f,weight=600)},
             text={AksaraText(when(problem){
@@ -118,7 +122,8 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
 }
 
 @Composable private fun WritingShelfView(model:WritingViewModel,untitled:String,onClose:()->Unit,onRename:(String)->Unit,onDelete:(String)->Unit) {
-    val shelf=model.shelf
+    // The poems stand in the Library.
+    val shelf=remember(model.shelf){model.shelf?.let{it.copy(documents=it.documents.filterNot(WritingDocument::poem))}}
     val locale=if(uiLabel("en","ms")=="en")Locale.ENGLISH else Locale.forLanguageTag("ms-MY")
     val copySuffix=uiLabel(" copy"," salinan")
     Column(Modifier.fillMaxSize()){
@@ -183,9 +188,9 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
     }
 }
 
-@Composable private fun RenameDialog(title:String,hint:String,onDismiss:()->Unit,onSave:(String)->Unit) {
+@Composable internal fun RenameDialog(title:String,hint:String,onDismiss:()->Unit,onSave:(String)->Unit) {
     var name by rememberSaveable{mutableStateOf(title)}
-    val label=uiLabel("Draft title","Tajuk draf")
+    val label=uiLabel("Title","Tajuk")
     AksaraGlassAlertDialog(onDismiss,title={AksaraText(uiLabel("Rename","Namakan semula"),size=17f,weight=600)},text={
         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=52.dp),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             BasicTextField(name,{name=it.take(120)},Modifier.fillMaxWidth().padding(14.dp).semantics{contentDescription=label},singleLine=true,

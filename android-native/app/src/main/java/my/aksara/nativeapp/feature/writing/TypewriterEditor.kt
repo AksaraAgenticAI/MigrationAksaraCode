@@ -58,7 +58,7 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
  * reaches the platen it stays there and the paper is fed up behind it. The type guide follows the caret. All of it
  * follows the real text layout.
  */
-@Composable internal fun TypewriterEditor(model:WritingViewModel,document:WritingDocument,untitled:String,onBack:()->Unit,onRename:()->Unit,onExport:()->Unit) {
+@Composable internal fun TypewriterEditor(model:WritingViewModel,document:WritingDocument,untitled:String,onBack:()->Unit,onRename:()->Unit,onExport:(()->Unit)?,footer:(@Composable ()->Unit)?=null) {
     val context=LocalContext.current;val view=LocalView.current;val density=LocalDensity.current
     val motion=aksaraMotionAllowed()
     val machine=remember{TypewriterSound(context)}
@@ -112,7 +112,7 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
     BoxWithConstraints(Modifier.fillMaxSize()){val surface=maxHeight;Column(Modifier.fillMaxSize()){
         EditorialHeader(document.title.ifBlank{untitled},onBack,Modifier.padding(horizontal=8.dp)){
             EditorialAction("pencil",uiLabel("Rename","Namakan semula"),onRename)
-            EditorialAction("share",uiLabel("Share and export","Kongsi dan eksport"),onExport)
+            if(onExport!=null)EditorialAction("share",uiLabel("Share and export","Kongsi dan eksport"),onExport)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
             AksaraText("${model.words} "+uiLabel(if(model.words==1)"word" else "words","perkataan"),Modifier.weight(1f),size=12f,line=16f,color=AksaraUnifiedGlass.secondary,tabularNums=true)
@@ -188,6 +188,9 @@ import my.aksara.nativeapp.feature.library.EditorialHeader
             EditorialAction("sheet-new",uiLabel("New sheet after this one","Helaian baharu selepas ini"),{model.insertSheet()})
             if(document.sheets.size>1&&field.text.isEmpty())EditorialAction("trash",uiLabel("Remove this empty sheet","Buang helaian kosong ini"),{model.removeEmptySheet()})
         }
+        // The keyboard needs the room; what comes after writing waits until it is closed.
+        @OptIn(ExperimentalLayoutApi::class)
+        if(footer!=null&&!WindowInsets.isImeVisible)footer()
     }}
 }
 

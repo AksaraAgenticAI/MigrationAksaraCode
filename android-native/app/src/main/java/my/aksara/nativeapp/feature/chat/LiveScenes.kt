@@ -22,6 +22,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -29,6 +30,8 @@ import kotlin.math.sin
  * where a leaf falls, how far a gust has come) is worked out here once a frame; the shader only draws it.
  */
 internal interface LiveScene {
+    /** Something is moving that thirty frames a second would show in steps. */
+    val swift: Boolean get() = false
     /** [seconds] never goes back. [finger] is where the person touches, in artwork pixels, or null. */
     fun advance(seconds: Double, finger: FloatArray?)
     /** What the scene can feel around it: the [hour] of the day, 0 to 24, and whether music plays. */
@@ -48,6 +51,17 @@ private fun part(x: Double) = x - floor(x)
 private fun chance(a: Double, b: Double) = part(sin(a * 127.1 + b * 311.7) * 43758.5453)
 private fun chance(a: Int, b: Int) = chance(a.toDouble(), b.toDouble())
 private fun ease(from: Double, to: Double, x: Double): Double { val t = ((x - from) / (to - from)).coerceIn(0.0, 1.0); return t * t * (3 - 2 * t) }
+/**
+ * One closing and opening of the lids. They set off and arrive softly, meet for a moment, and open more slowly than they
+ * closed: quickly at first and then ever slower, the way an eyelid is let go.
+ */
+internal fun blink(t: Double, close: Double, hold: Double, open: Double): Double {
+    if (t <= 0 || t >= close + hold + open) return 0.0
+    fun soft(x: Double) = x * x * x * (x * (x * 6 - 15) + 10)
+    if (t < close) return soft(t / close)
+    val back = ((t - close - hold) / open).coerceIn(0.0, 1.0)
+    return 1 - soft(back.pow(.78))
+}
 /** How sleepy the hour is: 0 by day, 1 from eleven at night to five. */
 internal fun drowsiness(hour: Double) = if (hour < 12) 1 - ease(5.0, 7.5, hour) else ease(20.0, 23.0, hour)
 /** The liveliest hours are those of the morning. */
@@ -169,6 +183,8 @@ internal class KittenScene : LiveScene {
             }
             body.put(i * 4, kitten.lean[0], kitten.lean[1], kitten.lag[0], kitten.lag[1])
             val lid = lid(i, kitten, stroking, tired)
+            if (i == 0) lids = 0.0
+            lids = maxOf(lids, abs(lid - look[i * 4 + 2]) / step)
             kitten.pupil += ((if (alert) .20 else .03 * sin(now * .6 + i)) - kitten.pupil) * (1 - exp(-step * 3))
             val breath = sin(now * (1.75 + .35 * chance(i, 9)) + i * 1.7)
             pose.put(i * 4, kitten.pose[0], kitten.pose[1], kitten.pose[2] + .006 * breath, breath)
@@ -185,6 +201,9 @@ internal class KittenScene : LiveScene {
         }
     }
 
+    /** How fast the quickest lid moves, in closings a second. */
+    private var lids = 0.0
+    override val swift get() = lids > .6
     private fun stroked(kitten: Kitten) = now - kitten.stroked < 3.2
 
     /** What a kitten is up to. Of the five, always two are [TOGETHER]; each changes over in its own time. */
@@ -197,18 +216,24 @@ internal class KittenScene : LiveScene {
 
     /** How far the lids have closed, 0 to 1. */
     private fun lid(i: Int, kitten: Kitten, stroking: Boolean, tired: Double): Double {
-        val every = 2.9 + 1.9 * chance(i, 7)
-        val blink = now / every + i * .29
-        val t = part(blink) * every
-        val kind = chance(floor(blink).toInt(), i + 41)
-        var lid = ease(.0, .09, t) * (1 - ease(.13, .31, t))
-        if (kind < .24) lid = maxOf(lid, ease(.42, .5, t) * (1 - ease(.54, .7, t)))
-        if (kind > .80) lid = ease(.0, .5, t) * (1 - ease(1.25, 1.95, t)) // a slow blink: "I trust you"
-        if (i == SLEEPY) { val doze = part(now / 27 + .55) * 27; lid = maxOf(lid, ease(.0, 2.6, doze) * (1 - ease(8.2, 8.5, doze))) }
+        val every = 4.6 + 2.2 * chance(i, 7)
+        val turn = now / every + i * .29
+        val round = floor(turn).toInt()
+        val kind = chance(round, i + 41)
+        // Never at an even beat, and no two alike.
+        val t = part(turn) * every - (every - 3.6) * chance(round, i + 43)
+        val pace = .88 + .3 * chance(round, i + 47)
+        var lid = when {
+            kind > .70 -> blink(t / pace, .62, .34, 1.15) // a slow blink: "I trust you"
+            kind > .56 -> .55 * blink(t / pace, .20, .02, .46) // half a one
+            else -> blink(t / pace, .19, .05, .48)
+        }
+        if (kind < .16) lid = maxOf(lid, .8 * blink(t / pace - .80, .18, .03, .52))
+        if (i == SLEEPY) { val doze = part(now / 27 + .55) * 27; lid = maxOf(lid, ease(.0, 2.6, doze) * (1 - ease(8.2, 9.3, doze))) }
         // At night the lids are heavy, and each of them nods off in its own time.
         lid = maxOf(lid, .30 * tired, .42 * kitten.rest)
-        if (i != SLEEPY) { val length = 31.0 + 6 * i; val doze = part(now / length + i * .37) * length; lid = maxOf(lid, tired * ease(.0, 2.8, doze) * (1 - ease(11.0, 11.5, doze))) }
-        if (stroking) lid = maxOf(lid, ease(.0, .35, now - kitten.stroked) * (1 - ease(2.6, 3.2, now - kitten.stroked)))
+        if (i != SLEEPY) { val length = 31.0 + 6 * i; val doze = part(now / length + i * .37) * length; lid = maxOf(lid, tired * ease(.0, 2.8, doze) * (1 - ease(11.0, 12.3, doze))) }
+        if (stroking) lid = maxOf(lid, ease(.0, .45, now - kitten.stroked) * (1 - ease(2.3, 3.2, now - kitten.stroked)))
         return lid
     }
 

@@ -24,4 +24,5 @@ dependencies {
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.material3:material3")
     api("androidx.compose.ui:ui")
+    api("androidx.activity:activity-compose:1.13.0")
 }

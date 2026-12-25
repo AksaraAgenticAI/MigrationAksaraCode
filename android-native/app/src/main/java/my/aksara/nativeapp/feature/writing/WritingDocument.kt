@@ -37,7 +37,9 @@ internal enum class TypeFace(val label:String) { MONO("Mono"),MONO_BOLD("Mono Bo
 internal data class WritingDocument(
     val id:String,val title:String="",val sheets:List<WritingSheet> = listOf(WritingSheet()),
     val paper:PaperStyle=PaperStyle.IVORY,val ink:InkStyle=InkStyle.BLACK,val face:TypeFace=TypeFace.MONO,val size:Int=17,
-    val created:Long=0L,val updated:Long=0L
+    val created:Long=0L,val updated:Long=0L,
+    /** Stands among the poems of the Library instead of the drafts of the Typewriter. */
+    val poem:Boolean=false
 ) {
     val inkColor get()=if(paper.dark)ink.onDark else ink.ink
     /** The name shown when none was given: the first words actually written. */
@@ -119,7 +121,7 @@ internal object WritingSheets {
 internal object WritingCodec {
     fun encode(document:WritingDocument):String = JSONObject().put("version",1).put("id",document.id).put("title",document.title)
         .put("paper",document.paper.name).put("ink",document.ink.name).put("face",document.face.name).put("size",document.size)
-        .put("created",document.created).put("updated",document.updated)
+        .put("created",document.created).put("updated",document.updated).apply{if(document.poem)put("shelf","poem")}
         .put("sheets",JSONArray().apply{document.sheets.forEach{sheet->
             put(JSONObject().put("text",sheet.text).put("flows",sheet.flows).put("strikes",JSONArray().apply{sheet.strikes.forEach{put(it.start);put(it.end)}}))
         }}).toString()
@@ -136,7 +138,7 @@ internal object WritingCodec {
         }.ifEmpty{listOf(WritingSheet())}
         fun <T:Enum<T>> named(values:List<T>,key:String)=root.optString(key).let{name->values.firstOrNull{it.name==name}?:values.first()}
         return WritingDocument(id,root.optString("title"),sheets,named(PaperStyle.entries,"paper"),named(InkStyle.entries,"ink"),
-            named(TypeFace.entries,"face"),root.optInt("size",17).coerceIn(12,30),root.optLong("created"),root.optLong("updated"))
+            named(TypeFace.entries,"face"),root.optInt("size",17).coerceIn(12,30),root.optLong("created"),root.optLong("updated"),root.optString("shelf")=="poem")
     }
 }
 
@@ -146,10 +148,10 @@ internal data class WritingShelf(val documents:List<WritingDocument>,val unreada
 internal class WritingStore(private val folder:File,private val clock:()->Long=System::currentTimeMillis) {
     private fun valid(id:String)=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
     private fun file(id:String):File {require(valid(id)){"Invalid document"};return File(folder,"$id.json")}
-    fun create(like:WritingDocument?=null):WritingDocument {
+    fun create(like:WritingDocument?=null,poem:Boolean=false):WritingDocument {
         val now=clock()
         return WritingDocument(UUID.randomUUID().toString(),paper=like?.paper?:PaperStyle.IVORY,ink=like?.ink?:InkStyle.BLACK,
-            face=like?.face?:TypeFace.MONO,size=like?.size?:17,created=now,updated=now)
+            face=like?.face?:TypeFace.MONO,size=like?.size?:17,created=now,updated=now,poem=poem)
     }
     @Synchronized fun list():WritingShelf {
         var unreadable=0

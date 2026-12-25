@@ -1,3 +1,20 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index f74b41e..fb9268f 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -56,11 +56,10 @@
+         <activity
+             android:name="com.mochyy.mochymusic.MainActivity"
+             android:process=":music"
+-            android:taskAffinity="${applicationId}.music"
+             android:exported="true"
+             android:label="@string/app_name"
+             android:icon="@mipmap/ic_launcher"
+-            android:launchMode="singleTask"
++            android:launchMode="singleTop"
+             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+             android:enableOnBackInvokedCallback="true"
+             android:theme="@style/Theme.Mochy.Starting"
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/App.kt b/app/src/main/kotlin/com/mochyy/mochymusic/App.kt
 index e93f431..c501350 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/App.kt
@@ -23,7 +40,7 @@ index e93f431..c501350 100644
              started = App(application).also { it.onCreate() }
          }
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
-index 6016366..f46d58f 100644
+index 6016366..35cc229 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
 @@ -231,6 +231,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,7 +51,24 @@ index 6016366..f46d58f 100644
  import timber.log.Timber
  import javax.inject.Inject
  
-@@ -1319,6 +1320,7 @@ class MainActivity : ComponentActivity() {
+@@ -464,14 +465,8 @@ class MainActivity : ComponentActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+         installSplashScreen().handOffToLaunchIntro { introPlays }
+         super.onCreate(savedInstanceState)
+-        // the host opens this activity by name, a plain start without anything to open
+-        introRequested = savedInstanceState == null && (intent?.action ?: Intent.ACTION_MAIN) == Intent.ACTION_MAIN && intent?.data == null
+-        if (introRequested) LaunchGate.begin() else LaunchGate.skip()
+-        if (introRequested) {
+-            animationPreload = lifecycleScope.launch {
+-                com.mochyy.mochymusic.ui.launch.preloadAnimations(applicationContext)
+-            }
+-        }
++        // Aksara stays on screen until the first frame is drawn, so there is no intro to bridge anything
++        lifecycleScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { LaunchGate.openQuietly() }
+         // the first start after an import says so once the intro is out of the way
+         com.mochyy.mochymusic.importer.transfer.TransferRestore.takeRestoredNote(this)?.let { note ->
+             lifecycleScope.launch {
+@@ -1319,6 +1314,7 @@ class MainActivity : ComponentActivity() {
                                                  },
                                              )
                                      ) {
@@ -71,6 +105,67 @@ index 3a2f0a2..5224af0 100644
          onDismissRequest = onDismiss,
          sheetState = bottomSheetState,
          modifier = modifier
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkNotices.kt b/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkNotices.kt
+index 21158ad..5112005 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkNotices.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkNotices.kt
+@@ -57,7 +57,7 @@ internal object PhoneLinkNotices {
+         val open = android.app.PendingIntent.getActivity(
+             context,
+             1,
+-            Intent(context, MainActivity::class.java).setAction(PhoneLinkService.ActionOpenTvLink),
++            Intent(context, MainActivity::class.java).setAction(PhoneLinkService.ActionOpenTvLink).addFlags(my.aksara.look.AksaraHome.KEEP),
+             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+         )
+         // one notice that's replaced each time, so a tv syncing all evening leaves one line, not a pile
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkService.kt b/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkService.kt
+index 74eef64..dfd1356 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkService.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/link/phone/PhoneLinkService.kt
+@@ -150,7 +150,7 @@ class PhoneLinkService : Service() {
+         val open = android.app.PendingIntent.getActivity(
+             this,
+             0,
+-            Intent(this, MainActivity::class.java).setAction(ActionOpenTvLink),
++            Intent(this, MainActivity::class.java).setAction(ActionOpenTvLink).addFlags(my.aksara.look.AksaraHome.KEEP),
+             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+         )
+         return NotificationCompat.Builder(this, ChannelId)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/IslandLyrics.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/IslandLyrics.kt
+index dd776ef..c7b59f6 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/IslandLyrics.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/IslandLyrics.kt
+@@ -73,7 +73,7 @@ class IslandLyrics(
+     private var broken = false
+ 
+     private val openApp by lazy {
+-        PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
++        PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP), PendingIntent.FLAG_IMMUTABLE)
+     }
+ 
+     @Volatile
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
+index 108d8d5..ed9237e 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
+@@ -1149,7 +1149,7 @@ class MusicService :
+             val pending = PendingIntent.getActivity(
+                 this,
+                 0,
+-                Intent(this, MainActivity::class.java),
++                Intent(this, MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),
+                 PendingIntent.FLAG_IMMUTABLE
+             )
+             val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+@@ -1236,7 +1236,7 @@ class MusicService :
+                     PendingIntent.getActivity(
+                         this,
+                         0,
+-                        Intent(this, MainActivity::class.java),
++                        Intent(this, MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),
+                         PendingIntent.FLAG_IMMUTABLE,
+                     ),
+                 // the same cover comes back done at once, so a new car lyric line doesn't blank the picture while it loads again
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Dialog.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Dialog.kt
 index 28f967f..1695479 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Dialog.kt
@@ -436,6 +531,26 @@ index 6a100fb..7d3258f 100644
                  .then(if (toastBorder != null) Modifier.border(toastBorder, toastShape) else Modifier)
              .pointerInput(toast.id) {
                  // dragging up closes it; it follows the finger only that way
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/launch/LaunchIntro.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/launch/LaunchIntro.kt
+index 3b3f00c..4bd24a4 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/launch/LaunchIntro.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/launch/LaunchIntro.kt
+@@ -89,6 +89,15 @@ object LaunchGate {
+         introDone.value = true
+     }
+ 
++    /** opened from Aksara, which is on screen until the first frame: no splash and no intro, and the heavy work still leaves the first frames alone */
++    suspend fun openQuietly() {
++        holdHome = false
++        splashGone.value = true
++        introDone.value = false
++        kotlinx.coroutines.delay(1_200L)
++        introDone.value = true
++    }
++
+     /** the system splash has stepped aside; the app's own mark is the one on screen now */
+     fun onSplashGone() {
+         splashGone.value = true
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
 index ba06b7a..af1a905 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
@@ -502,7 +617,7 @@ index adf06f8..08e36d7 100644
          Row(
              verticalAlignment = Alignment.CenterVertically,
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
-index 225e6ea..cce1b86 100644
+index 225e6ea..7e68a9b 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
 @@ -1893,6 +1893,7 @@ fun HomeScreen(
@@ -522,6 +637,15 @@ index 225e6ea..cce1b86 100644
                                  }
                              }
                      )
+@@ -1989,6 +1990,8 @@ fun HomeScreen(
+                         )
+                     }
+ 
++                    Spacer(Modifier.weight(1f))
++                    my.aksara.look.DashboardButton(Modifier.launchRise(order = 0, distance = HomeTopBarRise), tint = Color.White)
+                     val (profileAnchorMod, openProfilePopup) = rememberProfilePopupAnchor(
+                         anchorId = "home",
+                         navController = navController,
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt
 index 07ca8dd..73e7b80 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt
@@ -745,6 +869,27 @@ index 6e82083..aa1eb32 100644
          contentAlignment = Alignment.Center,
      ) {
          Icon(painterResource(R.drawable.headset_applemusic), null, tint = Color.White, modifier = Modifier.size(20.dp))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt
+index f4c8a9b..2544069 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt
+@@ -2,6 +2,7 @@
+ 
+ package com.mochyy.mochymusic.ui.screens.gesture
+ 
++import my.aksara.look.aksaraWallpaper
+ import android.widget.Toast
+ import androidx.compose.animation.Crossfade
+ import androidx.compose.animation.core.tween
+@@ -198,7 +199,7 @@ fun CustomisationScreen(navController: NavController) {
+             contentAlignment = Alignment.TopCenter,
+             modifier = Modifier
+                 .fillMaxSize()
+-                .background(Color.Black),
++                .aksaraWallpaper(Color.Black),
+         ) {
+             LazyColumn(
+                 state = listState,
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryLocalTab.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryLocalTab.kt
 index 42b8a16..e03e2af 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryLocalTab.kt
@@ -809,7 +954,7 @@ index b92c0fe..1f380f4 100644
          // only the list is recorded, the top bar draws this recording as its glass so recording the bar too made the node draw itself and crashed natively when a scroll settled with the title collapsed, and it's recorded while scrolling so the blur stays up
          Box(
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
-index 73aff46..788d0db 100644
+index 73aff46..a46edf8 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
 @@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
@@ -820,6 +965,19 @@ index 73aff46..788d0db 100644
  import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
  import com.mochyy.mochymusic.viewmodels.LibraryShelfKind
  import com.mochyy.mochymusic.ui.component.RemoteFocus
+@@ -49,9 +50,9 @@ enum class LibraryTab(val labelRes: Int, val shelf: LibraryShelfKind? = null) {
+     Imported(R.string.library_tab_imported),
+ }
+ 
+-internal val ChipTrack = Color(0xFF161618)
+-internal val Chip = Color(0xFF232326)
+-internal val ChipSelected = Color(0xFF3D3D41)
++internal val ChipTrack get() = LookTheme.cardFill(Color(0xFF161618))
++internal val Chip get() = if (LookTheme.glass) Color.Transparent else Color(0xFF232326)
++internal val ChipSelected get() = if (LookTheme.glass) Color(0x4DFFFFFF) else Color(0xFF3D3D41)
+ 
+ private val ChipTrackPadding = 3.dp
+ private val ChipGap = 4.dp
 @@ -172,7 +173,7 @@ fun LibraryManagePill(text: String, onClick: () -> Unit, modifier: Modifier = Mo
              contentAlignment = Alignment.Center,
              modifier = Modifier
@@ -1008,6 +1166,27 @@ index 806cd3b..a5dc626 100644
      ) {
          Spacer(Modifier.width(16.dp))
          Box(contentAlignment = Alignment.Center) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt
+index 7aef569..820858f 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt
+@@ -2,6 +2,7 @@
+ 
+ package com.mochyy.mochymusic.ui.screens.profiles
+ 
++import my.aksara.look.aksaraWallpaper
+ import android.app.Activity
+ import android.content.Context
+ import androidx.activity.compose.BackHandler
+@@ -210,7 +211,7 @@ fun WhosListening(onDone: () -> Unit) {
+                         else -> 1f
+                     }
+                 }
+-                .background(Color.Black)
++                .aksaraWallpaper(Color.Black)
+                 // nothing under it takes a touch while someone's being picked
+                 .pointerInput(Unit) { detectTapGestures { } },
+         )
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/recap/StatsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/recap/StatsScreen.kt
 index 4221c39..1694762 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/recap/StatsScreen.kt
@@ -1325,10 +1504,18 @@ index 7356412..f6a1254 100644
              ) {
                  Icon(
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
-index 020a64b..1560146 100644
+index 020a64b..85bc1a7 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
-@@ -185,6 +185,7 @@ import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
+@@ -2,6 +2,7 @@
+ 
+ package com.mochyy.mochymusic.ui.screens.settings
+ 
++import my.aksara.look.aksaraWallpaper
+ import com.mochyy.mochymusic.ui.component.BlurEffectCache
+ import com.mochyy.mochymusic.ui.component.rememberDeviceTilt
+ import androidx.activity.compose.BackHandler
+@@ -185,6 +186,7 @@ import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
  import com.mochyy.mochymusic.ui.screens.update.showAboutSheet
  import com.mochyy.mochymusic.ui.theme.CircleShape
  import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -1336,7 +1523,36 @@ index 020a64b..1560146 100644
  import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
  import com.mochyy.mochymusic.ui.utils.stableSystemBars
  import com.mochyy.mochymusic.utils.rememberPreference
-@@ -1233,7 +1234,7 @@ private fun ActionTile(
+@@ -480,11 +482,11 @@ fun ProfileScreen(navController: NavController) {
+     val bottomBarInset = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+ 
+     // the Mochy page, and over it the profile page when the card has been tapped
+-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
++    Box(modifier = Modifier.fillMaxSize().aksaraWallpaper(Color.Black)) {
+         BoxWithConstraints(
+             modifier = Modifier
+                 .fillMaxSize()
+-                .background(Color.Black)
++                .aksaraWallpaper(Color.Black)
+                 .onGloballyPositioned { coords ->
+                     val p = coords.positionOnScreen()
+                     if (kotlin.math.abs(p.x - rootOnScreen.x) > 0.5f || kotlin.math.abs(p.y - rootOnScreen.y) > 0.5f) {
+@@ -857,12 +859,12 @@ fun ProfileScreen(navController: NavController) {
+                     val sheetModifier = if (landscape) {
+                         Modifier
+                             .fillMaxWidth()
+-                            .background(Color.Black)
++                            .aksaraWallpaper(Color.Black)
+                     } else {
+                         Modifier
+                             .fillMaxWidth()
+                             .clip(RoundedCornerShape(topStart = SheetCornerDp, topEnd = SheetCornerDp))
+-                            .background(Color.Black)
++                            .aksaraWallpaper(Color.Black)
+                     }
+                     Column(
+                         modifier = sheetModifier
+@@ -1233,7 +1235,7 @@ private fun ActionTile(
              .height(114.dp)
              .tactilePressScale(interaction)
              .clip(ProfileCardShape)
@@ -1345,7 +1561,7 @@ index 020a64b..1560146 100644
              .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
              .padding(horizontal = 18.dp, vertical = 18.dp),
      ) {
-@@ -1274,7 +1275,7 @@ private fun MascotBannerCard(
+@@ -1274,7 +1276,7 @@ private fun MascotBannerCard(
              .height(94.dp)
              .tactilePressScale(interaction)
              .clip(ProfileCardShape)
@@ -1354,7 +1570,7 @@ index 020a64b..1560146 100644
              .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
              .padding(start = 16.dp, end = 20.dp),
      ) {
-@@ -1356,7 +1357,7 @@ private fun VersionCard(
+@@ -1356,7 +1358,7 @@ private fun VersionCard(
              .fillMaxWidth()
              .tactilePressScale(interaction)
              .clip(ProfileCardShape)
@@ -1363,7 +1579,7 @@ index 020a64b..1560146 100644
              .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onCardClick)
              .clipToBounds(),
      ) {
-@@ -1464,7 +1465,7 @@ private fun DeveloperCard(onClick: () -> Unit) {
+@@ -1464,7 +1466,7 @@ private fun DeveloperCard(onClick: () -> Unit) {
              .fillMaxWidth()
              .tactilePressScale(interaction)
              .clip(ProfileCardShape)
@@ -1372,7 +1588,7 @@ index 020a64b..1560146 100644
              .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
              .padding(horizontal = 18.dp, vertical = 16.dp),
      ) {
-@@ -1506,7 +1507,7 @@ private fun SocialsTile(onClick: () -> Unit) {
+@@ -1506,7 +1508,7 @@ private fun SocialsTile(onClick: () -> Unit) {
              .height(94.dp)
              .tactilePressScale(interaction)
              .clip(ProfileCardShape)
@@ -1381,7 +1597,7 @@ index 020a64b..1560146 100644
              .drawWithCache {
                  val topStar = buildRoundedStarPath(
                      center = Offset(size.width * 0.67f, size.height * 0.14f),
-@@ -1570,7 +1571,7 @@ private fun SupportTile(
+@@ -1570,7 +1572,7 @@ private fun SupportTile(
              .height(112.dp)
              .tactilePressScale(interaction)
              .clip(ProfileCardShape)
@@ -1390,7 +1606,7 @@ index 020a64b..1560146 100644
              .drawWithCache {
                  val star = buildRoundedStarPath(
                      center = Offset(size.width * 0.94f, size.height * 0.50f),
-@@ -1613,7 +1614,7 @@ private fun PlaygroundTile(
+@@ -1613,7 +1615,7 @@ private fun PlaygroundTile(
              .height(112.dp)
              .tactilePressScale(interaction)
              .clip(ProfileCardShape)
@@ -2025,10 +2241,18 @@ index c419597..d3e9100 100644
      ) {
          // on a tablet or a phone on its side the words stay in a readable column under the full-width banner
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
-index c532e58..336e9ab 100644
+index c532e58..28953a3 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
-@@ -44,6 +44,7 @@ import com.mochyy.mochymusic.di.ModulesEntryPoint
+@@ -2,6 +2,7 @@
+ 
+ package com.mochyy.mochymusic.ui.screens.settings.modules
+ 
++import my.aksara.look.aksaraWallpaper
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+@@ -44,6 +45,7 @@ import com.mochyy.mochymusic.di.ModulesEntryPoint
  import com.mochyy.mochymusic.modules.skin.ActiveSkin
  import com.mochyy.mochymusic.modules.skin.Takeover
  import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -2036,7 +2260,16 @@ index c532e58..336e9ab 100644
  import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
  import com.mochyy.mochymusic.ui.utils.stableStatusBarsPadding
  import dagger.hilt.android.EntryPointAccessors
-@@ -148,7 +149,7 @@ private fun ModuleSafetyBanner(
+@@ -106,7 +108,7 @@ private fun TakeoverPage(
+     val subject = rememberPageSubject(name, entry)
+     if (name == "mochy_settings") {
+         // settings takeover always pins a native escape bar above the module page so Modules and native Settings can never be hidden
+-        Column(Modifier.fillMaxSize().background(Color.Black)) {
++        Column(Modifier.fillMaxSize().aksaraWallpaper(Color.Black)) {
+             ModuleSafetyBanner(
+                 moduleName = module.module.info.name,
+                 onOpenModules = { navController.navigate("modules") },
+@@ -148,7 +150,7 @@ private fun ModuleSafetyBanner(
          horizontalArrangement = Arrangement.spacedBy(8.dp),
          modifier = Modifier
              .fillMaxWidth()
@@ -2351,7 +2584,7 @@ index 9a0e46a..5af622b 100644
          }
          Column(Modifier.weight(1f)) {
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
-index 47e9215..ebd90ca 100644
+index 47e9215..2968283 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
 @@ -22,8 +22,26 @@ import androidx.compose.ui.unit.dp
@@ -2370,7 +2603,7 @@ index 47e9215..ebd90ca 100644
 +    /** a dark card or button as a soft fill on the glass, every other colour as it is */
 +    fun glassFill(color: Color): Color = when {
 +        !glass || !isPlain(color) || color == Color.Black -> color
-+        color.red < 0.1f -> Color(0x63081521)
++        color.red < 0.1f -> Color(0x1FFFFFFF)
 +        else -> Color(0x29FFFFFF)
 +    }
 +
@@ -2432,3 +2665,29 @@ index 5fff5d4..49220b7 100644
      MaterialTheme(
          colorScheme = colorScheme,
          typography = typography,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/widget/NowPlayingWidgetReceivers.kt b/app/src/main/kotlin/com/mochyy/mochymusic/widget/NowPlayingWidgetReceivers.kt
+index 20d5cfd..f6c734b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/widget/NowPlayingWidgetReceivers.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/widget/NowPlayingWidgetReceivers.kt
+@@ -246,7 +246,7 @@ object NowPlayingWidgetIntents {
+         PendingIntent.getActivity(
+             context,
+             0,
+-            Intent(context, MainActivity::class.java),
++            Intent(context, MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),
+             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+         )
+ 
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index 75cff1f..98ce609 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -4,6 +4,8 @@
+         <item name="windowSplashScreenBackground">@android:color/black</item>
+         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+         <item name="postSplashScreenTheme">@style/Theme.mochy</item>
++        <!-- Aksara stays visible until the first frame. -->
++        <item name="android:windowDisablePreview">true</item>
+     </style>
+ 
+     <style name="Theme.mochy" parent="android:Theme.Material.NoActionBar">

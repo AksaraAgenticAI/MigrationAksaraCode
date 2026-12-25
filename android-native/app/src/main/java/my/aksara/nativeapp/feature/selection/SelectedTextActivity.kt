@@ -39,7 +39,7 @@ class SelectedTextActivity:ComponentActivity() {
     /** The shared-text entry of Chat: the draft waits in the composer and is not sent. */
     private fun openChat(draft:String) {
         startActivity(Intent(this,MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT,draft).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            .putExtra(Intent.EXTRA_TEXT,draft).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or my.aksara.look.AksaraHome.KEEP))
         finish()
     }
     override fun onDestroy(){authentication?.cancel();authentication=null;super.onDestroy()}

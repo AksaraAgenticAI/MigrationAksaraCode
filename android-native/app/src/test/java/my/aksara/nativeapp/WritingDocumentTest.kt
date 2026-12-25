@@ -21,6 +21,13 @@ class WritingDocumentTest {
         assertEquals(made,store.load(made.id))
         assertEquals(listOf(made.id),store.list().documents.map{it.id})
     }
+    @Test fun aPoemStaysAPoemAndOlderDraftsStayDrafts(){
+        val draft=store.create();val poem=store.create(poem=true).copy(title="Hujan",sheets=listOf(WritingSheet("Hujan turun\n\nperlahan")))
+        assertFalse(WritingCodec.encode(draft).contains("shelf"))
+        assertFalse(WritingCodec.decode(WritingCodec.encode(draft),draft.id).poem)
+        store.save(poem);val copy=store.duplicate(poem.id,"Hujan lagi")
+        assertEquals(poem,store.load(poem.id));assertTrue(copy.poem)
+    }
     @Test fun saveReplacesTheWholeFileAndLeavesNoTemporary(){
         val made=store.create();store.save(made.copy(sheets=listOf(WritingSheet("x".repeat(5000)))));store.save(made.copy(sheets=listOf(WritingSheet("short"))))
         assertEquals("short",store.load(made.id).sheets.single().text)

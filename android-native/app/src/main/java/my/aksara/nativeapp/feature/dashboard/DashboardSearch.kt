@@ -88,32 +88,28 @@ import my.aksara.nativeapp.feature.chat.*
     query:String,sessions:List<ArchivedConversation>,marks:SessionMarks,enabled:Boolean,modifier:Modifier,
     meaning:suspend(String)->List<String>,onOpen:(ChatSearchHit)->Unit
 ) {
-    var speaker by remember{mutableStateOf(ChatSpeaker.ALL)}
     var exact by remember{mutableStateOf<List<ChatSearchHit>?>(null)}
     var similar by remember{mutableStateOf(emptyList<ChatSearchHit>())}
+    // The words are searched first and the meaning after them: only then is it known that there is nothing.
+    var finished by remember{mutableStateOf(false)}
     val searchMeaning by rememberUpdatedState(meaning)
-    LaunchedEffect(query,sessions,marks,speaker) {
+    LaunchedEffect(query,sessions,marks) {
+        finished=false
         delay(120)
-        val found=withContext(Dispatchers.Default){ChatSearch.exact(sessions,marks,query,speaker){ensureActive()}}
+        val found=withContext(Dispatchers.Default){ChatSearch.exact(sessions,marks,query){ensureActive()}}
         exact=found
         similar=similar.filterNot{old->found.any{it.session.startId==old.session.startId}}
-        if(query.trim().length<ChatSearch.MIN_MEANING){similar=emptyList();return@LaunchedEffect}
+        if(query.trim().length<ChatSearch.MIN_MEANING){similar=emptyList();finished=true;return@LaunchedEffect}
         delay(330)
         val sources=searchMeaning(query.trim())
-        similar=withContext(Dispatchers.Default){ChatSearch.similar(sessions,marks,sources,speaker,found.mapTo(mutableSetOf()){it.session.startId})}
+        similar=withContext(Dispatchers.Default){ChatSearch.similar(sessions,marks,sources,found.mapTo(mutableSetOf()){it.session.startId})}
+        finished=true
     }
     val scroll=rememberLazyListState()
     val focusManager=LocalFocusManager.current
     LaunchedEffect(scroll){snapshotFlow{scroll.isScrollInProgress}.collect{if(it)focusManager.clearFocus()}}
     LazyColumn(modifier.fillMaxWidth().testTag("chat-search-results"),scroll,
-        contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=4.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        item("speaker") {
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                for((value,text) in listOf(ChatSpeaker.ALL to uiLabel("All","Semua"),ChatSpeaker.ME to uiLabel("Me","Aku"),ChatSpeaker.AKSARA to "Aksara"))
-                    AksaraButton(text,{speaker=value},Modifier.semantics{selected=speaker==value},height=34.dp,size=12f,radius=999.dp,
-                        contentColor=if(speaker==value)uiAccent() else AksaraUnifiedGlass.secondary)
-            }
-        }
+        contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=4.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
         val hits=exact
         if(!hits.isNullOrEmpty()) {
             item("exact"){DashboardSection(uiLabel("Exact","Tepat"))}
@@ -123,7 +119,7 @@ import my.aksara.nativeapp.feature.chat.*
             item("similar"){DashboardSection(uiLabel("Similar meaning","Sama maksud"))}
             items(similar,key={"similar-"+it.session.startId}){ChatSearchRow(it,enabled){onOpen(it)}}
         }
-        if(hits!=null&&hits.isEmpty()&&similar.isEmpty())item("none") {
+        if(finished&&hits.isNullOrEmpty()&&similar.isEmpty())item("none") {
             AksaraText(uiLabel("No chat matches.","Tiada chat yang sepadan."),Modifier.padding(horizontal=4.dp,vertical=12.dp),size=12f,color=AksaraUnifiedGlass.secondary)
         }
     }
@@ -135,8 +131,9 @@ import my.aksara.nativeapp.feature.chat.*
     val day=remember(shown?.at){shown?.let{DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.at))}.orEmpty()}
     val who=if(hit.messages.isEmpty())"" else if(shown?.role=="user")uiLabel("Me","Aku") else "Aksara"
     val count=if(hit.messages.size>1)uiLabel("${hit.messages.size} matches","${hit.messages.size} padanan") else ""
-    Column(Modifier.fillMaxWidth().aksaraMotionClick(enabled=enabled,onClick=onOpen).padding(horizontal=4.dp,vertical=9.dp).testTag("chat-search-hit"),
-        verticalArrangement=Arrangement.spacedBy(2.dp)) {
+    // The same soft row as a tutorial that was found.
+    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=onOpen).testTag("chat-search-hit"),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
         AksaraText(hit.title,size=13.5f,line=18f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)
         if(hit.excerpt.isNotEmpty()) {
             val text=remember(hit.excerpt,hit.marked,accent){buildAnnotatedString{
@@ -146,5 +143,6 @@ import my.aksara.nativeapp.feature.chat.*
             BasicText(text,style=aksaraResolvedTextStyle(12f,16.5f,500,AksaraUnifiedGlass.secondary),maxLines=2,overflow=TextOverflow.Ellipsis)
         }
         AksaraText(listOf(who,count,day).filter{it.isNotEmpty()}.joinToString(" · "),size=10.5f,line=14f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
     }
 }

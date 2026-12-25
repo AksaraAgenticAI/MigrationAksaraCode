@@ -34,6 +34,27 @@ class LiveScenesTest {
         assertTrue("asleep for some seconds: $asleep frames", asleep > 90)
     }
 
+    @Test fun aBlinkIsSmoothAndOpensMoreSlowlyThanItCloses() {
+        val scene = KittenScene(); var fastest = 0f; var closing = 0; var opening = 0; val starts = mutableListOf<Double>()
+        var before = FloatArray(5)
+        for (n in 0 until 60 * 120) {
+            scene.advance(700 + n / 60.0, null)
+            for (i in kittens) if (i != 2) {
+                val change = scene.lid(i) - before[i]
+                fastest = maxOf(fastest, abs(change))
+                if (change > .004f) closing++; if (change < -.004f) opening++
+                if (i == 0 && before[0] < .02f && scene.lid(0) >= .02f) starts += n / 60.0
+            }
+            if (kittens.any { abs(scene.lid(it) - before[it]) > .02f }) if (n > 0) assertTrue("swift", scene.swift)
+            before = FloatArray(5) { scene.lid(it) }
+            if (n == 0) { fastest = 0f; closing = 0 }
+        }
+        assertTrue("the largest step is $fastest", fastest < .2f)
+        assertTrue("closing $closing, opening $opening frames", opening > closing * 1.6)
+        val pauses = starts.zipWithNext { a, b -> b - a }
+        assertTrue("$pauses", pauses.max() - pauses.min() > 1.0)
+    }
+
     @Test fun nothingJumpsBetweenFramesOrAfterAPause() {
         val scene = KittenScene()
         var before = FloatArray(0)

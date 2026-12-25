@@ -76,6 +76,11 @@ object AksaraWallpaper {
     /** The window whose wallpaper glass in dialogs and menus continues. */
     fun attach(activity: Activity) {
         root = WeakReference(activity.window.decorView)
+        read()
+    }
+
+    /** Reads the wallpaper in the background if another one was chosen. It needs no window yet. */
+    fun read() {
         val look = AksaraLook.current
         if (look.theme != AksaraLook.Theme.GLASS || key == look.wallpaperKey) return
         key = look.wallpaperKey

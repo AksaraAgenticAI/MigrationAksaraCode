@@ -14,6 +14,7 @@ import com.mochyy.mochymusic.host.MochyHostApplication
 import dagger.hilt.android.HiltAndroidApp
 import dev.warden.WardenApp
 import java.io.File
+import my.aksara.nativeapp.core.apps.AppPresence
 import my.aksara.nativeapp.core.design.integratedLook
 import org.schabi.newpipe.App as NewPipeApp
 
@@ -29,6 +30,7 @@ import org.schabi.newpipe.App as NewPipeApp
 class AksaraApplication : MochyHostApplication(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
+        AppPresence.follow(this, baseContext)
         val process = processSuffix()
         if (process == BrowserApp.INCOGNITO_PROCESS) BrowserApp.forgetIncognito(this)
         // Two processes may not share one WebView data directory.

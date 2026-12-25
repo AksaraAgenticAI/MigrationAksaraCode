@@ -1038,6 +1038,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         when(request.target){
             "voice"->open("voice-permission")
             "settings"->open("settings")
+            // The Dashboard button in one of the integrated apps.
+            "dashboard"->open("dashboard")
             "memory-summary"->open("settings:memory-summary")
             "task-status"->{if(!onTaskStatus()){
                 draft=taskStatusLabel;editingId=null

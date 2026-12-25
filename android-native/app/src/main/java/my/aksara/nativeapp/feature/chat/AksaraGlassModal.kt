@@ -65,7 +65,9 @@ internal fun AksaraGlassModal(
     val requestClose:()->Unit={dismiss{latestClose()}}
     LaunchedEffect(closing,motion){if(closing){if(motion)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     // The modal samples the scene directly, not a blurred scrim.
-    BoxWithConstraints(Modifier.fillMaxSize().then(if(expanded)Modifier.safeDrawingPadding() else if(imeAware)Modifier.imePadding() else Modifier)) {
+    // A page starts below the Dynamic Island, which would otherwise lie over its title and buttons.
+    val island=if(expanded)LocalWorkspaceIslandHeight.current else 0.dp
+    BoxWithConstraints(Modifier.fillMaxSize().then(if(expanded)Modifier.safeDrawingPadding().padding(top=if(island>0.dp)island+4.dp else 0.dp) else if(imeAware)Modifier.imePadding() else Modifier)) {
         val availableHeight = maxHeight
         val usableHeight=if(expanded)(availableHeight-12.dp).coerceAtLeast(0.dp) else (availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(

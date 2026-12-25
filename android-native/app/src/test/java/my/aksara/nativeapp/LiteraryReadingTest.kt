@@ -44,6 +44,9 @@ class LiteraryReadingTest {
         // Neighbours on the shelf never share both picture and colour, and a poem added later still gets a cover.
         val covers=(1..33).map(::poemCover)
         assertEquals(33,covers.distinct().size);covers.zipWithNext().forEach{(a,b)->assertNotEquals(a.top,b.top);assertNotEquals(a.motif,b.motif)}
+        val own="3f0c8f5e-77a1-4c55-9d0e-2f1f5f1c0a11"
+        assertEquals(ownPoemCover(own),ownPoemCover(String(own.toCharArray())))
+        assertTrue("Never the cover number of a poem of the collection",ownPoemCover(own)>=1_000)
         assertTrue(poemCover(900).motif in PoemMotif.entries)
         assertEquals("Yang Tinggal Hanya Masa",poemCoverTitle("YANG TINGGAL HANYA MASA"));assertEquals("Antara Dosa dan Taubat",poemCoverTitle("ANTARA DOSA DAN TAUBAT"))
     }

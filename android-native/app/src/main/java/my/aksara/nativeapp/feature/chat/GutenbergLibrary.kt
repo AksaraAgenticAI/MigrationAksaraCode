@@ -46,10 +46,10 @@ private val gutenbergFeatured=listOf(
     GutenbergBook(1342,"Pride and Prejudice","Jane Austen"),
     GutenbergBook(84,"Frankenstein","Mary Shelley"),
     GutenbergBook(2680,"Meditations","Marcus Aurelius"),
-    GutenbergBook(8438,"Nicomachean Ethics","Aristotle"),
+    GutenbergBook(600,"Notes from the Underground","Fyodor Dostoevsky"),
     GutenbergBook(4363,"Beyond Good and Evil","Friedrich Nietzsche"),
     GutenbergBook(1998,"Thus Spake Zarathustra","Friedrich Nietzsche"),
-    GutenbergBook(600,"Notes from the Underground","Fyodor Dostoevsky"),
+    GutenbergBook(8438,"Nicomachean Ethics","Aristotle"),
     GutenbergBook(2017,"Dhammapada","Buddhist tradition"),
     GutenbergBook(575,"Essays","Francis Bacon")
 )

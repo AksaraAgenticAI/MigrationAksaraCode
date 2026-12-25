@@ -211,7 +211,7 @@ class BookListenService:Service() {
     private fun notification():Notification {
         val book=BookListener.book;val paused=BookListener.paused
         fun action(icon:Int,label:String,intent:PendingIntent)=Notification.Action.Builder(Icon.createWithResource(this,icon),label,intent).build()
-        val open=PendingIntent.getActivity(this,0,Intent(this,my.aksara.nativeapp.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val open=PendingIntent.getActivity(this,0,Intent(this,my.aksara.nativeapp.MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.aksara_runtime_status)
             .setContentTitle(book?.title?:"Aksara").setContentText(book?.let{it.chapter(BookListener.piece).ifBlank{it.author}}.orEmpty())
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setShowWhen(false).setOngoing(!paused).setCategory(Notification.CATEGORY_TRANSPORT)

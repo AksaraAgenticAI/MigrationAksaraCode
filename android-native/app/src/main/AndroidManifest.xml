@@ -41,6 +41,12 @@
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
         <service android:name=".feature.library.BookListenService" android:exported="false" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false" />
+        <!-- They only start the process of an app of the Dashboard. See AppWarmUp. -->
+        <service android:name=".core.apps.WarmMusic" android:exported="false" android:process=":music" />
+        <service android:name=".core.apps.WarmStream" android:exported="false" android:process=":stream" />
+        <service android:name=".core.apps.WarmBrowser" android:exported="false" android:process=":browser" />
+        <service android:name=".core.apps.WarmWarden" android:exported="false" android:process=":warden" />
+        <service android:name=".core.apps.WarmEditor" android:exported="false" android:process=":concat" />
         <service android:name=".feature.today.TodayNavigationService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
         <activity android:name=".core.mcp.McpOAuthCallbackActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true">
             <intent-filter>

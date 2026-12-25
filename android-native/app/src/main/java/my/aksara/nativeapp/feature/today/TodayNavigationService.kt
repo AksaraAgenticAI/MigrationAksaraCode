@@ -232,7 +232,7 @@ class TodayNavigationService:Service(),LocationListener {
 
     private fun notification(message:String,progress:my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Progress?=null):Notification {
         val open=Intent(this,my.aksara.nativeapp.MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .addFlags(my.aksara.look.AksaraHome.KEEP)
         val openPending=PendingIntent.getActivity(this,0,open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stopIntent=Intent(this,TodayNavigationService::class.java).setAction(STOP)

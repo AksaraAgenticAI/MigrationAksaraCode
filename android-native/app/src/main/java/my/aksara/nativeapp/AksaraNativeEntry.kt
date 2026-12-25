@@ -14,6 +14,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.RemoteViews
+import my.aksara.look.AksaraHome
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -22,9 +23,9 @@ internal data class NativeLaunch(val target:String="chat",val text:String="",val
 
 internal object NativeEntry {
     private const val TARGET="aksara_destination"
-    private val targets=setOf("chat","today","linux","voice","settings")
+    private val targets=setOf("chat","today","linux","voice","settings","dashboard")
     fun intent(context:Context,target:String)=Intent(context,MainActivity::class.java)
-        .setAction(Intent.ACTION_VIEW).putExtra(TARGET,target).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .setAction(Intent.ACTION_VIEW).putExtra(TARGET,target).addFlags(AksaraHome.KEEP)
     @Suppress("DEPRECATION")
     fun parse(intent:Intent?):NativeLaunch? {
         if(intent==null)return null
