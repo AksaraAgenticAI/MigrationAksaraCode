@@ -1,5 +1,5 @@
 # Evaluation and experimental engineering
-Use existing Android/Gateway test infrastructure to exercise actual implementation. Do not score a simulated answer as product intelligence. Existing tests include McpChatToolsTest (selection and approval), AutonomousQueueRecoveryTest (durable recovery), UnifiedContextEngineTest and ContextContinuityRegressionTest. See domain contracts before adding fixtures.
+Use existing Android/Gateway test infrastructure to exercise actual implementation. Do not score a simulated answer as product intelligence. Existing tests include McpChatToolsTest (selection and approval), AutonomousReceiptTest (durable recovery), UnifiedContextEngineTest and ContextContinuityRegressionTest. See domain contracts before adding fixtures.
 
 ## Deterministic result evaluator
 `node forge/forge.cjs evaluate cases.json results.json`
