@@ -40,7 +40,7 @@ index e93f431..c501350 100644
              started = App(application).also { it.onCreate() }
          }
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
-index 6016366..35cc229 100644
+index 6016366..56ac233 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
 @@ -231,6 +231,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
@@ -68,6 +68,15 @@ index 6016366..35cc229 100644
          // the first start after an import says so once the intro is out of the way
          com.mochyy.mochymusic.importer.transfer.TransferRestore.takeRestoredNote(this)?.let { note ->
              lifecycleScope.launch {
+@@ -1094,7 +1089,7 @@ class MainActivity : ComponentActivity() {
+                                                             )
+                                                         )
+                                                         onDrawBehind {
+-                                                            val baseTint = com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black
++                                                            val baseTint = com.mochyy.mochymusic.ui.theme.LookTheme.page
+                                                             drawRect(
+                                                                 brush = mask,
+                                                                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
 @@ -1319,6 +1314,7 @@ class MainActivity : ComponentActivity() {
                                                  },
                                              )
@@ -531,6 +540,19 @@ index 6a100fb..7d3258f 100644
                  .then(if (toastBorder != null) Modifier.border(toastBorder, toastShape) else Modifier)
              .pointerInput(toast.id) {
                  // dragging up closes it; it follows the finger only that way
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/detail/PlaylistModeBar.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/detail/PlaylistModeBar.kt
+index 188bafe..f245a9b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/detail/PlaylistModeBar.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/detail/PlaylistModeBar.kt
+@@ -153,7 +153,7 @@ internal fun PlaylistModeBarRow(
+                     } else {
+                         stringResource(R.string.mixit_title)
+                     },
+-                    accentDot = Color(0xFFF5D64B),
++                    accentDot = Color(0xFFF4F7FB),
+                 )
+                 Spacer(Modifier.weight(1f))
+                 ModeCircleButton(
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/launch/LaunchIntro.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/launch/LaunchIntro.kt
 index 3b3f00c..4bd24a4 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/launch/LaunchIntro.kt
@@ -551,6 +573,1069 @@ index 3b3f00c..4bd24a4 100644
      /** the system splash has stepped aside; the app's own mark is the one on screen now */
      fun onSplashGone() {
          splashGone.value = true
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt
+index e5e049c..4e72c19 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt
+@@ -388,7 +388,7 @@ fun PlaylistMenu(
+                                     Icon(
+                                         painter = painterResource(R.drawable.ic_mix_it),
+                                         contentDescription = null,
+-                                        tint = Color(0xFFF5D64B),
++                                        tint = Color(0xFFF4F7FB),
+                                     )
+                                 },
+                                 onClick = {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistScreenMenus.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistScreenMenus.kt
+index 989d3d9..a06dce9 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistScreenMenus.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistScreenMenus.kt
+@@ -7,7 +7,6 @@ import android.content.ClipboardManager
+ import android.content.Context
+ import android.content.Intent
+ import androidx.compose.foundation.background
+-import androidx.compose.foundation.border
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Spacer
+@@ -175,7 +174,7 @@ fun LocalPlaylistMenu(
+         Material3MenuGroup(
+             items = listOfNotNull(
+                 if (onMixIt != null) {
+-                    val gold = Color(0xFFF5D64B)
++                    val accent = Color(0xFFF4F7FB)
+                     Material3MenuItemData(
+                         title = { Text(stringResource(R.string.mixit_title)) },
+                         description = {
+@@ -192,7 +191,7 @@ fun LocalPlaylistMenu(
+                             Icon(
+                                 painter = painterResource(R.drawable.ic_mix_it),
+                                 contentDescription = null,
+-                                tint = gold,
++                                tint = accent,
+                             )
+                         },
+                         trailingContent = {
+@@ -200,15 +199,14 @@ fun LocalPlaylistMenu(
+                                 contentAlignment = Alignment.Center,
+                                 modifier = Modifier
+                                     .clip(CircleShape)
+-                                    .background(if (mixItEnabled) gold.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.08f))
+-                                    .border(1.dp, if (mixItEnabled) gold else gold.copy(alpha = 0.5f), CircleShape)
++                                    .background(if (mixItEnabled) accent.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.08f))
+                                     .padding(horizontal = 8.dp, vertical = 2.dp),
+                             ) {
+                                 Text(
+                                     text = if (mixItEnabled) stringResource(R.string.s3_state_on) else stringResource(R.string.mixit_beta),
+                                     fontSize = 10.sp,
+                                     fontWeight = FontWeight.Bold,
+-                                    color = gold,
++                                    color = accent,
+                                 )
+                             }
+                         },
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItConnectorRow.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItConnectorRow.kt
+index 1589e93..381047a 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItConnectorRow.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItConnectorRow.kt
+@@ -3,7 +3,6 @@
+ package com.mochyy.mochymusic.ui.mixit
+ 
+ import androidx.compose.foundation.background
+-import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.Arrangement
+@@ -73,14 +72,14 @@ internal fun MixItTransitionConnectorRow(
+                     modifier = Modifier
+                         .size(if (isCustom) 7.dp else 5.dp)
+                         .clip(CircleShape)
+-                        .background(if (isCustom) MixItColors.Gold else Color.White.copy(alpha = 0.35f)),
++                        .background(if (isCustom) MixItColors.Accent else Color.White.copy(alpha = 0.35f)),
+                 )
+                 Text(
+                     text = label,
+                     fontFamily = InterFontFamily,
+                     fontWeight = if (isCustom) FontWeight.SemiBold else FontWeight.Medium,
+                     fontSize = 11.5.sp,
+-                    color = if (isCustom) MixItColors.GoldBright else Color.White.copy(alpha = 0.58f),
++                    color = if (isCustom) MixItColors.AccentBright else Color.White.copy(alpha = 0.58f),
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis,
+                 )
+@@ -101,7 +100,7 @@ internal fun MixItTransitionConnectorRow(
+                     .padding(end = 12.dp)
+                     .height(1.dp)
+                     .background(
+-                        if (isCustom) MixItColors.Gold.copy(alpha = 0.38f)
++                        if (isCustom) MixItColors.Accent.copy(alpha = 0.38f)
+                         else Color.White.copy(alpha = 0.14f),
+                     ),
+             )
+@@ -115,14 +114,9 @@ internal fun MixItTransitionConnectorRow(
+                 .height(27.dp)
+                 .clip(CircleShape)
+                 .background(
+-                    if (isCustom) MixItColors.Gold.copy(alpha = 0.22f)
++                    if (isCustom) MixItColors.Accent.copy(alpha = 0.22f)
+                     else Color.White.copy(alpha = 0.16f),
+                 )
+-                .border(
+-                    width = 1.dp,
+-                    color = if (isCustom) MixItColors.Gold.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
+-                    shape = CircleShape,
+-                )
+                 .clickable(interactionSource = interaction, indication = null, onClick = onEditClick)
+                 .padding(horizontal = 12.dp),
+         ) {
+@@ -131,7 +125,7 @@ internal fun MixItTransitionConnectorRow(
+                 fontFamily = InterFontFamily,
+                 fontWeight = FontWeight.SemiBold,
+                 fontSize = 11.sp,
+-                color = if (isCustom) MixItColors.GoldBright else Color.White.copy(alpha = 0.92f),
++                color = if (isCustom) MixItColors.AccentBright else Color.White.copy(alpha = 0.92f),
+                 maxLines = 1,
+             )
+         }
+@@ -154,15 +148,14 @@ internal fun MixItActiveBanner(
+             .padding(horizontal = PlaylistInset, vertical = 6.dp)
+             .pressBounce(interaction)
+             .clip(CircleShape)
+-            .background(MixItColors.Gold.copy(alpha = 0.14f))
+-            .border(1.dp, MixItColors.Gold.copy(alpha = 0.45f), CircleShape)
++            .background(MixItColors.Accent.copy(alpha = 0.14f))
+             .clickable(interactionSource = interaction, indication = null, onClick = onOpenMixIt)
+             .padding(horizontal = 14.dp, vertical = 8.dp),
+     ) {
+         Icon(
+             painter = painterResource(R.drawable.ic_mix_it),
+             contentDescription = null,
+-            tint = MixItColors.Gold,
++            tint = MixItColors.Accent,
+             modifier = Modifier.size(16.dp),
+         )
+         Spacer(Modifier.width(8.dp))
+@@ -175,7 +168,7 @@ internal fun MixItActiveBanner(
+             fontFamily = InterFontFamily,
+             fontWeight = FontWeight.SemiBold,
+             fontSize = 12.sp,
+-            color = MixItColors.GoldBright,
++            color = MixItColors.AccentBright,
+             maxLines = 1,
+             overflow = TextOverflow.Ellipsis,
+             modifier = Modifier.weight(1f),
+@@ -186,10 +179,10 @@ internal fun MixItActiveBanner(
+             fontFamily = InterFontFamily,
+             fontWeight = FontWeight.Bold,
+             fontSize = 11.sp,
+-            color = MixItColors.OnGold,
++            color = MixItColors.OnAccent,
+             modifier = Modifier
+                 .clip(CircleShape)
+-                .background(MixItColors.Gold)
++                .background(MixItColors.Accent)
+                 .padding(horizontal = 10.dp, vertical = 3.dp),
+         )
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItEditorSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItEditorSheet.kt
+index f9447a6..10efdc6 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItEditorSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItEditorSheet.kt
+@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.ui.mixit
+ import androidx.compose.animation.animateColorAsState
+ import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.background
+-import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.Arrangement
+@@ -100,7 +99,7 @@ internal fun PopupSheetState.showMixItTransitionEditor(
+                     onClick = { actions.onReset?.invoke() },
+                     modifier = Modifier.weight(1f),
+                 )
+-                MixItGoldActionButton(
++                MixItActionButton(
+                     text = stringResource(R.string.mixit_save),
+                     onClick = { actions.onSave?.invoke() },
+                     modifier = Modifier.weight(1.35f),
+@@ -338,7 +337,6 @@ private fun MixItEditorContent(
+                     Box(
+                         modifier = Modifier
+                             .clip(CircleShape)
+-                            .border(1.dp, MixItColors.Gold.copy(alpha = 0.7f), CircleShape)
+                             .padding(horizontal = 8.dp, vertical = 2.dp),
+                     ) {
+                         Text(
+@@ -347,7 +345,7 @@ private fun MixItEditorContent(
+                             fontWeight = FontWeight.Bold,
+                             fontSize = 9.5.sp,
+                             letterSpacing = 0.8.sp,
+-                            color = MixItColors.Gold,
++                            color = MixItColors.Accent,
+                         )
+                     }
+                     val storedPreset = remember(draft.presetName) {
+@@ -386,7 +384,6 @@ private fun MixItEditorContent(
+                     .height(34.dp)
+                     .clip(CircleShape)
+                     .background(Color.White.copy(alpha = 0.14f))
+-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                     .clickable(interactionSource = presetsInteraction, indication = null) {
+                         playerConnection?.stopMixItPreview()
+                         sheetState.showMixItPresetsPicker(
+@@ -493,12 +490,7 @@ private fun MixItEditorContent(
+                     .weight(1f)
+                     .height(32.dp)
+                     .clip(CircleShape)
+-                    .background(if (tempoSummary.isLocked) MixItColors.GoldSoft else MixItColors.CardSurface)
+-                    .border(
+-                        width = 1.dp,
+-                        color = if (tempoSummary.isLocked) MixItColors.GoldBorder else MixItColors.Hairline,
+-                        shape = CircleShape,
+-                    )
++                    .background(if (tempoSummary.isLocked) MixItColors.AccentSoft else MixItColors.CardSurface)
+                     .clickable(interactionSource = bmInteraction, indication = null) {
+                         playerConnection?.stopMixItPreview()
+                         sheetState.showMixItBeatMatchCustomizer(
+@@ -519,7 +511,7 @@ private fun MixItEditorContent(
+                     modifier = Modifier
+                         .size(7.dp)
+                         .clip(CircleShape)
+-                        .background(if (tempoSummary.isLocked) MixItColors.Gold else MixItColors.TextMuted),
++                        .background(if (tempoSummary.isLocked) MixItColors.Accent else MixItColors.TextMuted),
+                 )
+                 Spacer(Modifier.width(7.dp))
+                 Text(
+@@ -527,7 +519,7 @@ private fun MixItEditorContent(
+                     fontFamily = FontFamily.Monospace,
+                     fontWeight = FontWeight.Bold,
+                     fontSize = 11.sp,
+-                    color = if (tempoSummary.isLocked) MixItColors.GoldBright else Color.White.copy(alpha = 0.85f),
++                    color = if (tempoSummary.isLocked) MixItColors.AccentBright else Color.White.copy(alpha = 0.85f),
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis,
+                     modifier = Modifier.weight(1f),
+@@ -535,7 +527,7 @@ private fun MixItEditorContent(
+                 Icon(
+                     painter = painterResource(R.drawable.tune),
+                     contentDescription = null,
+-                    tint = if (tempoSummary.isLocked) MixItColors.Gold else MixItColors.TextSecondary,
++                    tint = if (tempoSummary.isLocked) MixItColors.Accent else MixItColors.TextSecondary,
+                     modifier = Modifier.size(14.dp),
+                 )
+             }
+@@ -753,10 +745,10 @@ private fun BpmOrLoadingChip(bpm: Float?, analyzing: Boolean) {
+             fontFamily = FontFamily.Monospace,
+             fontWeight = FontWeight.SemiBold,
+             fontSize = 10.sp,
+-            color = MixItColors.Gold,
++            color = MixItColors.Accent,
+             modifier = Modifier
+                 .clip(CircleShape)
+-                .background(MixItColors.Gold.copy(alpha = 0.13f))
++                .background(MixItColors.Accent.copy(alpha = 0.13f))
+                 .padding(horizontal = 6.dp, vertical = 2.dp),
+         )
+         analyzing -> Row(
+@@ -767,7 +759,7 @@ private fun BpmOrLoadingChip(bpm: Float?, analyzing: Boolean) {
+                 .padding(horizontal = 6.dp, vertical = 2.dp),
+         ) {
+             CircularProgressIndicator(
+-                color = MixItColors.Gold,
++                color = MixItColors.Accent,
+                 strokeWidth = 1.4.dp,
+                 modifier = Modifier.size(9.dp),
+             )
+@@ -796,12 +788,12 @@ private fun MixItPreviewPlayButton(
+             .pressBounce(playInteraction)
+             .size(38.dp)
+             .clip(CircleShape)
+-            .background(if (isPlaying) MixItColors.Gold else Color.White)
++            .background(if (isPlaying) MixItColors.Accent else Color.White)
+             .clickable(interactionSource = playInteraction, indication = null, onClick = onClick),
+     ) {
+         when {
+             isBuffering -> CircularProgressIndicator(
+-                color = MixItColors.OnGold,
++                color = MixItColors.OnAccent,
+                 strokeWidth = 2.dp,
+                 modifier = Modifier.size(18.dp),
+             )
+@@ -809,12 +801,12 @@ private fun MixItPreviewPlayButton(
+                 modifier = Modifier
+                     .size(12.dp)
+                     .clip(RoundedCornerShape(3.dp))
+-                    .background(MixItColors.OnGold),
++                    .background(MixItColors.OnAccent),
+             )
+             else -> Icon(
+                 painter = painterResource(R.drawable.play),
+                 contentDescription = stringResource(R.string.mixit_preview),
+-                tint = MixItColors.OnGold,
++                tint = MixItColors.OnAccent,
+                 modifier = Modifier.size(20.dp),
+             )
+         }
+@@ -848,12 +840,12 @@ private fun EditPointTogglePill(
+     onToggle: () -> Unit,
+ ) {
+     val editBg by animateColorAsState(
+-        targetValue = if (editPointMode) MixItColors.Gold else MixItColors.Gold.copy(alpha = 0.22f),
++        targetValue = if (editPointMode) MixItColors.Accent else MixItColors.Accent.copy(alpha = 0.22f),
+         animationSpec = tween(180),
+         label = "editPointBg",
+     )
+     val editFg by animateColorAsState(
+-        targetValue = if (editPointMode) MixItColors.OnGold else MixItColors.GoldBright,
++        targetValue = if (editPointMode) MixItColors.OnAccent else MixItColors.AccentBright,
+         animationSpec = tween(180),
+         label = "editPointFg",
+     )
+@@ -865,7 +857,6 @@ private fun EditPointTogglePill(
+             .height(32.dp)
+             .clip(CircleShape)
+             .background(editBg)
+-            .border(1.dp, MixItColors.Gold.copy(alpha = if (editPointMode) 1f else 0.55f), CircleShape)
+             .clickable(interactionSource = epInteraction, indication = null, onClick = onToggle)
+             .padding(horizontal = 13.dp),
+     ) {
+@@ -873,7 +864,7 @@ private fun EditPointTogglePill(
+             modifier = Modifier
+                 .size(7.dp)
+                 .clip(CircleShape)
+-                .background(if (editPointMode) MixItColors.OnGold else MixItColors.Gold),
++                .background(if (editPointMode) MixItColors.OnAccent else MixItColors.Accent),
+         )
+         Spacer(Modifier.width(6.dp))
+         Text(
+@@ -935,7 +926,7 @@ private fun LyricLineRow(entry: LyricsEntry, active: Boolean, alignEnd: Boolean)
+                 modifier = Modifier
+                     .size(5.dp)
+                     .clip(CircleShape)
+-                    .background(MixItColors.Gold),
++                    .background(MixItColors.Accent),
+             )
+             Spacer(Modifier.width(5.dp))
+         }
+@@ -944,7 +935,7 @@ private fun LyricLineRow(entry: LyricsEntry, active: Boolean, alignEnd: Boolean)
+             fontFamily = FontFamily.Monospace,
+             fontSize = 10.sp,
+             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+-            color = if (active) MixItColors.Gold else MixItColors.TextMuted,
++            color = if (active) MixItColors.Accent else MixItColors.TextMuted,
+         )
+         Spacer(Modifier.width(6.dp))
+         Text(
+@@ -962,7 +953,7 @@ private fun LyricLineRow(entry: LyricsEntry, active: Boolean, alignEnd: Boolean)
+                 modifier = Modifier
+                     .size(5.dp)
+                     .clip(CircleShape)
+-                    .background(MixItColors.Gold),
++                    .background(MixItColors.Accent),
+             )
+         }
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItPickers.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItPickers.kt
+index 030ec50..c74a82e 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItPickers.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItPickers.kt
+@@ -87,7 +87,7 @@ internal fun PopupSheetState.showMixItEffectsPicker(
+     handle = showWithHandle(
+         surface = MixItColors.SheetSurface,
+         buttonBar = {
+-            MixItGoldActionButton(
++            MixItActionButton(
+                 text = stringResource(R.string.mixit_select),
+                 onClick = {
+                     onSelect(selected)
+@@ -131,12 +131,7 @@ internal fun PopupSheetState.showMixItEffectsPicker(
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .clip(RoundedCornerShape(14.dp))
+-                            .background(if (isSelected) MixItColors.GoldSoft else MixItColors.CardSurface)
+-                            .border(
+-                                width = if (isSelected) 1.5.dp else 1.dp,
+-                                color = if (isSelected) MixItColors.Gold else Color.White.copy(alpha = 0.06f),
+-                                shape = RoundedCornerShape(14.dp),
+-                            )
++                            .background(if (isSelected) MixItColors.AccentSoft else MixItColors.CardSurface)
+                             .clickable { selected = fx }
+                             .padding(horizontal = 16.dp, vertical = 14.dp),
+                     ) {
+@@ -145,7 +140,7 @@ internal fun PopupSheetState.showMixItEffectsPicker(
+                             fontFamily = InterFontFamily,
+                             fontWeight = FontWeight.SemiBold,
+                             fontSize = 15.sp,
+-                            color = if (isSelected) MixItColors.GoldBright else Color.White,
++                            color = if (isSelected) MixItColors.AccentBright else Color.White,
+                             modifier = Modifier.weight(1f),
+                         )
+                         if (isSelected) {
+@@ -154,12 +149,12 @@ internal fun PopupSheetState.showMixItEffectsPicker(
+                                 modifier = Modifier
+                                     .size(22.dp)
+                                     .clip(CircleShape)
+-                                    .background(MixItColors.Gold),
++                                    .background(MixItColors.Accent),
+                             ) {
+                                 Icon(
+                                     painter = painterResource(R.drawable.check),
+                                     contentDescription = null,
+-                                    tint = MixItColors.OnGold,
++                                    tint = MixItColors.OnAccent,
+                                     modifier = Modifier.size(14.dp),
+                                 )
+                             }
+@@ -201,7 +196,7 @@ internal fun PopupSheetState.showMixItStemMixer(
+                     },
+                     modifier = Modifier.weight(1f),
+                 )
+-                MixItGoldActionButton(
++                MixItActionButton(
+                     text = stringResource(R.string.done),
+                     onClick = {
+                         onApply(working)
+@@ -261,7 +256,7 @@ internal fun PopupSheetState.showMixItStemMixer(
+                         modifier = Modifier
+                             .weight(1f)
+                             .clip(RoundedCornerShape(10.dp))
+-                            .background(if (selected) MixItColors.Gold else Color.Transparent)
++                            .background(if (selected) MixItColors.Accent else Color.Transparent)
+                             .clickable { tab = idx }
+                             .padding(vertical = 8.dp, horizontal = 8.dp),
+                     ) {
+@@ -280,7 +275,7 @@ internal fun PopupSheetState.showMixItStemMixer(
+                             fontFamily = InterFontFamily,
+                             fontWeight = FontWeight.Bold,
+                             fontSize = 12.sp,
+-                            color = if (selected) MixItColors.OnGold else Color.White.copy(alpha = 0.72f),
++                            color = if (selected) MixItColors.OnAccent else Color.White.copy(alpha = 0.72f),
+                             maxLines = 1,
+                         )
+                     }
+@@ -319,12 +314,7 @@ internal fun PopupSheetState.showMixItStemMixer(
+                         modifier = Modifier
+                             .weight(1f)
+                             .clip(CircleShape)
+-                            .background(if (matches) MixItColors.GoldSoft else MixItColors.CardSurface)
+-                            .border(
+-                                1.dp,
+-                                if (matches) MixItColors.Gold else MixItColors.Hairline,
+-                                CircleShape,
+-                            )
++                            .background(if (matches) MixItColors.AccentSoft else MixItColors.CardSurface)
+                             .clickable { updateLevels(chip.v, chip.b, chip.i) }
+                             .padding(vertical = 7.dp),
+                     ) {
+@@ -333,7 +323,7 @@ internal fun PopupSheetState.showMixItStemMixer(
+                             fontFamily = InterFontFamily,
+                             fontWeight = FontWeight.SemiBold,
+                             fontSize = 11.sp,
+-                            color = if (matches) MixItColors.GoldBright else Color.White.copy(alpha = 0.84f),
++                            color = if (matches) MixItColors.AccentBright else Color.White.copy(alpha = 0.84f),
+                             maxLines = 1,
+                         )
+                     }
+@@ -426,10 +416,10 @@ private fun StemSliderRow(
+                 fontFamily = FontFamily.Monospace,
+                 fontWeight = FontWeight.Bold,
+                 fontSize = 12.sp,
+-                color = if (pct < 100) MixItColors.GoldBright else MixItColors.TextSecondary,
++                color = if (pct < 100) MixItColors.AccentBright else MixItColors.TextSecondary,
+                 modifier = Modifier
+                     .clip(CircleShape)
+-                    .background(if (pct < 100) MixItColors.GoldSoft else Color.White.copy(alpha = 0.06f))
++                    .background(if (pct < 100) MixItColors.AccentSoft else Color.White.copy(alpha = 0.06f))
+                     .clickable { onValueChange(if (pct > 0) 0f else 1f) }
+                     .padding(horizontal = 8.dp, vertical = 2.dp),
+             )
+@@ -439,8 +429,8 @@ private fun StemSliderRow(
+             onValueChange = { onValueChange((it * 20f).roundToInt() / 20f) },
+             valueRange = 0f..1f,
+             colors = SliderDefaults.colors(
+-                thumbColor = MixItColors.Gold,
+-                activeTrackColor = MixItColors.Gold,
++                thumbColor = MixItColors.Accent,
++                activeTrackColor = MixItColors.Accent,
+                 inactiveTrackColor = Color.White.copy(alpha = 0.14f),
+             ),
+         )
+@@ -477,8 +467,7 @@ internal fun PopupSheetState.showMixItPresetsPicker(
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .clip(RoundedCornerShape(16.dp))
+-                    .background(MixItColors.GoldSoft)
+-                    .border(1.dp, MixItColors.GoldBorder, RoundedCornerShape(16.dp))
++                    .background(MixItColors.AccentSoft)
+                     .clickable {
+                         onSmartAutoPick()
+                         handle?.dismiss()
+@@ -490,12 +479,12 @@ internal fun PopupSheetState.showMixItPresetsPicker(
+                     modifier = Modifier
+                         .size(34.dp)
+                         .clip(CircleShape)
+-                        .background(MixItColors.Gold),
++                        .background(MixItColors.Accent),
+                 ) {
+                     Icon(
+                         painter = painterResource(R.drawable.sparks),
+                         contentDescription = null,
+-                        tint = MixItColors.OnGold,
++                        tint = MixItColors.OnAccent,
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+@@ -505,7 +494,7 @@ internal fun PopupSheetState.showMixItPresetsPicker(
+                     fontFamily = InterFontFamily,
+                     fontWeight = FontWeight.Bold,
+                     fontSize = 15.sp,
+-                    color = MixItColors.GoldBright,
++                    color = MixItColors.AccentBright,
+                 )
+             }
+ 
+@@ -519,12 +508,7 @@ internal fun PopupSheetState.showMixItPresetsPicker(
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .clip(RoundedCornerShape(14.dp))
+-                            .background(if (isCurrent) MixItColors.CardSurfaceElevated else MixItColors.CardSurface)
+-                            .border(
+-                                width = if (isCurrent) 1.5.dp else 1.dp,
+-                                color = if (isCurrent) MixItColors.Gold else Color.White.copy(alpha = 0.06f),
+-                                shape = RoundedCornerShape(14.dp),
+-                            )
++                            .background(if (isCurrent) MixItColors.AccentSoft else MixItColors.CardSurface)
+                             .clickable {
+                                 onSelectPreset(preset)
+                                 handle?.dismiss()
+@@ -536,17 +520,17 @@ internal fun PopupSheetState.showMixItPresetsPicker(
+                             fontFamily = InterFontFamily,
+                             fontWeight = FontWeight.SemiBold,
+                             fontSize = 15.sp,
+-                            color = if (isCurrent) MixItColors.GoldBright else Color.White,
++                            color = if (isCurrent) MixItColors.AccentBright else Color.White,
+                             modifier = Modifier.weight(1f),
+                         )
+                         Text(
+                             text = stringResource(R.string.mixit_beats_count, preset.durationBeats),
+                             fontFamily = FontFamily.Monospace,
+                             fontSize = 11.sp,
+-                            color = MixItColors.Gold.copy(alpha = 0.9f),
++                            color = MixItColors.Accent.copy(alpha = 0.9f),
+                             modifier = Modifier
+                                 .clip(CircleShape)
+-                                .background(MixItColors.Gold.copy(alpha = 0.12f))
++                                .background(MixItColors.Accent.copy(alpha = 0.12f))
+                                 .padding(horizontal = 8.dp, vertical = 3.dp),
+                         )
+                     }
+@@ -570,7 +554,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+     handle = showWithHandle(
+         surface = MixItColors.SheetSurface,
+         buttonBar = {
+-            MixItGoldActionButton(
++            MixItActionButton(
+                 text = stringResource(R.string.done),
+                 onClick = {
+                     onApply(working)
+@@ -630,12 +614,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                             .weight(1f)
+                             .height(38.dp)
+                             .clip(RoundedCornerShape(12.dp))
+-                            .background(if (selected) MixItColors.Gold else MixItColors.CardSurface)
+-                            .border(
+-                                width = 1.dp,
+-                                color = if (selected) MixItColors.Gold else MixItColors.Hairline,
+-                                shape = RoundedCornerShape(12.dp),
+-                            )
++                            .background(if (selected) MixItColors.Accent else MixItColors.CardSurface)
+                             .clickable {
+                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                 working = working.copy(beatMatchMode = option.name, customSpeedRatio = 0f)
+@@ -647,7 +626,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                             fontFamily = InterFontFamily,
+                             fontWeight = FontWeight.Bold,
+                             fontSize = 12.5.sp,
+-                            color = if (selected) MixItColors.OnGold else Color.White.copy(alpha = 0.85f),
++                            color = if (selected) MixItColors.OnAccent else Color.White.copy(alpha = 0.85f),
+                             maxLines = 1,
+                         )
+                     }
+@@ -664,8 +643,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                     .fillMaxWidth()
+                     .height(42.dp)
+                     .clip(RoundedCornerShape(14.dp))
+-                    .background(MixItColors.GoldSoft)
+-                    .border(1.dp, MixItColors.GoldBorder, RoundedCornerShape(14.dp))
++                    .background(MixItColors.AccentSoft)
+                     .clickable {
+                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                         val (outAligned, inAligned) = MixItPlanner.autoAlignAtRegion(
+@@ -681,7 +659,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                 Icon(
+                     painter = painterResource(R.drawable.ic_mix_it),
+                     contentDescription = null,
+-                    tint = MixItColors.Gold,
++                    tint = MixItColors.Accent,
+                     modifier = Modifier.size(18.dp),
+                 )
+                 Spacer(Modifier.width(8.dp))
+@@ -690,7 +668,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                     fontFamily = InterFontFamily,
+                     fontWeight = FontWeight.Bold,
+                     fontSize = 14.sp,
+-                    color = MixItColors.GoldBright,
++                    color = MixItColors.AccentBright,
+                 )
+             }
+ 
+@@ -771,7 +749,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                         fontFamily = FontFamily.Monospace,
+                         fontSize = 12.sp,
+                         fontWeight = FontWeight.Bold,
+-                        color = MixItColors.Gold,
++                        color = MixItColors.Accent,
+                     )
+                 }
+                 Spacer(Modifier.height(8.dp))
+@@ -787,7 +765,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                                 .weight(1f)
+                                 .clip(RoundedCornerShape(10.dp))
+                                 .background(
+-                                    if (step == 0 && working.beatNudgeMs == 0) MixItColors.GoldSoft
++                                    if (step == 0 && working.beatNudgeMs == 0) MixItColors.AccentSoft
+                                     else MixItColors.CardSurfaceElevated,
+                                 )
+                                 .clickable {
+@@ -804,7 +782,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                                 fontFamily = FontFamily.Monospace,
+                                 fontWeight = FontWeight.SemiBold,
+                                 fontSize = 11.5.sp,
+-                                color = if (step == 0) MixItColors.GoldBright else Color.White,
++                                color = if (step == 0) MixItColors.AccentBright else Color.White,
+                             )
+                         }
+                     }
+@@ -840,7 +818,7 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                         fontFamily = FontFamily.Monospace,
+                         fontSize = 12.sp,
+                         fontWeight = FontWeight.Bold,
+-                        color = MixItColors.Gold,
++                        color = MixItColors.Accent,
+                         modifier = Modifier
+                             .clip(CircleShape)
+                             .clickable {
+@@ -859,8 +837,8 @@ internal fun PopupSheetState.showMixItBeatMatchCustomizer(
+                     },
+                     valueRange = 0.80f..1.20f,
+                     colors = SliderDefaults.colors(
+-                        thumbColor = MixItColors.Gold,
+-                        activeTrackColor = MixItColors.Gold,
++                        thumbColor = MixItColors.Accent,
++                        activeTrackColor = MixItColors.Accent,
+                         inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+                     ),
+                 )
+@@ -899,11 +877,6 @@ private fun VisualBeatMatchStage(
+             .fillMaxWidth()
+             .clip(RoundedCornerShape(18.dp))
+             .background(MixItColors.DeckBackground)
+-            .border(
+-                1.dp,
+-                if (summary.isLocked) MixItColors.Gold.copy(alpha = 0.5f) else MixItColors.Hairline,
+-                RoundedCornerShape(18.dp),
+-            )
+             .padding(14.dp),
+     ) {
+         Row(
+@@ -939,7 +912,7 @@ private fun VisualBeatMatchStage(
+                     fontFamily = FontFamily.Monospace,
+                     fontWeight = FontWeight.ExtraBold,
+                     fontSize = 14.sp,
+-                    color = if (summary.isLocked) MixItColors.Gold else MixItColors.TextMuted,
++                    color = if (summary.isLocked) MixItColors.Accent else MixItColors.TextMuted,
+                 )
+                 Spacer(Modifier.height(3.dp))
+                 val pctTag = when {
+@@ -960,10 +933,10 @@ private fun VisualBeatMatchStage(
+                     fontFamily = FontFamily.Monospace,
+                     fontWeight = FontWeight.Bold,
+                     fontSize = 9.5.sp,
+-                    color = if (summary.isLocked) MixItColors.OnGold else MixItColors.TextSecondary,
++                    color = if (summary.isLocked) MixItColors.OnAccent else MixItColors.TextSecondary,
+                     modifier = Modifier
+                         .clip(CircleShape)
+-                        .background(if (summary.isLocked) MixItColors.Gold else Color.White.copy(alpha = 0.08f))
++                        .background(if (summary.isLocked) MixItColors.Accent else Color.White.copy(alpha = 0.08f))
+                         .padding(horizontal = 6.dp, vertical = 2.dp),
+                 )
+             }
+@@ -1017,7 +990,7 @@ private fun VisualBeatMatchStage(
+                 if (x1 in 0f..size.width) {
+                     val isBar = (i % 4 == 0)
+                     drawLine(
+-                        color = if (isBar) MixItColors.Gold else MixItColors.Track1Wave.copy(alpha = 0.7f),
++                        color = if (isBar) MixItColors.Accent else MixItColors.Track1Wave.copy(alpha = 0.7f),
+                         start = Offset(x1, topY1),
+                         end = Offset(x1, topY2),
+                         strokeWidth = if (isBar) 2.5.dp.toPx() else 1.5.dp.toPx(),
+@@ -1028,7 +1001,7 @@ private fun VisualBeatMatchStage(
+                 if (x2 in 0f..size.width) {
+                     val isBar = (i % 4 == 0)
+                     val lockedCol = if (summary.isLocked) {
+-                        if (isBar) MixItColors.GoldBright else MixItColors.Gold.copy(alpha = 0.7f)
++                        if (isBar) MixItColors.AccentBright else MixItColors.Accent.copy(alpha = 0.7f)
+                     } else {
+                         MixItColors.Track2Wave.copy(alpha = 0.5f)
+                     }
+@@ -1059,16 +1032,7 @@ private fun VisualTrackSyncTile(
+         horizontalAlignment = Alignment.CenterHorizontally,
+         modifier = modifier
+             .clip(RoundedCornerShape(12.dp))
+-            .background(if (isLeader || isAdapting) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.025f))
+-            .border(
+-                width = if (isAdapting) 1.2.dp else 1.dp,
+-                color = when {
+-                    isAdapting -> MixItColors.Gold
+-                    isLeader -> MixItColors.Gold.copy(alpha = 0.4f)
+-                    else -> Color.White.copy(alpha = 0.06f)
+-                },
+-                shape = RoundedCornerShape(12.dp),
+-            )
++            .background(if (isAdapting) MixItColors.AccentSoft else if (isLeader) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.025f))
+             .padding(8.dp),
+     ) {
+         AsyncImage(
+@@ -1097,7 +1061,7 @@ private fun VisualTrackSyncTile(
+             fontFamily = FontFamily.Monospace,
+             fontWeight = FontWeight.Bold,
+             fontSize = 10.sp,
+-            color = if (isAdapting || isLeader) MixItColors.GoldBright else MixItColors.TextSecondary,
++            color = if (isAdapting || isLeader) MixItColors.AccentBright else MixItColors.TextSecondary,
+             maxLines = 1,
+         )
+     }
+@@ -1177,12 +1141,7 @@ internal fun PopupSheetState.showMixItPlaylistOptions(
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .clip(RoundedCornerShape(14.dp))
+-                            .background(if (selected) MixItColors.GoldSoft else MixItColors.CardSurface)
+-                            .border(
+-                                width = if (selected) 1.5.dp else 1.dp,
+-                                color = if (selected) MixItColors.Gold else Color.White.copy(alpha = 0.06f),
+-                                shape = RoundedCornerShape(14.dp),
+-                            )
++                            .background(if (selected) MixItColors.AccentSoft else MixItColors.CardSurface)
+                             .clickable {
+                                 fallbackState = option
+                                 onSelectFallback(option)
+@@ -1194,14 +1153,14 @@ internal fun PopupSheetState.showMixItPlaylistOptions(
+                             fontFamily = InterFontFamily,
+                             fontWeight = FontWeight.SemiBold,
+                             fontSize = 14.5.sp,
+-                            color = if (selected) MixItColors.GoldBright else Color.White,
++                            color = if (selected) MixItColors.AccentBright else Color.White,
+                             modifier = Modifier.weight(1f),
+                         )
+                         if (selected) {
+                             Icon(
+                                 painter = painterResource(R.drawable.check),
+                                 contentDescription = null,
+-                                tint = MixItColors.Gold,
++                                tint = MixItColors.Accent,
+                                 modifier = Modifier.size(18.dp),
+                             )
+                         }
+@@ -1259,7 +1218,7 @@ private fun SectionMiniLabel(text: String) {
+ }
+ 
+ @Composable
+-internal fun MixItGoldActionButton(
++internal fun MixItActionButton(
+     text: String,
+     onClick: () -> Unit,
+     modifier: Modifier = Modifier,
+@@ -1271,7 +1230,7 @@ internal fun MixItGoldActionButton(
+             .fillMaxWidth()
+             .height(46.dp)
+             .clip(CircleShape)
+-            .background(if (enabled) MixItColors.Gold else MixItColors.Gold.copy(alpha = 0.35f))
++            .background(if (enabled) MixItColors.Accent else MixItColors.Accent.copy(alpha = 0.35f))
+             .clickable(enabled = enabled, onClick = onClick)
+             .padding(horizontal = 20.dp),
+     ) {
+@@ -1280,7 +1239,7 @@ internal fun MixItGoldActionButton(
+             fontFamily = InterFontFamily,
+             fontWeight = FontWeight.Bold,
+             fontSize = 15.sp,
+-            color = MixItColors.OnGold,
++            color = MixItColors.OnAccent,
+             maxLines = 1,
+         )
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItTheme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItTheme.kt
+index 240d82c..e6631e3 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItTheme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItTheme.kt
+@@ -9,26 +9,26 @@ import androidx.compose.ui.res.stringResource
+ import com.mochyy.mochymusic.R
+ import com.mochyy.mochymusic.constants.CrossmixMode
+ import com.mochyy.mochymusic.mixit.MixItFallbackMode
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import kotlin.math.roundToInt
+ 
+-// studio palette and lightweight formatting helpers for mix it, warm dj amber gold accents over deep obsidian surfaces matching mochy's dark glass look
++// studio palette and lightweight formatting helpers for mix it, Aksara's neutral white over glass: its design has no gold
+ internal object MixItColors {
+     val SheetSurface = Color(0xFF101013)
+     val DeckBackground = Color(0xFF15151A)
+-    val CardSurface = Color(0xFF1B1B21)
+-    val CardSurfaceElevated = Color(0xFF23232B)
++    val CardSurface: Color get() = if (LookTheme.glass) Color(0x14FFFFFF) else Color(0xFF1B1B21)
++    val CardSurfaceElevated: Color get() = if (LookTheme.glass) Color(0x24FFFFFF) else Color(0xFF23232B)
+     val Hairline = Color.White.copy(alpha = 0.09f)
+ 
+-    // Signature DJ Gold from the Transition Editor concept
+-    val Gold = Color(0xFFF5D64B)
+-    val GoldBright = Color(0xFFFFE97D)
+-    val GoldSoft = Color(0xFFF5D64B).copy(alpha = 0.16f)
+-    val GoldBorder = Color(0xFFF5D64B).copy(alpha = 0.72f)
+-    val OnGold = Color(0xFF13120D)
++    // what is chosen or active
++    val Accent = Color(0xFFF4F7FB)
++    val AccentBright = Color.White
++    val AccentSoft = Color(0xFFF4F7FB).copy(alpha = 0.28f)
++    val OnAccent = Color(0xFF13120D)
+ 
+     // Distinct yet cohesive waveform colors for Track 1 (Outgoing) and Track 2 (Incoming)
+     val Track1Wave = Color(0xFFE9E6DC).copy(alpha = 0.72f)
+-    val Track1WaveActive = Color(0xFFFFF4BD)
++    val Track1WaveActive = Color.White
+     val Track2Wave = Color(0xFFD2DBE8).copy(alpha = 0.72f)
+     val Track2WaveActive = Color(0xFFEAF3FF)
+ 
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItWaveformDeck.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItWaveformDeck.kt
+index 8237cfd..3ebbc0d 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItWaveformDeck.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/mixit/MixItWaveformDeck.kt
+@@ -12,7 +12,6 @@ import androidx.compose.animation.core.spring
+ import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.Canvas
+ import androidx.compose.foundation.background
+-import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.gestures.awaitEachGesture
+ import androidx.compose.foundation.gestures.awaitFirstDown
+@@ -203,8 +202,7 @@ internal fun MixItWaveformDeck(
+                 .fillMaxWidth()
+                 .height(228.dp)
+                 .clip(RoundedCornerShape(18.dp))
+-                .background(MixItColors.DeckBackground)
+-                .border(1.dp, MixItColors.Hairline, RoundedCornerShape(18.dp)),
++                .background(MixItColors.DeckBackground),
+         ) {
+             val widthPx = with(density) { maxWidth.toPx() }
+             val heightPx = with(density) { maxHeight.toPx() }
+@@ -523,7 +521,7 @@ internal fun MixItWaveformDeck(
+ 
+                 // Start-box left edge accent beam (makes the start line unmistakable when swiping!)
+                 drawLine(
+-                    color = MixItColors.Gold.copy(alpha = 0.85f),
++                    color = MixItColors.Accent.copy(alpha = 0.85f),
+                     start = Offset(winLeftPx, boxTop + 10.dp.toPx()),
+                     end = Offset(winLeftPx, boxBottom - 10.dp.toPx()),
+                     strokeWidth = 2.dp.toPx(),
+@@ -534,7 +532,7 @@ internal fun MixItWaveformDeck(
+                 if (draft.bassSwap) {
+                     val swapX = winLeftPx + draft.swapFrac.coerceIn(0.1f, 0.9f) * winWidthPx
+                     drawLine(
+-                        color = MixItColors.Gold.copy(alpha = 0.36f),
++                        color = MixItColors.Accent.copy(alpha = 0.36f),
+                         start = Offset(swapX, boxTop + 8.dp.toPx()),
+                         end = Offset(swapX, boxBottom - 8.dp.toPx()),
+                         strokeWidth = 1.dp.toPx(),
+@@ -545,7 +543,7 @@ internal fun MixItWaveformDeck(
+                 // Glowing yellow frame
+                 val borderStroke = (1.5f + 1.4f * editHighlight).dp.toPx()
+                 drawRoundRect(
+-                    color = MixItColors.Gold.copy(alpha = 0.52f + 0.48f * editHighlight),
++                    color = MixItColors.Accent.copy(alpha = 0.52f + 0.48f * editHighlight),
+                     topLeft = Offset(winLeftPx, boxTop),
+                     size = Size(winWidthPx, boxHeight),
+                     cornerRadius = boxCorner,
+@@ -560,8 +558,8 @@ internal fun MixItWaveformDeck(
+                         startFrac = draft.outFadeStart,
+                         endFrac = draft.outFadeEnd,
+                         isOutgoing = true,
+-                        strokeColor = MixItColors.Gold,
+-                        fillColor = MixItColors.Gold.copy(alpha = 0.15f),
++                        strokeColor = MixItColors.Accent,
++                        fillColor = MixItColors.Accent.copy(alpha = 0.15f),
+                         curvePath = curvePath,
+                         fillPath = fillPath,
+                     )
+@@ -572,8 +570,8 @@ internal fun MixItWaveformDeck(
+                         startFrac = draft.inFadeStart,
+                         endFrac = draft.inFadeEnd,
+                         isOutgoing = false,
+-                        strokeColor = MixItColors.GoldBright,
+-                        fillColor = MixItColors.GoldBright.copy(alpha = 0.13f),
++                        strokeColor = MixItColors.AccentBright,
++                        fillColor = MixItColors.AccentBright.copy(alpha = 0.13f),
+                         curvePath = curvePath,
+                         fillPath = fillPath,
+                     )
+@@ -692,7 +690,6 @@ internal fun MixItWaveformDeck(
+                         .align(Alignment.Center)
+                         .clip(CircleShape)
+                         .background(Color.Black.copy(alpha = 0.78f))
+-                        .border(1.dp, MixItColors.Gold.copy(alpha = 0.75f), CircleShape)
+                         .padding(horizontal = 12.dp, vertical = 4.dp),
+                 ) {
+                     Text(
+@@ -700,7 +697,7 @@ internal fun MixItWaveformDeck(
+                         fontFamily = InterFontFamily,
+                         fontWeight = FontWeight.Bold,
+                         fontSize = 11.5.sp,
+-                        color = MixItColors.GoldBright,
++                        color = MixItColors.AccentBright,
+                     )
+                 }
+             }
+@@ -718,7 +715,7 @@ internal fun MixItWaveformDeck(
+                 fontFamily = FontFamily.Monospace,
+                 fontSize = 10.sp,
+                 fontWeight = FontWeight.Bold,
+-                color = MixItColors.GoldBright,
++                color = MixItColors.AccentBright,
+                 modifier = Modifier.offset { IntOffset(startStampX.roundToInt(), with(density) { 2.dp.roundToPx() }) },
+             )
+             Text(
+@@ -734,7 +731,7 @@ internal fun MixItWaveformDeck(
+                 fontFamily = FontFamily.Monospace,
+                 fontSize = 10.sp,
+                 fontWeight = FontWeight.Bold,
+-                color = MixItColors.GoldBright,
++                color = MixItColors.AccentBright,
+                 modifier = Modifier
+                     .align(Alignment.BottomStart)
+                     .offset { IntOffset(startStampX.roundToInt(), with(density) { (-2).dp.roundToPx() }) },
+@@ -787,12 +784,7 @@ private fun YellowDeckBadge(
+         modifier = modifier
+             .size(29.dp)
+             .clip(CircleShape)
+-            .background(if (highlighted) MixItColors.Gold else MixItColors.Gold.copy(alpha = 0.85f))
+-            .border(
+-                width = if (highlighted) 1.6.dp else 1.dp,
+-                color = if (highlighted) Color.White else Color.Black.copy(alpha = 0.25f),
+-                shape = CircleShape,
+-            )
++            .background(if (highlighted) MixItColors.Accent else MixItColors.Accent.copy(alpha = 0.85f))
+             .clickable(onClick = onClick),
+     ) {
+         Text(
+@@ -800,7 +792,7 @@ private fun YellowDeckBadge(
+             fontFamily = InterFontFamily,
+             fontWeight = FontWeight.ExtraBold,
+             fontSize = if (label.length >= 3) 8.5.sp else 10.5.sp,
+-            color = MixItColors.OnGold,
++            color = MixItColors.OnAccent,
+             maxLines = 1,
+         )
+     }
+@@ -834,7 +826,7 @@ private fun FullSongMiniScrubber(
+             text = labelLeft,
+             fontFamily = FontFamily.Monospace,
+             fontSize = 10.sp,
+-            color = MixItColors.Gold,
++            color = MixItColors.Accent,
+             fontWeight = FontWeight.SemiBold,
+             modifier = Modifier.width(34.dp),
+         )
+@@ -891,7 +883,7 @@ private fun FullSongMiniScrubber(
+                     val inside = x in hlLeft..hlRight
+                     val h = max(1.dp.toPx(), amp * maxHalf)
+                     drawLine(
+-                        color = if (inside) MixItColors.Gold else waveColor.copy(alpha = 0.42f),
++                        color = if (inside) MixItColors.Accent else waveColor.copy(alpha = 0.42f),
+                         start = Offset(x, midY - h),
+                         end = Offset(x, midY + h),
+                         strokeWidth = (step * 0.58f).coerceIn(1.1f, 2.2f),
+@@ -900,13 +892,13 @@ private fun FullSongMiniScrubber(
+                 }
+ 
+                 drawRoundRect(
+-                    color = MixItColors.Gold.copy(alpha = 0.2f),
++                    color = MixItColors.Accent.copy(alpha = 0.2f),
+                     topLeft = Offset(hlLeft, 1f),
+                     size = Size((hlRight - hlLeft).coerceAtLeast(6.dp.toPx()), size.height - 2f),
+                     cornerRadius = CornerRadius(6.dp.toPx()),
+                 )
+                 drawRoundRect(
+-                    color = MixItColors.Gold.copy(alpha = 0.85f),
++                    color = MixItColors.Accent.copy(alpha = 0.85f),
+                     topLeft = Offset(hlLeft, 1f),
+                     size = Size((hlRight - hlLeft).coerceAtLeast(6.dp.toPx()), size.height - 2f),
+                     cornerRadius = CornerRadius(6.dp.toPx()),
+@@ -956,9 +948,9 @@ private fun DrawScope.drawBeatGrid(
+         val isBar = beatMs in barSet
+         val inWin = x in winLeft..winRight
+         val color = when {
+-            isBar && inWin && highlightInside -> MixItColors.Gold.copy(alpha = 0.42f)
+-            isBar -> MixItColors.Gold.copy(alpha = 0.22f)
+-            inWin && highlightInside -> MixItColors.Gold.copy(alpha = 0.16f)
++            isBar && inWin && highlightInside -> MixItColors.Accent.copy(alpha = 0.42f)
++            isBar -> MixItColors.Accent.copy(alpha = 0.22f)
++            inWin && highlightInside -> MixItColors.Accent.copy(alpha = 0.16f)
+             else -> Color.White.copy(alpha = 0.06f)
+         }
+         drawLine(
+@@ -1074,7 +1066,7 @@ private fun DrawScope.drawHighResWaveform(
+                 val pulse = if (isLoading) (1f - dist).coerceIn(0f, 1f) else 0f
+                 val h = baseH + pulse * pulseH
+                 drawLine(
+-                    color = if (pulse > 0.15f) MixItColors.Gold.copy(alpha = 0.25f + 0.45f * pulse) else baseDim,
++                    color = if (pulse > 0.15f) MixItColors.Accent.copy(alpha = 0.25f + 0.45f * pulse) else baseDim,
+                     start = Offset(x, midY - h),
+                     end = Offset(x, midY + h),
+                     strokeWidth = barWidth,
+@@ -1144,12 +1136,12 @@ private fun DrawScope.drawCurveHandle(center: Offset, active: Boolean) {
+     val haloRadius = (if (active) 16.dp else 11.dp).toPx()
+     val dotRadius = (if (active) 8.5.dp else 6.5.dp).toPx()
+     drawCircle(
+-        color = MixItColors.Gold.copy(alpha = if (active) 0.35f else 0.18f),
++        color = MixItColors.Accent.copy(alpha = if (active) 0.35f else 0.18f),
+         radius = haloRadius,
+         center = center,
+     )
+     drawCircle(
+-        color = MixItColors.Gold,
++        color = MixItColors.Accent,
+         radius = dotRadius,
+         center = center,
+     )
+@@ -1170,7 +1162,7 @@ private fun DrawScope.drawResizeChevron(center: Offset, pointingLeft: Boolean, a
+     path.lineTo(center.x - dir * arm * 0.55f, center.y + arm)
+     drawPath(
+         path = path,
+-        color = if (active) Color.White else MixItColors.Gold,
++        color = if (active) Color.White else MixItColors.Accent,
+         style = Stroke(width = (if (active) 3.dp else 2.4.dp).toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+     )
+ }
+@@ -1224,9 +1216,9 @@ private class WindowBrushCache {
+         lastBottom = boxBottom
+         return Brush.verticalGradient(
+             colors = listOf(
+-                MixItColors.Gold.copy(alpha = 0.13f + 0.08f * editHighlight),
+-                MixItColors.Gold.copy(alpha = 0.06f + 0.06f * editHighlight),
+-                MixItColors.Gold.copy(alpha = 0.13f + 0.08f * editHighlight),
++                MixItColors.Accent.copy(alpha = 0.13f + 0.08f * editHighlight),
++                MixItColors.Accent.copy(alpha = 0.06f + 0.06f * editHighlight),
++                MixItColors.Accent.copy(alpha = 0.13f + 0.08f * editHighlight),
+             ),
+             startY = boxTop,
+             endY = boxBottom,
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
 index ba06b7a..af1a905 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
@@ -1318,7 +2403,7 @@ index 0a959d8..06e676c 100644
              )
          }
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
-index 9442949..e77c611 100644
+index 9442949..f52c77a 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
 @@ -105,6 +105,7 @@ import com.mochyy.mochymusic.ui.utils.resize
@@ -1346,7 +2431,21 @@ index 9442949..e77c611 100644
              Box(
                  modifier = Modifier
                      .matchParentSize()
-@@ -492,8 +494,7 @@ fun SearchField(
+@@ -349,6 +351,13 @@ fun SearchGlassTopBar(
+                             }
+                         }
+                     }
++                    // beside the profile picture, and gone with the title
++                    if (trailing != null) {
++                        my.aksara.look.DashboardButton(
++                            Modifier.align(Alignment.CenterEnd).padding(end = AvatarSize),
++                            tint = SearchColors.Primary,
++                        )
++                    }
+                 }
+             }
+ 
+@@ -492,8 +501,7 @@ fun SearchField(
          modifier = modifier
              .fillMaxWidth()
              .height(SearchFieldHeight)
@@ -1356,6 +2455,19 @@ index 9442949..e77c611 100644
              .then(
                  if (readOnlyClick != null) {
                      Modifier.clickable(
+@@ -609,8 +617,10 @@ fun MoodTile(
+ 
+     var textRightPx by remember(title) { mutableFloatStateOf(0f) }
+ 
+-    val tileStart = remember(tint) { blendOver(tint.copy(alpha = 0.55f), SearchColors.Tile) }
+-    val tileEnd = remember(tint) { blendOver(tint.copy(alpha = 0.16f), SearchColors.Tile) }
++    // on the glass a tile has no colour of its own
++    val glass = LookTheme.glass
++    val tileStart = remember(tint, glass) { if (glass) SearchColors.Tile else blendOver(tint.copy(alpha = 0.55f), SearchColors.Tile) }
++    val tileEnd = remember(tint, glass) { if (glass) SearchColors.Tile else blendOver(tint.copy(alpha = 0.16f), SearchColors.Tile) }
+     val tileBrush = remember(tileStart, tileEnd) {
+         Brush.horizontalGradient(colors = listOf(tileStart, tileEnd))
+     }
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchScreen.kt
 index 2bdd239..bb14657 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchScreen.kt
@@ -2665,6 +3777,27 @@ index 5fff5d4..49220b7 100644
      MaterialTheme(
          colorScheme = colorScheme,
          typography = typography,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/utils/ShowMediaInfo.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/utils/ShowMediaInfo.kt
+index b0a9b52..f618e4e 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/utils/ShowMediaInfo.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/utils/ShowMediaInfo.kt
+@@ -50,6 +50,7 @@ import com.mochyy.mochymusic.module.catalog.MediaInfo
+ import com.mochyy.mochymusic.LocalDatabase
+ import com.mochyy.mochymusic.LocalPlayerConnection
+ import com.mochyy.mochymusic.R
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.db.entities.FormatEntity
+ import com.mochyy.mochymusic.db.entities.Song
+ import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
+@@ -88,7 +89,7 @@ fun ShowMediaInfo(videoId: String) {
+         state = rememberLazyListState(),
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(MaterialTheme.colorScheme.background)
++            .background(if (LookTheme.glass) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background)
+             .padding(bottom = windowInsets.asPaddingValues().calculateBottomPadding())
+             .padding(horizontal = 16.dp),
+         verticalArrangement = Arrangement.spacedBy(24.dp)
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/widget/NowPlayingWidgetReceivers.kt b/app/src/main/kotlin/com/mochyy/mochymusic/widget/NowPlayingWidgetReceivers.kt
 index 20d5cfd..f6c734b 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/widget/NowPlayingWidgetReceivers.kt

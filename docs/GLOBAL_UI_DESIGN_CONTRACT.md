@@ -137,6 +137,8 @@ Owner-approved 2026-12-25 (Liquid Glass 2.0 in every integrated app and Weather)
 Owner-approved 2026-12-25 (integrated apps inside Aksara, own poems, two Cortex cards). This supersedes earlier wording for the same surfaces:
 
 - The integrated apps open inside Aksara's own task with a short fade, without a splash or a preview window. Back from their first screen and their Dashboard button return to the same Aksara window. There is never a second window of the same app.
+- The Dynamic Island is also at the top of every integrated app, above the title. The app's page moves down by its height while it is small; growing covers the page. It shows what goes on elsewhere: music, a book read aloud, downloads, an export, or an answer that is still being written. An app never shows its own work there. It is hidden while a video fills the screen and on a phone on its side, and it needs no overlay permission.
+- Mochy's Mix It is neutral white with fills, without gold and without outlines.
 - Selection in the integrated apps is neutral white glass. Tool boxes and statistics have no colours of their own in Glass and Dark.
 - Search Chats has no filter for the speaker. Results are soft glass rows, as in Search Tutorials.
 - The poem reader has one fixed glass bar with Previous, Share and Next. The first tile of the shelf, Write Your Own Poem, uses the Typewriter's editor and is hidden while searching.

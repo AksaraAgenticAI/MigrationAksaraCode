@@ -107,4 +107,24 @@ class IntegratedActivityTest {
         for(state in listOf(UpdateState.Idle,UpdateState.NoRelease,UpdateState.UpToDate(release),UpdateState.Available(release),UpdateState.Installed(release),UpdateState.Failed(UpdateProblem.NETWORK,release)))
             assertNull(updateActivity(state))
     }
+
+    @Test fun anAppShowsWhatGoesOnElsewhereAndNotItself() {
+        assertTrue(shownInside("browser","mochy_playback"))
+        assertFalse(shownInside("music","mochy_playback"))
+        assertFalse(shownInside("music","mochy_download"))
+        assertTrue(shownInside("music","newpipe"))
+        // Aksara's answer and the book that is read aloud belong to none of the apps.
+        assertTrue(shownInside("editor","aksara_chat_runtime"))
+        assertTrue(shownInside("streaming","aksara_book"))
+        // A firewall that is on, and a notice, are no work to show.
+        assertFalse(shownInside("browser","status"))
+        assertFalse(shownInside("browser","something_else"))
+        assertFalse(shownInside("browser",null))
+    }
+    @Test fun theIslandStandsAboveTheTitle() {
+        assertEquals(RoomAbove(120,0),roomAbove(80,true,120))
+        assertEquals(RoomAbove(0,120),roomAbove(0,true,120))
+        assertEquals(RoomAbove(0,0),roomAbove(0,false,120))
+        assertEquals(RoomAbove(0,0),roomAbove(80,true,0))
+    }
 }

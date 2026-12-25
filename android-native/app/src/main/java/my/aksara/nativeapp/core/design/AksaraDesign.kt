@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.design
 
+import my.aksara.look.aksaraGlass
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -194,6 +195,8 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 }
 /** Text that lies on the wallpaper itself, with no surface behind it: its own shadow has to do the whole work. */
 internal val LocalOpenText = staticCompositionLocalOf { false }
+/** Inside an integrated app the glass samples the wallpaper of that app's window, as everything there does. */
+internal val LocalWindowGlass = staticCompositionLocalOf { false }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared theme palette.
 val LocalGlassOutlineAccent = staticCompositionLocalOf<Color?> { null }
@@ -300,7 +303,9 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     // No elevation shadow: Android casts it under the whole outline, so through translucent glass it shows as
     // smoke inside the surface and as dark corners at the rim. The glass is defined by refraction and light.
     Box(modifier.clip(shape).then(edge).then(touchInput)) {
-        if(samplesBackdrop) {
+        val windowGlass=samplesBackdrop&&LocalWindowGlass.current
+        if(windowGlass)Box(Modifier.matchParentSize().aksaraGlass(radius,tone))
+        else if(samplesBackdrop) {
             // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
             val opticalShape=shape
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
@@ -319,7 +324,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
-        Box(Modifier.matchParentSize().background(animatedTone))
+        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.
         // Keep intentional type weights, literary typography and dark camera/media ink intact.

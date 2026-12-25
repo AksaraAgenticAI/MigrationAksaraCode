@@ -16,6 +16,7 @@ import dev.warden.WardenApp
 import java.io.File
 import my.aksara.nativeapp.core.apps.AppPresence
 import my.aksara.nativeapp.core.design.integratedLook
+import my.aksara.nativeapp.feature.dashboard.IslandInApps
 import org.schabi.newpipe.App as NewPipeApp
 
 /**
@@ -44,7 +45,17 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
             BrowserApp.PROCESS -> BrowserApp.start(this, incognito = false) { integratedLook(this) }
             BrowserApp.INCOGNITO_PROCESS -> BrowserApp.start(this, incognito = true) { integratedLook(this) }
         }
+        when (process) {
+            ConcatApplication.PROCESS -> island("editor")
+            WardenApp.PROCESS -> island("firewall")
+            NewPipeApp.PROCESS -> island("streaming")
+            MochyApp.PROCESS -> island("music")
+            BrowserApp.PROCESS, BrowserApp.INCOGNITO_PROCESS -> island("browser")
+        }
     }
+
+    /** The Dynamic Island inside the app of this process. Aksara's own window has its own. */
+    private fun island(module: String) = registerActivityLifecycleCallbacks(IslandInApps(baseContext, module))
 
     /**
      * WorkManager runs every job in the main process. A job of an integrated app needs that app's
