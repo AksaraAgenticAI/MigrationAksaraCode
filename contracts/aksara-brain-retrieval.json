@@ -23,7 +23,7 @@
     "aksara-overview",
     "dashboard-widgets",
     "feature-status",
-    "forge-product"
+    "voice-audio"
    ]
   },
   {
@@ -122,7 +122,7 @@
    "ranked": [
     "live-translation",
     "offline-use",
-    "customization",
+    "voice-audio",
     "selected-text"
    ]
   },
@@ -1014,6 +1014,7 @@
    },
    "ranked": [
     "execution-lifecycle",
+    "listening",
     "execution-cortex-receipts",
     "experience-design"
    ]
@@ -1104,7 +1105,7 @@
    },
    "ranked": [
     "system-bridge",
-    "voice-audio",
+    "listening",
     "android-ownership",
     "aksara-overview"
    ]
@@ -1156,6 +1157,32 @@
    ]
   },
   {
+   "id": "listening-ms",
+   "question": "Macam mana nak dengar jawapan dibaca kuat masa skrin tutup?",
+   "expect": {
+    "first": "listening"
+   },
+   "ranked": [
+    "listening",
+    "experience-design",
+    "execution-lifecycle",
+    "dashboard-widgets"
+   ]
+  },
+  {
+   "id": "listening-en",
+   "question": "Can it read a reply aloud and change the reading speed?",
+   "expect": {
+    "first": "listening"
+   },
+   "ranked": [
+    "listening",
+    "sara-character",
+    "voice-audio",
+    "ai-models"
+   ]
+  },
+  {
    "id": "sara-ms",
    "question": "Siapa Sara dalam Voice Chat dan macam mana nak tukar watak?",
    "expect": {
@@ -1163,8 +1190,8 @@
    },
    "ranked": [
     "sara-character",
+    "aksara-overview",
     "retired-features",
-    "conversation-history",
     "voice-audio"
    ]
   },
@@ -1349,8 +1376,8 @@
    "ranked": [
     "offline-use",
     "app-update",
-    "aksara-overview",
-    "aksara-dashboard"
+    "voice-audio",
+    "aksara-overview"
    ]
   },
   {
@@ -1402,7 +1429,7 @@
     "local-runtimes",
     "feature-status",
     "ai-models",
-    "app-update"
+    "listening"
    ]
   },
   {
@@ -1455,7 +1482,8 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity"
+    "reverse-gravity",
+    "listening"
    ]
   },
   {
