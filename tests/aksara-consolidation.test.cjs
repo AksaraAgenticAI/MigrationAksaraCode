@@ -20,7 +20,7 @@ test('Main Chat mic: capture opens and reports ready before the bundled model lo
   const ready = listen.indexOf('ready()');
   const decode = listen.indexOf('BundledSpeech.decode(');
   assert.ok(start > 0 && ready > start && decode > ready, 'mic must be live and ready before model preparation');
-  assert.match(listen, /shared\?\.takeIf \{ it\.isRunning \}\?\.also \{ it\.rebind\(onLevel\)/, 'a handed-over capture keeps its microphone and buffer');
+  assert.match(listen, /shared\?\.takeIf \{ it\.isRunning \|\| it === recorded \}\?\.also \{ it\.rebind\(onLevel\)/, 'a handed-over capture keeps its microphone and buffer');
   assert.match(s, /var cursor = maxOf\(capture\.ring\.oldest\(\), from \?: 0L\) and 1L\.inv\(\)/, 'speech captured during preparation is decoded');
   const input = read(app + 'feature/voice/AksaraSpeechInput.kt');
   assert.match(input, /RECHECK_MS=24L\*60\*60\*1000/, 'Android recogniser refusal must expire');

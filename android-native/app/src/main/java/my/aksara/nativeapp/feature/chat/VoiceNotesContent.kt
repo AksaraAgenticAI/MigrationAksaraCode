@@ -32,6 +32,8 @@ import java.util.Date
     var transcriptionJob by remember{mutableStateOf<Job?>(null)}
     var preparingAudio by remember{mutableStateOf(false)}
     var transcriptionEpoch by remember{mutableLongStateOf(0L)}
+    /** Words found so far while a recording is still being read. */
+    var heard by remember{mutableStateOf("")}
     var autoTranscribedPath by remember{mutableStateOf<String?>(null)}
     var elapsed by remember{mutableLongStateOf(0L)}
     var level by remember{mutableFloatStateOf(0f)}
@@ -40,7 +42,7 @@ import java.util.Date
     var playbackPosition by remember{mutableLongStateOf(0L)}
     var playbackDuration by remember{mutableLongStateOf(0L)}
     val idle=recorder.phase=="idle"&&speech.owner==null&&!saving&&transcriptionJob==null
-    fun stopAll(){pending=null;transcriptionEpoch++;preparingAudio=false;transcriptionJob?.cancel();transcriptionJob=null;recorder.cancel();speech.cancel();listen.stop()}
+    fun stopAll(){pending=null;heard="";transcriptionEpoch++;preparingAudio=false;transcriptionJob?.cancel();transcriptionJob=null;recorder.cancel();speech.cancel();listen.stop()}
     fun transcribeFile(file:java.io.File){
         val app=context.applicationContext as android.app.Application
         listen.stop();val generation=++transcriptionEpoch
@@ -49,13 +51,13 @@ import java.util.Date
             try{
                 val result=BundledSpeech.transcribe(app,file,onPreparing={active->
                     if(generation==transcriptionEpoch)preparingAudio=active
-                },onProgress={done,total->
-                    if(generation==transcriptionEpoch)status="Transcribing offline · $done/$total"
+                },onProgress={share,words->
+                    if(generation==transcriptionEpoch){status="Transcribing offline · $share%";heard=words}
                 })
                 if(generation==transcriptionEpoch){transcript=result;onHistory(false);status="Transcribed offline"}
             }catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==transcriptionEpoch)status=e.message?.take(120)?:"Offline transcription unavailable; audio retained"}
-            finally{if(generation==transcriptionEpoch){preparingAudio=false;transcriptionJob=null}}
+            finally{if(generation==transcriptionEpoch){preparingAudio=false;transcriptionJob=null;heard=""}}
         }
     }
     fun begin(mode:String){
@@ -188,10 +190,11 @@ import java.util.Date
     if(recorder.file!=null&&recorder.phase=="idle"&&transcriptionJob==null&&transcript.isBlank())AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     BasicTextField(transcript,{transcript=it},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=idle)
     if(recorder.file==null&&recorder.phase=="idle")AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
-    if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
+    if(speech.partial.isNotBlank())LiveTranscript(speech.partial)
+    if(heard.isNotBlank())LiveTranscript(heard)
     val failure=recorder.error?:speech.error?:listen.error
     (failure?:status)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=if(failure!=null||it.contains("unavailable",true)||it.contains("failed",true)||it.contains("denied",true)||it.contains("timed out",true)||it.startsWith("Could not"))AksaraSemanticColour.error else AksaraSemanticColour.status(it),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
-    if(transcriptionJob!=null) AksaraButton(uiLabel("Cancel","Batal"),{transcriptionEpoch++;preparingAudio=false;transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
+    if(transcriptionJob!=null) AksaraButton(uiLabel("Cancel","Batal"),{transcriptionEpoch++;preparingAudio=false;heard="";transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
     SpeechRecoveryControl(speech,"notes")
     if(recorder.phase=="idle"&&(transcript.isNotBlank()||recorder.file!=null))Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
     AksaraButton(uiLabel("Save","Simpan"),{

@@ -12,6 +12,8 @@ import java.nio.ByteOrder
 /** Private AAC/PCM decoding with bounded in-memory chunks. No upload. */
 internal object VoicePcmDecoder {
     const val CHUNK_SECONDS=30
+    /** A working decoder answers within milliseconds; the time spent recognising a chunk is not counted. */
+    private const val STALL_MS=10_000L
     internal fun estimatedChunks(durationUs:Long):Int =
         if(durationUs<=0L)0 else ((durationUs-1L)/(CHUNK_SECONDS*1_000_000L)+1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     suspend fun decodeEach(file:File,onChunk:suspend (FloatArray,Int,Int)->Unit):Int = withContext(Dispatchers.IO){
@@ -47,7 +49,7 @@ internal object VoicePcmDecoder {
             }
             val info=MediaCodec.BufferInfo()
             while(!ended){
-                ensureActive();check(SystemClock.elapsedRealtime()-lastProgress<120_000L){"Audio decoder stalled"}
+                ensureActive();check(SystemClock.elapsedRealtime()-lastProgress<STALL_MS){"Audio decoder stalled"}
                 if(!inputEnded){
                     val index=decoder.dequeueInputBuffer(10_000)
                     if(index>=0){
