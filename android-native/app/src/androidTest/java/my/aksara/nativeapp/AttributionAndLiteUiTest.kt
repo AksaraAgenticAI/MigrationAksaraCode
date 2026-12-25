@@ -64,7 +64,10 @@ class AttributionAndLiteUiTest {
         org.junit.Assert.assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBackground,color,true))
         assertEquals(context.getColor(R.color.aksara_launch_midnight),color.data)
         org.junit.Assert.assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon,icon,true))
-        assertEquals(R.drawable.aksara_launch_logo_inset,icon.resourceId)
+        assertEquals(R.drawable.aksara_launch_dark,icon.resourceId)
+        val light = context.resources.newTheme().apply { applyStyle(R.style.Theme_Aksara_Launch_Light,true) }
+        org.junit.Assert.assertTrue(light.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon,icon,true))
+        assertEquals(R.drawable.aksara_launch_light,icon.resourceId)
     }
 
     @Test fun actualProviderIsAttachedToIndividualMessage() {

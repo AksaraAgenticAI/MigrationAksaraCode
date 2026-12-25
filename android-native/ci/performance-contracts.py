@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fast CI invariants, not a replacement for physical-device benchmarks."""
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -15,8 +16,14 @@ activity = read("app/src/main/java/my/aksara/nativeapp/MainActivity.kt")
 chat = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt")
 today = read("app/src/main/java/my/aksara/nativeapp/feature/today/TodayScreen.kt")
 gradle = read("app/build.gradle.kts")
-check("no extra startup delay", "setKeepOnScreenCondition" not in activity and not (root / "app/src/main/java/my/aksara/nativeapp/feature/splash").exists())
-check("branded OS splash icon", "@drawable/aksara_launch_logo_inset" in style and "@drawable/aksara_launch_empty" not in style)
+# The owner asked for a welcome after the splash (2026-12-26). It lies over a Chat that is already composed: nothing may hold
+# the first frame, it is short, it ends at the first touch and it takes no touch away from Chat.
+welcome = read("app/src/main/java/my/aksara/nativeapp/feature/splash/LaunchWelcome.kt")
+def limit(text, name): return int(re.search(rf"{name}=([\d_]+)", text)[1].replace("_", ""))
+check("no extra startup delay", "setKeepOnScreenCondition" not in activity and "AksaraApp(" not in welcome
+    and limit(activity, "SPLASH_WAIT_MS") <= 600 and limit(welcome, "HOLD_MS") <= 1500 and limit(welcome, "LEAVE_MS") <= 320)
+check("the welcome gives way to the first touch", "awaitPointerEvent(PointerEventPass.Initial);end()" in welcome and ".consume()" not in welcome)
+check("branded OS splash icon", "@drawable/aksara_launch_dark" in style and "@drawable/aksara_launch_light" in style and "@drawable/aksara_launch_empty" not in style)
 check("IME on content not wallpaper", "Modifier.fillMaxSize().imePadding().safeDrawingPadding()" in chat)
 check("stable chat content type", "contentType={it.role}" in chat)
 check("spring animations retained", "aksaraBouncyClick" in read("app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt") and "aksaraBouncyClick" in today and (root / "app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt").exists())

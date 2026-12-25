@@ -747,7 +747,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 publicSearch=turn.webSearch&&route.personalSession?.publicResearchAllowed==true,
                 attachmentMediaOnly=!turn.nativeEligible&&referenceKind!=null,web=turn.webSearch,
                 connectors=offer.connectors.isNotEmpty(),memory=route.offersMemory,
-                player=my.aksara.nativeapp.feature.dashboard.openPlayers(app).isNotEmpty()))
+                player=my.aksara.nativeapp.feature.dashboard.openPlayers(app).isNotEmpty(),
+                songs=my.aksara.nativeapp.feature.dashboard.playsSongs(app)))
         payload.put("webSearchEnabled",turn.webSearch).put("nativeLifecycleEvents",true)
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}}.orEmpty()
         if("media.generate" in offered)payload.put("actionAssets",GeneratedAssetRefs.describe(offer.assets,referenceKind))

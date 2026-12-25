@@ -13,7 +13,7 @@ internal object SemanticNativeActions {
         "explorer.list","provider.health","deep_research","today.crypto","today.github","live.weather","live.prayer")
 
     /** What this turn's route can actually execute. Capability IDs only; never arguments or context. */
-    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false,val web:Boolean=true,val connectors:Boolean=false,val memory:Boolean=false,val player:Boolean=false)
+    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false,val web:Boolean=true,val connectors:Boolean=false,val memory:Boolean=false,val player:Boolean=false,val songs:Boolean=false)
     /** Actions that fetch from the public web; the owner's Web Search switch is authoritative for all of them. */
     val webActions=setOf("deep_research","web.search","web.read","web.crawl")
     /** Execution-boundary check, independent of what was offered or proposed. */
@@ -34,6 +34,7 @@ internal object SemanticNativeActions {
             if(offer.memory)add("memory.manage")
             // Only while a player is open: otherwise there is nothing to control.
             if(offer.player)add("media.control")
+            if(offer.songs)add("media.play")
             // Adaptive searches inside the gateway; a personal route needs the saved public-research grant.
             if(offer.web&&offer.personal&&offer.publicSearch)add("web.search")
         }
@@ -60,6 +61,7 @@ internal object SemanticNativeActions {
             "linux.probe"->NativeToolRouter.Request(NativeToolRouter.Tool.LINUX_PROBE,prompt)
             "provider.health"->NativeToolRouter.Request(NativeToolRouter.Tool.PROVIDER_HEALTH,prompt,true)
             "media.control"->NativeToolRouter.Request(NativeToolRouter.Tool.MEDIA,prompt,true)
+            "media.play"->NativeToolRouter.Request(NativeToolRouter.Tool.SONG,prompt.trim(),true)
             "today.crypto"->NativeToolRouter.Request(NativeToolRouter.Tool.CRYPTO,
                 prompt.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct().ifEmpty{NativeActionSchema.cryptoSymbols}.joinToString(","),true)
             "today.github"->NativeToolRouter.Request(NativeToolRouter.Tool.COMMIT,

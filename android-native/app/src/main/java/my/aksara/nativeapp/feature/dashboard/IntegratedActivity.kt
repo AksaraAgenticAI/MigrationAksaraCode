@@ -2,7 +2,9 @@ package my.aksara.nativeapp.feature.dashboard
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -13,14 +15,17 @@ import androidx.core.os.BundleCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
 import my.aksara.nativeapp.feature.chat.LiveMusic
 import my.aksara.nativeapp.feature.chat.LyricLine
+import my.aksara.nativeapp.feature.chat.MediaRemote
 import my.aksara.nativeapp.feature.chat.SongOnStage
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.chat.RemotePlayer
@@ -209,13 +214,13 @@ internal fun queueHas(ids:List<Long>?,active:Long,forward:Boolean):Boolean? {
     val at=ids?.indexOf(active)?.takeIf{it>=0}?:return null
     return if(forward)at<ids.lastIndex else at>0
 }
-private fun islandMedia(channel:String,player:MediaController,notification:Notification,lyrics:List<LyricLine> = emptyList()):IslandMedia {
-    val playback=player.playbackState;val metadata=player.metadata;val extras=notification.extras
+private fun islandMedia(channel:String,player:MediaController,notification:Notification?,lyrics:List<LyricLine> = emptyList()):IslandMedia {
+    val playback=player.playbackState;val metadata=player.metadata;val extras=notification?.extras
     val actions=playback?.actions?:0L
     val queue=if(channel=="newpipe")player.queue?.map{it.queueId} else null
     fun can(action:Long,forward:Boolean)=actions and action!=0L&&queueHas(queue,playback?.activeQueueItemId?:-1L,forward)!=false
-    return IslandMedia(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.ifBlank{null}?:extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
-        metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+    return IslandMedia(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.ifBlank{null}?:extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+        metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
         player.isPlaying(),metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
         playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
         can(PlaybackState.ACTION_SKIP_TO_PREVIOUS,false),can(PlaybackState.ACTION_SKIP_TO_NEXT,true),lyrics,canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L)
@@ -229,6 +234,36 @@ internal fun openPlayers(context:Context):List<RemotePlayer> {
         val player=row.notification.player(context)?:return@mapNotNull null
         RemotePlayer(DashboardModules.all.first{it.id==integratedChannels.getValue(channel).module}.primary,playerControls(player,null)){islandMedia(channel,player,row.notification)}
     }.distinctBy{it.name}
+}
+
+private const val MOCHY_SERVICE="com.mochyy.mochymusic.playback.MusicService"
+internal fun playsSongs(context:Context)=moduleResolves(context,DashboardModules.MUSIC_ACTIVITY)
+/**
+ * Plays what the person named, in Mochy, whether or not Mochy is open. This is Android's own way of asking a music app
+ * for a song by its words: Mochy looks in its library and its source as it does for a car or an assistant.
+ */
+internal suspend fun startSong(context:Context,words:String,t:(String,String)->String):MediaRemote.Outcome=withContext(Dispatchers.Main) {
+    val answered=CompletableDeferred<Boolean>()
+    val browser=MediaBrowser(context.applicationContext,ComponentName(context,MOCHY_SERVICE),object:MediaBrowser.ConnectionCallback(){
+        override fun onConnected(){answered.complete(true)}
+        override fun onConnectionFailed(){answered.complete(false)}
+    },null)
+    var said:String?=null
+    // Mochy sends its reason and takes it back at once, so it has to be heard, not read.
+    val listener=object:MediaController.Callback(){
+        override fun onPlaybackStateChanged(state:PlaybackState?){state?.errorMessage?.toString()?.ifBlank{null}?.let{said=it}}
+    }
+    var player:MediaController?=null
+    try {
+        browser.connect()
+        if(withTimeoutOrNull(12_000L){answered.await()}!=true)return@withContext MediaRemote.Outcome(false,t("Mochy did not answer","Mochy tidak menjawab"))
+        val controller=MediaController(context,browser.sessionToken).also{player=it;it.registerCallback(listener)}
+        val remote=RemotePlayer("Mochy",playerControls(controller,null)){islandMedia("mochy_playback",controller,null)}
+        MediaRemote.start(remote,object:MediaRemote.Refusal{override fun words()=said},t){said=null;controller.transportControls.playFromSearch(words,null)}
+    } finally {
+        player?.unregisterCallback(listener)
+        browser.disconnect()
+    }
 }
 
 /** [inside]: the app whose island this is, or null for Aksara's own. */

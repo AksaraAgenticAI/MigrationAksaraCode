@@ -6,11 +6,32 @@ import kotlinx.coroutines.delay
 internal class RemotePlayer(val name:String,val controls:IslandMediaControls,val media:()->IslandMedia?)
 
 /**
- * What Chat may ask of a player that is already open: the same buttons as in the Dynamic Island, and nothing else.
- * No song is searched for or started from here, and success is only said once the player itself shows it.
+ * What Chat may ask of a player: the same buttons as in the Dynamic Island, and a song in Mochy.
+ * A song that the person names is found and started by Mochy itself. Success is only said once the player shows it.
  */
 internal object MediaRemote {
     data class Outcome(val done:Boolean,val text:String)
+    /** Mochy found nothing or could not reach its source. It says so once, in its own words. */
+    interface Refusal { fun words():String? }
+    /**
+     * [ask] hands the wanted song to Mochy, whose own search picks it, the same as when a person asks Android's assistant.
+     * What plays afterwards is reported, not what was asked for: the two can differ.
+     */
+    suspend fun start(player:RemotePlayer,refusal:Refusal,t:(String,String)->String,clock:()->Long={AksaraMonotonicClock.nowMillis()},
+        waitMs:Long=30_000L,ask:()->Unit):Outcome {
+        val before=player.media()
+        val from=before?.position(clock())?:0L
+        ask()
+        repeat((waitMs/POLL_MS).toInt()){
+            delay(POLL_MS)
+            val now=player.media()
+            if(now!=null&&now.playing&&now.title.isNotBlank()&&(before==null||!before.playing||other(before,now)||now.position(clock())<from))
+                return Outcome(true,described(player.name,now,clock(),t))
+            refusal.words()?.let{return Outcome(false,plain(it))}
+        }
+        return Outcome(false,t("Mochy did not start a song in time","Mochy tidak memulakan lagu dalam masa yang diberi"))
+    }
+    private fun other(before:IslandMedia,now:IslandMedia)=now.title!=before.title||now.artist!=before.artist||now.durationMs!=before.durationMs
     /** The player that plays now, or else the first one that waits. */
     fun choose(players:List<RemotePlayer>):RemotePlayer? = players.firstOrNull{it.media()?.playing==true}?:players.firstOrNull()
 
@@ -22,16 +43,15 @@ internal object MediaRemote {
             repeat((waitMs/POLL_MS).toInt()){player.media()?.takeIf(done)?.let{return it};delay(POLL_MS)}
             return player.media()?.takeIf(done)
         }
-        fun other(now:IslandMedia)=now.title!=before.title||now.artist!=before.artist||now.durationMs!=before.durationMs
         val after=when(command){
             "now"->before
             "play"->{if(!before.playing)player.controls.playPause();shows{it.playing}}
             "pause"->{if(before.playing)player.controls.playPause();shows{!it.playing}}
             "next"->if(!before.canNext)return Outcome(false,t("there is nothing after this one in the queue","tiada yang seterusnya dalam giliran"))
-                else{player.controls.next();shows(::other)}
+                else{player.controls.next();shows{other(before,it)}}
             // A player may answer "previous" by starting the same one again.
             "previous"->if(!before.canPrevious)return Outcome(false,t("there is nothing before this one in the queue","tiada yang sebelumnya dalam giliran"))
-                else{val from=before.position(clock());player.controls.previous();shows{other(it)||it.position(clock())<from}}
+                else{val from=before.position(clock());player.controls.previous();shows{other(before,it)||it.position(clock())<from}}
             else->{
                 val distance=(command.toIntOrNull()?:return Outcome(false,t("this control is not known","kawalan ini tidak dikenali")))*1_000L
                 val seek=player.controls.seek?.takeIf{before.canSeek}?:return Outcome(false,t("this one cannot be moved forward or back","yang ini tidak boleh dimajukan atau diundurkan"))
@@ -42,11 +62,11 @@ internal object MediaRemote {
         }?:return Outcome(false,t("${player.name} did not confirm the change","${player.name} tidak mengesahkan perubahan itu"))
         return Outcome(true,described(player.name,after,clock(),t))
     }
+    /** Titles come from the outside: shown as plain words, never as Markdown. */
+    private fun plain(text:String)=text.replace(Regex("""[\r\n*_`\[\]<>#]+""")," ").trim().take(160)
     fun described(name:String,media:IslandMedia,now:Long,t:(String,String)->String):String {
         fun time(ms:Long)=workspaceElapsedText(1L,ms+1L).orEmpty()
         val state=if(media.playing)t("Playing","Sedang dimainkan") else t("Paused","Dijeda")
-        // Titles come from the outside: shown as plain words, never as Markdown.
-        fun plain(text:String)=text.replace(Regex("""[\r\n*_`\[\]<>#]+""")," ").trim().take(160)
         return "**"+plain(media.title).ifBlank{name}+"**"+plain(media.artist).let{if(it.isBlank())"" else "\n"+it}+
             "\n\n$state · $name"+if(media.durationMs>0)" · ${time(media.position(now))} / ${time(media.durationMs)}" else ""
     }

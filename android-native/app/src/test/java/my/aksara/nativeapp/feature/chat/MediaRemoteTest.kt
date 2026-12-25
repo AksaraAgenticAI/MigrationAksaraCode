@@ -48,4 +48,22 @@ class MediaRemoteTest {
         assertFalse("media.control" in SemanticNativeActions.allowedHandoffActions("jeda lagu"))
         assertTrue("media.control" in SemanticNativeActions.allowedHandoffActions("jeda lagu",SemanticNativeActions.Offer(player=true)))
     }
+    private fun said(words:String?)=object:MediaRemote.Refusal{override fun words()=words}
+    @Test fun aSongCountsOnlyOnceMochyPlaysIt()=runTest {
+        var now:IslandMedia?=null
+        val closed=RemotePlayer("Mochy",IslandMediaControls(null,{},{},{},{})){now}
+        val started=MediaRemote.start(closed,said(null),english,{0L}){now=song}
+        assertTrue(started.done);assertEquals("**Song**\nSinger\n\nPlaying · Mochy · 01:00 / 03:20",started.text)
+        // The song that already played goes on while Mochy looks: that is not an answer.
+        val late=MediaRemote.start(closed,said(null),english,{0L}){}
+        assertFalse(late.done);assertTrue(late.text.contains("did not start"))
+        val none=MediaRemote.start(closed,said("Nothing found for *that*"),english,{0L}){}
+        assertFalse(none.done);assertEquals("Nothing found for  that",none.text)
+    }
+    @Test fun aSongIsAskedForByItsWords() {
+        for(ok in listOf("Hotel California","Siti Nurhaliza Cindai"))assertTrue(NativeActionSchema.validPrompt("media.play",ok))
+        for(no in listOf(""," ","a\nb","x".repeat(201)))assertFalse(NativeActionSchema.validPrompt("media.play",no))
+        assertFalse("media.play" in SemanticNativeActions.allowedHandoffActions("mainkan Cindai"))
+        assertTrue("media.play" in SemanticNativeActions.allowedHandoffActions("mainkan Cindai",SemanticNativeActions.Offer(songs=true)))
+    }
 }

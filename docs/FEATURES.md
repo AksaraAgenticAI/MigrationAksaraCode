@@ -30,9 +30,9 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 | Application | What it does |
 | --- | --- |
-| Mochy | Plays music from online sources and from the phone, with lyrics, a queue, downloads and background playback. |
+| Mochy | Plays music from online sources and from the phone, with lyrics, a queue, downloads and background playback. Name a song or an artist in Chat and it plays. |
 | Stream | Watches videos and channels, with subscriptions, playlists, a popup player and background audio. Its screens follow Aksara's theme and wallpaper. |
-| Editor | Edits video on several tracks, with effects, transitions, captions and keyframes, and exports on the phone. |
+| Editor | Edits video on several tracks, with effects, transitions, captions and keyframes, and exports on the phone. An image or video from Studio opens in it as a new project. |
 | Studio | Generates images from a prompt. Generating video needs a compatible provider. |
 | Weather | Shows the forecast as an animated scene, hour by hour and day by day. |
 | Today | Prayer times on the line of the day, the date with its Hijri date, the next public holiday, crypto prices and home-screen widgets. |

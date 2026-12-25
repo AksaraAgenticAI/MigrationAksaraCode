@@ -51,6 +51,7 @@ import my.aksara.nativeapp.R
 import my.aksara.nativeapp.NativeLaunch
 import my.aksara.nativeapp.feature.today.TodayScreen
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.splash.LaunchWelcome
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.platform.Attachment
 import my.aksara.nativeapp.core.platform.AttachmentReader
@@ -488,7 +489,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // Main Chat only, and only while nothing is presented over it.
     val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
-    Box(Modifier.fillMaxSize().liveWallpaperTouch()) {
+    val launchVeil=LaunchWelcome.veil()
+    Box(Modifier.fillMaxSize().liveWallpaperTouch().then(LaunchWelcome.watch())) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Flat themes use the original scene sources; wallpaper mode remains wallpaper-only.
         Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=0f) else Modifier)) {
@@ -512,7 +514,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalAksaraEffectBudget provides (destinationReady && effectBudget),LocalWorkspaceOpticsReady provides destinationReady) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
-      Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
+      Box(Modifier.fillMaxSize().then(launchVeil).aksaraModalForeground(registeredFocusVisible).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
       Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=1f) else Modifier).aksaraModalForeground(islandFocusVisible&&!flatTheme)) {
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
@@ -626,7 +628,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
             val headerTop=aksaraDeviceMargins().top+if(page==chatPage&&workspaceHeaderHidden(keyboardOpen))0.dp else 63.dp
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
-                .onSizeChanged{presentedHeight=it.height}) {
+                .then(launchVeil).onSizeChanged{presentedHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,
                     allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it},
                     expandedByHost=islandOpen,onCollapse={islandOpen=false},onOpen={activity->
@@ -638,6 +640,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             }
         }
     }
+    LaunchWelcome.Content()
     }
 
     }

@@ -19,7 +19,7 @@ internal object NativeToolRouter {
         PRAYER("today.prayer"), COMMIT("today.github"), MONITOR("system.monitor"),
         LINUX("linux.inventory"), EXPLORER("explorer.list"), RESEARCH("deep_research"),
         LINUX_PROBE("linux.probe"), STUDIO("studio.history"), STUDIO_GENERATE("studio.generate"), REGISTRY("system.registry"), PROVIDER_HEALTH("provider.health"),
-        MEDIA("media.control")
+        MEDIA("media.control"),SONG("media.play")
     }
     /** [aspect]: an aspect ratio the user stated for a Studio image (validated closed set), empty otherwise. */
     data class Request(val tool:Tool,val argument:String="",val refresh:Boolean=false,val aspect:String="")
@@ -92,7 +92,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         return result
     }
     private suspend fun executeOne(r:NativeToolRouter.Request,progress:(String,String)->Unit):ChatEvent.Done=try{
-        withTimeoutOrNull(when(r.tool){NativeToolRouter.Tool.RESEARCH->240_000L;NativeToolRouter.Tool.STUDIO_GENERATE->110_000L;NativeToolRouter.Tool.CRYPTO->45_000L;else->25_000L}){
+        withTimeoutOrNull(when(r.tool){NativeToolRouter.Tool.RESEARCH->240_000L;NativeToolRouter.Tool.STUDIO_GENERATE->110_000L;NativeToolRouter.Tool.CRYPTO,NativeToolRouter.Tool.SONG->45_000L;else->25_000L}){
             when(r.tool){
                 NativeToolRouter.Tool.CRYPTO->crypto(r)
                 NativeToolRouter.Tool.WEATHER,NativeToolRouter.Tool.FORECAST,NativeToolRouter.Tool.PRAYER->location(r)
@@ -106,6 +106,8 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
                 NativeToolRouter.Tool.STUDIO_GENERATE->generateStudio(r)
                 NativeToolRouter.Tool.REGISTRY->registry(r)
                 NativeToolRouter.Tool.MEDIA->MediaRemote.run(r.argument,my.aksara.nativeapp.feature.dashboard.openPlayers(context),::t)
+                    .let{if(it.done)answer(r,it.text) else unavailable(r,it.text)}
+                NativeToolRouter.Tool.SONG->my.aksara.nativeapp.feature.dashboard.startSong(context,r.argument,::t)
                     .let{if(it.done)answer(r,it.text) else unavailable(r,it.text)}
                 NativeToolRouter.Tool.PROVIDER_HEALTH->unavailable(r,t("ask for the provider diagnostics in the chat","gunakan diagnostik provider melalui chat"))
             }

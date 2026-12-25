@@ -10,7 +10,7 @@ import org.json.JSONObject
 internal object NativeActionSchema {
     val all=setOf("chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list",
         "provider.health","deep_research","today.crypto","today.github","web.read","web.crawl","web.search","live.weather","live.prayer",
-        "media.generate","task.run","connector.use","memory.manage","media.control")
+        "media.generate","task.run","connector.use","memory.manage","media.control","media.play")
     /** Live facts change; offered actions are the model's live capability (mirrors the gateway contract). */
     const val LIVE_GROUNDING="Current or live facts (prayer times, weather, prices, recent events, current releases) come from the offered actions, never from memory or estimation. When a live or web action is offered, do not say you lack internet or real-time access; use the action. When none is offered, say live data is not enabled for this turn instead of guessing."
     /** Registration id grammar of the MCP registry; the id must also be one issued to this turn. */
@@ -42,6 +42,7 @@ internal object NativeActionSchema {
             "linux.inventory"->prompt in setOf("","all","agents:opencode","agents:all")||prompt in linuxPackages
             "linux.probe"->prompt in probeBinaries
             "media.control"->prompt.matches(mediaCommand)
+            "media.play"->text(prompt,200,true)&&prompt.none{it.isISOControl()}
             "provider.health"->prompt.isEmpty()||prompt=="full"||prompt.matches(Regex("[a-z0-9_-]{1,40}"))
             else->prompt.isEmpty()
         }
@@ -130,14 +131,15 @@ internal object NativeActionSchema {
         "system.registry"->"system.registry (native capability registry; prompt empty)"
         "studio.history"->"studio.history (recent Studio images; prompt empty)"
         "explorer.list"->"explorer.list (workspace files; prompt empty)"
-        "media.control"->"media.control (the song or video already open in Aksara's own Mochy or Stream player; prompt: now (what is playing), play, pause, next, previous, or a signed number of seconds to jump such as +30 or -10; it cannot search for or start a chosen song)"
+        "media.control"->"media.control (the song or video already open in Aksara's own Mochy or Stream player; prompt: now (what is playing), play, pause, next, previous, or a signed number of seconds to jump such as +30 or -10)"
+        "media.play"->"media.play (find and start music in Aksara's own Mochy player; prompt: only the song, artist, album or playlist the user named, without words such as play, at most 200 characters; use it only when the user asks to play something they name)"
         else->"$a (prompt empty)"
     }}
 
     /** Provider function name for an action (dots are not valid in function names on every provider). */
     fun functionName(action:String)="aksara_"+action.replace('.','_')
     fun actionForFunction(name:String,offered:Collection<String>)=offered.firstOrNull{functionName(it)==name}
-    private val promptRequired=setOf("studio.generate","deep_research","media.generate","task.run","connector.use","media.control")
+    private val promptRequired=setOf("studio.generate","deep_research","media.generate","task.run","connector.use","media.control","media.play")
     private val promptless=setOf("system.monitor","system.registry","studio.history","explorer.list","memory.manage")
     private fun str(description:String)=JSONObject().put("type","string").put("description",description)
     private fun enum(values:Collection<String>,description:String)=str(description).put("enum",org.json.JSONArray(values.toList()))

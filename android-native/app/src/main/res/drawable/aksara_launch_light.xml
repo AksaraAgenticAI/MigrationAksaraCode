@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The approved Aksara logo, traced from aksara_launcher_foreground. The quill writes the A, the red stroke follows and the seal is pressed. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:drawable="@drawable/aksara_launch_writing_light">
+<target android:name="bar"><aapt:attr name="android:animation"><set>
+<objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:startOffset="0" android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+</set></aapt:attr></target>
+<target android:name="leg"><aapt:attr name="android:animation"><set>
+<objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:startOffset="270" android:duration="250" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+</set></aapt:attr></target>
+<target android:name="down"><aapt:attr name="android:animation"><set>
+<objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:startOffset="520" android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+</set></aapt:attr></target>
+<target android:name="join"><aapt:attr name="android:animation"><set>
+<objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:startOffset="385" android:duration="140" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+</set></aapt:attr></target>
+<target android:name="red"><aapt:attr name="android:animation"><set>
+<objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:startOffset="660" android:duration="170" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+</set></aapt:attr></target>
+<target android:name="seal"><aapt:attr name="android:animation"><set>
+<objectAnimator android:propertyName="scaleX" android:valueType="floatType" android:valueFrom="1.45" android:valueTo="1" android:startOffset="770" android:duration="130" android:interpolator="@android:anim/decelerate_interpolator"/>
+<objectAnimator android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="1.45" android:valueTo="1" android:startOffset="770" android:duration="130" android:interpolator="@android:anim/decelerate_interpolator"/>
+</set></aapt:attr></target>
+<target android:name="quill"><aapt:attr name="android:animation"><set>
+<objectAnimator android:propertyXName="translateX" android:propertyYName="translateY" android:pathData="M-103,10 C-97,-22 -67,-32 -41,-37 C-25,-40 -11,-42 7,-43" android:startOffset="0" android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+<objectAnimator android:propertyXName="translateX" android:propertyYName="translateY" android:pathData="M7,-43 C-11,-70 -67,-20 -99,6" android:startOffset="200" android:duration="70" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+<objectAnimator android:propertyXName="translateX" android:propertyYName="translateY" android:pathData="M-99,6 C-93,24 -73,24 -63,10 C-45,-22 -19,-64 9,-116" android:startOffset="270" android:duration="250" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+<objectAnimator android:propertyXName="translateX" android:propertyYName="translateY" android:pathData="M9,-116 C10,-80 7,-40 0,0" android:startOffset="520" android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+<objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="0" android:valueTo="62" android:startOffset="270" android:duration="250" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+<objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="62" android:valueTo="0" android:startOffset="520" android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+<objectAnimator android:propertyName="scaleX" android:valueType="floatType" android:valueFrom="0.6" android:valueTo="1" android:startOffset="520" android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+<objectAnimator android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="0.6" android:valueTo="1" android:startOffset="520" android:duration="200" android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+</set></aapt:attr></target>
+</animated-vector>
