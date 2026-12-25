@@ -16,7 +16,8 @@ internal class ChatInferenceTransport(
     private val mutable: MutableStateFlow<ChatState>,
     private val readContext: () -> SavedConversationContext,
     private val writeContext: (SavedConversationContext) -> Unit,
-    private val refreshProviders: (Boolean) -> Job
+    private val refreshProviders: (Boolean) -> Job,
+    private val label: (english: String, malay: String) -> String
 ) {
     private var savedContext: SavedConversationContext
         get() = readContext()
@@ -80,7 +81,7 @@ internal class ChatInferenceTransport(
                 refreshProviders(false).join()
                 val snapshot=mutable.value.providerHealth
                 progress(tool.id,if(snapshot==null)"unavailable" else "returned")
-                ChatEvent.Done(if(snapshot==null)"Diagnostik provider belum tersedia." else "**Diagnostik Adaptive AI**\n\n"+mutable.value.providers.joinToString("\n"){(id,status)->"$id · $status"},
+                ChatEvent.Done(if(snapshot==null)label("Provider diagnostics are not available yet.","Diagnostik provider belum tersedia.") else label("**Adaptive AI diagnostics**\n\n","**Diagnostik Adaptive AI**\n\n")+mutable.value.providers.joinToString("\n"){(id,status)->"$id · $status"},
                     "aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(snapshot==null)"native_unavailable" else "native_observation",toolsUsed=listOf(tool.id),evidenceLevel=if(snapshot==null)"no_external_evidence" else "native_observation")
             }else nativeBridge.executePlan(plan,progress)
             return actual.copy(nativeAudit=actual.nativeAudit+audit)
@@ -138,7 +139,7 @@ internal class ChatInferenceTransport(
             else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming
             else consumeEvent(incoming)
         }
-        val turnRun=ActionTurnRun()
+        val turnRun=ActionTurnRun(label)
         var recipient:String?=null
         // An ordinary direct provider stream is bounded by socket inactivity
         // and Stop, not by a second total collection timer. Buffered direct
@@ -163,7 +164,7 @@ internal class ChatInferenceTransport(
             // Loop guard only: real bounds are the owner's BYOK call allowance and the Adaptive result envelope.
             if(++steps>ActionTurnRun.MAX_ROUNDS){
                 consumeEvent(turnRun.finish(current.copy(actionTurn=null,nativeAction=null,
-                    reply=(if(gateway)streamed.toString() else current.reply).trim().ifBlank{"Had langkah tindakan dicapai. Tiada tindakan lanjut dijalankan."})))
+                    reply=(if(gateway)streamed.toString() else current.reply).trim().ifBlank{label("The limit of action steps was reached. Nothing more was run.","Had langkah tindakan dicapai. Tiada tindakan lanjut dijalankan.")})))
                 break
             }
             // A gateway proposal from another provider than the one composing this turn is never executed.
@@ -278,7 +279,7 @@ internal class ChatInferenceTransport(
  * included) gets a result paired with its own id; metadata of executed results (generated Studio image, sources,
  * evidence links, tools, audit) survives the provider's continuation instead of being replaced by its text.
  */
-internal class ActionTurnRun {
+internal class ActionTurnRun(private val label:(english:String,malay:String)->String={english,_->english}) {
     class Executed(val call:NativeActionTurn.Call,val result:ChatEvent.Done?,val observation:NativeActionTurn.Observation,val repeated:Boolean)
     private val seen=HashMap<String,Executed>()
     val results=mutableListOf<ChatEvent.Done>()
@@ -340,17 +341,18 @@ internal class ActionTurnRun {
             provider=results.last().provider,researchStatus=results.last().researchStatus))
         else->fallback(preface,current,gateway)
     }
+    private fun unusable()=label("The suggested action is unavailable or not allowed for this message. Nothing was run.","Tindakan yang dicadangkan tidak tersedia atau tidak dibenarkan untuk giliran ini. Tiada tindakan dijalankan.")
     fun fallback(preface:String,current:ChatEvent.Done,gateway:Boolean=true):ChatEvent.Done = when{
         results.isNotEmpty()->conclude(preface,current,gateway)
         // A provider answer that merely carried an unusable proposal is still an answer.
         current.provider!="aksara_local"&&current.reply.isNotBlank()&&current.researchStatus!="native_action_pending"&&current.toolsUsed.isEmpty()->
             current.copy(nativeAction=null,actionTurn=null)
-        preface.isNotEmpty()->ChatEvent.Done(preface+"\n\n_Tindakan yang dicadangkan tidak tersedia atau tidak dibenarkan untuk giliran ini. Tiada tindakan dijalankan._",
+        preface.isNotEmpty()->ChatEvent.Done(preface+"\n\n_"+unusable()+"_",
             current.nativeAction?.provider?.ifBlank{null}?:current.provider,emptyList(),model=current.nativeAction?.model?.ifBlank{null}?:current.model,
             researchStatus="native_unavailable",nativeAudit=current.nativeAudit+audit)
-        gateway->ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.","aksara_local",emptyList(),
+        gateway->ChatEvent.Done(label("The module for this request could not be confirmed. Nothing was run.","Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan."),"aksara_local",emptyList(),
             model="native-system-bridge-v6",researchStatus="native_unavailable",nativeAudit=audit)
-        else->ChatEvent.Done("Tindakan yang dicadangkan tidak tersedia atau tidak dibenarkan untuk giliran ini. Tiada tindakan dijalankan.",
+        else->ChatEvent.Done(unusable(),
             current.provider,emptyList(),model=current.model,researchStatus="native_unavailable",nativeAudit=current.nativeAudit+audit)
     }
     fun finish(done:ChatEvent.Done)=if(results.isEmpty())done else carry(done)
@@ -360,7 +362,7 @@ internal class ActionTurnRun {
      */
     fun interrupted(preface:String,partialText:String,current:ChatEvent.Done):ChatEvent.Done{
         val receipts=results.joinToString("\n\n"){it.reply}
-        val reply=join(join(preface,partialText),if(receipts.isBlank())"" else INTERRUPTED_RESULTS+"\n\n"+receipts)
+        val reply=join(join(preface,partialText),if(receipts.isBlank())"" else label(INTERRUPTED_RESULTS,"_Jawapan provider terputus sebelum selesai. Hasil tindakan yang telah dijalankan:_")+"\n\n"+receipts)
         val base=results.lastOrNull()?:current
         return carry(base.copy(reply=reply,actionTurn=null,nativeAction=null,partial=true,
             researchStatus=if(base.researchStatus=="native_action_pending")"" else base.researchStatus))
@@ -368,7 +370,7 @@ internal class ActionTurnRun {
     companion object {
         /** Guard against a provider that keeps proposing; budgets (allowance, envelope, deadline) bound real work. */
         const val MAX_ROUNDS=8
-        const val INTERRUPTED_RESULTS="_Jawapan provider terputus sebelum selesai. Hasil tindakan yang telah dijalankan:_"
+        const val INTERRUPTED_RESULTS="_The provider stopped before it finished. Results of the actions already run:_"
         /** Actions whose receipt is the complete outcome (an asset, a task, a saved memory). */
         val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage")
         fun join(a:String,b:String)=listOf(a.trim(),b.trim()).filter{it.isNotEmpty()}.joinToString("\n\n")

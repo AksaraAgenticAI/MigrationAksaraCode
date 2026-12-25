@@ -133,7 +133,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         ambient = ambient, clearAttachment = { activeAttachment = null },
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
-    private val inferenceTransport = ChatInferenceTransport(mutable, { savedContext }, { savedContext = it }, ::refreshProviders)
+    private val inferenceTransport = ChatInferenceTransport(mutable, { savedContext }, { savedContext = it }, ::refreshProviders) { english, malay ->
+        my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(), english, malay)
+    }
     private val turnHost = ChatTurnHost(app, api, nativeBridge, mutable, { savedContext }, { savedContext = it },
         { contextReadable }, { storageReadable }, ::persistContext, ::persistArchive, ::commitOwnerMemory, derivedContext, contextMaintenance,
         approve = ::awaitMcpApproval, checkpointConnectorWrite = ::checkpointConnectorWrite, productKnowledge = ::productKnowledge)
@@ -519,9 +521,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         viewModelScope.launch{
             val notice=try{withContext(Dispatchers.IO){when{
-                command.startsWith("/agent queue add:",true)->AutonomousMediaService.appendQueue(app,command.substringAfter(":")).toString()+" tugasan ditambah ke queue."
-                command.equals("/agent pause",true)->if(AutonomousMediaService.pauseQueue(true))"Queue dijeda selepas tugasan aktif." else "Tiada queue aktif."
-                command.equals("/agent continue",true)->if(AutonomousMediaService.pauseQueue(false))"Queue disambung." else "Tiada queue aktif."
+                command.startsWith("/agent queue add:",true)->AutonomousMediaService.appendQueue(app,command.substringAfter(":")).toString()+my.aksara.nativeapp.core.design.backgroundUiLabel(app," tasks added to the queue."," tugasan ditambah ke queue.")
+                command.equals("/agent pause",true)->if(AutonomousMediaService.pauseQueue(true))my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The queue pauses after the current task.","Queue dijeda selepas tugasan aktif.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active queue.","Tiada queue aktif.")
+                command.equals("/agent continue",true)->if(AutonomousMediaService.pauseQueue(false))my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The queue continues.","Queue disambung.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active queue.","Tiada queue aktif.")
                 else->AutonomousTaskQueue.status(app).take(350)
             }}}catch(e:CancellationException){throw e}catch(e:Exception){e.message?.take(200)?:"Queue instruction failed."}
             mutable.update{it.copy(error=notice)}
@@ -580,7 +582,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
             val entries=capture.savedEntries.ifEmpty{AksaraMemoryProfile.learn("",memoryQuestion).lines().filter{it.isNotBlank()}}
             val saved=capture.receipt&&(management||entries.isNotEmpty()&&entries.all{it in savedContext.memoryNotes.lines()})
-            finishLocally(OwnerMemoryReply.text(turnHost.memoryAvailable,capture.failed,saved,management,entries),OwnerMemoryReply.MODEL,saved)
+            finishLocally(OwnerMemoryReply.text(turnHost.memoryAvailable,capture.failed,saved,management,entries){english,malay->my.aksara.nativeapp.core.design.backgroundUiLabel(app,english,malay)},OwnerMemoryReply.MODEL,saved)
             return
         }
         // Saved notes normally reach the selected model, which understands recall in any wording. The local
@@ -598,8 +600,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val archiveRequest=if(turn.nativeEligible)NativeEpisodicMemory.request(memoryQuestion) else null
         if(archiveRequest!=null&&(turn.localOnly||!archiveRequest.cloud)){
             finishLocally(when {
-                !archive.available -> "Memori tidak tersedia."
-                archiveRequest.topic.isBlank() -> "Format: ingat sesi lama: topik"
+                !archive.available -> my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Memory is unavailable.","Memori tidak tersedia.")
+                archiveRequest.topic.isBlank() -> my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Write: recall old session: topic","Format: ingat sesi lama: topik")
                 else -> NativeEpisodicMemory.render(archive.hits(archiveRequest.copy(cloud = false)))
             },"native-episodic-v1")
             return
@@ -654,12 +656,12 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         val recalled=archiveRequest?.let{archive.hits(it)}.orEmpty()
         if(archiveRequest!=null){
-            val local=if(!turnHost.memoryAvailable)"Memori tidak tersedia."
+            val local=if(!turnHost.memoryAvailable)my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Memory is unavailable.","Memori tidak tersedia.")
                 else if(archiveRequest.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Adaptive yang layak)."
                 else if(recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
             if(local!=null){finishLocally(local,"native-episodic-v1");return}
         }else if(turn.nativeEligible){
-            withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(app,question)}.getOrElse{"Snapshot setempat tidak tersedia."}}
+            withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(app,question)}.getOrElse{my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The snapshot on this device is unavailable.","Snapshot setempat tidak tersedia.")}}
                 ?.let{finishLocally(it,"native-ecosystem-v1");return}
         }
         ownerCommands.answer(turn,api)?.let{finishLocally(it.text,it.model);return}
@@ -813,7 +815,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 mutable.update{it.copy(responsePhase="connecting")}
                 val (model,reply)=ChatGptTrialOwner.respondTurn(handoff)
                 if(reply.calls.isNotEmpty()||reply.text.isBlank())observation else observation.copy(
-                    reply=reply.text+"\n\nBerdasarkan analisis lampiran daripada "+observation.provider+".",
+                    reply=reply.text+"\n\n"+my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),"Based on the attachment analysis from ","Berdasarkan analisis lampiran daripada ")+observation.provider+".",
                     provider="chatgpt_plan",model=model,nativeAudit=observation.nativeAudit+
                         mapOf("Access mode" to "ChatGPT (Codex)","Delegated observation provider" to observation.provider,
                             "Delegated observation model" to observation.model,"Raw attachment shared with ChatGPT" to "No"))
