@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-package net.newpipe.app.aksara
+package my.aksara.look
 
 import android.content.res.Resources
 import android.graphics.Bitmap
@@ -51,7 +51,7 @@ abstract class WindowPicture : Drawable() {
                 if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
             }
         }
-        if (!StreamWallpaper.place(picture, here[0] + bounds.left, here[1] + bounds.top, placed)) return null
+        if (!AksaraWallpaper.place(picture, here[0] + bounds.left, here[1] + bounds.top, placed)) return null
         return pictureShader!!.apply { setLocalMatrix(placed) }
     }
 
@@ -95,7 +95,7 @@ abstract class WindowPicture : Drawable() {
 /** What is behind everything in Liquid Glass: Aksara's wallpaper. */
 open class WallpaperPicture : WindowPicture() {
     override fun draw(canvas: Canvas) {
-        val scene = scene(StreamWallpaper.clear)
+        val scene = scene(AksaraWallpaper.clear)
         paint.shader = scene
         if (scene == null) paint.color = BEFORE_PICTURE
         canvas.save()
@@ -135,8 +135,8 @@ open class GlassSurface(
         val height = bounds.height().toFloat()
         if (width <= 0 || height <= 0) return
         val corner = min(radius, min(width, height) / 2f)
-        val glass = StreamLook.isGlass
-        val scene = if (glass) scene(StreamWallpaper.settled) else null
+        val glass = AksaraLook.isGlass
+        val scene = if (glass) scene(AksaraWallpaper.settled) else null
         canvas.save()
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
         if (scene != null) {

@@ -102,6 +102,8 @@ kotlin {
             implementation(libs.androidx.appcompat)
             implementation(libs.androidx.preference)
             implementation(libs.androidx.browser)
+            // Written without a space: prepare.py moves `project(":x")` under the app's own path, and this module is Aksara's.
+            api(project(path=":look"))
         }
     }
 }

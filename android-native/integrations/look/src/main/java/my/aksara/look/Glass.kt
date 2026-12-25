@@ -1,0 +1,123 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package my.aksara.look
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+
+/** Aksara's font at Aksara's weights: each is drawn one step heavier than the style asks for. */
+@OptIn(ExperimentalTextApi::class)
+@Composable
+fun aksaraFont(): FontFamily {
+    val font = AksaraLook.current.font
+    return remember(font) {
+        if (font == 0) return@remember FontFamily.Default
+        FontFamily(
+            listOf(400 to 500, 500 to 600, 600 to 650, 700 to 700).map { (weight, drawn) ->
+                Font(font, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(drawn)))
+            }
+        )
+    }
+}
+
+/** White on clear glass is held by a shadow of the letters, never by a tint. */
+val aksaraShadow: Shadow? get() = if (AksaraLook.isGlass) Shadow(Color(0x8F000000), Offset(0f, 2f), 6f) else null
+
+/** [base] in Aksara's font, with the letter shadow over glass. */
+@Composable
+fun aksaraTypography(base: Typography): Typography {
+    val font = aksaraFont()
+    val shadow = aksaraShadow
+    return remember(base, font, shadow) {
+        fun TextStyle.own() = copy(fontFamily = font, shadow = shadow, letterSpacing = 0.sp)
+        with(base) {
+            Typography(
+                displayLarge.own(), displayMedium.own(), displaySmall.own(),
+                headlineLarge.own(), headlineMedium.own(), headlineSmall.own(),
+                titleLarge.own(), titleMedium.own(), titleSmall.own(),
+                bodyLarge.own(), bodyMedium.own(), bodySmall.own(),
+                labelLarge.own(), labelMedium.own(), labelSmall.own(),
+            )
+        }
+    }
+}
+
+/**
+ * Aksara's glass behind a composable, or [flat] in Light and Dark. A [sheet] stands on the bottom edge: only its upper
+ * corners are round.
+ */
+@Composable
+fun Modifier.aksaraGlass(radius: Dp, flat: Color, selected: Boolean = false, sheet: Boolean = false): Modifier {
+    val density = LocalDensity.current
+    val color = flat.toArgb()
+    val surface = remember(radius, density, color) {
+        GlassSurface(with(density) { radius.toPx() }, color, density.density)
+    }
+    // The lower corners are drawn below the sheet, where the shape cuts them off.
+    val below = if (sheet) with(density) { radius.toPx() * 2 } else 0f
+    val shape = if (sheet) RoundedCornerShape(topStart = radius, topEnd = radius) else RoundedCornerShape(radius)
+    return clip(shape).picture(surface, below, selected)
+}
+
+/** Aksara's wallpaper behind a whole screen, or [plain] in Light and Dark. */
+@Composable
+fun Modifier.aksaraWallpaper(plain: Color): Modifier =
+    if (AksaraLook.isGlass) picture(remember { WallpaperPicture() }, 0f, false) else background(plain)
+
+private val SELECTED = intArrayOf(android.R.attr.state_selected)
+private val UNSELECTED = intArrayOf()
+
+@Composable
+private fun Modifier.picture(picture: WindowPicture, below: Float, selected: Boolean): Modifier {
+    picture.callback = LocalView.current
+    var place by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { place = it.positionInRoot() }.drawBehind {
+        picture.state = if (selected) SELECTED else UNSELECTED
+        show(picture, place, below)
+    }
+}
+
+private fun DrawScope.show(picture: WindowPicture, place: Offset, below: Float) {
+    val left = place.x.roundToInt()
+    val top = place.y.roundToInt()
+    picture.setBounds(left, top, left + size.width.roundToInt(), top + (size.height + below).roundToInt())
+    drawIntoCanvas {
+        it.save()
+        it.translate(-left.toFloat(), -top.toFloat())
+        picture.draw(it.nativeCanvas)
+        it.restore()
+    }
+}

@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-package net.newpipe.app.aksara
+package my.aksara.look
 
 import android.app.Activity
 import android.graphics.Bitmap
@@ -17,10 +17,10 @@ import java.util.concurrent.Executors
 import kotlin.math.max
 
 /**
- * What the person chose in Aksara: its theme and its wallpaper. Stream runs in a process of its own, so the host reads
- * it again each time a Stream screen comes to the front. The font is a variable one, or 0 for the system's.
+ * What the person chose in Aksara: its theme and its wallpaper. An integrated app runs in a process of its own, so the
+ * host reads it again each time one of the app's screens comes to the front. The font is a variable one, or 0 for the system's.
  */
-class StreamLook(
+class AksaraLook(
     val theme: Theme,
     val wallpaperKey: String,
     val font: Int,
@@ -29,19 +29,19 @@ class StreamLook(
     enum class Theme { GLASS, LIGHT, DARK }
 
     companion object {
-        private var read: (() -> StreamLook)? = null
+        private var read: (() -> AksaraLook)? = null
 
         /** What the person chose in Aksara. */
         @JvmStatic
-        var current by mutableStateOf(StreamLook(Theme.DARK, "", 0) { null })
+        var current by mutableStateOf(AksaraLook(Theme.DARK, "", 0) { null })
             private set
 
-        /** Stream's own Theme setting is on a fixed theme, so Aksara's is not followed. */
+        /** The app's own Theme setting is on a fixed theme, so Aksara's is not followed. */
         @JvmStatic
         var fixed by mutableStateOf(false)
 
         @JvmStatic
-        fun start(source: () -> StreamLook) {
+        fun start(source: () -> AksaraLook) {
             read = source
             current = source()
         }
@@ -61,7 +61,7 @@ class StreamLook(
 }
 
 /** The wallpaper at two sharpnesses, and where the window shows it. Glass anywhere in the app samples this one picture. */
-object StreamWallpaper {
+object AksaraWallpaper {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var key: String? = null
@@ -76,8 +76,8 @@ object StreamWallpaper {
     /** The window whose wallpaper glass in dialogs and menus continues. */
     fun attach(activity: Activity) {
         root = WeakReference(activity.window.decorView)
-        val look = StreamLook.current
-        if (look.theme != StreamLook.Theme.GLASS || key == look.wallpaperKey) return
+        val look = AksaraLook.current
+        if (look.theme != AksaraLook.Theme.GLASS || key == look.wallpaperKey) return
         key = look.wallpaperKey
         worker.execute {
             val picture = look.loadWallpaper()
