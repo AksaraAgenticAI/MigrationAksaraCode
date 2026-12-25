@@ -40,6 +40,8 @@ class BackupTest {
     @Test fun aCutLongerOrReorderedFileIsRefused() {
         val file=seal(Random(2).nextBytes(65536*3));val head=29;val piece=65536+16
         for(cut in listOf(file.size-1,head+piece,head+piece*2,head))assertNotNull("$cut",problem{open(file.copyOf(cut))})
+        // What is left is shorter than a seal: nothing, one byte, and one byte less than a seal.
+        for(cut in listOf(head,head+1,head+15,head+piece+1,head+piece+15))assertEquals("$cut",BackupProblem.DAMAGED,problem{open(file.copyOf(cut))})
         assertNotNull(problem{open(file+byteArrayOf(0))})
         val swapped=file.clone();System.arraycopy(file,head,swapped,head+piece,piece);System.arraycopy(file,head+piece,swapped,head,piece)
         assertNotNull(problem{open(swapped)})

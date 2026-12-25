@@ -64,6 +64,8 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
             val after=if(size==sealed.size)source.read() else -1
             ended=after<0
             if(!ended)source.unread(after)
+            // Too short to be a piece at all. Providers disagree on what they throw for it, so none is asked.
+            if(size<TAG)throw BackupException(BackupProblem.DAMAGED)
             // The first piece answers the only question a wrong passphrase raises; a later failure is damage.
             piece=try{cipher(Cipher.DECRYPT_MODE,index,ended).doFinal(sealed,0,size)}
                 catch(_:GeneralSecurityException){throw BackupException(if(index==0)BackupProblem.WRONG_PASSPHRASE else BackupProblem.DAMAGED)}
