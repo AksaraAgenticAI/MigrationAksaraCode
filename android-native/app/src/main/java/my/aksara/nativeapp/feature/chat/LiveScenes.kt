@@ -184,6 +184,7 @@ internal class KittenScene : LiveScene {
                 shader.setFloatUniform("shut", FloatArray(2) { closed[i * 2 + it] - if (it == 0) i * 320 else 0 })
                 shader.setFloatUniform("eyes", FloatArray(4) { eyes[i * 4 + it] })
                 shader.setFloatUniform("look", FloatArray(4) { look[i * 4 + it] })
+                shader.setFloatUniform("ball", balls.copyOfRange(i * 8, i * 8 + 8)); shader.setFloatUniform("line", lines.copyOfRange(i * 8, i * 8 + 8))
                 shader.setFloatUniform("tilt", cos(face[i * 4 + 2]), sin(face[i * 4 + 2]))
             }
         }
@@ -213,11 +214,14 @@ internal class KittenScene : LiveScene {
         /** The width of the picture, and where the kittens begin; they go on to its right edge. */
         const val WIDE = 1064f; const val FROM = 500f }
 
-    // Measured on the artwork: the middle, tilt and depth of each face, its eyes, its ears, and where its closed eyes belong.
+    // Measured on the artwork: the middle, tilt and depth of each face, its eyes, its ears, where its closed eyes belong, its eyeballs, and
+    // the lines on which its lids meet.
     private val face = floatArrayOf(898f, 373f, -0.4873f, 0.3686f, 901f, 766f, -0.4891f, 0.4510f, 862f, 1172f, -0.6294f, 0.5020f, 885f, 1658f, -0.5739f, 0.5255f, 875f, 2166f, -0.7587f, 0.6431f)
     private val eyes = floatArrayOf(848f, 382f, 965f, 320f, 847f, 777f, 971f, 711f, 821f, 1187f, 924f, 1112f, 837f, 1673f, 953f, 1598f, 839f, 2190f, 935f, 2099f)
     private val ears = floatArrayOf(685f, 303f, 945f, 153f, 680f, 688f, 965f, 518f, 643f, 1130f, 893f, 970f, 661f, 1598f, 906f, 1408f, 659f, 2144f, 864f, 1944f)
     private val closed = floatArrayOf(746f, 191f, 749f, 584f, 712f, 989f, 735f, 1475f, 727f, 1984f)
+    private val balls = floatArrayOf(0f, 2f, 31f, 26.5f, -3f, -2f, 28f, 26.5f, 0f, 0f, 28f, 28f, -2f, -2f, 28f, 28f, -4f, 0f, 33f, 26.5f, -1f, 0f, 28f, 26.5f, 0f, 0f, 35f, 30.5f, -2f, 0f, 32f, 31.5f, 0f, 0f, 33f, 28.5f, -2f, 0f, 31f, 29.5f)
+    private val lines = floatArrayOf(-18.2085f, -0.1129f, 0.0182f, 0f, -4.4682f, -0.7117f, 0.021f, 0f, -3.1178f, -0.0405f, 0.0107f, 0f, 0.9643f, -0.2241f, -0.0018f, 0f, -10.2207f, 0.2763f, 0.0035f, 0f, 14.8881f, -0.2149f, 0.0054f, 0f, -2.6659f, 0.1146f, 0.0101f, 0f, 5.7089f, -0.2234f, 0.0013f, 0f, -6.9142f, 0.2553f, 0.0021f, 0f, -1.4288f, -0.3634f, 0.016f, 0f)
 }
 
 /** A wood in the mist: gusts, four sheets of fog, shafts of light, birds and falling leaves. */
@@ -381,6 +385,8 @@ internal object LiveWallpaperShaders {
         uniform float2 shut;      // where the closed eyes belong
         uniform float4 look;      // gaze, lid, pupil
         uniform float2 tilt;
+        uniform float4 ball[2];   // each eyeball: its middle from the eye, half its width and height
+        uniform float4 line[2];   // the line on which its lids meet: height, slope, bend
         half4 main(float2 p) {
             float2 a = place(p); float z = nearness(a); float2 b = still(a, z); half3 c = view(b);
             float2 left = b-eyes.xy; float2 right = b-eyes.zw;
@@ -390,12 +396,23 @@ internal object LiveWallpaperShaders {
                 // The eyeball rolls under the lids, and the pupil opens and closes.
                 float2 e = (d-look.xy*6.5*(1.0-smoothstep(19.0, 31.0, r)))/(1.0+look.w*(1.0-smoothstep(4.0, 24.0, r)));
                 c = mix(c, view(at+spin(e, tilt)), half(1.0-smoothstep(28.0, 33.0, r)));
-                float lid = look.z; float edge = mix(-36.0, 24.0, lid)+0.010*d.x*d.x*(1.0-1.9*lid);
-                float cover = max(1.0-smoothstep(-3.0, 2.0, d.y-edge), smoothstep(0.86, 1.0, lid))*smoothstep(0.0, 0.01, lid);
-                half3 skin = asleep.eval(b-shut).rgb;
-                c = mix(c, skin, half(cover*(1.0-smoothstep(38.0, 50.0, length(d*float2(0.92, 1.05))))));
-                float rim = exp(-(d.y-edge)*(d.y-edge)/7.0)*(1.0-smoothstep(24.0, 33.0, abs(d.x)))*smoothstep(0.05, 0.3, lid)*(1.0-smoothstep(0.80, 0.97, lid));
-                c *= half(1.0-0.72*rim);
+                float lid = look.z;
+                bool one = at.x == eyes.x; float4 o = one ? ball[0] : ball[1]; float4 l = one ? line[0] : line[1];
+                float2 q = (d-o.xy)/o.zw; float bow = o.w*sqrt(max(1.0-q.x*q.x, 0.0));
+                // Both lids are arcs that meet on the line of the closed eye. The upper one does most of the way.
+                float meet = clamp(l.x+(l.y+l.z*d.x)*d.x, -30.0, 30.0);
+                float upper = mix(min(o.y-bow, meet), meet, lid);
+                float lower = mix(max(o.y+bow, meet), meet, smoothstep(0.25, 1.0, lid));
+                float gap = smoothstep(-1.6, 1.6, d.y-upper)*smoothstep(-1.6, 1.6, lower-d.y)*(1.0-smoothstep(0.93, 1.0, lid))*(1.0-smoothstep(0.9, 1.02, abs(q.x)));
+                // The fur travels with its lid, and brings the lashes along.
+                float fur = d.y < upper ? (d.y+54.0)*(meet+54.0)/(upper+54.0)-54.0 : d.y > lower ? 54.0-(54.0-d.y)*(54.0-meet)/(54.0-lower) : meet;
+                if (abs(d.y) > 54.0) fur = d.y;
+                half3 skin = asleep.eval(at+spin(float2(d.x, fur), tilt)-shut).rgb;
+                float cover = max(1.0-smoothstep(1.0, 1.22, length(q)), smoothstep(0.0, 0.7, lid)*(1.0-smoothstep(42.0, 58.0, r)))*(1.0-gap)*smoothstep(0.0, 0.06, lid);
+                c *= half(1.0-0.42*exp(-max(d.y-upper, 0.0)/7.0)*gap*smoothstep(0.0, 0.3, lid));   // its shadow on the eye
+                c = mix(c, skin, half(cover));
+                float lash = (d.y-upper)/1.9;
+                c *= half(1.0-0.5*exp(-lash*lash)*(1.0-smoothstep(0.65, 1.0, abs(q.x)))*smoothstep(0.1, 0.45, lid)*(1.0-smoothstep(0.8, 1.0, lid)));
             }
             return lit(c, a, z);
         }
