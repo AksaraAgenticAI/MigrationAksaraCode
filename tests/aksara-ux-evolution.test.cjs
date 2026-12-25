@@ -19,7 +19,7 @@ test('touch-responsive glass observes on the Initial pass and never consumes ges
 test('tilt uses sensor fusion with lifecycle-bounded registration and a still fallback', () => {
   const t = read(main + 'core/design/AksaraTilt.kt');
   assert.match(t, /TYPE_GAME_ROTATION_VECTOR\) \?: sensors\.getDefaultSensor\(Sensor\.TYPE_ACCELEROMETER\) \?: return/);
-  assert.match(t, /isAtLeast\(Lifecycle\.State\.RESUMED\) && aksaraAnimationsEnabled\(\)/);
+  assert.match(t, /isAtLeast\(Lifecycle\.State\.RESUMED\) && aksaraAnimationsWanted\(context\)/);
   assert.match(t, /unregisterListener\(listener\)/);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
   assert.match(w, /val parallax=AksaraThemeState\.isDefault&&aksaraMotionAllowed\(\)/);

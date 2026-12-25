@@ -44,7 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.AksaraTilt
-import my.aksara.nativeapp.core.design.aksaraAnimationsEnabled
+import my.aksara.nativeapp.core.design.aksaraAnimationsWanted
 import java.io.File
 
 /** One clock for every live surface, so the root wallpaper and the preview stay in step. */
@@ -92,10 +92,10 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
 
 @Composable internal fun LiveShaderWallpaper(id: String, modifier: Modifier = Modifier) {
     val source = LiveWallpaperShaders.source(id)
-    val animate = aksaraAnimationsEnabled() && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
+    val context = LocalContext.current
+    val animate = aksaraAnimationsWanted(context) && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
     // Without motion the artwork is shown as it is.
     if (source.isEmpty() || Build.VERSION.SDK_INT < 33 || !animate) { StillWallpaper(id, modifier); return }
-    val context = LocalContext.current
     val art by produceState(LiveArtwork.cached(liveMaps(id)), id) {
         if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, liveMaps(id)) }
     }

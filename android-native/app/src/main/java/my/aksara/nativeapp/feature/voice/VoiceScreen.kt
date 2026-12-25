@@ -65,7 +65,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val captionsVisible = captionsEnabled
     val pickerBack=fluidityBackProgress(enabled=voiceDialog!=null,animated=aksaraMotionAllowed()){closeDialog()}
     var captionDraft by remember { mutableStateOf("") }
-    val audioMotion=aksaraMotionAllowed()&&!preview
+    val audioMotion=aksaraEffectsAllowed()&&!preview
     val phase=voiceWorkspacePhase(state)
     // The kittens hold on to the right edge, so what is written stands beside them.
     val wallpaper=LocalAksaraAppearance.current?.state?.wallpaper?:fallbackWallpaperId

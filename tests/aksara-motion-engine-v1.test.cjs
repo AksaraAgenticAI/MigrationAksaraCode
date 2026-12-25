@@ -125,7 +125,7 @@ const checks=[
     [
       "state.micLevel.coerceIn(0f,1f)",
       "(state.playbackLevel * state.volume).coerceIn(0f,1f)",
-      "val audioMotion=aksaraMotionAllowed()&&!preview",
+      "val audioMotion=aksaraEffectsAllowed()&&!preview",
       "if(audioMotion)tween(95) else snap()",
       "aksaraModalEntrance()"
     ]

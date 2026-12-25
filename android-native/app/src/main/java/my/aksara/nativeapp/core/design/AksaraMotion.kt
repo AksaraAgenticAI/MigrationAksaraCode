@@ -54,13 +54,16 @@ internal fun aksaraMotionAllowed():Boolean {
     return !LocalAksaraMotionLocked.current && LocalAksaraMotionBudget.current && aksaraAnimationsEnabled()
 }
 
-/** The gate of the two effects that have their own setting in Customize. Remove animations is read as the person's own
- * choice, because a phone may also switch every animator off by itself in Battery Saver. */
+/** Remove animations as the person's own choice. A phone may also switch every animator off by itself in Battery Saver;
+ * that must not freeze what the person chose to have moving. */
+internal fun aksaraAnimationsWanted(context:android.content.Context):Boolean =
+    Settings.Global.getFloat(context.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)!=0f
+
+/** The gate of effects that the person chose: the two of Customize and the ink of Voice Chat. */
 @Composable
 internal fun aksaraEffectsAllowed():Boolean {
-    val resolver=androidx.compose.ui.platform.LocalContext.current.contentResolver
     return !LocalAksaraMotionLocked.current && LocalAksaraEffectBudget.current &&
-        Settings.Global.getFloat(resolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)!=0f
+        aksaraAnimationsWanted(androidx.compose.ui.platform.LocalContext.current)
 }
 
 /** Native UI feedback: Android chooses the supported motor effect and honors system preferences. */

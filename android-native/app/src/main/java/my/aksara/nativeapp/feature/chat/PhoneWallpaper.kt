@@ -6,7 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.Choreographer
 import android.view.MotionEvent
@@ -24,7 +23,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import my.aksara.nativeapp.core.design.aksaraAnimationsEnabled
+import my.aksara.nativeapp.core.design.aksaraAnimationsWanted
 
 /** A live wallpaper of Aksara on the phone's own home and lock screen: the same painter, on Android's surface. */
 @RequiresApi(33)
@@ -63,8 +62,8 @@ abstract class PhoneWallpaper(private val id: String) : WallpaperService() {
 
         private fun wake() {
             if (running) return
-            // Battery Saver, or a phone without animations: one picture, and nothing after it.
-            if (getSystemService(PowerManager::class.java)?.isPowerSaveMode == true || !aksaraAnimationsEnabled()) { draw(System.nanoTime()); return }
+            // Only Remove animations, the person's own choice, keeps it still. Battery Saver does not.
+            if (!aksaraAnimationsWanted(this@PhoneWallpaper)) { draw(System.nanoTime()); return }
             running = true
             Choreographer.getInstance().postFrameCallback(this)
         }

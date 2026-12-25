@@ -28,5 +28,7 @@ test("a reply is read like a book, from its first whole sentence, and tells a no
 test("a live wallpaper on the phone itself runs apart from Aksara, only while it is seen",()=>{
  const manifest=fs.readFileSync(path.join(root,"android-native/app/src/main/AndroidManifest.xml"),"utf8"),phone=read("feature/chat/PhoneWallpaper.kt");
  for(const name of ["KittensPhoneWallpaper","RosePhoneWallpaper"])assert.match(manifest,new RegExp(name+'"[^>]*android:process=":wallpaper" android:permission="android.permission.BIND_WALLPAPER"'));
- assert.match(phone,/onVisibilityChanged\(visible: Boolean\) \{ if \(visible\) wake\(\) else rest\(\) \}/);assert.match(phone,/isPowerSaveMode/);
+ assert.match(phone,/onVisibilityChanged\(visible: Boolean\) \{ if \(visible\) wake\(\) else rest\(\) \}/);
+ // Owner decision: Battery Saver never makes a still picture of it, here or inside Aksara.
+ for(const file of [phone,read("feature/chat/LiveWallpaper.kt")]){assert.doesNotMatch(file,/PowerManager|isPowerSaveMode|aksaraAnimationsEnabled/);assert.match(file,/aksaraAnimationsWanted\(/);}
 });
