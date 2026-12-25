@@ -55,7 +55,7 @@ index 4139a9b..da94757 100644
                      label = "screen",
                  ) { done ->
 diff --git a/app/src/main/java/dev/warden/Shell.kt b/app/src/main/java/dev/warden/Shell.kt
-index 6d793e5..ca23aa4 100644
+index 6d793e5..18e2384 100644
 --- a/app/src/main/java/dev/warden/Shell.kt
 +++ b/app/src/main/java/dev/warden/Shell.kt
 @@ -25,7 +25,6 @@ import androidx.compose.animation.slideInHorizontally
@@ -166,7 +166,7 @@ index 6d793e5..ca23aa4 100644
 - * Balanced performance mode; a plain translucent fallback where the platform can't). One lime pill
 - * springs to the selected tab.
 - */
-+/** Floating tab bar of Aksara's glass. One green pill springs to the selected tab. */
++/** Floating tab bar of Aksara's glass. One bright pill springs to the selected tab. */
  @Composable
 -private fun BottomBar(current: Tab, haze: HazeState, modifier: Modifier, onSelect: (Tab) -> Unit) {
 +private fun BottomBar(current: Tab, modifier: Modifier, onSelect: (Tab) -> Unit) {
@@ -193,6 +193,19 @@ index 6d793e5..ca23aa4 100644
                  .padding(Spacing.s),
          ) {
              val itemWidth = maxWidth / Tab.entries.size
+diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
+index d307119..b6948ef 100644
+--- a/app/src/main/res/values/themes.xml
++++ b/app/src/main/res/values/themes.xml
+@@ -2,6 +2,8 @@
+     <!-- Window colour matches the Compose background so launch doesn't flash white in dark mode. -->
+     <style name="Theme.Warden" parent="android:Theme.Material.Light.NoActionBar">
+         <item name="android:windowBackground">@color/warden_background</item>
++        <!-- Aksara stays visible until the first frame. -->
++        <item name="android:windowDisablePreview">true</item>
+     </style>
+     <color name="warden_background">#F4F4EE</color>
+ </resources>
 diff --git a/core-design/build.gradle.kts b/core-design/build.gradle.kts
 index b34fae4..8d5d9d6 100644
 --- a/core-design/build.gradle.kts
@@ -206,7 +219,7 @@ index b34fae4..8d5d9d6 100644
      api(libs.compose.material3)
      api(libs.compose.ui.tooling.preview)
 diff --git a/core-design/src/main/java/dev/warden/design/Bento.kt b/core-design/src/main/java/dev/warden/design/Bento.kt
-index 2f064ab..2453707 100644
+index 2f064ab..e2376e6 100644
 --- a/core-design/src/main/java/dev/warden/design/Bento.kt
 +++ b/core-design/src/main/java/dev/warden/design/Bento.kt
 @@ -3,41 +3,38 @@ package dev.warden.design
@@ -284,8 +297,12 @@ index 2f064ab..2453707 100644
              .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
              .padding(Spacing.l),
          verticalArrangement = Arrangement.spacedBy(Spacing.s),
-@@ -109,7 +108,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-     Text(text.uppercase(), modifier, style = Warden.type.caption, color = Warden.colors.muted)
+@@ -106,10 +105,10 @@ fun StatusChip(on: Boolean, label: String, modifier: Modifier = Modifier) {
+ /** Section heading: small uppercase monospace, muted. */
+ @Composable
+ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+-    Text(text.uppercase(), modifier, style = Warden.type.caption, color = Warden.colors.muted)
++    Text(text, modifier, style = Warden.type.caption, color = Warden.colors.muted)
  }
  
 -/** Filter chip: lime fill with ink when selected, hairline outline otherwise. 36dp tall in a 48dp target. */
@@ -303,7 +320,44 @@ index 2f064ab..2453707 100644
                  .selectable(selected, role = Role.RadioButton, onClick = onClick)
                  .padding(horizontal = Spacing.l, vertical = Spacing.s),
              style = Warden.type.label,
-@@ -215,7 +213,7 @@ fun Sparkline(
+@@ -128,7 +126,7 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
+     }
+ }
+ 
+-/** Square stat on a soft tint of its hue: icon, big tabular number, small caption. */
++/** Square stat on soft glass (a tint of its hue in Light): icon, big tabular number, small caption. */
+ @Composable
+ fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, modifier: Modifier = Modifier) {
+     val c = Warden.colors
+@@ -136,11 +134,11 @@ fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, mo
+         modifier
+             .aspectRatio(0.82f)
+             .clip(RoundedCornerShape(Radii.medium))
+-            .background(hue.copy(alpha = if (c.isDark) 0.22f else 0.13f))
++            .background(if (c.isDark) c.surfaceVariant else hue.copy(alpha = 0.13f))
+             .padding(Spacing.m),
+         verticalArrangement = Arrangement.SpaceBetween,
+     ) {
+-        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = hue)
++        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = if (c.isDark) c.text else hue)
+         Column {
+             // Shrinks to fit the square rather than clipping ("1.1K" at large font scales).
+             CountUpText(
+@@ -150,10 +148,11 @@ fun StatSquare(@DrawableRes icon: Int, hue: Color, value: Int, label: String, mo
+                 autoSize = TextAutoSize.StepBased(12.sp, Warden.type.headline.fontSize),
+             )
+             Text(
+-                label.uppercase(),
+-                style = Warden.type.caption.copy(fontSize = 9.sp, letterSpacing = 0.3.sp),
++                label,
++                style = Warden.type.caption.copy(fontSize = 11.sp, letterSpacing = 0.sp),
+                 color = c.muted,
+                 maxLines = 1,
++                autoSize = TextAutoSize.StepBased(10.sp, 11.sp),
+             )
+         }
+     }
+@@ -215,7 +214,7 @@ fun Sparkline(
                  val last = Offset((values.size - 1) * step, y(values.last()))
                  drawCircle(color.copy(alpha = 0.22f), 9.dp.toPx(), last)
                  drawCircle(color, 4.dp.toPx(), last)
@@ -312,6 +366,15 @@ index 2f064ab..2453707 100644
              }
          }
          if (startLabel != null || endLabel != null) {
+@@ -235,7 +234,7 @@ fun ChoiceChips(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
+     }
+ }
+ 
+-/** Segmented control: a lime pill slides between options. For small, exclusive settings. */
++/** Segmented control: a pill slides between options. For small, exclusive settings. */
+ @Composable
+ fun SegmentedControl(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+     val c = Warden.colors
 diff --git a/core-design/src/main/java/dev/warden/design/Display.kt b/core-design/src/main/java/dev/warden/design/Display.kt
 index 4301d77..d090874 100644
 --- a/core-design/src/main/java/dev/warden/design/Display.kt
@@ -395,6 +458,19 @@ index b0630de..bb44429 100644
  @Composable
 -private fun GalleryDark() = WardenTheme(darkTheme = true) { ComponentGallery() }
 +private fun GalleryDark() = WardenTheme(ThemeMode.Dark) { ComponentGallery() }
+diff --git a/core-design/src/main/java/dev/warden/design/PowerButton.kt b/core-design/src/main/java/dev/warden/design/PowerButton.kt
+index d1510ed..4cb82bf 100644
+--- a/core-design/src/main/java/dev/warden/design/PowerButton.kt
++++ b/core-design/src/main/java/dev/warden/design/PowerButton.kt
+@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
+ enum class PowerState { Off, Connecting, On }
+ 
+ /**
+- * The signature control. Off: an ink ring. Connecting: a rotating arc. On: filled green with a
++ * The signature control. Off: an ink ring. Connecting: a rotating arc. On: filled with a
+  * soft ring that pulses out every ~3s. The infinite animations only exist in the state that needs
+  * them, so an idle dashboard costs no frames.
+  */
 diff --git a/core-design/src/main/java/dev/warden/design/Theme.kt b/core-design/src/main/java/dev/warden/design/Theme.kt
 index 0fac498..99e3623 100644
 --- a/core-design/src/main/java/dev/warden/design/Theme.kt
@@ -531,7 +607,7 @@ index 0fac498..99e3623 100644
      val scheme = if (isDark) darkColorScheme() else lightColorScheme()
      return scheme.copy(
 diff --git a/core-design/src/main/java/dev/warden/design/Tokens.kt b/core-design/src/main/java/dev/warden/design/Tokens.kt
-index 22ff614..ae7bac6 100644
+index 22ff614..151d5ab 100644
 --- a/core-design/src/main/java/dev/warden/design/Tokens.kt
 +++ b/core-design/src/main/java/dev/warden/design/Tokens.kt
 @@ -6,10 +6,9 @@ import androidx.compose.animation.core.spring
@@ -551,7 +627,7 @@ index 22ff614..ae7bac6 100644
      val text: Color,
      val muted: Color,
 -    /** Lime: the one main colour. Fills only (buttons, pills, switch track, power button). */
-+    /** Green: the one main colour. Fills only (buttons, pills, switch track, power button). */
++    /** The one main colour: white glass, white in Dark, green in Light. Fills only (buttons, pills, switch track, power button). */
      val primary: Color,
      val onPrimary: Color,
 -    /** The accent as text, strokes and icons on the background: olive on light (lime vanishes there), lime on dark. */
@@ -611,13 +687,13 @@ index 22ff614..ae7bac6 100644
 +    outline = Color(0xFF333333),
 +    text = Color(0xFFF4F7FB),
 +    muted = Color(0xFFB9C2C8),
-+    primary = Color(0xFF7CC9BB),
-+    onPrimary = Color(0xFF06201D),
-+    accentInk = Color(0xFF7CC9BB),
++    primary = Color(0xFFF4F7FB),
++    onPrimary = Color(0xFF17191C),
++    accentInk = Color(0xFFF4F7FB),
      blocked = Color(0xFFFF6B4A),
      onBlocked = Color(0xFF0E0F0D),
      warning = Color(0xFFF2BC45),
-@@ -76,11 +73,17 @@ val DarkColors = WardenColors(
+@@ -76,11 +73,19 @@ val DarkColors = WardenColors(
      isDark = true,
  )
  
@@ -626,10 +702,12 @@ index 22ff614..ae7bac6 100644
 -    Font(R.font.rubik, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
 -    Font(R.font.rubik, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
 -    Font(R.font.rubik, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-+/** Over the wallpaper: the surfaces are glass, so what is left are soft fills on them. White text, green for what is on. */
++/** Over the wallpaper: the surfaces are glass, so what is left are soft fills on them. What is on is a brighter piece of the same white glass. */
 +val GlassColors = DarkColors.copy(
 +    background = Color.Transparent,
-+    surface = Color(0xFF122B2C),
++    surface = Color(0xFF1C1C1F),
++    primary = Color(0x57FFFFFF),
++    onPrimary = Color(0xFFFFFFFF),
 +    surfaceVariant = Color(0x29FFFFFF),
 +    outline = Color(0x29FFFFFF),
 +    muted = Color(0xFFE3E9EE),
@@ -640,7 +718,7 @@ index 22ff614..ae7bac6 100644
  )
  
  @Immutable
-@@ -90,23 +93,24 @@ data class WardenType(
+@@ -90,23 +95,24 @@ data class WardenType(
      val title: TextStyle,
      val body: TextStyle,
      val label: TextStyle,
@@ -673,7 +751,7 @@ index 22ff614..ae7bac6 100644
  )
  
  /** Tabular figures, so counters don't jitter as digits change. Use on every number. */
-@@ -123,7 +127,8 @@ object Spacing {
+@@ -123,7 +129,8 @@ object Spacing {
  
  object Radii {
      val small = 10.dp // chips, inputs
@@ -683,6 +761,32 @@ index 22ff614..ae7bac6 100644
      val large = 28.dp // sheets
  }
  
+diff --git a/core-engine/src/main/java/dev/warden/engine/ProtectionTileService.kt b/core-engine/src/main/java/dev/warden/engine/ProtectionTileService.kt
+index e72e192..356eed5 100644
+--- a/core-engine/src/main/java/dev/warden/engine/ProtectionTileService.kt
++++ b/core-engine/src/main/java/dev/warden/engine/ProtectionTileService.kt
+@@ -54,7 +54,7 @@ class ProtectionTileService : TileService() {
+     }
+ 
+     private fun openApp() {
+-        val launch = Intent().setClassName(this, MAIN_ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++        val launch = Intent().setClassName(this, MAIN_ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+             startActivityAndCollapse(PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE))
+         } else {
+diff --git a/core-engine/src/main/java/dev/warden/engine/WardenVpnService.kt b/core-engine/src/main/java/dev/warden/engine/WardenVpnService.kt
+index 43e20db..5357980 100644
+--- a/core-engine/src/main/java/dev/warden/engine/WardenVpnService.kt
++++ b/core-engine/src/main/java/dev/warden/engine/WardenVpnService.kt
+@@ -379,7 +379,7 @@ class WardenVpnService : VpnService(), Bridge {
+             this, 0, Intent(this, javaClass).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+         )
+         // Warden is one activity of its host application, not the launcher entry.
+-        val open = PendingIntent.getActivity(this, 0, Intent().setClassName(this, MAIN_ACTIVITY), PendingIntent.FLAG_IMMUTABLE)
++        val open = PendingIntent.getActivity(this, 0, Intent().setClassName(this, MAIN_ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), PendingIntent.FLAG_IMMUTABLE)
+         return Notification.Builder(this, CHANNEL)
+             .setSmallIcon(R.drawable.ic_shield_check)
+             .setContentTitle(getString(if (AppRules.lockdown.value) R.string.engine_notif_lockdown else R.string.engine_notif_title))
 diff --git a/feature-apps/src/main/java/dev/warden/apps/AlphabetIndex.kt b/feature-apps/src/main/java/dev/warden/apps/AlphabetIndex.kt
 index 14066de..773ffd9 100644
 --- a/feature-apps/src/main/java/dev/warden/apps/AlphabetIndex.kt
@@ -871,7 +975,7 @@ index d39f5ae..9c341ab 100644
  }
  
 diff --git a/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt b/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
-index 024bc07..9a3cde2 100644
+index 024bc07..f1e2c1f 100644
 --- a/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
 +++ b/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
 @@ -6,20 +6,14 @@ import android.graphics.Bitmap
@@ -963,8 +1067,29 @@ index 024bc07..9a3cde2 100644
          Column(
              Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl),
              verticalArrangement = Arrangement.spacedBy(Spacing.l),
+@@ -188,17 +188,17 @@ private fun Card(name: String, icon: ImageBitmap?, r: Report) {
+             Text(r.companies.take(MAX_LISTED).joinToString("  ·  "), style = Warden.type.body, color = paper)
+         }
+         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+-            Icon(painterResource(DesignR.drawable.ph_shield_check), null, Modifier.size(16.dp), tint = Color(0xFFD8F23C))
++            Icon(painterResource(DesignR.drawable.ph_shield_check), null, Modifier.size(16.dp), tint = Color(0xFFF4F7FB))
+             Text(stringResource(R.string.report_footer, g.score), style = Warden.type.caption, color = muted)
+         }
+     }
+ }
+ 
+-/** The letter in a filled circle: lime for A/B, amber for C, vermilion below. Same on any theme. */
++/** The letter in a filled circle: white for A/B, amber for C, vermilion below. Same on any theme. */
+ @Composable
+ internal fun GradeBadge(letter: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+     val fill = when (letter) {
+-        "A", "B" -> Color(0xFFD8F23C)
++        "A", "B" -> Color(0xFFF4F7FB)
+         "C" -> Color(0xFFF2BC45)
+         NO_GRADE -> Color(0xFF8D9692)
+         else -> Color(0xFFFF6B4A)
 diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
-index 717b0de..c7d1fef 100644
+index 717b0de..f206fa0 100644
 --- a/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
 +++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
 @@ -1,12 +1,10 @@
@@ -1022,7 +1147,7 @@ index 717b0de..c7d1fef 100644
  import androidx.compose.ui.graphics.ImageBitmap
  import androidx.compose.ui.platform.LocalContext
  import androidx.compose.ui.res.painterResource
-@@ -55,28 +57,28 @@ import androidx.compose.ui.semantics.Role
+@@ -55,28 +57,29 @@ import androidx.compose.ui.semantics.Role
  import androidx.compose.ui.text.font.FontWeight
  import androidx.compose.ui.text.style.TextOverflow
  import androidx.compose.ui.unit.dp
@@ -1057,11 +1182,30 @@ index 717b0de..c7d1fef 100644
 -import dev.warden.design.R as DesignR
 +import dev.warden.engine.Engine
 +import dev.warden.rules.AppRules
++import my.aksara.look.DashboardButton
 +import my.aksara.look.aksaraGlass
  
  @Composable
  fun DashboardScreen(
-@@ -281,13 +283,13 @@ private fun drillDown(forward: Boolean): ContentTransform {
+@@ -130,7 +133,10 @@ fun DashboardScreen(
+                 .padding(horizontal = Spacing.xl),
+         ) {
+             // Same header slot as every other tab.
+-            ScreenTitle(stringResource(R.string.dashboard_title), Modifier.padding(top = Spacing.s, bottom = Spacing.s))
++            Row(Modifier.padding(top = Spacing.s, bottom = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
++                ScreenTitle(stringResource(R.string.dashboard_title), Modifier.weight(1f))
++                DashboardButton(tint = c.text)
++            }
+             Spacer(Modifier.height(Spacing.s))
+             ProtectionPill(state, onPowerClick)
+             Spacer(Modifier.height(Spacing.s))
+@@ -276,18 +282,18 @@ private fun drillDown(forward: Boolean): ContentTransform {
+         .togetherWith(slideOutHorizontally(Motion.emphasized(Motion.LONG)) { -dir * it / 4 } + fadeOut(Motion.emphasized(Motion.MEDIUM)))
+ }
+ 
+-/** The on/off control: a wide pill, lime when protecting. The power glyph keeps its three states. */
++/** The on/off control: a wide pill, brighter when protecting. The power glyph keeps its three states. */
+ @Composable
  private fun ProtectionPill(state: PowerState, onClick: () -> Unit) {
      val c = Warden.colors
      val on = state == PowerState.On
@@ -1077,7 +1221,16 @@ index 717b0de..c7d1fef 100644
              .background(fill)
              .clickable(role = Role.Switch, onClick = onClick)
              .padding(horizontal = Spacing.l, vertical = Spacing.l),
-@@ -366,7 +368,8 @@ private fun LockdownButton(modifier: Modifier = Modifier) {
+@@ -308,7 +314,7 @@ private fun ProtectionPill(state: PowerState, onClick: () -> Unit) {
+                 color = ink,
+             )
+             Text(
+-                stringResource(if (on) R.string.dashboard_pill_on else R.string.dashboard_pill_off).uppercase(),
++                stringResource(if (on) R.string.dashboard_pill_on else R.string.dashboard_pill_off),
+                 style = Warden.type.caption,
+                 color = ink.copy(alpha = 0.7f),
+             )
+@@ -366,7 +372,8 @@ private fun LockdownButton(modifier: Modifier = Modifier) {
      Box(
          modifier
              .clip(shape)
@@ -1162,6 +1315,29 @@ index d636b61..1e07c8f 100644
              .clickable(role = Role.RadioButton, onClick = onClick)
              .padding(Spacing.m),
          verticalAlignment = Alignment.CenterVertically,
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
+index 18cdd7b..3d4801e 100644
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
+@@ -166,15 +166,15 @@ private fun ToolBox(tool: Tool, hue: Color, value: String, caption: String, modi
+         modifier
+             .aspectRatio(1.7f)
+             .clip(RoundedCornerShape(Radii.medium))
+-            .background(hue.copy(alpha = if (c.isDark) 0.22f else 0.13f))
++            .background(if (c.isDark) c.surfaceVariant else hue.copy(alpha = 0.13f))
+             .clickable(onClick = onClick)
+             .padding(Spacing.m),
+         verticalArrangement = Arrangement.SpaceBetween,
+     ) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+-            Icon(painterResource(tool.icon), null, Modifier.size(16.dp), tint = hue)
++            Icon(painterResource(tool.icon), null, Modifier.size(16.dp), tint = if (c.isDark) c.text else hue)
+             Text(
+-                stringResource(tool.title).uppercase(),
++                stringResource(tool.title),
+                 Modifier.weight(1f).padding(start = Spacing.xs),
+                 style = Warden.type.caption,
+                 color = c.muted,
 diff --git a/feature-logs/src/main/java/dev/warden/logs/LogScreen.kt b/feature-logs/src/main/java/dev/warden/logs/LogScreen.kt
 index f645f2c..55f91e4 100644
 --- a/feature-logs/src/main/java/dev/warden/logs/LogScreen.kt

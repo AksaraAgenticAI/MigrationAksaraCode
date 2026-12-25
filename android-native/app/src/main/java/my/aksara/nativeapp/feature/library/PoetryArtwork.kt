@@ -50,6 +50,9 @@ internal fun poemCover(id:Int):PoemCoverDesign {
     return PoemCoverDesign(top,bottom,poemMotifs[id]?:PoemMotif.entries[Math.floorMod(id,PoemMotif.entries.size)])
 }
 
+/** The cover of a poem written on this phone. It follows from the poem's identity, so it stays the same after a restore. */
+internal fun ownPoemCover(id:String):Int=1_000+(id.hashCode() and 0xFFFFF)
+
 /** The titles are stored in capitals. Only the narrow cover sets them in title case; the poem's own page keeps the original. */
 internal fun poemCoverTitle(title:String):String=title.lowercase().split(' ').mapIndexed{index,word->
     if(index>0&&word in setOf("dan","di","yang"))word else word.replaceFirstChar{it.uppercase()}
@@ -117,7 +120,7 @@ internal fun DrawScope.drawPoemMotif(motif:PoemMotif,ink:Color,c:Offset,r:Float,
 }
 
 /** The cover of one poem: its image, and its title set like a small print. */
-@Composable internal fun PoemCover(id:Int,title:String,modifier:Modifier=Modifier) {
+@Composable internal fun PoemCover(id:Int,title:String,modifier:Modifier=Modifier,asWritten:Boolean=false) {
     BoxWithConstraints(modifier) {
         val width=maxWidth
         // The title is part of the drawn cover, so it scales with the cover instead of the reader's font size.
@@ -126,7 +129,7 @@ internal fun DrawScope.drawPoemMotif(motif:PoemMotif,ink:Color,c:Offset,r:Float,
             drawPoemSky(poemCover(id),Offset(size.width*.5f,size.height*.35f),size.width*.27f)
             drawRect(Brush.verticalGradient(.45f to Color.Transparent,1f to Color.Black.copy(alpha=.38f)))
         }
-        BasicText(poemCoverTitle(title),Modifier.align(Alignment.BottomStart).padding(horizontal=width*.09f,vertical=width*.1f),
+        BasicText(if(asWritten)title else poemCoverTitle(title),Modifier.align(Alignment.BottomStart).padding(horizontal=width*.09f,vertical=width*.1f),
             style=TextStyle(color=poemInk,fontFamily=FontFamily.Serif,fontWeight=FontWeight.SemiBold,
                 fontSize=TextUnit(width.value*.112f*perSp,TextUnitType.Sp),lineHeight=TextUnit(width.value*.138f*perSp,TextUnitType.Sp)),
             maxLines=4,overflow=TextOverflow.Ellipsis)

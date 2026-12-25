@@ -22,6 +22,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -29,10 +30,14 @@ import kotlin.math.sin
  * where a leaf falls, how far a gust has come) is worked out here once a frame; the shader only draws it.
  */
 internal interface LiveScene {
+    /** Something is moving that thirty frames a second would show in steps. */
+    val swift: Boolean get() = false
     /** [seconds] never goes back. [finger] is where the person touches, in artwork pixels, or null. */
     fun advance(seconds: Double, finger: FloatArray?)
     /** What the scene can feel around it: the [hour] of the day, 0 to 24, and whether music plays. */
     fun feel(hour: Double, music: Boolean) {}
+    /** In Voice Chat: the person speaks, or Aksara does, and how loud it is, 0 to 1. */
+    fun hear(listening: Boolean, speaking: Boolean, level: Float) {}
     /** Paints the picture in one or more rectangles, each with one of the programs of [LiveWallpaperShaders.source]. */
     @RequiresApi(33) fun paint(width: Float, height: Float, leanX: Float, leanY: Float, piece: LivePiece)
     /** The small things over the picture. Drawn one by one, so that no pixel has to ask about every one of them. */
@@ -48,6 +53,17 @@ private fun part(x: Double) = x - floor(x)
 private fun chance(a: Double, b: Double) = part(sin(a * 127.1 + b * 311.7) * 43758.5453)
 private fun chance(a: Int, b: Int) = chance(a.toDouble(), b.toDouble())
 private fun ease(from: Double, to: Double, x: Double): Double { val t = ((x - from) / (to - from)).coerceIn(0.0, 1.0); return t * t * (3 - 2 * t) }
+/**
+ * One closing and opening of the lids. They set off and arrive softly, meet for a moment, and open more slowly than they
+ * closed: quickly at first and then ever slower, the way an eyelid is let go.
+ */
+internal fun blink(t: Double, close: Double, hold: Double, open: Double): Double {
+    if (t <= 0 || t >= close + hold + open) return 0.0
+    fun soft(x: Double) = x * x * x * (x * (x * 6 - 15) + 10)
+    if (t < close) return soft(t / close)
+    val back = ((t - close - hold) / open).coerceIn(0.0, 1.0)
+    return 1 - soft(back.pow(.78))
+}
 /** How sleepy the hour is: 0 by day, 1 from eleven at night to five. */
 internal fun drowsiness(hour: Double) = if (hour < 12) 1 - ease(5.0, 7.5, hour) else ease(20.0, 23.0, hour)
 /** The liveliest hours are those of the morning. */
@@ -58,9 +74,12 @@ private fun cells(x: Double) = (part(x / 32) * 32).toFloat()
 private fun phase(x: Double) = (part(x / TURN) * TURN).toFloat()
 
 /** Five kittens that hold on to the right edge of the phone. They look about, follow a finger, blink, move their ears, breathe; one of them dozes off.
- * They grow sleepy at night, are lively in the morning, and sway while music plays. */
+ * No two moments have all of them do the same: two are in it together, and swing to the music when there is any, while one watches
+ * you, one rests its chin and one looks about. After a while they change places. They grow sleepy at night and are lively in the morning.
+ * A movement starts in the body. The head follows from the neck, then the ears, and the fur last. */
 internal class KittenScene : LiveScene {
-    private class Kitten { val pose = DoubleArray(3); val speed = DoubleArray(3); val gaze = DoubleArray(2); var stroked = -99.0; var pupil = 0.0; var awake = 0.0 }
+    private class Kitten { val pose = DoubleArray(3); val speed = DoubleArray(3); val gaze = DoubleArray(2); var stroked = -99.0; var pupil = 0.0; var awake = 0.0
+        val lean = DoubleArray(2); val drift = DoubleArray(2); val lag = DoubleArray(2); var dance = 0.0; var rest = 0.0 }
     private val kittens = List(COUNT) { Kitten() }
     private var now = 0.0
     private var last = -1.0
@@ -68,24 +87,49 @@ internal class KittenScene : LiveScene {
     private var drowsy = 0.0
     private var lively = 0.0
     private var music = false
-    private var groove = 0.0
+    // A conversation: since when the person speaks, whether Aksara answers, and its voice, smoothed until no word shakes a head.
+    private var listening = false
+    private var turned = 0.0
+    private var speaking = false
+    private var level = 0f
+    private var voice = 0.0
+    // The hand on the fur: where it was, which way it combs, and how firmly it lies there.
+    private val hand = DoubleArray(2)
+    private val comb = DoubleArray(2)
+    private var press = 0.0
     val pose = FloatArray(COUNT * 4)
     val look = FloatArray(COUNT * 4)
     val flick = FloatArray(COUNT * 2)
+    /** How far each body leans, in artwork pixels, and how far its fur trails behind. */
+    val body = FloatArray(COUNT * 4)
     private val sway = FloatArray(4)
     // One kitten and its neighbours, as the shader wants them.
     private val near = Array(4) { FloatArray(12) }
-    private val roll = FloatArray(6)
+    private val turn = FloatArray(12)
+    private val bodies = FloatArray(12)
+    private val touch = FloatArray(4)
+    private val fur = FloatArray(4)
     private val dust = FloatArray(DUST * 4)
 
     override fun feel(hour: Double, music: Boolean) { drowsy = drowsiness(hour); lively = liveliness(hour); this.music = music }
+
+    override fun hear(listening: Boolean, speaking: Boolean, level: Float) {
+        if (listening != this.listening) { this.listening = listening; turned = now }
+        this.speaking = speaking; this.level = level
+    }
 
     override fun advance(seconds: Double, finger: FloatArray?) {
         // After a pause they carry on from a settled pose instead of living through all of it.
         if (last < 0 || seconds - last > 20) { now = (seconds - 6).coerceAtLeast(0.0); last = now }
         if (finger != null && !held) stroke(finger)
-        held = finger != null
         var left = seconds - last
+        for (j in 0..1) {
+            val pull = if (finger != null && held && left > 1e-4) ((finger[j] - hand[j]) / left * .03).coerceIn(-15.0, 15.0) else 0.0
+            comb[j] += (pull - comb[j]) * (1 - exp(-left.coerceAtLeast(0.0) * if (finger != null) 9.0 else 2.6))
+            if (finger != null) hand[j] = finger[j].toDouble()
+        }
+        press += ((if (finger != null) 1.0 else 0.0) - press) * (1 - exp(-left.coerceAtLeast(0.0) * 5))
+        held = finger != null
         while (left > 1e-4) { val step = minOf(left, 1.0 / 60); live(step, finger); left -= step }
         last = seconds
         light(seconds)
@@ -98,9 +142,7 @@ internal class KittenScene : LiveScene {
 
     private fun live(step: Double, finger: FloatArray?) {
         now += step
-        // They fall in with the music, and out of it, over a second or two. Nothing listens to the sound, and they are
-        // behind the words of a chat: one sway takes four seconds, as slow as breathing, so that nobody grows dizzy.
-        groove += ((if (music) 1.0 else 0.0) - groove) * (1 - exp(-step * 1.2))
+        voice += ((if (speaking) level.toDouble() else 0.0) - voice) * (1 - exp(-step * 1.5))
         for (i in 0 until COUNT) {
             val kitten = kittens[i]
             val pause = 3.1 + 1.7 * chance(i, 1)
@@ -108,65 +150,110 @@ internal class KittenScene : LiveScene {
             var x = (chance(glance, i + 11) - .62) * 1.15
             var y = (chance(glance, i + 17) - .5) * 1.1
             if (chance(glance, i + 5) < .42) { x = 0.0; y = 0.0 } // looks at you
-            // Now and then something outside the picture catches the eye of all of them, one after another.
+            val role = role(i)
+            if (role == WATCHES) { x *= .15; y *= .15 }
+            if (role == RESTS) { x = .20 + .10 * x; y = .62 }
+            // Now and then something outside the picture catches the eye of the two, one after the other.
             val round = floor(now / 11).toInt()
             val since = now - round * 11 - i * .14
-            val noticed = since > 0 && since < 3.6 && chance(round, 2) > .25
+            val noticed = role == TOGETHER && !music && since > 0 && since < 3.6 && chance(round, 2) > .25
             if (noticed) { x = if (chance(round, 3) < .5) -1.05 else -.55; y = (chance(round, 4) - .5) * 1.7 }
             if (finger != null) {
                 x = ((finger[0] - face[i * 4]) / 330.0).coerceIn(-1.15, .8)
                 y = ((finger[1] - face[i * 4 + 1]) / 420.0).coerceIn(-1.1, 1.1)
             }
-            val alert = noticed || finger != null
-            kitten.awake += ((if (finger != null) 1.0 else 0.0) - kitten.awake) * (1 - exp(-step * if (finger != null) 5.0 else .25))
+            // Who speaks to them has all five, one after the other. When Aksara answers, two of them watch the ink run.
+            val hears = listening && finger == null && now - turned > .16 * chance(i, 97) + .11 * i
+            if (hears) { x = 0.0; y = -.06 }
+            if (speaking && finger == null && role == TOGETHER) { x = -.62; y = ((INK - face[i * 4 + 1]) / 1500.0).coerceIn(-.55, .55) }
+            val alert = noticed || finger != null || hears
+            kitten.dance += ((if (music && !listening && !speaking && role == TOGETHER && !stroked(kitten)) 1.0 else 0.0) - kitten.dance) * (1 - exp(-step * .9))
+            kitten.rest += ((if (role == RESTS && finger == null && !hears) 1.0 else 0.0) - kitten.rest) * (1 - exp(-step * 1.1))
+            kitten.awake += ((if (finger != null || hears) 1.0 else 0.0) - kitten.awake) * (1 - exp(-step * if (finger != null) 5.0 else if (hears) 2.5 else .25))
             val tired = drowsy * (1 - kitten.awake)
             x *= 1 - .45 * tired + .12 * lively; y = y * (1 - .45 * tired) + .20 * tired   // a tired head hangs
-            val stroking = now - kitten.stroked < 3.2
+            val stroking = stroked(kitten)
             if (stroking) { x *= .2; y = -.35 }
-            // The eyes jump first and the head follows.
-            val jump = 1 - exp(-step * 26)
+            // The eyes jump first and the head follows, each in its own time.
+            val jump = 1 - exp(-step * blend(12.0, 26.0, chance(i, 61)))
             kitten.gaze[0] += (x - kitten.gaze[0]) * jump; kitten.gaze[1] += (y - kitten.gaze[1]) * jump
             val curious = chance(glance, i + 23) < .24 || noticed && chance(glance, i + 29) < .5
-            val tilt = (if (!curious) 0.0 else if (chance(glance, i + 31) < .5) -.105 else .105) + x * .03
-            // Neighbours sway one after another, like a row of people at a concert. A sleeper does not.
-            val beat = now * SWAY + i * .55; val dance = groove * (1 - look[i * 4 + 2])
-            val goal = doubleArrayOf(x * .78 + .06 * dance * sin(beat), y * .62 + .03 * dance * sin(beat * 2), (if (stroking) .07 * sin(now * 2.6) else tilt) + .12 * dance * sin(beat))
+            val tilt = (if (role == WATCHES) (if (chance(i, 71) < .5) -.07 else .07) else if (!curious) 0.0 else if (chance(glance, i + 31) < .5) -.07 else .07) + x * .03
+            // Nothing listens to the sound. One swing takes eight seconds, slower than breathing, and a sleeper does not swing.
+            val beat = now * SWAY + i * .4; val dance = kitten.dance * (1 - look[i * 4 + 2])
+            // The voice moves them as breath does, each a little after the other.
+            val nod = voice * (.55 + .45 * sin(now * 1.15 - i * .7)) * (1 - look[i * 4 + 2])
+            val wish = doubleArrayOf(x * 5 + 12 * dance * sin(beat), y * 3 + 5 * kitten.rest + 3 * dance * sin(beat) * sin(beat) + 9 * nod)
+            for (j in 0..1) {
+                kitten.drift[j] += (14 * (wish[j] - kitten.lean[j]) - 7.2 * kitten.drift[j]) * step
+                kitten.lean[j] += kitten.drift[j] * step
+            }
+            // The head arrives after the body, and never turns like a wheel: it tips a little from the neck.
+            val goal = doubleArrayOf(x * .78 + .07 * dance * sin(beat - .8), y * .62 + .13 * nod, (if (stroking) .05 * sin(now * 2.6) else tilt) + .035 * dance * sin(beat - .9))
             for (j in 0..2) {
-                val stiff = (if (j == 2) 24 else 30) * if (alert) 1.7 else .75
-                val damp = (if (j == 2) 8.4 else 9.2) * if (alert) 1.25 else .85
+                val stiff = (if (j == 2) 12.0 else 16.0) * if (alert) 1.7 else .75
+                val damp = (if (j == 2) 7.0 else 7.8) * if (alert) 1.25 else .85
                 kitten.speed[j] += (stiff * (goal[j] - kitten.pose[j]) - damp * kitten.speed[j]) * step
                 kitten.pose[j] += kitten.speed[j] * step
             }
+            // Fur is light and late: it trails behind whatever carries it.
+            for (j in 0..1) {
+                val carried = kitten.drift[j] + kitten.speed[j] * 46 + (if (j == 0) kitten.speed[2] * NECK else 0.0)
+                kitten.lag[j] += ((-carried * .09).coerceIn(-9.0, 9.0) - kitten.lag[j]) * (1 - exp(-step * 8))
+            }
+            body.put(i * 4, kitten.lean[0], kitten.lean[1], kitten.lag[0], kitten.lag[1])
             val lid = lid(i, kitten, stroking, tired)
+            if (i == 0) lids = 0.0
+            lids = maxOf(lids, abs(lid - look[i * 4 + 2]) / step)
             kitten.pupil += ((if (alert) .20 else .03 * sin(now * .6 + i)) - kitten.pupil) * (1 - exp(-step * 3))
             val breath = sin(now * (1.75 + .35 * chance(i, 9)) + i * 1.7)
             pose.put(i * 4, kitten.pose[0], kitten.pose[1], kitten.pose[2] + .006 * breath, breath)
             look.put(i * 4, kitten.gaze[0] * (1 - lid * .5), kitten.gaze[1] * .8, lid, kitten.pupil)
+            val late = (-kitten.speed[2] * .10 - kitten.speed[0] * .035).coerceIn(-.13, .13)
             for (ear in 0..1) {
                 val side = if (ear == 0) -1 else 1
                 val every = 3.7 + 2.6 * chance(i, ear + 13)
                 val beat = now / every + chance(i, ear + 51)
                 val t = part(beat) * every
                 val twitch = if (chance(floor(beat).toInt(), i * 2 + ear) > .38 - .22 * lively && t < .7) exp(-t * 6.5) * sin(t * 31) * .34 else 0.0
-                flick[i * 2 + ear] = (side * (twitch + (if (alert) -.05 else 0.0) + (if (stroking) .17 else 0.0)) + .012 * sin(now * 1.1 + i + ear)).toFloat()
+                flick[i * 2 + ear] = (side * (twitch + (if (hears) -.11 else if (alert) -.05 else 0.0) + (if (stroking) .17 else 0.0)) + late + .012 * sin(now * 1.1 + i + ear)).toFloat()
             }
         }
     }
 
+    /** How fast the quickest lid moves, in closings a second. */
+    private var lids = 0.0
+    override val swift get() = lids > .6
+    private fun stroked(kitten: Kitten) = now - kitten.stroked < 3.2
+
+    /** What a kitten is up to. Of the five, always two are [TOGETHER]; each changes over in its own time. */
+    internal fun role(i: Int): Int {
+        val turn = floor((now - 2.4 * chance(i, 81)) / PART).toInt()
+        val mine = chance(turn, i + 91)
+        val place = (0 until COUNT).count { chance(turn, it + 91) < mine }
+        return if (place < 2) TOGETHER else place - 1
+    }
+
     /** How far the lids have closed, 0 to 1. */
     private fun lid(i: Int, kitten: Kitten, stroking: Boolean, tired: Double): Double {
-        val every = 2.9 + 1.9 * chance(i, 7)
-        val blink = now / every + i * .29
-        val t = part(blink) * every
-        val kind = chance(floor(blink).toInt(), i + 41)
-        var lid = ease(.0, .09, t) * (1 - ease(.13, .31, t))
-        if (kind < .24) lid = maxOf(lid, ease(.42, .5, t) * (1 - ease(.54, .7, t)))
-        if (kind > .80) lid = ease(.0, .5, t) * (1 - ease(1.25, 1.95, t)) // a slow blink: "I trust you"
-        if (i == SLEEPY) { val doze = part(now / 27 + .55) * 27; lid = maxOf(lid, ease(.0, 2.6, doze) * (1 - ease(8.2, 8.5, doze))) }
+        val every = 4.6 + 2.2 * chance(i, 7)
+        val turn = now / every + i * .29
+        val round = floor(turn).toInt()
+        val kind = chance(round, i + 41)
+        // Never at an even beat, and no two alike.
+        val t = part(turn) * every - (every - 3.6) * chance(round, i + 43)
+        val pace = .88 + .3 * chance(round, i + 47)
+        var lid = when {
+            kind > .70 -> blink(t / pace, .62, .34, 1.15) // a slow blink: "I trust you"
+            kind > .56 -> .55 * blink(t / pace, .20, .02, .46) // half a one
+            else -> blink(t / pace, .19, .05, .48)
+        }
+        if (kind < .16) lid = maxOf(lid, .8 * blink(t / pace - .80, .18, .03, .52))
+        if (i == SLEEPY) { val doze = part(now / 27 + .55) * 27; lid = maxOf(lid, ease(.0, 2.6, doze) * (1 - ease(8.2, 9.3, doze))) }
         // At night the lids are heavy, and each of them nods off in its own time.
-        lid = maxOf(lid, .30 * tired)
-        if (i != SLEEPY) { val length = 31.0 + 6 * i; val doze = part(now / length + i * .37) * length; lid = maxOf(lid, tired * ease(.0, 2.8, doze) * (1 - ease(11.0, 11.5, doze))) }
-        if (stroking) lid = maxOf(lid, ease(.0, .35, now - kitten.stroked) * (1 - ease(2.6, 3.2, now - kitten.stroked)))
+        lid = maxOf(lid, .30 * tired, .42 * kitten.rest)
+        if (i != SLEEPY) { val length = 31.0 + 6 * i; val doze = part(now / length + i * .37) * length; lid = maxOf(lid, tired * ease(.0, 2.8, doze) * (1 - ease(11.0, 12.3, doze))) }
+        if (stroking) lid = maxOf(lid, ease(.0, .45, now - kitten.stroked) * (1 - ease(2.3, 3.2, now - kitten.stroked)))
         return lid
     }
 
@@ -187,6 +274,8 @@ internal class KittenScene : LiveScene {
         val scale = maxOf(width / WIDE, height / 2370)
         fun x(a: Float) = width - (WIDE - a) * scale
         fun y(a: Float) = height / 2 + (a - 1185) * scale
+        touch[0] = hand[0].toFloat(); touch[1] = hand[1].toFloat(); touch[2] = comb[0].toFloat(); touch[3] = comb[1].toFloat()
+        fur.put(0, cells(last * .23).toDouble(), cells(sin(last * .37) * .6 + last * .05).toDouble(), press, 0.0)
         val light = { shader: RuntimeShader -> shader.setFloatUniform("sway", sway); shader.setFloatUniform("sunny", (.80 + .20 * sin(last * .23)).toFloat()) }
         // Nothing but light moves on the wall.
         piece.draw(WALL, 0f, 0f, x(FROM) + 2, height, light)
@@ -194,17 +283,18 @@ internal class KittenScene : LiveScene {
             val top = if (i == 0) 0f else y((face[i * 4 - 3] + face[i * 4 + 1]) / 2)
             val bottom = if (i == COUNT - 1) height else y((face[i * 4 + 1] + face[i * 4 + 5]) / 2) + 2
             gather(i)
-            val body = { shader: RuntimeShader ->
+            val coat = { shader: RuntimeShader ->
                 light(shader)
                 shader.setFloatUniform("face", near[0]); shader.setFloatUniform("ears", near[1]); shader.setFloatUniform("pose", near[2])
-                shader.setFloatUniform("flick", near[3]); shader.setFloatUniform("roll", roll)
+                shader.setFloatUniform("flick", near[3]); shader.setFloatUniform("turn", turn); shader.setFloatUniform("body", bodies)
+                shader.setFloatUniform("touch", touch); shader.setFloatUniform("fur", fur)
             }
-            if (bottom > 0 && top < height) piece.draw(BODY, x(FROM), top, width, bottom, body)
+            if (bottom > 0 && top < height) piece.draw(BODY, x(FROM), top, width, bottom, coat)
             // The eyes, where the head has carried them.
-            val middleX = (eyes[i * 4] + eyes[i * 4 + 2]) / 2 + pose[i * 4] * 46
-            val middleY = (eyes[i * 4 + 1] + eyes[i * 4 + 3]) / 2 + pose[i * 4 + 1] * 46
+            val middleX = (eyes[i * 4] + eyes[i * 4 + 2]) / 2 + pose[i * 4] * 46 + body[i * 4] + tip(i, 0)
+            val middleY = (eyes[i * 4 + 1] + eyes[i * 4 + 3]) / 2 + pose[i * 4 + 1] * 46 + body[i * 4 + 1] + tip(i, 1)
             piece.draw(EYES, x(middleX - 142), y(middleY - 122), minOf(x(middleX + 142), width), y(middleY + 122)) { shader ->
-                body(shader)
+                coat(shader)
                 shader.setFloatUniform("shut", FloatArray(2) { closed[i * 2 + it] - if (it == 0) i * 320 else 0 })
                 shader.setFloatUniform("eyes", FloatArray(4) { eyes[i * 4 + it] })
                 shader.setFloatUniform("look", FloatArray(4) { look[i * 4 + it] })
@@ -215,14 +305,23 @@ internal class KittenScene : LiveScene {
         }
     }
 
+    /** Where the neck is: below the face, along its own tilt. */
+    private fun neck(i: Int, axis: Int): Float = face[i * 4 + axis] + (NECK * if (axis == 0) -sin(face[i * 4 + 2]) else cos(face[i * 4 + 2])).toFloat()
+    /** How far the middle of the eyes moves when the head tips from the neck. */
+    private fun tip(i: Int, axis: Int): Float {
+        val dx = (eyes[i * 4] + eyes[i * 4 + 2]) / 2 - neck(i, 0); val dy = (eyes[i * 4 + 1] + eyes[i * 4 + 3]) / 2 - neck(i, 1)
+        val c = cos(pose[i * 4 + 2]); val s = sin(pose[i * 4 + 2])
+        return if (axis == 0) dx * c - dy * s - dx else dx * s + dy * c - dy
+    }
+
     /** A pixel is moved only by the kitten of its band and the ones above and below it. A missing neighbour is far away. */
     private fun gather(i: Int) {
         for (n in 0..2) {
             val k = i + n - 1
-            if (k !in 0 until COUNT) { near[0].fill(-9000f, n * 4, n * 4 + 4); near[1].fill(-9000f, n * 4, n * 4 + 4); near[2].fill(0f, n * 4, n * 4 + 4); continue }
-            for (j in 0..3) { near[0][n * 4 + j] = face[k * 4 + j]; near[1][n * 4 + j] = ears[k * 4 + j]; near[2][n * 4 + j] = pose[k * 4 + j] }
+            if (k !in 0 until COUNT) { near[0].fill(-9000f, n * 4, n * 4 + 4); near[1].fill(-9000f, n * 4, n * 4 + 4); near[2].fill(0f, n * 4, n * 4 + 4); bodies.fill(0f, n * 4, n * 4 + 4); continue }
+            for (j in 0..3) { bodies[n * 4 + j] = body[k * 4 + j]; near[0][n * 4 + j] = face[k * 4 + j]; near[1][n * 4 + j] = ears[k * 4 + j]; near[2][n * 4 + j] = pose[k * 4 + j] }
             for (ear in 0..1) { near[3][n * 4 + ear * 2] = cos(flick[k * 2 + ear]); near[3][n * 4 + ear * 2 + 1] = sin(flick[k * 2 + ear]) }
-            roll[n * 2] = cos(pose[k * 4 + 2]); roll[n * 2 + 1] = sin(pose[k * 4 + 2])
+            turn[n * 4] = cos(pose[k * 4 + 2]); turn[n * 4 + 1] = sin(pose[k * 4 + 2]); turn[n * 4 + 2] = neck(k, 0); turn[n * 4 + 3] = neck(k, 1)
         }
     }
 
@@ -235,7 +334,8 @@ internal class KittenScene : LiveScene {
         }
     }
 
-    private companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = 1.6; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
+    internal companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = .75; const val NECK = 190.0; /** How high the ink of Voice Chat runs. */ const val INK = 900f; const val PART = 13.0; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
+        const val TOGETHER = 0; const val WATCHES = 1; const val RESTS = 2 /* and 3: looks about */
         /** The width of the picture, and where the kittens begin; they go on to its right edge. */
         const val WIDE = 1064f; const val FROM = 500f }
 
@@ -377,16 +477,24 @@ internal object LiveWallpaperShaders {
         uniform float4 ears[3];   // left ear, right ear
         uniform float4 pose[3];   // yaw, pitch, roll, breath
         uniform float4 flick[3];  // how far each ear has turned
-        uniform float2 roll[3];
+        uniform float4 turn[3];   // how far the head tips, and the neck it tips from
+        uniform float4 body[3];   // how far the body leans, how far its fur trails behind
+        uniform float4 touch;     // the hand, and which way it combs
+        uniform float4 fur;       // the air in the fur, how firmly the hand lies on it
         float2 spin(float2 d, float2 t) { return float2(d.x*t.x-d.y*t.y, d.x*t.y+d.y*t.x); }
         float2 still(float2 a, float z) {
-            float2 move = float2(0.0);
+            float2 move = float2(0.0); float2 trail = float2(0.0); float skin = 1.0;
             for (int i = 0; i < 3; i++) {
                 float2 d = a-face[i].xy; float r = length(d*float2(1.0, 1.08));
                 if (r > 420.0) continue;
                 // What is nearer to the lens travels further when the head turns.
                 float head = 1.0-smoothstep(150.0, 330.0, r);
-                move += head*(pose[i].xy*(12.0+34.0*(1.0-smoothstep(0.0, 260.0, r))+60.0*(z-face[i].w))+(spin(d, roll[i])-d));
+                move += head*(pose[i].xy*(12.0+34.0*(1.0-smoothstep(0.0, 260.0, r))+60.0*(z-face[i].w))+(spin(a-turn[i].zw, turn[i].xy)-(a-turn[i].zw)));
+                // The body leads, and carries the head.
+                float2 low = d-float2(45.0, 85.0);
+                move += body[i].xy*(1.0-(1.0-head)*smoothstep(170.0, 320.0, length(low)));
+                trail += body[i].zw*smoothstep(80.0, 190.0, r)*(1.0-smoothstep(260.0, 400.0, r));
+                skin = min(skin, smoothstep(85.0, 185.0, r));
                 // Breathing lifts the chest below the head.
                 float2 chest = d-float2(60.0, 190.0);
                 move += pose[i].w*(exp(-dot(chest, chest)/26000.0)*(normalize(chest+0.01)*3.5+float2(-1.5, -5.0))+head*float2(-0.6, -2.6));
@@ -396,7 +504,11 @@ internal object LiveWallpaperShaders {
                 e = a-ears[i].zw; stem = ears[i].zw+(face[i].xy-ears[i].zw)*0.42;
                 move += exp(-dot(e, e)/4200.0)*(spin(a-stem, flick[i].zw)-(a-stem));
             }
-            return a-move*(1.0-smoothstep(ART.x-150.0, ART.x-4.0, a.x));   // where they hold on, nothing slips
+            // Fur: it stirs in the air, trails behind a turn, and is parted and combed by a hand. Eyes and nose keep their shape.
+            half4 air = grain.eval(fract((a*0.043+fur.xy)/32.0)*256.0); float2 tuft = float2(air.r, air.b)-0.5;
+            float2 at = a-touch.xy; float hand = exp(-dot(at, at)/15000.0);
+            move += smoothstep(0.03, 0.22, z)*skin*(tuft*(5.0+11.0*hand*fur.z)+trail*(0.7+1.2*tuft.x)+hand*(touch.zw*(0.8+tuft.y)+at*0.07*fur.z));
+            return a-move*(1.0-smoothstep(ART.x-64.0, ART.x-4.0, a.x));   // where they hold on, nothing slips
         }
     """
     private const val HEAD = """
@@ -424,17 +536,21 @@ internal object LiveWallpaperShaders {
                 c = mix(c, view(at+spin(e, tilt)), half(1.0-smoothstep(28.0, 33.0, r)));
                 float lid = look.z;
                 bool one = at.x == eyes.x; float4 o = one ? ball[0] : ball[1]; float4 l = one ? line[0] : line[1];
-                float2 q = (d-o.xy)/o.zw; float bow = o.w*sqrt(max(1.0-q.x*q.x, 0.0));
-                // Both lids are arcs that meet on the line of the closed eye. The upper one does most of the way.
-                float meet = clamp(l.x+(l.y+l.z*d.x)*d.x, -30.0, 30.0);
-                float upper = mix(min(o.y-bow, meet), meet, lid);
-                float lower = mix(max(o.y+bow, meet), meet, smoothstep(0.25, 1.0, lid));
-                float gap = smoothstep(-1.6, 1.6, d.y-upper)*smoothstep(-1.6, 1.6, lower-d.y)*(1.0-smoothstep(0.93, 1.0, lid))*(1.0-smoothstep(0.9, 1.02, abs(q.x)));
-                // The fur travels with its lid, and brings the lashes along.
-                float fur = d.y < upper ? (d.y+54.0)*(meet+54.0)/(upper+54.0)-54.0 : d.y > lower ? 54.0-(54.0-d.y)*(54.0-meet)/(54.0-lower) : meet;
-                if (abs(d.y) > 54.0) fur = d.y;
-                half3 skin = asleep.eval(at+spin(float2(d.x, fur), tilt)-shut).rgb;
-                float cover = max(1.0-smoothstep(1.0, 1.22, length(q)), smoothstep(0.0, 0.7, lid)*(1.0-smoothstep(42.0, 58.0, r)))*(1.0-gap)*smoothstep(0.0, 0.06, lid);
+                float2 q = (d-o.xy)/o.zw; float bow = o.w*pow(max(1.0-q.x*q.x*0.59, 0.0), 1.4);
+                // The lids meet on one line, and the corners close first. The upper lid does most of the way.
+                float far = clamp(d.x/60.0, -1.0, 1.0); far = 60.0*(far-far*far*far*far*far*0.2); float shutAt = clamp(l.x+(l.y+l.z*far)*far, -30.0, 30.0); float low = smoothstep(0.2, 1.0, lid);
+                float seam = mix(o.y, mix(shutAt, o.y+0.25*bow, 0.45), lid);
+                float corner = 1.0-smoothstep(mix(0.96, 0.40, smoothstep(0.0, 0.9, lid)), 1.08, abs(q.x))*smoothstep(0.0, 0.2, lid);
+                float upper = max(seam-bow*(1.0-lid)*corner, o.y-bow); float lower = min(seam+bow*(1.0-low)*corner, o.y+bow);
+                float gap = smoothstep(0.0, 2.6, d.y-upper)*smoothstep(0.0, 2.6, lower-d.y)*(1.0-smoothstep(0.90, 1.0, lid));
+                // The fur of the open eye and its dark rim are drawn over the ball with the lid. The sleeping eye joins on the same line, late.
+                bool above = d.y < (upper+lower)*0.5; float side = above ? -54.0 : 54.0; float edge = above ? upper : lower;
+                float along = abs(d.y) > 54.0 ? 1.0 : clamp((d.y-side)/(edge-side), 0.0, 1.0);
+                float bound = (1.0-smoothstep(38.0, 60.0, r))*(1.0-smoothstep(0.92, 1.16, abs(q.x)));
+                float2 own = float2(d.x, mix(d.y, abs(d.y) > 54.0 ? d.y : side+along*((above ? o.y-bow : o.y+bow)-side), bound));
+                float2 nap = float2(d.x, abs(d.y) > 54.0 ? d.y : side+along*(shutAt-side));
+                half3 skin = mix(view(at+spin(own, tilt)), asleep.eval(at+spin(nap, tilt)-shut).rgb, half(smoothstep(0.45, 0.95, lid)*(1.0-smoothstep(42.0, 58.0, r))));
+                float cover = (1.0-gap)*smoothstep(0.0, 0.05, lid);
                 // The window mirrors in the wet eye and slides over it as the phone tilts, with a faint answer opposite.
                 float2 held = spin(lean, float2(tilt.x, -tilt.y));
                 float2 shine = q-float2(-0.16, -0.30)-held*float2(0.50, 0.42); float2 echo = q-float2(0.30, 0.42)+held*float2(0.34, 0.26);
@@ -442,8 +558,6 @@ internal object LiveWallpaperShaders {
                 c += half3(0.96, 0.98, 1.0)*half(wet*(1.0-smoothstep(0.72, 0.95, length(q))));
                 c *= half(1.0-0.42*exp(-max(d.y-upper, 0.0)/7.0)*gap*smoothstep(0.0, 0.3, lid));   // its shadow on the eye
                 c = mix(c, skin, half(cover));
-                float lash = (d.y-upper)/1.9;
-                c *= half(1.0-0.5*exp(-lash*lash)*(1.0-smoothstep(0.65, 1.0, abs(q.x)))*smoothstep(0.1, 0.45, lid)*(1.0-smoothstep(0.8, 1.0, lid)));
             }
             return lit(c, a, z);
         }

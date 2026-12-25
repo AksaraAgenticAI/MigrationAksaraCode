@@ -22,6 +22,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import my.aksara.nativeapp.feature.chat.AksaraApp
 import androidx.compose.foundation.layout.*
+import my.aksara.nativeapp.core.apps.AppPresence
+import my.aksara.nativeapp.core.apps.AppWarmUp
 import my.aksara.nativeapp.core.design.*
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -110,11 +112,19 @@ class MainActivity : ComponentActivity() {
             })
         }catch(e:Exception){authentication=null;vaultAuthentication.value=false;vaultStatus.value="Authentication is unavailable.";refreshCapturePolicy()}
     }
+    /** With an app of the Dashboard below it, closing Aksara would show that app. Back leaves the task instead, as it does without one. */
+    private val leaveAppsBehind=object:androidx.activity.OnBackPressedCallback(false){override fun handleOnBackPressed(){moveTaskToBack(true)}}
+    private companion object{val open=mutableSetOf<MainActivity>()}
     private var perfStats: JankStats? = null
     // One-shot platform splash pulse; never hold the first application frame.
     private var startupPulse: AnimatorSet? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Aksara and the apps of its Dashboard are windows of one task. Its icon brings the task back as it was left;
+        // some launchers ask for a new window as well, and the one that is open would then be hidden behind it.
+        if(savedInstanceState==null&&!isTaskRoot&&intent?.action==Intent.ACTION_MAIN&&open.any{!it.isFinishing}){finish();return}
+        open.add(this)
+        onBackPressedDispatcher.addCallback(this,leaveAppsBehind)
         lifecycleScope.launch(Dispatchers.Default) { runCatching { FluidityTypography.warm(applicationContext) } }
         my.aksara.nativeapp.core.network.InstallationToken.install(applicationContext)
         my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()
@@ -177,6 +187,9 @@ class MainActivity : ComponentActivity() {
                     chatReady=true
                     my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this@MainActivity)
                     refreshForeground()
+                    // Chat has settled by now, and the person has not yet reached the Dashboard.
+                    delay(1_500L)
+                    AppWarmUp.start(applicationContext)
                 }
             }
         }
@@ -188,7 +201,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume(){super.onResume();initializeStorage();refreshForeground();if(chatReady && !vaultLocked.value) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
+    override fun onResume(){super.onResume();leaveAppsBehind.isEnabled=!isTaskRoot;initializeStorage();refreshForeground();if(chatReady && !vaultLocked.value) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
     override fun onPause(){my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;super.onPause()}
     override fun onStop() {
         backgroundAt=android.os.SystemClock.elapsedRealtime()
@@ -197,11 +210,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    override fun onDestroy(){authentication?.cancel();authentication=null;super.onDestroy()}
+    override fun onDestroy(){open.remove(this);authentication?.cancel();authentication=null;super.onDestroy()}
 
     override fun onStart() {
         super.onStart()
-        if(vaultEnabled.value && backgroundAt>0L && android.os.SystemClock.elapsedRealtime()-backgroundAt>=60_000L)lockVault()
+        if(vaultEnabled.value && backgroundAt>0L && AppPresence.away(AppPresence.read(applicationContext),backgroundAt,android.os.SystemClock.elapsedRealtime()))lockVault()
         backgroundAt=0L
         refreshCapturePolicy()
         perfStats?.isTrackingEnabled = true

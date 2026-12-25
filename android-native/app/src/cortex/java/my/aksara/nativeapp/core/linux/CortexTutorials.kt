@@ -8,7 +8,7 @@ internal enum class CortexTutorialPlace(val label:String,val route:String) {
     TERMINAL("Terminal",""),SSH("SSH","SSH"),GITHUB("GitHub","GitHub"),UBUNTU("Ubuntu","Settings:Ubuntu"),
     OPENCODE("OpenCode","Settings:OpenCode"),HERMES("Hermes","Settings:Hermes"),PACKAGES("Packages","Packages"),
     DOCTOR("Doctor","Doctor"),KEYBOARD("Keyboard","Settings:Keyboard"),STORAGE("Storage","Storage"),
-    MONITOR("System Monitor","Settings:Runtime")
+    MONITOR("System Monitor","Settings:Runtime"),PROJECTS("Projects","Projects"),BACKUP("Backup","Backup")
 }
 internal data class CortexTutorial(
     val id:String,val category:Bilingual,val title:Bilingual,val introduction:Bilingual,
@@ -50,7 +50,7 @@ internal object CortexTutorials {
             b("Tap “Retry”. If it stops at the download, check the internet and the free space.","Tekan “Cuba semula”. Kalau berhenti masa muat turun, semak internet dan ruang kosong."),CortexTutorialPlace.TERMINAL),
         CortexTutorial("find-your-way",start,b("Find your way in Cortex","Kenal ruang Cortex"),
             b("Two buttons and one line are enough.","Dua butang dan satu baris sudah cukup."),listOf(
-                s("The button at the top left opens the Dashboard: SSH, GitHub, Ubuntu, OpenCode, Packages, Doctor, Keyboard and Storage.","Butang kiri atas buka Dashboard: SSH, GitHub, Ubuntu, OpenCode, Packages, Doctor, Keyboard dan Storage."),
+                s("The button at the top left opens the Dashboard: SSH, GitHub, Ubuntu, OpenCode, Projects, Backup, Packages, Doctor, Keyboard and Storage.","Butang kiri atas buka Dashboard: SSH, GitHub, Ubuntu, OpenCode, Projects, Backup, Packages, Doctor, Keyboard dan Storage."),
                 s("The button at the top right opens Settings, where Hermes and “System Monitor” are.","Butang kanan atas buka Settings, tempat Hermes dan “System Monitor”."),
                 s("The line at the bottom takes a command, or a task in your own words.","Baris di bawah menerima arahan, atau tugasan dengan ayat sendiri.")),
             b("If the line cannot be used, Ubuntu is not ready yet. Wait, or open Doctor.","Kalau baris itu tidak boleh digunakan, Ubuntu belum sedia. Tunggu, atau buka Doctor."),CortexTutorialPlace.TERMINAL),
@@ -207,6 +207,20 @@ internal object CortexTutorials {
                 s("Stop it again.","Hentikan semula.","kill %1")),
             b("EADDRINUSE: port 3000 is already used. Stop the earlier server, or change the number. Aksara's Browser opens encrypted pages only, so test local pages with curl.","EADDRINUSE: port 3000 sudah digunakan. Hentikan server tadi, atau tukar nombornya. Browser Aksara hanya buka halaman disulitkan, jadi uji halaman tempatan dengan curl."),CortexTutorialPlace.TERMINAL),
 
+        CortexTutorial("projects-page",projects,b("Keep your projects in one place","Semua projek di satu tempat"),
+            b("The Projects card shows each folder in ~/projects, its branch and what changed.","Kad Projects tunjuk setiap folder dalam ~/projects, branch dan perubahannya."),listOf(
+                s("Tap “New Folder”, or “Clone from GitHub” and type OWNER/REPOSITORY. The Terminal shows the work.","Tekan “Folder Baru”, atau “Clone dari GitHub” dan taip OWNER/REPOSITORY. Terminal tunjuk kerjanya."),
+                s("Tap a project to go there in the Terminal, give an agent a “New Task”, or see its files.","Tekan satu projek untuk ke situ dalam Terminal, beri agen “Tugasan Baru”, atau lihat failnya."),
+                s("“Changes” shows what Git says: added lines in green, removed lines in red.","“Perubahan” tunjuk apa kata Git: baris ditambah hijau, baris dibuang merah.")),
+            b("Unknown instead of a number: Git does not trust the folder. Go into it and tap “Trust Current Repository” in GitHub.","Tidak diketahui, bukan nombor: Git belum percaya folder itu. Masuk ke dalamnya dan tekan “Trust Current Repository” dalam GitHub."),CortexTutorialPlace.PROJECTS),
+
+        CortexTutorial("cortex-backup",storage,b("Back up your Ubuntu files","Backup fail Ubuntu anda"),
+            b("One locked file with your projects, scripts and settings.","Satu fail berkunci berisi projek, skrip dan tetapan anda."),listOf(
+                s("Open Backup, tap “Back up” and write a long passphrase twice.","Buka Backup, tekan “Buat backup” dan tulis kata laluan panjang dua kali."),
+                s("Tap “Save the file” and choose a place outside this phone.","Tekan “Simpan fail” dan pilih tempat di luar telefon ini."),
+                s("On the new phone install Ubuntu, then tap “Restore” in Backup. The files go into a new folder.","Di telefon baharu pasang Ubuntu, kemudian tekan “Pulihkan” dalam Backup. Failnya masuk ke folder baharu."),
+                s("Look at what came back, then move what you need.","Lihat apa yang kembali, kemudian pindahkan yang perlu.","ls -la ~/restored-*")),
+            b("SSH keys and sign-ins are not in the file. Sign in again, and install packages again with Packages.","Kunci SSH dan log masuk tiada dalam fail. Log masuk semula, dan pasang semula pakej melalui Packages."),CortexTutorialPlace.BACKUP),
         CortexTutorial("phone-files",storage,b("Use the phone's files in Ubuntu","Guna fail telefon dalam Ubuntu"),
             b("Photos and downloads become folders in the terminal.","Gambar dan muat turun menjadi folder dalam terminal."),listOf(
                 s("Open Storage and tap “Allow Access”. Android asks you to confirm.","Buka Storage dan tekan “Benarkan Akses”. Android akan minta pengesahan."),

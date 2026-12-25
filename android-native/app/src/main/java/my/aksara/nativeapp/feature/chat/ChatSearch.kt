@@ -5,9 +5,6 @@ import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SessionMarks
 import my.aksara.nativeapp.core.storage.VectorMath
 
-/** Whose messages a search reads. */
-internal enum class ChatSpeaker { ALL, ME, AKSARA }
-
 /** One conversation that answers a search. [messages] are the matching messages in reading order. */
 internal data class ChatSearchHit(
     val session:ArchivedConversation,val title:String,val messages:List<Message>,
@@ -33,14 +30,14 @@ internal object ChatSearch {
 
     fun terms(query:String):List<String> = query.trim().split(space).filter{it.isNotEmpty()}
 
-    fun exact(sessions:List<ArchivedConversation>,marks:SessionMarks,query:String,speaker:ChatSpeaker,checkCancelled:()->Unit={}):List<ChatSearchHit> {
+    fun exact(sessions:List<ArchivedConversation>,marks:SessionMarks,query:String,checkCancelled:()->Unit={}):List<ChatSearchHit> {
         val terms=terms(query)
         if(terms.isEmpty())return emptyList()
         return sessions.mapNotNull { session->
             checkCancelled()
             val title=conversationTitle(session,marks)
-            val found=session.messages.filter{it.spokenBy(speaker)&&matches(shown(it),terms)}
-            if(found.isEmpty()&&!(speaker==ChatSpeaker.ALL&&matches(title,terms)))return@mapNotNull null
+            val found=session.messages.filter{it.spoken()&&matches(shown(it),terms)}
+            if(found.isEmpty()&&!matches(title,terms))return@mapNotNull null
             hit(session,title,found,terms)
         }
     }
@@ -49,15 +46,13 @@ internal object ChatSearch {
      * Conversations about the same thing in other words. [sources] are the hashes of the nearest questions, best first,
      * from the index that Aksara already keeps for recall.
      */
-    fun similar(sessions:List<ArchivedConversation>,marks:SessionMarks,sources:List<String>,speaker:ChatSpeaker,exclude:Set<String>):List<ChatSearchHit> {
+    fun similar(sessions:List<ArchivedConversation>,marks:SessionMarks,sources:List<String>,exclude:Set<String>):List<ChatSearchHit> {
         if(sources.isEmpty())return emptyList()
         val rank=sources.withIndex().associate{it.value to it.index}
         return sessions.filterNot{it.startId in exclude}.mapNotNull { session->
             val best=session.messages.withIndex().filter{it.value.role=="user"}
                 .mapNotNull{(index,message)->rank[VectorMath.sourceHash(message.id)]?.let{it to index}}.minByOrNull{it.first}?:return@mapNotNull null
-            val question=session.messages[best.second]
-            val message=if(speaker==ChatSpeaker.AKSARA)session.messages.getOrNull(best.second+1)?.takeIf{it.spokenBy(speaker)}?:return@mapNotNull null else question
-            best.first to hit(session,conversationTitle(session,marks),listOf(message),emptyList())
+            best.first to hit(session,conversationTitle(session,marks),listOf(session.messages[best.second]),emptyList())
         }.sortedBy{it.first}.take(SIMILAR).map{it.second}
     }
 
@@ -68,11 +63,7 @@ internal object ChatSearch {
         return at.toFloat()/text.length.coerceAtLeast(1)
     }
 
-    private fun Message.spokenBy(speaker:ChatSpeaker)=when(speaker) {
-        ChatSpeaker.ALL->role=="user"||role=="assistant"
-        ChatSpeaker.ME->role=="user"
-        ChatSpeaker.AKSARA->role=="assistant"
-    }
+    private fun Message.spoken()=role=="user"||role=="assistant"
     private fun shown(message:Message)=
         if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text.replace(attachment,"")
     private fun matches(text:String,terms:List<String>)=terms.all{text.contains(it,ignoreCase=true)}

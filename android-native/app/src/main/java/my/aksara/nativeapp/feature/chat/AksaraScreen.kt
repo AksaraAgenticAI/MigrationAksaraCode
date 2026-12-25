@@ -809,8 +809,11 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     val listenScope=rememberCoroutineScope()
     val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
     val speech=remember(context){my.aksara.nativeapp.feature.voice.AksaraSpeechInput(context)}
-    var listeningMode by remember{mutableStateOf(false)}
-    var lastSpokenMessage by remember{mutableStateOf<String?>(null)}
+    val listeningMode=ReplyListener.mode
+    /** Where the chat was scrolled by hand while a reply is read, the voice does not pull it back. */
+    var followVoice by remember{mutableStateOf(true)}
+    LaunchedEffect(ReplyListener.messageId){followVoice=true}
+    fun stopListening(){listen.stop();ReplyListener.listenTo(false,null)}
     var heldResult by remember{mutableStateOf<String?>(null)}
     var holdReleased by remember{mutableStateOf(false)}
     var holdRequested by remember{mutableStateOf(false)}
@@ -827,7 +830,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     }
     fun cancelSpeech(){speech.cancel();heldResult=null;holdReleased=false;holdRequested=false;finalizedDictation="";confirmDictationOnResult=false;voiceFoundation=null}
     fun beginDictation(){
-        listen.stop();listeningMode=false
+        stopListening()
         voiceFoundation="microphone"
         finalizedDictation="";confirmDictationOnResult=false
         speech.start("dictation"){text->
@@ -845,36 +848,23 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         }
     }
     BackHandler(enabled=screenActive&&voiceFoundation!=null&&overlay==null){cancelSpeech()}
-    LaunchedEffect(screenActive){if(!screenActive){cancelSpeech();listeningMode=false;listen.stop()}}
-    LaunchedEffect(listeningMode,state.busy,state.messages.lastOrNull()?.id){
-        val latest=state.messages.lastOrNull()
-        if(listeningMode&&!state.busy&&latest?.role=="assistant"&&!latest.incomplete&&latest.id!=lastSpokenMessage){
-            lastSpokenMessage=latest.id
-            if(speech.owner==null)listen.toggle(latest.id,latest.text)
-        }
-    }
+    LaunchedEffect(screenActive){if(!screenActive){cancelSpeech();listen.stop()}}
     LaunchedEffect(speech.error){if(speech.error!=null&&holdReleased){holdReleased=false;holdRequested=false;heldResult=null}}
     RegisterWorkspaceCancellation("Microphone",speech.owner!=null,::cancelSpeech)
-    RegisterWorkspaceCancellation("Reading Mode",listeningMode){listeningMode=false;listen.stop()}
-    LaunchedEffect(listeningMode){listen.setReadingMode(listeningMode);NativeRuntimeBus.publish("reading.mode",if(listeningMode)"active" else "idle")}
+    RegisterWorkspaceCancellation("Reading Mode",listeningMode){stopListening()}
+    LaunchedEffect(listeningMode){NativeRuntimeBus.publish("reading.mode",if(listeningMode)"active" else "idle")}
     LaunchedEffect(speech.owner,speech.preparingDictation){NativeRuntimeBus.publish("microphone.capture",if(speech.owner!=null&&!speech.preparingDictation)"running" else "idle")}
     DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("reading.mode","idle");NativeRuntimeBus.publish("microphone.capture","idle")}}
     DisposableEffect(speech){onDispose{speech.cancel()}}
     RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
-    if(listen.canPause)DisposableEffect(listen){
-        val controls=IslandMediaControls(null,playPause={if(listen.paused)listen.resume() else listen.pause()},previous={},next={})
-        NativeRuntimeBus.media["Listen"]=controls
-        onDispose{if(NativeRuntimeBus.media["Listen"]===controls)NativeRuntimeBus.media.remove("Listen")}
-    }
     LaunchedEffect(listen.error){if(listen.error!=null)NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.AUDIO_UNAVAILABLE)}
-    LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(listen,listenLifecycle){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
-            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){listen.setReadingMode(false);listen.stop();cancelSpeech();listeningMode=false}
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){listen.stop();cancelSpeech()}
         }
         listenLifecycle.addObserver(observer)
-        onDispose{listenLifecycle.removeObserver(observer);listen.setReadingMode(false);listen.stop()}
+        onDispose{listenLifecycle.removeObserver(observer);listen.stop()}
     }
 
     val margins = aksaraDeviceMargins()
@@ -949,7 +939,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         launch {
             list.interactionSource.interactions.collect { interaction ->
                 when (interaction) {
-                    is DragInteraction.Start -> autoFollow = false
+                    is DragInteraction.Start -> { autoFollow = false; followVoice = false }
                     is DragInteraction.Stop, is DragInteraction.Cancel -> {
                         if (!list.canScrollForward) autoFollow = true
                     }
@@ -982,6 +972,11 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             val overflow=visibleMessageOverflow(visibleLast.offset,visibleLast.size,layout.viewportEndOffset,layout.afterContentPadding)
             if(overflow>0)list.scrollBy(overflow.toFloat())
         }
+    }
+    // The voice is followed to a message that has left the screen; within it, the text shows its own sentence.
+    LaunchedEffect(followVoice,ReplyListener.messageId){
+        val at=ReplyListener.messageId?.takeIf{followVoice}?.let{id->state.messages.indexOfFirst{it.id==id}}?.takeIf{it>=0}?:return@LaunchedEffect
+        if(list.layoutInfo.visibleItemsInfo.none{it.index==at+1})list.scrollToItem(at+1)
     }
     val seenMotionMessages=remember(state.loaded){state.messages.mapTo(mutableSetOf<String>()){it.id}}
     val keyboard = LocalSoftwareKeyboardController.current
@@ -1018,7 +1013,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
             return
         }
-        if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();listen.stop();listeningMode=false}
+        if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();stopListening()}
         if(value in setOf("voice","voice-audio")) {voiceIndicator=VoiceLinkState.CONNECTING}
         val voiceRoutes=setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")
         if(value in voiceRoutes&&overlay !in voiceRoutes)voiceParent=overlay
@@ -1038,6 +1033,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         when(request.target){
             "voice"->open("voice-permission")
             "settings"->open("settings")
+            // The Dashboard button in one of the integrated apps.
+            "dashboard"->open("dashboard")
             "memory-summary"->open("settings:memory-summary")
             "task-status"->{if(!onTaskStatus()){
                 draft=taskStatusLabel;editingId=null
@@ -1156,14 +1153,11 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
                                     Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
-                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
-                                        listening=listen.activeId==message.id,
-                                        listenPaused=listen.activeId==message.id&&listen.paused,
-                                        onListenPause=if(listen.activeId==message.id&&listen.canPause)({if(listen.paused)listen.resume() else listen.pause()}) else null,
-                                        onListenSpeed=if(listen.activeId==message.id&&listen.canPause)({ListenSpeed.next(context);listen.speedChanged()}) else null,
+                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) SpokenMessage(message.id,{followVoice&&!(state.busy&&autoFollow)},reach+24.dp,{followVoice=true}) { AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
+                                        listening=ReplyListener.messageId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
                                         onSelectText={selectionMessageId=message.id;open("message-select-text")},
-                                        onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,UnifiedContextEngine.visibleAssistantText(message.text))}) else null,
+                                        onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding){if(ReplyListener.messageId==message.id)ReplyListener.stop() else ReplyListener.start(context,message.id,UnifiedContextEngine.visibleAssistantText(message.text),state.messages.getOrNull(state.messages.indexOf(message)-1)?.text.orEmpty())}}) else null,
                                         onCopy={
                                             my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(
                                                 context,"Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text,streaming=message.incomplete) else message.text,persist=false
@@ -1177,7 +1171,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                         onDelete=if(!state.busy&&!message.incomplete) ({
                                             jumpScope.launch {
                                                 if(onDeleteMessage(message.id)) {
-                                                    if(listen.activeId==message.id)listen.stop()
                                                     if(editingId==message.id){editingId=null;draft=""}
                                                 }
                                             }
@@ -1187,12 +1180,13 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                             open("response-details")
                                         }) else null,
                                         onRetry=if(message.role=="assistant" && message.id==state.messages.lastOrNull()?.id && !state.busy)
-                                            ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null)
+                                            ({if(onRegenerate(message.id)){editingId=null;draft="";autoFollow=true};Unit}) else null) }
                                     }
                                     // Feedback storage remains available; no permanent rating buttons.
                                 }
                             }
                             }
+                            if(ReplyListener.messageId!=null)ReplyListenBar{followVoice=true}
                             if(foundShown!=null)ChatFoundBar(foundShown,onMove={found=foundShown.copy(at=it)},onClose={found=null})
                             val quoteContinuation=state.messages.lastOrNull()?.model=="local-philosophy-quote"
                             if(state.messages.isNotEmpty() && (quoteContinuation || (!autoFollow && list.canScrollForward))) Row(
@@ -1295,7 +1289,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                         if(holding&&!cancelling&&!microphone.granted)microphone.request(true){}
                                         else if(holding&&!cancelling&&!holdRequested&&speech.owner==null){
                                             holdRequested=true;holdReleased=false;heldResult=null
-                                            listen.stop();listeningMode=false
+                                            stopListening()
                                             speech.start("hold"){text->if(holdReleased){commitHeld(text);heldResult=null;holdRequested=false;holdReleased=false}else heldResult=text}
                                         }
                                         if(cancelling){speech.cancel();heldResult=null}
@@ -1342,12 +1336,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
                 if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive,onClose={dismissOverlay()},onNavigate={open(it)},
-                    onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(id)},
+                    onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();stopListening();onRestoreSession(id)},
                     onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     onSearchMeaning=onSearchMeaning,onFound={hit,query->
                         autoFollow=false
                         found=ChatFound(hit.messages.map{it.id}.ifEmpty{listOfNotNull(hit.target?.id)},hit.messages.lastIndex.coerceAtLeast(0),query).takeIf{it.ids.isNotEmpty()}
-                        if(state.messages.none{it.id==found?.id}){cancelSpeech();listen.stop();listeningMode=false;onRestoreSession(hit.session.startId)}
+                        if(state.messages.none{it.id==found?.id}){cancelSpeech();stopListening();onRestoreSession(hit.session.startId)}
                     })
                 else if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCamera=onCamera,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
@@ -1372,7 +1366,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     when(kind){
                         "voice"->open("voice-permission")
                         "microphone"->{overlay=null;requestDictation()}
-                        "listen"->{overlay=null;listeningMode=!listeningMode;lastSpokenMessage=state.messages.lastOrNull()?.id;if(!listeningMode)listen.stop()}
+                        "listen"->{overlay=null;ReplyListener.listenTo(!listeningMode,state.messages.lastOrNull()?.id)}
                         "notes","translation"->open("voice-foundation-"+kind)
                     }
                 })
@@ -1436,7 +1430,6 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
-    listenPaused:Boolean=false,onListenPause:(()->Unit)?=null,onListenSpeed:(()->Unit)?=null,
     onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null,sentAttachments:List<Attachment> = emptyList(),bubbleModifier:Modifier=Modifier) {
     val ai=message.role!="user"
     val attachmentSuffix=if(!ai&&message.text.endsWith("]"))message.text.substringAfterLast("\n\n[Lampiran: ","").removeSuffix("]").takeIf{it.isNotBlank()} else null
@@ -1445,8 +1438,6 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     val formatted=remember(displayText){markdownPresentationNeeded(displayText)}
     val showActions=!initial && !message.id.startsWith("welcome") && (!message.incomplete||displayText.isNotBlank())
     val actions=if(showActions) buildList {
-        if(ai&&onListenPause!=null)add(MessageContextAction(if(listenPaused)"Continue" else "Pause",if(listenPaused)"play" else "pause",onListenPause))
-        if(ai&&onListenSpeed!=null)add(MessageContextAction("Speed ${ListenSpeed.label(ListenSpeed.of(LocalContext.current))}","gauge",onListenSpeed))
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
         if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
         if(onSelectText!=null&&displayText.isNotBlank())add(MessageContextAction("Select text","file-text",onSelectText))
@@ -1501,7 +1492,9 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
                     } else if(displayText.isEmpty() && message.incomplete && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
                     } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||!formatted)) {
-                        AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
+                        val spoken=LocalSpokenOnScreen.current
+                        if(spoken!=null)SpokenPlainText(displayText,spoken,Modifier.fillMaxWidth())
+                        else AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
                             if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth(),onMessageLongPress=messageLongPress)
@@ -1535,7 +1528,7 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
         bubbleTint=AksaraUnifiedGlass.chatBubble){content()}
 }
 @Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
-    if(LocalFluidityEnabled.current||chatMathCandidate(value)||value.contains("```")||value.contains("~~~")){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd,onMessageLongPress=onMessageLongPress);return}
+    if(LocalFluidityEnabled.current||LocalSpokenOnScreen.current!=null||chatMathCandidate(value)||value.contains("```")||value.contains("~~~")){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd,onMessageLongPress=onMessageLongPress);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     val resolvedColor=uiTextColor(AksaraUnifiedGlass.primary)

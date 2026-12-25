@@ -34,6 +34,27 @@ class LiveScenesTest {
         assertTrue("asleep for some seconds: $asleep frames", asleep > 90)
     }
 
+    @Test fun aBlinkIsSmoothAndOpensMoreSlowlyThanItCloses() {
+        val scene = KittenScene(); var fastest = 0f; var closing = 0; var opening = 0; val starts = mutableListOf<Double>()
+        var before = FloatArray(5)
+        for (n in 0 until 60 * 120) {
+            scene.advance(700 + n / 60.0, null)
+            for (i in kittens) if (i != 2) {
+                val change = scene.lid(i) - before[i]
+                fastest = maxOf(fastest, abs(change))
+                if (change > .004f) closing++; if (change < -.004f) opening++
+                if (i == 0 && before[0] < .02f && scene.lid(0) >= .02f) starts += n / 60.0
+            }
+            if (kittens.any { abs(scene.lid(it) - before[it]) > .02f }) if (n > 0) assertTrue("swift", scene.swift)
+            before = FloatArray(5) { scene.lid(it) }
+            if (n == 0) { fastest = 0f; closing = 0 }
+        }
+        assertTrue("the largest step is $fastest", fastest < .2f)
+        assertTrue("closing $closing, opening $opening frames", opening > closing * 1.6)
+        val pauses = starts.zipWithNext { a, b -> b - a }
+        assertTrue("$pauses", pauses.max() - pauses.min() > 1.0)
+    }
+
     @Test fun nothingJumpsBetweenFramesOrAfterAPause() {
         val scene = KittenScene()
         var before = FloatArray(0)
@@ -74,22 +95,66 @@ class LiveScenesTest {
         assertEquals(drowsiness(11.99), drowsiness(12.0), 1e-9)
     }
 
-    @Test fun theySwayWhileMusicPlaysAndThenSettle() {
-        fun roll(music: Boolean): Double {
-            val scene = KittenScene(); var sum = 0.0; var last = 0f; var first = true
-            scene.live(40, 13.0, music) { val at = scene.pose[2]; if (!first) sum += abs(at - last); last = at; first = false }
+    @Test fun twoSwingToTheMusicAndTheOthersDoSomethingElse() {
+        val scene = KittenScene()
+        val path = DoubleArray(5); var pairs = 0; var frames = 0; var alike = 0; val seen = Array(5) { mutableSetOf<Int>() }
+        var before = FloatArray(0)
+        scene.live(180, 13.0, music = true) {
+            val roles = kittens.map { scene.role(it) }
+            frames++; if (roles.count { it == KittenScene.TOGETHER } == 2) pairs++; if (roles.toSet().size < 3) alike++
+            for (i in kittens) { seen[i] += roles[i]; if (before.isNotEmpty() && roles[i] == KittenScene.TOGETHER) path[i] += abs(scene.body[i * 4] - before[i * 4]).toDouble() }
+            before = scene.body.clone()
+        }
+        assertTrue("two together in $pairs of $frames", pairs > frames * .8)
+        assertTrue("$alike moments of too many alike", alike < frames * .1)
+        assertTrue("they change places", seen.all { it.size >= 3 })
+        assertTrue("those who swing do move: ${path.toList()}", path.count { it > 40 } >= 3)
+        fun travel(music: Boolean): Double {
+            val one = KittenScene(); var sum = 0.0; var last = FloatArray(0)
+            one.live(90, 13.0, music) { if (last.isNotEmpty()) for (i in kittens) sum += abs(one.body[i * 4] - last[i * 4]); last = one.body.clone() }
             return sum
         }
-        assertTrue("with ${roll(true)}, without ${roll(false)}", roll(true) > 1.8 * roll(false))
+        assertTrue(travel(true) > 1.5 * travel(false))
     }
 
-    /** Faster than this, five heads behind the text made a reader dizzy. A quick glance or a stroke is something else. */
-    @Test fun theirSwayToTheMusicStaysGentle() {
-        fun sway(music: Boolean): List<Float> {val scene = KittenScene(); val at = mutableListOf<Float>(); scene.live(60, 13.0, music) { at += scene.pose[2] }; return at}
-        // The same scene twice, so what remains is the music alone.
-        val alone = sway(true).zip(sway(false)) { with, without -> (with - without).toDouble() }
-        val fastest = alone.zipWithNext { a, b -> abs(b - a) * 30 }.max()
-        assertTrue("sways ${alone.max()}", alone.max() > .05)
-        assertTrue("$fastest radians a second", fastest < .25)
+    /** Faster than this, heads behind the text made a reader dizzy; and a head that turns like a wheel does not look alive. */
+    @Test fun theMusicMovesTheBodyFirstAndNeverSpinsAHead() {
+        fun course(): List<FloatArray> { val scene = KittenScene(); val at = mutableListOf<FloatArray>(); scene.live(120, 13.0, true) { at += scene.pose.clone() + scene.body }; return at }
+        val with = course()
+        for (i in kittens) {
+            val roll = with.map { it[i * 4 + 2].toDouble() }; val lean = with.map { it[20 + i * 4].toDouble() }
+            assertTrue("kitten $i tips ${roll.maxOf { abs(it) }}", roll.maxOf { abs(it) } < .15)
+            assertTrue("kitten $i", roll.zipWithNext { a, b -> abs(b - a) * 30 }.max() < .25)
+            assertTrue("kitten $i leans ${lean.maxOf { abs(it) }}", lean.maxOf { abs(it) } < 24)
+            assertTrue("kitten $i", lean.zipWithNext { a, b -> abs(b - a) * 30 }.max() < 40)
+        }
+    }
+
+    @Test fun furTrailsBehindAndComesToRest() {
+        val scene = KittenScene(); scene.advance(100.0, floatArrayOf(100f, 1200f))
+        var most = 0f
+        for (n in 1..120) { scene.advance(100 + n / 30.0, floatArrayOf(if (n < 30) 100f else 1000f, 1200f)); for (i in kittens) most = maxOf(most, abs(scene.body[i * 4 + 2])) }
+        assertTrue("trails $most", most > 1.5f && most <= 9f)
+        for (i in kittens) assertTrue("kitten $i still trails ${scene.body[i * 4 + 2]}", abs(scene.body[i * 4 + 2]) < 1.2f)
+    }
+
+    /** A conversation: all of them look at who speaks, even at night, and a loud and choppy answer does not shake a head. */
+    @Test fun theyListenToWhoSpeaksAndMoveSoftlyToTheAnswer() {
+        val scene = KittenScene(); scene.feel(1.0, true); scene.hear(true, false, .7f)
+        var away = 0.0; var frames = 0
+        for (n in 0 until 900) { scene.advance(200 + n / 30.0, null); if (n > 90) { frames++; for (i in kittens) away += abs(scene.gaze(i)) } }
+        assertTrue("they look away ${away / frames / 5}", away / frames / 5 < .05)
+        fun course(voice: Boolean): List<FloatArray> { val one = KittenScene(); val at = mutableListOf<FloatArray>()
+            one.feel(13.0, false)
+            for (n in 0 until 2700) { one.hear(false, voice, if (n / 5 % 2 == 0) 1f else 0f); one.advance(200 + n / 30.0, null); if (n > 90) at += one.pose.clone() + one.body }
+            return at }
+        val spoken = course(true); val quiet = course(false)
+        for (i in kittens) {
+            fun fastest(of: List<FloatArray>, k: Int) = of.map { it[k].toDouble() }.zipWithNext { a, b -> abs(b - a) * 30 }.max()
+            assertTrue("kitten $i nods at ${fastest(spoken, i * 4 + 1)}", fastest(spoken, i * 4 + 1) < maxOf(fastest(quiet, i * 4 + 1) * 1.4, .9))
+            assertTrue("kitten $i leans", spoken.maxOf { abs(it[20 + i * 4 + 1]) } < 24)
+        }
+        fun rise(of: List<FloatArray>) = kittens.sumOf { i -> of.map { it[20 + i * 4 + 1].toDouble() }.average() }
+        assertTrue("the answer is seen", rise(spoken) > rise(quiet) + 3)
     }
 }

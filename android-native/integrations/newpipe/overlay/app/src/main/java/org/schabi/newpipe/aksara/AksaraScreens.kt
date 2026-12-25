@@ -16,6 +16,7 @@ internal object AksaraScreens : AksaraWindows() {
     private val shown = WeakHashMap<Activity, Any>()
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        super.onActivityCreated(activity, savedInstanceState)
         shown[activity] = look(activity)
     }
 

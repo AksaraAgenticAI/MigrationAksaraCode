@@ -158,6 +158,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     init {
         runCatching{ProviderTelemetry.initialize(app)}
         NativeInferenceScheduler.configure { NativeResourceGovernor.parallelism(app) }
+        viewModelScope.launch{ReplyListener.watch(app,state)}
         viewModelScope.launch {
             try {
                 ChatGptTrialOwner.initialize(app)

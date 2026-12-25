@@ -114,7 +114,7 @@ test('A card never says its own name twice',()=>{
  const sources=['android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt',
   'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
  const cards=[...sources.matchAll(/DashboardModule\("[^"]+","([^"]+)","([^"]+)"/g)];
- assert.equal(cards.length,20);
+ assert.equal(cards.length,22);
  const stem=word=>word.toLowerCase().slice(0,5);
  for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
 });

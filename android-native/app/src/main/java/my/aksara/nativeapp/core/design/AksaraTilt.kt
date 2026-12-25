@@ -102,7 +102,7 @@ internal object AksaraTilt {
         DisposableEffect(lifecycle) {
             var active = false
             fun sync() {
-                val wanted = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && aksaraAnimationsEnabled()
+                val wanted = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && aksaraAnimationsWanted(context)
                 if (wanted && !active) { start(context); active = true }
                 else if (!wanted && active) { stop(); active = false }
             }

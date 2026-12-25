@@ -1,5 +1,5 @@
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 0c0a73d..66d9b58 100644
+index 0c0a73d..2932e5d 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -1,13 +1,12 @@
@@ -49,16 +49,16 @@ index 0c0a73d..66d9b58 100644
  
          <activity
              android:name="acr.browser.lightning.DefaultBrowserActivity"
-@@ -51,104 +38,27 @@
+@@ -51,104 +38,26 @@
              android:clearTaskOnLaunch="false"
              android:colorMode="wideColorGamut"
              android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
 -            android:exported="true"
+-            android:launchMode="singleInstance"
 +            android:exported="false"
 +            android:label="@string/app_name"
-             android:launchMode="singleInstance"
++            android:launchMode="singleTop"
 +            android:process=":browser"
-+            android:taskAffinity="${applicationId}.browser"
              android:theme="@style/Theme.LightTheme"
 -            android:windowSoftInputMode="stateHidden|adjustResize">
 -
@@ -164,7 +164,7 @@ index 0c0a73d..66d9b58 100644
          <activity
              android:name=".settings.activity.SettingsActivity"
              android:colorMode="wideColorGamut"
-@@ -156,19 +66,16 @@
+@@ -156,19 +65,15 @@
              android:exported="false"
              android:label="@string/settings"
              android:parentActivityName="acr.browser.lightning.DefaultBrowserActivity"
@@ -176,7 +176,6 @@ index 0c0a73d..66d9b58 100644
 -            </intent-filter>
 -        </activity>
 +            android:process=":browser"
-+            android:taskAffinity="${applicationId}.browser"
 +            android:theme="@style/Theme.LightTheme" />
  
          <provider
@@ -761,6 +760,19 @@ index 5f95779..bce5eae 100644
 -//            })
 -//    }
  }
+diff --git a/app/src/main/java/acr/browser/lightning/browser/BrowserNavigator.kt b/app/src/main/java/acr/browser/lightning/browser/BrowserNavigator.kt
+index 26d1e28..ed94517 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/BrowserNavigator.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/BrowserNavigator.kt
+@@ -78,7 +78,7 @@ class BrowserNavigator @Inject constructor(
+                     .finishAndRemoveTask()
+             }
+         } else {
+-            activity.moveTaskToBack(true)
++            my.aksara.look.AksaraHome.show(activity)
+         }
+     }
+ 
 diff --git a/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt b/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt
 index bbc4d26..65d342e 100644
 --- a/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt
@@ -1657,6 +1669,33 @@ index 855ae35..d6d4d37 100644
  
  /**
   * Converts a [Color] to an RGB Hex String.
+diff --git a/app/src/main/java/acr/browser/lightning/compose/StatusBar.kt b/app/src/main/java/acr/browser/lightning/compose/StatusBar.kt
+index b47c34b..07e3fac 100644
+--- a/app/src/main/java/acr/browser/lightning/compose/StatusBar.kt
++++ b/app/src/main/java/acr/browser/lightning/compose/StatusBar.kt
+@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.zIndex
+ import kotlinx.coroutines.flow.StateFlow
++import my.aksara.look.aksaraWallpaper
+ 
+ @Composable
+ fun StatusBar(
+@@ -33,11 +34,11 @@ fun StatusBar(
+                 .fillMaxWidth()
+                 .height(topInset)
+                 .zIndex(1F)
+-                .background(
++                .then(
+                     if (blackStatus == true) {
+-                        Color.Black
++                        Modifier.background(Color.Black)
+                     } else {
+-                        MaterialTheme.colorScheme.surface
++                        Modifier.aksaraWallpaper(MaterialTheme.colorScheme.surface)
+                     }
+                 )
+         )
 diff --git a/app/src/main/java/acr/browser/lightning/compose/Theme.kt b/app/src/main/java/acr/browser/lightning/compose/Theme.kt
 index 6574aee..1466529 100644
 --- a/app/src/main/java/acr/browser/lightning/compose/Theme.kt
@@ -2704,10 +2743,22 @@ index 0fb9b1d..d261a5f 100644
      R.string.search_engine_yandex
  )
 diff --git a/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt b/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt
-index d9108dc..1eec888 100644
+index d9108dc..132d085 100644
 --- a/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt
 +++ b/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt
-@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
+@@ -1,5 +1,11 @@
+ package acr.browser.lightning.settings.framework
+ 
++import my.aksara.look.DashboardButton
++import androidx.compose.ui.res.stringResource
++import androidx.compose.material3.IconButton
++import androidx.compose.material3.Icon
++import acr.browser.lightning.aksara.AksaraIcons
++import acr.browser.lightning.R
+ import acr.browser.lightning.compose.StatusBar
+ import acr.browser.lightning.settings.framework.compose.SettingsBottomSheetChooser
+ import acr.browser.lightning.settings.framework.compose.SettingsBottomSheetInput
+@@ -12,6 +18,7 @@ import androidx.activity.compose.BackHandler
  import androidx.activity.compose.rememberLauncherForActivityResult
  import androidx.activity.result.contract.ActivityResultContracts
  import androidx.compose.foundation.layout.Arrangement
@@ -2715,7 +2766,7 @@ index d9108dc..1eec888 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.Spacer
-@@ -31,10 +32,10 @@ import androidx.compose.material3.Scaffold
+@@ -31,10 +38,10 @@ import androidx.compose.material3.Scaffold
  import androidx.compose.material3.SnackbarHost
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.material3.SnackbarResult
@@ -2727,7 +2778,7 @@ index d9108dc..1eec888 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.collectAsState
-@@ -42,11 +43,14 @@ import androidx.compose.runtime.getValue
+@@ -42,11 +49,14 @@ import androidx.compose.runtime.getValue
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
@@ -2742,26 +2793,33 @@ index d9108dc..1eec888 100644
  
  @OptIn(ExperimentalMaterial3Api::class)
  @Composable
-@@ -92,6 +96,8 @@ fun SettingsFrameworkScreen(
+@@ -92,6 +102,9 @@ fun SettingsFrameworkScreen(
          }
      }
      Scaffold(
 +        modifier = Modifier.aksaraWallpaper(MaterialTheme.colorScheme.background),
 +        containerColor = Color.Transparent,
++        contentColor = MaterialTheme.colorScheme.onSurface,
          snackbarHost = {
              SnackbarHost(hostState = snackbarHostState)
          },
-@@ -103,7 +109,8 @@ fun SettingsFrameworkScreen(
+@@ -103,7 +116,14 @@ fun SettingsFrameworkScreen(
              TopAppBar(
                  title = {
                      Text(state.title)
 -                }
 +                },
++                navigationIcon = {
++                    IconButton(onClick = onUp) {
++                        Icon(AksaraIcons.Back, stringResource(R.string.action_back))
++                    }
++                },
++                actions = { DashboardButton(tint = MaterialTheme.colorScheme.onSurface) },
 +                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
              )
          }
      ) { innerPadding ->
-@@ -159,12 +166,11 @@ fun SettingsFrameworkScreen(
+@@ -159,12 +179,11 @@ fun SettingsFrameworkScreen(
                      BasicAlertDialog(onDismissRequest = {
                          presenter.onEvent(SettingsFrameworkUiEvent.DialogConfirmation(false))
                      }) {
@@ -2777,7 +2835,7 @@ index d9108dc..1eec888 100644
                          ) {
                              Column(
                                  modifier = Modifier.padding(24.dp),
-@@ -219,6 +225,8 @@ fun SettingsFrameworkScreen(
+@@ -219,6 +238,8 @@ fun SettingsFrameworkScreen(
                      modifier = Modifier
                          .padding(innerPadding)
                          .verticalScroll(rememberScrollState())
@@ -2892,10 +2950,20 @@ index eade538..e3b3b21 100644
          sheetState = sheetState
      ) {
 diff --git a/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt b/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt
-index 0fa5dad..a63a870 100644
+index 0fa5dad..2305688 100644
 --- a/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt
 +++ b/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt
-@@ -24,6 +24,7 @@ import androidx.compose.material3.SnackbarHost
+@@ -1,5 +1,9 @@
+ package acr.browser.lightning.settings.licenses
+ 
++import my.aksara.look.DashboardButton
++import androidx.compose.material3.IconButton
++import androidx.compose.material3.Icon
++import acr.browser.lightning.aksara.AksaraIcons
+ import acr.browser.lightning.R
+ import acr.browser.lightning.compose.StatusBar
+ import androidx.activity.compose.BackHandler
+@@ -24,6 +28,7 @@ import androidx.compose.material3.SnackbarHost
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.material3.Text
  import androidx.compose.material3.TopAppBar
@@ -2903,7 +2971,7 @@ index 0fa5dad..a63a870 100644
  import androidx.compose.material3.VerticalDivider
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.collectAsState
-@@ -31,9 +32,12 @@ import androidx.compose.runtime.getValue
+@@ -31,9 +36,12 @@ import androidx.compose.runtime.getValue
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
@@ -2916,26 +2984,33 @@ index 0fa5dad..a63a870 100644
  
  /**
   * Renders all licenses on the screen in a nested hierarchy:
-@@ -59,6 +63,8 @@ fun LicensesScreen(
+@@ -59,6 +67,9 @@ fun LicensesScreen(
      BackHandler { onUp() }
      val snackbarHostState = remember { SnackbarHostState() }
      Scaffold(
 +        modifier = Modifier.aksaraWallpaper(MaterialTheme.colorScheme.background),
 +        containerColor = Color.Transparent,
++        contentColor = MaterialTheme.colorScheme.onSurface,
          snackbarHost = {
              SnackbarHost(hostState = snackbarHostState)
          },
-@@ -70,7 +76,8 @@ fun LicensesScreen(
+@@ -70,7 +81,14 @@ fun LicensesScreen(
              TopAppBar(
                  title = {
                      Text(stringResource(R.string.licenses))
 -                }
 +                },
++                navigationIcon = {
++                    IconButton(onClick = onUp) {
++                        Icon(AksaraIcons.Back, stringResource(R.string.action_back))
++                    }
++                },
++                actions = { DashboardButton(tint = MaterialTheme.colorScheme.onSurface) },
 +                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
              )
          }
      ) { innerPadding ->
-@@ -79,7 +86,9 @@ fun LicensesScreen(
+@@ -79,7 +97,9 @@ fun LicensesScreen(
              is LicensesScreenState.Data -> LazyColumn(
                  modifier = Modifier
                      .padding(innerPadding)
@@ -3340,6 +3415,19 @@ index 147190a..dcd4239 100644
  
      <!--Ad block -->
      <string name="ad_block_load_failure">Failed to load hosts from ad blocking source.</string>
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index 36589ce..fb9238c 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -19,6 +19,8 @@
+ 
+     <!-- Regular themes -->
+     <style name="Theme.LightTheme" parent="Theme.BaseLightTheme">
++        <!-- Aksara stays visible until the first frame. -->
++        <item name="android:windowDisablePreview">true</item>
+         <item name="searchBackground">@drawable/card_bg_elevate</item>
+         <item name="listBackground">@drawable/list_bg</item>
+         <item name="progressBackgroundColor">@color/secondary_color</item>
 diff --git a/app/src/main/res/xml/filepaths.xml b/app/src/main/res/xml/filepaths.xml
 index 065dee8..5787c88 100644
 --- a/app/src/main/res/xml/filepaths.xml

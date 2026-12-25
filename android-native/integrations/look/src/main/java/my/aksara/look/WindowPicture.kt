@@ -41,8 +41,10 @@ abstract class WindowPicture : Drawable() {
     /** The picture as this drawable's top left corner sees it, or null while there is none. */
     protected fun scene(picture: Bitmap?): BitmapShader? {
         val view = view()
-        if (picture == null || view == null) return null
+        if (view == null) return null
+        // Also before there is a picture: it is drawn again when the wallpaper has been read.
         live += this
+        if (picture == null) return null
         view.getLocationOnScreen(here)
         here.copyInto(drawnAt)
         if (picture !== shownPicture) {
@@ -78,7 +80,7 @@ abstract class WindowPicture : Drawable() {
 
     companion object {
         /** Under the glass until the wallpaper has been read. */
-        val BEFORE_PICTURE = Color.rgb(13, 34, 35)
+        val BEFORE_PICTURE = Color.rgb(24, 24, 27)
 
         private val live: MutableSet<WindowPicture> = Collections.newSetFromMap(WeakHashMap())
 

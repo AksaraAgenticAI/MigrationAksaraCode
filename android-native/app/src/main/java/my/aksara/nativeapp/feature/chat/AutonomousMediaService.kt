@@ -311,7 +311,7 @@ class AutonomousMediaService:Service(){
         UnifiedNotificationEngine.ensureChannel(this,RESULTS,"Aksara Autonomous · Results",NotificationManager.IMPORTANCE_DEFAULT)
     }
     private fun notification(work:Work,text:String,terminal:Boolean=false):Notification{
-        val open=PendingIntent.getActivity(this,work.id.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",work.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open=PendingIntent.getActivity(this,work.id.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",work.id).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val actions=mutableListOf<UnifiedNotificationEngine.Action>()
         var indeterminate=false
         if(!terminal){
@@ -431,7 +431,7 @@ class AutonomousMediaService:Service(){
                 if(requestedId!=null&&prefs(this).getString(requestedId,null) in setOf("queued","running")){
                     record(this,requestedId,"interrupted")
                     channels()
-                    val open=PendingIntent.getActivity(this,requestedId.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",requestedId),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    val open=PendingIntent.getActivity(this,requestedId.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",requestedId).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     runCatching{UnifiedNotificationEngine.notify(this,requestedId.hashCode(),UnifiedNotificationEngine.build(this,RESULTS,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
                         "Aksara Autonomous","Task interrupted. Open Aksara to continue from the checkpoint.",identity=UnifiedNotificationEngine.Identity.CORTEX,
                         kind=UnifiedNotificationEngine.Kind.RECOVERY,open=open))}

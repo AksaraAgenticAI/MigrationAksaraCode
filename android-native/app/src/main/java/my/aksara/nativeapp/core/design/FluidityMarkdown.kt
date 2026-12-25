@@ -18,6 +18,12 @@ import androidx.compose.ui.unit.offset
 import kotlin.math.roundToInt
 import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
+import my.aksara.nativeapp.feature.chat.LocalSpokenOnScreen
+import my.aksara.nativeapp.feature.chat.SpokenText
+import my.aksara.nativeapp.feature.chat.lightSpoken
+import my.aksara.nativeapp.feature.chat.showSpoken
+import my.aksara.nativeapp.feature.chat.tapSpoken
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
@@ -184,6 +190,7 @@ internal fun android.widget.TextView.letterShadow(shadow:androidx.compose.ui.gra
 
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current
     val fluidity=LocalFluidityEnabled.current
@@ -200,7 +207,19 @@ internal fun android.widget.TextView.letterShadow(shadow:androidx.compose.ui.gra
     val content=parsed?.second
     val open=LocalOpenText.current
     val shadow=AksaraTypography.adaptiveShadow(color,context.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault,open=open)
-    AndroidView(modifier=Modifier.openEdge(open).fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
+    val spoken=LocalSpokenOnScreen.current
+    val places=if(spoken==null)null else remember(content,value,spoken.pieces){SpokenText.places(content?:value,spoken.pieces)}
+    val lit=spoken?.let{places?.getOrNull(it.piece)}
+    val shown=remember{arrayOfNulls<android.widget.TextView>(1)}
+    val intoView=remember{androidx.compose.foundation.relocation.BringIntoViewRequester()}
+    LaunchedEffect(lit,spoken?.follow){
+        if(lit==null||spoken?.follow!=true)return@LaunchedEffect
+        withFrameNanos{}
+        val view=shown[0]?:return@LaunchedEffect
+        val lines=view.layout?.takeIf{lit.last<it.text.length}?:return@LaunchedEffect
+        intoView.showSpoken(view.paddingTop+lines.getLineTop(lines.getLineForOffset(lit.first)).toFloat(),view.paddingTop+lines.getLineBottom(lines.getLineForOffset(lit.last)).toFloat(),view.width.toFloat(),spoken.above.value*view.resources.displayMetrics.density)
+    }
+    AndroidView(modifier=Modifier.openEdge(open).fillMaxWidth().bringIntoViewRequester(intoView),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         typeface=KeptTypefaces.cut(ctx,if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans,AksaraVisualPolicy.nativeBodyAxes)
         paint.isSubpixelText=true
@@ -224,6 +243,9 @@ internal fun android.widget.TextView.letterShadow(shadow:androidx.compose.ui.gra
             if(view.tag!==content){renderer.show(view,content);view.tag=content}
         }else if(view.tag!=value){view.text=value;view.tag=value}
         configureMarkdownMessageGesture(view,onMessageLongPress)
+        shown[0]=view
+        view.lightSpoken(lit,color)
+        view.tapSpoken(places,spoken?.jump)
     })
 }
 

@@ -28762,3 +28762,14 @@ SPLru/noties/jlatexmath/JLatexMathAndroid;->init(Landroid/content/Context;)V
 Lru/noties/jlatexmath/JLatexMathInitProvider;
 SPLru/noties/jlatexmath/JLatexMathInitProvider;-><init>()V
 SPLru/noties/jlatexmath/JLatexMathInitProvider;->onCreate()Z
+HSPLmy/aksara/look/**->**(**)**
+HSPLorg/schabi/newpipe/**->**(**)**
+HSPLnet/newpipe/app/**->**(**)**
+HSPLacr/browser/lightning/**->**(**)**
+HSPLdev/warden/**->**(**)**
+HSPLapp/concat/editor/**->**(**)**
+Lmy/aksara/look/**;
+Lorg/schabi/newpipe/**;
+Lacr/browser/lightning/**;
+Ldev/warden/**;
+Lapp/concat/editor/**;

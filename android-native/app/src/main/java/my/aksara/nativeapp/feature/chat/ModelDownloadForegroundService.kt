@@ -30,7 +30,7 @@ class ModelDownloadForegroundService:Service(){
         val amount=owner.progress.value
         val progress=amount?.takeIf{it.second>0}?.let{UnifiedNotificationEngine.Progress((it.first.toDouble()/it.second*100).toInt().coerceIn(0,100),100)}
         val label=if(owner.networkWaiting)"Waiting for network" else if(progress?.percent==100)"Verifying model" else "Downloading model"
-        val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val cancel=PendingIntent.getService(this,lease.hashCode(),Intent(this,ModelDownloadForegroundService::class.java).setAction(CANCEL).putExtra("lease",lease),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.aksara_runtime_status,"Aksara",label+(progress?.let{" · "+it.percent+"%"}?:""),identity=UnifiedNotificationEngine.Identity.AKSARA,kind=UnifiedNotificationEngine.Kind.PROGRESS,progress=progress,indeterminate=progress==null,ongoing=true,open=open,actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Cancel download",cancel)),immediate=true)
     }

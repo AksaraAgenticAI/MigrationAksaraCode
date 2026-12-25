@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import my.aksara.nativeapp.core.design.plainMessagePreview
-import my.aksara.nativeapp.feature.studio.StudioGateway
 import java.io.File
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -40,7 +39,8 @@ internal fun bestListenVoice(voices:List<ListenVoice>,wanted:Locale,usual:String
  * No microphone and no simulated Live session.
  */
 internal class MessageListenEngine(context:Context,private val scope:CoroutineScope,private val lasting:Boolean=false) {
-    private class Reading(val id:String,val pieces:List<SpokenPiece>,val locale:Locale?,val sample:String,val localOnly:Boolean,val cloudText:String?)
+    /** Not [complete]: more pieces come, and the voice waits for them at the end. */
+    private class Reading(val id:String,@Volatile var pieces:List<SpokenPiece>,val locale:Locale?,val sample:String,val localOnly:Boolean,@Volatile var complete:Boolean=true)
     private var reading:Reading?=null
     /** Set by a call or a direction: the reading goes on by itself afterwards. */
     private var interrupted=false
@@ -73,7 +73,8 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         return ready
     }
     private fun releaseTts(){ttsReady?.cancel();ttsReady=null;tts?.let{runCatching{it.stop();it.shutdown()}};tts=null}
-    private var temp:File?=null
+    /** Tells the voice that [Reading.pieces] has grown. */
+    private var grown:(()->Unit)?=null
     private var generation=0L
     private fun publish(status:String){if(!lasting)NativeRuntimeBus.publish("message.listen",status)}
     var activeId by mutableStateOf<String?>(null)
@@ -103,12 +104,10 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         publish("idle")
     }
     private fun release() {
-        reading=null;paused=false;interrupted=false
-        if(!lasting)NativeRuntimeBus.publish("message.listen.reply","idle")
+        reading=null;grown=null;paused=false;interrupted=false
         filePlaybackReady=false;filePlaybackPaused=false
         player?.let{runCatching{it.release()}};player=null
         if(keepTtsWarm)tts?.let{runCatching{it.stop()}} else releaseTts()
-        temp?.delete();temp=null
         abandonFocus()
     }
     private fun abandonFocus(){focus?.let{runCatching{manager?.abandonAudioFocusRequest(it)}};focus=null}
@@ -132,7 +131,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     }
     private fun hold(){
         paused=true
-        if(player!=null)runCatching{player?.pause()} else{generation++;job?.cancel();job=null;tts?.let{runCatching{it.stop()}}}
+        generation++;job?.cancel();job=null;tts?.let{runCatching{it.stop()}}
         publish("paused")
     }
     fun pause(){
@@ -145,26 +144,30 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     /** Reads on from another sentence; a paused reading only moves there. */
     fun moveTo(index:Int){
         val target=reading?:return
-        if(target.pieces.isEmpty()||player!=null)return
+        if(target.pieces.isEmpty())return
         piece=index.coerceIn(target.pieces.indices)
         if(!paused)speak()
     }
     /** The new speed is heard at once, from the start of this sentence. */
-    fun speedChanged(){if(canPause&&!paused&&player==null)speak()}
-    /** [locale] is given only by a caller that knows the language; otherwise the text decides. */
-    fun toggle(id:String,source:String,locale:Locale?=null,localOnly:Boolean=false) {
+    fun speedChanged(){if(canPause&&!paused)speak()}
+    /** Says one text with a voice installed on this phone, or stops saying it. */
+    fun toggle(id:String,source:String,locale:Locale?=null) {
         if(activeId==id){stop();return}
         val text=listenText(source)
         val pieces=SpokenText.reply(source,locale?:MALAY)
         if(text.isBlank()||pieces.isEmpty()){stop();error="No readable text";return}
-        // Gateway's existing Aoede endpoint has a 200-character limit.
-        // Prefer local speech for long responses to avoid dozens of cloud requests.
-        start(Reading(id,pieces,locale,text,localOnly,text.takeIf{!localOnly&&it.length<=200}),0)
-        if(!localOnly&&activeId==id)NativeRuntimeBus.publish("message.listen.reply","active")
+        start(Reading(id,pieces,locale,text,localOnly=true),0)
     }
-    /** A book: sentences already found, from the one where the reader is. Always the phone's own voice. */
-    fun read(id:String,pieces:List<SpokenPiece>,from:Int,locale:Locale?){
-        if(pieces.isNotEmpty())start(Reading(id,pieces,locale,"",localOnly=false,cloudText=null),from.coerceIn(pieces.indices))
+    /** A book or a reply: sentences already found, from the one where the reader is. Always the phone's own voice. */
+    fun read(id:String,pieces:List<SpokenPiece>,from:Int,locale:Locale?,complete:Boolean=true){
+        if(pieces.isNotEmpty())start(Reading(id,pieces,locale,"",localOnly=false,complete=complete),from.coerceIn(pieces.indices))
+    }
+    /** More of a reply that is still being written. When its beginning became another text, the voice starts there again. */
+    fun extend(id:String,pieces:List<SpokenPiece>,complete:Boolean){
+        val now=reading?.takeIf{it.id==id}?:return
+        val changed=(0..piece).firstOrNull{now.pieces.getOrNull(it)?.text!=pieces.getOrNull(it)?.text}
+        now.pieces=pieces;now.complete=complete
+        if(pieces.isEmpty()){if(complete)stop()} else if(changed!=null)moveTo(changed) else grown?.invoke()
     }
     private fun start(next:Reading,from:Int){
         stop();error=null
@@ -174,12 +177,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     }
     private fun speak(){
         val now=reading?:return
-        val running=player
         paused=false;interrupted=false;error=null
-        if(running!=null){
-            runCatching{running.start()}.onSuccess{publish("playing")}.onFailure{stop();error="Audio playback failed"}
-            return
-        }
         job?.cancel()
         val token=++generation
         publish("running")
@@ -188,14 +186,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             var waits=false
             try {
                 val locale=now.locale?:withContext(Dispatchers.Default){SpokenLanguage.detect(app,now.sample)}?:MALAY
-                if(now.cloudText!=null&&piece==0&&locale.language=="ms") {
-                    val text=now.cloudText
-                    try {
-                        val audio=withTimeoutOrNull(1800L){StudioGateway.speech(text,"gemini","ms")}?:error("Speech gateway timed out")
-                        playWav(audio.bytes)
-                    }catch(e:CancellationException){throw e}
-                    catch(e:Exception){player?.let{runCatching{it.release()}};player=null;temp?.delete();temp=null;waits=speakLocal(now,locale,token)}
-                }else waits=speakLocal(now,locale,token)
+                waits=speakLocal(now,locale,token)
             }catch(e:TimeoutCancellationException){if(generation==token){error="Speech engine initialization timed out";waits=lasting}}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token){error=e.message?:"Listen unavailable";waits=lasting}}
@@ -212,23 +203,17 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         if(!takeFocus())return
         activeId=id;publish("running")
         job=scope.launch{
-            try{playFile(file,privateNote=true)}
+            try{playFile(file)}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token)error="Audio playback failed"}
             finally{if(generation==token){release();activeId=null;job=null;publish("idle")}}
         }
     }
-    private suspend fun playWav(bytes:ByteArray) {
-        val output=File.createTempFile("aksara-listen-",".wav",app.cacheDir)
-        temp=output
-        withContext(Dispatchers.IO){output.writeBytes(bytes)}
-        playFile(output)
-    }
-    private suspend fun playFile(output:File,privateNote:Boolean=false){
+    private suspend fun playFile(output:File){
         suspendCancellableCoroutine<Unit>{continuation->
             val p=MediaPlayer();player=p
             p.setAudioAttributes(attrs);p.setDataSource(output.absolutePath)
-            p.setOnPreparedListener{if(continuation.isActive){if(!paused){it.start();publish("playing")};if(privateNote)filePlaybackReady=true}}
+            p.setOnPreparedListener{if(continuation.isActive){it.start();publish("playing");filePlaybackReady=true}}
             p.setOnCompletionListener{if(continuation.isActive)continuation.resume(Unit)}
             p.setOnErrorListener{_,_,_->if(continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Audio playback failed")));true}
             p.prepareAsync()
@@ -240,10 +225,12 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         if(status!=TextToSpeech.SUCCESS){releaseTts();error("Speech engine unavailable")}
         val engine=tts?:error("Speech engine unavailable")
         engine.setAudioAttributes(attrs)
-        check(engine.setLanguage(locale)>=TextToSpeech.LANG_AVAILABLE){"Speech voice unavailable for "+locale.language}
+        // Malay read by an Indonesian voice is better than silence on a phone without a Malay one.
+        val voiced=listOfNotNull(locale,INDONESIAN.takeIf{!now.localOnly&&locale.language=="ms"}).firstOrNull{engine.setLanguage(it)>=TextToSpeech.LANG_AVAILABLE}
+            ?:error("Speech voice unavailable for "+locale.language)
         val voices=runCatching{engine.voices}.getOrNull().orEmpty()
         val best=bestListenVoice(voices.map{ListenVoice(it.name,it.locale,it.quality,it.isNetworkConnectionRequired,TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty())},
-            locale,runCatching{engine.voice?.name}.getOrNull())
+            voiced,runCatching{engine.voice?.name}.getOrNull())
         val chosen=best?.let{wanted->voices.first{it.name==wanted.name}}
         val set=chosen!=null&&engine.setVoice(chosen)==TextToSpeech.SUCCESS
         // What has to stay on this phone is never read by a voice that needs the network.
@@ -262,20 +249,27 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         fun queue(mode:Int=TextToSpeech.QUEUE_ADD){
             val next=now.pieces.getOrNull(queued)?:return
             check(engine.speak(next.text,mode,null,prefix+queued)!=TextToSpeech.ERROR){"Speech unavailable"}
-            if(queued<now.pieces.lastIndex)engine.playSilentUtterance(next.pauseMs,TextToSpeech.QUEUE_ADD,"pause-$token-$queued")
+            if(queued<now.pieces.lastIndex||!now.complete)engine.playSilentUtterance(next.pauseMs,TextToSpeech.QUEUE_ADD,"pause-$token-$queued")
             queued++
         }
         // The next sentence is already with the voice while one is read, so nothing is heard to load between them.
         queue(TextToSpeech.QUEUE_FLUSH);queue()
+        var said=-1
+        grown={events.trySend('m' to 0)}
         for((kind,index) in events)when(kind){
             's'->{piece=index;publish("playing");if(queued<=index+1)queue()}
+            'm'->{
+                if(queued<=piece+1)queue()
+                if(now.complete&&said>=now.pieces.lastIndex)return false
+            }
             'd'->{
-                if(index>=now.pieces.lastIndex)return false
+                said=index
+                if(index>=now.pieces.lastIndex){if(now.complete)return false else continue}
                 if(stopAfterSentence()){engine.stop();piece=index+1;return true}
             }
             else->error("Speech playback failed")
         }
         return false
     }
-    private companion object{val MALAY=Locale("ms","MY")}
+    private companion object{val MALAY=Locale("ms","MY");val INDONESIAN=Locale("id","ID")}
 }

@@ -1,5 +1,10 @@
 package my.aksara.nativeapp.feature.library
 
+import my.aksara.nativeapp.feature.writing.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -42,18 +47,25 @@ import org.json.JSONObject
 internal fun novelIndexOrNull(requested:Int,sectionCount:Int):Int? =
     if(sectionCount<=0) null else requested.coerceIn(0,sectionCount-1)
 
-private data class Poem(val id:Int,val title:String,val lines:List<String>)
+/** [id] is the number of a poem of the collection, or the document of one that was written on this phone. */
+private data class Poem(val id:String,val cover:Int,val title:String,val lines:List<String>,val own:Boolean=false) {
+    val name get()=if(own)title else poemCoverTitle(title)
+}
 private data class Section(val title:String,val paragraphs:List<String>)
 
-/** Puisi Gaya Bebas: a shelf of drawn covers, and one page per poem. */
+/** Puisi Gaya Bebas: a shelf of drawn covers, one page per poem, and a sheet of paper for the person's own. */
 @Composable internal fun PoetryLibrary(onClose:()->Unit,initialPoemId:Int=-1) {
     val context=LocalContext.current.applicationContext
-    var poems by remember{mutableStateOf<List<Poem>?>(null)}
+    var collection by remember{mutableStateOf<List<Poem>?>(null)}
     var query by rememberSaveable{mutableStateOf("")}
-    var selected by rememberSaveable(initialPoemId){mutableIntStateOf(initialPoemId)}
+    var selected by rememberSaveable(initialPoemId){mutableStateOf(initialPoemId.takeIf{it>=0}?.toString())}
     val shelf=rememberSaveable(saver=LazyGridState.Saver){LazyGridState()}
+    // The Typewriter with a shelf of its own: what is open there is not open here.
+    val paper=viewModel<WritingViewModel>(key="poems")
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP){paper.flush()}
     LaunchedEffect(Unit){
-        poems=try{
+        paper.refresh()
+        collection=try{
             withContext(Dispatchers.IO){
                 val raw=context.assets.open("karya-index.json").bufferedReader().use{it.readText()}
                 val list=JSONArray(raw)
@@ -61,29 +73,96 @@ private data class Section(val title:String,val paragraphs:List<String>)
                     it.optString("title").equals("ANTARA CAHAYA DAN GELAP",ignoreCase=true)
                 }.map{p->
                     val lines=p.optJSONArray("lines")?:JSONArray()
-                    Poem(p.optInt("id"),p.getString("title"),(0 until lines.length()).map{lines.optString(it)})
+                    Poem(p.optInt("id").toString(),p.optInt("id"),p.getString("title"),(0 until lines.length()).map{lines.optString(it)})
                 }
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
     }
-    val all=poems.orEmpty()
-    val open=all.indexOfFirst{it.id==selected}
-    var card by remember{mutableStateOf(false)}
-    fun back(){if(open>=0)selected=-1 else onClose()}
+    val untitled=uiLabel("Untitled","Tanpa tajuk")
+    fun WritingDocument.asPoem()=Poem(id,ownPoemCover(id),displayTitle(untitled),WritingText.plain(sheets).trim().lines(),own=true)
+    val own=remember(paper.shelf,untitled){paper.shelf?.documents.orEmpty().filter{it.poem&&it.written}.map{it.asPoem()}}
+    val poems=collection?.let{own+it}
+    val open=poems.orEmpty().indexOfFirst{it.id==selected}
+    val draft=paper.document
+    var card by remember{mutableStateOf<Poem?>(null)}
+    var renaming by rememberSaveable{mutableStateOf(false)}
+    var deleting by rememberSaveable{mutableStateOf(false)}
+    /** A sheet that stayed empty is not kept. */
+    fun put(){draft?.let{if(it.written)paper.close() else paper.delete(it.id)}}
+    fun back(){if(draft!=null)put() else if(open>=0)selected=null else onClose()}
     AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,border=Color.Transparent,expanded=true){
-        BackHandler(enabled=open>=0){back()}
-        Column(Modifier.fillMaxSize()){
-            EditorialHeader("Puisi Gaya Bebas",{back()},Modifier.padding(horizontal=8.dp),closeModal=open<0){
-                if(open>=0)EditorialAction("image",uiLabel("Make a picture card","Buat kad gambar"),{card=true},Modifier.testTag("poem-card"))
+        BackHandler(enabled=open>=0||draft!=null){back()}
+        if(draft!=null)TypewriterEditor(paper,draft,uiLabel("New Poem","Puisi Baharu"),onBack={back()},onRename={renaming=true},onExport=null){
+            PoemDraftActions(draft.asPoem(),draft.written,onAdd={selected=draft.id;put()},onShare={paper.flush();card=draft.asPoem()})
+        } else Column(Modifier.fillMaxSize()){
+            val poem=poems?.getOrNull(open)
+            EditorialHeader("Puisi Gaya Bebas",{back()},Modifier.padding(horizontal=8.dp),closeModal=poem==null){
+                if(poem?.own==true){
+                    EditorialAction("pencil",uiLabel("Edit this poem","Sunting puisi ini"),{paper.open(poem.id)},Modifier.testTag("poem-edit"))
+                    EditorialAction("trash",uiLabel("Delete this poem","Padam puisi ini"),{deleting=true})
+                }
             }
-            if(open>=0)PoemPage(all[open],all.getOrNull(open-1),all.getOrNull(open+1)){selected=it.id}
-            else PoemShelf(poems,query,{query=it.take(100)},shelf){selected=it.id}
+            if(poem!=null){
+                PoemPage(poem,Modifier.weight(1f))
+                PoemBar(poems.getOrNull(open-1),poems.getOrNull(open+1),onShare={card=poem}){selected=it.id}
+            }
+            else PoemShelf(poems,query,{query=it.take(100)},shelf,onWrite={paper.create(poem=true)}){selected=it.id}
         }
-        if(card&&open>=0)PoemCardDialog(CardContent(all[open].lines.joinToString("\n"),poemCoverTitle(all[open].title),art=CardArt.Poem(all[open].id))){card=false}
+        card?.let{poem->PoemCardDialog(CardContent(poem.lines.joinToString("\n"),poem.name,art=CardArt.Poem(poem.cover))){card=null}}
+    }
+    if(renaming&&draft!=null)RenameDialog(draft.title,draft.displayTitle(untitled),{renaming=false}){paper.rename(draft.id,it);renaming=false}
+    if(deleting)poems?.getOrNull(open)?.takeIf{it.own}?.let{poem->
+        AksaraGlassAlertDialog({deleting=false},title={AksaraText(uiLabel("Delete this poem?","Padam puisi ini?"),size=17f,weight=600)},
+            text={AksaraText("“"+poem.title+"” "+uiLabel("will be removed from this phone. This cannot be undone.","akan dipadam daripada telefon ini. Tindakan ini tidak boleh dibatalkan."),size=14f,line=21f)},
+            confirmButton={AksaraButton(uiLabel("Delete","Padam"),{deleting=false;selected=null;paper.delete(poem.id)},Modifier.padding(start=8.dp),contentColor=AksaraSemanticColour.error)},
+            dismissButton={AksaraButton(uiLabel("Cancel","Batal"),{deleting=false})})
+    }
+    WritingProblemDialog(paper)
+}
+
+private val WritingDocument.written get()=sheets.any{WritingText.clean(it).isNotBlank()}
+
+@Composable private fun PoemDraftActions(poem:Poem,written:Boolean,onAdd:()->Unit,onShare:()->Unit) {
+    Column(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,top=4.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+            Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+                val design=remember(poem.id){poemCover(poem.cover)}
+                Canvas(Modifier.size(40.dp,60.dp).clip(RoundedCornerShape(7.dp))){drawPoemSky(design,Offset(size.width*.5f,size.height*.45f),size.width*.3f)}
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    AksaraText(uiLabel("Its cover","Kulitnya"),size=13.5f,line=18f,weight=600,color=AksaraUnifiedGlass.primary)
+                    AksaraText(uiLabel("Drawn for this poem. It stays the same.","Dilukis untuk puisi ini. Ia tidak berubah."),size=11.5f,line=16f,color=AksaraUnifiedGlass.secondary)
+                }
+            }
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            AksaraButton(uiLabel("Add to Library","Tambah ke Pustaka"),onAdd,Modifier.weight(1f).testTag("poem-add"),height=48.dp,enabled=written)
+            AksaraButton(uiLabel("Share","Kongsi"),onShare,Modifier.weight(1f).testTag("poem-card"),height=48.dp,enabled=written)
+        }
+        AksaraText(uiLabel("Only on this phone until you share it. Included in Backup with your drafts.","Hanya dalam telefon ini sehingga anda kongsi. Termasuk dalam Backup bersama draf anda."),
+            Modifier.fillMaxWidth(),size=11f,line=15f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
-@Composable private fun PoemShelf(poems:List<Poem>?,query:String,onQuery:(String)->Unit,state:LazyGridState,onOpen:(Poem)->Unit) {
+/** Always within reach, however long the poem is. */
+@Composable private fun PoemBar(previous:Poem?,next:Poem?,onShare:()->Unit,onOpen:(Poem)->Unit) {
+    AksaraGlassSurface(Modifier.padding(start=12.dp,end=12.dp,top=6.dp,bottom=12.dp).fillMaxWidth().height(56.dp).testTag("poem-bar"),radius=999.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+        Row(Modifier.fillMaxSize().padding(5.dp),verticalAlignment=Alignment.CenterVertically){
+            PoemBarAction("arrow-left",uiLabel("Previous","Sebelum"),Modifier.weight(1f),previous!=null){previous?.let(onOpen)}
+            PoemBarAction("share",uiLabel("Share","Kongsi"),Modifier.weight(1f).clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.14f)).testTag("poem-card"),true,onClick=onShare)
+            PoemBarAction("forward",uiLabel("Next","Seterusnya"),Modifier.weight(1f),next!=null,last=true){next?.let(onOpen)}
+        }
+    }
+}
+@Composable private fun PoemBarAction(icon:String,label:String,modifier:Modifier,enabled:Boolean,last:Boolean=false,onClick:()->Unit) {
+    val ink=AksaraUnifiedGlass.primary.copy(alpha=if(enabled)1f else .45f)
+    Row(modifier.fillMaxHeight().aksaraBouncyClick(enabled=enabled,onClick=onClick).semantics(mergeDescendants=true){},Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally),Alignment.CenterVertically){
+        if(!last)AksaraIcon(icon,Modifier.size(17.dp),ink)
+        AksaraText(label,size=13.5f,line=18f,weight=600,color=ink,maxLines=1)
+        if(last)AksaraIcon(icon,Modifier.size(17.dp),ink)
+    }
+}
+
+@Composable private fun PoemShelf(poems:List<Poem>?,query:String,onQuery:(String)->Unit,state:LazyGridState,onWrite:()->Unit,onOpen:(Poem)->Unit) {
     val wanted=query.trim()
     val visible=remember(poems,wanted){
         poems.orEmpty().filter{wanted.isEmpty()||it.title.contains(wanted,true)||it.lines.any{line->line.contains(wanted,true)}}
@@ -102,9 +181,10 @@ private data class Section(val title:String,val paragraphs:List<String>)
             }
             item(key="search",span=full){AksaraGlobalSearchField(query,onQuery,contentDescription=uiLabel("Search works","Cari karya"))}
             if(wanted.isEmpty()&&visible.isNotEmpty())item(key="section",span=full){EditorialSection(uiLabel("Explore Poems","Terokai Puisi"))}
+            if(wanted.isEmpty()&&poems!=null)item(key="write"){WritePoemTile(onWrite)}
             items(visible,key={it.id}){poem->
                 Column(Modifier.fillMaxWidth().aksaraBouncyClick{onOpen(poem)},verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    PoemCover(poem.id,poem.title,Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(12.dp)))
+                    PoemCover(poem.cover,poem.title,Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(12.dp)),asWritten=poem.own)
                     // The poem's own opening line, cut by the shelf and never paraphrased.
                     poem.lines.firstOrNull{it.isNotBlank()}?.let{AksaraText(it,size=12f,line=17f,color=AksaraUnifiedGlass.secondary,family=FontFamily.Serif,maxLines=2,overflow=TextOverflow.Ellipsis)}
                 }
@@ -116,9 +196,20 @@ private data class Section(val title:String,val paragraphs:List<String>)
     }
 }
 
-@Composable private fun PoemPage(poem:Poem,previous:Poem?,next:Poem?,onOpen:(Poem)->Unit) {
-    val design=remember(poem.id){poemCover(poem.id)}
-    BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
+@Composable private fun WritePoemTile(onWrite:()->Unit) {
+    val label=uiLabel("Write Your Own Poem","Tulis Puisi Sendiri")
+    Column(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onWrite).semantics(mergeDescendants=true){}.testTag("poem-write"),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraGlassSurface(Modifier.fillMaxWidth().aspectRatio(2f/3f),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+            AksaraIcon("pencil",Modifier.align(Alignment.Center).padding(bottom=36.dp).size(38.dp),AksaraUnifiedGlass.primary)
+            AksaraText(label,Modifier.align(Alignment.BottomStart).padding(9.dp),size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary,family=FontFamily.Serif)
+        }
+        AksaraText(uiLabel("Keep it here or share it","Simpan di sini atau kongsi"),size=12f,line=17f,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=TextOverflow.Ellipsis)
+    }
+}
+
+@Composable private fun PoemPage(poem:Poem,modifier:Modifier) {
+    val design=remember(poem.id){poemCover(poem.cover)}
+    BoxWithConstraints(modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter){
         val banner=(editorialHeroHeight(maxWidth.value-32f,maxHeight.value)*.86f).dp
         Column(Modifier.widthIn(max=720.dp).fillMaxSize().verticalScroll(key(poem.id){rememberScrollState()}).padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
             Box(Modifier.fillMaxWidth().heightIn(min=banner).clip(RoundedCornerShape(24.dp))){
@@ -131,10 +222,6 @@ private data class Section(val title:String,val paragraphs:List<String>)
             }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                 SelectionContainer{AksaraText(poem.lines.joinToString("\n"),Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=22.dp),size=16f,line=29f,color=AksaraUnifiedGlass.primary,family=FontFamily.Serif,readable=true)}
-            }
-            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                AksaraButton(uiLabel("Previous","Sebelum"),{previous?.let(onOpen)},Modifier.weight(1f),height=44.dp,enabled=previous!=null)
-                AksaraButton(uiLabel("Next","Seterusnya"),{next?.let(onOpen)},Modifier.weight(1f),height=44.dp,enabled=next!=null)
             }
         }
     }

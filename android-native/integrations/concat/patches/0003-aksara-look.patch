@@ -24,6 +24,19 @@ index 0b962ed..b957efd 100644
          @Volatile private var instance: ConcatApplication? = null
  
          fun of(context: Context): ConcatApplication = instance ?: synchronized(this) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt b/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt
+index 5e6cf35..1633efe 100644
+--- a/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt
++++ b/android-native/app/src/main/java/app/concat/editor/export/ExportService.kt
+@@ -102,7 +102,7 @@ class ExportService : Service() {
+ 
+     private fun openApp(): PendingIntent = PendingIntent.getActivity(
+         this, 0,
+-        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
++        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+     )
+ 
 diff --git a/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
 index 6a94d66..cf7d258 100644
 --- a/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
@@ -512,7 +525,7 @@ index ab7888b..8b507b4 100644
                  glyph(if (muted) glyphs.volumeOff else glyphs.volume, Offset(cx - g / 2, main.centre - 6.dp.toPx() - g / 2), g, if (muted) ConcatColors.fgMuted else ConcatColors.fg)
                  val label = measurer.measure(if (muted) words.muted else words.sound, TextStyle(color = ConcatColors.fgMuted, fontSize = 8.sp, fontFamily = Inter))
 diff --git a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
-index bba971a..4c8e56a 100644
+index bba971a..39fa155 100644
 --- a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
 +++ b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
 @@ -4,15 +4,12 @@
@@ -555,18 +568,19 @@ index bba971a..4c8e56a 100644
  import app.concat.editor.api.ProjectInfo
  import app.concat.editor.concat
  import app.concat.editor.ui.components.ChoiceChip
-@@ -89,6 +86,10 @@ import kotlinx.coroutines.flow.StateFlow
+@@ -89,6 +86,11 @@ import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.update
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.withContext
 +import my.aksara.look.AksaraAlertDialog
 +import my.aksara.look.AksaraDropdownMenu
 +import my.aksara.look.aksaraGlass
++import my.aksara.look.DashboardButton
 +import my.aksara.look.aksaraWallpaper
  import org.json.JSONObject
  
  /** One project's card: its recents entry, its frame and its length when the editor left them, and what its folder takes on the phone. */
-@@ -266,7 +267,7 @@ fun ProjectsScreen(
+@@ -266,7 +268,7 @@ fun ProjectsScreen(
  
      LazyVerticalGrid(
          columns = GridCells.Adaptive(150.dp),
@@ -575,7 +589,15 @@ index bba971a..4c8e56a 100644
          contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
          horizontalArrangement = Arrangement.spacedBy(Spacing.md),
          verticalArrangement = Arrangement.spacedBy(Spacing.md),
-@@ -342,7 +343,7 @@ fun ProjectsScreen(
+@@ -276,6 +278,7 @@ fun ProjectsScreen(
+                 Row(verticalAlignment = Alignment.CenterVertically) {
+                     Text(app.concat.editor.PRODUCT_NAME, style = ConcatType.display, color = ConcatColors.fg, modifier = Modifier.weight(1f))
+                     IconAction(ConcatIcons.Settings, stringResource(R.string.common_settings), onSettings)
++                    DashboardButton(tint = ConcatColors.fg)
+                 }
+                 Text("Powered By Concat", style = ConcatType.caption, color = ConcatColors.fgDim)
+             }
+@@ -342,7 +345,7 @@ fun ProjectsScreen(
          }
      }
      deleting?.let { project ->
@@ -584,7 +606,7 @@ index bba971a..4c8e56a 100644
              onDismissRequest = { deleting = null },
              containerColor = ConcatColors.launchRaised,
              title = { Text(stringResource(R.string.phoneProjects_deleteTitle, project.name), style = ConcatType.title) },
-@@ -364,7 +365,7 @@ fun ProjectsScreen(
+@@ -364,7 +367,7 @@ fun ProjectsScreen(
          })
      }
      ui.message?.let { message ->
@@ -593,7 +615,7 @@ index bba971a..4c8e56a 100644
              onDismissRequest = model::dismissMessage,
              containerColor = ConcatColors.launchRaised,
              confirmButton = { TextButton(onClick = model::dismissMessage) { Text(stringResource(R.string.phoneCommon_ok)) } },
-@@ -376,9 +377,8 @@ fun ProjectsScreen(
+@@ -376,9 +379,8 @@ fun ProjectsScreen(
  @Composable
  private fun NewProjectCard(onClick: () -> Unit) {
      Box(
@@ -605,7 +627,7 @@ index bba971a..4c8e56a 100644
              .clickable(onClickLabel = stringResource(R.string.start_newProject), onClick = onClick),
          contentAlignment = Alignment.CenterStart,
      ) {
-@@ -399,13 +399,13 @@ private fun NewProjectCard(onClick: () -> Unit) {
+@@ -399,13 +401,13 @@ private fun NewProjectCard(onClick: () -> Unit) {
  @Composable
  private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier, note: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
      Column(
@@ -621,7 +643,7 @@ index bba971a..4c8e56a 100644
              }
              Spacer(Modifier.weight(1f))
              if (note != null) {
-@@ -427,7 +427,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
+@@ -427,7 +429,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
          cursorBrush = SolidColor(ConcatColors.accent),
          decorationBox = { field ->
              Row(
@@ -630,7 +652,7 @@ index bba971a..4c8e56a 100644
                  verticalAlignment = Alignment.CenterVertically,
              ) {
                  ConcatIcon(ConcatIcons.Search, tint = ConcatColors.fgDim, size = 18.dp)
-@@ -457,12 +457,12 @@ private fun ProjectTile(card: ProjectCard, onOpen: () -> Unit, onRename: () -> U
+@@ -457,12 +459,12 @@ private fun ProjectTile(card: ProjectCard, onOpen: () -> Unit, onRename: () -> U
              onLongClickLabel = stringResource(R.string.trackHeader_more),
          ),
      ) {
@@ -645,7 +667,7 @@ index bba971a..4c8e56a 100644
                      contentAlignment = Alignment.Center,
                  ) { ConcatIcon(ConcatIcons.Film, tint = Color.White.copy(alpha = 0.5f), size = 28.dp) }
              }
-@@ -484,7 +484,7 @@ private fun ProjectTile(card: ProjectCard, onOpen: () -> Unit, onRename: () -> U
+@@ -484,7 +486,7 @@ private fun ProjectTile(card: ProjectCard, onOpen: () -> Unit, onRename: () -> U
              )
              Box(Modifier.align(Alignment.TopEnd)) {
                  IconAction(ConcatIcons.More, stringResource(R.string.trackHeader_more), { menu = true }, tint = Color.White, size = 18.dp, box = 36.dp)
@@ -654,7 +676,7 @@ index bba971a..4c8e56a 100644
                      DropdownMenuItem(text = { Text(stringResource(R.string.phoneCommon_rename)) }, leadingIcon = { ConcatIcon(ConcatIcons.TextMark, size = 18.dp) }, onClick = {
                          menu = false
                          onRename()
-@@ -525,7 +525,7 @@ private fun NewProjectDialog(onDismiss: () -> Unit, onCreate: (String, Aspect) -
+@@ -525,7 +527,7 @@ private fun NewProjectDialog(onDismiss: () -> Unit, onCreate: (String, Aspect) -
      val untitled = stringResource(R.string.phoneProjects_untitled)
      var name by remember { mutableStateOf(initial) }
      var aspect by remember { mutableStateOf(Aspect.Portrait) }
@@ -663,7 +685,7 @@ index bba971a..4c8e56a 100644
          onDismissRequest = onDismiss,
          containerColor = ConcatColors.launchRaised,
          title = { Text(stringResource(R.string.start_newProject), style = ConcatType.title) },
-@@ -548,7 +548,7 @@ private fun NewProjectDialog(onDismiss: () -> Unit, onCreate: (String, Aspect) -
+@@ -548,7 +550,7 @@ private fun NewProjectDialog(onDismiss: () -> Unit, onCreate: (String, Aspect) -
  @Composable
  private fun NameDialog(title: String, current: String, action: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
      var name by remember { mutableStateOf(current) }
@@ -858,7 +880,7 @@ index 2e44b7f..f6772bd 100644
              Column(Modifier.weight(1f)) {
                  Text(info.label, color = Palette.text, fontWeight = FontWeight.Medium)
 diff --git a/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt b/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
-index 10f93ca..adbac06 100644
+index 10f93ca..736de39 100644
 --- a/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
 +++ b/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
 @@ -16,43 +16,44 @@ import androidx.compose.material3.darkColorScheme
@@ -914,11 +936,11 @@ index 10f93ca..adbac06 100644
 -    val accentSoft = Color(0x33CBF53F)
 -    /** Ink on the accent: text and icons on a lime button. */
 -    val onAccent = Color(0xFF15220A)
-+    val accent = Color(0xFF7CC9BB)
-+    val accentHover = Color(0xFF9ADACE)
-+    val accentSoft = Color(0x337CC9BB)
-+    /** Ink on the accent: text and icons on a green button. */
-+    val onAccent = Color(0xFF06201D)
++    val accent = Color(0xFFF4F7FB)
++    val accentHover = Color(0xFFFFFFFF)
++    val accentSoft = Color(0x33FFFFFF)
++    /** Ink on the accent: text and icons on a white button. */
++    val onAccent = Color(0xFF17191C)
  
      val green = Color(0xFF30D158)
      val warn = Color(0xFFFFB340)

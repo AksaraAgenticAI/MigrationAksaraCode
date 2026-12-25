@@ -1,7 +1,11 @@
 package my.aksara.nativeapp.feature.chat
 
+import android.graphics.PixelFormat
 import android.graphics.RuntimeShader
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
 import android.os.Build
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -45,6 +49,27 @@ class ChatEdgeUiTest {
             scene.advance(12.0, null)
             val programs = LiveWallpaperShaders.source(id).map { RuntimeShader(it) }
             scene.paint(1080f, 2400f, .2f, -.1f) { program, _, _, _, _, uniforms -> uniforms(programs[program]) }
+        }
+    }
+
+    /** The phone's own wallpaper has no Compose window: the painter must reach a bare Android surface. */
+    @Test fun aLiveWallpaperIsPaintedOnABareSurface() {
+        assumeTrue(Build.VERSION.SDK_INT >= 33)
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        for (id in liveWallpaperIds) {
+            val painter = checkNotNull(LivePainter.load(context, id))
+            ImageReader.newInstance(360, 800, PixelFormat.RGBA_8888, 2, HardwareBuffer.USAGE_GPU_COLOR_OUTPUT or HardwareBuffer.USAGE_CPU_READ_OFTEN).use { reader ->
+                val canvas = reader.surface.lockHardwareCanvas()
+                try { painter.paint(canvas, CanvasDrawScope(), 2f, System.nanoTime(), null) } finally { reader.surface.unlockCanvasAndPost(canvas) }
+                var image = reader.acquireLatestImage()
+                val until = System.currentTimeMillis() + 10_000
+                while (image == null && System.currentTimeMillis() < until) { Thread.sleep(50); image = reader.acquireLatestImage() }
+                checkNotNull(image).use {
+                    val plane = it.planes[0]
+                    val seen = (0 until 40).map { n -> plane.buffer.getInt((n * 19 + 10) * plane.rowStride + (n * 53 % 340 + 10) * plane.pixelStride) }.toSet()
+                    assertTrue("$id has only ${seen.size} colours", seen.size > 12)
+                }
+            }
         }
     }
 }

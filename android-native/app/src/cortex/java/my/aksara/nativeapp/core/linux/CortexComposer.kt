@@ -106,6 +106,13 @@ internal class CortexComposer(private val vm:CortexPreviewViewModel,private val 
             }
         }
     }
+    /** Runs a line that a button composed, where the user sees it. False when a program, or nothing known, has the Terminal. */
+    internal fun runAtPrompt(line:String):Boolean{
+        val terminal=vm.composerTerminal()?:return false
+        if(shellView(terminal).state?.idle!=true)return false
+        vm.showTerminalView();vm.submit(line)
+        return true
+    }
     private fun runComposerLine(line:String){composerNotice=null;vm.mainDraft="";vm.showTerminalView();vm.submit(line)}
     /** The user's answer "Run in Terminal". */
     internal fun confirmCommand(line:String){

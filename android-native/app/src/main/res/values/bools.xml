@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The live wallpapers are drawn by shaders that Android has from version 13. -->
+    <bool name="phone_live_wallpaper">false</bool>
+</resources>

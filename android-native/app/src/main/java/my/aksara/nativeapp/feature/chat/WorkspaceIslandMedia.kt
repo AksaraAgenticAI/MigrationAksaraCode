@@ -80,7 +80,8 @@ internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,va
 @Composable internal fun IslandArtwork(activity:WorkspaceActivity,size:Dp,radius:Dp){
     val artwork=NativeRuntimeBus.media[activity.label]?.artwork
     if(artwork!=null)Image(remember(artwork){artwork.asImageBitmap()},null,Modifier.size(size).clip(RoundedCornerShape(radius)),contentScale=ContentScale.Crop)
-    else WorkspaceModuleLogo(activity.module,size)
+    else if(my.aksara.nativeapp.feature.dashboard.dashboardModule(activity.module)?.artwork!=null)WorkspaceModuleLogo(activity.module,size)
+    else Box(Modifier.size(size),contentAlignment=Alignment.Center){AksaraIcon(activityIcon(activity.label),Modifier.size(size*.6f),AksaraUnifiedGlass.primary)}
 }
 
 /** Previous, play or pause, and next act on the player that is already running; nothing is played from here. */

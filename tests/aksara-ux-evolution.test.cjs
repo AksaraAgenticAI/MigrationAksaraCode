@@ -19,7 +19,7 @@ test('touch-responsive glass observes on the Initial pass and never consumes ges
 test('tilt uses sensor fusion with lifecycle-bounded registration and a still fallback', () => {
   const t = read(main + 'core/design/AksaraTilt.kt');
   assert.match(t, /TYPE_GAME_ROTATION_VECTOR\) \?: sensors\.getDefaultSensor\(Sensor\.TYPE_ACCELEROMETER\) \?: return/);
-  assert.match(t, /isAtLeast\(Lifecycle\.State\.RESUMED\) && aksaraAnimationsEnabled\(\)/);
+  assert.match(t, /isAtLeast\(Lifecycle\.State\.RESUMED\) && aksaraAnimationsWanted\(context\)/);
   assert.match(t, /unregisterListener\(listener\)/);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
   assert.match(w, /val parallax=AksaraThemeState\.isDefault&&aksaraMotionAllowed\(\)/);
@@ -119,13 +119,14 @@ test('video wallpaper: asynchronous preparation, replacement shows at once, idle
   assert.match(l, /key\(file\.path, revision, videoSize\) \{\n\s*val host = remember \{ Any\(\) \}/);
 });
 
-test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps, artwork decoded once and shared', () => {
+test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps and at 60 only while a lid moves, artwork decoded once and shared', () => {
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
-  // The Live list uses the same small still decode as every other wallpaper row.
-  assert.match(read(main + 'feature/chat/AksaraCustomize.kt'), /liveWallpaperOptions\.forEach \{ \(id,title\) ->[\s\S]{0,220}WallpaperThumbnail\(id,controller\)/);
+  // A live wallpaper is offered as a still picture of its own, decoded at the size of its card.
+  assert.match(read(main + 'feature/chat/AksaraCustomize.kt'), /val options=if\(live\)liveWallpaperOptions[\s\S]*WallpaperCard\(id,title[\s\S]*WallpaperPicture\(id,controller\)/);
   assert.match(l, /!animate\) \{ StillWallpaper\(id, modifier\); return \}/);
   assert.match(l, /LIVE_FRAME_NANOS = 30_000_000L/);
-  assert.match(l, /if \(now - last >= LIVE_FRAME_NANOS\)/);
+  assert.match(l, /LIVE_SWIFT_NANOS = 15_000_000L/);
+  assert.match(l, /get\(\) = if \(scene\.swift\) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS/);
   assert.match(l, /android\.util\.LruCache<Int, Bitmap>\(40 shl 20\)/);
 });
 

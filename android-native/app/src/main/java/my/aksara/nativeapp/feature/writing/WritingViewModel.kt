@@ -79,8 +79,8 @@ internal class WritingViewModel(app:Application,handle:SavedStateHandle):Android
     fun chooseHaptics(on:Boolean){haptics=on;prefs.edit().putBoolean("haptics",on).apply()}
     fun chooseNoBackspace(on:Boolean){noBackspace=on;prefs.edit().putBoolean("no-backspace",on).apply()}
 
-    fun create(){
-        val made=store.create(shelf?.documents?.firstOrNull())
+    fun create(poem:Boolean=false){
+        val made=store.create(shelf?.documents?.firstOrNull{it.poem==poem},poem)
         show(made,0,0);persist(made,now=true)
     }
     fun open(id:String,at:Int=-1,caret:Int=-1){viewModelScope.launch{

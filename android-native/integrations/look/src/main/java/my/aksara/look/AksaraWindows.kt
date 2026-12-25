@@ -25,7 +25,7 @@ open class AksaraWindows : Application.ActivityLifecycleCallbacks {
         if (following.add(activity)) WindowPicture.followMovement(activity.window.decorView)
     }
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = AksaraHome.follow(activity)
 
     override fun onActivityResumed(activity: Activity) = Unit
 

@@ -71,7 +71,7 @@ class AksaraRuntimeService : Service() {
     }
     private fun notification(): Notification {
         val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            .addFlags(my.aksara.look.AksaraHome.KEEP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, AksaraRuntimeService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val count = terminalCount
         val state = if (count > 0) backgroundUiLabel(this, "Cortex Engine · $count active "+if(count==1)"session" else "sessions", "Cortex Engine · $count sesi aktif")

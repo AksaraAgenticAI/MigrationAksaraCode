@@ -297,6 +297,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     /** The Main Session shell the composer types into; null while anything else is in front. */
     internal fun composerTerminal():TerminalSession? = session?.takeIf{selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&it.isRunning}
     internal val composer=CortexComposer(this,app,viewModelScope)
+    internal val backup=CortexBackup(app,viewModelScope)
     private fun automaticRoute(prompt:String):CortexSlot?{
         val origin=selectedSlot.takeIf{it!=CortexSlot.MAIN}?:lastTaskSlot?:CortexSlot.OPENCODE
         if(status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(origin)||rawActive(origin)||nativeAgents.activeSlots().isNotEmpty()||

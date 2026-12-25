@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,7 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.AksaraTilt
-import my.aksara.nativeapp.core.design.aksaraAnimationsEnabled
+import my.aksara.nativeapp.core.design.aksaraAnimationsWanted
 import java.io.File
 
 /** One clock for every live surface, so the root wallpaper and the preview stay in step. */
@@ -58,6 +59,9 @@ internal object LiveTouch { @Volatile var at: Offset? = null }
 /** Whether Mochy is playing, as its media session says. For the wallpaper only, and read like [LiveTouch]. */
 internal object LiveMusic { @Volatile var playing = false }
 
+/** What Voice Chat measures: whose turn it is and how loud it is, 0 to 1. For the wallpaper only, and read like [LiveTouch]. */
+internal object LiveVoice { @Volatile var listening = false; @Volatile var speaking = false; @Volatile var level = 0f }
+
 /** Lets the live wallpaper see the finger. Nothing is consumed: every gesture keeps its meaning. */
 internal fun Modifier.liveWallpaperTouch(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
@@ -69,8 +73,10 @@ internal fun Modifier.liveWallpaperTouch(): Modifier = pointerInput(Unit) {
 
 /** Ambient motion is slow; 30 frames a second keeps it smooth and halves shader and glass-blur work. */
 private const val LIVE_FRAME_NANOS = 30_000_000L
+/** For the half second of a blink: every refresh of a 60 Hz display. */
+private const val LIVE_SWIFT_NANOS = 15_000_000L
 /** Short enough to be awake for the frame that is due on any display. */
-private const val LIVE_REST_MILLIS = 20L
+internal const val LIVE_REST_MILLIS = 20L
 private const val DAY_MILLIS = 86_400_000L
 
 /** One picture that a live wallpaper reads; without a [name] the scene draws from it itself. [data] holds measurements, not colours, and is never colour-converted. */
@@ -86,16 +92,19 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
 
 @Composable internal fun LiveShaderWallpaper(id: String, modifier: Modifier = Modifier) {
     val source = LiveWallpaperShaders.source(id)
-    val animate = aksaraAnimationsEnabled() && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
+    val context = LocalContext.current
+    val animate = aksaraAnimationsWanted(context) && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
     // Without motion the artwork is shown as it is.
     if (source.isEmpty() || Build.VERSION.SDK_INT < 33 || !animate) { StillWallpaper(id, modifier); return }
-    val context = LocalContext.current
     val art by produceState(LiveArtwork.cached(liveMaps(id)), id) {
         if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, liveMaps(id)) }
     }
+    val images = art
+    if (images == null) { StillWallpaper(id, modifier); return }
+    val painter = remember(id, images) { LivePainter(id, images) }
     val time = remember { mutableLongStateOf(System.nanoTime()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(id) {
+    LaunchedEffect(painter) {
         // Frames run only while the screen is visible; the clock keeps going, so motion resumes in place.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var last = 0L
@@ -103,31 +112,36 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             while (true) {
                 var moved = false
                 withInfiniteAnimationFrameNanos { now ->
-                    if (now - last >= LIVE_FRAME_NANOS) { last = now; time.longValue = now; moved = true }
+                    if (now - last >= painter.pace) { last = now; time.longValue = now; moved = true }
                 }
                 // Let the main thread sleep instead of waking for every refresh of the display in between.
-                if (moved) kotlinx.coroutines.delay(LIVE_REST_MILLIS)
+                if (moved && !painter.swift) kotlinx.coroutines.delay(LIVE_REST_MILLIS)
             }
         }
     }
-    val images = art
-    if (images == null) { StillWallpaper(id, modifier); return }
-    val scene = remember(id) { if (id == "live:rose_in_the_mist") MistScene() else KittenScene() }
-    val programs = remember(id, images) {
-        source.map { code ->
-            val shader = RuntimeShader(code)
-            liveMaps(id).forEachIndexed { i, map ->
-                if ("uniform shader ${map.name};" !in code) return@forEachIndexed
-                val input = linearShader(images[i], if (map.tiles) Shader.TileMode.REPEAT else Shader.TileMode.CLAMP)
-                if (map.data) shader.setInputBuffer(map.name, input) else shader.setInputShader(map.name, input)
-            }
-            shader to ShaderBrush(shader)
+    Canvas(modifier) { with(painter) { paint(time.longValue, LiveTouch.at, AksaraTilt.x, AksaraTilt.y) } }
+}
+
+/** One live wallpaper with its pictures and programs. It paints any surface: a screen of Aksara, or the phone's own wallpaper. */
+@androidx.annotation.RequiresApi(33)
+internal class LivePainter(id: String, private val images: List<Bitmap>) {
+    private val scene = if (id == "live:rose_in_the_mist") MistScene() else KittenScene()
+    private val finger = FloatArray(2)
+    private val programs = LiveWallpaperShaders.source(id).map { code ->
+        val shader = RuntimeShader(code)
+        liveMaps(id).forEachIndexed { i, map ->
+            if ("uniform shader ${map.name};" !in code) return@forEachIndexed
+            val input = linearShader(images[i], if (map.tiles) Shader.TileMode.REPEAT else Shader.TileMode.CLAMP)
+            if (map.data) shader.setInputBuffer(map.name, input) else shader.setInputShader(map.name, input)
         }
+        shader to ShaderBrush(shader)
     }
-    val finger = remember { FloatArray(2) }
-    Canvas(modifier) {
-        val seconds = liveSeconds(time.longValue)
-        val at = LiveTouch.at
+    val swift: Boolean get() = scene.swift
+    /** The least time between two frames. */
+    val pace: Long get() = if (scene.swift) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS
+
+    fun DrawScope.paint(now: Long, at: Offset?, leanX: Float, leanY: Float) {
+        val seconds = liveSeconds(now)
         if (at != null) {
             // The same crop as the shader: the kittens stay at the right edge.
             val scale = maxOf(size.width / images[0].width, size.height / images[0].height)
@@ -137,8 +151,9 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
         // A wall clock that costs one call a frame; the scenes only care about the hour.
         val wall = System.currentTimeMillis()
         scene.feel((wall + java.util.TimeZone.getDefault().getOffset(wall)) % DAY_MILLIS / 3_600_000.0, LiveMusic.playing)
+        scene.hear(LiveVoice.listening, LiveVoice.speaking, LiveVoice.level)
         scene.advance(seconds, if (at == null) null else finger)
-        scene.paint(size.width, size.height, AksaraTilt.x, AksaraTilt.y) { program, left, top, right, bottom, uniforms ->
+        scene.paint(size.width, size.height, leanX, leanY) { program, left, top, right, bottom, uniforms ->
             val (shader, brush) = programs[program]
             shader.setFloatUniform("size", size.width, size.height)
             shader.setFloatUniform("seed", (seconds % 1.0 * 91).toFloat())
@@ -146,6 +161,11 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             drawRect(brush, Offset(left, top), Size(right - left, bottom - top))
         }
         with(scene) { details(images) }
+    }
+
+    companion object {
+        /** Reads the pictures; never on the main thread. Null when one of them is missing. */
+        fun load(context: Context, id: String): LivePainter? = LiveArtwork.load(context, liveMaps(id))?.let { LivePainter(id, it) }
     }
 }
 

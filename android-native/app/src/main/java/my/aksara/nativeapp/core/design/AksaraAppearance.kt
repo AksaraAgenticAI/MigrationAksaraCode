@@ -247,7 +247,9 @@ internal fun backgroundUiLabel(context:Context,english:String,malay:String):Stri
     if(context.applicationContext.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE).getString("language","en")=="ms")malay else english
 
 @Composable internal fun uiLabel(english:String,malay:String):String =
-    if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
+    if((LocalUiLanguage.current?:LocalAksaraAppearance.current?.state?.language)=="ms")malay else english
+/** Aksara's language where its controller does not exist: in the process of an integrated app. */
+internal val LocalUiLanguage=staticCompositionLocalOf<String?>{null}
 /** Presentation-only translation: never feed localized text into routing or evidence checks. */
 @Composable internal fun uiStatusLabel(raw:String):String {
     return localizedUiStatus(raw,uiLabel("en","ms")=="ms")

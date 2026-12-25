@@ -89,7 +89,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(voice,/onAudioRoute\(devices.firstOrNull\{it.first==choice\}\?\.second\)/);
   assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
   assert.match(voice,/AksaraDialogHeader\(/);
-  assert.match(voice,/onBack=\{voiceDialog=null\}/);
+  assert.match(voice,/onBack=\{closeDialog\(\)\}/);
   assert.match(voice,/var voiceDialog by remember/);
   assert.doesNotMatch(voice,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
   assert.doesNotMatch(voice,/AksaraButton\("×",\{modePicker=false\}/);

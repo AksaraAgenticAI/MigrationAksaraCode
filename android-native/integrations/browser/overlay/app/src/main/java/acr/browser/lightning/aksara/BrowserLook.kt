@@ -19,18 +19,17 @@ fun AksaraLook.appTheme(incognito: Boolean): AppTheme = when (theme) {
 }
 
 private val ink = Color(0xFFF4F7FB)
-private val teal = Color(0xFF7CC9BB)
 
 private fun dark(surface: Color, low: Color, container: Color, high: Color) = darkColorScheme(
-    primary = teal,
-    onPrimary = Color(0xFF06201D),
-    primaryContainer = Color(0xFF1F5F57),
+    primary = ink,
+    onPrimary = Color(0xFF17191C),
+    primaryContainer = high,
     onPrimaryContainer = ink,
-    secondary = teal,
-    onSecondary = Color(0xFF06201D),
+    secondary = ink,
+    onSecondary = Color(0xFF17191C),
     secondaryContainer = high,
     onSecondaryContainer = ink,
-    tertiary = teal,
+    tertiary = ink,
     background = surface,
     onBackground = ink,
     surface = surface,
@@ -40,7 +39,7 @@ private fun dark(surface: Color, low: Color, container: Color, high: Color) = da
     surfaceTint = Color.Transparent,
     inverseSurface = high,
     inverseOnSurface = ink,
-    inversePrimary = teal,
+    inversePrimary = Color(0xFF155D55),
     outline = Color(0xFF9AA7AC),
     outlineVariant = Color(0x33FFFFFF),
     surfaceBright = high,
@@ -52,7 +51,7 @@ private fun dark(surface: Color, low: Color, container: Color, high: Color) = da
     surfaceContainerLowest = surface,
 )
 
-private val glassColors = dark(Color(0xFF0D2223), Color(0xFF122B2C), Color(0xFF183434), Color(0xFF24494A))
+private val glassColors = dark(Color(0xFF141416), Color(0xFF1C1C1F), Color(0xFF232326), Color(0xFF2E2E33))
 private val darkColors = dark(Color.Black, Color(0xFF0B0B0B), Color(0xFF161616), Color(0xFF262626))
 private val lightColors = lightColorScheme(
     primary = Color(0xFF155D55),
@@ -73,7 +72,7 @@ private val lightColors = lightColorScheme(
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFF211E1B),
     inverseOnSurface = Color(0xFFFFFCF8),
-    inversePrimary = teal,
+    inversePrimary = ink,
     outline = Color(0xFF554E47),
     outlineVariant = Color(0x24000000),
     surfaceBright = Color(0xFFFFFCF8),

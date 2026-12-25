@@ -19,7 +19,6 @@
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:process=":warden"
-            android:taskAffinity="${applicationId}.warden"
             android:theme="@style/Theme.Warden">
             <!-- Long press on the Quick Settings tile opens Warden (not App info). -->
             <intent-filter>

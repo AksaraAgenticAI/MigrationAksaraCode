@@ -64,7 +64,7 @@ import java.util.Locale
                 translation=answer;status=""
                 if(automatic){
                     nextDirection=!fromRight
-                    listen.toggle("translation",answer,voiceLocale(outputLanguage),localOnly=true)
+                    listen.toggle("translation",answer,voiceLocale(outputLanguage))
                     if(listen.activeId!=null)awaitingPlayback=true else {automatic=false;nextDirection=null;error=listen.error}
                 }
             }catch(e:TimeoutCancellationException){if(epoch==generation){automatic=false;error="Translation timed out";status=""}}
@@ -176,7 +176,7 @@ import java.util.Locale
         val capturing=speech.owner=="translation"
         AudioControl(if(capturing)"audio-confirm" else "mic",if(capturing)uiLabel("Done","Selesai") else uiLabel("Speak","Cakap")+" · "+left,
             {if(capturing)speech.finish() else request(false)},enabled=if(capturing)!speech.stopping else !busy&&!automatic&&speech.recoveryPurpose==null,diameter=52.dp,emphasized=true)
-        AudioControl(if(listen.activeId=="translation")"stop" else "audio-play",if(listen.activeId=="translation")uiLabel("Stop playback","Henti audio") else uiLabel("Read aloud","Baca kuat"),{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},enabled=translation.isNotBlank()&&speech.owner==null&&task?.isActive!=true&&!automatic)
+        AudioControl(if(listen.activeId=="translation")"stop" else "audio-play",if(listen.activeId=="translation")uiLabel("Stop playback","Henti audio") else uiLabel("Read aloud","Baca kuat"),{listen.toggle("translation",translation,voiceLocale(target))},enabled=translation.isNotBlank()&&speech.owner==null&&task?.isActive!=true&&!automatic)
     }
     if(busy||automatic||speech.recoveryPurpose=="translation")AksaraButton(uiLabel("Stop","Henti"),::stop,Modifier.fillMaxWidth(),height=36.dp)
     else AksaraButton(uiLabel("Auto Conversation","Perbualan Automatik"),{automatic=true;request(false)},Modifier.fillMaxWidth(),height=36.dp)

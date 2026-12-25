@@ -97,6 +97,7 @@ import coil3.request.transformations
 import coil3.toBitmap
 import kotlinx.coroutines.flow.StateFlow
 import my.aksara.look.AksaraDropdownMenu
+import my.aksara.look.DashboardButton
 import my.aksara.look.aksaraGlass
 import my.aksara.look.aksaraWallpaper
 
@@ -223,6 +224,8 @@ private fun AddressBar(state: BrowserComposeState, presenter: BrowserPresenter, 
             }
             TabCount(state, presenter)
             BrowserMenu(state, presenter)
+            // The page has the rest of the bar; a private window belongs to nobody's Dashboard.
+            if (!state.isIncognito && (state.isStartPage || state.openTabs)) DashboardButton(tint = MaterialTheme.colorScheme.onSurface)
         }
         Box(
             Modifier.align(Alignment.BottomCenter).widthIn(max = contentWidth).padding(horizontal = 30.dp)
