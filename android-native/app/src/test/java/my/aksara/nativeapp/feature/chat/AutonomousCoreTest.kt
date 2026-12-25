@@ -5,8 +5,8 @@ import org.junit.Test
 
 class AutonomousCoreTest{
     @Test fun explicitAgentConsent(){
-        assertTrue(runCatching{AutonomousCore.parse("/agent hermes: buat laporan")}.isFailure)
-        assertEquals(AutonomousCore.Agent.HERMES,AutonomousCore.parse("/agent run hermes: buat laporan").agent)
+        assertTrue(runCatching{AutonomousCore.parse("/agent opencode: buat laporan")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.parse("/agent run hermes: buat laporan")}.getOrNull()?.agent!=AutonomousCore.Agent.OPENCODE)
         assertEquals(AutonomousCore.Agent.OPENCODE,AutonomousCore.parse("/agent run opencode: tulis pelan").agent)
     }
     @Test fun explicitCodeExecutionUsesProjectAgent(){
@@ -28,7 +28,7 @@ class AutonomousCoreTest{
     }
     @Test fun typedModelPlan(){
         assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parsePlan("{\"kind\":\"PDF\"}","topic").kind)
-        assertTrue(runCatching{AutonomousCore.parsePlan("{\"kind\":\"PDF\",\"agent\":\"HERMES\"}","topic")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.parsePlan("{\"kind\":\"PDF\",\"agent\":\"OPENCODE\"}","topic")}.isFailure)
         assertTrue(runCatching{AutonomousCore.parsePlan("{\"kind\":\"SHELL\"}","topic")}.isFailure)
         assertEquals(AutonomousCore.Agent.GATEWAY,AutonomousCore.parse("/agent Buat PDF tentang Aksara").agent)
     }
@@ -37,25 +37,25 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Kind.DOCX,AutonomousCore.parse("/agent Aku nak buat dokumen Word tentang Aksara").kind)
         assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parse("/agent Boleh kau buatkan PDF tentang Aksara").kind)
         assertEquals(AutonomousCore.Agent.AUTO,AutonomousCore.parse("/agent Buatkan fail mengenai seni bina Aksara").agent)
-        assertEquals(AutonomousCore.Agent.HERMES,AutonomousCore.parse("/agent Guna Hermes untuk terangkan AI").agent)
+        assertEquals(AutonomousCore.Agent.OPENCODE,AutonomousCore.parse("/agent Guna OpenCode untuk terangkan AI").agent)
         assertEquals(AutonomousCore.Agent.OPENCODE,AutonomousCore.parse("/AGENT Jalankan OpenCode untuk rancang kalkulator").agent)
-        val report=AutonomousCore.parse("/agent Buat PDF tentang Aksara guna Hermes")
-        assertEquals(AutonomousCore.Agent.HERMES,report.agent)
+        val report=AutonomousCore.parse("/agent Buat PDF tentang Aksara guna OpenCode")
+        assertEquals(AutonomousCore.Agent.OPENCODE,report.agent)
         assertEquals(AutonomousCore.Kind.PDF,report.kind)
         assertTrue(AutonomousCore.isStatus("/agent status"))
         assertTrue(AutonomousCore.isStatus("/agent Semak status Autonomous"))
         assertEquals(AutonomousCore.Kind.VIDEO,AutonomousCore.parse("/agent Sambung tugasan autonomous 12345678-1234-1234-1234-123456789abc").kind)
     }
     @Test fun noImplicitExecution(){
-        listOf("Buat PDF tentang Aksara","Guna Hermes untuk terangkan AI","Buat video Aksara AI 20 saat","Apa itu Hermes?","/agentx buat PDF","Tolong /agent buat PDF","/autonomous run hermes: buat laporan","/agent native: status linux").forEach{
+        listOf("Buat PDF tentang Aksara","Guna OpenCode untuk terangkan AI","Buat video Aksara AI 20 saat","Apa itu OpenCode?","/agentx buat PDF","Tolong /agent buat PDF","/autonomous run opencode: buat laporan","/agent native: status linux").forEach{
             assertFalse(it,AutonomousCore.isRequest(it))
             assertTrue(it,runCatching{AutonomousCore.parse(it)}.isFailure)
         }
-        listOf("/agent","/agent Apa itu Hermes?","/agent Jangan jalankan Hermes untuk tugas ini").forEach{
+        listOf("/agent","/agent Apa itu OpenCode?","/agent Jangan jalankan OpenCode untuk tugas ini").forEach{
             assertTrue(it,AutonomousCore.isRequest(it))
             assertTrue(it,runCatching{AutonomousCore.parse(it)}.isFailure)
         }
-        val excluded=AutonomousCore.parse("/agent Buat PDF tentang Aksara tanpa guna Hermes")
+        val excluded=AutonomousCore.parse("/agent Buat PDF tentang Aksara tanpa guna OpenCode")
         assertEquals(AutonomousCore.Kind.PDF,excluded.kind)
         assertEquals(AutonomousCore.Agent.GATEWAY,excluded.agent)
         assertTrue(AutonomousCore.isLegacy("/autonomous status"))
@@ -69,12 +69,11 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Agent.AUTO,AutonomousCore.parse("/agent buat visual kustom").agent)
         val auto=AutonomousCore.parse("/agent guna agent untuk buat skrip Python tentang kalkulator")
         assertEquals(AutonomousCore.Agent.AGENTIC_AUTO,auto.agent)
-        assertEquals(AutonomousHeadlessAgent.preferred(auto),AutonomousCore.Agent.OPENCODE)
-        val video=AutonomousCore.parse("/agent buat video animasi neuron 10 saat guna Hermes")
-        assertEquals(AutonomousCore.Agent.HERMES,video.agent)
+        val video=AutonomousCore.parse("/agent buat video animasi neuron 10 saat guna OpenCode")
+        assertEquals(AutonomousCore.Agent.OPENCODE,video.agent)
         assertEquals(AutonomousCore.Kind.VIDEO,video.kind)
         assertTrue(runCatching{AutonomousCore.parse("/agent autoagent: buat laporan")}.isFailure)
-        assertTrue(runCatching{AutonomousCore.parse("/agent apa itu guna Hermes")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.parse("/agent apa itu guna OpenCode")}.isFailure)
         assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"UNSUPPORTED"}""","unknown")}.isFailure)
         assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"VIDEO","command":"run"}""","unknown")}.isFailure)
     }
@@ -123,7 +122,7 @@ class AutonomousCoreTest{
         assertEquals(AutonomousCore.Kind.IMAGE,imageTask.kind)
         assertEquals(AutonomousCore.Kind.VIDEO,videoTask.kind)
         assertNotNull(imageTask.personalMedia);assertNotNull(videoTask.personalMedia)
-        assertNull(AutonomousRuntimeCatalog.setupWarning(videoTask,false,false,false,false,false))
+        assertNull(AutonomousRuntimeCatalog.setupWarning(videoTask,false,false,false,false))
         assertTrue(runCatching{AutonomousCore.parse(image.replace("run ",""))}.isFailure)
         assertTrue(runCatching{AutonomousTaskQueue.parse(image)}.isFailure)
         assertNull(AutonomousCore.semanticPlan("""{"kind":"IMAGE"}""","buat gambar taman").personalMedia)

@@ -31,11 +31,8 @@ NAMES = {
           'Interactive terminal applications', 'Git and authorized storage'],
     'O': ['Installation', 'Official TUI', 'Keyboard/Enter', 'Actual assistant response', 'Streaming',
           'Native interface', 'Provider/model selection', 'Project modification', 'Authorized command', 'Continuation/cancellation'],
-    'H': ['Required installation stages', 'Runtime products/launcher', 'Truthful receipt', 'Dependencies/native extensions',
-          'Upstream SQLite verification', 'Provider configuration', 'Actual assistant response', 'Native streaming',
-          'Autonomous task', 'Project artifacts', 'Skills/memory persistence', 'Continuation/cancellation'],
     'I': ['Three concurrent sessions', 'Shared workspace', 'OpenCode project', 'Ubuntu project execution',
-          'Hermes project review', 'Local server', 'Artifact export', 'Background execution', 'Interrupted recovery',
+          'Second-session project review', 'Local server', 'Artifact export', 'Background execution', 'Interrupted recovery',
           'Upgrade preservation', 'Sustained stability', 'Unrelated features'],
 }
 
@@ -51,9 +48,9 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--packages', action='store_true', help='Authorize APT update and bind9-dnsutils installation')
     parser.add_argument('--dependencies', action='store_true', help='Authorize pinned PyPI/npm dependency downloads into new test projects')
-    parser.add_argument('--install-agents', action='store_true', help='Run both real pinned installers (can take hours)')
-    parser.add_argument('--inference', action='store_true', help='Authorize one provider request per agent using existing configuration')
-    parser.add_argument('--agent-workloads', action='store_true', help='Authorize real agent project creation/defect repair, Hermes review, and session continuation requests in a new shared workspace')
+    parser.add_argument('--install-agents', action='store_true', help='Run the real pinned OpenCode installer')
+    parser.add_argument('--inference', action='store_true', help='Authorize one provider request using existing configuration')
+    parser.add_argument('--agent-workloads', action='store_true', help='Authorize real agent project creation/defect repair, review in a second session, and session continuation requests in a new shared workspace')
     args = parser.parse_args()
     os.umask(0o077)
     rows = {f'{prefix}{i:02}': {'name': name, 'status': 'NOT TESTED', 'reason': 'Requires interactive device/workload acceptance; see engineering report', 'evidence': []}
@@ -202,27 +199,19 @@ const s=require('node:http').createServer((q,r)=>r.end('42'));s.listen(0,'127.0.
     case('I06', local_server)
     case('U10', lambda: network() + local_server())
 
-    for agent, install_key in (('opencode', 'O01'), ('hermes', 'H01')):
-        if args.install_agents:
-            case(install_key, lambda agent=agent: [checked(['bash', '/usr/local/bin/aksara-agents', 'native-install', agent], timeout=4*60*60)])
-        else: blocked(install_key, 'Run with --install-agents to execute the actual installation')
-    def hermes_runtime():
-        return [checked([sys.executable, '/usr/local/bin/aksara-hermes-diagnose.py'], timeout=240)]
-    case('H02', hermes_runtime)
-    case('H05', lambda: [checked([sys.executable, '/usr/local/bin/aksara-hermes-diagnose.py', '--sqlite-only'], timeout=180)])
-    for agent, key in (('opencode', 'O04'), ('hermes', 'H07')):
-        if not args.inference:
-            blocked(key, 'Requires existing provider authentication and --inference authorization'); continue
-        def inference(agent=agent):
-            argv = ['bash', '/usr/local/bin/aksara-agents', 'headless', agent]
-            prompt = CHALLENGE
-            argv += ['run', '--format', 'json', '--agent', 'plan', '--', prompt] if agent == 'opencode' else ['--in', str(work), 'chat', '--oneshot', '--format', 'stream-json', '--query-file', '-']
-            r, evidence = command(argv, input=prompt if agent == 'hermes' else None, timeout=240)
-            stream=VerificationStream(agent)
+    if args.install_agents:
+        case('O01', lambda: [checked(['bash', '/usr/local/bin/aksara-agents', 'native-install', 'opencode'], timeout=4*60*60)])
+    else: blocked('O01', 'Run with --install-agents to execute the actual installation')
+    if args.inference:
+        def inference():
+            r, evidence = command(['bash', '/usr/local/bin/aksara-agents', 'headless', 'opencode',
+                                   'run', '--format', 'json', '--agent', 'plan', '--', CHALLENGE], timeout=240)
+            stream=VerificationStream('opencode')
             for line in r.iter_lines(): stream.accept(line)
             assert stream.verified(r.returncode), json.dumps(evidence)
             return [evidence]
-        case(key, inference)
+        case('O04', inference)
+    else: blocked('O04', 'Requires existing provider authentication and --inference authorization')
     if args.agent_workloads:
         run_agent_workloads(work,command,rows,report,publish,redacted)
     try:

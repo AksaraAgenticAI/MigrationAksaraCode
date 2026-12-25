@@ -1,7 +1,7 @@
 # Cortex Unified Engine — capability comparison (PR #257)
 
 One Cortex: one Code environment with two views (**Tasks** for natural-language
-engineering, **Terminal** for the Ubuntu ARM64 shell). OpenCode and Hermes remain
+engineering, **Terminal** for the Ubuntu ARM64 shell). OpenCode remains
 internal components behind the existing consent, vault and approval owners; they are
 no longer user-facing selections. Ubuntu ARM64, the native ELF loader and the rootless,
 PRoot-free design are unchanged.
@@ -11,9 +11,9 @@ PRoot-free design are unchanged.
 | Area | Before | Now |
 | --- | --- | --- |
 | Selector | Dropdown of Cortex Ubuntu / OpenCode / Hermes Agent + "Aksara Local" | One pill: **Tasks** / **Terminal** (+ Execution Environment) |
-| Task routing | Keyword regex over the prompt (`EngineeringRoutePolicy.preferred(prompt)`) | Structural: coding agent by default; the general agent only for typed non-code autonomous jobs. No regex, no keyword list |
-| Self-Diagnostic | Ubuntu / OpenCode / Hermes lines | Runtime / Coding agent / Task agent lines |
-| Pinned sessions | Preserved | Preserved (`EngineeringRoutePolicy.select` pinned/eligible logic unchanged) |
+| Task routing | Keyword regex over the prompt (`EngineeringRoutePolicy.preferred(prompt)`) | Structural: always the coding agent. No regex, no keyword list |
+| Self-Diagnostic | Ubuntu / OpenCode / Hermes lines | Runtime / Coding agent lines |
+| Pinned sessions | Preserved | Preserved |
 
 ## Capability parity (existing, evidence in tree)
 
@@ -22,7 +22,7 @@ Parity is verified by presence of the implementing component, not by a physical 
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | Terminal / PTY / shell | Existing | `aksara-workstation`, `aksara-signature-terminal`, terminal views in `CortexPreviewScreen.kt` |
-| Autonomous coding | Existing, now unified entry | `aksara_opencode_bridge.py`, `aksara_hermes_bridge.py`, `CortexNativeAgentEngine.kt` |
+| Autonomous coding | Existing, now unified entry | `aksara_opencode_bridge.py`, `CortexNativeAgentEngine.kt` |
 | Repo understanding, multi-file edit | Existing | `guest/project-files.py`, `guest/engineering.py`, `guest/workspace-skills.py` |
 | Git / GitHub | Existing | `aksara-github`, `aksara-workspace` |
 | Package management | Existing | `aksara-pkg` |
@@ -39,9 +39,8 @@ Parity is verified by presence of the implementing component, not by a physical 
 
 ## Not done / remaining limitations
 
-- Engine internals (separate OpenCode and Hermes bridges) are **not** merged into one
-  process; parity with the single entry point is not yet demonstrated on a device, so
-  they are kept.
+- Hermes Agent was removed later. OpenCode is the only agent, and it also does the
+  document and media tasks.
 - LSP/code-intelligence breadth, syscall coverage and loader compatibility were audited
   by reading, not extended in this PR.
 - The Cortex flavor cannot be compiled in the development sandbox; it is verified only
@@ -53,5 +52,5 @@ Parity is verified by presence of the implementing component, not by a physical 
 1. Code opens on Tasks; a coding request routes to the coding agent and streams output.
 2. Terminal view opens the Ubuntu shell; PTY input, resize and interruption work.
 3. A pinned running session stays on its original agent when the view is switched.
-4. Self-Diagnostic shows Runtime / Coding agent / Task agent states correctly.
-5. No OpenCode/Hermes selector appears in the primary UI.
+4. Self-Diagnostic shows Runtime / Coding agent states correctly.
+5. No agent selector appears in the primary UI.

@@ -43,7 +43,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         val target=when(requestedSlot){
             "ubuntu"->CortexSlot.MAIN
             "opencode"->CortexSlot.OPENCODE
-            "hermes"->CortexSlot.HERMES
             else->null
         }
         if(target!=null){vm.selectSlot(target);navigation?.consumeSlot()}
@@ -58,11 +57,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val hasProjectTerminal=project!=null&&vm.hasProjectTerminal(selectedSlot,project)
     val projectTerminalVisible=hasProjectTerminal&&!vm.projectTerminalHidden(selectedSlot)
     val sshAuthentication=(project==null||projectTerminalVisible)&&vm.sshAuthenticating(selectedSlot)
-    val input=if(project!=null)vm.ssh.draft(selectedSlot,vm.automaticEngineering) else if(vm.automaticEngineering)vm.automaticDraft else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
+    val input=if(project!=null)vm.ssh.draft(selectedSlot,vm.automaticEngineering) else if(vm.automaticEngineering)vm.automaticDraft else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft}
     // The task view owns the surface only in Main Session; extra keys belong to the visible terminal.
     val taskSlot=if(project==null&&mainSelected)vm.lastTaskSlot else null
     val taskInFront=taskSlot!=null&&!vm.terminalInFront&&vm.taskViewAvailable()
-    fun setInput(value:String){if(project!=null)vm.ssh.setDraft(selectedSlot,value,vm.automaticEngineering) else if(vm.automaticEngineering)vm.automaticDraft=value else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
+    fun setInput(value:String){if(project!=null)vm.ssh.setDraft(selectedSlot,value,vm.automaticEngineering) else if(vm.automaticEngineering)vm.automaticDraft=value else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value}}
     val inputPreferences=remember(context){context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
     val savedFolder=rememberSaveable { mutableStateOf("") }
     val dialogs=remember(inputPreferences){CortexDialogState(inputPreferences,savedFolder)}

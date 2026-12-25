@@ -58,5 +58,10 @@
 # Made by name from the shared settings module.
 -keep class org.schabi.newpipe.settings.Compose* { *; }
 
+# Read by reflection when Android saves a screen.
+-keepclassmembers class * {
+    @org.schabi.newpipe.aksara.State <fields>;
+}
+
 # Drawables that Aksara's look names in XML.
 -keep class org.schabi.newpipe.aksara.*Drawable { *; }

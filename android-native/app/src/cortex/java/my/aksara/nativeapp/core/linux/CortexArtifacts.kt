@@ -228,7 +228,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     val accent=AksaraUnifiedGlass.primary
     val workspace=relative.split('/').takeIf{it.size>=3&&it.first()=="aksara-agent-workspace"}?.get(1)
     val suffix=CortexArtifacts.sourceSuffix(name)
-    val editorSlot=buffer?.slot?:listOf(vm.selectedSlot,CortexSlot.OPENCODE,CortexSlot.HERMES).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
+    val editorSlot=buffer?.slot?:listOf(vm.selectedSlot,CortexSlot.OPENCODE).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
     var editing by remember(relative){mutableStateOf(false)}
     var editorValue by remember(relative){mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))}
     val draft=editorValue.text

@@ -17,11 +17,7 @@ cortex_probe() {
   CORTEX_PROBE_REASON=ok
   path=$(command -v -- "$binary" 2>/dev/null) || { CORTEX_PROBE_REASON='binary missing'; return 127; }
   flag=$(cortex_version_args "$binary")
-  if [ "$binary" = hermes ]; then
-    output=$(HERMES_DISABLE_LAZY_INSTALLS=1 timeout --kill-after=3s "$limit" "$path" "$flag" 2>&1 >/dev/null)
-  else
-    output=$(timeout --kill-after=3s "$limit" "$path" "$flag" 2>&1 >/dev/null)
-  fi
+  output=$(timeout --kill-after=3s "$limit" "$path" "$flag" 2>&1 >/dev/null)
   rc=$?
   [ "$rc" -eq 0 ] && return 0
   case "$output" in
@@ -55,20 +51,12 @@ cortex_receipt() {
     return 1
   fi
 }
-cortex_invalidate_stages() {
-  local dir="$1" start="$2" found=0 stage
-  for stage in venv python-deps config products complete; do
-    if [[ "$stage" == "$start" ]]; then found=1; fi
-    if (( found )); then rm -f -- "$dir/$stage.ok"; fi
-  done
-}
 cortex_agent_state() {
   local id="$1" state_dir="$2"
   if [[ -f "$state_dir/install-pending-$id" ]]; then printf '%s\n' Interrupted
   elif ! command -v "$id" >/dev/null 2>&1; then printf '%s\n' 'Not Installed'
   elif ! cortex_probe "$id"; then printf '%s\n' Degraded
-  elif [[ "$id" != hermes && -f "$state_dir/setup-pending-$id" ]]; then printf '%s\n' 'Setup Required'
-  elif [[ "$id" == hermes && ! -f "${HERMES_HOME:-$HOME/.hermes}/.aksara-auto-free-token" ]]; then printf '%s\n' Installed
+  elif [[ -f "$state_dir/setup-pending-$id" ]]; then printf '%s\n' 'Setup Required'
   elif [[ -f "$state_dir/ready-$id" ]] &&
       python3 /usr/local/bin/aksara-agent-verify.py current "$id" "$state_dir/ready-$id"; then printf '%s\n' 'Installed (last inference passed)'
   else printf '%s\n' Installed
@@ -116,11 +104,10 @@ cortex_dependency_report() {
   done <<'DEPENDENCIES'
 OpenCode|curl|curl
 OpenCode|python3|python3
-Hermes|git|git
-Hermes|python3|python3
-Hermes|node|nodejs
-Hermes|npm|npm
-Hermes|rg|ripgrep
+Workspace|git|git
+Workspace|node|nodejs
+Workspace|npm|npm
+Workspace|rg|ripgrep
 Media|ffmpeg|ffmpeg
 C toolchain|gcc|gcc
 C toolchain|readelf|binutils
@@ -132,17 +119,16 @@ DEPENDENCIES
 cortex_recover_receipts() {
   local state_dir="$1" agent
   mkdir -p "$state_dir" || return 1
-  for agent in opencode hermes; do
-    if ! flock -n -E 75 "$state_dir/session-$agent.lock" bash -c '
-      source /usr/local/bin/aksara-resilience
-      if ! cortex_probe "$1" || [ -f "$2/install-pending-$1" ]; then
-        rm -f -- "$2/ready-$1" "$2/installed-$1"
-        printf "[RECOVERY] %s: stale readiness cleared; interactive repair if needed\n" "$1"
-      else
-        printf "[RECOVERY] %s: executable verified; unchanged\n" "$1"
-      fi
-    ' cortex "$agent" "$state_dir"; then
-      printf '[SKIP] %s: session busy or recovery unavailable\n' "$agent"
+  agent=opencode
+  if ! flock -n -E 75 "$state_dir/session-$agent.lock" bash -c '
+    source /usr/local/bin/aksara-resilience
+    if ! cortex_probe "$1" || [ -f "$2/install-pending-$1" ]; then
+      rm -f -- "$2/ready-$1" "$2/installed-$1"
+      printf "[RECOVERY] %s: stale readiness cleared; interactive repair if needed\n" "$1"
+    else
+      printf "[RECOVERY] %s: executable verified; unchanged\n" "$1"
     fi
-  done
+  ' cortex "$agent" "$state_dir"; then
+    printf '[SKIP] %s: session busy or recovery unavailable\n' "$agent"
+  fi
 }

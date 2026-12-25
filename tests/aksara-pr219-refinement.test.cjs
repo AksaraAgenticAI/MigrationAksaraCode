@@ -17,7 +17,7 @@ test("privacy keeps controls and expandable disclosures",()=>{
 });
 test("Cortex gates unavailable local agents and uses existing consent owner",()=>{
  assert.ok(cortex.includes('slot!=CortexSlot.MAIN&&status!="Ready"'));
- assert.ok(cortex.includes('status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(origin)'));
+ assert.ok(cortex.includes('status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(slot)||rawActive(slot)||nativeAgents.activeSlots().isNotEmpty()'));
  assert.ok(cortex.includes('onAgree={vm.submit("agree")}'));
  assert.ok(cortex.includes('status=="Setup" && (text.trim().equals("setuju", true)||text.trim().equals("agree", true))'));
  assert.ok(cortex.includes('"Setup"->uiLabel("Install Ubuntu"'));

@@ -7,7 +7,7 @@ internal data class TerminalOutputCheckpoint(val slot:String,val text:String,val
     fun encode():String=JSONObject().put("schema",1).put("slot",slot).put("text",text).put("at",savedAt).put("truncated",truncated).toString()
     companion object {
         const val MAX_CHARS=65536
-        val slots=setOf("MAIN","OPENCODE","HERMES")
+        val slots=setOf("MAIN","OPENCODE")
         fun capture(slot:String,text:String,now:Long=System.currentTimeMillis()):TerminalOutputCheckpoint {
             require(slot in slots)
             return TerminalOutputCheckpoint(slot,text.takeLast(MAX_CHARS),now,text.length>MAX_CHARS)

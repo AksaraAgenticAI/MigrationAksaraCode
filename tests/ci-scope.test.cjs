@@ -29,7 +29,7 @@ const emulator = [
 const compileOnly = [
   ['gateway', 'gateway/netlify/functions/aksara-adaptive-mesh.js'],
   ['JVM tests', 'android-native/app/src/test/java/my/aksara/nativeapp/feature/chat/LocalChatRouteTest.kt'],
-  ['workstation scripts', 'android-native/app/src/cortex/assets/cortex-foundation/aksara_hermes_auto_free.py'],
+  ['workstation scripts', 'android-native/app/src/cortex/assets/cortex-foundation/aksara_opencode_bridge.py'],
   ['release workflow', '.github/workflows/aksara-cortex-preview.yml'],
   ['an unclassified file', 'something-new.xyz'],
 ];

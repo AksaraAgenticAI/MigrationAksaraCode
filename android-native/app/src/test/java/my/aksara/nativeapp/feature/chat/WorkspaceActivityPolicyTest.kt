@@ -59,7 +59,7 @@ class WorkspaceActivityPolicyTest {
         val active=activeWorkspaceOperations(ChatState(),snapshot(
             "model.operation" to "downloading","model.progress" to "64",
             "voice.live" to "speaking",
-            "cortex.agent.hermes" to "ok","cortex.queue.hermes" to "queued"
+            "cortex.agent.opencode" to "ok","cortex.queue.opencode" to "queued"
         ))
         assertEquals("Downloading Model · 64%",active.single{it.label=="Model"}.status)
         assertEquals("Speaking",active.single{it.label=="Voice"}.status)
@@ -67,7 +67,7 @@ class WorkspaceActivityPolicyTest {
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
             "model.operation" to "idle","model.progress" to "64",
             "voice.live" to "idle",
-            "cortex.agent.hermes" to "ok","cortex.queue.hermes" to "idle"
+            "cortex.agent.opencode" to "ok","cortex.queue.opencode" to "idle"
         )).isEmpty())
     }
 
@@ -123,15 +123,15 @@ class WorkspaceActivityPolicyTest {
             "microphone.capture" to "idle","voice.notes" to "idle","voice.translation" to "idle")).isEmpty())
     }
     @Test fun headlessExecutionIsNotDuplicatedByActiveChatOrSameCortexAgent(){
-        val signals=snapshot("execution.headless.hermes" to "running")
+        val signals=snapshot("execution.headless.opencode" to "running")
         assertEquals(listOf("Chat"),activeWorkspaceOperations(ChatState(busy=true),signals).map{it.label})
         assertEquals(listOf("Cortex"),activeWorkspaceOperations(ChatState(),signals).map{it.label})
         assertEquals(listOf("Cortex"),activeWorkspaceOperations(ChatState(),snapshot(
-            "execution.headless.hermes" to "running","cortex.agent.hermes" to "running")).map{it.label})
+            "execution.headless.opencode" to "running","cortex.agent.opencode" to "running")).map{it.label})
     }
-    @Test fun bothEnginesShareOneCortexLifecycleEntry(){
+    @Test fun queueTaskAndHeadlessRunShareOneCortexLifecycleEntry(){
         val active=activeWorkspaceOperations(ChatState(),snapshot(
-            "cortex.agent.opencode" to "running","cortex.queue.hermes" to "queued","execution.headless.opencode" to "running"))
+            "cortex.agent.opencode" to "running","cortex.queue.opencode" to "queued","execution.headless.opencode" to "running"))
         assertEquals(listOf("Cortex"),active.map{it.label})
         assertEquals("Running",active.single().status)
     }

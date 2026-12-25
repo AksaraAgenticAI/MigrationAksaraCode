@@ -38,6 +38,7 @@
       "shared"
     ],
     "resourcePrefix": "newpipe_",
+    "renamePackages": {"com.evernote.android.state": "org.schabi.newpipe.aksara"},
     "rebrand": {
       "from": "NewPipe",
       "to": "Stream",

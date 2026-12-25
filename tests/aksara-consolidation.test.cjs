@@ -110,15 +110,15 @@ test('Cortex runtime awareness is collected at task start, not assumed', () => {
 
 test('One Cortex identity and lifecycle for engineering work', () => {
   const nav = read(app + 'feature/chat/AksaraWorkspaceNavigation.kt');
-  assert.match(nav, /"Cortex" to listOf\("opencode","hermes"\)/);
+  assert.match(nav, /"Cortex" to listOf\("opencode"\)/);
   const controller = read(cortex + 'CortexNativeAgentController.kt');
   assert.ok(!/activityLabel=if\(slot==CortexSlot\.OPENCODE\)"OpenCode"/.test(controller));
   assert.match(controller, /CORTEX_ACTIVITY="Cortex"/);
   const panel = read(cortex + 'CortexNativeAgentPanel.kt');
-  assert.ok(!panel.includes('"OpenCode Agent"') && !panel.includes('CortexSlot.HERMES->"Hermes Agent"'));
+  assert.ok(!panel.includes('"OpenCode Agent"'));
   assert.match(panel, /if\(health!="Online"&&!busy&&!queueRunning\)/);
   for (const file of ['feature/chat/LiveExecution.kt', 'feature/chat/AutonomousMediaService.kt']) {
-    assert.ok(!/"(?:OpenCode|Hermes)(?: Agent)? · /.test(read(app + file)), `${file} still labels work with an engine name`);
+    assert.ok(!/"OpenCode(?: Agent)? · /.test(read(app + file)), `${file} still labels work with an engine name`);
   }
 });
 

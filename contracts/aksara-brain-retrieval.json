@@ -122,8 +122,8 @@
    "ranked": [
     "live-translation",
     "offline-use",
-    "customization",
-    "selected-text"
+    "voice-audio",
+    "customization"
    ]
   },
   {
@@ -234,7 +234,7 @@
     "linux-agent",
     "cortex-ssh-ui",
     "cortex-workstation",
-    "execution-editor-debugger"
+    "cortex-agents"
    ]
   },
   {
@@ -244,10 +244,7 @@
     "first": "cortex-agents"
    },
    "ranked": [
-    "cortex-agents",
-    "ai-models",
-    "linux-agent",
-    "offline-use"
+    "cortex-agents"
    ]
   },
   {
@@ -441,7 +438,7 @@
     "liquid-touch",
     "experience-design",
     "aksara-overview",
-    "reverse-gravity"
+    "offline-use"
    ]
   },
   {
@@ -681,14 +678,14 @@
   },
   {
    "id": "providers-kilo-ms",
-   "question": "Adakah Kilo hanya boleh digunakan dalam Hermes?",
+   "question": "Adakah Kilo hanya boleh digunakan dalam Cortex?",
    "expect": {
     "first": "adaptive-providers"
    },
    "ranked": [
     "adaptive-providers",
     "offline-use",
-    "ai-models",
+    "execution-editor-debugger",
     "provider-access"
    ]
   },
@@ -819,10 +816,7 @@
     "first": "cortex-agents"
    },
    "ranked": [
-    "cortex-agents",
-    "ai-models",
-    "linux-agent",
-    "offline-use"
+    "cortex-agents"
    ]
   },
   {
@@ -982,7 +976,8 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models"
+    "ai-models",
+    "cortex-agents"
    ]
   },
   {
@@ -1092,8 +1087,8 @@
    "ranked": [
     "execution-cortex-receipts",
     "execution-paid-media",
-    "cortex-ssh-ui",
-    "cortex-agents"
+    "cortex-agents",
+    "cortex-ssh-ui"
    ]
   },
   {
@@ -1118,8 +1113,8 @@
    "ranked": [
     "execution-paid-media",
     "offline-use",
-    "camera-media",
-    "adaptive-providers"
+    "cortex-agents",
+    "studio-antara"
    ]
   },
   {
@@ -1332,8 +1327,8 @@
    "ranked": [
     "offline-use",
     "app-update",
-    "aksara-overview",
-    "aksara-dashboard"
+    "voice-audio",
+    "aksara-overview"
    ]
   },
   {

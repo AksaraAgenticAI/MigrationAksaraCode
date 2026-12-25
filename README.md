@@ -86,7 +86,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 ### Cortex
 
 - One **Terminal** for Bash commands and interactive programs on Ubuntu ARM64.
-- **OpenCode** and **Hermes Agent** for engineering requests in everyday language, with your approval.
+- **OpenCode** for engineering requests in everyday language, with your approval.
 - **SSH** workspaces with pinned host keys, and GitHub through its own command-line sign-in.
 - **Packages**, **Doctor**, **Keyboard** and **Storage** pages for the workspace.
 

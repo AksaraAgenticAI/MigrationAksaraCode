@@ -280,7 +280,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         }
     }
     // Engineering engines share one Cortex lifecycle entry (one status, timer and Stop), never one card per engine.
-    for((label,ids) in listOf("Ubuntu" to listOf("ubuntu"),"Cortex" to listOf("opencode","hermes"))) {
+    for((label,ids) in listOf("Ubuntu" to listOf("ubuntu"),"Cortex" to listOf("opencode"))) {
         val id=ids.firstOrNull{candidate->listOf("cortex.agent.","cortex.project.","cortex.queue.").any{runtime.latest[it+candidate]?.status in setOf("checking","installing","running","cancelling","queued")}}?:ids.first()
         val signal=runtime.latest["cortex.agent."+id]?.takeIf{it.status in setOf("checking","installing","running","cancelling")}
             ?: runtime.latest["cortex.project."+id]?.takeIf{it.status in setOf("running","cancelling")}
@@ -295,7 +295,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     // Main Chat already owns its headless work; do not add a duplicate agent card.
     if(!chat.busy&&media?.state !in setOf("queued","running")){
-        for((id,label) in listOf("opencode" to "Cortex","hermes" to "Cortex","python" to "Python")){
+        for((id,label) in listOf("opencode" to "Cortex","python" to "Python")){
             if(runtime.latest["execution.headless."+id]?.status=="running"&&none{it.label==label})
                 add(WorkspaceActivity(label,"Running"))
         }

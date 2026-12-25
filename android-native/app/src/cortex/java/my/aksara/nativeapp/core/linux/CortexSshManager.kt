@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -93,7 +92,7 @@ internal class CortexSshManager(
         val profile=vaultProfile(slot)
         operation("Project session lookup") {
             checkCurrent(target)
-            val backend=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
+            val backend="opencode"
             val result=command(listOf("recover",target.name,target.revision,backend)+
                 (profile?.let{listOf("--vault-profile",it.id)}?:emptyList()))
             checkResult("Project session lookup",result)
@@ -136,7 +135,7 @@ internal class CortexSshManager(
             !controller.isBusy(backend)&&!controller.queueRunning(backend)&&controller.state(backend).pending==null
     }
     fun proposedSlot(slot:CortexSlot,prompt:String,automatic:Boolean):CortexSlot =
-        if(automatic)automaticSlot()?:CortexSlot.valueOf(EngineeringRoutePolicy.preferred().name) else slot
+        if(automatic)automaticSlot()?:CortexSlot.OPENCODE else slot
 
     fun canReview(slot:CortexSlot,prompt:String,automatic:Boolean,ready:(CortexSlot)->Boolean):Boolean{
         val route=proposedSlot(slot,prompt,automatic)

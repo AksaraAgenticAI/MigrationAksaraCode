@@ -214,7 +214,6 @@ internal object HumanisticArtwork {
         "dreaming-memory" to R.drawable.humanistic_dreaming_memory,
         "free-fallback" to R.drawable.humanistic_free_fallback,
         "github" to R.drawable.humanistic_github,
-        "hermes-agent" to R.drawable.humanistic_hermes_agent,
         "linux" to R.drawable.humanistic_linux,
         "netlify" to R.drawable.humanistic_netlify,
         "notion" to R.drawable.humanistic_notion,
@@ -424,9 +423,7 @@ internal object HumanisticArtwork {
         "gemini", "groq", "kilo-gateway", "mistral", "nararouter", "nvidia",
         "openrouter", "qwen", "sealion", "typhoon", "workers-ai", "zai",
         "access-lock", "adaptive-routing", "ai-models", "diagnostics", "dreaming-memory", "free-fallback",
-        "github",
-        "hermes-agent",
-        "linux", "netlify", "notion", "on-device-llm", "opencode", "sentry",
+        "github", "linux", "netlify", "notion", "on-device-llm", "opencode", "sentry",
         "storage", "system-monitor", "thinking-mode", "ubuntu", "features", "getting-started",
         "help", "tutorial-adaptive", "tutorial-agentic", "tutorial-ai", "tutorial-audio", "tutorial-autonomous",
         "tutorial-background", "tutorial-builder", "tutorial-changes", "tutorial-chat", "tutorial-cortex", "tutorial-data",
@@ -463,7 +460,7 @@ internal object HumanisticArtwork {
         "ai-horde", "alibaba-cloud", "apisfreellm", "chatgpt", "claude", "crowllm", "deepseek",
         "gemini", "groq", "kilo-gateway", "mistral", "nararouter", "nvidia", "openrouter",
         "qwen", "sealion", "typhoon", "workers-ai", "zai", "github",
-        "hermes-agent", "linux", "netlify",
+        "linux", "netlify",
         "notion", "opencode", "sentry", "ubuntu"
     )
     fun asset(id: String): Int? = assets[id]

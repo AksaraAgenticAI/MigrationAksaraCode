@@ -29,39 +29,34 @@ class WorkloadEvidenceTest(unittest.TestCase):
                     result=subprocess.run(argv,cwd=cwd,input=input,text=True,capture_output=True,timeout=timeout)
                     result.stdout+=result.stderr
                     return result,{'argv':argv,'exit':result.returncode,'output':result.stdout}
-                agent=argv[3]
-                session='ses_fixture' if agent=='opencode' else 'hermes_fixture'
-                resumed='--session' in argv or '--resume' in argv
-                prompt=input if agent=='hermes' else argv[-1]
+                self.assertEqual(argv[:4],['bash','/usr/local/bin/aksara-agents','headless','opencode'])
+                prompt=argv[-1];events=[]
                 project=work/'agent-project'
+                resumed='--session' in argv
+                role='review' if 'review.json' in prompt else 'build'
                 if resumed:
-                    answer=markers[agent]
+                    session=argv[argv.index('--session')+1]
+                    answer=markers[session]
                     if mode=='wrong-session':session='different_fixture_session'
-                    events=[]
                 else:
-                    markers[agent]=re.search(r'([a-f0-9]{32})$',prompt).group(1)
-                    if agent=='opencode':
+                    session='ses_build' if role=='build' or mode=='same-session' else 'ses_review'
+                    markers[session]=re.search(r'([a-f0-9]{32})$',prompt).group(1)
+                    answer='Fixture '+role+' complete'
+                    test=lambda name,code:{'type':'tool_use','part':{'tool':'shell','id':name,'state':{'status':'completed','input':{'command':'python3 -m unittest'},'metadata':{'exit':code}}}}
+                    if role=='build':
                         if mode!='claims-only':
                             (project/'calculator.py').write_text('def add(a,b): return a+b\n' if mode!='broken-source' else 'def add(a,b): return a-b\n')
                             (project/'test_calculator.py').write_text('import unittest\nfrom calculator import add\nclass Tests(unittest.TestCase):\n def test_positive(self):self.assertEqual(add(2,3),5)\n def test_negative(self):self.assertEqual(add(-2,3),1)\n def test_zero(self):self.assertEqual(add(0,0),0)\n')
                             (project/'README.md').write_text('python3 -m unittest -v\n')
-                        events=[] if mode=='missing-exit' else [
-                            {'type':'tool_use','part':{'tool':'shell','id':'first','state':{'status':'completed','input':{'command':'python3 -m unittest'},'metadata':{'exit':1}}}},
-                            {'type':'tool_use','part':{'tool':'shell','id':'second','state':{'status':'completed','input':{'command':'python3 -m unittest'},'metadata':{'exit':0}}}}]
-                        answer='Fixture project task complete'
+                        if mode!='missing-exit':events=[test('first',1),test('second',0)]
                     else:
                         review={'token':(project/'.cortex-review-token.txt').read_text().strip(),'answer_2_3':5,
                                 'files':['calculator.py','test_calculator.py'],'summary':'Fixture review'}
-                        (project/'hermes-review.json').write_text(json.dumps(review))
+                        (project/'review.json').write_text(json.dumps(review))
                         if mode=='modified-review-source':(project/'calculator.py').write_text('def add(a,b): return 0\n')
-                        events=[] if mode=='missing-exit' else [
-                            {'type':'tool_use','name':'terminal','input':{'command':'python3 -m unittest'}},
-                            {'type':'tool_result','name':'terminal','output':json.dumps({'exit_code':0,'output':'OK'})}]
-                        answer='Fixture review complete'
-                if agent=='opencode':
-                    events+=[{'type':'text','sessionID':session,'part':{'text':answer}},
-                             {'type':'step_finish','sessionID':session,'part':{'reason':'stop'}}]
-                else:events+=[{'type':'result','session_id':session,'exit_code':0,'text':answer}]
+                        if mode!='missing-exit':events=[test('review',0)]
+                events+=[{'type':'text','sessionID':session,'part':{'text':answer}},
+                         {'type':'step_finish','sessionID':session,'part':{'reason':'stop'}}]
                 text='\n'.join(json.dumps(event) for event in events)
                 return subprocess.CompletedProcess(argv,0,text),{'argv':argv,'exit':0,'output':'explicit protocol fixture'}
             run(work,execute,rows,report,lambda:None,lambda value:value)
@@ -79,17 +74,21 @@ class WorkloadEvidenceTest(unittest.TestCase):
     def test_missing_command_exit_evidence_stays_blocked(self):
         rows,workflow=self.exercise('missing-exit')
         self.assertEqual('BLOCKED',rows['O09']['status'])
-        self.assertEqual('BLOCKED',workflow['stages']['hermes_review_and_tests']['status'])
+        self.assertEqual('BLOCKED',workflow['stages']['review_and_tests']['status'])
         self.assertEqual('BLOCKED',workflow['status'])
 
     def test_review_cannot_silently_modify_the_protected_source(self):
         rows,workflow=self.exercise('modified-review-source')
         self.assertEqual('FAIL',rows['I05']['status']);self.assertEqual('FAIL',workflow['status'])
 
+    def test_the_review_must_come_from_a_second_session(self):
+        rows,workflow=self.exercise('same-session')
+        self.assertEqual('FAIL',rows['I05']['status']);self.assertEqual('FAIL',workflow['status'])
+
     def test_continuation_requires_the_same_real_session_id(self):
         rows,workflow=self.exercise('wrong-session')
-        self.assertEqual('FAIL',workflow['stages']['opencode_continuation']['status'])
-        self.assertEqual('FAIL',workflow['stages']['hermes_continuation']['status'])
+        self.assertEqual('FAIL',workflow['stages']['build_continuation']['status'])
+        self.assertEqual('FAIL',workflow['stages']['review_continuation']['status'])
 
     def test_complete_evidence_fixture_runs_real_host_unittests(self):
         rows,workflow=self.exercise()

@@ -121,7 +121,7 @@ The workstation builder installs Ubuntu's `gh` package, then replaces `/usr/bin/
 
 The separately shipped pnpm 10.34.7 archive is likewise matched between the APK and rootfs against the workstation manifest. The builder now requires a fixed SHA-512 pin, cross-checked against two independent Corepack packageManager declarations, to agree with registry metadata and downloaded bytes. Upstream: [pnpm registry metadata](https://registry.npmjs.org/pnpm/10.34.7). Preserve exact license notices and inspect bundled dependencies before redistribution clearance.
 
-Other separate payloads still requiring exact-revision/source and license evidence include OpenCode 2.4.0, Hermes and its sealed dependencies, the patched Ubuntu bootstrap/development overlay and the Python wheel. An installed-package list cannot substitute for those reviews. Preserve existing notices and corresponding-source artifacts. Do not infer clearance from a successful hash check.
+Other separate payloads still requiring exact-revision/source and license evidence include OpenCode 2.4.0, the patched Ubuntu bootstrap/development overlay and the Python wheel. An installed-package list cannot substitute for those reviews. Preserve existing notices and corresponding-source artifacts. Do not infer clearance from a successful hash check.
 
 ### Exact upstream project licenses
 
@@ -132,7 +132,7 @@ The shipped `android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPST
 | Cortex 1.30.11 | [c3d3f4a](https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0) | Apache-2.0 |
 | GitHub CLI 2.46.0 | [b54f7a3](https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58) | MIT |
 | OpenCode 2.4.0 | [44aed4f](https://github.com/anomalyco/opencode/tree/44aed4fd144611879046ae923c25541f913780ad) | MIT |
-| Hermes | [8fc0374](https://github.com/NousResearch/hermes-agent/tree/8fc0374447313e276f6b9a2764bfc750190c966a) | MIT |
+| uv 0.13.5 | [0.13.5](https://github.com/astral-sh/uv/tree/0.13.5) | MIT or Apache-2.0 |
 | pnpm 10.34.7 | [f2c3feb](https://github.com/pnpm/pnpm/tree/f2c3feb5e3464ed8353534536bf78bd4a3ee885a) | MIT |
 | python-pptx 1.0.2 | [278b47b](https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be) | MIT |
 

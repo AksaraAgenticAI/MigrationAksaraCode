@@ -65,7 +65,7 @@ data class AksaraDeviceMargins(val horizontal: Dp, val top: Dp, val bottom: Dp)
 /** Shared glass dimensions: pill controls stay equal within their respective rows. */
 object AksaraGlassTokens {
     val capsuleBlur = 16.dp
-    /** Shared backdrop blur for Main Chat, OpenCode and Hermes message bubbles. */
+    /** Shared backdrop blur for Main Chat and OpenCode message bubbles. */
     val bubbleBlur = 3.dp
     // One modal material for sheets, settings, approvals and registered dialogs.
     val modalBlur = 8.dp

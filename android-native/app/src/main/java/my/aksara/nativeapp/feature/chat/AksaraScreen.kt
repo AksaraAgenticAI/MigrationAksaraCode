@@ -1007,7 +1007,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         if(value=="library-shortcut"){literarySearchId=-1;overlay="library";return}
         if(value=="novel"){overlay="library";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
-        if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
+        if(value in setOf("launch-ubuntu","launch-opencode")){
             overlay=null
             // CortexPreviewScreen consumes requestedSlot and selects its native agent panel.
             workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()

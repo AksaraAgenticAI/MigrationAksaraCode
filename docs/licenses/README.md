@@ -14,14 +14,20 @@ Every file in a published release of Aksara has an owner, a licence and a source
 
 The licence of an Ubuntu package is quoted from its own copyright document. A package often names several, because its files differ.
 
-## Problems
+## Problems, and what happened to them
 
-| Component | Why | What solves it |
+The release above is the last one with these parts. They are removed from the source, so the next release does not contain them.
+
+| Component | Why | Now |
 |---|---|---|
-| Google Widevine CDM, in the Chromium of Hermes | Its licence forbids distribution without an agreement with Google | Leave it out of the archive. That browser then cannot play protected films |
-| Bitwarden Secrets Manager CLI (`bws`), in the tools of Hermes | Section 3.4 of its licence forbids redistribution | Leave it out of the archive. Hermes downloads it by itself when a person sets up Bitwarden |
-| `com.evernote:android-state`, in Stream | EPL-1.0, which the FSF lists as incompatible with the GPL. It is linked into the same program as GPL and AGPL code. NewPipe itself uses it | Replace it in Stream with Android's own saved state |
-| Bun module left in `/tmp` | A leftover of the build without a stated licence | Leave it out of the archive |
+| Google Widevine CDM, in the Chromium of Hermes | Its licence forbids distribution without an agreement with Google | Removed with Hermes |
+| Bitwarden Secrets Manager CLI (`bws`), in the tools of Hermes | Section 3.4 of its licence forbids redistribution | Removed with Hermes |
+| Bun module left in `/tmp` | A leftover of the build without a stated licence | The build deletes it |
+| `com.evernote:android-state`, in Stream | EPL-1.0, which the FSF lists as incompatible with the GPL. It was linked into the same program as GPL and AGPL code. NewPipe itself uses it | Replaced by Aksara's own `SavedFields`, on Android's saved state |
+
+Hermes Agent is removed completely, with everything that only it brought: its Chromium, `iron-proxy`, `llama.cpp`, `cua-driver`, a static FFmpeg, its own CPython and its Python and Node.js packages. `uv` stays, installed from its own release (MIT or Apache-2.0).
+
+The lists still describe the release examined. Repeat the inventory on the next release to confirm the removal.
 
 ## Conditions to keep
 

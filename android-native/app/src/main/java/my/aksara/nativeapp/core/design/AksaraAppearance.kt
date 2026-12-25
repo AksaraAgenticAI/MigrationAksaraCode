@@ -437,7 +437,6 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "failed before stop"->"Gagal sebelum dihenti"
         "approval required"->"Kelulusan diperlukan"
         "permission / approval required"->"Kebenaran / kelulusan diperlukan"
-        "hermes approval required"->"Kelulusan Hermes diperlukan"
         "approval / policy block"->"Disekat oleh kelulusan / polisi"
         "provider authentication failed"->"Pengesahan provider gagal"
         "model / provider configuration"->"Konfigurasi model / provider"

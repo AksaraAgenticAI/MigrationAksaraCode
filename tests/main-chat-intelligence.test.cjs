@@ -94,7 +94,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(report,/\.put\("title",title\)/);assert.match(report,/\.put\("description",description\)/);
 
  const provider=read("feature/chat/ProviderHealthContent.kt");
- assert.doesNotMatch(provider,/opencode|hermes/i);
+ assert.doesNotMatch(provider,/opencode/i);
  assert.match(provider,/Modifier\.size\(ProviderListIconSize\)/);
  const brand=read("feature/chat/ProviderBrandIcon.kt");
  assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
@@ -275,21 +275,11 @@ test("MCP approval is bound to the selected registration and cancellable transpo
 test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
  assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
- assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw if\(hermes\)HermesOutcomeUnverified\(\) else OpenCodeOutcomeUnverified\(\)/);
+ assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw OpenCodeOutcomeUnverified\(\)/);
  assert.match(core,/catch\(e:AgentOutcomeUnverified\)\{outcome="unknown"/);
  assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)&&approvalNonce\.isEmpty\(\)/);
  assert.match(events,/pending\[call\]=key/);
  assert.match(events,/EngineeringRoutePolicy\.completedOpenCodeStep\(reason\)/);
-});
-
-test("Main Chat and Code share finite Hermes stream arguments and verified receipt contract",()=>{
- const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
- assert.match(core,/EngineeringRoutePolicy\.hermesStreamArgs\(folder\.absolutePath\)/);
- assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
- assert.match(core,/running\.outputStream\.use\{if\(hermes\)it\.write/);
- assert.match(events,/hermesResultSeen\|\|identity\?\.accepts\(session\)!=true/);
- assert.match(events,/EngineeringRoutePolicy\.completedHermesResult\(j\.opt\("exit_code"\)\)/);
- assert.match(policy,/exitCode is Int&&exitCode==0/);
 });
 
 test("Main Chat and Code share dispatch identity and refuse unrelated bridge receipts",()=>{
@@ -301,7 +291,8 @@ test("Main Chat and Code share dispatch identity and refuse unrelated bridge rec
 test("Cortex finite OpenCode uses private bridge identity without implicit approval",()=>{
  const core=read("feature/chat/AutonomousCore.kt"),events=read("feature/chat/AutonomousOpenCodeProgress.kt");
  assert.match(core,/environment\(\)\["AKSARA_NATIVE_FINITE"\]="1"/);
- assert.match(core,/AutonomousOpenCodeProgress\(hermesJob,openCodeJob,interactive=approve!=null\)/);
+ assert.match(core,/AutonomousOpenCodeProgress\(openCodeJob,interactive=approve!=null\)/);
+ assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
  assert.match(events,/identity\?\.accepts\(job,session,admission\)!=true/);
  assert.match(events,/cortex_opencode_permission_required/);
 });

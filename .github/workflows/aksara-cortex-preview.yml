@@ -146,7 +146,7 @@ jobs:
         run: |
           bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
           cd "$RUNNER_TEMP/workstation"
-          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt hermes-toolsets.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz gh-linux-arm64 tar-cortex-source.tar.gz tar-compatibility-smoke.txt final-tar-compatibility-smoke.txt > WORKSTATION-SHA256SUMS
+          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz gh-linux-arm64 tar-cortex-source.tar.gz tar-compatibility-smoke.txt final-tar-compatibility-smoke.txt > WORKSTATION-SHA256SUMS
       - name: Save verified workstation immediately
         if: steps.workstation-verify.outputs.source != 'cache'
         continue-on-error: true
@@ -375,7 +375,7 @@ jobs:
               assert b'AKSARA_LOCAL_TERMUX_PTY_MASTER_REPAIR_V1' in pty, 'APK selected legacy Termux PTY instead of the repaired local library'
               assert 'assets/bootstrap-arm64.tar.zst' not in names
               assert 'assets/workstation-download.json' in names
-              for p in ['lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE','assets/libcortex-hook-arm64.so','assets/cortex-foundation/aksara-acceptance.py','assets/cortex-foundation/aksara-hermes-diagnose.py','assets/cortex-foundation/aksara-agent-verify.py','assets/cortex-foundation/aksara_process_capture.py','assets/cortex-foundation/aksara_agent_protocol.py','assets/cortex-foundation/aksara_agent_workloads.py','assets/cortex-foundation/aksara_binary_transaction.py','assets/cortex-foundation/aksara_hermes_bridge.py','assets/cortex-foundation/aksara_opencode_bridge.py']:
+              for p in ['lib/arm64-v8a/libcortex-exec.so','lib/arm64-v8a/libcortex-pty.so','assets/cortex-licenses/LICENSE','assets/libcortex-hook-arm64.so','assets/cortex-foundation/aksara-acceptance.py','assets/cortex-foundation/aksara-agent-verify.py','assets/cortex-foundation/aksara_process_capture.py','assets/cortex-foundation/aksara_agent_protocol.py','assets/cortex-foundation/aksara_agent_workloads.py','assets/cortex-foundation/aksara_binary_transaction.py','assets/cortex-foundation/aksara_opencode_bridge.py']:
                   assert p in names,p
               assert names.intersection({'assets/devpkgs-arm64.tar','assets/devpkgs-arm64.tar.gz'}), 'Missing glibc development overlay'
               import hashlib,json

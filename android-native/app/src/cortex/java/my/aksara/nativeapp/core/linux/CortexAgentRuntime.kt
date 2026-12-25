@@ -30,15 +30,14 @@ internal object CortexAgentRuntime {
     fun detected(context:Context,id:String):Boolean = health(context,id) in setOf("Installed","Setup Required","Verified")
     fun health(context:Context,id:String):String = health(context,id,verifyScripts=true)
     fun healthSnapshot(context:Context):Map<String,String> {
-        val agents=listOf("opencode","hermes")
-        if(!installed(context))return agents.associateWith{"Not Installed"}
+        if(!installed(context))return mapOf("opencode" to "Not Installed")
         try { CortexPreviewRuntime.prepareAgentScripts(context) }
-        catch(_:Exception){return agents.associateWith{"Unknown"}}
-        return agents.associateWith{health(context,it,verifyScripts=false)}
+        catch(_:Exception){return mapOf("opencode" to "Unknown")}
+        return mapOf("opencode" to health(context,"opencode",verifyScripts=false))
     }
     private fun health(context:Context,id:String,verifyScripts:Boolean):String {
         if(!installed(context))return "Not Installed"
-        if (id !in setOf("opencode","hermes")) return "Unknown"
+        if (id != "opencode") return "Unknown"
         var process: Process? = null
         val log = runCatching { File.createTempFile("cortex-health-", ".txt",context.cacheDir) }.getOrNull() ?: return "Unknown"
         return try {
@@ -66,14 +65,10 @@ internal object CortexAgentRuntime {
         require(installed(context) && command.isNotEmpty() && folder.isDirectory)
         val scriptIndex=command.indexOf("/usr/local/bin/aksara-agents")
         if(scriptIndex>=0&&verifyScripts) CortexPreviewRuntime.prepareAgentScripts(context)
-        val projectIndex=command.indexOf("/usr/local/bin/aksara-workspace")
-        val hermesAppIdentity=scriptIndex>=0&&command.getOrNull(scriptIndex+2)=="hermes" ||
-            (projectIndex>=0&&command.getOrNull(projectIndex+1)=="turn"&&command.getOrNull(projectIndex+4)=="hermes")
         val argv=CortexPreviewRuntime.agentArgv(context,"-c","cd -- \"\$1\" || exit 1; shift; exec \"\$@\"", "aksara",folder.absolutePath,*command.toTypedArray())
         return ProcessBuilder(listOf(CortexPreviewRuntime.runner(context).absolutePath)+argv.drop(1)).directory(folder).apply{
             environment().clear()
-            CortexPreviewRuntime.agentEnv(context,hermesAppIdentity).forEach { value->environment()[value.substringBefore('=')]=value.substringAfter('=') }
-            environment()["HERMES_HOME"]=CortexPreviewRuntime.agentPath(context,File(home(context),".hermes").absolutePath)
+            CortexPreviewRuntime.agentEnv(context).forEach { value->environment()[value.substringBefore('=')]=value.substringAfter('=') }
         }
     }
 }

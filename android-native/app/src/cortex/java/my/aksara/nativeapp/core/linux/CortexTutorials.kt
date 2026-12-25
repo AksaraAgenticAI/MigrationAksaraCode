@@ -6,7 +6,7 @@ internal data class CortexTutorialStep(val text:Bilingual,val command:String="")
 /** A place a tutorial opens: [route] is a workspace page, or the terminal itself. */
 internal enum class CortexTutorialPlace(val label:String,val route:String) {
     TERMINAL("Terminal",""),SSH("SSH","SSH"),GITHUB("GitHub","GitHub"),UBUNTU("Ubuntu","Settings:Ubuntu"),
-    OPENCODE("OpenCode","Settings:OpenCode"),HERMES("Hermes","Settings:Hermes"),PACKAGES("Packages","Packages"),
+    OPENCODE("OpenCode","Settings:OpenCode"),PACKAGES("Packages","Packages"),
     DOCTOR("Doctor","Doctor"),KEYBOARD("Keyboard","Settings:Keyboard"),STORAGE("Storage","Storage"),
     MONITOR("System Monitor","Settings:Runtime"),PROJECTS("Projects","Projects"),BACKUP("Backup","Backup")
 }
@@ -35,7 +35,6 @@ internal object CortexTutorials {
     private val github=b("GitHub","GitHub")
     private val ssh=b("SSH","SSH")
     private val opencode=b("OpenCode","OpenCode")
-    private val hermes=b("Hermes","Hermes")
     private val packages=b("Packages","Pakej")
     private val projects=b("Projects","Projek")
     private val storage=b("Storage","Storan")
@@ -51,7 +50,7 @@ internal object CortexTutorials {
         CortexTutorial("find-your-way",start,b("Find your way in Cortex","Kenal ruang Cortex"),
             b("Two buttons and one line are enough.","Dua butang dan satu baris sudah cukup."),listOf(
                 s("The button at the top left opens the Dashboard: SSH, GitHub, Ubuntu, OpenCode, Projects, Backup, Packages, Doctor, Keyboard and Storage.","Butang kiri atas buka Dashboard: SSH, GitHub, Ubuntu, OpenCode, Projects, Backup, Packages, Doctor, Keyboard dan Storage."),
-                s("The button at the top right opens Settings, where Hermes and “System Monitor” are.","Butang kanan atas buka Settings, tempat Hermes dan “System Monitor”."),
+                s("The button at the top right opens Settings, where OpenCode and “System Monitor” are.","Butang kanan atas buka Settings, tempat OpenCode dan “System Monitor”."),
                 s("The line at the bottom takes a command, or a task in your own words.","Baris di bawah menerima arahan, atau tugasan dengan ayat sendiri.")),
             b("If the line cannot be used, Ubuntu is not ready yet. Wait, or open Doctor.","Kalau baris itu tidak boleh digunakan, Ubuntu belum sedia. Tunggu, atau buka Doctor."),CortexTutorialPlace.TERMINAL),
         CortexTutorial("command-or-task",start,b("Command or task","Arahan atau tugasan"),
@@ -59,7 +58,7 @@ internal object CortexTutorials {
                 s("A command runs at once.","Arahan terus dijalankan.","ls -lah"),
                 s("A task is written as you would say it, for example: make a small web page about cats. Read the approval, then allow it.","Tugasan ditulis macam bercakap, contohnya: buat laman web kecil tentang kucing. Baca kelulusan, kemudian benarkan."),
                 s("When Cortex is not sure, it keeps your line and asks. Choose “Run in Terminal” or “Send to Agent”.","Bila Cortex tidak pasti, ia simpan ayat anda dan bertanya. Pilih “Jalankan di Terminal” atau “Hantar kepada Agent”.")),
-            b("If it says the agent is not ready, install OpenCode or Hermes first.","Kalau ia kata agen belum sedia, pasang OpenCode atau Hermes dahulu."),CortexTutorialPlace.TERMINAL),
+            b("If it says the agent is not ready, install OpenCode first.","Kalau ia kata agen belum sedia, pasang OpenCode dahulu."),CortexTutorialPlace.TERMINAL),
 
         CortexTutorial("folders",terminal,b("Move between folders","Bergerak antara folder"),
             b("Know where you are before you change anything.","Tahu di mana anda berada sebelum ubah apa-apa."),listOf(
@@ -166,19 +165,6 @@ internal object CortexTutorials {
                 s("Read each approval before you allow it.","Baca setiap kelulusan sebelum benarkan."),
                 s("Check what really changed.","Semak apa yang betul-betul berubah.","git diff --stat && git diff")),
             b("If it went wrong, throw away the change to one file with git restore and its name.","Kalau tersilap, buang perubahan satu fail dengan git restore dan namanya."),CortexTutorialPlace.OPENCODE),
-
-        CortexTutorial("hermes-install",hermes,b("Install and ask Hermes","Pasang dan tanya Hermes"),
-            b("Hermes plans and works through longer tasks. Without your own key it looks for a free model.","Hermes merancang dan membuat tugasan panjang. Tanpa kunci sendiri ia mencari model percuma."),listOf(
-                s("Open Hermes in Settings and tap “Open Hermes Agent”.","Buka Hermes dalam Settings dan tekan “Open Hermes Agent”."),
-                s("Tap “Install & Verify Agent” and wait. This is a large download.","Tekan “Pasang & Sahkan Agent” dan tunggu. Muat turunnya besar."),
-                s("Write a task with a clear end, for example: compare two note apps in a table.","Tulis tugasan yang ada penghujung, contohnya: bandingkan dua app nota dalam jadual.")),
-            b("Run Hermes' own check in the terminal: aksara-agents doctor","Jalankan semakan Hermes sendiri di terminal: aksara-agents doctor"),CortexTutorialPlace.HERMES),
-        CortexTutorial("hermes-backup",hermes,b("Back up Hermes","Backup Hermes"),
-            b("Its memory and settings in one file.","Memori dan tetapannya dalam satu fail."),listOf(
-                s("Close every Hermes session.","Tutup semua sesi Hermes."),
-                s("Make the backup and type SETUJU when it asks.","Buat backup dan taip SETUJU bila ditanya.","aksara-agents backup hermes"),
-                s("Keep the file private: it holds your API keys.","Simpan fail itu sebagai peribadi: ia mengandungi kunci API anda.")),
-            b("If it says the session is busy, a Hermes session is still open.","Kalau ia kata sesi sibuk, masih ada sesi Hermes yang terbuka."),CortexTutorialPlace.TERMINAL),
 
         CortexTutorial("packages-group",packages,b("Install the developer tools","Pasang alat pembangun"),
             b("Git, Python, Node.js, compilers and more, by group.","Git, Python, Node.js, compiler dan lain-lain, ikut kumpulan."),listOf(

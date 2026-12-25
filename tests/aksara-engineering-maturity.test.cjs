@@ -426,8 +426,8 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
 
   const provider=read(main+"feature/chat/ProviderHealthContent.kt");
   // The AI Models directory no longer duplicates Cortex agent status; the agents keep their Cortex owner.
-  assert.doesNotMatch(provider,/opencode|hermes|Agentic/i);
-  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/HERMES\("Hermes Agent","hermes-agent"/);
+  assert.doesNotMatch(provider,/opencode|Agentic/i);
+  assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/OPENCODE\("OpenCode","opencode"/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");

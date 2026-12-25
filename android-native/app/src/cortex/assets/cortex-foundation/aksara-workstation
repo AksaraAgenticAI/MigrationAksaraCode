@@ -2,7 +2,6 @@
 # Local-only real workload probes. No provider calls and no package mutation.
 set -euo pipefail
 test "$(uname -m)" = aarch64
-export HERMES_DISABLE_LAZY_INSTALLS=1
 export UV_OFFLINE=1
 if [ "${1:-}" = "--full-capability" ]; then
   printf '%s\n' 'This installs the expanded terminal toolset into the existing Ubuntu rootfs. It needs network access and about 750 MiB free space. Your HOME and projects are not removed.'
@@ -38,7 +37,7 @@ digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
 if digest != '160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba':
     raise RuntimeError('PPTX repair wheel integrity mismatch')
 site = pathlib.Path(numpy.__file__).resolve().parent.parent
-# Use the same active system site as NumPy, not Hermes or a user virtualenv.
+# Use the same active system site as NumPy, not a user virtualenv.
 root = pathlib.Path(os.environ['CORTEX_ROOT']).resolve()
 # The native hook can return either a physical rootfs path or a virtual Ubuntu path.
 if site.is_relative_to(pathlib.Path('/usr/lib')) and site.name == 'dist-packages':
@@ -101,7 +100,7 @@ else
 fi
 
 tool_fail=0
-for tool in git gh readelf gdb patch diff nano java javac /usr/bin/strace python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2c dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode hermes pkg aksara-capabilities aksara-setup-storage aksara-native; do
+for tool in git gh readelf gdb patch diff nano java javac /usr/bin/strace python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2c dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode uv uvx pkg aksara-capabilities aksara-setup-storage aksara-native; do
   if ! command -v "$tool" >/dev/null; then
     echo "TOOL FAIL $tool missing"
     tool_fail=1
@@ -148,12 +147,6 @@ if timeout --kill-after=5s 60 opencode --version; then
   echo "OPENCODE PASS"
 else
   echo "OPENCODE FAIL"
-  tool_fail=1
-fi
-if timeout --kill-after=5s 90 hermes --version && timeout --kill-after=5s 120 hermes tools list >/dev/null; then
-  echo "HERMES PASS"
-else
-  echo "HERMES FAIL"
   tool_fail=1
 fi
 scratch=$(mktemp -d)

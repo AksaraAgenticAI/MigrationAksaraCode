@@ -4,13 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AutonomousSetupPreflightTest {
-    private fun warning(command:String,linux:Boolean=false,hermes:Boolean=false,opencode:Boolean=false,python:Boolean=false,ffmpeg:Boolean=false)=
-        AutonomousRuntimeCatalog.setupWarning(AutonomousCore.parse(command),linux,hermes,opencode,python,ffmpeg)
+    private fun warning(command:String,linux:Boolean=false,opencode:Boolean=false,python:Boolean=false,ffmpeg:Boolean=false)=
+        AutonomousRuntimeCatalog.setupWarning(AutonomousCore.parse(command),linux,opencode,python,ffmpeg)
 
     @Test fun remoteBenchmarkDoesNotRequireUnrelatedLocalAgents(){
         assertNull(warning("/agent benchmark providers"))
-        assertNull(warning("/agent benchmark providers",linux=true,hermes=true))
-        assertNull(warning("/agent benchmark providers",linux=true,hermes=true,opencode=true))
+        assertNull(warning("/agent benchmark providers",linux=true,opencode=true))
         assertNotNull(warning("/agent run team: bina kalkulator"))
     }
     @Test fun nativeDocumentsAreNotBlockedByMissingLinux(){
@@ -20,8 +19,8 @@ class AutonomousSetupPreflightTest {
     @Test fun agentSetupFollowsActualRoute(){
         assertNotNull(warning("/agent run project: bina kalkulator",linux=true))
         assertNull(warning("/agent run project: bina kalkulator",linux=true,opencode=true))
-        assertNotNull(warning("/agent run team: bina kalkulator",linux=true,opencode=true))
-        assertNull(warning("/agent run team: bina kalkulator",linux=true,hermes=true,opencode=true))
+        assertNotNull(warning("/agent run team: bina kalkulator",linux=true))
+        assertNull(warning("/agent run team: bina kalkulator",linux=true,opencode=true))
         assertNotNull(warning("/agent run python: print(2)",linux=true))
         assertNull(warning("/agent run python: print(2)",linux=true,python=true))
         assertNotNull(warning("/agent buat video animasi neuron 10 saat",linux=true))

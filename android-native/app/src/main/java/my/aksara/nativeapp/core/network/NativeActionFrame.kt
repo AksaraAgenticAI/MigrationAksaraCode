@@ -37,7 +37,7 @@ internal object NativeActionSchema {
             "live.weather","live.prayer"->text(prompt,55,false)&&!prompt.contains("://")&&'\n' !in prompt
             "today.crypto"->prompt.isEmpty()||prompt.split(',').map{it.trim()}.let{it.isNotEmpty()&&it.all{s->s in cryptoSymbols}}
             "today.github"->prompt in setOf("","gateway")
-            "linux.inventory"->prompt in setOf("","all","agents:opencode","agents:hermes","agents:all")||prompt in linuxPackages
+            "linux.inventory"->prompt in setOf("","all","agents:opencode","agents:all")||prompt in linuxPackages
             "linux.probe"->prompt in probeBinaries
             "provider.health"->prompt.isEmpty()||prompt=="full"||prompt.matches(Regex("[a-z0-9_-]{1,40}"))
             else->prompt.isEmpty()
@@ -120,7 +120,7 @@ internal object NativeActionSchema {
         "memory.manage"->"memory.manage (change the owner's saved memory only when they ask to remember, correct, update or forget something about themselves; op: add|replace|delete; target: the existing item in the owner's own words; value and topic: the owner's own words; kind: fact|preference; prompt empty)"
         "today.crypto"->"today.crypto (live crypto price; prompt: comma list of "+cryptoSymbols.joinToString(",")+" or empty for all)"
         "today.github"->"today.github (latest Aksara development commits; prompt: empty, or gateway)"
-        "linux.inventory"->"linux.inventory (installed Linux tools; prompt: empty, all, one package ("+linuxPackages.joinToString(",")+"), or agents:opencode|agents:hermes|agents:all)"
+        "linux.inventory"->"linux.inventory (installed Linux tools; prompt: empty, all, one package ("+linuxPackages.joinToString(",")+"), or agents:opencode|agents:all)"
         "linux.probe"->"linux.probe (run a binary's version check; prompt: one of "+probeBinaries.joinToString(",")+")"
         "provider.health"->"provider.health (Adaptive provider diagnostics; prompt: empty, full, or one provider id)"
         "system.monitor"->"system.monitor (device RAM, battery, storage, thermal; prompt empty)"
