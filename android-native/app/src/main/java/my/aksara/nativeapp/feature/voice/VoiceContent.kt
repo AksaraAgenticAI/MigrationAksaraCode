@@ -173,7 +173,7 @@ private fun voiceStyleInstruction():String=
         onPushToTalk={enabled->
             client.setPushToTalk(enabled)
             preferences.edit().putBoolean("push_to_talk",enabled).apply()
-        },onTalkHeld=client::setTalkHeld,
+        },onTalkHeld=client::setTalkHeld,mouth=client::mouth,
         onCorrectCaption=client::sendCaptionCorrection,
         captionsEnabled=captionsVisible,onCaptions={ enabled->
             captionsVisible=enabled

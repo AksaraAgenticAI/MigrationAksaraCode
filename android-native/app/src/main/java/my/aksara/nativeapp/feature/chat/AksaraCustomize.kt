@@ -67,6 +67,7 @@ private val liveWallpaperOptions=listOf(
     "language"->uiLabel("App Language","Bahasa Aplikasi")
     "colors"->uiLabel("Colors","Warna")
     "wallpaper"->uiLabel("Wallpaper","Gambar Latar")
+    "character"->uiLabel("Character","Watak")
     else->uiLabel("Customize","Personalisasi")
 }
 @Composable internal fun AksaraCustomize(page:String,onPage:(String)->Unit) {
@@ -140,12 +141,14 @@ private val liveWallpaperOptions=listOf(
             else AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{notice="";photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
             if(notice.isNotBlank()) AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
         }
+        "character"->SaraPage()
         else->{
             AksaraSettingsCluster {
                 AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")})
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")})
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")})
+                AksaraSettingsRow(AksaraCustomizeTitle("character"),"account",{onPage("character")})
             }
             AksaraSettingsCluster {
                 AksaraText(uiLabel("Visual Effects","Kesan Visual"),size=12f,weight=600)

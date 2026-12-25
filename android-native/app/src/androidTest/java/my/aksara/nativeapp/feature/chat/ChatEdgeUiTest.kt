@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.feature.sara.*
 import android.graphics.PixelFormat
 import android.graphics.RuntimeShader
 import android.hardware.HardwareBuffer
@@ -50,6 +51,22 @@ class ChatEdgeUiTest {
             val programs = LiveWallpaperShaders.source(id).map { RuntimeShader(it) }
             scene.paint(1080f, 2400f, .2f, -.1f) { program, _, _, _, _, uniforms -> uniforms(programs[program]) }
         }
+    }
+
+    /** Sara is drawn by OpenGL on a thread of her own, and her frames are pictures that a screen can use. */
+    @Test fun saraIsDrawnAndMoves() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val frames = java.util.concurrent.Semaphore(0)
+        val stage = SaraStage(context, SaraSource(null, 0), SaraLook(SaraShot.WAIST, .1f, floatArrayOf(1f, 1f, 1f)), true, { it.speaking = true; it.mouth[0] = 1f }) { frames.release() }
+        try {
+            stage.size(360, 480); stage.resume()
+            assertTrue("no frame", frames.tryAcquire(3, 60, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue("she cannot be drawn here", !stage.failed)
+            val seen = checkNotNull(checkNotNull(stage.frame).copy(android.graphics.Bitmap.Config.ARGB_8888, false))
+            assertTrue("empty beside her", android.graphics.Color.alpha(seen.getPixel(4, 4)) == 0)
+            assertTrue("solid where she stands", android.graphics.Color.alpha(seen.getPixel(180, 300)) == 255)
+            assertTrue((0 until 60).map { seen.getPixel(100 + it * 2, 60 + it * 5) }.toSet().size > 20)
+        } finally { stage.close() }
     }
 
     /** The phone's own wallpaper has no Compose window: the painter must reach a bare Android surface. */

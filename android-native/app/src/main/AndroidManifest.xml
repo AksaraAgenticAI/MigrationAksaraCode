@@ -50,6 +50,10 @@
             <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/phone_wallpaper_rose" />
         </service>
+        <service android:name=".feature.chat.SaraPhoneWallpaper" android:label="Sara in the Mist" android:exported="true" android:enabled="@bool/phone_live_wallpaper" android:process=":wallpaper" android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/phone_wallpaper_sara" />
+        </service>
         <!-- They only start the process of an app of the Dashboard. See AppWarmUp. -->
         <service android:name=".core.apps.WarmMusic" android:exported="false" android:process=":music" />
         <service android:name=".core.apps.WarmStream" android:exported="false" android:process=":stream" />

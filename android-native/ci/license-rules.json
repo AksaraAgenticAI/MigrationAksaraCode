@@ -299,6 +299,12 @@
    "licence": "Apache-2.0",
    "source": "https://github.com/tesseract-ocr/tessdata_fast"
   },
+  "sara": {
+   "name": "Victoria Rubin, the character Sara",
+   "licence": "CC0-1.0",
+   "source": "https://github.com/madjin/vrm-samples",
+   "note": "VRoid sample model by pixiv Inc. The licence is stated in the file itself. Added after the release examined."
+  },
   "fonts": {
    "name": "DM Sans, Inter, JetBrains Mono, Manrope and Space Grotesk",
    "licence": "OFL-1.1",
@@ -430,6 +436,10 @@
   {
    "path": "^assets/tessdata/",
    "component": "tessdata"
+  },
+  {
+   "path": "^assets/sara/sara\\.vrm$|^res:drawable/sara_in_the_mist$",
+   "component": "sara"
   },
   {
    "path": "^res:font/(dm_sans|inter_|jetbrains|manrope|space_grotesk)|^assets/fonts/",

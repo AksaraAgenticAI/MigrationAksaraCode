@@ -226,7 +226,9 @@ test("Studio and Voice pickers have exclusive presentation state",()=>{
   assert.doesNotMatch(v,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
   assert.match(v,/fluidityBackProgress\(enabled=voiceDialog!=null/);
   assert.match(v,/LocalFluidityBackProgress provides pickerBack/);
-  assert.match(v,/aksaraBouncyClick\(onClick=onClose\)/);
+  // One red glass ends a session and stops a reading.
+  assert.match(v,/EditorialEnd\("end",endCallDescription,onClose,/);
+  assert.match(read(main+"feature/library/EditorialLayout.kt"),/fun EditorialEnd\([\s\S]{0,200}aksaraBouncyClick\(onClick=onClick\)/);
 });
 
 

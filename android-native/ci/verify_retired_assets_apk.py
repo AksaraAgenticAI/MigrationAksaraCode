@@ -28,8 +28,12 @@ def inspect(apk):
         retired_media += [name for name in names if pathlib.PurePosixPath(name).name.startswith("humanistic_music_player")]
         if retired_media:
             raise ValueError("Retired media application packaged: " + ", ".join(retired_media))
-        if any(name.startswith("assets/sara/") or pathlib.PurePosixPath(name).name.startswith("sara_") for name in names):
-            raise ValueError("Retired companion resources in APK")
+        # The first Sara was retired. The VRM character has the same name, and only these two files.
+        character = {"sara.vrm", "sara_in_the_mist.webp"}
+        companion = [name for name in names if (name.startswith("assets/sara/") or pathlib.PurePosixPath(name).name.startswith("sara_"))
+                     and pathlib.PurePosixPath(name).name not in character]
+        if companion:
+            raise ValueError("Retired companion resources in APK: " + ", ".join(companion))
     with apk.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     return {"apk_bytes": apk.stat().st_size, "sha256": digest,
