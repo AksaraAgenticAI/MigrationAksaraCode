@@ -30,6 +30,17 @@ internal object FluidityTypography {
     val literaryDialog by lazy { FontFamily(Font(R.font.manrope_variable,weight=FontWeight.SemiBold,
         variationSettings=FontVariation.Settings(FontVariation.weight(600)))) }
     val mono by lazy { FontFamily(Font(R.font.jetbrains_mono_regular)) }
+    /**
+     * Creates the four typefaces of the first chat screen: the composer, the header and the composer's placeholder in this
+     * family, and the sentence above the chat in the general one. Compose shares one typeface cache in a process and
+     * otherwise creates them one by one while it measures the first frame. Safe on any thread: a text that comes first
+     * creates its typeface itself, as before.
+     */
+    fun warm(context: android.content.Context) {
+        val resolver = androidx.compose.ui.text.font.createFontFamilyResolver(context.applicationContext)
+        for (weight in intArrayOf(550, 700, 500)) resolver.resolve(body, FontWeight(weight))
+        resolver.resolve(AksaraTypography.body, FontWeight(700))
+    }
 }
 
 // V4 physical lens: samples the real scene (wallpaper frame, live or static) through the shared Haze source and bends it

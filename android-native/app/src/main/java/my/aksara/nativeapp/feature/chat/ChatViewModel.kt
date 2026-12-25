@@ -156,7 +156,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 var canonicalMigrationPending=false
                 try {
                     val stored=withContext(Dispatchers.IO) { contextStore.load() }
-                    savedContext=AksaraContinuousLearning.restore(stored)
+                    savedContext=withContext(Dispatchers.Default) { AksaraContinuousLearning.restore(stored) }
                     canonicalMigrationPending=stored.memoryNotes!=savedContext.memoryNotes||stored.learning.factStamps!=savedContext.learning.factStamps
                 }
                 catch (e: CancellationException) { throw e }

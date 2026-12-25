@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
     private var startupPulse: AnimatorSet? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch(Dispatchers.Default) { runCatching { FluidityTypography.warm(applicationContext) } }
         my.aksara.nativeapp.core.network.InstallationToken.install(applicationContext)
         my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()
         my.aksara.nativeapp.feature.chat.AmbientAppEntry.install(application)
