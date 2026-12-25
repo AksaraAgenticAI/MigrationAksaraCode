@@ -156,3 +156,7 @@ Owner-approved 2026-12-25 (picture cards):
 Owner-approved 2026-12-25 (backup and restore):
 
 - Settings → Privacy has Backup & Restore. Both open in the shared Liquid Glass dialog. Backup: the parts first, then the passphrase, then the system's own place picker. Restore: the passphrase, then what is inside, then Merge or Replace all; replacing asks once more when this phone already has something. A wrong passphrase or a damaged file is said plainly and changes nothing. What a backup leaves out is written on the screen.
+
+Owner-approved 2026-12-25 (listening):
+
+- One engine reads replies and books. A reply's menu has Pause or Continue, Speed and Stop while it is read. A book has a headphones action in the reader's header; while it is read, the sentence is lit in the page's own ink, the page follows unless the reader scrolled away, a tap goes to a sentence, and one glass bar holds previous, pause, next, speed, sleep and stop. The sleep timer finishes the sentence. The Dynamic Island shows both with their controls.

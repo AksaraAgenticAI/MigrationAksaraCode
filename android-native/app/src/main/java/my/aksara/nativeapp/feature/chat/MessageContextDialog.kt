@@ -24,7 +24,7 @@ data class MessageContextAction(val label:String,val icon:String,val run:()->Uni
                     AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent){
                         AksaraIcon(action.icon,Modifier.align(Alignment.Center).size(20.dp),ink)
                     }
-                    AksaraText(when(action.label){"Stop"->uiLabel("Stop","Henti");"Listen"->uiLabel("Listen","Dengar");"Copy"->uiLabel("Copy","Salin");"Select text"->uiLabel("Select text","Pilih teks");"Edit"->uiLabel("Edit","Sunting");"Reuse"->uiLabel("Reuse","Guna semula");"Regenerate"->uiLabel("Regenerate","Jana semula");"Retry"->uiLabel("Retry","Cuba semula");"Details"->uiLabel("Details","Butiran");"Delete"->uiLabel("Delete","Padam");"Delete local copy"->uiLabel("Delete local copy","Padam salinan tempatan");else->action.label},size=14f,line=18f,weight=500,color=ink)
+                    AksaraText(when(action.label){"Stop"->uiLabel("Stop","Henti");"Listen"->uiLabel("Listen","Dengar");"Pause"->uiLabel("Pause","Jeda");"Continue"->uiLabel("Continue","Sambung");"Copy"->uiLabel("Copy","Salin");"Select text"->uiLabel("Select text","Pilih teks");"Edit"->uiLabel("Edit","Sunting");"Reuse"->uiLabel("Reuse","Guna semula");"Regenerate"->uiLabel("Regenerate","Jana semula");"Retry"->uiLabel("Retry","Cuba semula");"Details"->uiLabel("Details","Butiran");"Delete"->uiLabel("Delete","Padam");"Delete local copy"->uiLabel("Delete local copy","Padam salinan tempatan");else->if(action.label.startsWith("Speed "))uiLabel("Speed","Kelajuan")+" "+action.label.removePrefix("Speed ") else action.label},size=14f,line=18f,weight=500,color=ink)
                 }
             }
         }

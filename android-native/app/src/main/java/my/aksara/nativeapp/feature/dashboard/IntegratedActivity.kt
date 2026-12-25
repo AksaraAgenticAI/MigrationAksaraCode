@@ -24,6 +24,7 @@ import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 import my.aksara.nativeapp.feature.chat.WorkspaceActivity
 import my.aksara.nativeapp.feature.chat.parseLyricLines
+import my.aksara.nativeapp.feature.library.BookListener
 import my.aksara.nativeapp.feature.update.UpdateCenter
 import my.aksara.nativeapp.feature.update.UpdateState
 
@@ -274,5 +275,17 @@ private val announcements=BackgroundAnnouncements()
         NativeRuntimeBus.cancellations.register(updating.label,owner){UpdateCenter.cancel()}
         onDispose{NativeRuntimeBus.cancellations.unregister(updating.label,owner)}
     }
-    return remember(entries,updating){listOfNotNull(updating)+entries.map{it.activity}}
+    val book=BookListener.activity()
+    // A book that waits stays a moment, as paused music does; the reader and its notification go on from there.
+    var bookHeld by remember{mutableStateOf(false)}
+    LaunchedEffect(BookListener.playing,book!=null){if(BookListener.playing)bookHeld=true else{delay(20_000L);bookHeld=false}}
+    if(book!=null)DisposableEffect(Unit){
+        val owner=Any()
+        val controls=IslandMediaControls(null,playPause={BookListener.pauseOrResume(context)},previous={BookListener.skip(-1)},next={BookListener.skip(1)})
+        NativeRuntimeBus.media[BookListener.LABEL]=controls
+        NativeRuntimeBus.cancellations.register(BookListener.LABEL,owner){BookListener.stop()}
+        onDispose{NativeRuntimeBus.media.remove(BookListener.LABEL);NativeRuntimeBus.cancellations.unregister(BookListener.LABEL,owner)}
+    }
+    val reading=book?.takeIf{bookHeld||BookListener.playing}
+    return remember(entries,updating,reading){listOfNotNull(updating,reading)+entries.map{it.activity}}
 }

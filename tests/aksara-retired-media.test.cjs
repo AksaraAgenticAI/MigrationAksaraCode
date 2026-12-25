@@ -24,7 +24,10 @@ test("retired media sources, services, dependencies and permissions are gone",()
  for(const p of [chat+"AksaraMediaModules.kt",chat+"AksaraOpenMusic.kt",chat+"AksaraStreamingCatalog.kt",chat+"AksaraMediaSessionService.kt",chat+"videoeditor"])
   assert.ok(!fs.existsSync(path.join(root,p)),p);
  const manifest=read(app+"AndroidManifest.xml");
- assert.doesNotMatch(manifest,/MediaSessionService|FOREGROUND_SERVICE_MEDIA_PLAYBACK|mediaPlayback/);
+ assert.doesNotMatch(manifest,/MediaSessionService/);
+ // Reading a book aloud (owner-approved 2026-12-25) is the only playback of Aksara's own.
+ const playback=manifest.split("\n").filter(line=>/mediaPlayback/.test(line));
+ assert.equal(playback.length,1);assert.match(playback[0],/android:name="\.feature\.library\.BookListenService"/);
  const gradle=read("android-native/app/build.gradle.kts");
  for(const a of ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-session","media3-ui"]) assert.ok(!gradle.includes("androidx.media3:"+a+":"),a);
  assert.ok(!gradle.includes("androidx.media3"),"the integrations declare the media libraries they use");

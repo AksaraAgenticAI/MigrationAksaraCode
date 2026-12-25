@@ -28,7 +28,9 @@ import my.aksara.nativeapp.core.design.*
 /** What a player reports about itself through its media session. */
 internal data class IslandMedia(val title:String,val artist:String="",val playing:Boolean=true,val durationMs:Long=0,
     private val positionMs:Long=0,private val updatedAtMs:Long=0,private val speed:Float=1f,
-    val canPrevious:Boolean=false,val canNext:Boolean=false,val lyrics:List<LyricLine> = emptyList()) {
+    val canPrevious:Boolean=false,val canNext:Boolean=false,val lyrics:List<LyricLine> = emptyList(),
+    /** Reading aloud can also be ended from here; a player of its own app is only paused. */
+    val canStop:Boolean=false) {
     val moves:Boolean get()=playing&&updatedAtMs>0
     /** Real time until the song reaches [target], or null when it does not get there by itself. */
     fun millisUntil(target:Long,now:Long):Long? = if(moves&&speed>0f)((target-position(now))/speed).toLong().coerceAtLeast(0L) else null
@@ -106,6 +108,8 @@ internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,va
             if(media.canPrevious)WorkspaceHeaderIcon("media-previous",uiLabel("Previous","Sebelumnya"),controls.previous)
             WorkspaceHeaderIcon(if(media.playing)"pause" else "play",if(media.playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),controls.playPause)
             if(media.canNext)WorkspaceHeaderIcon("media-next",uiLabel("Next","Seterusnya"),controls.next)
+            val cancellations=LocalWorkspaceCancellation.current?:NativeRuntimeBus.cancellations
+            if(media.canStop&&cancellations.available(activity.label))WorkspaceStopControl{cancellations.stop(activity.label)}
         }
     }
 }

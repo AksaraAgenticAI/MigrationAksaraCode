@@ -261,7 +261,6 @@
    },
    "ranked": [
     "cortex-workstation",
-    "camera-media",
     "customization"
    ]
   },
@@ -1306,8 +1305,8 @@
    "ranked": [
     "reverse-gravity",
     "product-history",
-    "system-bridge",
-    "camera-media"
+    "camera-media",
+    "system-bridge"
    ]
   },
   {

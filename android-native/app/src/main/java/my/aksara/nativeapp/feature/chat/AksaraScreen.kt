@@ -861,6 +861,11 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("reading.mode","idle");NativeRuntimeBus.publish("microphone.capture","idle")}}
     DisposableEffect(speech){onDispose{speech.cancel()}}
     RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
+    if(listen.canPause)DisposableEffect(listen){
+        val controls=IslandMediaControls(null,playPause={if(listen.paused)listen.resume() else listen.pause()},previous={},next={})
+        NativeRuntimeBus.media["Listen"]=controls
+        onDispose{if(NativeRuntimeBus.media["Listen"]===controls)NativeRuntimeBus.media.remove("Listen")}
+    }
     LaunchedEffect(listen.error){if(listen.error!=null)NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.AUDIO_UNAVAILABLE)}
     LaunchedEffect(screenActive){if(!screenActive)listen.stop()}
     val listenLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -1153,6 +1158,9 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
                                     if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
                                         listening=listen.activeId==message.id,
+                                        listenPaused=listen.activeId==message.id&&listen.paused,
+                                        onListenPause=if(listen.activeId==message.id&&listen.canPause)({if(listen.paused)listen.resume() else listen.pause()}) else null,
+                                        onListenSpeed=if(listen.activeId==message.id&&listen.canPause)({ListenSpeed.next(context);listen.speedChanged()}) else null,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
                                         onSelectText={selectionMessageId=message.id;open("message-select-text")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,UnifiedContextEngine.visibleAssistantText(message.text))}) else null,
@@ -1428,6 +1436,7 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
+    listenPaused:Boolean=false,onListenPause:(()->Unit)?=null,onListenSpeed:(()->Unit)?=null,
     onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null,sentAttachments:List<Attachment> = emptyList(),bubbleModifier:Modifier=Modifier) {
     val ai=message.role!="user"
     val attachmentSuffix=if(!ai&&message.text.endsWith("]"))message.text.substringAfterLast("\n\n[Lampiran: ","").removeSuffix("]").takeIf{it.isNotBlank()} else null
@@ -1436,6 +1445,8 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     val formatted=remember(displayText){markdownPresentationNeeded(displayText)}
     val showActions=!initial && !message.id.startsWith("welcome") && (!message.incomplete||displayText.isNotBlank())
     val actions=if(showActions) buildList {
+        if(ai&&onListenPause!=null)add(MessageContextAction(if(listenPaused)"Continue" else "Pause",if(listenPaused)"play" else "pause",onListenPause))
+        if(ai&&onListenSpeed!=null)add(MessageContextAction("Speed ${ListenSpeed.label(ListenSpeed.of(LocalContext.current))}","gauge",onListenSpeed))
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
         if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
         if(onSelectText!=null&&displayText.isNotBlank())add(MessageContextAction("Select text","file-text",onSelectText))

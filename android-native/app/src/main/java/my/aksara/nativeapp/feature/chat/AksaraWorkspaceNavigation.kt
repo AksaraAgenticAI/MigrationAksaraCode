@@ -229,8 +229,12 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "authorizing"->add(WorkspaceActivity("Connector",if(english)"Authorizing Connector" else "Membenarkan Connector"))
         "running"->add(WorkspaceActivity("Connector",if(english)"Configuring Connector" else "Mengkonfigurasi Connector"))
     }
-    if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
-    if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
+    if(runtime.latest["message.listen"]?.status in setOf("running","playing","paused")&&runtime.latest["reading.mode"]?.status!="active"){
+        val waiting=runtime.latest["message.listen"]?.status=="paused"
+        add(WorkspaceActivity("Listen",if(waiting)"Paused" else "Playing Response",
+            media=if(runtime.latest["message.listen.reply"]?.status=="active")IslandMedia(if(english)"Reading the reply" else "Membaca jawapan","Aksara",playing=!waiting,canStop=true) else null))
+    }
+    if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";"paused"->"Paused";else->"I’ll read my next response aloud."}))
     if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone",ThoughtState.LISTENING.label(english),thought=ThoughtState.LISTENING))
     if(runtime.latest["voice.notes"]?.status in setOf("running","transcribing","preparing","permission")){
         val phase=runtime.latest["voice.notes"]?.status
