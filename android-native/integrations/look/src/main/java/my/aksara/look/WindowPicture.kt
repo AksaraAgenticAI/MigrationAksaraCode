@@ -112,7 +112,9 @@ open class WallpaperPicture : WindowPicture() {
 open class GlassSurface(
     protected var radius: Float = Float.MAX_VALUE,
     protected var flat: Int = Color.TRANSPARENT,
-    protected var density: Float = Resources.getSystem().displayMetrics.density
+    protected var density: Float = Resources.getSystem().displayMetrics.density,
+    /** False for one row of a group: the rows stand edge to edge, so none of them has a rim of its own. */
+    private val rim: Boolean = true,
 ) : WindowPicture() {
     private val over = Paint(Paint.ANTI_ALIAS_FLAG)
     private var selected = false
@@ -140,7 +142,7 @@ open class GlassSurface(
         canvas.save()
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
         if (scene != null) {
-            paint.shader = if (Build.VERSION.SDK_INT >= 33) lens(scene, width, height, corner) else scene
+            paint.shader = if (rim && Build.VERSION.SDK_INT >= 33) lens(scene, width, height, corner) else scene
             canvas.drawRoundRect(0f, 0f, width, height, corner, corner, paint)
         }
         over.color = when {
@@ -148,6 +150,7 @@ open class GlassSurface(
             scene == null -> flat
             // Android 12 and older have no lens, so there a trace of tint marks where the glass is.
             Build.VERSION.SDK_INT < 33 -> NO_LENS
+            !rim -> LIFT
             else -> Color.TRANSPARENT
         }
         if (over.color != Color.TRANSPARENT) canvas.drawRoundRect(0f, 0f, width, height, corner, corner, over)
@@ -176,6 +179,7 @@ open class GlassSurface(
     companion object {
         private val SELECTED = Color.argb(56, 255, 255, 255)
         private val SELECTED_ON_LIGHT = Color.argb(28, 0, 0, 0)
+        private val LIFT = Color.argb(30, 255, 255, 255)
         private val NO_LENS = Color.argb(20, 10, 23, 34)
 
         /** The lens of Aksara's own glass (AksaraFluidity.kt), without touch, for a surface that stays still. */

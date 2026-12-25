@@ -311,6 +311,7 @@ dependencies {
     implementation(project(":engine:speech-local"))
     implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
+    implementation(project(":look"))
     implementation(project(":warden:app"))
     implementation(project(":concat"))
     implementation(project(":newpipe:app"))

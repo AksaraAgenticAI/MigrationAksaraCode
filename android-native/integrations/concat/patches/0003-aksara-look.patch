@@ -1,0 +1,986 @@
+diff --git a/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt b/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt
+index 0b962ed..b957efd 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ConcatApplication.kt
+@@ -17,6 +17,8 @@ import java.io.File
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
++import my.aksara.look.AksaraLook
++import my.aksara.look.AksaraWindows
+ 
+ /**
+  * One editor per process: the API, and the export that outlives any screen. It is made when the
+@@ -48,6 +50,12 @@ class ConcatApplication private constructor(app: Application) : ContextWrapper(a
+     val mediaDir: File get() = File(filesDir, "media").apply { mkdirs() }
+ 
+     companion object {
++        /** The editor's process, after the package name. */
++        const val PROCESS = ":concat"
++
++        /** Called once in that process: its windows follow Aksara's theme and wallpaper. */
++        fun start(app: Application, look: () -> AksaraLook) = AksaraWindows().follow(app, look)
++
+         @Volatile private var instance: ConcatApplication? = null
+ 
+         fun of(context: Context): ConcatApplication = instance ?: synchronized(this) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
+index 6a94d66..cf7d258 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
+@@ -3,9 +3,6 @@
+ 
+ package app.concat.editor.ui
+ 
+-import androidx.compose.foundation.background
+-import app.concat.editor.R
+-import androidx.compose.ui.res.stringResource
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -14,9 +11,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.stringResource
++import app.concat.editor.R
+ import app.concat.editor.ui.theme.ConcatColors
+ import app.concat.editor.ui.theme.ConcatType
+ import app.concat.editor.ui.theme.Spacing
++import my.aksara.look.aksaraWallpaper
+ 
+ /**
+  * What a release build shows when its engine will not start: the reason,
+@@ -27,7 +27,7 @@ fun EngineFailedScreen(failure: Throwable) {
+     Column(
+         modifier = Modifier
+             .fillMaxSize()
+-            .background(ConcatColors.page)
++            .aksaraWallpaper(ConcatColors.page)
+             .safeDrawingPadding()
+             .padding(Spacing.xl),
+         verticalArrangement = Arrangement.spacedBy(Spacing.md),
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/components/Components.kt b/android-native/app/src/main/java/app/concat/editor/ui/components/Components.kt
+index 007e74f..7e9852e 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/components/Components.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/components/Components.kt
+@@ -4,9 +4,6 @@
+ package app.concat.editor.ui.components
+ 
+ import androidx.compose.foundation.background
+-import app.concat.editor.R
+-import androidx.compose.ui.res.stringResource
+-import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.Arrangement
+@@ -41,16 +38,19 @@ import androidx.compose.ui.draw.alpha
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
++import app.concat.editor.R
+ import app.concat.editor.ui.icons.ConcatIcons
+ import app.concat.editor.ui.theme.ConcatColors
+ import app.concat.editor.ui.theme.ConcatType
+ import app.concat.editor.ui.theme.Radii
+ import app.concat.editor.ui.theme.Spacing
++import my.aksara.look.aksaraGlass
+ 
+ /** One of the desktop's glyphs, tinted. */
+ @Composable
+@@ -80,7 +80,7 @@ fun IconAction(
+     ) { ConcatIcon(icon, tint = tint, size = size, label = label) }
+ }
+ 
+-/** The primary action: solid lime, dark ink. */
++/** The primary action: solid green, dark ink. */
+ @Composable
+ fun AccentButton(
+     text: String,
+@@ -131,7 +131,7 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
+     }
+ }
+ 
+-/** A choice among a few: lime outline and text when picked. */
++/** A choice among a few: filled when picked. */
+ @Composable
+ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+     val shape = RoundedCornerShape(16.dp)
+@@ -139,18 +139,17 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
+         modifier
+             .height(32.dp)
+             .clip(shape)
+-            .background(if (selected) ConcatColors.accentSoft else ConcatColors.raised)
+-            .border(1.dp, if (selected) ConcatColors.accent else Color.Transparent, shape)
++            .background(if (selected) ConcatColors.accent else ConcatColors.raised)
+             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+             .padding(horizontal = 14.dp)
+             .alpha(if (enabled) 1f else 0.4f),
+         contentAlignment = Alignment.Center,
+     ) {
+-        Text(text, style = ConcatType.label, color = if (selected) ConcatColors.accent else ConcatColors.fg, maxLines = 1)
++        Text(text, style = ConcatType.label, color = if (selected) ConcatColors.onAccent else ConcatColors.fg, maxLines = 1)
+     }
+ }
+ 
+-/** A labelled slider with its value on the right, lime on a dark rail. */
++/** A labelled slider with its value on the right, green on a soft rail. */
+ @Composable
+ fun ValueSlider(
+     label: String,
+@@ -165,7 +164,7 @@ fun ValueSlider(
+     Column(modifier.fillMaxWidth()) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+             Text(label, style = ConcatType.label, color = ConcatColors.fgMuted, modifier = Modifier.weight(1f))
+-            Text(describe(value), style = ConcatType.timecode, color = ConcatColors.accent)
++            Text(describe(value), style = ConcatType.timecode, color = ConcatColors.fg)
+         }
+         Slider(
+             value = value.coerceIn(range),
+@@ -204,8 +203,7 @@ fun ToolPanel(
+     Column(
+         modifier
+             .fillMaxWidth()
+-            .clip(RoundedCornerShape(topStart = Radii.xl, topEnd = Radii.xl))
+-            .background(ConcatColors.launchPanel)
++            .aksaraGlass(Radii.xl, ConcatColors.launchPanel, sheet = true)
+             // Taps on the panel stay on the panel, never reaching the timeline below.
+             .clickable(remember { MutableInteractionSource() }, indication = null) {},
+     ) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/Catalogue.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/Catalogue.kt
+index 84f4abd..260e7eb 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/Catalogue.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/Catalogue.kt
+@@ -5,8 +5,6 @@ package app.concat.editor.ui.editor
+ 
+ import android.app.Application
+ import androidx.annotation.StringRes
+-import app.concat.editor.R
+-import androidx.compose.ui.res.stringResource
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+@@ -28,11 +26,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+ import androidx.compose.foundation.lazy.grid.items
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import app.concat.editor.ui.icons.ConcatIcons
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.FilterChip
+ import androidx.compose.material3.Icon
+-import androidx.compose.material3.ModalBottomSheet
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.Switch
+@@ -52,6 +48,7 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.text.style.TextOverflow
+@@ -60,6 +57,7 @@ import androidx.compose.ui.unit.sp
+ import androidx.lifecycle.AndroidViewModel
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import androidx.lifecycle.viewModelScope
++import app.concat.editor.R
+ import app.concat.editor.api.AppliedEffect
+ import app.concat.editor.api.Clip
+ import app.concat.editor.api.ClipKind
+@@ -67,12 +65,14 @@ import app.concat.editor.api.PackageInfo
+ import app.concat.editor.api.ParamInfo
+ import app.concat.editor.concat
+ import app.concat.editor.ui.Palette
++import app.concat.editor.ui.icons.ConcatIcons
+ import kotlin.math.roundToInt
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.update
+ import kotlinx.coroutines.launch
++import my.aksara.look.AksaraBottomSheet
+ import org.json.JSONObject
+ 
+ data class CatalogueUi(val packages: List<PackageInfo> = emptyList(), val loaded: Boolean = false, val error: String? = null)
+@@ -143,7 +143,7 @@ fun CatalogueSheet(shelf: Shelf, catalogue: CatalogueViewModel, editor: EditorVi
+     }
+     val categories = offered.map { it.category }.distinct().sorted()
+ 
+-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
++    AksaraBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+             SheetTitle(stringResource(shelf.title))
+             TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
+index 9c3000f..7a70a32 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
+@@ -4,8 +4,6 @@
+ package app.concat.editor.ui.editor
+ 
+ import android.app.Application
+-import androidx.compose.ui.res.stringResource
+-import app.concat.editor.R
+ import androidx.activity.compose.BackHandler
+ import androidx.activity.compose.rememberLauncherForActivityResult
+ import androidx.activity.result.PickVisualMediaRequest
+@@ -26,6 +24,7 @@ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.BoxWithConstraints
+ import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ColumnScope
+ import androidx.compose.foundation.layout.ExperimentalLayoutApi
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+@@ -46,14 +45,10 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.foundation.text.KeyboardOptions
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
+-import androidx.compose.foundation.layout.ColumnScope
+-import androidx.compose.ui.unit.Constraints
+-import androidx.compose.ui.layout.Layout
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+@@ -71,8 +66,10 @@ import androidx.compose.ui.graphics.SolidColor
+ import androidx.compose.ui.graphics.asImageBitmap
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
++import androidx.compose.ui.layout.Layout
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.platform.LocalHapticFeedback
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.SpanStyle
+ import androidx.compose.ui.text.buildAnnotatedString
+ import androidx.compose.ui.text.font.FontWeight
+@@ -80,6 +77,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.text.withStyle
++import androidx.compose.ui.unit.Constraints
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+@@ -90,6 +88,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import androidx.lifecycle.viewmodel.compose.viewModel
+ import androidx.lifecycle.viewmodel.initializer
+ import androidx.lifecycle.viewmodel.viewModelFactory
++import app.concat.editor.R
+ import app.concat.editor.api.Clip
+ import app.concat.editor.api.ClipKind
+ import app.concat.editor.api.ProjectView
+@@ -107,6 +106,9 @@ import app.concat.editor.ui.theme.Motion
+ import app.concat.editor.ui.theme.Radii
+ import app.concat.editor.ui.theme.Spacing
+ import kotlinx.coroutines.delay
++import my.aksara.look.AksaraAlertDialog
++import my.aksara.look.aksaraGlass
++import my.aksara.look.aksaraWallpaper
+ 
+ /** Which row of tools shows when nothing is selected. */
+ private enum class Menu { Root, Audio, Text }
+@@ -244,7 +246,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+         if (selected != null && panel == Panel.TextNew) panel = null
+     }
+ 
+-    BoxWithConstraints(Modifier.fillMaxSize().background(ConcatColors.page).safeDrawingPadding()) {
++    BoxWithConstraints(Modifier.fillMaxSize().aksaraWallpaper(ConcatColors.page).safeDrawingPadding()) {
+         val total = maxHeight
+         val imeVisible = WindowInsets.isImeVisible
+         // Wider than tall, the picture stands beside the timeline instead of above it.
+@@ -262,9 +264,9 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+             )
+ 
+             EditorPanes(sideBySide, Modifier.fillMaxWidth().weight(1f), monitor = {
+-            // The preview, letterboxed on the page.
++            // The picture and the timeline stay on a solid dark page: glass around them would change how colours look.
+             BoxWithConstraints(
+-                Modifier.fillMaxWidth().height(previewHeight).padding(vertical = 6.dp),
++                Modifier.fillMaxWidth().height(previewHeight).background(ConcatColors.page).padding(vertical = 6.dp),
+                 contentAlignment = Alignment.Center,
+             ) {
+                 if (view != null) {
+@@ -328,7 +330,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+             }, tools = {
+             if (!fullscreen) {
+                 // Clipped, so a panel sliding up never draws over the toolbar.
+-                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
++                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(ConcatColors.page)) {
+                     val room = maxHeight
+                     if (view != null) {
+                         Timeline(
+@@ -457,7 +459,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
+             }
+             Box(
+                 Modifier.align(Alignment.TopCenter).padding(top = Dimens.topBar + previewHeight - 52.dp).padding(horizontal = Spacing.xl)
+-                    .clip(RoundedCornerShape(Radii.lg)).background(ConcatColors.raised).clickable { model.dismissMessage() }
++                    .aksaraGlass(Radii.lg, ConcatColors.launchRaised).clickable { model.dismissMessage() }
+                     .padding(horizontal = Spacing.lg, vertical = 10.dp),
+             ) { Text(message, style = ConcatType.label, color = ConcatColors.fg, textAlign = TextAlign.Center) }
+         }
+@@ -549,7 +551,7 @@ private fun TopBar(
+         }
+         if (resolution.isNotEmpty()) {
+             Box(
+-                Modifier.height(28.dp).clip(RoundedCornerShape(Radii.sm)).border(1.dp, ConcatColors.lineStrong, RoundedCornerShape(Radii.sm))
++                Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(ConcatColors.raised)
+                     .clickable(onClickLabel = stringResource(R.string.phoneEditor_exportSettings), onClick = onExport).padding(horizontal = 8.dp),
+                 contentAlignment = Alignment.Center,
+             ) {
+@@ -613,8 +615,7 @@ private fun Transport(
+ 
+ @Composable
+ private fun Toolbar(tools: List<Tool>, key: String) {
+-    Box(Modifier.fillMaxWidth().height(Dimens.toolbar).background(ConcatColors.launchPanel)) {
+-        Box(Modifier.fillMaxWidth().height(1.dp).background(ConcatColors.line))
++    Box(Modifier.fillMaxWidth().height(Dimens.toolbar)) {
+         // Keyed by what is selected, not by the tools' states, so a tool
+         // lighting up does not swap the row (and lose its scroll).
+         Crossfade(targetState = key, animationSpec = Motion.tweenShort(), label = "toolbar") { _ ->
+@@ -793,7 +794,7 @@ private fun InlineTextEditor(clip: Clip, frameWidth: Dp, frameHeight: Dp, onDone
+ @Composable
+ private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
+     var name by remember { mutableStateOf(current) }
+-    AlertDialog(
++    AksaraAlertDialog(
+         onDismissRequest = onDismiss,
+         containerColor = ConcatColors.launchRaised,
+         title = { Text(stringResource(R.string.phoneProjects_renameProject), style = ConcatType.title) },
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/Panels.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/Panels.kt
+index 0f15004..887948c 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/Panels.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/Panels.kt
+@@ -194,7 +194,7 @@ fun TextPanel(
+             modifier = Modifier.fillMaxWidth().focusRequester(focus),
+             decorationBox = { field ->
+                 Box(
+-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(ConcatColors.launchField)
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(ConcatColors.raised)
+                         .padding(horizontal = Spacing.md, vertical = 10.dp),
+                 ) {
+                     if (content.isEmpty()) Text(stringResource(R.string.phonePanels_enterText), style = ConcatType.title, color = ConcatColors.fgDim)
+@@ -334,7 +334,7 @@ private fun LinkStrength(
+ 
+ /** A flat tile until the engine draws each package on the clip's own frame (#914). */
+ @Suppress("UNUSED_PARAMETER")
+-private fun tileColour(pkg: PackageInfo): Brush = SolidColor(ConcatColors.launchRaised)
++private fun tileColour(pkg: PackageInfo): Brush = SolidColor(ConcatColors.raised)
+ 
+ @Composable
+ private fun PackageTileSmall(name: String, tint: Brush?, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/SheetParts.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/SheetParts.kt
+index aebd712..7ba8252 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/SheetParts.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/SheetParts.kt
+@@ -4,8 +4,6 @@
+ package app.concat.editor.ui.editor
+ 
+ import androidx.compose.foundation.background
+-import app.concat.editor.R
+-import androidx.compose.ui.res.stringResource
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.horizontalScroll
+@@ -27,9 +25,12 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
++import app.concat.editor.R
+ import app.concat.editor.api.ModelInfo
+ import app.concat.editor.models.ModelDownload
+ import app.concat.editor.models.sizeLabel
+@@ -81,8 +82,8 @@ fun ModelPicker(
+             val downloading = downloads[model.id]
+             Column(
+                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+-                    .background(if (picked) Palette.raised else Palette.surface)
+-                    .border(if (picked) 1.5.dp else 0.dp, if (picked) Palette.accent else Palette.surface, RoundedCornerShape(10.dp))
++                    .background(Palette.raised)
++                    .border(if (picked) 1.5.dp else 0.dp, if (picked) Palette.accent else Color.Transparent, RoundedCornerShape(10.dp))
+                     .clickable(enabled = model.downloaded) { onSelect(model) }
+                     .padding(horizontal = 12.dp, vertical = 8.dp),
+             ) {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/Sheets.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/Sheets.kt
+index c5fb186..b762c43 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/Sheets.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/Sheets.kt
+@@ -4,8 +4,6 @@
+ package app.concat.editor.ui.editor
+ 
+ import android.Manifest
+-import app.concat.editor.R
+-import androidx.compose.ui.res.stringResource
+ import android.content.pm.PackageManager
+ import android.os.Build
+ import androidx.activity.compose.rememberLauncherForActivityResult
+@@ -13,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
++import androidx.compose.foundation.horizontalScroll
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -24,13 +23,13 @@ import androidx.compose.foundation.layout.imePadding
+ import androidx.compose.foundation.layout.navigationBarsPadding
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.FilterChip
+ import androidx.compose.material3.LinearProgressIndicator
+-import androidx.compose.material3.ModalBottomSheet
+ import androidx.compose.material3.OutlinedButton
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Slider
+@@ -49,22 +48,23 @@ import androidx.compose.ui.focus.FocusRequester
+ import androidx.compose.ui.focus.focusRequester
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.input.KeyboardCapitalization
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.core.content.ContextCompat
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import app.concat.editor.R
+ import app.concat.editor.api.Clip
+ import app.concat.editor.export.EXPORT_RATES
+ import app.concat.editor.export.EXPORT_SIDES
+ import app.concat.editor.export.ExportChoice
+ import app.concat.editor.export.ExportQuality
+-import app.concat.editor.models.sizeLabel
+-import androidx.compose.foundation.horizontalScroll
+-import androidx.compose.foundation.rememberScrollState
+ import app.concat.editor.export.ExportState
++import app.concat.editor.models.sizeLabel
+ import app.concat.editor.ui.Palette
++import my.aksara.look.AksaraBottomSheet
+ 
+ /** Settings, then progress and Cancel, then Share: the export from start to end. */
+ @OptIn(ExperimentalMaterial3Api::class)
+@@ -89,7 +89,7 @@ fun ExportSheet(model: EditorViewModel, onDismiss: () -> Unit) {
+         onDismiss()
+     }
+ 
+-    ModalBottomSheet(onDismissRequest = { if (state !is ExportState.Running) close() else onDismiss() }) {
++    AksaraBottomSheet(onDismissRequest = { if (state !is ExportState.Running) close() else onDismiss() }) {
+         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+             when (val now = state) {
+                 ExportState.Idle -> {
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/Timeline.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/Timeline.kt
+index ab7888b..8b507b4 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/Timeline.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/Timeline.kt
+@@ -926,7 +926,7 @@ private fun DrawScope.drawMainExtras(
+         val rect = Rect(coverLeft, main.top, coverRight, main.bottom)
+         val shape = Path().apply { addRoundRect(RoundRect(rect, CornerRadius(6.dp.toPx()))) }
+         clipPath(shape) {
+-            drawRect(ConcatColors.raised, rect.topLeft, rect.size)
++            drawRect(ConcatColors.cell, rect.topLeft, rect.size)
+             val first = clips.firstOrNull { it.kind == ClipKind.Video || it.kind == ClipKind.Image }
+             val file = first?.let { view.mediaOf(it)?.path }
+             if (cover != null) {
+@@ -951,7 +951,7 @@ private fun DrawScope.drawMainExtras(
+             val r = 15.dp.toPx()
+             val cx = coverLeft - 10.dp.toPx() - r
+             if (cx + r > 0) {
+-                drawCircle(ConcatColors.raised, r, Offset(cx, main.centre - 6.dp.toPx()))
++                drawCircle(ConcatColors.cell, r, Offset(cx, main.centre - 6.dp.toPx()))
+                 val g = 16.dp.toPx()
+                 glyph(if (muted) glyphs.volumeOff else glyphs.volume, Offset(cx - g / 2, main.centre - 6.dp.toPx() - g / 2), g, if (muted) ConcatColors.fgMuted else ConcatColors.fg)
+                 val label = measurer.measure(if (muted) words.muted else words.sound, TextStyle(color = ConcatColors.fgMuted, fontSize = 8.sp, fontFamily = Inter))
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
+index bba971a..4c8e56a 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
+@@ -4,15 +4,12 @@
+ package app.concat.editor.ui.projects
+ 
+ import android.app.Application
+-import app.concat.editor.R
+-import androidx.compose.ui.res.stringResource
+ import android.graphics.BitmapFactory
+ import android.text.format.DateUtils
+ import android.text.format.Formatter
+ import androidx.compose.foundation.ExperimentalFoundationApi
+ import androidx.compose.foundation.Image
+ import androidx.compose.foundation.background
+-import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.combinedClickable
+ import androidx.compose.foundation.layout.Arrangement
+@@ -36,8 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.BasicTextField
+-import androidx.compose.material3.AlertDialog
+-import androidx.compose.material3.DropdownMenu
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+@@ -62,12 +57,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+ import androidx.compose.ui.layout.ContentScale
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.platform.LocalHapticFeedback
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import androidx.lifecycle.AndroidViewModel
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import androidx.lifecycle.viewModelScope
+ import androidx.lifecycle.viewmodel.compose.viewModel
++import app.concat.editor.R
+ import app.concat.editor.api.ProjectInfo
+ import app.concat.editor.concat
+ import app.concat.editor.ui.components.ChoiceChip
+@@ -89,6 +86,10 @@ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.update
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
++import my.aksara.look.AksaraAlertDialog
++import my.aksara.look.AksaraDropdownMenu
++import my.aksara.look.aksaraGlass
++import my.aksara.look.aksaraWallpaper
+ import org.json.JSONObject
+ 
+ /** One project's card: its recents entry, its frame and its length when the editor left them, and what its folder takes on the phone. */
+@@ -266,7 +267,7 @@ fun ProjectsScreen(
+ 
+     LazyVerticalGrid(
+         columns = GridCells.Adaptive(150.dp),
+-        modifier = Modifier.fillMaxSize().background(ConcatColors.page).safeDrawingPadding(),
++        modifier = Modifier.fillMaxSize().aksaraWallpaper(ConcatColors.page).safeDrawingPadding(),
+         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+         verticalArrangement = Arrangement.spacedBy(Spacing.md),
+@@ -342,7 +343,7 @@ fun ProjectsScreen(
+         }
+     }
+     deleting?.let { project ->
+-        AlertDialog(
++        AksaraAlertDialog(
+             onDismissRequest = { deleting = null },
+             containerColor = ConcatColors.launchRaised,
+             title = { Text(stringResource(R.string.phoneProjects_deleteTitle, project.name), style = ConcatType.title) },
+@@ -364,7 +365,7 @@ fun ProjectsScreen(
+         })
+     }
+     ui.message?.let { message ->
+-        AlertDialog(
++        AksaraAlertDialog(
+             onDismissRequest = model::dismissMessage,
+             containerColor = ConcatColors.launchRaised,
+             confirmButton = { TextButton(onClick = model::dismissMessage) { Text(stringResource(R.string.phoneCommon_ok)) } },
+@@ -376,9 +377,8 @@ fun ProjectsScreen(
+ @Composable
+ private fun NewProjectCard(onClick: () -> Unit) {
+     Box(
+-        Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(Radii.xl))
+-            .background(ConcatColors.launchRaised)
+-            .border(1.dp, ConcatColors.line, RoundedCornerShape(Radii.xl))
++        Modifier.fillMaxWidth().height(128.dp)
++            .aksaraGlass(Radii.xl, ConcatColors.launchRaised)
+             .clickable(onClickLabel = stringResource(R.string.start_newProject), onClick = onClick),
+         contentAlignment = Alignment.CenterStart,
+     ) {
+@@ -399,13 +399,13 @@ private fun NewProjectCard(onClick: () -> Unit) {
+ @Composable
+ private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier, note: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
+     Column(
+-        modifier.height(88.dp).clip(RoundedCornerShape(Radii.lg)).background(ConcatColors.launchPanel)
++        modifier.height(88.dp).aksaraGlass(Radii.lg, ConcatColors.launchPanel)
+             .clickable(enabled = enabled, onClick = onClick).padding(Spacing.md),
+         verticalArrangement = Arrangement.SpaceBetween,
+     ) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+             Box(Modifier.size(32.dp).clip(CircleShape).background(ConcatColors.raised), contentAlignment = Alignment.Center) {
+-                ConcatIcon(icon, tint = if (enabled) ConcatColors.accent else ConcatColors.fgDim, size = 18.dp)
++                ConcatIcon(icon, tint = if (enabled) ConcatColors.fg else ConcatColors.fgDim, size = 18.dp)
+             }
+             Spacer(Modifier.weight(1f))
+             if (note != null) {
+@@ -427,7 +427,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
+         cursorBrush = SolidColor(ConcatColors.accent),
+         decorationBox = { field ->
+             Row(
+-                Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(Radii.md)).background(ConcatColors.launchField).padding(horizontal = Spacing.md),
++                Modifier.fillMaxWidth().height(40.dp).aksaraGlass(20.dp, ConcatColors.launchRaised).padding(horizontal = Spacing.md),
+                 verticalAlignment = Alignment.CenterVertically,
+             ) {
+                 ConcatIcon(ConcatIcons.Search, tint = ConcatColors.fgDim, size = 18.dp)
+@@ -457,12 +457,12 @@ private fun ProjectTile(card: ProjectCard, onOpen: () -> Unit, onRename: () -> U
+             onLongClickLabel = stringResource(R.string.trackHeader_more),
+         ),
+     ) {
+-        Box(Modifier.fillMaxWidth().aspectRatio(0.92f).clip(RoundedCornerShape(Radii.lg)).background(ConcatColors.launchPanel)) {
++        Box(Modifier.fillMaxWidth().aspectRatio(0.92f).aksaraGlass(Radii.lg, ConcatColors.launchPanel)) {
+             if (card.thumbnail != null) {
+                 Image(card.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+             } else {
+                 Box(
+-                    Modifier.fillMaxSize().background(ConcatColors.launchRaised),
++                    Modifier.fillMaxSize(),
+                     contentAlignment = Alignment.Center,
+                 ) { ConcatIcon(ConcatIcons.Film, tint = Color.White.copy(alpha = 0.5f), size = 28.dp) }
+             }
+@@ -484,7 +484,7 @@ private fun ProjectTile(card: ProjectCard, onOpen: () -> Unit, onRename: () -> U
+             )
+             Box(Modifier.align(Alignment.TopEnd)) {
+                 IconAction(ConcatIcons.More, stringResource(R.string.trackHeader_more), { menu = true }, tint = Color.White, size = 18.dp, box = 36.dp)
+-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = ConcatColors.launchRaised) {
++                AksaraDropdownMenu(expanded = menu, onDismissRequest = { menu = false }, flat = ConcatColors.launchRaised) {
+                     DropdownMenuItem(text = { Text(stringResource(R.string.phoneCommon_rename)) }, leadingIcon = { ConcatIcon(ConcatIcons.TextMark, size = 18.dp) }, onClick = {
+                         menu = false
+                         onRename()
+@@ -525,7 +525,7 @@ private fun NewProjectDialog(onDismiss: () -> Unit, onCreate: (String, Aspect) -
+     val untitled = stringResource(R.string.phoneProjects_untitled)
+     var name by remember { mutableStateOf(initial) }
+     var aspect by remember { mutableStateOf(Aspect.Portrait) }
+-    AlertDialog(
++    AksaraAlertDialog(
+         onDismissRequest = onDismiss,
+         containerColor = ConcatColors.launchRaised,
+         title = { Text(stringResource(R.string.start_newProject), style = ConcatType.title) },
+@@ -548,7 +548,7 @@ private fun NewProjectDialog(onDismiss: () -> Unit, onCreate: (String, Aspect) -
+ @Composable
+ private fun NameDialog(title: String, current: String, action: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+     var name by remember { mutableStateOf(current) }
+-    AlertDialog(
++    AksaraAlertDialog(
+         onDismissRequest = onDismiss,
+         containerColor = ConcatColors.launchRaised,
+         title = { Text(title, style = ConcatType.title) },
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/projects/Templates.kt b/android-native/app/src/main/java/app/concat/editor/ui/projects/Templates.kt
+index 5a1645a..5666d3d 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/projects/Templates.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/projects/Templates.kt
+@@ -12,7 +12,6 @@ import androidx.activity.result.PickVisualMediaRequest
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.compose.foundation.Image
+ import androidx.compose.foundation.background
+-import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+@@ -28,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.items
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.LinearProgressIndicator
+-import androidx.compose.material3.ModalBottomSheet
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+@@ -53,6 +51,8 @@ import app.concat.editor.concat
+ import app.concat.editor.ui.theme.ConcatColors
+ import app.concat.editor.ui.theme.ConcatType
+ import app.concat.editor.ui.theme.Spacing
++import java.io.File
++import java.io.IOException
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.MutableStateFlow
+@@ -60,8 +60,7 @@ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.update
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+-import java.io.File
+-import java.io.IOException
++import my.aksara.look.AksaraBottomSheet
+ 
+ data class TemplatesUi(
+     val loading: Boolean = true,
+@@ -149,7 +148,7 @@ fun TemplatesSheet(onDismiss: () -> Unit, onOpen: (String) -> Unit, model: Templ
+         using?.let { model.use(it, uris, onOpen) }
+     }
+ 
+-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ConcatColors.launchPanel) {
++    AksaraBottomSheet(onDismissRequest = onDismiss, flat = ConcatColors.launchPanel) {
+         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Spacing.lg)) {
+             Text(stringResource(R.string.mediaPane_templates), style = ConcatType.title, color = ConcatColors.fg)
+             if (ui.making != null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), color = ConcatColors.accent)
+@@ -195,11 +194,10 @@ private fun TemplateTile(template: TemplateCard, enabled: Boolean, onUse: () ->
+     Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = onUse)) {
+         val ratio = if (template.width > 0 && template.height > 0) template.width.toFloat() / template.height else 9f / 16f
+         val frame = Modifier.fillMaxWidth().aspectRatio(ratio.coerceIn(0.5f, 1.8f)).clip(RoundedCornerShape(12.dp))
+-            .border(1.dp, ConcatColors.line, RoundedCornerShape(12.dp))
+         if (poster != null) {
+             Image(poster, contentDescription = null, modifier = frame, contentScale = ContentScale.Crop)
+         } else {
+-            Box(frame.background(ConcatColors.launchRaised), contentAlignment = Alignment.Center) {}
++            Box(frame.background(ConcatColors.raised), contentAlignment = Alignment.Center) {}
+         }
+         Text(template.name, style = ConcatType.label, color = ConcatColors.fg, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+         Text(
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
+index 2e44b7f..f6772bd 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
+@@ -3,18 +3,14 @@
+ 
+ package app.concat.editor.ui.settings
+ 
++import android.app.Activity
+ import android.app.Application
+ import android.content.ClipData
+-import android.app.Activity
+ import android.content.Context
+ import android.content.Intent
+ import androidx.activity.compose.BackHandler
+-import app.concat.editor.PRODUCT_NAME
+-import app.concat.editor.R
+-import androidx.compose.ui.res.stringResource
+-import androidx.compose.ui.res.stringArrayResource
+-import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+@@ -28,7 +24,6 @@ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.LinearProgressIndicator
+@@ -45,6 +40,8 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.stringArrayResource
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+@@ -54,6 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import androidx.lifecycle.viewModelScope
+ import androidx.lifecycle.viewmodel.compose.viewModel
+ import app.concat.editor.BuildConfig
++import app.concat.editor.PRODUCT_NAME
++import app.concat.editor.R
+ import app.concat.editor.api.ModelInfo
+ import app.concat.editor.api.VersionInfo
+ import app.concat.editor.concat
+@@ -65,6 +64,9 @@ import java.io.File
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.launch
++import my.aksara.look.AksaraAlertDialog
++import my.aksara.look.aksaraGlass
++import my.aksara.look.aksaraWallpaper
+ 
+ class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+     private val app = application.concat
+@@ -97,7 +99,7 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+     LaunchedEffect(Unit) { model.load() }
+     BackHandler(onBack = onBack)
+ 
+-    Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
++    Column(Modifier.fillMaxSize().aksaraWallpaper(Palette.background).safeDrawingPadding()) {
+         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+             IconButton(onClick = onBack) {
+                 Icon(ConcatIcons.ChevronLeft, contentDescription = stringResource(R.string.phoneCommon_back), tint = Palette.text)
+@@ -122,7 +124,7 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+             item { Heading(stringResource(R.string.settings_about)) }
+             item {
+                 Column(
+-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.surface).padding(12.dp),
++                    Modifier.fillMaxWidth().aksaraGlass(18.dp, Palette.surface).padding(12.dp),
+                     verticalArrangement = Arrangement.spacedBy(4.dp),
+                 ) {
+                     About(stringResource(R.string.phoneSettings_app), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+@@ -157,7 +159,7 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+     }
+ 
+     deleting?.let { info ->
+-        AlertDialog(
++        AksaraAlertDialog(
+             onDismissRequest = { deleting = null },
+             confirmButton = {
+                 TextButton(onClick = {
+@@ -170,7 +172,7 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+         )
+     }
+     models.error?.let { message ->
+-        AlertDialog(
++        AksaraAlertDialog(
+             onDismissRequest = model.models::dismissError,
+             confirmButton = { TextButton(onClick = model.models::dismissError) { Text(stringResource(R.string.phoneCommon_ok)) } },
+             text = { Text(message) },
+@@ -190,7 +192,7 @@ private fun LanguageRow() {
+     val picked = AppLanguage.picked(context)
+     val shown = picked?.let { tag -> tags.indexOfFirst { it.equals(tag, ignoreCase = true) }.takeIf { it >= 0 }?.let { names[it] } } ?: phone
+     Row(
+-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.surface)
++        Modifier.fillMaxWidth().aksaraGlass(18.dp, Palette.surface)
+             .clickable { choosing = true }.padding(12.dp),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+@@ -198,7 +200,7 @@ private fun LanguageRow() {
+         Icon(ConcatIcons.ChevronRight, contentDescription = null, tint = Palette.muted)
+     }
+     if (choosing) {
+-        AlertDialog(
++        AksaraAlertDialog(
+             onDismissRequest = { choosing = false },
+             confirmButton = {},
+             title = { Text(stringResource(R.string.settings_language)) },
+@@ -241,7 +243,7 @@ private fun About(label: String, value: String) {
+ 
+ @Composable
+ private fun ModelRow(info: ModelInfo, progress: Float?, onDownload: () -> Unit, onDelete: () -> Unit) {
+-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.surface).padding(12.dp)) {
++    Column(Modifier.fillMaxWidth().aksaraGlass(18.dp, Palette.surface).padding(12.dp)) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+             Column(Modifier.weight(1f)) {
+                 Text(info.label, color = Palette.text, fontWeight = FontWeight.Medium)
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt b/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
+index 10f93ca..adbac06 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
+@@ -16,43 +16,44 @@ import androidx.compose.material3.darkColorScheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.text.TextStyle
+-import androidx.compose.ui.text.font.Font
+ import androidx.compose.ui.text.font.FontFamily
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+-import app.concat.editor.R
+ import app.concat.editor.api.ClipKind
++import my.aksara.look.AksaraLook
++import my.aksara.look.aksaraFont
++import my.aksara.look.aksaraShadow
+ 
+ /*
+- * Concat's identity on the phone: the desktop's dark theme
+- * (src/crates/concat/ui/theme/dark.slint) as Compose tokens. One accent,
+- * lime, for every primary action, the selection and the playhead.
++ * Aksara's look on Concat's tokens. The surfaces are Aksara's glass; these are the soft fills and the text on them.
++ * Aksara's Light and Dark both get a dark editor: a picture is judged on a dark surround.
+  */
+ 
+-/** Surfaces, text, accent and status: dark.slint's values. */
++/** Surfaces, text, accent and status. */
+ object ConcatColors {
+     val page = Color(0xFF0E0E10)
+     val launchPanel = Color(0xFF161619)
+     val launchRaised = Color(0xFF1E1E22)
+-    val launchField = Color(0xFF26262B)
+-    val fieldActive = Color(0xFF313138)
++    val fieldActive get() = if (AksaraLook.isGlass) Color(0x4DFFFFFF) else Color(0xFF313138)
+     val panel = Color(0xFF212123)
+-    val raised = Color(0xFF2B2B2E)
++    val raised get() = if (AksaraLook.isGlass) Color(0x29FFFFFF) else cell
++    /** [raised] where it is drawn on the timeline, which stays solid. */
++    val cell = Color(0xFF2B2B2E)
+     val well = Color(0xFF19191B)
+     val line = Color(0x1AFFFFFF)
+     val lineStrong = Color(0x33FFFFFF)
+ 
+     val fg = Color(0xFFF5F5F7)
+-    val fgMuted = Color(0xFFA1A1A6)
+-    val fgDim = Color(0xFF6E6E73)
++    val fgMuted get() = if (AksaraLook.isGlass) Color(0xFFE3E9EE) else Color(0xFFA1A1A6)
++    val fgDim get() = if (AksaraLook.isGlass) Color(0xCCF4F7FB) else Color(0xFF8E8E93)
+     val fgHot = Color(0xFFFFFFFF)
+ 
+-    val accent = Color(0xFFCBF53F)
+-    val accentHover = Color(0xFFD9FF63)
+-    val accentSoft = Color(0x33CBF53F)
+-    /** Ink on the accent: text and icons on a lime button. */
+-    val onAccent = Color(0xFF15220A)
++    val accent = Color(0xFF7CC9BB)
++    val accentHover = Color(0xFF9ADACE)
++    val accentSoft = Color(0x337CC9BB)
++    /** Ink on the accent: text and icons on a green button. */
++    val onAccent = Color(0xFF06201D)
+ 
+     val green = Color(0xFF30D158)
+     val warn = Color(0xFFFFB340)
+@@ -89,29 +90,27 @@ object KindColors {
+     }
+ }
+ 
+-/** The bundled UI face: Inter, as the desktop ships it. */
+-val Inter = FontFamily(
+-    Font(R.font.inter_regular, FontWeight.Normal),
+-    Font(R.font.inter_regular, FontWeight.Medium),
+-    Font(R.font.inter_semibold, FontWeight.SemiBold),
+-    Font(R.font.inter_bold, FontWeight.Bold),
+-)
++/** Aksara's own Inter. */
++val Inter: FontFamily by lazy { aksaraFont(AksaraLook.current.font) }
++
++/** Over glass a shadow holds the letters. */
++private fun TextStyle.held() = if (AksaraLook.isGlass) copy(shadow = aksaraShadow) else this
+ 
+ /** The type scale. Timecode uses tabular figures so it does not jitter. */
+ object ConcatType {
+-    val display = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.4).sp)
+-    val title = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+-    val heading = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+-    val body = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp)
+-    val label = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+-    val caption = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 11.sp)
+-    val badge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
+-    val timecode = TextStyle(
++    val display get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.4).sp).held()
++    val title get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp).held()
++    val heading get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp).held()
++    val body get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp).held()
++    val label get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp).held()
++    val caption get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 11.sp).held()
++    val badge get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 10.sp).held()
++    val timecode get() = TextStyle(
+         fontFamily = Inter,
+         fontWeight = FontWeight.Medium,
+         fontSize = 12.sp,
+         fontFeatureSettings = "tnum",
+-    )
++    ).held()
+ }
+ 
+ /** Spacing on a 4dp grid. */
+@@ -156,7 +155,7 @@ object Motion {
+     fun <T> knob(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+ }
+ 
+-private val typography = Typography().let { base ->
++private fun typography() = Typography().let { base ->
+     Typography(
+         displaySmall = ConcatType.display,
+         headlineSmall = ConcatType.title.copy(fontSize = 20.sp),
+@@ -212,7 +211,7 @@ fun ConcatTheme(content: @Composable () -> Unit) {
+             outlineVariant = ConcatColors.line,
+             error = ConcatColors.danger,
+         ),
+-        typography = typography,
++        typography = typography(),
+         shapes = shapes,
+         content = content,
+     )

@@ -5,10 +5,7 @@ package my.aksara.look
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +17,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -39,18 +37,21 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /** Aksara's font at Aksara's weights: each is drawn one step heavier than the style asks for. */
-@OptIn(ExperimentalTextApi::class)
 @Composable
 fun aksaraFont(): FontFamily {
     val font = AksaraLook.current.font
-    return remember(font) {
-        if (font == 0) return@remember FontFamily.Default
-        FontFamily(
-            listOf(400 to 500, 500 to 600, 600 to 650, 700 to 700).map { (weight, drawn) ->
-                Font(font, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(drawn)))
-            }
-        )
-    }
+    return remember(font) { aksaraFont(font) }
+}
+
+/** The same for text that is not made in a composable. */
+@OptIn(ExperimentalTextApi::class)
+fun aksaraFont(font: Int): FontFamily {
+    if (font == 0) return FontFamily.Default
+    return FontFamily(
+        listOf(400 to 500, 500 to 600, 600 to 650, 700 to 700).map { (weight, drawn) ->
+            Font(font, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(drawn)))
+        }
+    )
 }
 
 /** White on clear glass is held by a shadow of the letters, never by a tint. */
@@ -90,6 +91,15 @@ fun Modifier.aksaraGlass(radius: Dp, flat: Color, selected: Boolean = false, she
     val below = if (sheet) with(density) { radius.toPx() * 2 } else 0f
     val shape = if (sheet) RoundedCornerShape(topStart = radius, topEnd = radius) else RoundedCornerShape(radius)
     return clip(shape).picture(surface, below, selected)
+}
+
+/** One row of a group of rows: calm glass without a rim, in the [shape] the row has in its group. */
+@Composable
+fun Modifier.aksaraPane(shape: Shape, flat: Color, selected: Boolean = false): Modifier {
+    val density = LocalDensity.current.density
+    val color = flat.toArgb()
+    val surface = remember(density, color) { GlassSurface(0f, color, density, rim = false) }
+    return clip(shape).picture(surface, 0f, selected)
 }
 
 /** Aksara's wallpaper behind a whole screen, or [plain] in Light and Dark. */

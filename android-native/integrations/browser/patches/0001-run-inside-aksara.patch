@@ -3189,13 +3189,14 @@ index c590236..44ed000 100644
          }
  
 diff --git a/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt b/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt
-index 50dc700..b845713 100644
+index 50dc700..f789da1 100644
 --- a/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt
 +++ b/app/src/main/java/acr/browser/lightning/theme/DefaultThemeProvider.kt
-@@ -1,14 +1,15 @@
+@@ -1,14 +1,16 @@
  package acr.browser.lightning.theme
  
  import acr.browser.lightning.AppTheme
++import acr.browser.lightning.aksara.appTheme
 +import acr.browser.lightning.aksara.currentLook
  import acr.browser.lightning.compose.asColorScheme
  import acr.browser.lightning.di.IncognitoMode
@@ -3210,7 +3211,7 @@ index 50dc700..b845713 100644
  import javax.inject.Inject
  
  /**
-@@ -16,21 +17,12 @@ import javax.inject.Inject
+@@ -16,21 +18,12 @@ import javax.inject.Inject
   */
  class DefaultThemeProvider @Inject constructor(
      @IncognitoMode private val isIncognitoMode: Boolean,
