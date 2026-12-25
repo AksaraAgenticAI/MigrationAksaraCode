@@ -58,9 +58,10 @@ jobs:
           gradle :macrobenchmark:assembleBenchmark
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/apks/fixtures.apk"
           cp macrobenchmark/build/outputs/apk/benchmark/macrobenchmark-benchmark.apk "$RUNNER_TEMP/apks/macrobenchmark.apk"
-          # Only the application goes back; the fixtures and the driver stay those of head.
-          git rm -rq app/src/main app/src/cortex
-          git checkout HEAD^1 -- app/src/main app/src/cortex
+          # The application goes back, with the integrated applications it was written for and the build files that name
+          # its modules; the fixtures and the driver stay those of head. Their checkouts are prepared again by the build.
+          git rm -rq app/src/main app/src/cortex integrations
+          git checkout HEAD^1 -- app/src/main app/src/cortex integrations app/build.gradle.kts settings.gradle.kts
           build base
           df -h "$RUNNER_TEMP"
       - name: Prepare disposable Forge API 35 x86_64 emulator
