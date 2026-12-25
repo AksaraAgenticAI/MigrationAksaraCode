@@ -123,4 +123,13 @@ class SaraBodyTest {
     @Test fun `singing is on until it is turned off`() {
         assertTrue(SaraChoice.of("{}").sing); assertFalse(SaraChoice.of(SaraChoice(sing = false).json()).sing)
     }
+
+    @Test fun `the light of a cover keeps skin skin and changes slowly`() {
+        fun all(c: Long) = IntArray(100) { c.toInt() }
+        assertNull(coverLight(all(0xFF777777))); assertNull(coverLight(all(0xFF000000)))
+        val blue = coverLight(all(0xFF1040F0))!!; assertEquals(1f, blue[2], 0f); assertTrue(blue.all { it in .74f..1f }); assertTrue(blue[0] < .8f)
+        val actor = SaraActor(); actor.cover = blue; actor.advance(1 / 30f); assertTrue(actor.tint[0] > .98f)
+        repeat(150) { actor.advance(1 / 30f) }; assertEquals(blue[0], actor.tint[0], .02f)
+        actor.cover = null; repeat(200) { actor.advance(1 / 30f) }; assertEquals(1f, actor.tint[0], .02f)
+    }
 }

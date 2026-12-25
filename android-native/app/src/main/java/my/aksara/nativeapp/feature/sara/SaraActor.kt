@@ -29,6 +29,11 @@ internal class SaraActor(seed: Int = 7) {
     @Volatile var fingerX = Float.NaN
     @Volatile var fingerY = Float.NaN
 
+    /** The colour that the song's cover throws on her, or null for plain light. */
+    @Volatile var cover: FloatArray? = null
+    /** That light as it is now: one song's colour melts into the next one's. */
+    val tint = floatArrayOf(1f, 1f, 1f)
+
     val pose = VrmPose()
     private var time = 0.0
     private val goal = FloatArray(Bone.entries.size * 3); private val speed = FloatArray(goal.size); private val at = FloatArray(goal.size)
@@ -64,6 +69,7 @@ internal class SaraActor(seed: Int = 7) {
         val dt = seconds.coerceIn(0f, .1f); time += dt
         fun ease(now: Float, to: Float, rate: Float) = now + (to - now) * (1 - exp(-rate * dt))
         sway = ease(sway, if (music && (singing || !speaking) && !listening) 1f else 0f, 1.2f); heard = ease(heard, if (speaking) level else 0f, 5f)
+        val shine = cover; for (i in 0..2) tint[i] = ease(tint[i], shine?.get(i) ?: 1f, .9f)
         val touch = !fingerX.isNaN(); touched = ease(touched, if (touch) 1f else 0f, 4f)
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }

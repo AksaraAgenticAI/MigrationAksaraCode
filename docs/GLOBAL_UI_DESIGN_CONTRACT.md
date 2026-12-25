@@ -199,4 +199,5 @@ Owner-approved 2026-12-26 (Today, widgets and the kittens' eyes):
 Owner-approved 2026-12-26 (Sara sings, mockup approved):
 
 - While Mochy plays, an empty Main Chat shows the words in the left column and Sara below them; the wallpaper keeps the right side. The line being sung is large and lit word by word, two lines before and after it are quieter. In a conversation she stands small above the composer beside the present line and the next one, and takes no room when a song has no timed words.
-- The voice is the singer's; Sara only moves her lips, and slowly. The island shows the title while the words stand in the chat. She makes way for a keyboard, for a reply that is read and for Voice Chat, lets touches through, and is turned off with Customize → Character → Sings with Mochy.
+- The voice is the singer's; Sara only moves her lips, and slowly. The island shows the title while the words stand in the chat. She makes way for a keyboard, for a reply that is read and for Voice Chat, lets touches beside the words through, and is turned off with Customize → Character → Sings with Mochy.
+- A tapped line is where the song goes on. The live kittens look over to her most of the time, slowly and never all together, and one keeps resting. The light on her takes a soft colour from the cover, melts into the next song's, and stays plain for a grey cover.

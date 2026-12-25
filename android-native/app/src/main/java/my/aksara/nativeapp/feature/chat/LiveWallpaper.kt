@@ -59,6 +59,9 @@ internal object LiveTouch { @Volatile var at: Offset? = null }
 /** Whether Mochy is playing, as its media session says. For the wallpaper only, and read like [LiveTouch]. */
 internal object LiveMusic { @Volatile var playing = false }
 
+/** Where the face of Sara is on the window while she sings, for the wallpaper of the same screen only. Read like [LiveTouch]. */
+internal object LiveSinger { @Volatile var at: Offset? = null }
+
 /** What Voice Chat measures: whose turn it is and how loud it is, 0 to 1. For the wallpaper only, and read like [LiveTouch]. */
 internal object LiveVoice { @Volatile var listening = false; @Volatile var speaking = false; @Volatile var level = 0f }
 
@@ -122,7 +125,7 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             }
         }
     }
-    Canvas(modifier) { with(painter) { paint(time.longValue, LiveTouch.at, AksaraTilt.x, AksaraTilt.y) } }
+    Canvas(modifier) { with(painter) { paint(time.longValue, LiveTouch.at, AksaraTilt.x, AksaraTilt.y, LiveSinger.at) } }
 }
 
 /** One live wallpaper with its pictures and programs. It paints any surface: a screen of Aksara, or the phone's own wallpaper. */
@@ -130,6 +133,7 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
 internal class LivePainter(id: String, private val images: List<Bitmap>) {
     private val scene = if (id == "live:rose_in_the_mist") MistScene() else KittenScene()
     private val finger = FloatArray(2)
+    private val singer = FloatArray(2)
     private val programs = LiveWallpaperShaders.source(id).map { code ->
         val shader = RuntimeShader(code)
         liveMaps(id).forEachIndexed { i, map ->
@@ -143,18 +147,18 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
     /** The least time between two frames. */
     val pace: Long get() = if (scene.swift) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS
 
-    fun DrawScope.paint(now: Long, at: Offset?, leanX: Float, leanY: Float, between: DrawScope.() -> Unit = {}) {
+    fun DrawScope.paint(now: Long, at: Offset?, leanX: Float, leanY: Float, singing: Offset? = null, between: DrawScope.() -> Unit = {}) {
         val seconds = liveSeconds(now)
-        if (at != null) {
-            // The same crop as the shader: the kittens stay at the right edge.
-            val scale = maxOf(size.width / images[0].width, size.height / images[0].height)
-            finger[0] = images[0].width - (size.width - at.x) / scale
-            finger[1] = (at.y - size.height / 2) / scale + images[0].height / 2f
-        }
+        // The same crop as the shader: the kittens stay at the right edge.
+        val scale = maxOf(size.width / images[0].width, size.height / images[0].height)
+        fun place(from: Offset, to: FloatArray) { to[0] = images[0].width - (size.width - from.x) / scale; to[1] = (from.y - size.height / 2) / scale + images[0].height / 2f }
+        if (at != null) place(at, finger)
+        if (singing != null) place(singing, singer)
         // A wall clock that costs one call a frame; the scenes only care about the hour.
         val wall = System.currentTimeMillis()
         scene.feel((wall + java.util.TimeZone.getDefault().getOffset(wall)) % DAY_MILLIS / 3_600_000.0, LiveMusic.playing)
         scene.hear(LiveVoice.listening, LiveVoice.speaking, LiveVoice.level)
+        scene.watch(if (singing == null) null else singer)
         scene.advance(seconds, if (at == null) null else finger)
         scene.paint(size.width, size.height, leanX, leanY) { program, left, top, right, bottom, uniforms ->
             val (shader, brush) = programs[program]

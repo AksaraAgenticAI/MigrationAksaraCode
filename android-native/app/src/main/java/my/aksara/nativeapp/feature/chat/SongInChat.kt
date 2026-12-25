@@ -7,11 +7,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -20,7 +23,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.sara.*
 
@@ -28,6 +33,13 @@ import my.aksara.nativeapp.feature.sara.*
 internal object SongOnStage {
     var song by mutableStateOf<IslandMedia?>(null)
     var sung by mutableStateOf(false)
+    var controls by mutableStateOf<IslandMediaControls?>(null)
+    /** Plays on from [at]; the words follow at once. */
+    fun goTo(at:Long){
+        val seek=controls?.seek?:return
+        song=song?.takeIf{it.canSeek}?.movedTo(at,AksaraMonotonicClock.nowMillis())?:return
+        seek(at)
+    }
 }
 
 /** The song she may sing now: hers to turn off, and never while she reads a reply or a keyboard needs the room. */
@@ -35,7 +47,7 @@ internal object SongOnStage {
 @Composable private fun songOnStage():IslandMedia? =
     if(!SaraCharacter.load(LocalContext.current).choice.sing||ReplyListener.messageId!=null||WindowInsets.isImeVisible)null else SongOnStage.song
 
-/** An empty chat: the words in the left column and Sara below them. The wallpaper keeps the right side, and touches pass through. */
+/** An empty chat: the words in the left column and Sara below them. The wallpaper keeps the right side, and touches beside the words pass through. */
 @Composable internal fun SongOnEmptyChat(modifier:Modifier=Modifier){
     val media=songOnStage()?:return
     BoxWithConstraints(modifier.fillMaxSize()){
@@ -65,7 +77,16 @@ internal object SongOnStage {
     val now by rememberUpdatedState(media)
     val song=remember(media.lyrics){SaraSong(media.lyrics)}
     val words by rememberUpdatedState(song)
-    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){saraLight(wallpaper,flat)},if(character.imported)character.name else "Sara",modifier.size(tall*.73f,tall)){her->
+    val cover=SongOnStage.controls?.artwork
+    val shine by produceState<FloatArray?>(null,cover){value=if(cover==null)null else withContext(Dispatchers.Default){runCatching{
+        val small=android.graphics.Bitmap.createScaledBitmap(cover.copy(android.graphics.Bitmap.Config.ARGB_8888,false),24,24,true)
+        coverLight(IntArray(24*24).also{small.getPixels(it,0,24,0,0,24,24)})}.getOrNull()}}
+    // The kittens of the wallpaper look at her face while she sings.
+    val face=remember{arrayOfNulls<Offset>(1)}
+    DisposableEffect(media.playing){LiveSinger.at=if(media.playing)face[0] else null;onDispose{LiveSinger.at=null}}
+    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){saraLight(wallpaper,flat)},if(character.imported)character.name else "Sara",modifier.size(tall*.73f,tall).onGloballyPositioned{
+        val b=it.boundsInWindow();face[0]=Offset(b.center.x,b.top+b.height*.3f);if(now.playing)LiveSinger.at=face[0]}){her->
+        her.cover=shine
         val at=now.position(AksaraMonotonicClock.nowMillis())
         val sings=now.playing&&words.sings(at)
         her.music=now.playing;her.singing=true
@@ -93,11 +114,13 @@ private fun Modifier.softEnds()=graphicsLayer{compositingStrategy=CompositingStr
     Column(modifier.fillMaxWidth().semantics{testTag="song-words"}.aksaraMotionChange(line),verticalArrangement=Arrangement.spacedBy(if(around>0)11.dp else 4.dp)){
         for(offset in -around..maxOf(around,1)){
             val text=media.lyrics.getOrNull(line+offset)?.text.orEmpty()
+            val at=media.lyrics.getOrNull(line+offset)?.atMs
+            val tap=if(at!=null&&media.canSeek)Modifier.aksaraBouncyClick{SongOnStage.goTo(at)} else Modifier
             if(offset==0){
                 val shown=text.ifEmpty{"…"}
-                BasicText(buildAnnotatedString{append(shown);if(letters<text.length)addStyle(SpanStyle(color=ink.copy(alpha=.62f)),letters,text.length)},
+                BasicText(buildAnnotatedString{append(shown);if(letters<text.length)addStyle(SpanStyle(color=ink.copy(alpha=.62f)),letters,text.length)},tap,
                     style=aksaraResolvedTextStyle(size,size*1.28f,700,ink),maxLines=if(size>20f)4 else 2,overflow=TextOverflow.Ellipsis)
-            } else if(text.isNotEmpty())AksaraText(text,Modifier.alpha(if(offset==1||offset==-1).78f else .5f),size=if(around>0)15f else 12.5f,line=if(around>0)20f else 17f,weight=500,maxLines=2,overflow=TextOverflow.Ellipsis)
+            } else if(text.isNotEmpty())AksaraText(text,tap.alpha(if(offset==1||offset==-1).78f else .5f),size=if(around>0)15f else 12.5f,line=if(around>0)20f else 17f,weight=500,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
     }
 }

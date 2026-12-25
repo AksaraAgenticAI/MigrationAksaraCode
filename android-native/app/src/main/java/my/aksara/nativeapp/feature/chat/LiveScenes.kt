@@ -38,6 +38,8 @@ internal interface LiveScene {
     fun feel(hour: Double, music: Boolean) {}
     /** In Voice Chat: the person speaks, or Aksara does, and how loud it is, 0 to 1. */
     fun hear(listening: Boolean, speaking: Boolean, level: Float) {}
+    /** Where somebody sings beside the picture, in artwork pixels, or null. */
+    fun watch(singer: FloatArray?) {}
     /** Paints the picture in one or more rectangles, each with one of the programs of [LiveWallpaperShaders.source]. */
     @RequiresApi(33) fun paint(width: Float, height: Float, leanX: Float, leanY: Float, piece: LivePiece)
     /** The small things over the picture. Drawn one by one, so that no pixel has to ask about every one of them. */
@@ -79,7 +81,7 @@ private fun phase(x: Double) = (part(x / TURN) * TURN).toFloat()
  * A movement starts in the body. The head follows from the neck, then the ears, and the fur last. */
 internal class KittenScene : LiveScene {
     private class Kitten { val pose = DoubleArray(3); val speed = DoubleArray(3); val gaze = DoubleArray(2); var stroked = -99.0; var pupil = 0.0; var awake = 0.0
-        val lean = DoubleArray(2); val drift = DoubleArray(2); val lag = DoubleArray(2); val swing = DoubleArray(2); var dance = 0.0; var rest = 0.0 }
+        val lean = DoubleArray(2); val drift = DoubleArray(2); val lag = DoubleArray(2); val swing = DoubleArray(2); var dance = 0.0; var rest = 0.0; var admires = 0.0 }
     private val kittens = List(COUNT) { Kitten() }
     private var now = 0.0
     private var last = -1.0
@@ -93,6 +95,7 @@ internal class KittenScene : LiveScene {
     private var speaking = false
     private var level = 0f
     private var voice = 0.0
+    private var singer: FloatArray? = null
     // The hand on the fur: where it was, which way it combs, and how firmly it lies there.
     private val hand = DoubleArray(2)
     private val comb = DoubleArray(2)
@@ -117,6 +120,8 @@ internal class KittenScene : LiveScene {
         if (listening != this.listening) { this.listening = listening; turned = now }
         this.speaking = speaking; this.level = level
     }
+
+    override fun watch(singer: FloatArray?) { this.singer = singer }
 
     override fun advance(seconds: Double, finger: FloatArray?) {
         // After a pause they carry on from a settled pose instead of living through all of it.
@@ -158,6 +163,13 @@ internal class KittenScene : LiveScene {
             val since = now - round * 11 - i * .14
             val noticed = role == TOGETHER && !music && since > 0 && since < 3.6 && chance(round, 2) > .25
             if (noticed) { x = if (chance(round, 3) < .5) -1.05 else -.55; y = (chance(round, 4) - .5) * 1.7 }
+            // Who sings beside them has an audience: they look over most of the time, each when it likes, and slowly. One goes on resting.
+            val beside = singer
+            val admires = beside != null && role != RESTS && chance(glance, i + 37) < (if (role == TOGETHER) .72 else .55)
+            kitten.admires += ((if (admires) 1.0 else 0.0) - kitten.admires) * (1 - exp(-step * .9))
+            if (beside != null) {
+                x = blend(x, ((beside[0] - face[i * 4]) / 680.0).coerceIn(-.86, .5), kitten.admires); y = blend(y, ((beside[1] - face[i * 4 + 1]) / 900.0).coerceIn(-.6, .6), kitten.admires)
+            }
             if (finger != null) {
                 x = ((finger[0] - face[i * 4]) / 330.0).coerceIn(-1.15, .8)
                 y = ((finger[1] - face[i * 4 + 1]) / 420.0).coerceIn(-1.1, 1.1)
