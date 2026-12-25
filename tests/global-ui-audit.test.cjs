@@ -195,7 +195,7 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
   assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);
   assert.match(design,/optical=!locked&&selectedFamily!=FluidityTypography\.mono/);
-  assert.match(markdown,/fontVariationSettings=AksaraVisualPolicy\.nativeBodyAxes/);
+  assert.match(markdown,/typeface=KeptTypefaces\.cut\([^\n]*AksaraVisualPolicy\.nativeBodyAxes\)/);
   assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
 });
 

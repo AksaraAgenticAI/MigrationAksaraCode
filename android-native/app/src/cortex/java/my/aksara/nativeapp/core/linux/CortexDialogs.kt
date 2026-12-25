@@ -236,7 +236,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                         Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
                         if(output.truncated)Text(uiLabel("Latest 65,536 characters","65,536 aksara terakhir"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(androidx.compose.ui.text.font.Font(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
+                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(my.aksara.nativeapp.core.design.KeptFont(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
                         }
                         CortexModalAction("Delete Saved Output","trash") {
                             transcriptBusy=true

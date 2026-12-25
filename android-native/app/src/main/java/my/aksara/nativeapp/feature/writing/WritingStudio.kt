@@ -51,8 +51,8 @@ import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.library.EditorialAction
 import my.aksara.nativeapp.feature.library.EditorialHeader
 
-private val monoRegular=FontFamily(Font(R.font.jetbrains_mono_regular))
-private val monoBold=FontFamily(Font(R.font.jetbrains_mono_semibold))
+private val monoRegular=FontFamily(my.aksara.nativeapp.core.design.KeptFont(R.font.jetbrains_mono_regular))
+private val monoBold=FontFamily(my.aksara.nativeapp.core.design.KeptFont(R.font.jetbrains_mono_semibold))
 internal fun writingFamily(face:TypeFace):FontFamily = when(face){
     TypeFace.MONO->monoRegular;TypeFace.MONO_BOLD->monoBold;TypeFace.GROTESK->AksaraTypography.heading;TypeFace.SANS->AksaraTypography.body
     TypeFace.HUMANIST->FluidityTypography.literaryDialog;TypeFace.SERIF->FontFamily.Serif

@@ -100,7 +100,7 @@ object AksaraUnifiedGlass {
 @OptIn(ExperimentalTextApi::class)
 object AksaraTypography {
     // Explicit supported axes avoid relying on platform synthesis or an absent 'ital' axis.
-    private fun variable(id:Int,weight:Int)=Font(id,weight=FontWeight(weight),variationSettings=if(id==R.font.dm_sans)FontVariation.Settings(FontVariation.weight(weight),FontVariation.opticalSizing(14.sp)) else FontVariation.Settings(FontVariation.weight(weight)))
+    private fun variable(id:Int,weight:Int)=KeptFont(id,FontWeight(weight),if(id==R.font.dm_sans)FontVariation.Settings(FontVariation.weight(weight),FontVariation.opticalSizing(14.sp)) else FontVariation.Settings(FontVariation.weight(weight)))
     val body = FontFamily(listOf(400,450,500,550,600,650,700).map{variable(R.font.dm_sans,it)})
     val heading = FontFamily(listOf(400,450,500,550,600,650,700).map{variable(R.font.space_grotesk,it)})
     /** Theme- and sampled wallpaper-aware shadow; monochrome surfaces already have stable contrast. */

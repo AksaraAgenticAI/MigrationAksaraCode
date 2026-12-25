@@ -10,7 +10,6 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
-import androidx.core.content.res.ResourcesCompat
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -53,11 +52,11 @@ internal object WritingExport {
     }
 
     private fun typeface(context:Context,face:TypeFace):Typeface = when(face){
-        TypeFace.MONO->ResourcesCompat.getFont(context,R.font.jetbrains_mono_regular)
-        TypeFace.MONO_BOLD->ResourcesCompat.getFont(context,R.font.jetbrains_mono_semibold)
-        TypeFace.GROTESK->ResourcesCompat.getFont(context,R.font.space_grotesk)
-        TypeFace.SANS->ResourcesCompat.getFont(context,R.font.dm_sans)
-        TypeFace.HUMANIST->ResourcesCompat.getFont(context,R.font.manrope_variable)
+        TypeFace.MONO->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.jetbrains_mono_regular)
+        TypeFace.MONO_BOLD->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.jetbrains_mono_semibold)
+        TypeFace.GROTESK->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.space_grotesk)
+        TypeFace.SANS->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.dm_sans)
+        TypeFace.HUMANIST->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.manrope_variable)
         TypeFace.SERIF->Typeface.SERIF
     }?:Typeface.MONOSPACE
 

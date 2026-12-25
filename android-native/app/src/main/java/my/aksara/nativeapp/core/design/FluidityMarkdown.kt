@@ -202,8 +202,7 @@ internal fun android.widget.TextView.letterShadow(shadow:androidx.compose.ui.gra
     val shadow=AksaraTypography.adaptiveShadow(color,context.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault,open=open)
     AndroidView(modifier=Modifier.openEdge(open).fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
-        typeface=ctx.resources.getFont(if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
-        fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
+        typeface=KeptTypefaces.cut(ctx,if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans,AksaraVisualPolicy.nativeBodyAxes)
         paint.isSubpixelText=true
         includeFontPadding=false
         setPadding(0,0,0,0)

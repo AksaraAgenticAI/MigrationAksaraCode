@@ -1505,7 +1505,7 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     val open=LocalOpenText.current
     AndroidView(modifier=Modifier.openEdge(open).then(modifier),factory={ ctx -> android.widget.TextView(ctx).apply {
         setTextColor(textColor);textSize=15f
-        typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes;includeFontPadding=false
+        typeface=KeptTypefaces.cut(ctx,R.font.dm_sans,AksaraVisualPolicy.nativeBodyAxes);includeFontPadding=false
         paint.isLinearText=true;paint.isSubpixelText=true
         setLineHeight((23.85f*resources.displayMetrics.scaledDensity).toInt());letterSpacing=AksaraVisualPolicy.trackingSp(15f)/15f;setPadding(0,0,0,0)
         setLinkTextColor(textColor)
