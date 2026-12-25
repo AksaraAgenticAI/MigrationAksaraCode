@@ -123,8 +123,8 @@
    "ranked": [
     "live-translation",
     "offline-use",
-    "customization",
-    "feature-status"
+    "selected-text",
+    "customization"
    ]
   },
   {
@@ -559,7 +559,7 @@
     "reverse-gravity",
     "customization",
     "integrated-apps",
-    "experience-design"
+    "selected-text"
    ]
   },
   {
@@ -582,6 +582,19 @@
    "ranked": [
     "reverse-gravity",
     "conversation-history"
+   ]
+  },
+  {
+   "id": "selected-text",
+   "question": "Macam mana nak terjemah teks yang diserlahkan dalam WhatsApp?",
+   "expect": {
+    "includes": [
+     "selected-text"
+    ]
+   },
+   "ranked": [
+    "selected-text",
+    "live-translation"
    ]
   },
   {
@@ -798,8 +811,7 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch",
-    "aksara-dashboard"
+    "liquid-touch"
    ]
   },
   {

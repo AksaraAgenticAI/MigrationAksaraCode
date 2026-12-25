@@ -192,6 +192,13 @@
    "text": "CAMERA DAN MEDIA: Camera dalam Attachment membuka aplikasi kamera telefon sendiri untuk satu gambar, dan Photos menggunakan pemilih gambar Android; pemahaman imej berlaku melalui lampiran kepada model yang menyokong vision. Memainkan muzik ialah tugas Mochy, dan menyunting video ialah tugas Editor; kedua-duanya aplikasi berasingan dalam Dashboard. Penjanaan muzik atau pertuturan melalui provider berbayar ialah laluan lain yang memerlukan kelulusan."
   },
   {
+   "id": "selected-text",
+   "domain": "ecosystem",
+   "title": "Selected Text",
+   "gist": "teks diserlahkan, menu pilihan teks, terjemah teks daripada aplikasi luar | highlighted text, text selection menu, translate selected text",
+   "text": "SELECTED TEXT: dalam aplikasi lain, tekan lama pada teks dan pilih nama aplikasi ini dalam menunya untuk Terjemah, Ringkas, Betulkan ayat, huraian atau soalan. Hanya teks yang dipilih dihantar, selepas pilihan dibuat; hasilnya boleh disalin, menggantikan teks asal jika boleh disunting, atau disambung dalam Chat sebagai draf. Ia tidak disimpan dalam Chat dan mematuhi Vault. Sesetengah aplikasi menggunakan menu pilihannya sendiri tanpa pilihan ini."
+  },
+  {
    "id": "integrated-apps",
    "domain": "ecosystem",
    "title": "Aplikasi bersepadu: muzik, video dan firewall",

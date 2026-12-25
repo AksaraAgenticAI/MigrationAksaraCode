@@ -128,7 +128,7 @@ if [[ "$part" != capture ]]; then
   sleep 2
   suites=(VisualHostLifecycleTest NativeSessionPersistenceTest KeptTypefacesTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
-    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest feature.chat.MarkdownScrollTest)
+    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest)
   # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
   # The water is drawn on the CPU here, so it goes after a short suite: right after boot Android itself is still busy.
   second=(MusicNotificationTest VisualEffectsTest)

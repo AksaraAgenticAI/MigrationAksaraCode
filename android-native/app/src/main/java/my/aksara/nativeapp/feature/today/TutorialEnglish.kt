@@ -4,6 +4,7 @@ package my.aksara.nativeapp.feature.today
 internal object TutorialEnglish {
     private data class Copy(val title:String,val purpose:String,val steps:String,val trouble:String)
     private val copy=mapOf(
+        "selected-text" to Copy("Aksara in other apps","Translate, summarise, explain or correct text without leaving that app.","In any app, hold a piece of text and choose Aksara in its menu (it may be under the three dots). Choose a task or write a question. Copy the result, tap Replace when the text can be edited, or Continue in Chat.","If Aksara is not in the menu, that app uses its own selection menu; copy the text and paste it in Chat."),
         "app-literature" to Copy("Literature","Puisi Gaya Bebas and the novel Antara Cahaya dan Gelap, without the Internet.","Open Literature in the Dashboard, search or choose a work, and use Previous/Next to move.",""),
         "app-writing" to Copy("Typewriter","A typewriter for your writing.","Open Typewriter in the Dashboard and start a draft. Choose paper, ink and type; drafts save themselves. Share or save as text or PDF.","Drafts exist only on this phone; save a PDF or text before you change phones."),
         "app-philosophy" to Copy("Philosophy","Words of Wisdom: sourced quotes in eight categories.","Open Philosophy in the Dashboard, choose a category and read each quote with its source.",""),

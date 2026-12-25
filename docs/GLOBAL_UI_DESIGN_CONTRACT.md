@@ -144,3 +144,7 @@ Owner-approved 2026-12-25 (two living wallpapers, soft chat edge, lyrics in the 
 - Main Chat replies have no bubble. Only the user's message keeps the glass bubble. A reply lies on the wallpaper as a page, laid out by the Markdown that its provider chose, in the full width of the conversation; the letters carry a wider and stronger shadow of their own, no edge or box shows around it: a table has only soft rules that fade at both ends, and a code block brings the tint that the bubble gave it. Light and Dark show the reply on their flat background. Long press, Gravity and every message action work as before. Cortex is unchanged.
 
 Owner decision 2026-12-25 (text size): no text in the app is smaller than 10sp. The places that had 8 to 9.8 now have 10 with a line of 13; everything else keeps its size. `tests/global-ui-audit.test.cjs` checks it.
+
+Owner-approved 2026-12-25 (Aksara in other apps):
+
+- "Aksara" in the text-selection menu of another app opens the shared Liquid Glass modal at the bottom of the screen, over that app, with Aksara's own wallpaper in its glass. It offers Translate, Summarise, Explain, Correct and a question. Nothing is sent before a choice, the answer can be copied, put in place of the selection where the app allows it, or continued in Chat as an unsent draft. It is not saved to Chat and it respects the Vault.

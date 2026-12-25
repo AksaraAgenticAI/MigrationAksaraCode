@@ -4,19 +4,13 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
-import my.aksara.nativeapp.core.network.NativeInferenceScheduler
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
-import my.aksara.nativeapp.core.network.PersonalInferenceSession
-import my.aksara.nativeapp.core.network.PersonalProviderVault
 import my.aksara.nativeapp.feature.chat.AdaptiveContextSharing
-import my.aksara.nativeapp.feature.chat.ChatGptTrialOwner
-import my.aksara.nativeapp.feature.chat.WebBrainBridge
+import my.aksara.nativeapp.feature.chat.OneQuestion
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -72,19 +66,6 @@ internal object CortexIntentReader {
         catch(e:CancellationException){throw e}
         catch(_:Exception){null}
     /** The selected route only: a personal provider or ChatGPT plan is never replaced by another recipient. */
-    private suspend fun infer(app:Context,question:String):String?{
-        val payload=WebBrainBridge.chatPayload(question,emptyList(),"cahaya","",false,"",emptyList())
-            .put("nativeSynthesis",true).put("contextFallback",false).put("webSearchEnabled",false)
-        withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}?.let{(access,credential)->
-            return NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload)}.optString("reply")
-        }
-        ChatGptTrialOwner.initialize(app)
-        if(ChatGptTrialOwner.routeSelected){
-            if(ChatGptTrialOwner.blocked.isNotBlank())return null
-            val input=JSONArray().put(JSONObject().put("role","developer").put("content",ROLE))
-                .put(JSONObject().put("role","user").put("content",question))
-            return NativeInferenceScheduler.runNetwork{ChatGptTrialOwner.respondTurn(input)}.second.text
-        }
-        return ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).post(BackendRoutes.CHAT,payload).optString("reply")
-    }
+    private suspend fun infer(app:Context,question:String):String? = OneQuestion.selected(app,question,ROLE)
+        ?:ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).post(BackendRoutes.CHAT,OneQuestion.payload(question)).optString("reply")
 }

@@ -50,6 +50,7 @@
   {"name":"Smart Clipboard","section":"document-intelligence","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SmartClipboardContent.kt"]},
   {"name":"Deep Research","section":"web-research","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraDeepResearch.kt"],"core":true},
   {"name":"Web Search","section":"web-research","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWebSearchPreference.kt"],"core":true},
+  {"name":"Selected Text","section":"selected-text","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/selection/SelectedTextSheet.kt"]},
   {"name":"Update","section":"app-update","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/update/UpdatePage.kt"]},
   {"name":"Connector","section":"connectors-catalogue","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/mcp/McpConnectorCatalog.kt"],"core":true},
   {"name":"MCP","section":"mcp-connectors","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/McpAdaptiveContent.kt"]},
