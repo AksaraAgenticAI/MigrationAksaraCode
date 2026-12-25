@@ -132,4 +132,40 @@ class SaraBodyTest {
         repeat(150) { actor.advance(1 / 30f) }; assertEquals(blue[0], actor.tint[0], .02f)
         actor.cover = null; repeat(200) { actor.advance(1 / 30f) }; assertEquals(1f, actor.tint[0], .02f)
     }
+
+    private fun spot(rig: VrmRig, bone: String) = rig.world.copyOfRange(rig.model.bones.getValue(bone) * 16 + 12, rig.model.bones.getValue(bone) * 16 + 15)
+    private fun span(all: List<FloatArray>, axis: Int) = all.maxOf { it[axis] } - all.minOf { it[axis] }
+
+    @Test fun `her whole body is alive while her feet stay put`() {
+        for (dancing in listOf(false, true)) {
+            val rig = VrmRig(sara); val actor = SaraActor(3); actor.music = dancing
+            val seen = listOf("hips", "chest", "leftHand", "leftFoot").associateWith { ArrayList<FloatArray>() }
+            repeat(30 * 40) { frame -> rig.apply(actor.advance(1 / 30f), 1 / 30f); if (frame > 90) seen.forEach { (bone, all) -> all += spot(rig, bone) } }
+            assertTrue("hips", span(seen.getValue("hips"), 0) > .015f); assertTrue("chest", span(seen.getValue("chest"), 0) > .015f); assertTrue("arms hang loose", span(seen.getValue("leftHand"), 0) > .025f)
+            assertTrue("foot ${span(seen.getValue("leftFoot"), 0)}", span(seen.getValue("leftFoot"), 0) < .008f)
+        }
+    }
+    @Test fun `a turn of the head goes through the neck and the back and no joint arrives with another`() {
+        val actor = SaraActor(3); actor.fingerX = 1f; actor.fingerY = 0f
+        fun turn(b: Bone) = abs(actor.pose.turns[b.ordinal * 3 + 1])
+        repeat(18) { actor.advance(1 / 30f) }; val early = turn(Bone.UPPER_CHEST) / turn(Bone.HEAD)
+        repeat(180) { actor.advance(1 / 30f) }
+        for (b in listOf(Bone.CHEST, Bone.UPPER_CHEST, Bone.NECK, Bone.HEAD)) assertTrue("$b", turn(b) > .012f)
+        assertTrue("the back follows the head", early < turn(Bone.UPPER_CHEST) / turn(Bone.HEAD) + .1f)
+    }
+    @Test fun `every gesture is calm`() {
+        val rig = VrmRig(sara); val actor = SaraActor(9); actor.speaking = true; actor.level = .5f; var before: FloatArray? = null; var fastest = 0f
+        repeat(30 * 90) { rig.apply(actor.advance(1 / 30f), 1 / 30f); val now = spot(rig, "rightHand"); before?.let { b -> fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - b[it]) * 30.0).let { d -> d * d } }).toFloat()) }; before = now }
+        assertTrue("metres a second $fastest", fastest < 1.5f)
+    }
+    @Test fun `brows eyes and mouth feel apart from each other and leave the lips to the words`() {
+        assertTrue(sara.fine)
+        val target = sara.expressions.getValue("MTH_Joy").shapes[0]; val brow = sara.expressions.getValue("BRW_Sorrow").shapes[0]; val whole = sara.expressions.getValue("happy").shapes[0]
+        val rig = VrmRig(sara); val actor = SaraActor()
+        fun show(mood: Mood, speaks: Boolean) { actor.mood = mood; actor.speaking = speaks; actor.level = .4f; repeat(120) { rig.apply(actor.advance(1 / 30f), 1 / 30f); rig.shapes.values.forEach { all -> assertTrue(all.all { it in 0f..1.001f }) } } }
+        fun weight(s: VrmShape) = rig.shapes.getValue(s.mesh)[s.target]
+        show(Mood.HAPPY, false); assertTrue("${weight(target)}", weight(target) > .35f); assertEquals("a whole face is not laid over the parts", 0f, weight(whole), 0f)
+        show(Mood.HAPPY, true); assertTrue("her grin makes room for vowels", weight(target) < .05f)
+        show(Mood.SAD, false); assertTrue(weight(brow) > .6f); assertTrue(weight(target) < .05f)
+    }
 }

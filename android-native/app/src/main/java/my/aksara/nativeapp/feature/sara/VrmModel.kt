@@ -39,6 +39,8 @@ internal class VrmModel private constructor(val title: String, val author: Strin
     val materials: List<VrmMaterial>, private val pictures: List<ByteBuffer?>, val textures: IntArray, val bones: Map<String, Int>,
     val expressions: Map<String, VrmExpression>, val gaze: VrmGaze, val springs: List<VrmSpringChain>) {
     val nodes get() = parent.size
+    /** Whether brows, eyes and mouth can be moved apart, under names such as BRW_Joy. */
+    val fine = FINE.all { it in expressions }
     val images get() = pictures.size
     /** The bytes of a picture as they are in the file: PNG, JPEG or WebP. */
     fun image(index: Int): ByteArray? = pictures.getOrNull(index)?.duplicate()?.let { b -> ByteArray(b.remaining()).also(b::get) }
@@ -163,7 +165,7 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                 val meta = (old ?: new!!).optJSONObject("meta") ?: JSONObject()
                 return VrmModel(meta.optString("name").ifBlank { meta.optString("title") }.trim().take(60), (meta.optJSONArray("authors")?.optString(0) ?: meta.optString("author")).trim().take(80),
                     new != null && old == null, parent, order, place, turn, size, geometries, draws, skins, materials, pictures, textures, bones,
-                    if (old != null) oldExpressions(old) else newExpressions(new!!, nodes), if (old != null) oldGaze(old) else newGaze(new!!), if (old != null) oldSprings(old, nodes) else newSprings(nodes))
+                    (if (old != null) oldExpressions(old) else newExpressions(new!!, nodes)) + parts(), if (old != null) oldGaze(old) else newGaze(new!!), if (old != null) oldSprings(old, nodes) else newSprings(nodes))
             }
             private fun numbers32(accessor: Int): IntArray {
                 val a = accessors[accessor]; val v = views[a.getInt("bufferView")]; val start = v.optInt("byteOffset") + a.optInt("byteOffset"); val count = a.getInt("count"); require(count in 0..3_000_000)
@@ -200,6 +202,17 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                     when (blend) { VrmBlend.OPAQUE -> 2000; VrmBlend.CUTOUT -> 2450; VrmBlend.BLEND -> (if (writes) 2501 else 3000) + (t?.optInt("renderQueueOffsetNumber") ?: 0) },
                     if (t == null || t.optString("outlineWidthMode", "none") == "none") 0f else t.float("outlineWidthFactor", 0f) * (if (t.optString("outlineWidthMode") == "screenCoordinates") .5f else 1f), t.map("outlineWidthMultiplyTexture"), 1,
                     t?.numbers("outlineColorFactor", 3)?.plus(1f) ?: FloatArray(4), t?.float("outlineLightingMixFactor", 1f) ?: 1f)
+            }
+            /** Many characters name every movement of their face in the mesh itself, brows, eyes and mouth apart. */
+            private fun parts(): Map<String, VrmExpression> = HashMap<String, VrmExpression>().also { all ->
+                json.objects("meshes").forEachIndexed { mesh, m ->
+                    val first = m.objects("primitives").firstOrNull()
+                    val names = m.optJSONObject("extras")?.optJSONArray("targetNames") ?: first?.optJSONObject("extras")?.optJSONArray("targetNames") ?: return@forEachIndexed
+                    val shapes = first?.optJSONArray("targets")?.length() ?: 0
+                    for (i in 0 until minOf(names.length(), shapes)) PART.find(names.optString(i))?.let { found ->
+                        val name = found.groupValues[1]; if (name !in all) all[name] = VrmExpression(listOf(VrmShape(mesh, i, 1f)), coversBlink = name == "EYE_Joy", coversMouth = false)
+                    }
+                }
             }
             private fun oldExpressions(vrm: JSONObject): Map<String, VrmExpression> = HashMap<String, VrmExpression>().also { all ->
                 vrm.optJSONObject("blendShapeMaster")?.objects("blendShapeGroups")?.forEach { g ->
@@ -257,6 +270,8 @@ internal class VrmModel private constructor(val title: String, val author: Strin
         }
         /** Version 0 named the bones of the thumb one joint further out than version 1. */
         private val OLD_THUMBS = listOf("left", "right").flatMap { s -> listOf("${s}ThumbProximal" to "${s}ThumbMetacarpal", "${s}ThumbIntermediate" to "${s}ThumbProximal") }.toMap()
+        private val PART = Regex("Fcl_((?:BRW|EYE|MTH)_(?:Joy|Fun|Angry|Sorrow|Surprised|Up))$")
+        private val FINE = listOf("BRW_Joy", "BRW_Sorrow", "BRW_Surprised", "EYE_Joy", "EYE_Surprised", "MTH_Fun", "MTH_Sorrow")
         private val OLD_NAMES = mapOf("a" to "aa", "i" to "ih", "u" to "ou", "e" to "ee", "o" to "oh", "blink" to "blink", "blink_l" to "blinkLeft", "blink_r" to "blinkRight", "angry" to "angry", "fun" to "relaxed",
             "joy" to "happy", "sorrow" to "sad", "surprised" to "surprised", "lookup" to "lookUp", "lookdown" to "lookDown", "lookleft" to "lookLeft", "lookright" to "lookRight", "neutral" to "neutral")
     }
