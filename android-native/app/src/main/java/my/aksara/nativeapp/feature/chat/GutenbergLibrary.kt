@@ -127,8 +127,11 @@ private fun gutenbergPages(text:String):List<String>{
     val context=LocalContext.current.applicationContext
     val density=LocalDensity.current
     val pixels=with(density){width.roundToPx()}
-    val image by produceState(GutenbergCovers.cached(book.id,pixels),book.id,pixels){
-        if(value==null)value=GutenbergCovers.load(context,book.id,pixels,pixels*3/2)
+    // Keyed, or a card that is given another book keeps the cover of the one before.
+    val image by key(book.id,pixels){
+        produceState(GutenbergCovers.cached(book.id,pixels),book.id,pixels){
+            if(value==null)value=GutenbergCovers.load(context,book.id,pixels,pixels*3/2)
+        }
     }
     val shape=RoundedCornerShape((width.value*.075f).coerceIn(8f,18f).dp)
     Box(modifier.width(width).aspectRatio(2f/3f).shadow(6.dp,shape,clip=false,ambientColor=Color.Black.copy(alpha=.5f),spotColor=Color.Black.copy(alpha=.5f)).clip(shape)){

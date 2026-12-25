@@ -96,8 +96,11 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
     val animate = aksaraAnimationsWanted(context) && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
     // Without motion the artwork is shown as it is.
     if (source.isEmpty() || Build.VERSION.SDK_INT < 33 || !animate) { StillWallpaper(id, modifier); return }
-    val art by produceState(LiveArtwork.cached(liveMaps(id)), id) {
-        if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, liveMaps(id)) }
+    // The key gives each wallpaper its own state: produceState alone keeps the pictures of the one before.
+    val art by key(id) {
+        produceState(LiveArtwork.cached(liveMaps(id)), id) {
+            if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, liveMaps(id)) }
+        }
     }
     val images = art
     if (images == null) { StillWallpaper(id, modifier); return }
