@@ -148,3 +148,7 @@ Owner decision 2026-12-25 (text size): no text in the app is smaller than 10sp. 
 Owner-approved 2026-12-25 (Aksara in other apps):
 
 - "Aksara" in the text-selection menu of another app opens the shared Liquid Glass modal at the bottom of the screen, over that app, with Aksara's own wallpaper in its glass. It offers Translate, Summarise, Explain, Correct and a question. Nothing is sent before a choice, the answer can be copied, put in place of the selection where the app allows it, or continued in Chat as an unsent draft. It is not saved to Chat and it respects the Vault.
+
+Owner-approved 2026-12-25 (picture cards):
+
+- A poem, a quotation or a Typewriter page becomes a picture: Story 9:16 or Post 1:1, on the poem's own drawing, the kittens or the mist. The choices and the preview sit in the shared Liquid Glass dialog. A quotation always carries its author and work. No Aksara mark is printed on the card. A stanza is divided only when it does not fit on a card of its own, and nothing is reworded or left out without saying so.

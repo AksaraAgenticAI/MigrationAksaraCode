@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -30,6 +31,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.card.CardArt
+import my.aksara.nativeapp.feature.card.CardContent
+import my.aksara.nativeapp.feature.card.PoemCardDialog
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,14 +68,18 @@ private data class Section(val title:String,val paragraphs:List<String>)
     }
     val all=poems.orEmpty()
     val open=all.indexOfFirst{it.id==selected}
+    var card by remember{mutableStateOf(false)}
     fun back(){if(open>=0)selected=-1 else onClose()}
     AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,border=Color.Transparent,expanded=true){
         BackHandler(enabled=open>=0){back()}
         Column(Modifier.fillMaxSize()){
-            EditorialHeader("Puisi Gaya Bebas",{back()},Modifier.padding(horizontal=8.dp),closeModal=open<0)
+            EditorialHeader("Puisi Gaya Bebas",{back()},Modifier.padding(horizontal=8.dp),closeModal=open<0){
+                if(open>=0)EditorialAction("image",uiLabel("Make a picture card","Buat kad gambar"),{card=true},Modifier.testTag("poem-card"))
+            }
             if(open>=0)PoemPage(all[open],all.getOrNull(open-1),all.getOrNull(open+1)){selected=it.id}
             else PoemShelf(poems,query,{query=it.take(100)},shelf){selected=it.id}
         }
+        if(card&&open>=0)PoemCardDialog(CardContent(all[open].lines.joinToString("\n"),poemCoverTitle(all[open].title),art=CardArt.Poem(all[open].id))){card=false}
     }
 }
 

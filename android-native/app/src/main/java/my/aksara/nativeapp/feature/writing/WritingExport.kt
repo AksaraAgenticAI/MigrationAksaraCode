@@ -51,7 +51,7 @@ internal object WritingExport {
             .apply{clipData=android.content.ClipData.newRawUri(title,uri)}.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),null)
     }
 
-    private fun typeface(context:Context,face:TypeFace):Typeface = when(face){
+    internal fun typeface(context:Context,face:TypeFace):Typeface = when(face){
         TypeFace.MONO->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.jetbrains_mono_regular)
         TypeFace.MONO_BOLD->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.jetbrains_mono_semibold)
         TypeFace.GROTESK->my.aksara.nativeapp.core.design.KeptTypefaces.file(context,R.font.space_grotesk)

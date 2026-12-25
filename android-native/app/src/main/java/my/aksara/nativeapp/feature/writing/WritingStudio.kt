@@ -46,6 +46,8 @@ import kotlinx.coroutines.launch
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.card.CardContent
+import my.aksara.nativeapp.feature.card.PoemCardDialog
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.library.EditorialAction
@@ -84,6 +86,8 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
     var renaming by rememberSaveable{mutableStateOf<String?>(null)}
     var deleting by rememberSaveable{mutableStateOf<String?>(null)}
     var exporting by rememberSaveable{mutableStateOf(false)}
+    var card by remember{mutableStateOf<WritingDocument?>(null)}
+    val context=LocalContext.current
     val untitled=uiLabel("Untitled","Tanpa tajuk")
     fun named(id:String?)=(if(document?.id==id)document else model.shelf?.documents?.firstOrNull{it.id==id})
     fun leave(){if(model.document!=null)model.close() else onClose()}
@@ -99,7 +103,8 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
             confirmButton={AksaraButton(uiLabel("Delete","Padam"),{model.delete(id);deleting=null},Modifier.padding(start=8.dp),contentColor=AksaraSemanticColour.error)},
             dismissButton={AksaraButton(uiLabel("Cancel","Batal"),{deleting=null})})
     }}
-    if(exporting&&document!=null)ExportDialog(model,document,document.displayTitle(untitled)){exporting=false}
+    if(exporting&&document!=null)ExportDialog(model,document,document.displayTitle(untitled),onCard={exporting=false;card=document}){exporting=false}
+    card?.let{page->PoemCardDialog(remember(page){CardContent(WritingText.plain(page.sheets),page.title,face=WritingExport.typeface(context,page.face))}){card=null}}
     model.problem?.let{problem->
         AksaraGlassAlertDialog({model.problem=null},title={AksaraText(uiLabel("Not completed","Tidak selesai"),size=17f,weight=600)},
             text={AksaraText(when(problem){
@@ -188,7 +193,7 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
     },confirmButton={AksaraButton(uiLabel("Save","Simpan"),{onSave(name)},Modifier.padding(start=8.dp))},dismissButton={AksaraButton(uiLabel("Cancel","Batal"),onDismiss)})
 }
 
-@Composable private fun ExportDialog(model:WritingViewModel,document:WritingDocument,title:String,onDone:()->Unit) {
+@Composable private fun ExportDialog(model:WritingViewModel,document:WritingDocument,title:String,onCard:()->Unit,onDone:()->Unit) {
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var busy by remember{mutableStateOf(false)}
     fun run(work:suspend()->Unit){
@@ -206,6 +211,7 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
     AksaraNativeGlassDialog(onDone){MenuSurface(uiLabel("Share and export","Kongsi dan eksport"),onDone){
         MenuRow("share",uiLabel("Share as text","Kongsi sebagai teks"),enabled=!busy){share(WritingFormat.TEXT)}
         MenuRow("share",uiLabel("Share as PDF","Kongsi sebagai PDF"),enabled=!busy){share(WritingFormat.PDF)}
+        MenuRow("image",uiLabel("Make a picture card","Buat kad gambar"),enabled=!busy&&WritingText.plain(document.sheets).isNotBlank(),onClick=onCard)
         MenuRow("file-text",uiLabel("Save a text file","Simpan fail teks"),enabled=!busy){runCatching{saveText.launch(exportFileName(title,WritingFormat.TEXT))}.onFailure{model.problem=WritingProblem.EXPORT}}
         MenuRow("documents",uiLabel("Save a PDF","Simpan PDF"),enabled=!busy){runCatching{savePdf.launch(exportFileName(title,WritingFormat.PDF))}.onFailure{model.problem=WritingProblem.EXPORT}}
         if(document.sheets.any{it.strikes.isNotEmpty()})AksaraText(uiLabel("Text leaves out what you struck over. The PDF keeps it, as on paper.","Fail teks tidak memasukkan huruf yang ditindih. PDF mengekalkannya seperti di atas kertas."),

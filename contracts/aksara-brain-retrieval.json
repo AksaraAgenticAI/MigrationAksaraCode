@@ -47,7 +47,7 @@
     "aksara-overview",
     "product-history",
     "linux-agent",
-    "conversation-history"
+    "aksara-dashboard"
    ]
   },
   {
@@ -811,7 +811,8 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch"
+    "liquid-touch",
+    "aksara-dashboard"
    ]
   },
   {
@@ -885,6 +886,20 @@
    ]
   },
   {
+   "id": "picture-card",
+   "question": "Macam mana nak jadikan puisi kad gambar untuk story?",
+   "expect": {
+    "includes": [
+     "writing-studio"
+    ]
+   },
+   "ranked": [
+    "writing-studio",
+    "today-library",
+    "aksara-dashboard"
+   ]
+  },
+  {
    "id": "history-delete-many",
    "question": "macam mana nak delete banyak chat sekali",
    "expect": {
@@ -935,8 +950,8 @@
    "ranked": [
     "dashboard-widgets",
     "privacy-data",
-    "aksara-overview",
-    "cortex-ssh-ui"
+    "writing-studio",
+    "aksara-overview"
    ]
   },
   {
@@ -1216,8 +1231,8 @@
    "ranked": [
     "provider-access",
     "adaptive-providers",
-    "conversation-history",
-    "aksara-overview"
+    "aksara-overview",
+    "ai-models"
    ]
   },
   {
