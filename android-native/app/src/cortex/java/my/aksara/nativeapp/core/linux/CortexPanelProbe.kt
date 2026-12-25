@@ -24,6 +24,40 @@ internal object CortexPanelProbe {
         run(context,CortexDoctorHealth.COMMAND,CortexDoctorHealth.TIME_LIMIT_MS,onLines)
     suspend fun dependencies(context:Context,onLines:(List<String>)->Unit={}):Result =
         run(context,listOf("bash","/usr/local/bin/aksara-doctor","--dependencies"),120_000,onLines)
+    /** Branch and number of changes of each folder in [paths]: "index, branch, count" per line; count -1 when Git refuses. */
+    suspend fun projects(context:Context,paths:List<String>,onLines:(List<String>)->Unit):Result =
+        run(context,listOf("bash","-c",PROJECTS,"aksara-projects")+paths,60_000,onLines)
+    /** What Git itself says changed in [path]. Reads only. */
+    suspend fun changes(context:Context,path:String):Result =
+        run(context,listOf("bash","-c",CHANGES,"aksara-changes",path),30_000,maxBytes=128*1024,maxLines=2_000,keepBlank=true)
+    /**
+     * Git without anything that writes or that a repository could name to be started: no lock files, no file monitor,
+     * no hooks, no external or text-conversion diff programs, no fetch of missing objects.
+     */
+    private const val GIT="""
+        export GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 GIT_NO_LAZY_FETCH=1 GIT_PAGER=cat
+        look() { timeout 12 git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c color.ui=false "${'$'}@"; }
+    """
+    internal const val PROJECTS=GIT+"""
+        i=0
+        for d in "${'$'}@"; do
+          b=; n=0
+          while IFS= read -r line; do
+            case "${'$'}line" in '# branch.head '*) b=${'$'}{line#'# branch.head '};; [12u?]' '*) n=${'$'}((n+1));; esac
+          done < <(look -C "${'$'}d" status --porcelain=v2 --branch 2>/dev/null)
+          [ -n "${'$'}b" ] || n=-1
+          printf '%s\t%s\t%s\n' "${'$'}i" "${'$'}b" "${'$'}n"
+          i=${'$'}((i+1))
+        done
+    """
+    internal const val CHANGES=GIT+"""
+        cd -- "${'$'}1" || exit 1
+        look status --short --branch || exit 1
+        base=HEAD; look rev-parse --verify -q HEAD >/dev/null || base=${'$'}(git hash-object -t tree /dev/null)
+        look diff --no-ext-diff --no-textconv --stat "${'$'}base" --
+        printf '\n'
+        look diff --no-ext-diff --no-textconv "${'$'}base" -- | head -c 90000
+    """
     private val GITHUB_LOCAL = """
         for c in git gh ssh; do
           if command -v "${'$'}c" >/dev/null 2>&1; then printf '%s\tDetected\n' "${'$'}c"; else printf '%s\tMissing\n' "${'$'}c"; fi
@@ -61,7 +95,7 @@ internal object CortexPanelProbe {
         wait "${'$'}child"
     """.trimIndent()
 
-    private suspend fun run(context:Context,command:List<String>,limit:Long,onLines:(List<String>)->Unit={},maxBytes:Int=96*1024,maxLines:Int=300):Result = withContext(Dispatchers.IO) {
+    private suspend fun run(context:Context,command:List<String>,limit:Long,onLines:(List<String>)->Unit={},maxBytes:Int=96*1024,maxLines:Int=300,keepBlank:Boolean=false):Result = withContext(Dispatchers.IO) {
         if(!CortexPreviewRuntime.installed(context)) return@withContext Result(69,listOf("Ubuntu Not Installed"))
         val log=File.createTempFile("cortex-panel-",".txt",context.cacheDir)
         var process:Process?=null
@@ -72,7 +106,7 @@ internal object CortexPanelProbe {
             p.outputStream.close()
             val start=android.os.SystemClock.elapsedRealtime()
             var previous=-1L
-            fun read():List<String> = log.inputStream().use { it.readNBytes(maxBytes).toString(Charsets.UTF_8) }.lines().filter{it.isNotBlank()}.take(maxLines)
+            fun read():List<String> = log.inputStream().use { it.readNBytes(maxBytes).toString(Charsets.UTF_8) }.lines().filter{keepBlank||it.isNotBlank()}.take(maxLines)
             while(p.isAlive) {
                 if(log.length()>maxBytes) return@withContext Result(124,read(),"Output exceeded ${maxBytes/1024} KB; the run was stopped")
                 if(android.os.SystemClock.elapsedRealtime()-start>limit) return@withContext Result(124,read(),"Timed out after ${limit/1000} s; the run was stopped")

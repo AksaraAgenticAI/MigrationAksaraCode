@@ -31,11 +31,11 @@ internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=fals
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Dependency Inventory","Runtime Event Journal" -> 530.dp
         "Privacy" -> 530.dp
         "Storage" -> 515.dp
-        "Packages","Doctor" -> 530.dp
+        "Packages","Doctor","Projects","Backup" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title=="SSH",refinedWallpaperOptics=title in setOf("Settings","Tutorial Library","Smart Clipboard","About Cortex"),sound=true) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Backup"),refinedWallpaperOptics=title in setOf("Settings","Tutorial Library","Smart Clipboard","About Cortex"),sound=true) {
         val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex") || title=="SSH"
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)

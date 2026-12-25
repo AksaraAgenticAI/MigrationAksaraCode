@@ -39,6 +39,8 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
         private set
     /** What is typed in the Dashboard's search; null while its pill rests. Kept while a found tutorial is open. */
     var tutorialSearch by mutableStateOf<String?>(null)
+    /** A project's files are a page of another card; closing it returns to the projects. */
+    private var fromProjects by mutableStateOf(false)
     private var fromTutorial by mutableStateOf(false)
     var selectedMessage by mutableStateOf<CortexMessageSelection?>(null)
     var clipboardItems by mutableStateOf(emptyList<String>())
@@ -52,12 +54,12 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
         inputPreferences.edit().putBoolean("extra_keys",extraKeys).apply()
     }
     /** Opened from the header, so closing it returns to the workspace. */
-    fun openFromHeader(destination:String){dialogOrigin="";fromTutorial=false;tutorialSearch=null;dialog=destination}
+    fun openFromHeader(destination:String){dialogOrigin="";fromTutorial=false;fromProjects=false;tutorialSearch=null;dialog=destination}
     /** Opened from the Dashboard, so closing it returns there. */
     fun openFromDashboard(destination:String,tutorialSubject:String=""){
         this.tutorialSubject=tutorialSubject
         dialogOrigin=DASHBOARD
-        fromTutorial=false
+        fromTutorial=false;fromProjects=false
         dialog=destination
     }
     /** The place a tutorial is about; closing it returns to that tutorial. */
@@ -65,12 +67,16 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
         fromTutorial=true
         dialog=place.route
     }
+    fun openFromProjects(page:String){fromProjects=true;dialog=page}
     /** One step back: a page returns to the page it was opened from. */
     fun closeDialog(){
         clipboardItems=emptyList()
         val tutorial=fromTutorial&&CortexTutorialPlace.entries.any{it.route==dialog}
         if(tutorial)fromTutorial=false
+        val projects=fromProjects&&dialog in setOf("Storage","Project Files")
+        fromProjects=false
         dialog=when {
+            projects -> "Projects"
             tutorial -> "Tutorial Library"
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
                 if(dialogOrigin==DASHBOARD) "Doctor" else "Settings:Doctor"
@@ -119,6 +125,13 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             vm.selectSlot(CortexSlot.MAIN)
             vm.mainDraft=value
         }
+        dialog="";dialogOrigin=""
+    }
+    /** Runs where the user sees it; a busy Terminal gets the line in the composer instead. */
+    fun terminal(line:String){
+        if(vm.ssh.taskLocked)return
+        vm.chooseSsh(null);vm.selectSlot(CortexSlot.MAIN)
+        if(!vm.composer.runAtPrompt(line))vm.mainDraft=line
         dialog="";dialogOrigin=""
     }
     browserRequest?.let { url ->
@@ -170,13 +183,24 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
             }
         },
         onClose={closeDialog()},
-        runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor")
+        runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor","Projects","Backup")
     ) {
             when(dialog.removePrefix("Settings:")) {
                 "SSH" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexSshManagerPanel(vm,onTerminal={target,operation->
                     if(vm.openSshTerminal(target,operation)){dialog="";dialogOrigin=""}
                     else vm.ssh.report("No terminal slot available for this SSH operation.")
                 })
+                "Projects" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexProjectsPanel(vm,
+                    onTerminal={terminal(it)},onFiles={folder->storageFolder=folder;openFromProjects("Storage")},
+                    onServer={target,page->
+                        vm.chooseSsh(target)
+                        when(page){
+                            ServerPage.TERMINAL->if(vm.openSshTerminal(target,"shell")){dialog="";dialogOrigin=""} else vm.ssh.report("No terminal slot available for this SSH operation.")
+                            ServerPage.TASK->{dialog="";dialogOrigin=""}
+                            ServerPage.FILES->openFromProjects("Project Files")
+                        }
+                    },onStarted={dialog="";dialogOrigin=""})
+                "Backup" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexBackupPanel(vm.backup)
                 "Project Files" -> project?.let { target->
                     Text(target.label,color=uiAccent(),fontSize=12.sp)
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot

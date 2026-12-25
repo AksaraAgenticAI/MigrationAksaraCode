@@ -61,7 +61,6 @@
    "ranked": [
     "memory-retrieval",
     "memory-control",
-    "conversation-history",
     "aksara-overview"
    ]
   },
@@ -98,8 +97,8 @@
    "ranked": [
     "voice-audio",
     "aksara-overview",
-    "backup-restore",
-    "privacy-data"
+    "privacy-data",
+    "backup-restore"
    ]
   },
   {
@@ -324,7 +323,7 @@
     "product-history",
     "linux-agent",
     "aksara-dashboard",
-    "conversation-history"
+    "aksara-overview"
    ]
   },
   {
@@ -639,7 +638,7 @@
    "ranked": [
     "customization",
     "integrated-apps",
-    "conversation-history",
+    "feature-status",
     "retired-features"
    ]
   },
@@ -653,7 +652,7 @@
     "customization",
     "offline-use",
     "feature-status",
-    "retired-features"
+    "studio-antara"
    ]
   },
   {
@@ -663,7 +662,8 @@
     "first": "adaptive-providers"
    },
    "ranked": [
-    "adaptive-providers"
+    "adaptive-providers",
+    "provider-access"
    ]
   },
   {
@@ -867,7 +867,8 @@
    },
    "ranked": [
     "writing-studio",
-    "offline-use"
+    "offline-use",
+    "today-library"
    ]
   },
   {
@@ -890,7 +891,8 @@
    },
    "ranked": [
     "backup-restore",
-    "dreaming-memory"
+    "dreaming-memory",
+    "today-library"
    ]
   },
   {
@@ -900,7 +902,8 @@
     "first": "backup-restore"
    },
    "ranked": [
-    "backup-restore"
+    "backup-restore",
+    "aksara-dashboard"
    ]
   },
   {
@@ -936,8 +939,7 @@
     "first": "conversation-history"
    },
    "ranked": [
-    "conversation-history",
-    "backup-restore"
+    "conversation-history"
    ]
   },
   {
@@ -1064,8 +1066,8 @@
    "ranked": [
     "cortex-ssh-ui",
     "byok-adaptive",
-    "execution-editor-debugger",
-    "mcp-connectors"
+    "aksara-dashboard",
+    "execution-editor-debugger"
    ]
   },
   {

@@ -81,7 +81,7 @@ test('Stream shows the theme, wallpaper and font that are chosen in Aksara', () 
   assert.match(read(`${overlay}/src/main/java/org/schabi/newpipe/aksara/GlassDrawable.kt`), /getConstantState\(\): ConstantState = state/);
   const services = read(`${overlay}/src/main/res/values/colors_services.xml`);
   const accents = new Set([...services.matchAll(/_(?:primary|accent)_color">(#\w+)</g)].map((match) => match[1]));
-  assert.deepEqual([...accents].sort(), ['#155D55', '#7CC9BB']);
+  assert.deepEqual([...accents].sort(), ['#155D55', '#F4F7FB']);
 });
 
 test('every integrated app wears the one shared Aksara look', () => {

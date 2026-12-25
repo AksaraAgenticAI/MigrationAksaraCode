@@ -88,7 +88,7 @@ test('Adaptive selection stays in the named local or SSH workspace',()=>{
 test('SSH registration uses bounded IME-aware scroll with independent fixed actions',()=>{
  const modal=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt','utf8');
  const ssh=manager.slice(manager.indexOf('fun CortexSshManagerPanel('),manager.indexOf('fun CortexSshConversation('));
- assert.match(screen,/imeAware=title=="SSH"/);
+ assert.match(screen,/imeAware=title in setOf\("SSH","Backup"\)/);
  assert.match(screen,/"SSH" -> Modifier\.weight\(1f,fill=false\)\.fillMaxWidth\(\)/);
  assert.match(modal,/if\(imeAware\)Modifier\.imePadding\(\) else Modifier/);
  assert.match(ssh,/Column\(Modifier\.weight\(1f,fill=false\)\.fillMaxWidth\(\)\.verticalScroll\(rememberScrollState\(\)\)/);

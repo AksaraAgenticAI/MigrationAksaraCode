@@ -135,12 +135,7 @@ import my.aksara.nativeapp.feature.chat.*
             opened==null->{
                 BackupText(uiLabel("Type the passphrase of this backup. Nothing changes yet; you see what is inside first.","Taip kata laluan backup ini. Belum ada yang berubah; anda lihat isinya dahulu."))
                 PassphraseField(passphrase,uiLabel("Passphrase","Kata laluan"),!busy,"restore-passphrase"){passphrase=it}
-                problem?.let{BackupText(when(it){
-                    BackupProblem.NOT_A_BACKUP->uiLabel("This is not an Aksara backup.","Ini bukan backup Aksara.")
-                    BackupProblem.WRONG_PASSPHRASE->uiLabel("The passphrase is wrong, or the file is damaged. Nothing was changed.","Kata laluan salah, atau fail ini rosak. Tiada apa-apa yang berubah.")
-                    BackupProblem.DAMAGED->uiLabel("The file is damaged or incomplete. Nothing was changed.","Fail ini rosak atau tidak lengkap. Tiada apa-apa yang berubah.")
-                    BackupProblem.NEWER_VERSION->uiLabel("This backup is from a newer Aksara. Update the app first.","Backup ini daripada Aksara yang lebih baharu. Kemas kini aplikasi dahulu.")
-                },error=true)}
+                problem?.let{BackupText(backupProblemText(it),error=true)}
                 if(failed)BackupText(uiLabel("The file could not be read. Nothing was changed.","Fail tidak dapat dibaca. Tiada apa-apa yang berubah."),error=true)
                 AksaraButton(if(busy)uiLabel("Reading and checking…","Membaca dan menyemak…") else uiLabel("Open","Buka"),{run{
                     val next=actions.open(file,passphrase);backup=next;passphrase="";replace=actions.isEmpty()
@@ -182,7 +177,13 @@ import my.aksara.nativeapp.feature.chat.*
         }
     }
 }
-@Composable private fun BackupText(text:String,strong:Boolean=false,error:Boolean=false)=AksaraText(text,Modifier.semantics{if(error||strong)liveRegion=LiveRegionMode.Polite},
+@Composable internal fun backupProblemText(problem:BackupProblem)=when(problem){
+    BackupProblem.NOT_A_BACKUP->uiLabel("This is not an Aksara backup.","Ini bukan backup Aksara.")
+    BackupProblem.WRONG_PASSPHRASE->uiLabel("The passphrase is wrong, or the file is damaged. Nothing was changed.","Kata laluan salah, atau fail ini rosak. Tiada apa-apa yang berubah.")
+    BackupProblem.DAMAGED->uiLabel("The file is damaged or incomplete. Nothing was changed.","Fail ini rosak atau tidak lengkap. Tiada apa-apa yang berubah.")
+    BackupProblem.NEWER_VERSION->uiLabel("This backup is from a newer Aksara. Update the app first.","Backup ini daripada Aksara yang lebih baharu. Kemas kini aplikasi dahulu.")
+}
+@Composable internal fun BackupText(text:String,strong:Boolean=false,error:Boolean=false)=AksaraText(text,Modifier.semantics{if(error||strong)liveRegion=LiveRegionMode.Polite},
     size=13f,line=19f,color=if(error)AksaraSemanticColour.error else if(strong)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
 
 @Composable private fun BackupChoice(title:String,detail:String,selected:Boolean,onClick:()->Unit) {
@@ -194,7 +195,7 @@ import my.aksara.nativeapp.feature.chat.*
         if(selected)AksaraIcon("confirm",Modifier.size(18.dp),AksaraUnifiedGlass.primary)
     }
 }
-@Composable private fun PassphraseField(value:String,label:String,enabled:Boolean,tag:String,onValue:(String)->Unit) {
+@Composable internal fun PassphraseField(value:String,label:String,enabled:Boolean,tag:String,onValue:(String)->Unit) {
     ProtectSensitiveCapture(value.isNotEmpty())
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=50.dp),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
         BasicTextField(value,{onValue(it.take(500))},Modifier.fillMaxWidth().padding(14.dp).testTag(tag).semantics{contentDescription=label},enabled=enabled,singleLine=true,

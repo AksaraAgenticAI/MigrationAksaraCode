@@ -135,10 +135,10 @@ import my.aksara.nativeapp.feature.chat.*
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=onOpen).testTag("chat-search-hit"),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
     Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
         AksaraText(hit.title,size=13.5f,line=18f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)
-        if(hit.excerpt.isNotEmpty()) {
+        if(hit.excerpt.isNotEmpty()&&hit.excerpt!=hit.title) {
             val text=remember(hit.excerpt,hit.marked,accent){buildAnnotatedString{
                 append(hit.excerpt)
-                hit.marked?.let{addStyle(SpanStyle(color=accent,fontWeight=FontWeight(700)),it.first,it.last+1)}
+                hit.marked?.let{addStyle(SpanStyle(color=accent,fontWeight=FontWeight(700),textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline),it.first,it.last+1)}
             }}
             BasicText(text,style=aksaraResolvedTextStyle(12f,16.5f,500,AksaraUnifiedGlass.secondary),maxLines=2,overflow=TextOverflow.Ellipsis)
         }

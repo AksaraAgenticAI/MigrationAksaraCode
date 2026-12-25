@@ -121,18 +121,27 @@ Owner-approved 2026-12-24 (Liquid Glass 2.0, Dynamic Island 2.0 and Thinking Orb
 Owner-approved 2026-12-24 (Stream in Aksara's own look):
 
 - Every Stream screen follows Aksara's theme and wallpaper. Default is Liquid Glass 2.0 over the chosen wallpaper: rows, cards, bars, the mini player, dialogs and menus are the same lens, with white text, Aksara's font and the letter shadow. Light and Dark use Aksara's flat colours. A live wallpaper is shown as its artwork.
-- All services share one green accent. Upstream's red, orange and grey service bars are not used; the live badge stays red because it is a status.
+- All services share one accent: white in Glass and Dark, green in Light only (owner-approved 2026-12-25). Upstream's red, orange and grey service bars are not used; the live badge stays red because it is a status.
 - Corners are 26 dp on banners, 22 dp on cards and settings rows and 14 to 18 dp on pictures. Video itself stays rectangular over black.
 - Stream keeps its own Theme setting: "Same as Aksara" is the default, and Light, Dark or Black fix it for Stream alone.
 - Only the look and the layouts are Aksara's. Search, playback, subscriptions, playlists, downloads and settings are upstream's own code, and no function was removed.
 
 Owner-approved 2026-12-25 (Liquid Glass 2.0 in every integrated app and Weather). This supersedes earlier wording for the same surfaces:
 
-- Browser, Warden, Mochy and Editor take the same wallpaper, lens, font, letter shadow and green accent as Stream, from the one shared module `integrations/look`. An integrated app does not carry a glass of its own.
+- Browser, Warden, Mochy and Editor take the same wallpaper, lens, font, letter shadow and accent as Stream, from the one shared module `integrations/look`. An integrated app does not carry a glass of its own.
 - Warden and Browser follow Light and Dark. Mochy and Editor are dark apps: in Aksara's Light and Dark they keep their dark look.
 - Editor's preview and timeline stay on a solid dark page, so the picture being edited is judged against a neutral colour. Its projects, settings, tools, dialogs and menus are glass.
 - In Mochy a theme or background chosen inside Mochy goes before Aksara's look. The player and the album, artist and playlist pages keep the colours of their cover.
 - Weather's readings and forecast are glass over the live sky, one piece per group. Light and Dark keep a dark panel there, because the text over the sky is always light.
+
+Owner-approved 2026-12-25 (integrated apps inside Aksara, own poems, two Cortex cards). This supersedes earlier wording for the same surfaces:
+
+- The integrated apps open inside Aksara's own task with a short fade, without a splash or a preview window. Back from their first screen and their Dashboard button return to the same Aksara window. There is never a second window of the same app.
+- Selection in the integrated apps is neutral white glass. Tool boxes and statistics have no colours of their own in Glass and Dark.
+- Search Chats has no filter for the speaker. Results are soft glass rows, as in Search Tutorials.
+- The poem reader has one fixed glass bar with Previous, Share and Next. The first tile of the shelf, Write Your Own Poem, uses the Typewriter's editor and is hidden while searching.
+- Explore Cortex has two more cards, Projects and Backup. Projects only reads Git; what it starts runs visibly in the Terminal. Backup never holds keys or sign-ins and restores into a new folder.
+- Card artwork is one large shape in white with one coral accent on a muted colour. Small scenes with many parts are not used.
 
 Owner-approved 2026-12-25 (two living wallpapers, soft chat edge, lyrics in the island). This supersedes earlier wording for the same surfaces:
 
