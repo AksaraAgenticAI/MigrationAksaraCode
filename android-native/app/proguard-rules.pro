@@ -1,5 +1,5 @@
-# Rules for the minified build. Libraries that ship their own rules are not repeated here;
-# Rhino's live in engine/runtime/consumer-rules.pro. ci/check_jni_classes.py finds classes native code names
+# Rules for the minified build. Libraries that ship their own rules are not repeated here
+# (Rhino's come with NewPipe and Mochy). ci/check_jni_classes.py finds classes native code names
 # that R8 removed or renamed.
 
 -keepclassmembers class * {

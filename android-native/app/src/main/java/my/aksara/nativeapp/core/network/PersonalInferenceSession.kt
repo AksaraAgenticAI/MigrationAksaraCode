@@ -64,7 +64,7 @@ internal class PersonalInferenceSession(
     }
     suspend fun post(payload:JSONObject):JSONObject {
         // No separate classification call: typed actions ride inside the reply itself (NativeActionFrame).
-        if(payload.optBoolean("nativeIntentOnly")||payload.has("semanticQuery")||payload.optBoolean("nativeBenchmark"))
+        if(payload.has("semanticQuery")||payload.optBoolean("nativeBenchmark"))
             throw ApiFailure(400,"Personal provider does not support this auxiliary operation.")
         val result=complete(payload)
         val data=JSONObject().put("nativeProtocol",1).put("reply",result.reply).put("provider",result.provider)
@@ -161,7 +161,7 @@ internal class PersonalInferenceSession(
         access.publicResearch&&prepared.optBoolean("webSearchEnabled",false)&&!media&&
             plan.optString("purpose")=="chat"&&plan.optString("format","default") in setOf("","default","concise")&&
             !prepared.optBoolean("summarize")&&!prepared.optBoolean("nativeSynthesis")&&
-            listOf("documentText","episodicContext","skillContext").all{prepared.optString(it).isBlank()}&&
+            listOf("documentText","episodicContext").all{prepared.optString(it).isBlank()}&&
             !NativeSensitiveInput.detected(question)&&
             ProviderHostedSearch.available(credential.profile.provider,credential.profile.model)
     private suspend fun prepare(payload:JSONObject,stream:Boolean,disabled:Set<String> = emptySet()):Prepared {

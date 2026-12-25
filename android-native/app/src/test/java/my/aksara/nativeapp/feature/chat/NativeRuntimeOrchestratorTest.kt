@@ -20,14 +20,6 @@ class NativeRuntimeOrchestratorTest {
         // A compound may only combine local read-only observations.
         assertNull(NativeRuntimePlanner.plan("/native system.monitor; /native studio.generate bulan"))
     }
-    @Test fun agentLocalReadOnlyAllowlist(){
-        val plan=NativeRuntimePlanner.agentPlan("/agent native: system.monitor; linux.inventory")!!
-        assertEquals(setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX),plan.requests.map{it.tool}.toSet())
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: studio.generate bulan"))
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: linux.probe gcc"))
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: explorer.list"))
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: padam fail aku"))
-    }
     @Test fun toolLearningRecordsOnlyMetadata(){
         val req=listOf(NativeToolRouter.Request(NativeToolRouter.Tool.EXPLORER,"private"))
         val result=ChatEvent.Done("private filename","aksara_local",emptyList(),researchStatus="native_observation")

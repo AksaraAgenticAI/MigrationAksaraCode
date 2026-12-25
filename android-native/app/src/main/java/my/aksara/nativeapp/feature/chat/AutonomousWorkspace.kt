@@ -39,65 +39,12 @@ internal object AutonomousWorkspace {
         fun encode()=JSONObject().put("title",title).put("steps",JSONArray(steps.map{it.encode()}))
     }
     fun ready(steps:List<Step>,done:Set<String>)=steps.filter{it.id !in done&&done.containsAll(it.dependsOn)}
-    fun multipleOutputs(q:String):Boolean {
-        // "laporan PDF" and "laporan Markdown" describe one output, not two.
-        val s=q.lowercase().replace(Regex("""\blaporan\s+(?:dalam\s+)?(?:format\s+)?(pdf|docx|markdown|html)\b"""),"$1")
-        val formats=Regex("""\b(?:pdf|docx|xlsx|csv|pptx|excel|powerpoint|presentation|video|imej|gambar|image|markdown|json|html|laporan|graf)\b""").findAll(s).map{when(it.value){"excel"->"xlsx";"powerpoint","presentation"->"pptx";"imej","gambar","image"->"image";else->it.value}}.toSet()
-        return formats.size>=2&&Regex("""\b(?:dan|serta|kemudian|and|then)\b""").containsMatchIn(s)
-    }
-    fun imageIntent(q:String):Boolean=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|create|generate)\s+(?:satu\s+)?(?:imej|gambar|image|ilustrasi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())
-    /** Route only explicit user requests for building/executing projects, never a model suggestion. */
-    fun executionRoute(q:String):AutonomousCore.Agent? {
-        val s=q.trim().lowercase()
-        // Preserve a research task as a real evidence-collection workflow, not a static text export.
-        val creation=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|jana(?:kan)?|sediakan|tulis(?:kan)?|create|build|generate|render|write)\b""").containsMatchIn(s)
-        val dataWork=Regex("""\b(?:csv|dataset|data|graf|chart|png|xlsx)\b""").containsMatchIn(s)&&
-            Regex("""\b(?:analisis|analyze|analyse|kira|plot|visualis(?:asi|e)|python|matplotlib)\b""").containsMatchIn(s)&&
-            Regex("""^(?:tolong\s+|cuba\s+|aku nak\s+)?(?:cipta(?:kan)?|buat(?:kan)?|bina|hasilkan|jana|analisis|analyze|proses|simpan|plot)\s+(?:dataset|data|csv|graf|chart|xlsx|fail\s+(?:csv|xlsx))\b""").containsMatchIn(s)
-        if(dataWork&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
-        if(!creation){
-            val localWork=Regex("""^(?:tolong\s+|aku nak\s+|boleh kau\s+)*(?:uji|debug|kompil(?:asi)?|compile|test|analyze|analisis|proses|convert|tukar|render)\b""").containsMatchIn(s)
-            val deliverable=Regex("""\b(?:hasilkan|jana|simpan|export|eksport|output|deliverable|fail baharu|new file|laporan ujian)\b""").containsMatchIn(s)
-            if(localWork&&deliverable)return AutonomousCore.Agent.PROJECT_AGENT
-            return null
-        }
-        val software=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+|boleh kau\s+)*(?:buat(?:kan)?|cipta(?:kan)?|bina|bangunkan|hasilkan|create|build)\s+(?:sebuah\s+|satu\s+)?(?:aplikasi|app|website|laman web|software|perisian|program|dashboard|game|permainan|simulasi|api|projek\s+(?:python|node|kod|coding|web|android|software))\b""").containsMatchIn(s)
-        if(software)return AutonomousCore.Agent.PROJECT_AGENT
-        val codeExecution=Regex("""\b(?:kod|code|skrip|script|program|python|javascript|typescript|kotlin|java|rust|golang|bash|shell|html|css|sql|cpp)\b""").containsMatchIn(s)&&Regex("""\b(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)&&!Regex("""\b(?:tanpa|without|jangan|do not)\s+(?:jalankan|execute|run|uji|test|compile|kompil)\b""").containsMatchIn(s)
-        if(codeExecution&&!AutonomousVideo.matches(q))return AutonomousCore.Agent.PROJECT_AGENT
-        if(AutonomousVideo.matches(q)){
-            val cleaned=s.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice|narasi|narration)\b"""),"")
-            val advanced=Regex("""\b(?:audio|muzik|music|suara|voice|narasi|narration|voice-over|fotorealistik|photorealistic|sinematik|cinematic)\b""").containsMatchIn(cleaned)||
-                (Regex("""\b3d\b""").containsMatchIn(cleaned)&&!Regex("""\b(?:kubus|cube)\b""").containsMatchIn(cleaned))
-            // Concrete people/character footage is outside the local declarative scene set.
-            // This selects the existing authorized media-agent path, not a promise of generative video.
-            val character=Regex("""\b(?:wanita|perempuan|lelaki|manusia|woman|women|man|person|people|human|portrait|potret)\b""").containsMatchIn(cleaned)
-            val diagram=Regex("""\b(?:diagram|carta|graf|chart|geometri|geometric|siluet|silhouette|stickman|stick figure)\b""").containsMatchIn(cleaned)
-            if(advanced||(character&&!diagram))return AutonomousCore.Agent.MEDIA_AGENT
-        }
-        if(Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|create|generate)\s+(?:fail\s+)?(?:audio|mp3|wav|flac|aac|m4a|ogg|gif|webm|mov|svg|stl|glb|obj|sqlite|db|ods|ipynb|notebook|yaml|yml|toml|xml|sql|css|javascript|typescript|kotlin|java|rust|golang|bash|dockerfile|makefile)\b""").containsMatchIn(s))return AutonomousCore.Agent.PROJECT_AGENT
-        return null
-    }
     internal fun directWebReport(q:String):Boolean =
         Regex("""^(?:tolong\s+|cuba\s+)?(?:buka|lawati|baca|semak|cari|fetch|open|read|research|browse)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q.trim())&&
         Regex("""https?://[^\s]+""",RegexOption.IGNORE_CASE).containsMatchIn(q)&&
         Regex("""\b(?:laporan\s+markdown|markdown\s+report|fail\s+markdown)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)&&
         !Regex("""\b(?:pdf|docx|xlsx|pptx|video|png|csv)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)
 
-    fun matches(q:String):Boolean {
-        val s=q.trim().lowercase()
-        if(s.startsWith("apa ")||s.startsWith("cara ")||s.startsWith("jangan "))return false
-        val intent=Regex("""^(?:tolong\s+|aksara[,: ]+|aku nak\s+)?(?:buat|buatkan|cipta(?:kan)?|bina|bangunkan|hasilkan|jana|sediakan|kaji|selidik|analisis|create|build)\b""").containsMatchIn(s)
-        val researchRequest=Regex("""^(?:tolong\s+|cuba\s+)?(?:buka|lawati|baca|semak|cari|fetch|open|read|research|browse)\b""").containsMatchIn(s)&&
-            Regex("""(?:https?://|\b(?:web|laman|website|sumber)\b)""").containsMatchIn(s)&&
-            Regex("""\b(?:laporan|markdown|pdf|report|ringkasan|sumber|sources)\b""").containsMatchIn(s)
-        if(researchRequest)return true
-        if(!intent)return false
-        if(Regex("""\b(?:projek|project|workspace)\b""").containsMatchIn(s))return true
-        if(Regex("""^(?:tolong\s+)?(?:bina|bangunkan|build)\s+(?:aplikasi|app|website|laman web|sistem)\b""").containsMatchIn(s))return true
-        return multipleOutputs(s)
-            || Regex("""^(?:tolong\s+)?(?:kaji|selidik|analisis)\b""").containsMatchIn(s)
-    }
     fun decode(raw:String):Plan {
         require(raw.length<=250000)
         val fence=96.toChar().toString().repeat(3)
@@ -162,17 +109,6 @@ internal object AutonomousWorkspace {
         require(artifact.kind.name==row.getString("kind")&&artifact.file.length()==row.getLong("bytes")&&hash(artifact.file)==row.getString("sha256"))
         artifact
     }.getOrNull()
-    fun capabilities(context:Context):String {
-        val installed=my.aksara.nativeapp.core.linux.CortexAgentRuntime.installed(context)
-        return buildString{
-            append("Aksara Unified Execution Engine · existing Autonomous Workspace\nNative image resize: /agent resize image: 1024 px (one local JPEG/PNG/WebP; no Cortex or model inference required). Native image rotation: /agent rotate image by 90 degrees (90/180/270; source dimensions at most 2048 px each; PNG output). Native image crop: /agent crop image: 0,0,512,512 (x,y,width,height in decoded source pixels; source <=2048 each side). Local extracted-document export: /agent export attached text as pdf (or docx/txt); text only, no layout fidelity or full-document extraction claim. Local media: /agent mute video (H.264 MP4); /agent extract audio as m4a (AAC MP4/M4A); /agent trim audio from 5 to 10 seconds (AAC sample-boundary M4A, no re-encoding). One local attachment, <=3.6 MB, <=10 minutes. Remux only. Runtime acceptance pending.\nNative exports: PDF, DOCX, Markdown, TXT, Python source, CSV, JSON, HTML, XLSX, PPTX, Studio PNG, MP4 and project bundles.\n")
-            append("Cortex Ubuntu: ").append(if(installed)"installed" else "not installed").append("\n")
-            append(AutonomousRuntimeCatalog.inventory(context)).append("\n")
-            append("Project execution: software, code tests, media processing, data and other supported deliverables. Actual tools, provider and permissions determine availability.\n")
-            append("Explicit paid media, matching BYOK/Hybrid credential required; no automatic fallback or replay: /agent run premiumimage: MODEL SIZE QUALITY: prompt; /agent run premiumedit: MODEL SIZE QUALITY: prompt (one image); /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt; /agent run premiumanimate: same video parameters (one image); /agent run recovervideo: LOCAL_TASK_UUID (read-only recovery when a receipt exists). Reference attachment is sent only to the selected provider. Provider entitlement and real response remain unverified.\n")
-            append("Commands: /agent status · /agent skills · /agent run project: task · /agent run team: task · /agent projects · /agent projectresume: ID")
-        }
-    }
     fun restartSafe(plan:Plan,state:String):Boolean=state in setOf("planned","running")&&plan.steps.none{it.operation==Operation.IMAGE}
     fun canRecover(context:Context,id:String):Boolean=runCatching{
         val saved=read(File(dir(context,id),"project.json"))
@@ -193,6 +129,8 @@ internal object AutonomousWorkspace {
                 done.containsAll(step.dependsOn)&&verified(row)
         }
     }
+    /** The project was started on the owner's own provider account. */
+    fun personal(context:Context,id:String):Boolean=runCatching{read(File(dir(context,id),"project.json")).optString("routeBinding").startsWith("personal:")}.getOrDefault(false)
     // A user-requested resume is distinct from automatic process recovery.
     // Completed and verified image steps may be retained; unknown image jobs are never replayed.
     fun canResume(context:Context,id:String):Boolean=runCatching{
@@ -208,29 +146,10 @@ internal object AutonomousWorkspace {
                 receipts.optJSONObject(step.id)?.let{row->row.optBoolean("fullEvidence",true)&&receipt(context,row)!=null}==true
             }
     }.getOrDefault(false)
-    fun knowledge(context:Context):String {
-        val projects=root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}.sortedByDescending{it.lastModified()}.take(20)
-        val rows=projects.mapNotNull{f->runCatching{
-            val j=read(File(f,"project.json"));val p=decode(j.getJSONObject("plan").toString())
-            f.name+" · "+p.title+"\n"+p.steps.joinToString("\n"){s->s.id+" ["+s.operation.name+"]"+if(s.dependsOn.isEmpty())"" else " ← "+s.dependsOn.joinToString()}
-        }.getOrNull()}
-        return if(rows.isEmpty())"Tiada graph projek tersimpan." else rows.joinToString("\n\n")+"\n\nGraph lokal berdasarkan dependency yang direkodkan, bukan hubungan fakta yang diinferenskan."
-    }
-    fun status(context:Context):String {
-        val projects=root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}.sortedByDescending{it.lastModified()}.take(20)
-        val rows=projects.mapNotNull{f->runCatching{
-            val j=read(File(f,"project.json"));val p=decode(j.getJSONObject("plan").toString())
-            val rows=j.getJSONObject("receipts")
-            val unknown=rows.keys().asSequence().count{rows.optJSONObject(it)?.optString("dispatchState")=="unknown"}
-            val completed=rows.length()-unknown
-            f.name+" · "+(if(j.getString("state")=="running"&&AutonomousMediaService.activeId()==null)"interrupted" else j.getString("state"))+" · "+completed+"/"+p.steps.size+" · "+p.title+(if(unknown>0)" · "+unknown+" unknown provider outcome(s)" else "")
-        }.getOrNull()}
-        return if(rows.isEmpty())"Tiada projek tersimpan." else rows.joinToString("\n")
-    }
     private suspend fun plan(context:Context,api:ChatApi,objective:String,emit:(String,String)->Unit):Plan {
         if(directWebReport(objective))return Plan("Web research",listOf(Step("research",Operation.RESEARCH,objective)))
         val prompt="Plan the requested local project as a dependency DAG. Return only JSON {\"title\":\"...\",\"steps\":[{\"id\":\"s1\",\"operation\":\"RESEARCH|VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE\",\"objective\":\"specific deliverable request\",\"dependsOn\":[]}]}."+
-            " 1–32 steps. Include each explicitly requested deliverable exactly once; use RESEARCH for evidence collection and make derived reports depend on it. VIDEO is a silent procedural animation. CODE is Python source, not execution. CSV/XLSX need tabular JSON data; PPTX is editable slides; HTML is static report. IMAGE generates a Studio image only when user asks for an image or image-based video; make the video depend on the image if the user requests it as background. For software requiring build/tests or unsupported external action, don't pretend it ran; user can use explicit /agent run project: instead. Do not request shell, arbitrary paths, agents or credentials. Preserve requested durations, dimensions, language and data. Runtime inventory (detection only):\n"+AutonomousRuntimeCatalog.inventory(context)+"\nObserved operation metrics:\n"+AutonomousRuntimeCatalog.metrics()+"\nTask: "+objective
+            " 1–32 steps. Include each explicitly requested deliverable exactly once; use RESEARCH for evidence collection and make derived reports depend on it. VIDEO is a silent procedural animation. CODE is Python source, not execution. CSV/XLSX need tabular JSON data; PPTX is editable slides; HTML is static report. IMAGE generates a Studio image only when user asks for an image or image-based video; make the video depend on the image if the user requests it as background. For software requiring build/tests or unsupported external action, don't pretend it ran. Do not request shell, arbitrary paths, agents or credentials. Preserve requested durations, dimensions, language and data. Runtime inventory (detection only):\n"+AutonomousRuntimeCatalog.inventory(context)+"\nObserved operation metrics:\n"+AutonomousRuntimeCatalog.metrics()+"\nTask: "+objective
         val proposal=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,prompt).reply}
         emit("autonomous.project.validate","running")
         val result=try{decode(proposal)}finally{emit("autonomous.project.validate","idle")}
@@ -302,7 +221,7 @@ internal object AutonomousWorkspace {
                     val background=if(kind==AutonomousCore.Kind.VIDEO)prior.firstOrNull{it.kind==AutonomousCore.Kind.IMAGE}?.file?.parentFile?.name else null
                     val task=AutonomousCore.Task(kind,if(kind in setOf(AutonomousCore.Kind.VIDEO,AutonomousCore.Kind.IMAGE))AutonomousCore.Agent.LOCAL else AutonomousCore.Agent.GATEWAY,
                         (if(kind==AutonomousCore.Kind.IMAGE)step.objective else objective)+(if(failure==null)"" else "\nPrevious export failed validation. Produce a valid artifact in the exact required format."),background)
-                    AutonomousCore.executeInline(context,api,id,task){key,status->emit("autonomous.project.step."+step.id+"."+key,status)} to true
+                    AutonomousCore.executeInline(context,api,id,task,{key,status->emit("autonomous.project.step."+step.id+"."+key,status)}) to true
                 }
                 NativeRuntimeBus.publish(metric,if(output.second)"ok" else "partial",android.os.SystemClock.elapsedRealtime()-started,true)
                 return StepOutput(id,output.first,output.second)
@@ -312,8 +231,8 @@ internal object AutonomousWorkspace {
         }
         throw IllegalStateException("Langkah "+step.id+" failed after a verification attempt.",failure)
     }
-    suspend fun run(context:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit):File {
-        if(task.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM))return AutonomousHeadlessAgent.runProject(context,outputId,task,emit)
+    suspend fun run(context:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
+        if(task.agent==AutonomousCore.Agent.PROJECT_AGENT)return AutonomousHeadlessAgent.runProject(context,outputId,task,emit,approve)
         val resume=task.agent==AutonomousCore.Agent.PROJECT_RESUME
         val projectId=if(resume)task.objective.trim()else outputId
         val folder=withContext(Dispatchers.IO){dir(context,projectId)}
@@ -418,7 +337,7 @@ internal object AutonomousWorkspace {
             }
             for(step in plan.steps)if(step.id !in completed&&step.id !in failed)emit("autonomous.project.step."+step.id,"unavailable")
             val state=if(completed.size==plan.steps.size&&plan.steps.all{receipts.optJSONObject(it.id)?.optBoolean("fullEvidence",true)==true})"complete" else "partial"
-            require(completed.isNotEmpty()){"Every step failed. Continue the project with /agent projectresume: "+projectId}
+            require(completed.isNotEmpty()){"Every step failed. Finished steps are kept."}
             emit("autonomous.project.bundle","running")
             val file=withContext(Dispatchers.IO){bundle(context,outputId,projectId,plan,receipts,completed,state)}
             withContext(Dispatchers.IO){save(folder,plan,receipts,state,input,route)}
@@ -428,21 +347,22 @@ internal object AutonomousWorkspace {
             withContext(NonCancellable+Dispatchers.IO){save(folder,plan,receipts,"cancelled",input,route)};throw e
         }catch(e:Exception){withContext(Dispatchers.IO){save(folder,plan,receipts,"failed",input,route)};throw e}
     }
+    private fun manifest(file:File):JSONObject=ZipFile(file).use{z->
+        val e=requireNotNull(z.getEntry("manifest.json"))
+        require(e.size in 1..2_000_000)
+        JSONObject(z.getInputStream(e).bufferedReader().use{it.readText()})
+    }
+    fun partial(file:File):Boolean=runCatching{manifest(file).optString("state")=="partial"}.getOrDefault(false)
     fun bundleSummary(file:File):String=runCatching{
-        ZipFile(file).use{z->
-            val e=requireNotNull(z.getEntry("manifest.json"))
-            require(e.size in 1..2_000_000)
-            val j=JSONObject(z.getInputStream(e).bufferedReader().use{it.readText()})
-            val state=j.optString("state")
-            val id=j.getString("projectId")
-            val steps=j.optJSONArray("steps")
-            when{
-                state=="partial"&&j.optString("agentReview")=="unresolved"->"Projek separa siap; semakan agent belum lulus. Semak hasil dan AKSARA-REVIEW dalam bundle: "+id
-                state=="partial"->"Projek separa siap; sambung dengan /agent projectresume: "+id
-                state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
-                state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."
-                else->"Semak manifest projek."
-            }
+        val j=manifest(file)
+        val state=j.optString("state")
+        val id=j.getString("projectId")
+        val steps=j.optJSONArray("steps")
+        when{
+            state=="partial"->"Projek separa siap: "+id
+            state=="complete"->"Projek: "+id+" · "+(steps?.length()?:0)+" langkah lengkap secara struktur."
+            state=="imported"->"Projek agent: "+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."
+            else->"Semak manifest projek."
         }
     }.getOrDefault("Bundle tersedia; semak manifest sebelum menganggap projek lengkap.")
 

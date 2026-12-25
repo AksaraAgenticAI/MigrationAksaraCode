@@ -52,8 +52,9 @@ class ChatApiTest {
     @Test fun cancellationDuringStreamingRetainsBoundedCleanup()=runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson")
-                .setChunkedBody("{\"type\":\"delta\",\"text\":\"separa\"}\n"+" ".repeat(1024),64)
-                .throttleBody(64,1,java.util.concurrent.TimeUnit.SECONDS))
+                .setChunkedBody("{\"type\":\"delta\",\"text\":\"separa\"}\n"+" ".repeat(8192),64)
+                // The throttle also paces reading the request, which has to fit in the first second.
+                .throttleBody(2048,1,java.util.concurrent.TimeUnit.SECONDS))
             server.start()
             val client=OkHttpClient()
             val first=CompletableDeferred<Unit>()
@@ -79,15 +80,14 @@ class ChatApiTest {
         assertEquals("https://aksara-native-gateway.netlify.app",BackendRoutes.PRODUCTION)
         assertEquals(BackendRoutes.PRODUCTION,my.aksara.nativeapp.BuildConfig.API_ORIGIN)
         assertEquals(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin)
-        assertEquals(BackendRoutes.PRODUCTION,BackendRoutes.nativeGatewayOrigin)
         assertFalse(BackendRoutes.configuredOrigin.contains("workers.dev"))
-        assertEquals("/.netlify/functions/aksara-native-chat",BackendRoutes.resolve(BackendRoutes.CHAT,true))
-        assertEquals("/.netlify/functions/aksara-native-stream",BackendRoutes.resolve(BackendRoutes.STREAM,true))
-        assertEquals("/.netlify/functions/bilik-antara-live-token",BackendRoutes.resolve(BackendRoutes.LIVE_TOKEN,true))
+        assertEquals("/.netlify/functions/aksara-native-chat",BackendRoutes.CHAT)
+        assertEquals("/.netlify/functions/aksara-native-stream",BackendRoutes.STREAM)
+        assertEquals("/.netlify/functions/bilik-antara-live-token",BackendRoutes.LIVE_TOKEN)
     }
     @Test fun providerHealthCallsExactEndpointAndOrigin()=runBlocking {
         MockWebServer().use{server->
-            server.enqueue(MockResponse().setBody("""{"ok":true,"providers":[{"id":"gemini","status":"ready"}]}"""))
+            server.enqueue(MockResponse().setBody("""{"nativeProtocol":1,"ok":true,"providers":[{"id":"gemini","status":"ready"}]}"""))
             server.start()
             val origin=server.url("/").toString().removeSuffix("/")
             val json=ChatApi(origin).post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true))
@@ -159,7 +159,7 @@ class ChatApiTest {
     @Test fun signedFileReceiptsAreSentToBackendWithoutUploadingFileBytes()=runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type","application/json")
-                .setBody("""{"reply":"PDF dianalisis","provider":"gemini"}"""))
+                .setBody("""{"nativeProtocol":1,"reply":"PDF dianalisis","provider":"gemini"}"""))
             server.start()
             val receipt="signed.receipt.example"
             val payload=JSONObject().put("question","Analisis PDF ini")
@@ -177,7 +177,7 @@ class ChatApiTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(200)
                 .setHeader("Content-Type","application/json")
-                .setBody("""{"reply":"Lampiran diterima","provider":"gemini","sources":[]}"""))
+                .setBody("""{"nativeProtocol":1,"reply":"Lampiran diterima","provider":"gemini","sources":[]}"""))
             server.start()
             val media=JSONArray()
                 .put(JSONObject().put("name","foto.jpg").put("mimeType","image/jpeg").put("data","AQID"))
@@ -207,7 +207,7 @@ class ChatApiTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(200)
                 .setHeader("Content-Type","application/json")
-                .setBody("""{"reply":"Dijawab sekali","provider":"local","sources":[]}"""))
+                .setBody("""{"nativeProtocol":1,"reply":"Dijawab sekali","provider":"local","sources":[]}"""))
             server.start()
             val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","test")).toList()
             assertEquals("Dijawab sekali",(events.last() as ChatEvent.Done).reply)
@@ -221,7 +221,7 @@ class ChatApiTest {
             server.start()
             val api=ChatApi(server.url("/").toString().removeSuffix("/"))
             val failure=runCatching {
-                api.post("/.netlify/functions/bilik-antara", JSONObject().put("question","x"))
+                api.post(BackendRoutes.CHAT, JSONObject().put("question","x"))
             }.exceptionOrNull()
             assertTrue(failure is ApiFailure)
             assertEquals(429,(failure as ApiFailure).status)
@@ -253,7 +253,7 @@ class ChatApiTest {
     @Test fun errorFrameIsNeverSuccess() { assertThrows(ApiFailure::class.java){Ndjson.parse("{\"type\":\"error\",\"error\":\"rate limited\",\"status\":429}")} }
     @Test fun preservesUnicodeAndHistoryThroughRealHttpStream()=runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody("{\"type\":\"delta\",\"text\":\"cahaya ☀\"}\n{\"type\":\"done\",\"reply\":\"cahaya ☀\",\"provider\":\"fixture\"}\n"))
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody("{\"type\":\"delta\",\"text\":\"cahaya ☀\"}\n{\"type\":\"done\",\"nativeProtocol\":1,\"reply\":\"cahaya ☀\",\"provider\":\"fixture\"}\n"))
             server.start();val origin=server.url("/").toString().removeSuffix("/")
             val events=ChatApi(origin).chat(JSONObject().put("question","Kenapa?")).toList()
             assertEquals("cahaya ☀",(events.last() as ChatEvent.Done).reply)
@@ -270,7 +270,7 @@ class ChatApiTest {
     }
     @Test fun unsupportedStreamFallsBackOnlyBeforeDeltas()=runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(404));server.enqueue(MockResponse().setBody("{\"reply\":\"jawapan\",\"provider\":\"fixture\"}"));server.start()
+            server.enqueue(MockResponse().setResponseCode(404));server.enqueue(MockResponse().setBody("{\"nativeProtocol\":1,\"reply\":\"jawapan\",\"provider\":\"fixture\"}"));server.start()
             val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject()).toList()
             assertEquals(1,events.size);assertEquals(2,server.requestCount)
         }
@@ -278,7 +278,7 @@ class ChatApiTest {
     @Test fun heartbeatFramesAreNeverAnswerTextAndTheStreamCompletesOnce()=runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody(
-                "{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n{\"type\":\"ping\"}\n{\"type\":\"done\",\"reply\":\"RM5,000\",\"provider\":\"fixture\"}\n"))
+                "{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n{\"type\":\"ping\"}\n{\"type\":\"done\",\"nativeProtocol\":1,\"reply\":\"RM5,000\",\"provider\":\"fixture\"}\n"))
             server.start()
             val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","q")).toList()
             assertEquals(1,events.size)

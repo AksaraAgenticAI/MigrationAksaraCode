@@ -40,7 +40,7 @@ internal class DeviceLinkSession {
             if(id.isNotBlank())payload.put("id",id)
             if(approved)payload.put("approved",true)
             if(op=="result")payload.put("result",result.take(3000)).put("resultStatus",status)
-            val origin=BuildConfig.NATIVE_API_ORIGIN.trimEnd('/')
+            val origin=BuildConfig.API_ORIGIN.trimEnd('/')
             require(DeviceLinkOrigin.supported(origin))
             val call=client.newCall(Request.Builder().url(origin+"/.netlify/functions/aksara-device-link")
                 .post(payload.toString().toRequestBody("application/json".toMediaType())).build())

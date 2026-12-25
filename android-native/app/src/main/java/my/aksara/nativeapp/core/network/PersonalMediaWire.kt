@@ -41,14 +41,6 @@ internal data class PersonalMediaRequest(
     val geminiImage get()=provider=="gemini"&&!video&&!audio&&!transcription
     override fun toString()="[Personal media request redacted]"
     companion object {
-        fun explicitCommand(question:String):Boolean =
-            Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|premiummusic|premiumtranscribe|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
-
-        internal fun explicitRequest(question:String):PersonalMediaRequest?{
-            if(!explicitCommand(question))return null
-            val q=question.trim().replaceFirst(Regex("""^/agent\s+run\s+""",RegexOption.IGNORE_CASE),"").trim()
-            return runCatching{parse(q.substringBefore(':').trim().lowercase(java.util.Locale.ROOT),q.substringAfter(':').trim())}.getOrNull()
-        }
         internal fun supportsRequest(profile:PersonalProviderVault.Profile,task:PersonalMediaRequest):Boolean{
             if(task.recoveryId!=null||profile.provider!=task.provider||profile.model!=task.model)return false
             val adapter=when{
@@ -69,15 +61,10 @@ internal data class PersonalMediaRequest(
          * the saved chat model or assume another provider is authorized. */
         fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,proposal:PersonalMediaProposal,preferredModel:String?=null):PersonalProviderVault.Profile? {
             if(PersonalProviderCatalog.providers.none{it.id==provider})return null
-            return profiles(provider,models).filter{it.mediaAdapter!=null&&commandFor(it,proposal)!=null}
+            return profiles(provider,models).filter{it.mediaAdapter!=null&&requestFor(it,proposal)!=null}
                 .maxWithOrNull(compareBy<PersonalProviderVault.Profile>{qualityEvidence(it,proposal)}
                     .thenBy{musicPreference(it,proposal)}
                     .thenBy{it.model==preferredModel})
-        }
-        /** Explicit `/agent run premium…` command naming a model the saved profile does not hold. */
-        fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,explicit:PersonalMediaRequest,preferredModel:String?=null):PersonalProviderVault.Profile? {
-            if(PersonalProviderCatalog.providers.none{it.id==provider}||explicit.recoveryId!=null||explicit.provider!=provider)return null
-            return profiles(provider,models).filter{supportsRequest(it,explicit)}.maxWithOrNull(compareBy{it.model==preferredModel})
         }
         private fun profiles(provider:String,models:List<PersonalProviderCatalog.Model>)=models.asSequence().map{m->
             PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
@@ -153,20 +140,20 @@ internal data class PersonalMediaRequest(
 
         private val wxh=Regex("""\d{1,4}x\d{1,4}""")
         private val ratio=Regex("""[0-9]{1,2}(?:\.[0-9]{1,2})?:[0-9]{1,2}(?:\.[0-9]{1,2})?""")
-        /** Map one typed proposal onto the selected media model's documented command grammar.
+        /** Map one typed proposal onto the selected media model's documented parameters.
          * Null when the model cannot honour it; the caller presents exact parameters for approval before dispatch. */
-        fun commandFor(profile:PersonalProviderVault.Profile,proposal:PersonalMediaProposal):String? {
+        fun requestFor(profile:PersonalProviderVault.Profile,proposal:PersonalMediaProposal):PersonalMediaRequest? {
             val prompt=proposal.prompt.trim()
-            if(prompt.length !in 1..4000||prompt.contains('\u0000'))return null
+            if(prompt.length !in 1..4000||prompt.contains('\u0000')||!PersonalProviderCatalog.validModel(profile.model))return null
             val aspectAsked=proposal.aspect.takeIf{ratio.matches(it)}
             if(proposal.kind=="transcribe"){
                 if(!proposal.referenceAudio||proposal.referenceImage||profile.mediaAdapter !in PersonalProviderCatalog.transcriptionAdapters)return null
-                return "/agent run premiumtranscribe: "+profile.provider+"/"+profile.model+" default text: "+prompt
+                return PersonalMediaRequest(profile.provider,profile.model,prompt,"text",transcription=true)
             }
             if(proposal.referenceAudio)return null
             if(proposal.kind=="music"){
                 if(proposal.referenceImage||profile.mediaAdapter !in setOf("gemini_music","openrouter_music")||musicFit(profile,proposal)!=0)return null
-                return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+prompt
+                return PersonalMediaRequest(profile.provider,profile.model,prompt,"mp3",music=true)
             }
             if(proposal.kind=="speech"){
                 if(proposal.referenceImage||profile.mediaAdapter !in setOf("openrouter_speech","gemini_speech","openai_audio","groq_speech","mistral_speech"))return null
@@ -181,7 +168,7 @@ internal data class PersonalMediaRequest(
                 if(voice.isBlank()||profile.mediaAdapter=="openrouter_speech"&&("speech_mp3" !in profile.mediaMethods||("speech_voice:"+voice) !in profile.mediaMethods))return null
                 if(profile.mediaAdapter=="groq_speech"&&(voice !in PersonalProviderCatalog.groqVoices(profile.model)||prompt.codePointCount(0,prompt.length)>200))return null
                 val format=if(profile.provider=="openrouter")"mp3" else "wav"
-                return "/agent run premiumspeech: "+profile.provider+"/"+profile.model+" "+voice+" "+format+": "+prompt
+                return PersonalMediaRequest(profile.provider,profile.model,prompt,format,speech=true,voice=voice)
             }
             if(proposal.kind=="image"||proposal.kind=="edit"){
                 if(profile.mediaAdapter !in setOf("openai_image","gemini_image","openrouter_image"))return null
@@ -193,26 +180,23 @@ internal data class PersonalMediaRequest(
                     else->"auto"
                 }
                 val quality=proposal.quality.takeIf{it in setOf("low","medium","high","xhigh","max")}?:"auto"
-                val mode=if(editing)"premiumedit" else "premiumimage"
-                val model=if(profile.provider=="openai")profile.model else profile.provider+"/"+profile.model
                 // Do not apply OpenAI size/quality enumerations to other APIs.
-                val parameters=when(profile.provider){
-                    "openai"->{if(!supportsOpenAiImageParameters(profile.model,size,quality))return null;"$size $quality"}
+                return when(profile.provider){
+                    "openai"->{if(!supportsOpenAiImageParameters(profile.model,size,quality))return null;PersonalMediaRequest("openai",profile.model,prompt,size,quality,edit=editing)}
                     "gemini"->{
                         val imageSize=proposal.resolution.takeIf{it.isNotBlank()}?.let{if(it.equals("512px",true)||it=="512")"512px" else it.uppercase(java.util.Locale.ROOT)}?:"default"
                         val aspect=aspectAsked?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
                         if(imageSize !in geminiImageSizes(profile.model)||aspect !in geminiImageAspects(profile.model))return null
-                        "$imageSize $aspect"
+                        PersonalMediaRequest("gemini",profile.model,prompt,imageSize,aspect,edit=editing)
                     }
                     else->{
                         val resolution=proposal.resolution.takeIf{it.isNotBlank()}?.uppercase(java.util.Locale.ROOT)?.removeSuffix("PX")?:"default"
                         val aspect=aspectAsked?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
                         val render=quality.takeUnless{it=="auto"}?:"default"
                         if(!supportsRouterImageParameters(profile,resolution,aspect,render))return null
-                        "$resolution $aspect $render"
+                        PersonalMediaRequest("openrouter",profile.model,prompt,resolution,aspect,edit=editing,renderQuality=render)
                     }
                 }
-                return "/agent run $mode: $model $parameters: $prompt"
             }
             if(proposal.kind !in setOf("video","animate")||profile.mediaAdapter !in setOf("gemini_video","openrouter_video"))return null
             val router=profile.mediaAdapter=="openrouter_video"
@@ -226,97 +210,16 @@ internal data class PersonalMediaRequest(
                 if(qualityEvidence(profile,proposal)>0)bestVideoResolution(profile) else "default"
             }else if(highQuality(proposal))"1080p" else "720p"
             val aspect=aspectAsked?:if(router)"default" else "16:9"
-            if(router&&!supportsVideoParameters(profile,seconds,resolution,aspect))return null
+            if(router&&(seconds<0||aspect !in routerAspects||!supportsVideoParameters(profile,seconds,resolution,aspect)))return null
             if(!router&&(resolution !in geminiVideoResolutions||aspect !in setOf("16:9","9:16")))return null
-            val mode=if(referenceRequested)"premiumanimate" else "premiumvideo"
-            val model=if(router)"openrouter/"+profile.model else profile.model
-            return "/agent run $mode: $model $seconds $resolution $aspect: $prompt"
+            return PersonalMediaRequest(if(router)"openrouter" else "gemini",profile.model,prompt,resolution,aspect,seconds,
+                referenceVideo=referenceRequested,routerVideo=router)
         }
 
-        fun parse(mode:String,objective:String):PersonalMediaRequest {
-            if(mode=="recovervideo"){
-                val id=objective.trim()
-                require(runCatching{java.util.UUID.fromString(id).toString()==id}.getOrDefault(false)){"Specify the original local task UUID."}
-                return PersonalMediaRequest("gemini","gemini-omni-1.2-flash","","",recoveryId=id)
-            }
-            val separator=if(mode in setOf("premiumvideo","premiumanimate")){
-                val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:\d{1,2}:\d{1,2}|default)\s*:""").find(objective)
-                    ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
-                match.range.last
-            }else if(mode in setOf("premiumimage","premiumedit")&&objective.startsWith("openrouter/")){
-                Regex("""^\S+\s+\S+\s+(?:default|auto|\d{1,2}(?:\.\d{1,2})?:\d{1,2}(?:\.\d{1,2})?)(?:\s+[A-Za-z0-9_-]{1,24})?\s*:""").find(objective)?.range?.last?:-1
-            }else Regex("""^\S+\s+\S+\s+\S+\s*:""").find(objective)?.range?.last?:-1
-            require(separator>=0){"Specify media parameters and prompt."}
-            val spec=objective.substring(0,separator).trim().split(Regex("\\s+"))
-            val prompt=objective.substring(separator+1).trim()
-            require(prompt.length in 1..4000&&!prompt.contains('\u0000')){"Premium media requires a prompt."}
-            return when(mode){
-                "premiumtranscribe"->{
-                    require(spec.size==3&&spec[1]=="default"&&spec[2]=="text"&&spec[0].contains('/'))
-                    val provider=spec[0].substringBefore('/')
-                    val model=spec[0].substringAfter('/')
-                    require(PersonalProviderCatalog.validModel(model)&&
-                        (PersonalProviderCatalog.mediaAdapter(provider,model) in PersonalProviderCatalog.transcriptionAdapters||
-                            provider=="openrouter"&&model.contains('/')))
-                    PersonalMediaRequest(provider,model,prompt,"text",transcription=true)
-                }
-                "premiummusic"->{
-                    require(spec.size==3&&spec[0].contains('/')&&spec[1]=="default"&&spec[2]=="mp3")
-                    val provider=spec[0].substringBefore('/')
-                    val model=spec[0].substringAfter('/')
-                    require(PersonalProviderCatalog.mediaAdapter(provider,model) in setOf("gemini_music","openrouter_music"))
-                    PersonalMediaRequest(provider,model,prompt,"mp3",music=true)
-                }
-                "premiumspeech"->{
-                    require(spec.size==3&&spec[0].contains('/')&&PersonalProviderCatalog.validModel(spec[1]))
-                    val provider=spec[0].substringBefore('/')
-                    val model=spec[0].substringAfter('/')
-                    require(PersonalProviderCatalog.validModel(model))
-                    require(when(provider){
-                        "openrouter"->model.contains('/')&&spec[2]=="mp3"
-                        "gemini"->PersonalProviderCatalog.mediaAdapter(provider,model)=="gemini_speech"&&spec[2]=="wav"
-                        "openai"->PersonalProviderCatalog.mediaAdapter(provider,model)=="openai_audio"&&spec[2]=="wav"
-                        "groq"->spec[1] in PersonalProviderCatalog.groqVoices(model)&&spec[2]=="wav"&&prompt.codePointCount(0,prompt.length)<=200
-                        "mistral"->PersonalProviderCatalog.mediaAdapter(provider,model)=="mistral_speech"&&spec[2]=="wav"
-                        else->false
-                    })
-                    PersonalMediaRequest(provider,model,prompt,spec[2],speech=true,voice=spec[1])
-                }
-                "premiumimage","premiumedit"->{
-                    if(spec.size==3&&spec[0].startsWith("gemini/")){
-                        val model=spec[0].removePrefix("gemini/")
-                        require(PersonalProviderCatalog.mediaAdapter("gemini",model)=="gemini_image")
-                        require(spec[1] in geminiImageSizes(model)&&spec[2] in geminiImageAspects(model))
-                        return PersonalMediaRequest("gemini",model,prompt,spec[1],spec[2],edit=mode=="premiumedit")
-                    }
-                    if(spec.size in 3..4&&spec[0].startsWith("openrouter/")){
-                        val model=spec[0].removePrefix("openrouter/")
-                        val render=spec.getOrNull(3)?:"default"
-                        require(PersonalProviderCatalog.validModel(model)&&model.contains('/')&&imageResolution.matches(spec[1])&&imageAspect.matches(spec[2])&&imageQuality.matches(render))
-                        return PersonalMediaRequest("openrouter",model,prompt,spec[1],spec[2],edit=mode=="premiumedit",renderQuality=render)
-                    }
-                    require(spec.size==3&&supportsOpenAiImageParameters(spec[0],spec[1],spec[2])){
-                        "Use /agent run premiumimage or premiumedit: MODEL SIZE QUALITY: prompt"
-                    }
-                    PersonalMediaRequest("openai",spec[0],prompt,spec[1],spec[2],edit=mode=="premiumedit")
-                }
-                "premiumvideo","premiumanimate"->{
-                    val duration=spec.getOrNull(1)?.toIntOrNull()
-                    if(spec.size==4&&spec[0].startsWith("openrouter/")){
-                        val model=spec[0].removePrefix("openrouter/")
-                        require(PersonalProviderCatalog.validModel(model)&&model.contains('/')&&duration!=null&&duration>=0&&
-                            spec[2] in routerResolutions&&spec[3] in routerAspects)
-                        return PersonalMediaRequest("openrouter",model,prompt,spec[2],spec[3],requireNotNull(duration),
-                            referenceVideo=mode=="premiumanimate",routerVideo=true)
-                    }
-                    require(spec.size==4&&spec[0]=="gemini-omni-1.2-flash"&&duration!=null&&duration in 3..15&&
-                        spec[2].lowercase(java.util.Locale.ROOT) in geminiVideoResolutions&&spec[3] in setOf("16:9","9:16")){
-                        "Use /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt"
-                    }
-                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2].lowercase(java.util.Locale.ROOT),spec[3],requireNotNull(duration),referenceVideo=mode=="premiumanimate")
-                }
-                else->error("Unknown premium media operation")
-            }
+        /** Read-only recovery of one paid video whose provider operation was recorded on this device. */
+        fun recovery(taskId:String):PersonalMediaRequest {
+            require(runCatching{java.util.UUID.fromString(taskId).toString()==taskId}.getOrDefault(false)){"The original task ID is invalid."}
+            return PersonalMediaRequest("gemini","gemini-omni-1.2-flash","","",recoveryId=taskId)
         }
     }
 }

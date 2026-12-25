@@ -93,7 +93,7 @@ internal object AutonomousAgentBundle {
         require(Files.isRegularFile(current,NOFOLLOW_LINKS)){"Deliverable is not a regular file."}
         return current.toFile()
     }
-    suspend fun export(context:Context,id:String,workspace:File,objective:String="",reviewPassed:Boolean?=null):File {
+    suspend fun export(context:Context,id:String,workspace:File,objective:String=""):File {
         require(UUID.fromString(id).toString()==id)
         val root=File(workspace,"deliverables")
         require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"The agent has not produced a deliverables folder yet."}
@@ -156,7 +156,7 @@ internal object AutonomousAgentBundle {
                     }finally{staged.delete()}
                 }
                 z.putNextEntry(ZipEntry("manifest.json"))
-                z.write(JSONObject().put("projectId",id).put("state",if(reviewPassed==false)"partial" else "imported").put("agentReview",when(reviewPassed){true->"pass";false->"unresolved";null->"not_requested"}).put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
+                z.write(JSONObject().put("projectId",id).put("state","imported").put("agentReview","not_requested").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
                 z.closeEntry()
             }
             ZipFile(output).use{z->require(z.size()==files.size+1&&z.getEntry("manifest.json")!=null)}

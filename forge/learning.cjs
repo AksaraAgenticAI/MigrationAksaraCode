@@ -45,7 +45,7 @@ function fixtures(read){
     !/LocalWorkspaceIslandOpen provides \{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);
   const dispatch=s=>
     s.includes("NativeExecutionIntent.matches(question)")&&s.includes("val question=rawQuestion\n")&&s.includes('"user",(displayQuestion?.takeIf{it.isNotBlank()}?:question)+ChatTurnAttachments.note(input)')&&
-    ["AutonomousCore.isRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(question)"))&&
+    s.includes("LocalChatRoute.requested(question)")&&
     s.includes("memoryQuestion=if(turn.localOnly)LocalChatRoute.question(question) else question")&&
     s.includes("turn.publicQuestion,turn.publicOnly,isolated,route.ambientReply,context.history")&&guarded(s);
   const slow={environment:"synthetic",ms:31000,assertions:true};

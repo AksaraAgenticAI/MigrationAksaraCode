@@ -65,7 +65,7 @@ Common rules:
 - `AutonomousCore.semanticPlan` IMAGE veto (model decision overruled by a word list).
 - `AutonomousWorkspace.plan` Studio IMAGE step veto.
 
-Explicit command grammar (`/agent …`, `pindah kemahiran:`, `diagnostik linux:`) is retained: it is
+Explicit command grammar (`pindah kemahiran:`, `diagnostik linux:`) is retained: it is
 user-typed syntax, not intent inference.
 
 ## Not changed (deliberately)

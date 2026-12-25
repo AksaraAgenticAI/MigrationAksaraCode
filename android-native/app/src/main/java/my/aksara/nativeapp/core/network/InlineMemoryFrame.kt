@@ -53,9 +53,9 @@ internal class InlineMemoryFrame(val nonce:String=UUID.randomUUID().toString().r
         fun eligible(payload:JSONObject):Boolean{
             val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
             return plan.optString("purpose")=="chat"&&plan.optString("format")=="default"&&
-                !payload.optBoolean("nativeSynthesis")&&!payload.optBoolean("nativeIntentOnly")&&
+                !payload.optBoolean("nativeSynthesis")&&
                 !payload.optBoolean("calculatorOnly")&&
-                payload.optString("skillContext").isBlank()&&payload.optString("documentText").isBlank()&&
+                payload.optString("documentText").isBlank()&&
                 payload.optString("episodicContext").isBlank()&&
                 (payload.optJSONArray("media")?.length()?:0)==0&&(payload.optJSONArray("fileUploads")?.length()?:0)==0
         }

@@ -15,7 +15,7 @@ internal object ChatGptNativeDelegation {
         NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.EXPLORER,
         NativeToolRouter.Tool.STUDIO,NativeToolRouter.Tool.REGISTRY)
     fun admitted(plan:NativeRuntimePlanner.Plan):Boolean =
-        !plan.readiness&&plan.requests.size in 1..4&&plan.requests.all{it.tool in supported}
+        plan.requests.size in 1..4&&plan.requests.all{it.tool in supported}
     fun input(plan:NativeRuntimePlanner.Plan):JSONArray{
         require(admitted(plan))
         val catalogue=JSONArray()

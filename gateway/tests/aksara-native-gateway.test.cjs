@@ -461,9 +461,9 @@ test("native analysis computes bounded text properties and evidence links, not t
  assert.deepEqual(A.prompt(["x","x"," y "]).stats,{inputSections:3,outputSections:2,duplicates:1,characters:3});
 });
 
-test("Explicitly shared legacy episodic reference uses all requested recipients; sharing off keeps the legacy boundary",()=>{
+test("A shared episodic reference uses all requested recipients; without the grant it stays on its one recipient",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,search:true};
- const r=G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan}));
+ const r=G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",history:[{role:"user",content:"Kotlin"}],contextFallback:true,equalProviderPool:true,nativePlan:{...plan,equalProviderPool:true}}));
  assert.deepEqual(r.providers,["gemini","groq"]);assert.equal(r.search,false);
  assert.equal(r.episode,"private archive");assert.deepEqual(r.history,[{role:"user",content:"Kotlin"}]);
  assert.deepEqual(G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",contextFallback:false,nativePlan:plan})).providers,["gemini"]);
@@ -518,10 +518,9 @@ test("native long quota cooldown cannot disappear at the metrics TTL",()=>{
 });
 
 
-test("Chat Skill Plugins are retired: no playbook is selected and skillContext is refused",()=>{
+test("Chat Skill Plugins are retired: no playbook is selected or added to the prompt",()=>{
  const r=G.validate(req({question:"debug",memoryNotes:"owner note",nativePlan:{purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],coreSkills:["s023"],search:false}}));
  assert.equal(r.coreSkills,undefined);assert.doesNotMatch(G.systemFor(r),/Panduan Skill Plugins/);
- assert.throws(()=>G.validate(req({question:"debug",skillContext:"guide",nativePlan:{purpose:"chat",task:"technical",effort:"low",providers:["gemini"],search:false}})),/Skill Plugins telah dihentikan/);
 });
 
 
@@ -1106,15 +1105,6 @@ test("optional diagnostic failure preserves a completed response and independent
  assert.equal(G.validate(req({media,nativePlan})).imageFallback,false);
  const allowed=G.validate(req({media,nativePlan,imageFallbackConsent:true}));
  if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false"){assert.equal(allowed.imageFallback,true);assert.deepEqual(allowed.providers,["gemini","openrouter"]);}
- });
-
- test("camera vision search inherits authorized vision admission, not ordinary JSON exemption",()=>{
- const nativePlan={purpose:"chat",task:"technical",effort:"medium",providers:["gemini","openrouter"],visionSearch:true,format:"json"};
- const media=[{mimeType:"image/png",data:"AAAA"}];
- const input={question:"CAMERA_VISION_SEARCH: Identify the public object",media,nativePlan,cameraVisionSearch:true};
- assert.equal(G.validate(req(input)).imageFallback,false);
- if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false")assert.equal(G.validate(req({...input,imageFallbackConsent:true})).imageFallback,true);
- assert.equal(G.validate(req({question:"Describe this image",media,nativePlan:{...nativePlan,visionSearch:false},imageFallbackConsent:true})).imageFallback,false);
  });
 
 test("synthetic provider probe preserves only normalized observed usage and rejects misrouted evidence",()=>{
@@ -1960,7 +1950,7 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
     return unifiedSSE([frame({content:"Fallback answer"}),frame({},"stop")]);
    };
    const question=essayCase?essay:scenario==="action"||scenario==="late"?"lukis kucing":"Ceritakan tentang astronomi.";
-   const payload=req({question,...(essayCase?{allowedNativeHandoffActions:[]}:scenario==="action"?{allowedNativeHandoffActions:["studio.generate"]}:{}),equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,nativeLifecycleEvents:true,webSearchEnabled:false,
+   const payload=req({question,...(essayCase?{allowedNativeHandoffActions:[]}:scenario==="action"||scenario==="late"?{allowedNativeHandoffActions:["studio.generate"]}:{}),equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,nativeLifecycleEvents:true,webSearchEnabled:false,
     nativePlan:{purpose:"chat",task:"general",effort:scenario==="essay-quick"?"low":scenario==="essay-autonomous"?"medium":essayCase?"high":"low",providers:["groq"],equalProviderPool:true,contextFallback:true,search:false}});
    const event=adaptiveEvent({groq:adaptiveRow()},payload);
    const realNow=Date.now,fixedNow=realNow();
@@ -2009,7 +1999,7 @@ test("Both provider tool schemas honor the same turn-scoped local action list",(
   assert.ok(decl.properties.action.enum.includes("studio.generate"));
   assert.ok(!decl.properties.action.enum.includes("linux.inventory"));
  }
- assert.ok(I.unifiedDeclaration().parameters.properties.action.enum.includes("linux.inventory"));
+ assert.deepEqual(I.unifiedDeclaration(),I.unifiedDeclaration([]));
 });
 test("Adaptive uses the next authorized provider on the same send after a pre-admission quota rejection",async()=>{
  const envNames=["AKSARA_FREE_FALLBACKS","AKSARA_UNIFIED_INTENT_ENABLED","AKSARA_DISABLE_AI","AKSARA_DISABLE_TOOLS","AKSARA_V5_GLOBAL_GUARD"];
@@ -2273,15 +2263,14 @@ test("typed task, media and device proposals are validated as closed schemas",()
  assert.equal(I.parseUnifiedCall("aksara_propose_native_action",{action:"live.weather",when:"tomorrow",prompt:"",shell:"ls"},q),null);
 });
 
-test("legacy clients are never offered typed actions they cannot execute",()=>{
+test("a device is offered only the typed actions it named",()=>{
  const I=require("../netlify/functions/aksara-native-intent");
- const legacy=I.unifiedDeclaration(null).parameters.properties.action.enum;
- for(const action of ["task.run","media.generate","today.crypto","linux.probe"])assert.equal(legacy.includes(action),false,action);
- assert.equal(legacy.includes("studio.generate"),true);
- assert.deepEqual(I.scopeHandoff({action:"task.run",prompt:"x",mode:"pdf"},null),{action:"chat",prompt:""});
- const modern=I.unifiedDeclaration(["task.run","media.generate"]).parameters.properties.action.enum;
- assert.equal(modern.includes("task.run"),true);
- assert.equal(modern.includes("system.monitor"),false);
+ const unnamed=I.unifiedDeclaration([]).parameters.properties.action.enum;
+ for(const action of ["task.run","media.generate","today.crypto","linux.probe","studio.generate"])assert.equal(unnamed.includes(action),false,action);
+ assert.deepEqual(I.scopeHandoff({action:"task.run",prompt:"x",mode:"pdf"},[]),{action:"chat",prompt:""});
+ const named=I.unifiedDeclaration(["task.run","media.generate"]).parameters.properties.action.enum;
+ assert.equal(named.includes("task.run"),true);
+ assert.equal(named.includes("system.monitor"),false);
  assert.deepEqual(I.scopeHandoff({action:"media.generate",prompt:"x",kind:"image"},["media.generate"]),{action:"media.generate",prompt:"x",kind:"image"});
 });
 
@@ -2343,7 +2332,7 @@ test("Adaptive owner actions require scoped registrations, exact user spans and 
  assert.deepEqual(gemini.parametersJsonSchema,parameters);
  assert.deepEqual(parameters.properties.connector.enum,["notes"]);
  assert.equal(I.unifiedDeclaration(scope).parameters.properties.connector,undefined);
- for(const action of scope)assert.ok(!I.unifiedDeclaration(null).parameters.properties.action.enum.includes(action));
+ for(const action of scope)assert.ok(!I.unifiedDeclaration([]).parameters.properties.action.enum.includes(action));
  const edit={action:"memory.manage",prompt:"",op:"replace",target:"editor",value:"Zed"};
  const connector={action:"connector.use",prompt:"semak nota",connector:"notes"};
  const parse=args=>I.parseUnifiedCall(name,args,q);
@@ -2352,7 +2341,6 @@ test("Adaptive owner actions require scoped registrations, exact user spans and 
   assert.deepEqual(parse(valid),valid);
   assert.deepEqual(I.scopeHandoff(valid,scope,rows),valid);
   assert.equal(I.scopeHandoff(valid,[],rows).action,"chat");
-  assert.equal(I.scopeHandoff(valid,null,rows).action,"chat");
  }
  for(const invalid of [{...edit,target:"alamat"},{...edit,value:"Nano"},{...edit,value:1},{...edit,op:"delete"},
     {...edit,mode:"auto"},{...edit,op:"clear"},{...edit,prompt:"extra"},{...connector,connector:"../x"},
@@ -2439,12 +2427,12 @@ test("Adaptive SSE round trip carries observations and narrows tools without for
 });
 test("Owner Web Search OFF removes gateway web actions from every offered schema and instruction",()=>{
  const I=require("../netlify/functions/aksara-native-intent");
- for(const decl of [I.unifiedDeclaration(null,[],[],false,false).parameters,I.unifiedGeminiDeclaration(null,[],[],false,false).parametersJsonSchema]){
+ for(const decl of [I.unifiedDeclaration([],[],[],false,false).parameters,I.unifiedGeminiDeclaration([],[],[],false,false).parametersJsonSchema]){
   for(const a of ["web.search","web.read","web.crawl"])assert.ok(!decl.properties.action.enum.includes(a),a);
   assert.ok(decl.properties.action.enum.includes("live.prayer"));
  }
  assert.ok(I.unifiedDeclaration().parameters.properties.action.enum.includes("web.search"));
- const scoped=I.applyHandoffScope(I.unifiedInstruction,null,[],false,false);
+ const scoped=I.applyHandoffScope(I.unifiedInstruction,[],[],false,false);
  assert.match(scoped,/Allowed action values: chat, /);
  assert.doesNotMatch(scoped.split("Allowed action values: ")[1].split("\n")[0],/web\.search/);
  // Live grounding is part of both protocols.

@@ -447,10 +447,12 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val semantic=if(!NativeResourceGovernor.allowEmbeddingWork(app))emptyList() else runCatchingCancellable{derivedContext.readyEngine()?.selectBrainSections(app,question)}.getOrNull().orEmpty()
         return brain to withContext(Dispatchers.Default){brain.select(question,previous.lastOrNull{it.role=="user"}?.text.orEmpty(),semantic)}
     }
-    fun showTaskQueueStatus(displayQuestion:String):Boolean = send("/agent queue status",displayQuestion=displayQuestion)
+    /** Continues an unfinished task from its own checkpoint, as a new turn the owner asked for. */
+    fun continueTask(messageId:String):Boolean =
+        send(my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),"Continue the task","Sambung tugasan"),continues=messageId)
 
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replayMode:String?=null): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replayMode:String?=null, continues:String?=null): Boolean {
         val app=getApplication<Application>()
         val question=rawQuestion
         if(question.isBlank()||archiveMutation||!state.value.loaded)return false
@@ -462,8 +464,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         TurnAdmission.rejection(TurnAdmission.Facts(
             hasAttachment=input.hasAttachment,hasUploads=input.hasUploads,nativeDeterministic=nativeDeterministic,localOnly=localOnly,
             localQuestionBlank=localOnly&&LocalChatRoute.question(question).isBlank()))?.let{return refuse(it)}
-        if(!localOnly&&!input.hasAttachment&&AutonomousTaskQueue.isControl(question)&&AutonomousMediaService.activeId()!=null)
-            return controlRunningTask(question.trim())
         if (state.value.busy || deviceLink.commandActive) return false
         deferredMemoryJob?.cancel()
         deferredMemoryJob=null
@@ -475,7 +475,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         if(publicOnly&&(publicQuestion.isBlank()||input.hasAttachment))return refuse("/umum accepts one text question without attachments.")
         val previous=state.value.messages
         val attachment=when(val decision=ChatTurnAttachments.decide(question,input,previous,activeAttachment,
-            mayReuse=!localOnly&&!nativeDeterministic&&!publicOnly,nowMs=System.currentTimeMillis())){
+            mayReuse=!localOnly&&!nativeDeterministic&&!publicOnly&&continues==null,nowMs=System.currentTimeMillis())){
             is ChatTurnAttachments.Decision.Use->decision.attachment
             is ChatTurnAttachments.Decision.Reject->{
                 if(decision.forget)activeAttachment=null
@@ -489,7 +489,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val assistant=Message(UUID.randomUUID().toString(),"assistant","",incomplete=true,
             provider=privateModel?.let{"aksara_local"},model=privateModel)
         val command=question.trimStart().startsWith("/")
-        val autonomous=AutonomousCore.isRequest(question)
         val acceptedAmbient=if(!localOnly&&!publicOnly&&attachment==null&&!command&&!NativeSemanticRetrieval.isPrivate(question))ambientContext.take(1200).trim()else ""
         ambient.rememberReply(user.id,acceptedAmbient)
         ambient.state.value?.let{ambient.consume(it.epoch)}
@@ -502,9 +501,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", operationStartedElapsedMs=turn.acceptedAtMs, executionTools=emptyMap(),
             error = null)) }
-        sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&attachment==null&&!command&&!autonomous)
+        sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&attachment==null&&!command&&continues==null)
             SentTurnUndo(requestId,user.id,assistant.id,android.os.SystemClock.elapsedRealtime()+6_000L) else null
-        val background=!autonomous
+        val background=!nativeDeterministic
         if(background)ChatForegroundService.start(app,requestId)
         requestJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             // Every delta remains recoverable; only UI publishes are batched to frames.
@@ -516,7 +515,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             try {
                 savePrompt()
                 if(turn.isCurrent)mutable.update{it.copy(responsePhase="context")}
-                if(nativeDeterministic)answerNatively(turn) else answerTurn(turn,stream,memory,acceptedAmbient)
+                if(continues!=null)answerContinued(turn,continues) else if(nativeDeterministic)answerNatively(turn) else answerTurn(turn,stream,memory,acceptedAmbient)
             } catch (e: CancellationException) {
                 turnCancelled(turn,timedOut=e is TimeoutCancellationException)
             } catch (e: Exception) {
@@ -524,26 +523,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             } finally {
                 finalizeChatRequest(turn,background,stream,memory)
             }
-        }
-        return true
-    }
-
-    /** Controls for a task that is already running are accepted while the chat is busy. */
-    private fun controlRunningTask(command:String):Boolean {
-        val app=getApplication<Application>()
-        if(command.equals("/agent stop",true)){
-            val stopped=AutonomousMediaService.stop(app)
-            mutable.update{it.copy(error=if(stopped)my.aksara.nativeapp.core.design.backgroundUiLabel(app,"Stop sent to the runtime.","Arahan berhenti dihantar kepada runtime.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active task.","Tiada tugasan aktif."))}
-            return stopped
-        }
-        viewModelScope.launch{
-            val notice=try{withContext(Dispatchers.IO){when{
-                command.startsWith("/agent queue add:",true)->AutonomousMediaService.appendQueue(app,command.substringAfter(":")).toString()+my.aksara.nativeapp.core.design.backgroundUiLabel(app," tasks added to the queue."," tugasan ditambah ke queue.")
-                command.equals("/agent pause",true)->if(AutonomousMediaService.pauseQueue(true))my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The queue pauses after the current task.","Queue dijeda selepas tugasan aktif.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active queue.","Tiada queue aktif.")
-                command.equals("/agent continue",true)->if(AutonomousMediaService.pauseQueue(false))my.aksara.nativeapp.core.design.backgroundUiLabel(app,"The queue continues.","Queue disambung.") else my.aksara.nativeapp.core.design.backgroundUiLabel(app,"No active queue.","Tiada queue aktif.")
-                else->AutonomousTaskQueue.status(app).take(350)
-            }}}catch(e:CancellationException){throw e}catch(e:Exception){e.message?.take(200)?:"Queue instruction failed."}
-            mutable.update{it.copy(error=notice)}
         }
         return true
     }
@@ -558,9 +537,23 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     }
 
     private suspend fun answerNatively(turn:ChatTurn) {
-        val result=autonomousTurn.run(turn,api,turn.question,eligible=false,mayAsk=false)
+        val result=autonomousTurn.run(turn,api,eligible=false,mayAsk=false)
         currentCoroutineContext().ensureActive()
         if(turn.isCurrent)mutable.update{it.answeredByRunner(turn.assistant.id,result,NativeExecutionIntent.MODEL)}
+    }
+
+    private suspend fun answerContinued(turn:ChatTurn,messageId:String) {
+        val app=getApplication<Application>()
+        fun stopped(english:String,malay:String)=mutable.update{it.answeredLocally(turn.assistant.id,
+            my.aksara.nativeapp.core.design.backgroundUiLabel(app,english,malay),ChatAutonomousTurn.MODEL,false)}
+        val next=withContext(Dispatchers.IO){AutonomousMediaService.continuation(app,messageId)}
+            ?:return stopped("This task can no longer be continued. Nothing was run.","Tugasan ini tidak boleh disambung lagi. Tiada apa dijalankan.")
+        val account=if(!next.personal)null else withContext(Dispatchers.IO){PersonalProviderVault(app).activeRoute()}
+            ?:return stopped("Turn on the provider this task was started with, then continue.","Aktifkan semula provider asal tugasan ini, kemudian sambung.")
+        val api=account?.let{(access,credential)->this.api.withPersonal(PersonalInferenceSession(app,access,credential))}?:this.api
+        val result=autonomousTurn.run(turn,api,eligible=true,attachment=null,task=next.task)
+        currentCoroutineContext().ensureActive()
+        if(turn.isCurrent)mutable.update{it.answeredByRunner(turn.assistant.id,result,ChatAutonomousTurn.MODEL)}
     }
 
     /** What one turn leaves for memory: the source text to learn from and a proposal the answer may already carry. */
@@ -650,12 +643,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val personalSession=personalRoute?.let{(access,credential)->PersonalInferenceSession(app,access,credential)}
         val api=personalSession?.let{this.api.withPersonal(it)}?:this.api
         val nativeBridge=if(personalSession!=null)AksaraNativeSystemBridge(app,api)else this.nativeBridge
-        if(!turn.publicOnly&&AutonomousCore.isRequest(question)){
-            val result=autonomousTurn.run(turn,api,question,eligible=turn.nativeEligible)
-            currentCoroutineContext().ensureActive()
-            if(turn.isCurrent)mutable.update{it.answeredByRunner(turn.assistant.id,result,ChatAutonomousTurn.MODEL)}
-            return
-        }
         // Explicit tutorial requests are read-only and resolved before native tools or cloud routing.
         if(turn.nativeEligible)my.aksara.nativeapp.feature.today.TutorialIntelligence.answer(question,
             my.aksara.nativeapp.core.design.backgroundUiLabel(app,"en","ms")=="en")?.let{
@@ -664,12 +651,11 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         // The provider proposes natural-language actions through the structured intent call; only
         // explicit command grammar and deterministic aliases are planned locally.
-        val nativeAgent=!turn.publicOnly&&question.trim().startsWith("/agent native:",ignoreCase=true)
-        val requested=if(!turn.nativeEligible)null else if(nativeAgent)NativeRuntimePlanner.agentPlan(question) else NativeRuntimePlanner.plan(question,turn.previous)
-        if(requested!=null||nativeAgent){
-            val nativePlan=requested?.let{NativeRuntimePlanner.adapt(it,savedContext)}
-            val delegate=plan.takeIf{turn.planSelected&&personalRoute==null&&!nativeAgent&&nativePlan?.requests?.toSet()==requested?.requests?.toSet()}
-            return nativeTurn.answer(turn,nativePlan,nativeAgent,nativeBridge,delegate)
+        val requested=if(!turn.nativeEligible)null else NativeRuntimePlanner.plan(question,turn.previous)
+        if(requested!=null){
+            val nativePlan=NativeRuntimePlanner.adapt(requested,savedContext)
+            val delegate=plan.takeIf{turn.planSelected&&personalRoute==null&&nativePlan.requests.toSet()==requested.requests.toSet()}
+            return nativeTurn.answer(turn,nativePlan,nativeBridge,delegate)
         }
         val recalled=archiveRequest?.let{archive.hits(it)}.orEmpty()
         if(archiveRequest!=null){
@@ -692,19 +678,13 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     /** The owner's own provider for this turn, if one is authorized for it. */
     private suspend fun personalRoute(turn:ChatTurn):PersonalRoute? {
-        val image=ChatTurnAttachments.isReferenceImage(turn.attachment)
-        val audio=ChatTurnAttachments.isReferenceAudio(turn.attachment)
-        return withContext(Dispatchers.IO){
-            val vault=PersonalProviderVault(getApplication<Application>())
-            if(!turn.publicOnly&&(image||audio||turn.attachment==null))vault.routeWithMediaDiscovery(turn.question,image,audio)
-            else vault.route(turn.sentQuestion,image,audio)
-        }
+        return withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(turn.sentQuestion)}
     }
 
     /** What the ChatGPT route may carry for this question, or null when the question belongs to another route. */
     private suspend fun planAdmission(turn:ChatTurn,plan:ChatGptPlanModel,archiveRequest:NativeEpisodicMemory.Request?,archive:ChatArchiveRecall):ChatGptPlanTurn.Admission? {
         val question=turn.question
-        if(turn.publicOnly||AutonomousCore.isRequest(question))return null
+        if(turn.publicOnly)return null
         val excerpt=if(archiveRequest?.cloud==true&&turnHost.memoryAvailable&&!NativeSemanticRetrieval.blocksMemory(question))
             archive.shareableExcerpt(archiveRequest) else ""
         if(archiveRequest!=null&&excerpt.isBlank())return null
@@ -914,7 +894,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         suspend fun attempt(block:suspend ()->String?):String?=try{
             if(!authorized())null else valid(block())
         }catch(e:CancellationException){throw e}catch(_:Exception){null}
-        val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
+        val payload=ChatPayload.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
             .put("nativeSynthesis",true).put("contextFallback",false)
         val personal=withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}
         if(personal!=null){

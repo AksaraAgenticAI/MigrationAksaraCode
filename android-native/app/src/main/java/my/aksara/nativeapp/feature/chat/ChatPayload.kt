@@ -6,11 +6,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Bounded Android request serialization for both legacy and dedicated native routes.
- * The native route preserves local context selection and applies NativeRequestPolicy.
+ * Bounded request serialization for the gateway: keeps the local context selection; NativeRequestPolicy adds the plan.
  * No arbitrary client-supplied system instructions or credentials.
  */
-internal object WebBrainBridge {
+internal object ChatPayload {
     private fun safeHistory(rows: List<Message>): JSONArray = JSONArray().apply {
         LocalChatRoute.cloudSafeHistory(rows).forEach { put(JSONObject().put("role", it.role).put("content", it.text)) }
     }
@@ -88,7 +87,6 @@ internal object WebBrainBridge {
             .put("history", serializedHistory)
             .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,modeHistory))
             .put("contextFallback", false)
-            .put("mediaFallback", false)
             .put("summary", if(memoryEnabled)summary.take(4000) else "")
             .put("memoryNotes", notes)
             .put("thoughtLedger", JSONArray().apply {

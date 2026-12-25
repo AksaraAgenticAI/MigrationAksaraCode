@@ -9,14 +9,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 internal object AutonomousArtifactIndex {
-    fun list(context:Context):String {
-        val root=File(context.filesDir,"autonomous-artifacts")
-        if(Files.isSymbolicLink(root.toPath()))return "Artifact root tidak sah."
-        return root.listFiles().orEmpty().sortedByDescending{it.lastModified()}.take(100).mapNotNull{folder->
-            val a=AutonomousArtifacts.lookup(context,folder.name)?:return@mapNotNull null
-            folder.name+" · "+a.kind.name+" · "+a.file.length()+" bytes"
-        }.joinToString("\n").ifBlank{"Tiada artifak tersedia."}+"\n\n/agent artifact: ID untuk akses fail."
-    }
     suspend fun copyToMessage(context:Context,sourceId:String,targetId:String):File {
         require(UUID.fromString(sourceId).toString()==sourceId&&UUID.fromString(targetId).toString()==targetId)
         val a=requireNotNull(AutonomousArtifacts.lookup(context,sourceId)){"Artifact is unavailable."}
@@ -84,25 +76,6 @@ internal object AutonomousArtifactIndex {
                 while(true){currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0)break;total+=n;require(total<=e.size);crc.update(buffer,0,n);output.write(buffer,0,n)}
                 require(total==e.size&&(e.crc<0||crc.value==e.crc)){"Artifact CRC does not match."}
             }
-        }
-    }
-}
-internal object AutonomousExecutionDiagnostics {
-    fun report(context:Context):String{
-        val runtime=AksaraRuntimeSampler.sample(context)
-        val n=context.getSystemService(android.app.NotificationManager::class.java)
-        val active=AutonomousMediaService.updates.value
-        return buildString{
-            append("Aksara Unified Runtime V25\n")
-            append("Active: ").append(AutonomousMediaService.activeId()?:"none").append('\n')
-            append("Runtime: ").append(active?.state?:"idle").append('\n')
-            append("Notifications: ").append(if(n.areNotificationsEnabled())"enabled" else "disabled").append('\n')
-            append("RAM: ").append(runtime.memory).append("\nHeap: ").append(runtime.heap)
-            append("\nStorage: ").append(runtime.storage).append("\nBattery: ").append(runtime.battery)
-            append("\nThermal: ").append(runtime.thermal).append("\nNetwork: ").append(runtime.network)
-            append("\n\n").append(AutonomousProcessSupervisor.report())
-            append("\n\n").append(AutonomousRuntimeCatalog.metrics())
-            append("\n\n").append(NativeRuntimeBus.agentReport())
         }
     }
 }

@@ -3,6 +3,12 @@ package my.aksara.nativeapp.feature.chat
 import android.app.Application
 import my.aksara.nativeapp.core.storage.Message
 
+/** The models that mark a reply as the outcome of an autonomous task: answered live, or restored after a restart. */
+internal object AutonomousTaskMessage {
+    const val RESTORED="autonomous-workspace-v15"
+    val models=setOf(RESTORED,ChatAutonomousTurn.MODEL)
+}
+
 /** Reconstructs terminal autonomous receipts without changing archive ownership. */
 internal object ChatAutonomousRecovery {
     fun recover(context:Application,messages:List<Message>):List<Message> = messages.map{m->
@@ -11,12 +17,10 @@ internal object ChatAutonomousRecovery {
             val artifact=if(status!=null)AutonomousArtifacts.lookup(context,m.id)else null
             if(artifact!=null){
                 val detail=if(artifact.kind==AutonomousCore.Kind.ZIP)AutonomousWorkspace.bundleSummary(artifact.file)+"\n" else ""
-                m.copy(text="**Aksara Autonomous · hasil tersedia**\n\n"+artifact.file.name+" · "+artifact.file.length()+" bytes\n"+detail+"Gunakan Save atau Share.",incomplete=false,provider="aksara_local",model="autonomous-workspace-v15",toolsUsed=listOf("autonomous.artifact"))
+                m.copy(text="**Aksara Autonomous · hasil tersedia**\n\n"+artifact.file.name+" · "+artifact.file.length()+" bytes\n"+detail+"Gunakan Save atau Share.",incomplete=false,provider="aksara_local",model=AutonomousTaskMessage.RESTORED,toolsUsed=listOf("autonomous.artifact"))
             }else if(status in setOf("failed","cancelled","interrupted","complete","recoverable","unknown","recovered")){
-                val hint=AutonomousMediaService.resumeHint(context,m.id)
-                m.copy(text="Autonomous · "+status+"\nID: "+m.id+
-                    (hint?.let{"\nResume: "+it}?: "\nSemak /agent status atau /agent projects untuk checkpoint."),
-                    incomplete=false,provider="aksara_local",model="autonomous-workspace-v15")
+                m.copy(text="Autonomous · "+status+"\nID: "+m.id,
+                    incomplete=false,provider="aksara_local",model=AutonomousTaskMessage.RESTORED)
             }else m
         }
     }

@@ -37,7 +37,7 @@ internal class ChatInferencePayloadBuilder(
         val ambientReply=if(!isolatedContext)acceptedAmbient else ""
         // The user's words travel unchanged; product and Linux facts come from the selected Brain sections.
         val promptQuestion = if(publicOnly) publicQuestion else question
-        val payload = WebBrainBridge.chatPayload(
+        val payload = ChatPayload.chatPayload(
             question = promptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
                 if(row.role=="assistant")row.copy(text=NativeActionFrame.stripControl(row.text)) else row

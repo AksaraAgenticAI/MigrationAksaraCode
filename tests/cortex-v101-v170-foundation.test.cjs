@@ -78,15 +78,7 @@ test('PNPM bundled tarball is checked and offline repair is tested',()=>{
  assert.match(smoke,/npm --cache "\$cache" --offline install/);
  assert.match(workflow,/assets\/pnpm-10\.34\.7\.tgz/);
 });
-test('team handoff shares workspace and unresolved review survives queue recovery',()=>{
- const chat='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
- const core=read(chat+'AutonomousCore.kt');
- const bundle=read(chat+'AutonomousAgentBundle.kt');
- const queue=read(chat+'AutonomousTaskQueue.kt');
- assert.match(core,/teamPlan=plan.take\(12000\),workspaceOverride=shared/);
- assert.match(core,/Team needs OpenCode installed/);
- assert.match(bundle,/if\(reviewPassed==false\)"partial"/);
- assert.match(queue,/entry.state=="partial"\|\|artifactPartial/);
+test('engineering tabs reuse one placement and System Monitor stays in Settings',()=>{
  assert.match(controller,/place\(state\(it\),null\)==place\(old,req\)/);
  assert.match(controller,/fun place\(s:CortexNativeState,r:CortexNativeRequest\?\)/);
  assert.doesNotMatch(screen,/CortexCompactMetrics/);
@@ -473,7 +465,6 @@ test('Paid video recovery is bound to a private receipt and read-only GET',()=>{
  const wire=read(root+'core/network/PersonalMediaWire.kt');
  const core=read(root+'feature/chat/AutonomousCore.kt');
  const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
- const queue=read(root+'feature/chat/AutonomousTaskQueue.kt');
  const recover=wire.slice(wire.indexOf('suspend fun recover('),wire.indexOf('internal fun decode('));
  assert.match(recover,/MessageDigest\.isEqual/);
  assert.match(recover,/send\(poll\(receipt\.operation,key\)\)/);
@@ -484,7 +475,6 @@ test('Paid video recovery is bound to a private receipt and read-only GET',()=>{
  assert.ok(core.includes('AutonomousJournal.videoReceipt(context,original)'));
  assert.ok(core.includes('markVideoRecovered(context,original,id)'));
  assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery,target,onReceipt)'));
- assert.ok(queue.includes('require(task.personalMedia==null)'));
 });
 test('Both engineering routes expose scoped workspace skills without claiming execution',()=>{
  assert.ok(panel.includes('controller.inspect(slot,"workspace-skills")'));
@@ -604,9 +594,9 @@ test('Both engineering backends can resume only a locally recorded workspace ses
 });
 test('Gemini reference image generation shares paid single-post and image input contracts',()=>{
  const root='android-native/app/src/main/java/my/aksara/nativeapp/';
- const wire=read(root+'core/network/PersonalMediaWire.kt'),core=read(root+'feature/chat/AutonomousCore.kt');
- assert.ok(core.includes('premiumanimate'));
- assert.ok(wire.includes('referenceVideo=mode=="premiumanimate"'));
+ const wire=read(root+'core/network/PersonalMediaWire.kt');
+ assert.ok(wire.includes('if(editing!=proposal.referenceImage||editing&&!profile.mediaReference)return null'));
+ assert.ok(wire.includes('if(referenceRequested!=proposal.referenceImage)return null'));
  assert.ok(wire.includes('Base64.getEncoder().encodeToString(image.bytes)'));
  assert.ok(wire.includes('val requiresImage get()=edit||referenceVideo'));
  assert.ok(wire.includes('task.requiresImage==(image!=null)'));
@@ -616,7 +606,7 @@ test('Gemini reference image generation shares paid single-post and image input 
 test('Explicit Chat approval reuses the Code inbox, is bound to an active turn and grants once only',()=>{
  const main='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
  const core=read(main+'AutonomousCore.kt'),inbox=read(main+'EngineeringApprovalInbox.kt'),screen=read(main+'AksaraScreen.kt'),progress=read(main+'AutonomousOpenCodeProgress.kt');
- assert.ok(core.includes('task.agent==Agent.OPENCODE&&task.kind!=Kind.VIDEO'));
+ assert.ok(core.includes('task.agent in setOf(Agent.AUTO,Agent.PROJECT_AGENT,Agent.MEDIA_AGENT)'));
  assert.ok(core.includes('while(caller.isActive&&!decision.isCompleted)'));
  assert.ok(core.includes('else pb.environment()["AKSARA_NATIVE_FINITE"]="1"'));
  assert.ok(core.includes('EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")'));

@@ -15,7 +15,7 @@ internal object DeepResearchEngine {
     data class Finding(val angle:String,val answer:ChatEvent.Done)
     val angles=listOf("Fakta utama dan konteks", "Bukti primer dan semakan silang", "Percanggahan, batasan dan ketidakpastian")
     suspend fun query(api:ChatApi, question:String, synthesis:Boolean=false,publicEvidence:Boolean=false):ChatEvent.Done {
-        val payload=WebBrainBridge.chatPayload(question,emptyList(),"gelap","",false,"",emptyList())
+        val payload=ChatPayload.chatPayload(question,emptyList(),"gelap","",false,"",emptyList())
         if(synthesis)payload.put("nativeSynthesis",true)
         require(!synthesis||!publicEvidence){"Research synthesis must stay on the selected inference route."}
         suspend fun answer(events:Flow<ChatEvent>):ChatEvent.Done{

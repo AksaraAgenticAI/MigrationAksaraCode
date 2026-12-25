@@ -16,7 +16,7 @@ internal object NativeActionSchema {
     /** Registration id grammar of the MCP registry; the id must also be one issued to this turn. */
     val connectorId=Regex("[A-Za-z0-9_-]{1,64}")
     val mediaKinds=listOf("image","edit","video","animate","speech","music","transcribe")
-    /** `/agent` modes a model may propose: ones the grammar runs without an explicit `run` confirmation. */
+    /** Kinds of task a model may propose; the runner owns approval and preflight. */
     val taskModes=listOf("auto","pdf","docx","report","code","text","video","image","csv","json","html","xlsx","pptx","project")
     val cryptoSymbols=listOf("BTC","ETH","SOL")
     val linuxPackages=listOf("gcc","g++","clang","python","python3","ffmpeg","tmux","git","node","nodejs","rustc","go")

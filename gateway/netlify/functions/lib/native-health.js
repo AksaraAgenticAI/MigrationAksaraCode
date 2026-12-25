@@ -75,7 +75,7 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
   cooldown:Math.max(0,Math.ceil((Runtime.get(id,now).until-now)/1000),routerHealth.find(p=>p.provider===id)?.retryAfterSeconds||0),
   pool,probe:probes.find(p=>p.id===id),now,model:id==="gemini"?modelFor("low"):recent.get(id)?.model||configuredProviders.find(p=>p.id===id)?.model
  }),credentialRevision:Credentials.revision(id)}));
- return {ok:true,providers,adaptiveCredentialRevision:1,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillContextRevision:2,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
+ return {ok:true,providers,adaptiveCredentialRevision:1,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
 }
 const healthProbes=Credentials.scoped(()=>({at:0,rows:[],pending:null}));
 const providerProbePending=Credentials.scoped(()=>new Map());

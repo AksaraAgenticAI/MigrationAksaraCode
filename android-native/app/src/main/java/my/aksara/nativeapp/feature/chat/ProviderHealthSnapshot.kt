@@ -31,7 +31,6 @@ data class ProviderHealthSnapshot(
 ) {
     val connectedCount get() = providers.count { it.status == "online" }
     val readyCount get() = providers.count { it.status == "ready" }
-    val remainingCount get() = providers.size - connectedCount - readyCount
 }
 
 /** Only exact-model recent completed chat evidence, never capability claims from metadata. */

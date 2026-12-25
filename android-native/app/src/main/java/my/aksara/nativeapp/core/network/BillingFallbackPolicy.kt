@@ -10,9 +10,9 @@ internal object BillingFallbackPolicy{
         val q=original.optString("question")
         val intent=(q).trimStart()
         if(intent.isBlank()||q.length>32000||intent.startsWith("/")||NativeSemanticRetrieval.isPrivate(q))return null
-        if(listOf("documentText","skillContext","episodicContext","nativeIntentImageContext").any{original.optString(it).isNotBlank()})return null
+        if(listOf("documentText","episodicContext").any{original.optString(it).isNotBlank()})return null
         if(listOf("media","fileUploads").any{(original.optJSONArray(it)?.length()?:0)>0}||original.has("coarseLocation"))return null
-        if(listOf("nativeSynthesis","nativeIntentOnly","summarize","nativeBenchmark","calculatorOnly","providerStatus","probe").any{original.optBoolean(it)})return null
+        if(listOf("nativeSynthesis","summarize","nativeBenchmark","calculatorOnly","providerStatus","probe").any{original.optBoolean(it)})return null
         if(original.has("nativeMcpProtocol")||original.has("nativeAction"))return null
         val raw=original.optJSONArray("history")?:if(original.has("history"))return null else JSONArray()
         // Inspect every input row before any disclosure. Do not construct orphaned

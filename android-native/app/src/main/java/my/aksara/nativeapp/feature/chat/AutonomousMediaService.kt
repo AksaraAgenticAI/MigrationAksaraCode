@@ -31,6 +31,15 @@ internal object AutonomousVideo {
     private val frameRateWords=Regex("""(\d+(?:\.\d+)?)\s*fps\b""",RegexOption.IGNORE_CASE)
     private val durationWords=Regex("""(\d{1,4})\s*(?:saat|seconds?|sec)\b""",RegexOption.IGNORE_CASE)
     fun matches(text:String):Boolean=text.length<=4000&&!text.contains('\n')&&request.matches(text.trim())
+    /** Sound, photorealism, general 3D and people are outside the local silent scene set; the media agent takes those. */
+    fun needsMediaAgent(goal:String):Boolean{
+        val s=goal.lowercase().replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice|narasi|narration)\b"""),"")
+        fun has(words:String)=Regex("\\b(?:"+words+")\\b").containsMatchIn(s)
+        return has("audio|muzik|music|suara|voice|narasi|narration|voice-over|fotorealistik|photorealistic|sinematik|cinematic")||
+            has("3d")&&!has("kubus|cube")||
+            has("wanita|perempuan|lelaki|manusia|woman|women|man|person|people|human|portrait|potret")&&
+                !has("diagram|carta|graf|chart|geometri|geometric|siluet|silhouette|stickman|stick figure")
+    }
     val frameRates=listOf(24,30)
     fun validDimensions(width:Int,height:Int)=(width to height) in setOf(1280 to 720,1920 to 1080,720 to 1280,1080 to 1920)
     fun valid(s:Spec)=s.seconds in 1..300&&s.fps in frameRates&&validDimensions(s.width,s.height)
@@ -194,8 +203,6 @@ class AutonomousMediaService:Service(){
         private const val RESULTS="aksara_autonomous_results"
         private const val NOTIFICATION=6107
         private const val CANCEL="my.aksara.nativeapp.CANCEL_AUTONOMOUS"
-        private const val PAUSE="my.aksara.nativeapp.PAUSE_AUTONOMOUS"
-        private const val CONTINUE="my.aksara.nativeapp.CONTINUE_AUTONOMOUS"
         private const val EXTRA_ID="autonomous_id"
         private val pending=AtomicReference<Work?>(null)
         private val mutable=kotlinx.coroutines.flow.MutableStateFlow<Snapshot?>(null)
@@ -216,18 +223,6 @@ class AutonomousMediaService:Service(){
             context.startService(Intent(context,AutonomousMediaService::class.java).setAction(CANCEL).putExtra(EXTRA_ID,id))
             return true
         }
-        internal fun pauseQueue(paused:Boolean):Boolean{
-            val work=pending.get()?:return false
-            val id=work.resumeProjectId?:return false
-            val context=workContext?:return false
-            if(!AutonomousTaskQueue.exists(context,id))return false
-            AutonomousTaskQueue.pause(context,id,paused);return true
-        }
-        internal fun appendQueue(context:Context,raw:String):Int{
-            val id=pending.get()?.resumeProjectId?:error("No active queue.")
-            return AutonomousTaskQueue.append(context,id,raw)
-        }
-        @Volatile private var workContext:Context?=null
         private fun prefs(context:Context)=context.getSharedPreferences("autonomous_runtime_receipts",Context.MODE_PRIVATE)
         @Synchronized private fun requestStop(context:Context,id:String):Boolean{
             val p=prefs(context)
@@ -244,50 +239,38 @@ class AutonomousMediaService:Service(){
         internal fun receipt(context:Context,id:String):String? {
             val state=prefs(context).getString(id,null)?:return null
             return if(activeId()!=id&&state in setOf("queued","running","interrupted","failed","stop_requested","cancelled")&&AutonomousArtifacts.lookup(context,id)!=null)
-                if(AutonomousArtifacts.lookup(context,id)?.let{it.kind==AutonomousCore.Kind.ZIP&&AutonomousWorkspace.bundleSummary(it.file).startsWith("Projek separa siap")}==true||
-                    prefs(context).getString("resume:"+id,null)?.let{AutonomousTaskQueue.isPartial(context,it)}==true)"partial" else "complete"
+                if(partialBundle(AutonomousArtifacts.lookup(context,id)))"partial" else "complete"
             else if(activeId()!=id&&AutonomousJournal.publishedRecoveryId(context,id)!=null)"recovered"
             else if(activeId()!=id&&AutonomousJournal.hasUncertainDispatch(context,id))"unknown"
             else if(state=="stop_requested"&&activeId()!=id)"cancelled"
             else if(state in setOf("queued","running")&&activeId()!=id){
                 val project=prefs(context).getString("resume:"+id,null)
-                val recoverable=project!=null&&(if(AutonomousTaskQueue.exists(context,project))
-                    AutonomousTaskQueue.canRecover(context,project) else AutonomousWorkspace.canRecover(context,project))
-                if(recoverable||project==null&&AutonomousJournal.automaticExport(context,id)!=null)"recoverable" else "interrupted"
+                if(project!=null&&AutonomousWorkspace.canRecover(context,project)||project==null&&AutonomousJournal.automaticExport(context,id)!=null)"recoverable" else "interrupted"
             }else if(state in setOf("complete","partial"))terminalReceipt(state,AutonomousArtifacts.lookup(context,id)!=null)else state
         }
-        internal fun resumeHint(context:Context,id:String):String?{
+        private fun partialBundle(artifact:AutonomousArtifacts.Artifact?)=artifact?.kind==AutonomousCore.Kind.ZIP&&AutonomousWorkspace.partial(artifact.file)
+        /** [personal]: the task belongs to the owner's own provider account and can only continue there. */
+        internal data class Continuation(val task:AutonomousCore.Task,val personal:Boolean)
+        /** What "Continue" does for an unfinished task, or null when nothing can continue safely. Reads files. */
+        internal fun continuation(context:Context,id:String):Continuation?{
             if(activeId()==id)return null
-            if(AutonomousArtifacts.lookup(context,id)!=null)return null
-            val project=prefs(context).getString("resume:"+id,null)
-            if(project!=null){
-                if(AutonomousTaskQueue.canResume(context,project))return "/agent queue resume: "+project
-                if(AutonomousWorkspace.canResume(context,project))return "/agent projectresume: "+project
+            val artifact=AutonomousArtifacts.lookup(context,id)
+            if(artifact!=null&&!partialBundle(artifact))return null
+            prefs(context).getString("resume:"+id,null)?.takeIf{AutonomousWorkspace.canResume(context,it)}?.let{project->
+                return Continuation(AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,project),AutonomousWorkspace.personal(context,project))
             }
-            return AutonomousJournal.resumeHint(context,id)
+            return if(artifact!=null)null else AutonomousJournal.continuation(context,id)?.let{Continuation(it,it.personalMedia!=null)}
         }
         @Synchronized private fun record(context:Context,id:String,state:String):Boolean{
             val p=prefs(context)
             val next=nextReceiptState(p.getString(id,null),state)?:return false
-            val edit=p.edit().putString(id,next)
-            if(next=="running")edit.putLong("started:"+id,System.currentTimeMillis())
-            if(next !in setOf("queued","running"))edit.putLong("finished:"+id,System.currentTimeMillis())
-            return edit.commit()
-        }
-        internal fun history(context:Context):String{
-            val p=prefs(context)
-            return p.all.entries.filter{(k,v)->v is String&&runCatching{UUID.fromString(k).toString()==k}.getOrDefault(false)}
-                .sortedByDescending{p.getLong("finished:"+it.key,p.getLong("started:"+it.key,0L))}.take(30).joinToString("\n"){(id,_)->
-                    val start=p.getLong("started:"+id,0L);val end=p.getLong("finished:"+id,System.currentTimeMillis())
-                    id+" · "+receipt(context,id)+" · "+if(start>0)(end-start).coerceAtLeast(0).toString()+" ms" else "not started"
-                }.ifBlank{"No runtime record."}
+            return p.edit().putString(id,next).commit()
         }
         internal suspend fun runWork(context:Context,id:String,media:Boolean,progress:(String,String)->Unit,timeoutMs:Long=2_100_000L,resumeProjectId:String?=null,execute:suspend ((String,String)->Unit)->File):File=coroutineScope{
             require(UUID.fromString(id).toString()==id)
             val app=context.applicationContext
-            workContext=app
             val work=Work(id,media,timeoutMs,CompletableDeferred(),execute,resumeProjectId)
-            require(pending.compareAndSet(null,work)){"Another Autonomous task is still running. Check /agent status or Stop."}
+            require(pending.compareAndSet(null,work)){"Another task is still running. Wait for it, or stop it first."}
             try {
                 check(prefs(app).edit().putString("resume:"+id,resumeProjectId).commit()){"Task checkpoint unavailable"}
                 check(record(app,id,"queued")){"Task was stopped or its checkpoint could not be persisted."}
@@ -323,11 +306,6 @@ class AutonomousMediaService:Service(){
             // The project plan can add steps while executing; no stable total is available here.
             // Keep honest indeterminate progress while refreshing the current verified-step count.
             indeterminate=true
-            if(work.resumeProjectId?.let{AutonomousTaskQueue.exists(this,it)}==true){
-                val paused=work.resumeProjectId?.let{AutonomousTaskQueue.paused(this,it)}==true
-                val toggle=PendingIntent.getService(this,work.id.hashCode() xor 23,Intent(this,AutonomousMediaService::class.java).setAction(if(paused)CONTINUE else PAUSE).putExtra(EXTRA_ID,work.id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                actions+=UnifiedNotificationEngine.Action(if(paused)my.aksara.nativeapp.R.drawable.aksara_vector_play else my.aksara.nativeapp.R.drawable.aksara_vector_pause,if(paused)"Continue" else "Pause selepas tugas",toggle)
-            }
             actions+=UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Stop",cancel)
         }
         val steps=mutable.value?.takeIf{it.id==work.id}?.steps.orEmpty().filterKeys{it.startsWith("autonomous.project.step.")}
@@ -343,13 +321,8 @@ class AutonomousMediaService:Service(){
             immediate=!terminal,startedAtWallTimeMillis=startedAtWall)
     }
     private fun label(step:String)=when(step){
-        "autonomous.queue.network"->"Waiting for Internet"
-        "autonomous.queue.pause"->"Queue dijeda"
         "autonomous.project.plan"->"Merancang projek"
         "autonomous.project.bundle"->"Verifying and exporting the project"
-        "autonomous.team.plan"->"Cortex · perancangan"
-        "autonomous.team.review"->"Cortex · review"
-        "autonomous.team.repair"->"Cortex · pembaikan"
         "autonomous.research"->"Deep Research"
         "autonomous.scene"->"Merancang scene"
         "autonomous.render"->"Linux · FFmpeg"
@@ -360,10 +333,7 @@ class AutonomousMediaService:Service(){
         "autonomous.agent.shell"->"Cortex · command"
         "autonomous.agent.files"->"Cortex · files"
         "autonomous.agent.tool"->"Cortex · tool"
-        "autonomous.python"->"Python Runtime"
         "autonomous.export"->"Creating files"
-        "autonomous.setup"->"Linux · pemasangan dependency"
-        "autonomous.provider.probe"->"Adaptive AI · checking providers"
         "studio.generate"->"Studio Antara · generating image"
         else->if(step.startsWith("autonomous.project.step."))"Projek · "+step.substringAfterLast('.') else "Menjalankan tugasan"
     }
@@ -385,27 +355,17 @@ class AutonomousMediaService:Service(){
             mutable.value=Snapshot(id,"queued")
             return work
         }
-        val queueExists=AutonomousTaskQueue.exists(app,projectId)
-        val queue=queueExists&&AutonomousTaskQueue.canRecover(app,projectId)
-        // A paused/cancelled queue cannot fall through to a different recovery kind.
-        if(existing==null&&(if(queueExists)!queue else !AutonomousWorkspace.canRecover(app,projectId)))return null
-        val task=if(queue)AutonomousCore.Task(AutonomousCore.Kind.TEXT,AutonomousCore.Agent.QUEUE_RESUME,projectId) else AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,projectId)
+        if(existing==null&&!AutonomousWorkspace.canRecover(app,projectId))return null
+        val task=AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,projectId)
         val work=Work(id,true,7_200_000L,CompletableDeferred(),{emit->
             val api=my.aksara.nativeapp.core.network.ChatApi(my.aksara.nativeapp.BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(AdaptiveContextSharing.engine(app))
-            existing?:if(queue)AutonomousTaskQueue.run(app,api,id,task,emit)else {withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(app,id,"output.zip")};AutonomousWorkspace.run(app,api,id,task,emit)}
+            existing?:run{withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(app,id,"output.zip")};AutonomousWorkspace.run(app,api,id,task,emit)}
         },projectId)
         if(!pending.compareAndSet(null,work))return null
         mutable.value=Snapshot(id,"queued")
         return work
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
-        if(intent?.action in setOf(PAUSE,CONTINUE)){
-            val work=current
-            if(work!=null&&work.id==intent?.getStringExtra(EXTRA_ID)&&pauseQueue(intent?.action==PAUSE)){
-                UnifiedNotificationEngine.notify(this,NOTIFICATION,notification(work,if(intent?.action==PAUSE)"Pausing after the active task" else "Resuming the queue"))
-            }
-            return START_NOT_STICKY
-        }
         if(intent?.action==CANCEL){
             val id=intent.getStringExtra(EXTRA_ID)
             if(current?.id==id&&current!=null){
@@ -441,7 +401,6 @@ class AutonomousMediaService:Service(){
                 stopSelf();return START_NOT_STICKY
             }
         current=work
-        workContext=applicationContext
         try{
             channels()
             val type=if(work.media&&Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
@@ -473,7 +432,7 @@ class AutonomousMediaService:Service(){
                         }
                     }
                 }}
-                outcome=if((file.extension=="zip"&&AutonomousWorkspace.bundleSummary(file).startsWith("Projek separa siap"))||work.resumeProjectId?.let{AutonomousTaskQueue.isPartial(this@AutonomousMediaService,it)}==true)"partial" else "complete";work.result.complete(file)
+                outcome=if(file.extension=="zip"&&AutonomousWorkspace.partial(file))"partial" else "complete";work.result.complete(file)
             }catch(e:TimeoutCancellationException){outcome="failed";work.result.completeExceptionally(IllegalStateException("Had masa runtime dicapai; semak checkpoint.",e))}
             catch(e:CancellationException){outcome="cancelled";work.result.cancel(e);throw e}
             catch(e:Exception){work.result.completeExceptionally(e)}

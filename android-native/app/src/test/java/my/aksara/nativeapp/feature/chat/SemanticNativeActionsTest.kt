@@ -19,7 +19,6 @@ class SemanticNativeActionsTest {
         assertNull(SemanticNativeActions.plan(image.copy(prompt=""),"jana image"))
         assertNull(SemanticNativeActions.plan(image.copy(prompt="x".repeat(851)),"jana image"))
         assertNull(SemanticNativeActions.plan(image.copy(prompt="a\u0007b"),"jana image"))
-        assertNull(SemanticNativeActions.plan(image,"/agent native: jana image bunga"))
         assertNull(SemanticNativeActions.plan(image,""))
     }
     @Test fun researchPreservesOriginalTopicBeforePrivacyChecks() {
@@ -55,7 +54,6 @@ class SemanticNativeActionsTest {
         val typed=setOf("studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
         for(question in listOf("Tulis esei tentang falsafah","semak status peranti","lukis kucing","Write a short fictional discussion about memory and Linux."))
             assertTrue(question,SemanticNativeActions.allowedHandoffActions(question).toSet().containsAll(typed))
-        assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions("/agent native: semak RAM"))
         assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions(""))
     }
     private fun adaptivePayload()=JSONObject().put("equalProviderPool",true).put("contextFallback",true)

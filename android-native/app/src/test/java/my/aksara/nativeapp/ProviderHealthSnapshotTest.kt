@@ -32,7 +32,6 @@ class ProviderHealthSnapshotTest {
         val result=ProviderHealthParser.parse(payload)
         assertEquals(2,result.connectedCount)
         assertEquals(2,result.readyCount)
-        assertEquals(0,result.remainingCount)
         assertEquals(4,result.providers.first().slots.size)
         assertEquals(503,result.providers.first().slots.first().http)
         assertEquals(2141L,result.providers.first().slots.first().latencyMs)
@@ -72,7 +71,6 @@ class ProviderHealthSnapshotTest {
         assertEquals("OpenRouter Model 13", snapshot.catalogModels.last())
         assertEquals(0, snapshot.connectedCount)
         assertEquals(1, snapshot.readyCount)
-        assertEquals(0, snapshot.remainingCount)
     }
     @Test fun mediaQueueCapabilityDoesNotInflateChatProviderCount(){
         val payload=JSONObject("""{"providers":[{"id":"gemini","status":"ready"}],"providerPotential":{"providers":[{"id":"ai_horde","features":{"imageGeneration":{"supported":true,"configured":true,"verified":false}}}]}}""")

@@ -1,7 +1,7 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.feature.chat.WritingWorkflow
-import my.aksara.nativeapp.feature.chat.WebBrainBridge
+import my.aksara.nativeapp.feature.chat.ChatPayload
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -12,7 +12,7 @@ class WritingWorkflowTest {
             val actual=WritingWorkflow.forInference(original)
             assertTrue("Writing stage $name missing", actual.contains("WRITING WORKFLOW · $name"))
             assertTrue(actual.endsWith(original))
-            val payload=WebBrainBridge.chatPayload(
+            val payload=ChatPayload.chatPayload(
                 original,emptyList(),"cahaya","",false,"",emptyList())
             assertTrue(payload.getString("question").contains("WRITING WORKFLOW · $name"))
             assertFalse(payload.has("provider"))

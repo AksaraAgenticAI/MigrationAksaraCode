@@ -218,7 +218,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(payload,/ambientReply=ambientReply/);
   assert.match(vm,/ambient\.rememberReply\(user\.id,acceptedAmbient\)/);
   assert.match(vm,/ambient\.replyForRetry\(userId\)/);
-  const bridge=fs.readFileSync(path.join(src,"WebBrainBridge.kt"),"utf8");
+  const bridge=fs.readFileSync(path.join(src,"ChatPayload.kt"),"utf8");
   assert.match(bridge,/ambientHistory\(recent,ambientReply,/);
   assert.match(bridge,/val boundedHistory=personalContextLimits\?\.let\{limit->[\s\S]*?\}\?:transportHistory/);
   assert.match(bridge,/val serializedHistory = safeHistory\(boundedHistory\)/);

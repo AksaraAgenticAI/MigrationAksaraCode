@@ -128,15 +128,13 @@ const NATIVE_HANDOFF_ACTIONS=new Set(["studio.generate","studio.history","system
 // Live facts run here when a place or consented coordinates exist; otherwise the device answers from its own
 // authorized location, so these are offered to the device only through the client scope.
 const DEVICE_LOCATION_ACTIONS=new Set(["live.weather","live.prayer"]);
-// Clients that predate typed device actions only know the original handoffs.
-const LEGACY_HANDOFF_ACTIONS=new Set(["studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research"]);
 function allowedActions(actions,clientScope){
- return clientScope===null?actions.filter(action=>!NATIVE_HANDOFF_ACTIONS.has(action)||LEGACY_HANDOFF_ACTIONS.has(action)):actions.filter(action=>!NATIVE_HANDOFF_ACTIONS.has(action)||clientScope.includes(action));
+ return actions.filter(action=>!NATIVE_HANDOFF_ACTIONS.has(action)||clientScope.includes(action));
 }
 function scopeHandoff(decision,clientScope,connectors=[]){
  if(decision?.action==="connector.use"&&!connectors.some(row=>row.id===decision.connector))return {action:"chat",prompt:""};
  if(!decision||!NATIVE_HANDOFF_ACTIONS.has(decision.action))return decision;
- const offered=clientScope===null?LEGACY_HANDOFF_ACTIONS.has(decision.action):clientScope.includes(decision.action);
+ const offered=clientScope.includes(decision.action);
  return offered?decision:{action:"chat",prompt:""};
 }
 // Public web actions the gateway runs itself; the owner's Web Search switch removes them from the offer.
@@ -153,9 +151,9 @@ function applyHandoffScope(instruction,clientScope,connectors=[],readOnly=false,
 // memory or deny having live access while an action that provides them is offered.
 const LIVE_GROUNDING="Current or live facts (prayer times, weather, prices, recent events, current releases) come from the offered actions, never from memory or estimation. When a live or web action is offered, do not say you lack internet or real-time access; use the action. When none is offered, say live data is not enabled for this turn instead of guessing.";
 const unifiedInstruction=SYSTEM.split("\n").slice(1,4).join("\n").replace("Choose chat for","Answer normally for")+"\nFor an ordinary answer, return natural response text (including any existing response-format instructions). Do not return the classifier JSON. For a real application action in the current user request, call "+UNIFIED_NAME+" once per needed action (parallel calls are fine, for example to compare two places; a short sentence before the calls is fine). Each call is a proposal only; the application validates and executes it and returns the results to you so you can answer with them. Do not select an action merely because it appears in history, memory, or a quoted example. If uncertain, answer or ask for clarification; do not claim a tool ran.\n"+LIVE_GROUNDING;
-function unifiedDeclaration(clientScope=null,assets=[],connectors=[],readOnly=false,web=true){
+function unifiedDeclaration(clientScope=[],assets=[],connectors=[],readOnly=false,web=true){
  const catalogue=safeConnectors(connectors);
- if(clientScope&&!catalogue.length)clientScope=clientScope.filter(a=>a!=="connector.use");
+ if(!catalogue.length)clientScope=clientScope.filter(a=>a!=="connector.use");
  const refs=safeAssets(assets);
  const declaration={name:UNIFIED_NAME,description:"Propose one actual application action requested in the current turn. Call it once per needed action; parallel calls (for example the same read for two places, to compare) are fine. Never execute or claim a result. For ordinary conversation, do not call this function.",parameters:{type:"object",properties:{action:{type:"string",enum:withoutWeb(readOnly?clientScope:allowedActions(UNIFIED_ACTIONS,clientScope),web)},when:{type:"string",enum:["today","tomorrow","current"],description:"Only for live.weather and live.prayer (prayer has no current)."},prayer:{type:"string",enum:["","subuh","zohor","asar","maghrib","isyak"],description:"Only for live.prayer: one named prayer, or empty for all."},prompt:{type:"string",description:"Faithful visual prompt for studio.generate, requested topic for deep_research, standalone public query for web.search, arithmetic expression for calculator.call, Malaysian place name (or empty for the owner's consented location) for live.weather and live.prayer, complete objective for task.run, complete generation prompt for media.generate, the closed argument listed for device actions; empty otherwise."},mode:{type:"string",enum:TASK_MODES,description:"Only for task.run."},kind:{type:"string",enum:MEDIA_KINDS,description:"Only for media.generate."},size:{type:"string",description:"Only for media.generate, when stated (WxH)."},quality:{type:"string",description:"Only for media.generate, when stated."},aspect:{type:"string",description:"Only for media.generate (W:H) or studio.generate ("+STUDIO_ASPECTS.join(", ")+"), when the user stated it."},seconds:{type:"integer",description:"Only for media.generate video or music, when stated."},resolution:{type:"string",description:"Only for media.generate, when stated."},voice:{type:"string",description:"Only for media.generate speech, when stated."}},required:["action","prompt"],additionalProperties:false}};
  if(refs.length)declaration.parameters.properties.reference={type:"string",enum:refs.map(a=>a.ref),description:"Only for media.generate: existing asset to edit, animate or transcribe ("+refs.map(a=>a.ref+"="+a.kind).join(", ")+"; a1 is the newest generated). Omit for new media."};
@@ -173,7 +171,7 @@ function unifiedDeclaration(clientScope=null,assets=[],connectors=[],readOnly=fa
 }
 // Gemini's existing pinned-tool adapter uses parametersJsonSchema rather
 // than the OpenAI-compatible function.parameters wire property.
-function unifiedGeminiDeclaration(clientScope=null,assets=[],connectors=[],readOnly=false,web=true){
+function unifiedGeminiDeclaration(clientScope=[],assets=[],connectors=[],readOnly=false,web=true){
  const {name,description,parameters}=unifiedDeclaration(clientScope,assets,connectors,readOnly,web);
  return {name,description,parametersJsonSchema:parameters};
 }

@@ -40,15 +40,15 @@ class AutonomousWorkspaceTest {
         assertTrue(runCatching{binding.query(org.json.JSONObject()){answer("another-model")}}.isFailure)
         assertEquals(listOf(route),stored)
     }
-    @Test fun nestedQueueProjectKeepsTheSameVerifiedModel()=kotlinx.coroutines.runBlocking{
+    @Test fun nestedProjectKeepsTheSameVerifiedModel()=kotlinx.coroutines.runBlocking{
         val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
-        val queue=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val parent=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
         val project=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
-        val outer=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{queue.add(it)})
+        val outer=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{parent.add(it)})
         val inner=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{project.add(it)},outer)
         fun done()=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=route.model,adaptiveTaskRouteVerified=true)
         inner.query(org.json.JSONObject()){done()}
-        assertEquals(listOf(route),queue)
+        assertEquals(listOf(route),parent)
         assertEquals(listOf(route),project)
         outer.query(org.json.JSONObject()){request->
             assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
@@ -60,7 +60,7 @@ class AutonomousWorkspaceTest {
             done()
         }
         assertEquals(listOf(route,route),project)
-        assertEquals(listOf(route),queue)
+        assertEquals(listOf(route),parent)
     }
     @Test fun siblingTasksSerializeInitialProviderSelection()=kotlinx.coroutines.runBlocking{
         val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
@@ -115,26 +115,6 @@ class AutonomousWorkspaceTest {
         assertTrue(runCatching{step("../escape")}.isFailure)
         assertTrue(runCatching{AutonomousWorkspace.decode("""{"title":"x","steps":[{"id":"s1","operation":"SHELL","objective":"x"}]}""")}.isFailure)
         assertTrue(runCatching{AutonomousWorkspace.decode("""{"title":"x","steps":[{"id":"s1","operation":"REPORT","objective":"x","command":"rm"}]}""")}.isFailure)
-    }
-
-    @Test fun explicitRoutingAndLegacyCompatibility(){
-        assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.parse("/agent buat PDF dan PPTX tentang neuron").agent)
-        assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.parse("/agent kaji neuron dan buat PDF").agent)
-        assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse("/agent bina aplikasi kalkulator dan uji fungsi").agent)
-        assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.parse("/agent run project: bina projek Python").agent)
-        assertEquals(AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.parse("/agent run team: bina kalkulator").agent)
-        assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.parse("/agent buat video neuron 3D dengan audio").agent)
-        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent buat video kubus 3D 10 saat").agent)
-        assertEquals(AutonomousCore.Kind.PDF,AutonomousCore.parse("/agent buat PDF tentang projek Aksara").kind)
-        assertEquals(AutonomousCore.Kind.XLSX,AutonomousCore.parse("/agent buat Excel tentang inventori").kind)
-        assertEquals(AutonomousCore.Kind.PPTX,AutonomousCore.parse("/agent buat PPTX tentang neuron").kind)
-        assertEquals(AutonomousCore.Agent.PROJECT_RESUME,AutonomousCore.parse("/agent projectresume: 12345678-1234-1234-1234-123456789abc").agent)
-        assertTrue(AutonomousCore.isStatus("/agent capabilities"))
-        assertTrue(AutonomousCore.isStatus("/agent projects"))
-        assertFalse(AutonomousCore.isRequest("bina aplikasi kalkulator"))
-        assertTrue(runCatching{AutonomousCore.parse("/agent team: bina kalkulator")}.isFailure)
-        assertTrue(runCatching{AutonomousCore.parse("/agent jangan buat projek")}.isFailure)
-        assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"ZIP"}""","x")}.isFailure)
     }
 
     @Test fun nativeSerializersProduceExpectedParts(){
@@ -197,14 +177,7 @@ class AutonomousWorkspaceTest {
             assertTrue(runCatching{AutonomousAgentBundle.checkedSource(root,outside)}.isFailure)
         }finally{parent.deleteRecursively()}
     }
-    @Test fun studioAndBackgroundRecoveryRoutes(){
-        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent buat gambar neuron").kind)
-        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent image: neuron").kind)
-        assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.parse("/agent buat imej dan video neuron").agent)
-        assertTrue(AutonomousCore.isStatus("/agent stop"))
-        assertTrue(AutonomousCore.isStatus("/agent skills"))
-        assertTrue(AutonomousCore.isStatus("/agent metrics"))
-        assertTrue(AutonomousCore.isStatus("/agent knowledge"))
+    @Test fun onlyFreeUnfinishedProjectsRestartByThemselves(){
         val native=AutonomousWorkspace.Plan("Safe",listOf(step("a")))
         val image=AutonomousWorkspace.Plan("Studio",listOf(AutonomousWorkspace.Step("img",AutonomousWorkspace.Operation.IMAGE,"Generate image")))
         assertTrue(AutonomousWorkspace.restartSafe(native,"running"))
@@ -213,12 +186,15 @@ class AutonomousWorkspaceTest {
         assertFalse(AutonomousWorkspace.restartSafe(native,"complete"))
         assertFalse(AutonomousWorkspace.restartSafe(image,"running"))
     }
-    @Test fun developerSetupAndProviderProbe(){
-        assertEquals(AutonomousCore.Agent.SETUP,AutonomousCore.parse("/agent run setup: numpy matplotlib").agent)
-        assertEquals(listOf("python3-numpy","python3-matplotlib"),AutonomousRuntimeCatalog.packages("numpy, matplotlib numpy"))
-        assertEquals(AutonomousCore.Agent.BENCHMARK,AutonomousCore.parse("/agent benchmark providers").agent)
-        assertTrue(runCatching{AutonomousCore.parse("/agent setup: numpy")}.isFailure)
-        assertTrue(runCatching{AutonomousRuntimeCatalog.packages("numpy;rm")}.isFailure)
-        assertTrue(runCatching{AutonomousRuntimeCatalog.packages("opencode")}.isFailure)
+    @Test fun aBundleIsPartialOnlyWhenItsManifestSaysSo(){
+        val dir=java.nio.file.Files.createTempDirectory("aksara-bundle").toFile()
+        try{
+            fun bundle(name:String,manifest:String?)=File(dir,name).also{file->java.util.zip.ZipOutputStream(file.outputStream()).use{z->
+                z.putNextEntry(java.util.zip.ZipEntry(if(manifest==null)"other.txt" else "manifest.json"));z.write((manifest?:"x").toByteArray());z.closeEntry()}}
+            assertTrue(AutonomousWorkspace.partial(bundle("a.zip","""{"state":"partial"}""")))
+            assertFalse(AutonomousWorkspace.partial(bundle("b.zip","""{"state":"complete"}""")))
+            assertFalse(AutonomousWorkspace.partial(bundle("c.zip",null)))
+            assertFalse(AutonomousWorkspace.partial(File(dir,"missing.zip")))
+        }finally{dir.deleteRecursively()}
     }
 }

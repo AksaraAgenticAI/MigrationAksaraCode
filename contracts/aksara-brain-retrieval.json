@@ -160,9 +160,9 @@
    },
    "ranked": [
     "byok-adaptive",
+    "execution-local-media",
     "provider-access",
-    "execution-paid-media",
-    "ai-models"
+    "execution-paid-media"
    ]
   },
   {
@@ -711,8 +711,8 @@
    },
    "ranked": [
     "provider-access",
-    "byok-adaptive",
     "execution-paid-media",
+    "byok-adaptive",
     "ai-models"
    ]
   },
@@ -1129,7 +1129,7 @@
     "execution-local-media",
     "document-intelligence",
     "cortex-workstation",
-    "execution-paid-media"
+    "studio-antara"
    ]
   },
   {
@@ -1400,8 +1400,7 @@
     ]
    },
    "ranked": [
-    "askesis-memory",
-    "execution-local-media"
+    "askesis-memory"
    ]
   },
   {
@@ -1545,9 +1544,9 @@
    },
    "ranked": [
     "sara-character",
-    "byok-adaptive",
+    "execution-paid-media",
     "conversation-history",
-    "execution-paid-media"
+    "byok-adaptive"
    ]
   }
  ]

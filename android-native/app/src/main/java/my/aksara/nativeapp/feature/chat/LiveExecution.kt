@@ -115,16 +115,12 @@ internal fun liveToolPresentation(id:String,identity:Pair<String,String>?,englis
         "autonomous.project.plan"->"Workspace · dependency plan"
         "autonomous.project.bundle"->"Workspace · verify & export"
         "autonomous.research"->"Workspace · research evidence"
-        "autonomous.team.plan"->"Cortex · team planning"
-        "autonomous.team.review"->"Cortex · project review"
-        "autonomous.team.repair"->"Cortex · project repair"
         "autonomous.plan"->label("Autonomous · planning","Autonomous · perancangan")
         "autonomous.content"->label("Autonomous · content","Autonomous · kandungan")
         "autonomous.opencode"->"Cortex · headless"
         "autonomous.export"->label("Artifact · build and verify","Artifact · bina dan sahkan fail")
         "autonomous.recover"->label("Autonomous · render recovery","Autonomous · pemulihan render")
         "autonomous.task"->label("Autonomous · task result","Autonomous · hasil tugasan")
-        "autonomous.python"->"Linux · Python Runtime"
         "autonomous.scene"->label("Autonomous · visual planning","Autonomous · rancang visual")
         "autonomous.prepare"->label("Autonomous · scene preparation","Autonomous · sediakan scene")
         "autonomous.render"->"Linux · FFmpeg rendering"

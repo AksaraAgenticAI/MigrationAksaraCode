@@ -103,15 +103,15 @@ class AmbientIntelligenceTest {
     }
     @Test fun requestOnlyHistoryPreservesOriginalAndBudget() {
         val original=listOf(my.aksara.nativeapp.core.storage.Message("a","assistant","Jawapan asal"))
-        val result=WebBrainBridge.ambientHistory(original,"Dah makan?",1000,24)
+        val result=ChatPayload.ambientHistory(original,"Dah makan?",1000,24)
         assertEquals(1,result.size)
         assertTrue(result.single().text.endsWith("Dah makan?"))
         assertEquals("Jawapan asal",original.single().text)
-        assertEquals(original,WebBrainBridge.ambientHistory(original,"Dah makan?",10,24))
-        val fresh=WebBrainBridge.ambientHistory(emptyList(),"Dah makan?",1000,24)
+        assertEquals(original,ChatPayload.ambientHistory(original,"Dah makan?",10,24))
+        val fresh=ChatPayload.ambientHistory(emptyList(),"Dah makan?",1000,24)
         assertEquals("assistant",fresh.single().role)
         assertEquals("ambient-request-only",fresh.single().id)
-        assertEquals(emptyList<my.aksara.nativeapp.core.storage.Message>(),WebBrainBridge.ambientHistory(emptyList(),"",1000,24))
+        assertEquals(emptyList<my.aksara.nativeapp.core.storage.Message>(),ChatPayload.ambientHistory(emptyList(),"",1000,24))
     }
     @Test fun islandSelectsOneCompactNonConversationalSentence(){
         val rows=catalog()

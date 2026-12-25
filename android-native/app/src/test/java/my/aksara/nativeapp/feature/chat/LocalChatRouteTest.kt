@@ -130,11 +130,11 @@ class LocalChatRouteTest {
         val orphan=Message("u2","user","/LOCAL unfinished")
         val rows=listOf(ordinary,ordinaryAnswer,private,interrupted,orphan)
         assertEquals(listOf(ordinary,ordinaryAnswer),LocalChatRoute.cloudSafeHistory(rows))
-        val summary=WebBrainBridge.summaryPayload(rows,"").getJSONArray("history")
+        val summary=ChatPayload.summaryPayload(rows,"").getJSONArray("history")
         assertEquals(2,summary.length())
         assertFalse(summary.toString().contains("private"))
         assertFalse(summary.toString().contains("unfinished"))
-        val serialized=WebBrainBridge.chatPayload("ordinary follow-up",rows,"Adaptive","",false,"",emptyList()).getJSONArray("history")
+        val serialized=ChatPayload.chatPayload("ordinary follow-up",rows,"Adaptive","",false,"",emptyList()).getJSONArray("history")
         assertEquals(2,serialized.length())
         assertFalse(serialized.toString().contains("private"))
         assertFalse(serialized.toString().contains("unfinished"))
@@ -149,7 +149,7 @@ class LocalChatRouteTest {
         assertEquals(listOf(public),LocalChatRoute.cloudSafeHistory(listOf(local,answer,public)))
         assertEquals(listOf(public),NativeEpisodicMemory.cloudHistory(listOf(local,answer,public)))
         assertTrue(LocalChatRoute.prompt("private follow-up",listOf(local,answer),"",false).contains("private local answer"))
-        assertEquals(0,WebBrainBridge.summaryPayload(listOf(local),"").getJSONArray("history").length())
+        assertEquals(0,ChatPayload.summaryPayload(listOf(local),"").getJSONArray("history").length())
     }
 
     @Test fun synchronizationLabelsPreserveQuotaAndVerificationStates(){
@@ -191,7 +191,7 @@ class LocalChatRouteTest {
         assertNull(NativeImageResize.edge("how to resize image to 1024 pixels"))
         assertEquals(1024 to 512,NativeImageResize.dimensions(4000,2000,1024))
         assertEquals(100 to 80,NativeImageResize.dimensions(100,80,1024))
-        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse("/agent resize image: 1024 px").kind)
+        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.onDevice("resize image: 1024 px").kind)
     }
 
     @Test fun nativeRotationPreservesPixelsAndRejectsOversizedInputs(){
@@ -202,20 +202,20 @@ class LocalChatRouteTest {
         assertEquals(400 to 800,NativeImageResize.rotatedDimensions(800,400,90))
         assertEquals(800 to 400,NativeImageResize.rotatedDimensions(800,400,180))
         assertTrue(runCatching{NativeImageResize.rotatedDimensions(3000,1000,90)}.isFailure)
-        assertTrue(NativeExecutionIntent.matches("/agent rotate image by 90 degrees"))
-        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("/agent rotate image by 90 degrees").agent)
+        assertTrue(NativeExecutionIntent.matches("rotate image by 90 degrees"))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.onDevice("rotate image by 90 degrees").agent)
     }
 
     @Test fun deterministicNativeOperationsNeverEnterCloudHistory(){
-        assertTrue(NativeExecutionIntent.matches("/agent resize image: 1024 px"))
+        assertTrue(NativeExecutionIntent.matches("resize image: 1024 px"))
         assertTrue(NativeExecutionIntent.matches("export attached text as pdf"))
-        assertEquals(AutonomousCore.Kind.VIDEO,AutonomousCore.parse("/agent mute video").kind)
-        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.parse("extract audio as m4a").kind)
-        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("buang audio video").agent)
+        assertEquals(AutonomousCore.Kind.VIDEO,AutonomousCore.onDevice("mute video").kind)
+        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.onDevice("extract audio as m4a").kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.onDevice("buang audio video").agent)
         assertFalse(NativeExecutionIntent.matches("how to mute video"))
         assertTrue(runCatching{AutonomousCore.parsePlan("""{"kind":"AUDIO"}""","generate music")}.isFailure)
-        assertEquals(AutonomousCore.Kind.DOCX,AutonomousCore.parse("/agent export extracted text as docx").kind)
-        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse("export attached text as pdf").agent)
+        assertEquals(AutonomousCore.Kind.DOCX,AutonomousCore.onDevice("export extracted text as docx").kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.onDevice("export attached text as pdf").agent)
         assertFalse(NativeExecutionIntent.matches("how to export attached text as pdf"))
         assertFalse(NativeExecutionIntent.matches("/local export attached text as pdf"))
         val u=Message("native","user","export attached text as pdf",model=NativeExecutionIntent.MODEL)
@@ -259,27 +259,27 @@ class LocalChatRouteTest {
     }
 
     @Test fun audioTrimIsLocalBoundedAndRejectsInvalidRange(){
-        val command="/agent trim audio from 5 to 10 seconds"
+        val command="trim audio from 5 to 10 seconds"
         assertTrue(NativeExecutionIntent.matches(command))
-        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse(command).agent)
-        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.parse(command).kind)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.onDevice(command).agent)
+        assertEquals(AutonomousCore.Kind.AUDIO,AutonomousCore.onDevice(command).kind)
         assertEquals(5_000_000L,NativeExecutionIntent.audioWindow(command)?.startUs)
         assertEquals(10_000_000L,NativeExecutionIntent.audioWindow("potong audio dari 5 hingga 10 saat")?.endUs)
         assertTrue(NativeExecutionIntent.matches("trim audio from 10 to 5 seconds"))
-        assertTrue(runCatching{AutonomousCore.parse("trim audio from 10 to 5 seconds")}.isFailure)
-        assertTrue(runCatching{AutonomousCore.parse("trim audio from 0 to 601 seconds")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.onDevice("trim audio from 10 to 5 seconds")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.onDevice("trim audio from 0 to 601 seconds")}.isFailure)
         assertFalse(NativeExecutionIntent.matches("how to trim audio from 5 to 10 seconds"))
     }
 
     @Test fun nativeCropIsExplicitAndBounded(){
-        val command="/agent crop image: 10,20,100,200"
+        val command="crop image: 10,20,100,200"
         assertTrue(NativeExecutionIntent.matches(command))
-        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse(command).agent)
-        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse(command).kind)
-        val crop=requireNotNull(NativeImageResize.crop(NativeExecutionIntent.objective(command)))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.onDevice(command).agent)
+        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.onDevice(command).kind)
+        val crop=requireNotNull(NativeImageResize.crop(command))
         assertEquals(100 to 200,NativeImageResize.cropDimensions(300,400,crop))
         assertTrue(runCatching{NativeImageResize.cropDimensions(100,400,crop)}.isFailure)
-        assertTrue(runCatching{AutonomousCore.parse("/agent crop image: 0,0,0,20")}.isFailure)
+        assertTrue(runCatching{AutonomousCore.onDevice("crop image: 0,0,0,20")}.isFailure)
         assertFalse(NativeExecutionIntent.matches("how to crop image: 10,20,100,200"))
     }
 

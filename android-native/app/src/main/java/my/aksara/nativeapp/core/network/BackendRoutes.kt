@@ -7,25 +7,17 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import my.aksara.nativeapp.BuildConfig
 
-/** Netlify is the production backend; no automatic Cloudflare fallback. */
+/** The Aksara gateway. Every route lives on this one origin. */
 object BackendRoutes {
     const val PRODUCTION = "https://aksara-native-gateway.netlify.app"
-    const val CHAT = "/.netlify/functions/bilik-antara"
-    const val STREAM = "/.netlify/functions/bilik-antara-stream"
-    const val NATIVE_CHAT = "/.netlify/functions/aksara-native-chat"
-    const val NATIVE_STREAM = "/.netlify/functions/aksara-native-stream"
-    const val NATIVE_MCP = "/.netlify/functions/aksara-native-mcp"
-    fun resolve(path:String,nativeCore:Boolean):String = if(!nativeCore)path else when(path){
-        CHAT -> NATIVE_CHAT
-        STREAM -> NATIVE_STREAM
-        else -> path
-    }
+    const val CHAT = "/.netlify/functions/aksara-native-chat"
+    const val STREAM = "/.netlify/functions/aksara-native-stream"
+    const val MCP = "/.netlify/functions/aksara-native-mcp"
     const val LIVE_TOKEN = "/.netlify/functions/bilik-antara-live-token"
     const val LARGE_UPLOAD = "/.netlify/functions/aksara-large-upload"
     const val STUDIO_IMAGE = "/.netlify/functions/studio-image"
     const val STUDIO_ENHANCE = "/.netlify/functions/studio-enhance"
     val configuredOrigin: String get() = BuildConfig.API_ORIGIN
-    val nativeGatewayOrigin: String get() = BuildConfig.NATIVE_API_ORIGIN
 }
 object BackendNetworkErrors {
     fun transportFailed(error: Throwable): Boolean {

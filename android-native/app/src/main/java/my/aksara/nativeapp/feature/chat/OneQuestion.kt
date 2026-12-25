@@ -15,7 +15,7 @@ import java.io.IOException
  * history, memory, tools or web search, and nothing is stored.
  */
 internal object OneQuestion {
-    fun payload(question:String):JSONObject = WebBrainBridge.chatPayload(question,emptyList(),"cahaya","",false,"",emptyList())
+    fun payload(question:String):JSONObject = ChatPayload.chatPayload(question,emptyList(),"cahaya","",false,"",emptyList())
         .put("nativeSynthesis",true).put("contextFallback",false).put("webSearchEnabled",false)
 
     /** The personal provider or ChatGPT plan that is selected, or null when Adaptive answers. */

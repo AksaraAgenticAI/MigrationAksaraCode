@@ -38,7 +38,7 @@ internal object InstallationToken {
     }
 
     private fun gatewayHosts(): Set<String> =
-        listOf(BackendRoutes.PRODUCTION, BackendRoutes.configuredOrigin, BackendRoutes.nativeGatewayOrigin)
+        listOf(BackendRoutes.PRODUCTION, BackendRoutes.configuredOrigin)
             .mapNotNull { it.trimEnd('/').toHttpUrlOrNull()?.host }.toSet()
 
     /**
@@ -64,7 +64,7 @@ internal object InstallationToken {
     }
 
     private fun mint(): String? {
-        val origin = BackendRoutes.nativeGatewayOrigin.trimEnd('/')
+        val origin = BackendRoutes.configuredOrigin.trimEnd('/')
         val request = Request.Builder().url(origin + MINT_PATH).header("Origin", origin)
             .post("{}".toRequestBody("application/json".toMediaType())).build()
         mintClient.newCall(request).execute().use { response ->

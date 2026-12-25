@@ -50,7 +50,7 @@ internal object NativePromptAssembler {
     fun turns(prepared:JSONObject):JSONArray {
         val history=prepared.optJSONArray("history")?:JSONArray()
         val contextData=JSONObject()
-        for(name in listOf("memoryNotes","summary","documentText","documentName","skillContext","episodicContext","thoughtLedger")){
+        for(name in listOf("memoryNotes","summary","documentText","documentName","episodicContext","thoughtLedger")){
             if(prepared.has(name)&&!prepared.isNull(name))contextData.put(name,prepared.get(name))
         }
         val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else prepared.optString("question")

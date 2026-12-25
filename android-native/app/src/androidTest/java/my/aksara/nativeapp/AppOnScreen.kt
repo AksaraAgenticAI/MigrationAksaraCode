@@ -89,7 +89,7 @@ internal class AppOnScreen:AutoCloseable {
         val directory=PublicModelDirectory({emptyList()},CoroutineScope(Dispatchers.IO))
         val engine=PublicInferenceEngine({_,_,_,_,_->"Aksara"},PublicProviderHealth(),directory,PublicInferenceWire(client),emptyList())
         settleProcessChat()
-        main{vm=chatIn(chats){ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}}
+        main{vm=chatIn(chats){ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client))}}
         until("saved sessions are read"){vm.state.value.loaded}
         main{assertTrue(vm.clearScreen())}
         show()

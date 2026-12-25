@@ -23,7 +23,7 @@ import my.aksara.nativeapp.feature.chat.ChatGptPlanRouting
 import my.aksara.nativeapp.feature.chat.LocalChatRoute
 import my.aksara.nativeapp.feature.chat.NativeMemoryIntegrity
 import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
-import my.aksara.nativeapp.feature.chat.WebBrainBridge
+import my.aksara.nativeapp.feature.chat.ChatPayload
 import my.aksara.nativeapp.core.network.PersonalContextBudget
 import org.junit.Assert.*
 import org.junit.Test
@@ -88,16 +88,16 @@ class NativeSessionPersistenceTest {
             val question="apa nama projek aku"
             val selected=ContextPolicy.selectMemory(reopened.memoryNotes,question)
             assertTrue(selected.contains(marker))
-            val adaptive=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,
+            val adaptive=ChatPayload.chatPayload(question,emptyList(),"adaptive","",true,
                 reopened.memoryNotes,emptyList())
-            val byok=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,
+            val byok=ChatPayload.chatPayload(question,emptyList(),"adaptive","",true,
                 reopened.memoryNotes,emptyList(),personalContextLimits=PersonalContextBudget.Limits(60_000,24))
             assertEquals(adaptive.getString("memoryNotes"),byok.getString("memoryNotes"))
             val plan=ChatGptPlanRouting.input(question,emptyList(),adaptive.getString("memoryNotes"),true,"adaptive")
             assertTrue(plan.toString().contains(marker))
             assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains(marker))
             assertTrue(NativeMemoryIntegrity.voiceNotes(reopened.memoryNotes,AksaraContinuousLearning.snapshot(reopened)).contains(marker))
-            val disabled=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",false,
+            val disabled=ChatPayload.chatPayload(question,emptyList(),"adaptive","",false,
                 reopened.memoryNotes,emptyList())
             assertFalse(disabled.toString().contains(marker))
             val encrypted=File(context.noBackupFilesDir,"context-v1.enc").readBytes()
@@ -237,7 +237,7 @@ class NativeSessionPersistenceTest {
             assertEquals("$ordinaryNote\n$protectedNote",saved.memoryNotes)
             val active=restored.messages.take(2)
             fun payload(enabled:Boolean,limits:PersonalContextBudget.Limits?)=
-                WebBrainBridge.chatPayload("Recall project cedar",active,"cahaya",saved.summary,enabled,saved.memoryNotes,saved.thoughtLedger,personalContextLimits=limits)
+                ChatPayload.chatPayload("Recall project cedar",active,"cahaya",saved.summary,enabled,saved.memoryNotes,saved.thoughtLedger,personalContextLimits=limits)
             val adaptive=payload(true,null)
             val byok=payload(true,PersonalContextBudget.Limits(60000,24))
             assertTrue(adaptive.getString("memoryNotes").contains(marker))

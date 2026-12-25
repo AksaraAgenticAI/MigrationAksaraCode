@@ -10,12 +10,6 @@ class LiveExecutionIntentTest {
             "wakti solat seterusnya","cuaca esok kat KL?","harga btc skrg","refresh provider","status peranti","hasilkan imej bulan emas"))
             assertNull(q,NativeRuntimePlanner.plan(q))
     }
-    @Test fun agentNativeObjectiveUsesTypedIdsAndStaysReadOnly(){
-        assertEquals(listOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX),
-            NativeRuntimePlanner.agentPlan("/agent native: system.monitor; linux.inventory gcc")?.requests?.map{it.tool})
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: studio.generate bulan"))
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: semak telefon aku"))
-    }
     @Test fun localRecallCommandsStayPrivate(){
         assertEquals(false,NativeEpisodicMemory.request("ingat sesi lama: projek Linux")?.cloud)
         assertEquals(true,NativeEpisodicMemory.request("rujuk sesi lama: projek Linux")?.cloud)

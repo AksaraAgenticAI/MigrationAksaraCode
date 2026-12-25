@@ -15,13 +15,13 @@ class NativeGatewayContractTest {
         MockWebServer().use { server ->
             server.start()
             val origin = server.url("/").toString().removeSuffix("/")
-            val api = ChatApi(origin, OkHttpClient(), nativeCore = true, nativeOrigin = origin)
+            val api = ChatApi(origin, OkHttpClient())
             val receipt = JSONObject().put("nativeProtocol", 1).put("nativeMcpProtocol", 2)
                 .put("provider", "groq").put("model", "openai/gpt-oss-120b")
             server.enqueue(MockResponse().setBody(receipt.toString()))
             val route = requireNotNull(api.adaptiveMcpRoute())
             val discovery = server.takeRequest()
-            assertEquals(BackendRoutes.NATIVE_MCP, discovery.path)
+            assertEquals(BackendRoutes.MCP, discovery.path)
             val metadata = JSONObject(discovery.body.readUtf8())
             assertEquals(2, metadata.length())
             assertTrue(metadata.getBoolean("discover"))
@@ -36,7 +36,7 @@ class NativeGatewayContractTest {
             assertTrue(admitted)
             assertTrue(failure is IllegalStateException)
             val sent = server.takeRequest()
-            assertEquals(BackendRoutes.NATIVE_MCP, sent.path)
+            assertEquals(BackendRoutes.MCP, sent.path)
             val body = JSONObject(sent.body.readUtf8())
             assertEquals(route.provider, body.getString("recipient"))
             assertEquals(route.model, body.getString("model"))
@@ -53,57 +53,41 @@ class NativeGatewayContractTest {
         MockWebServer().use { server ->
             server.start()
             val origin=server.url("/").toString().removeSuffix("/")
-            val api=ChatApi(origin,OkHttpClient(),nativeCore=true,nativeOrigin=origin)
+            val api=ChatApi(origin,OkHttpClient())
             val routes=listOf(
-                BackendRoutes.CHAT to BackendRoutes.NATIVE_CHAT,
-                BackendRoutes.LIVE_TOKEN to BackendRoutes.LIVE_TOKEN,
-                BackendRoutes.LARGE_UPLOAD to BackendRoutes.LARGE_UPLOAD,
-                BackendRoutes.STUDIO_IMAGE to BackendRoutes.STUDIO_IMAGE,
-                BackendRoutes.STUDIO_ENHANCE to BackendRoutes.STUDIO_ENHANCE
+                BackendRoutes.CHAT,
+                BackendRoutes.LIVE_TOKEN,
+                BackendRoutes.LARGE_UPLOAD,
+                BackendRoutes.STUDIO_IMAGE,
+                BackendRoutes.STUDIO_ENHANCE
             )
-            for ((requested,expected) in routes) {
+            for (route in routes) {
                 server.enqueue(MockResponse().setHeader("Content-Type","application/json").setBody("""{"nativeProtocol":1,"reply":"ok"}"""))
-                api.post(requested,JSONObject().put("question","hello"))
+                api.post(route,JSONObject().put("question","hello"))
                 val sent=server.takeRequest()
-                assertEquals(expected,sent.path)
+                assertEquals(route,sent.path)
                 assertEquals(origin,sent.getHeader("Origin"))
             }
             assertEquals(routes.size,server.requestCount)
         }
     }
 
-    @Test fun nativePlanUsesDedicatedRoutesAndDoesNotReplayWeb()=runBlocking{
+    @Test fun aMissingStreamRouteAsksTheChatRouteOnce()=runBlocking{
         MockWebServer().use{server->
             server.enqueue(MockResponse().setResponseCode(404))
             server.enqueue(MockResponse().setHeader("Content-Type","application/json").setBody("""{"reply":"Native","provider":"gemini","nativeProtocol":1}"""))
             server.start()
             val origin=server.url("/").toString().removeSuffix("/")
-            val api=ChatApi(origin,OkHttpClient(),nativeCore=true)
+            val api=ChatApi(origin,OkHttpClient())
             api.chat(JSONObject().put("question","uji Kotlin")).toList()
             val first=server.takeRequest()
-            assertEquals(BackendRoutes.NATIVE_STREAM,first.path)
+            assertEquals(BackendRoutes.STREAM,first.path)
             val json=JSONObject(first.body.readUtf8())
             assertEquals(1,json.getInt("nativeProtocol"))
             assertEquals("general",json.getJSONObject("nativePlan").getString("task"))
-            assertEquals(BackendRoutes.NATIVE_CHAT,server.takeRequest().path)
+            assertEquals(BackendRoutes.CHAT,server.takeRequest().path)
             assertEquals(2,server.requestCount)
         }
-    }
-    @Test fun dedicatedOriginKeepsOtherRoutesOnOriginalBackend()=runBlocking{
-        MockWebServer().use{web->MockWebServer().use{native->
-            web.start();native.start()
-            web.enqueue(MockResponse().setBody("""{"token":"mock"}"""))
-            native.enqueue(MockResponse().setBody("""{"reply":"native","provider":"gemini","nativeProtocol":1}"""))
-            val original=web.url("/").toString().removeSuffix("/")
-            val dedicated=native.url("/").toString().removeSuffix("/")
-            val api=ChatApi(original,OkHttpClient(),nativeCore=true,nativeOrigin=dedicated)
-            api.post(BackendRoutes.CHAT,JSONObject().put("question","hello"))
-            api.post(BackendRoutes.LIVE_TOKEN,JSONObject())
-            assertEquals(BackendRoutes.NATIVE_CHAT,native.takeRequest().path)
-            assertEquals(BackendRoutes.LIVE_TOKEN,web.takeRequest().path)
-            assertEquals(1,native.requestCount)
-            assertEquals(1,web.requestCount)
-        }}
     }
     @Test fun ordinaryHistoryFallbackRequiresConsent(){
         val history=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Kotlin concurrency"))
@@ -135,7 +119,7 @@ class NativeGatewayContractTest {
         assertTrue(plan.getBoolean("contextFallback"))
         for ((key,value) in listOf<Pair<String,Any>>("question" to "kata laluan aku","documentText" to "dokumen","episodicContext" to "arkib","nativeSynthesis" to true,"media" to org.json.JSONArray().put(JSONObject()),"fileUploads" to org.json.JSONArray().put(JSONObject()))){
             val blocked=NativeRequestPolicy.prepare(JSONObject(base.toString()).put(key,value)).getJSONObject("nativePlan")
-            assertEquals(key,if(key=="episodicContext")NativeRequestPolicy.memoryProposalProviders.size else 1,blocked.getJSONArray("providers").length())
+            assertEquals(key,1,blocked.getJSONArray("providers").length())
         }
     }
     @Test fun contextualLabelsDoNotMaskActualCredentialAssignments(){

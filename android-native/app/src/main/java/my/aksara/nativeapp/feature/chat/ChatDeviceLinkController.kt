@@ -69,7 +69,7 @@ internal class ChatDeviceLinkController(
         val q=question.trim()
         val command=ChatDeviceLinkCommands.command(q)
         if(!ChatDeviceLinkCommands.recognizes(q))return false
-        if(!DeviceLinkOrigin.supported(BuildConfig.NATIVE_API_ORIGIN.trimEnd('/'))){
+        if(!DeviceLinkOrigin.supported(BuildConfig.API_ORIGIN.trimEnd('/'))){
             linkNotice("Device Link is not available in this build because its gateway does not provide it. Nothing was sent.")
             return true
         }

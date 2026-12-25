@@ -55,14 +55,12 @@ class TypedActionMappingTest {
         assertEquals(listOf("media.generate"),SemanticNativeActions.allowedHandoffActions("animate this",
             SemanticNativeActions.Offer(personalMedia=true,attachmentMediaOnly=true)))
         assertTrue(SemanticNativeActions.allowedHandoffActions("animate this",SemanticNativeActions.Offer(attachmentMediaOnly=true)).isEmpty())
-        assertTrue(SemanticNativeActions.allowedHandoffActions("/agent status").isEmpty())
     }
     @Test fun followUpMediaRequestsCarryThePromptNotTheChatWording(){
         // "Yang tadi tu tukar kepada waktu malam" → the model resolves the earlier asset into a complete prompt.
         val directive=d("""{"action":"media.generate","kind":"image","prompt":"Same woman and composition, garden background at night","aspect":"3:2"}""")
         val proposal=PersonalMediaProposal.from(directive.args,directive.prompt,false,false)
-        val command=PersonalMediaRequest.commandFor(PersonalProviderVault.Profile("openai","gpt-image-1.5"),proposal)!!
-        val task=AutonomousCore.parse(command).personalMedia!!
+        val task=PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-1.5"),proposal)!!
         assertEquals("Same woman and composition, garden background at night",task.prompt)
         assertEquals("1536x1024",task.size)
     }

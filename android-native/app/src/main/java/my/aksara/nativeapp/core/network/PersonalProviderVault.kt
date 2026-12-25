@@ -138,50 +138,39 @@ internal class PersonalProviderVault(context:Context) {
         require(access.mode=="Adaptive"||stored.profiles.any{it.profile.provider==access.provider})
         persist(stored.copy(access=access))
     }
-    fun route(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Pair<Access,Credential>?=synchronized(lock){
+    fun route(question:String):Pair<Access,Credential>?=synchronized(lock){
         val stored=load();val a=stored.access
         if(a.mode=="Adaptive")return@synchronized null
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
         // Hybrid spends only for explicitly opted-in deep or high-effort turns.
         // No paid-on-error fallback. Explicitly permitted billing fallback uses only the Adaptive route.
         val credential=requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
-        // Only explicit command grammar pins a turn to the personal route; natural media requests are typed
-        // proposals executed through mediaRoute() after inference, whichever route reasoned.
-        val explicitMedia=PersonalMediaRequest.explicitCommand(question)
-        if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high")return@synchronized null
+        // Media requests are typed proposals executed through mediaRoute() after inference, whichever route reasoned.
+        if(a.mode=="Hybrid"&&plan.optString("effort")!="high")return@synchronized null
         a to credential
     }
-    /** Discover alternate media models for the active account only.
-     * Keep the selected text profile and access grant unchanged on disk.
-     * No generation is performed here; the existing approval and journal own it. */
-    suspend fun routeWithMediaDiscovery(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Pair<Access,Credential>?{
-        val ordinary=route(question,referenceImage,referenceAudio)
-        val explicit=PersonalMediaRequest.explicitRequest(question)?:return ordinary
-        if(explicit.recoveryId!=null)return ordinary
-        return discover(ordinary,{PersonalMediaRequest.supportsRequest(it,explicit)}){provider,models,preferred->
-            PersonalMediaRequest.selectDiscoveredProfile(provider,models,explicit,preferred)}
+    /** The owner's active personal account, for continuing a task that was started on it. */
+    fun activeRoute():Pair<Access,Credential>?=synchronized(lock){
+        val stored=load()
+        if(stored.access.mode=="Adaptive")null else
+            stored.profiles.firstOrNull{it.profile.provider==stored.access.provider}?.let{stored.access to it}
     }
     /** Media route for a typed proposal: the active personal provider's own catalogue only. Discovery is an
      * account-local read, never authorization; the paid-media approval still precedes any generation. */
     suspend fun mediaRoute(proposal:PersonalMediaProposal):Pair<Access,Credential>? =
-        discover(null,{PersonalMediaRequest.commandFor(it,proposal)!=null}){provider,models,preferred->
+        discover({PersonalMediaRequest.requestFor(it,proposal)!=null}){provider,models,preferred->
             PersonalMediaRequest.selectDiscoveredProfile(provider,models,proposal,preferred)}
     /** True when an owner-authorized personal provider is active (offer media proposals). */
     fun personalMediaAvailable():Boolean=synchronized(lock){
         val stored=load()
         stored.access.mode!="Adaptive"&&stored.profiles.any{it.profile.provider==stored.access.provider}
     }
-    private suspend fun discover(ordinary:Pair<Access,Credential>?,compatible:(Profile)->Boolean,
+    private suspend fun discover(compatible:(Profile)->Boolean,
         select:(String,List<PersonalProviderCatalog.Model>,String)->Profile?):Pair<Access,Credential>?{
-        val active=synchronized(lock){
-            val stored=load()
-            if(stored.access.mode=="Adaptive")null else
-            stored.profiles.firstOrNull{it.profile.provider==stored.access.provider}
-                ?.let{stored.access to it}
-        }?:return ordinary
+        val active=activeRoute()?:return null
         val (access,credential)=active
-        if(compatible(credential.profile))return ordinary?:active
-        if(PersonalProviderCatalog.providers.none{it.id==credential.profile.provider})return ordinary
+        if(compatible(credential.profile))return active
+        if(PersonalProviderCatalog.providers.none{it.id==credential.profile.provider})return null
         return credential.useKey{key->
             val models=try{PersonalProviderDiscovery.models(credential.profile.provider,key,preserveMediaVariants=true)}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
@@ -195,7 +184,7 @@ internal class PersonalProviderVault(context:Context) {
             }?:return@useKey null
             val same=current.useKey{now->java.security.MessageDigest.isEqual(now.toByteArray(Charsets.UTF_8),key.toByteArray(Charsets.UTF_8))}
             if(!same)return@useKey null
-            if(selected==null)return@useKey ordinary
+            if(selected==null)return@useKey null
             access to Credential(selected,key,credential.accountId,credential.revision)
         }
     }

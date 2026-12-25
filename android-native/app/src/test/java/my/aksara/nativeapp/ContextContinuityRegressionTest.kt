@@ -4,7 +4,7 @@ import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.ContextPolicy
 import my.aksara.nativeapp.feature.chat.NativeEpisodicMemory
 import my.aksara.nativeapp.feature.chat.NativeIdentity
-import my.aksara.nativeapp.feature.chat.WebBrainBridge
+import my.aksara.nativeapp.feature.chat.ChatPayload
 import my.aksara.nativeapp.core.network.PersonalContextBudget
 import org.junit.Assert.*
 import org.junit.Test
@@ -33,7 +33,7 @@ class ContextContinuityRegressionTest {
 
     @Test fun activeHistorySurvivesProviderSwitchAndMemoryOff(){
         val rows=listOf(user(1,"DeepSeek mana mu"),assistant(1,"Jawapan awal"))+(2..10).flatMap{listOf(user(it,"Topic "+it),assistant(it,"Reply "+it))}
-        fun payload(limits:PersonalContextBudget.Limits?)=WebBrainBridge.chatPayload("Sambung tadi",rows,"cahaya","",false,"",emptyList(),personalContextLimits=limits)
+        fun payload(limits:PersonalContextBudget.Limits?)=ChatPayload.chatPayload("Sambung tadi",rows,"cahaya","",false,"",emptyList(),personalContextLimits=limits)
         val adaptive=payload(null).getJSONArray("history")
         val personal=payload(PersonalContextBudget.Limits(60000,24)).getJSONArray("history")
         assertEquals("DeepSeek mana mu",adaptive.getJSONObject(0).getString("content"))
@@ -43,7 +43,7 @@ class ContextContinuityRegressionTest {
     @Test fun selectedContextBudgetDoesNotChargeCurrentQuestionTwice(){
         val rows=listOf(user(1,"alpha ".repeat(180)),assistant(1,"beta ".repeat(180)),user(2,"recent"),assistant(2,"answer"))
         val question="alpha ".repeat(300)
-        val payload=WebBrainBridge.chatPayload(question,rows,"cahaya","",false,"",emptyList(),
+        val payload=ChatPayload.chatPayload(question,rows,"cahaya","",false,"",emptyList(),
             personalContextLimits=PersonalContextBudget.Limits(4500,24))
         val history=payload.getJSONArray("history")
         assertEquals(4,history.length())

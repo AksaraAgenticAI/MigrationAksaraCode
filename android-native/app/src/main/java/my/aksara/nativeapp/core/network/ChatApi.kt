@@ -180,7 +180,7 @@ internal fun publicResearchTopicEligible(topic:String):Boolean =
 internal fun publicEvidencePayload(question:String):JSONObject {
     require(publicEvidenceEligible(question)){"Public evidence requires a non-private standalone query."}
     return JSONObject().put("question",question).put("thoughtMode","gelap")
-        .put("contextFallback",false).put("mediaFallback",false).put("publicEvidence",true)
+        .put("contextFallback",false).put("publicEvidence",true)
 }
 
 /** [direct]: the device asked this public endpoint itself, so only the device can continue there. */
@@ -226,9 +226,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         result
     }
 }
-class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
-    private val nativeCore:Boolean = origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
-    private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
+class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient) {
     private var personalSession:PersonalInferenceSession?=null
     private var adaptiveVault:PersonalProviderVault?=null
     private var adaptiveDraft:PersonalProviderVault.Credential?=null
@@ -236,17 +234,17 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private var publicEngine:PublicInferenceEngine?=null
     private var taskScoped=false
     internal fun withTaskInference(initial:TaskInferenceRoute?,persist:suspend (TaskInferenceRoute)->Unit):ChatApi=
-        ChatApi(origin,client,nativeCore,nativeOrigin).also{
+        ChatApi(origin,client).also{
             it.personalSession=personalSession;it.adaptiveVault=adaptiveVault;it.adaptiveDraft=adaptiveDraft
             it.taskScoped=true;it.publicEngine=publicEngine
-            if(nativeCore&&personalSession==null)it.taskBinding=TaskInferenceBinding(initial,persist,taskBinding)
+            if(personalSession==null)it.taskBinding=TaskInferenceBinding(initial,persist,taskBinding)
         }
     internal suspend fun withTaskInferencePayload(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=
         taskBinding?.query(payload,dispatch)?:dispatch(payload)
     private class AdaptiveCredentialDispatch
     internal fun withAdaptiveDraft(provider:String,key:String,accountId:String=""):ChatApi {
         require(AdaptiveCredentialProviders.valid(provider,key,accountId))
-        return ChatApi(origin,client,nativeCore,nativeOrigin).also {
+        return ChatApi(origin,client).also {
             it.adaptiveDraft=PersonalProviderVault.Credential(PersonalProviderVault.Profile(provider,"adaptive"),key,accountId,java.util.UUID.randomUUID().toString())
         }
     }
@@ -257,13 +255,11 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun withPublicInference(engine:PublicInferenceEngine):ChatApi = apply{publicEngine=engine}
     /** A model asked Android for public evidence. Only the isolated query travels, never the conversation. */
     internal fun publicSearch(query:String):Flow<ChatEvent>{
-        check(nativeCore&&personalSession==null)
-        return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.adaptiveVault=adaptiveVault}.chat(publicEvidencePayload(query))
+        check(personalSession==null)
+        return ChatApi(origin,client).also{it.adaptiveVault=adaptiveVault}.chat(publicEvidencePayload(query))
     }
-    internal fun withPersonal(session:PersonalInferenceSession):ChatApi {
-        check(nativeCore){"Personal inference requires Native Core."}
-        return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.personalSession=session}
-    }
+    internal fun withPersonal(session:PersonalInferenceSession):ChatApi =
+        ChatApi(origin,client).also{it.personalSession=session}
     // Only a new, standalone public query can cross into the existing gateway.
     // The personal session, credentials, history and attachments never accompany it.
     internal fun publicEvidenceChat(question:String):Flow<ChatEvent> {
@@ -273,7 +269,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         }
         // Return only the isolated query's response, never an unrestricted
         // gateway transport that another caller could reuse with private context.
-        return ChatApi(origin,client,nativeCore,nativeOrigin).chat(publicEvidencePayload(question))
+        return ChatApi(origin,client).chat(publicEvidencePayload(question))
     }
     internal fun canSharePublicResearchTopic(topic:String):Boolean =
         personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
@@ -285,8 +281,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val revisions=adaptiveDraft?.let{mapOf(it.profile.provider to it.revision)}
             ?:adaptiveVault?.adaptiveRevisions().orEmpty()
         val kind=if(personal!=null)"personal" else if(revisions.isEmpty())"adaptive" else "adaptive-owned"
-        val material=JSONObject().put("origin",origin).put("nativeOrigin",nativeOrigin)
-            .put("nativeCore",nativeCore).put("personal",personal?.autonomousBindingMaterial()?:JSONObject.NULL)
+        val material=JSONObject().put("origin",origin)
+            .put("personal",personal?.autonomousBindingMaterial()?:JSONObject.NULL)
             .put("adaptive",JSONObject().apply{revisions.toSortedMap().forEach{(id,revision)->put(id,revision)}})
         return kind+":"+java.security.MessageDigest.getInstance("SHA-256").digest(material.toString().toByteArray(Charsets.UTF_8))
             .joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
@@ -299,18 +295,17 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the original media provider."}
         return NativeInferenceScheduler.runNetwork{personal.recoverMedia(task,receipt,videoTarget,onReceipt)}
     }
-    private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)) nativeOrigin else origin
     private suspend fun request(path: String, payload: JSONObject):Request {
-        val resolved=BackendRoutes.resolve(path,nativeCore)
+        val inference=inference(path)
         // The policy reads the whole payload with regular expressions, and screens ask from the main thread.
         val body=kotlinx.coroutines.withContext(Dispatchers.Default){
-            if(nativeCore && (resolved==BackendRoutes.NATIVE_CHAT || resolved==BackendRoutes.NATIVE_STREAM)) NativeRequestPolicy.prepare(payload) else JSONObject(payload.toString())
+            if(inference) NativeRequestPolicy.prepare(payload) else JSONObject(payload.toString())
         }
         var adaptiveDispatch=false
         // Added only at dispatch, after policy/context construction. Never written to a chat payload,
         // saved session, memory, diagnostics or telemetry. Only the configured HTTPS native gateway.
-        if(nativeCore&&personalSession==null&&resolved in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)&&
-            nativeOrigin==BackendRoutes.nativeGatewayOrigin&&nativeOrigin.startsWith("https://")) {
+        if(personalSession==null&&(inference||path==BackendRoutes.MCP)&&
+            origin==BackendRoutes.configuredOrigin&&origin.startsWith("https://")) {
             val credentials=try{
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){adaptiveDraft?.let{listOf(it)}?:adaptiveVault?.adaptiveCredentials().orEmpty()}
             }catch(e:CancellationException){throw e}
@@ -325,16 +320,17 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 adaptiveDispatch=true
             }
         }
-        return Request.Builder().url(targetOrigin(path).trimEnd('/') + resolved)
+        return Request.Builder().url(origin.trimEnd('/') + path)
             .header("Origin", origin).header("Accept", "application/x-ndjson, application/json")
             .apply{if(adaptiveDispatch)tag(AdaptiveCredentialDispatch::class.java,AdaptiveCredentialDispatch())}
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
     }
+    private fun inference(path:String)=path==BackendRoutes.CHAT||path==BackendRoutes.STREAM
     private fun verifyNative(data:JSONObject,path:String,request:Request?=null){
         if(request?.tag(AdaptiveCredentialDispatch::class.java)!=null&&data.optInt("adaptiveCredentialRevision")!=1)
             throw IOException("Adaptive credential gateway unavailable")
-        if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM) && data.optInt("nativeProtocol")!=1)
-            throw IOException("Native Gateway protocol does not match. Web Brain was not used.")
+        if(inference(path) && data.optInt("nativeProtocol")!=1)
+            throw IOException("The gateway answered with another protocol version.")
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */
@@ -350,22 +346,22 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
 
     /** Resolve a single recipient before disclosure. No user or connector data in discovery. */
     internal suspend fun adaptiveMcpRoute(vision:Boolean=false): AdaptiveMcpRoute? {
-        if (!nativeCore || personalSession != null) return null
-        val result = postRaw(BackendRoutes.NATIVE_MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true)})
+        if (personalSession != null) return null
+        val result = postRaw(BackendRoutes.MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true)})
         check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2)
         val provider = result.getString("provider")
         val model = result.getString("model")
         require(provider in AdaptiveCredentialProviders.chatIds)
         require(Regex("[@a-zA-Z0-9_./:-]{1,140}").matches(model))
         require(!vision||result.optBoolean("vision"))
-        return AdaptiveMcpRoute(provider, model, nativeOrigin)
+        return AdaptiveMcpRoute(provider, model, origin)
     }
 
     internal suspend fun postAdaptiveMcpSelection(
         route: AdaptiveMcpRoute, question: String, beforeDispatch: () -> Unit,
         nativeDecision: Boolean, continuation: JSONObject?, media:JSONArray?=null
     ): JSONObject {
-        check(nativeCore && personalSession == null && route.origin == nativeOrigin)
+        check(personalSession == null && route.origin == origin)
         require(question.isNotBlank() && question.length <= 32000 &&
             !NativeSensitiveInput.connectorPayloadDetected(question))
         val payload = JSONObject().put("nativeMcpProtocol", 2).put("recipient", route.provider)
@@ -378,7 +374,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         }
         return NativeInferenceScheduler.runNetwork {
             beforeDispatch()
-            postRaw(BackendRoutes.NATIVE_MCP, payload).also { result ->
+            postRaw(BackendRoutes.MCP, payload).also { result ->
                 check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2 &&
                     result.optString("provider") == route.provider && result.optString("model") == route.model &&
                     (media==null||result.optInt("mediaAccepted")==media.length()) && result.optBoolean("nativeDecision") == nativeDecision && !result.optBoolean("reviewApplied") &&
@@ -402,7 +398,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
 
     suspend fun post(path: String, payload: JSONObject): JSONObject {
         val personal=personalSession
-        if(personal!=null&&nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&
+        if(personal!=null&&path==BackendRoutes.CHAT&&
             !payload.optBoolean("providerStatus")&&!payload.optBoolean("probe"))
             return NativeInferenceScheduler.runNetwork{
                 try{personal.post(payload)}
@@ -415,7 +411,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     postRaw(path,fallback).put("fallbackUsed",true)
                 }
             }
-        val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
+        val scheduled=path==BackendRoutes.CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
         val maintenance=payload.optBoolean("maintenancePool")||payload.has("semanticQuery")||payload.optBoolean("memoryProposalPool")||payload.optString("memoryProposalProvider").isNotBlank()
         val direct=publicEngine?.takeIf{scheduled&&adaptiveDraft==null&&!taskScoped&&(payload.optBoolean("maintenancePool")||payload.optBoolean("memoryProposalPool"))}
         return if(direct!=null)NativeInferenceScheduler.runNetworkMaintenance{direct.complete(payload){postRaw(path,payload)}}
@@ -428,11 +424,11 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val call=client.newCall(Dispatch.track(prepared))
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object:Callback {
-            override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(if(Dispatch.neverSent(call))NeverSentException(e) else e,targetOrigin(path))))}
+            override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(if(Dispatch.neverSent(call))NeverSentException(e) else e,origin)))}
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching {response.use { res ->
                     val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend returned invalid JSON.",e) else JSONObject()}
-                    if(!res.isSuccessful)throw ApiFailure(res.code,if(nativeCore && BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT && res.code==404) "The Native Gateway is not deployed. No other backend was used." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
+                    if(!res.isSuccessful)throw ApiFailure(res.code,if(path==BackendRoutes.CHAT && res.code==404) "The Aksara gateway is not deployed. No other backend was used." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
                     verifyNative(data,path,prepared)
                     data
                 }}
@@ -441,7 +437,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         })
     }
     }
-    fun chat(payload: JSONObject): Flow<ChatEvent> = (personalSession?.takeIf{nativeCore}?.let{personal->
+    fun chat(payload: JSONObject): Flow<ChatEvent> = (personalSession?.let{personal->
         flow<ChatEvent>{NativeInferenceScheduler.runNetwork{
             var visible=false
             try{
@@ -461,11 +457,11 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 }
             }
         }}
-    } ?: if(nativeCore)flow {
+    } ?: flow {
         // A task step carries its binding; anything else a task sends is not part of a resumable conversation.
         val direct=publicEngine?.takeIf{adaptiveDraft==null&&(!taskScoped||payload.optBoolean("adaptiveTaskInference"))}
         NativeInferenceScheduler.runNetwork { emitAll(direct?.chat(payload){chatUnscheduled(payload)}?:chatUnscheduled(payload)) }
-    } else chatUnscheduled(payload)).onEach{event->
+    }).onEach{event->
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
@@ -473,7 +469,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         // with publishing its reference. The worker belongs to this flow's scope.
         val call = client.newCall(Dispatch.track(request(BackendRoutes.STREAM, payload)))
         val work = launchSafely(
-            onError = { close(BackendNetworkErrors.translate(it,targetOrigin(BackendRoutes.STREAM))) },
+            onError = { close(BackendNetworkErrors.translate(it,origin)) },
             block = {
                 val transportStarted=System.nanoTime()
                 var firstFrame=false
@@ -506,7 +502,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         val line = try { source.readUtf8LineStrict(NATIVE_FRAME_MAX_BYTES) } catch(e: java.io.EOFException) {
                             if(source.buffer.size in 1..NATIVE_FRAME_MAX_BYTES) source.buffer.readUtf8() else throw e
                         }
-                        if(nativeCore && line.isNotBlank()){
+                        if(line.isNotBlank()){
                             val frame=JSONObject(line)
                             if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
                         }
