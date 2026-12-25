@@ -122,10 +122,33 @@ internal object AmbientSelection {
     /** Compact non-conversational notification, never a question expecting chat context. */
     fun islandSentence(rows:List<AmbientSentence>,snapshot:AmbientSnapshot,recent:List<String>,random:Random=Random.Default):AmbientSentence? {
         val candidates=rows.filter{!it.question&&it.category !in setOf("prayer","weather","device","memory","continuity","session")&&eligible(it,snapshot)&&render(it,snapshot).length<=90}
-        val fresh=candidates.filter{it.id !in recent}.ifEmpty{candidates}
-        if(fresh.isEmpty())return null
-        val preferred=fresh.filter{it.category in snapshot.profile.preferredCategories||it.category=="temporal"}
-        return (if(preferred.isNotEmpty()&&random.nextBoolean())preferred else fresh).random(random)
+        if(candidates.isEmpty())return null
+        val shown=HashMap<String,Int>()
+        recent.forEachIndexed{index,id->shown[id]=index}
+        // Everything was shown once: start again with what was shown longest ago, never with what was just there.
+        val fresh=candidates.filter{it.id !in shown}.ifEmpty{candidates.sortedBy{shown.getValue(it.id)}.take((candidates.size+3)/4)}
+        val byId=rows.associateBy{it.id}
+        val last=recent.takeLast(40).mapNotNull(byId::get)
+        val patterns=last.mapTo(HashSet(),::pattern)
+        val categories=last.takeLast(2).mapTo(HashSet()){it.category}
+        val varied=fresh.filter{pattern(it) !in patterns}.ifEmpty{fresh}.let{rest->rest.filter{it.category !in categories}.ifEmpty{rest}}
+        // A quarter follows the time of day and a quarter the subjects this person likes; the rest is open.
+        val preferred=when(random.nextInt(4)){
+            0->varied.filter{it.category=="temporal"}
+            1->varied.filter{it.category in snapshot.profile.preferredCategories}
+            else->varied
+        }.ifEmpty{varied}
+        // One draw for each pattern, so that twenty versions of one sentence do not crowd out twenty different ones.
+        return preferred.groupBy(::pattern).values.random(random).random(random)
+    }
+    private val template=Regex("""(\w+)-\d+-(\d+)""")
+    /**
+     * Most of the 3,000 are one sentence with another subject in it ("Pada {day}, kau boleh beri perhatian kepada …"),
+     * and their last number names that sentence. The first of each subject and the time of day are written individually.
+     */
+    internal fun pattern(row:AmbientSentence):String {
+        val (category,number)=template.matchEntire(row.id)?.destructured?:return row.id
+        return if(category=="temporal"||number=="01")row.id else "$category-$number"
     }
     internal fun similar(first:String,second:String):Boolean {
         val a=ContextPolicy.conceptTokens(first)
@@ -260,6 +283,9 @@ internal object AmbientIdleInterval {
     fun millis(random:Random=Random.Default):Long=random.nextLong(20_000L,35_001L)
 }
 
+/** How many shown sentences are remembered, by ID only: several days of ordinary use. */
+private const val REMEMBERED=900
+
 /** Process-owned transient state; the only persisted information is recent sentence IDs. */
 internal data class AmbientIslandPresentation(val text:String,val epoch:Long,val expiresAt:Long) {
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
@@ -327,7 +353,9 @@ internal class AmbientController(private val app:Application) {
         val cached=libraries[language]
         val (snapshot,rows)=withContext(Dispatchers.IO){
             val context=try{AmbientContextReader.read(app,false,false,profile)}catch(e:CancellationException){throw e}catch(_:Exception){AmbientSnapshot(ZonedDateTime.now(),null,null,null,false,false,profile)}
-            val catalog=cached?:runCatching{app.assets.open("ambient/sentences-$language.tsv").bufferedReader().useLines{lines->lines.mapNotNull(AmbientSelection::parse).toList()}}.getOrDefault(emptyList())
+            val catalog=cached?:listOf("sentences","island").flatMap{name->
+                runCatching{app.assets.open("ambient/$name-$language.tsv").bufferedReader().useLines{lines->lines.mapNotNull(AmbientSelection::parse).toList()}}.getOrDefault(emptyList())
+            }
             context to catalog
         }
         if(generation!=invalidation)return null
@@ -341,10 +369,16 @@ internal class AmbientController(private val app:Application) {
         val rainAt=prefs.getLong("island-rain-at",0L)
         val batteryAt=prefs.getLong("island-battery-at",0L)
         if(generation!=invalidation)return null
+        val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
+        val next=if(epoch>lastIslandEpoch||elapsed>=nextOrdinaryAt)withContext(Dispatchers.Default){AmbientSelection.islandSentence(rows,snapshot,recent)} else null
+        if(generation!=invalidation)return null
+        // The first message of a launch counts as shown too, or the same few would greet every launch.
+        fun ordinary():String? = next?.let{sentence->
+            prefs.edit().putString("recent",(recent.filterNot{it==sentence.id}+sentence.id).takeLast(REMEMBERED).joinToString(",")).apply()
+            AmbientSelection.render(sentence,snapshot)
+        }
         val text=when {
-            epoch>lastIslandEpoch->launchSelection.select(epoch){
-                AmbientSelection.islandSentence(rows,snapshot,emptyList())?.let{AmbientSelection.render(it,snapshot)} ?: if(en)"Welcome back." else "Selamat kembali."
-            }
+            epoch>lastIslandEpoch->launchSelection.select(epoch){ordinary() ?: if(en)"Welcome back." else "Selamat kembali."}
             prayerKey!=null&&prayerMinutes!=null&&prayer!=null&&prayerKey !in sentPrayer->{
                 prefs.edit().putString("island-prayers",(sentPrayer+prayerKey).takeLast(24).joinToString(",")).apply()
                 if(en)"$prayer prayer in $prayerMinutes min." else "Waktu $prayer dalam $prayerMinutes minit."
@@ -358,13 +392,7 @@ internal class AmbientController(private val app:Application) {
                 prefs.edit().putLong("island-battery-at",wall).apply()
                 if(en)"Battery low · ${snapshot.battery}%" else "Bateri rendah · ${snapshot.battery}%"
             }
-            elapsed>=nextOrdinaryAt->{
-                val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
-                AmbientSelection.islandSentence(rows,snapshot,recent)?.let{sentence->
-                    prefs.edit().putString("recent",(recent.filterNot{it==sentence.id}+sentence.id).takeLast(180).joinToString(",")).apply()
-                    AmbientSelection.render(sentence,snapshot)
-                }
-            }
+            elapsed>=nextOrdinaryAt->ordinary()
             else->null
         }
         if(text!=null)lastIslandAt=elapsed
