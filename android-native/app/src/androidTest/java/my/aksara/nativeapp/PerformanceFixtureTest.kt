@@ -89,7 +89,6 @@ class PerformanceFixtureTest {
     /**
      * The reply people actually read: Markdown that grows to several thousand characters above earlier Markdown replies,
      * then a scroll through that history. Reports CPU time of the main thread, which a software GPU cannot distort.
-     * With -e aksaraTrace true a second pass writes a sampled method trace instead of timings.
      */
     @Test fun markdownReplyFixture() {
         val timestamp = 1794117600000L
@@ -110,7 +109,6 @@ class PerformanceFixtureTest {
         compose.waitForIdle()
         val source = block.repeat(12)
         val step = 24
-        val tracing = InstrumentationRegistry.getArguments().getString("aksaraTrace") == "true"
         val output = requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null))
         fun stream(text:String):JSONObject {
             compose.runOnIdle { answer = "" }
@@ -125,7 +123,6 @@ class PerformanceFixtureTest {
             return JSONObject().put("updates", updates).put("mainCpuNsPerUpdate", (mainCpu() - before) / updates)
         }
         stream(source.take(1200)) // Loads fonts, classes and shaders first.
-        if (tracing) Debug.startMethodTracingSampling(File(output, "markdown-reply.trace").path, 64 * 1024 * 1024, 1000)
         val report = JSONObject().put("markdown", stream(source)).put("prose", stream(prose.repeat(60)))
         val list = compose.onNode(hasTestTag("messages"))
         val before = mainCpu()
@@ -135,8 +132,7 @@ class PerformanceFixtureTest {
         }
         compose.waitForIdle()
         report.put("scrollMainCpuNs", mainCpu() - before)
-        if (tracing) Debug.stopMethodTracing()
-        else File(output, "markdown-reply-fixture.json").writeText(report.toString(2))
+        File(output, "markdown-reply-fixture.json").writeText(report.toString(2))
         println("AKSARA_MARKDOWN_METRICS=" + report)
     }
 }

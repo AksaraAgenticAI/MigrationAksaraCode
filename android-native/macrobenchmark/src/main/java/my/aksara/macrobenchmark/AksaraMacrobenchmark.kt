@@ -23,28 +23,28 @@ private const val PACKAGE = "io.renaissance.benchmark"
 class AksaraMacrobenchmark {
     @get:Rule val benchmark = MacrobenchmarkRule()
 
-    @Test fun coldStartup() = benchmark.measureRepeated(
+    // Partial is what a person has after installation: the baseline profile and nothing else. None and Full are the ends of
+    // the scale, and show how much any profile could gain on the same device.
+    @Test fun coldStartup() = start(CompilationMode.Partial())
+    @Test fun coldStartupUncompiled() = start(CompilationMode.None())
+    @Test fun coldStartupCompiled() = start(CompilationMode.Full())
+    @Test fun chatDashboardMotion() = motion(CompilationMode.Partial())
+    @Test fun chatDashboardMotionUncompiled() = motion(CompilationMode.None())
+    @Test fun chatDashboardMotionCompiled() = motion(CompilationMode.Full())
+
+    private fun start(compilation: CompilationMode) = benchmark.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(StartupTimingMetric()),
-        compilationMode = CompilationMode.Partial(),
+        compilationMode = compilation,
         startupMode = StartupMode.COLD,
         iterations = 6
     ) { startActivityAndWait() }
 
-    /** The same start without the baseline profile, for comparison on one device. */
-    @Test fun coldStartupUncompiled() = benchmark.measureRepeated(
-        packageName = PACKAGE,
-        metrics = listOf(StartupTimingMetric()),
-        compilationMode = CompilationMode.None(),
-        startupMode = StartupMode.COLD,
-        iterations = 6
-    ) { startActivityAndWait() }
-
-    @Test fun chatDashboardMotion() = benchmark.measureRepeated(
+    private fun motion(compilation: CompilationMode) = benchmark.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(FrameTimingMetric()),
-        compilationMode = CompilationMode.Partial(),
-        startupMode = StartupMode.WARM,
+        compilationMode = compilation,
+        startupMode = StartupMode.COLD,
         iterations = 6
     ) {
         startActivityAndWait()
@@ -52,10 +52,11 @@ class AksaraMacrobenchmark {
         val left = device.displayWidth / 5
         val right = device.displayWidth * 4 / 5
         device.swipe(left, y, right, y, 24)
-        device.waitForIdle()
+        Thread.sleep(1_000)
         device.swipe(right, y, left, y, 24)
-        device.waitForIdle()
+        Thread.sleep(1_000)
     }
+
     // P2: Real-device keyboard open/close frame timing.
     // Missing composer fails the test, never substitutes synthetic metrics.
     @Test fun chatKeyboardMotion() = benchmark.measureRepeated(

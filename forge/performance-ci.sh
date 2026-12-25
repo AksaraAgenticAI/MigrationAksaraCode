@@ -57,10 +57,10 @@ failed=0
 instrument() {
   local name=$1
   shift
-  timeout 900 adb shell am instrument -w -r "$@" > "$logs/$name.txt"
+  timeout 1800 adb shell am instrument -w -r "$@" > "$logs/$name.txt"
   if grep -Eq '^OK \([1-9][0-9]* tests?\)' "$logs/$name.txt"; then return 0; fi
   echo "::error::$name failed"
-  tail -30 "$logs/$name.txt"
+  grep -m1 -A15 'stack=' "$logs/$name.txt" || tail -15 "$logs/$name.txt"
   timeout 15 adb exec-out screencap -p > "$logs/$name.png" || true
   failed=1
   return 1
@@ -82,10 +82,9 @@ macro() {
   done
 }
 replace io.renaissance.benchmark "$apks/base-benchmark.apk"
-macro startup-base 'AksaraMacrobenchmark#coldStartup'
+macro base 'AksaraMacrobenchmark#coldStartup,my.aksara.macrobenchmark.AksaraMacrobenchmark#chatDashboardMotion'
 replace io.renaissance.benchmark "$apks/head-benchmark.apk"
-macro startup-head 'AksaraMacrobenchmark#coldStartup'
-macro startup-uncompiled 'AksaraMacrobenchmark#coldStartupUncompiled'
+macro head AksaraMacrobenchmark
 macro profile AksaraBaselineProfileGenerator
 adb uninstall io.renaissance.benchmark
 
@@ -102,9 +101,6 @@ for round in 1 2; do
         adb pull "$output/markdown-reply-fixture.json" "$logs/reply-$side-$round-$sample.json"
       fi
     done
-    if [[ $round == 2 ]] && instrument "trace-$side" -e aksaraTrace true -e class "$fixture" "$runner"; then
-      adb pull "$output/markdown-reply.trace" "$logs/markdown-reply-$side.trace"
-    fi
   done
 done
 python3 android-native/ci/summarize_performance.py "$logs"

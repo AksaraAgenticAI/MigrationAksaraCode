@@ -88,7 +88,7 @@ jobs:
           printf 'disk.dataPartition.size=8G\nhw.camera.back=emulated\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/forge-api35.avd/config.ini"
       - name: Compare on the emulator and record the profile
         id: compare
-        timeout-minutes: 60
+        timeout-minutes: 75
         run: |
           set -euo pipefail
           sdk="$ANDROID_HOME"
