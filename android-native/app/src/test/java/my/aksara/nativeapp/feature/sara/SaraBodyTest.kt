@@ -1,0 +1,98 @@
+package my.aksara.nativeapp.feature.sara
+
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.sqrt
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Sara herself: the packaged character is read, stands, moves gently and keeps her face whole. */
+class SaraBodyTest {
+    companion object { private val bytes by lazy { File("src/main/assets/sara/sara.vrm").readBytes() }; private val sara by lazy { VrmModel.read(bytes) } }
+
+    @Test fun `the packaged character is complete`() {
+        assertEquals(167, sara.nodes); assertEquals(3, sara.skins.size); assertEquals(16, sara.materials.size)
+        assertTrue(bytes.size < 6_000_000)
+        for (name in listOf("aa", "ih", "ou", "ee", "oh", "blink", "happy", "sad", "surprised", "relaxed")) assertTrue(name, sara.expressions.getValue(name).shapes.isNotEmpty())
+        assertTrue(sara.gaze.bones); assertTrue(sara.springs.size > 20); assertTrue(sara.springs.any { it.colliders.isNotEmpty() })
+        sara.draws.map { sara.materials[it.material] }.forEach { m -> assertNotNull(sara.image(sara.textures[m.baseMap])) }
+        assertEquals(1f, VrmRig(sara).scale, .25f)
+    }
+    @Test fun `the file says that anyone may use and change her`() {
+        val json = String(bytes, 20, ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt(12))
+        assertTrue(json.contains("\"licenseName\":\"CC0\"")); assertTrue(json.contains("\"commercialUssageName\":\"Allow\""))
+    }
+
+    private fun head(rig: VrmRig) = rig.world.copyOfRange(rig.model.bones.getValue("head") * 16 + 12, rig.model.bones.getValue("head") * 16 + 15)
+    private fun hand(rig: VrmRig, side: String) = rig.world.copyOfRange(rig.model.bones.getValue("${side}Hand") * 16 + 12, rig.model.bones.getValue("${side}Hand") * 16 + 15)
+
+    @Test fun `her arms hang at her sides and a raised hand comes up in front`() {
+        val rig = VrmRig(sara); val actor = SaraActor()
+        repeat(60) { rig.apply(actor.advance(1 / 30f), 1 / 30f) }
+        val chest = rig.world[sara.bones.getValue("chest") * 16 + 13]
+        for (side in listOf("left", "right")) { assertTrue(hand(rig, side)[1] < chest - .2f); assertTrue(abs(hand(rig, side)[0]) < .35f) }
+        actor.thinking = true; repeat(60) { rig.apply(actor.advance(1 / 30f), 1 / 30f) }
+        val raised = hand(rig, "right")
+        assertTrue("hand at ${raised[1]}, chest $chest", raised[1] > chest)
+        // Version 0 faces -Z.
+        assertTrue("in front", raised[2] < head(rig)[2] - .04f)
+    }
+
+    @Test fun `nothing she does is quick`() {
+        val rig = VrmRig(sara); val actor = SaraActor(3); var before: FloatArray? = null; var fastest = 0f
+        for (frame in 0 until 30 * 60) {
+            val part = frame / 300
+            actor.listening = part == 1; actor.speaking = part == 2 || part == 4; actor.thinking = part == 3; actor.music = part == 5
+            actor.level = if (actor.speaking) .5f else 0f; actor.mood = Mood.entries[part % 5]; actor.mouth[0] = if (frame / 4 % 2 == 0) 1f else 0f
+            rig.apply(actor.advance(1 / 30f), 1 / 30f)
+            assertTrue(rig.world.all { it.isFinite() })
+            val now = rig.world.copyOfRange(sara.bones.getValue("head") * 16 + 8, sara.bones.getValue("head") * 16 + 11)
+            before?.let { b -> fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - b[it]) * 30.0).let { d -> d * d } }).toFloat()) }
+            before = now
+        }
+        // Where her face points, in radians a second: below a third of a turn of the head.
+        assertTrue("fastest $fastest", fastest < .55f)
+    }
+
+    @Test fun `she blinks and never through a smile`() {
+        val rig = VrmRig(sara); val actor = SaraActor(); val face = sara.expressions.getValue("blink").shapes[0]; var blinks = 0; var shut = false
+        repeat(30 * 40) { rig.apply(actor.advance(1 / 30f), 1 / 30f); val w = rig.shapes.getValue(face.mesh)[face.target]; if (w > .9f && !shut) { blinks++; shut = true }; if (w < .3f) shut = false; assertTrue(w <= 1f) }
+        assertTrue("$blinks", blinks in 6..24)
+        val pose = VrmPose(); pose.face["happy"] = 1f; pose.face["blink"] = 1f; rig.apply(pose, .03f)
+        assertEquals(0f, rig.shapes.getValue(face.mesh)[face.target], 0f)
+    }
+
+    @Test fun `her hair hangs keeps its length and comes to rest`() {
+        val rig = VrmRig(sara); val pose = VrmPose(); rig.apply(pose, .03f)
+        val chain = sara.springs.maxBy { it.joints.size }.joints.dropLast(1)
+        fun length(j: VrmJoint) = sqrt((12..14).sumOf { (rig.world[j.node * 16 + it] - rig.world[j.child * 16 + it]).toDouble().let { d -> d * d } })
+        val before = chain.map(::length)
+        repeat(200) { pose.set(Bone.HEAD, 0f, if (it < 60) .4f else 0f, 0f); rig.apply(pose, 1 / 30f) }
+        chain.map(::length).zip(before).forEach { (a, b) -> assertEquals(b, a, 1e-4) }
+        val rest = rig.world.clone(); rig.apply(pose, 1 / 30f); assertArrayEquals(rest, rig.world, 2e-3f)
+    }
+
+    @Test fun `a file that is not a character is refused and names a reason`() {
+        for (bad in listOf(ByteArray(0), ByteArray(5000), bytes.copyOf(3_000_000), "glTF".toByteArray() + ByteArray(100))) {
+            val why = runCatching { VrmModel.read(bad) }.exceptionOrNull()
+            assertTrue(why.toString(), why is VrmRefused); assertTrue((why as VrmRefused).malay.isNotBlank())
+        }
+    }
+
+    @Test fun `the mood of a sentence comes from its words`() {
+        assertEquals(Mood.HAPPY, SaraFeeling.of("Tahniah! Projek tu dah siap.")); assertEquals(Mood.SAD, SaraFeeling.of("Maaf, malangnya fail itu hilang."))
+        assertEquals(Mood.SURPRISED, SaraFeeling.of("Wow, that is incredible")); assertEquals(Mood.CALM, SaraFeeling.of("Mesyuarat pukul tiga petang."))
+        assertEquals(Mood.CALM, SaraFeeling.of("Itu tidak bagus")); assertEquals(Mood.CALM, SaraFeeling.of(""))
+    }
+
+    @Test fun `the mouth follows the letters and the word the voice is at`() {
+        val said = SaraReading("mari sini", 1f); val out = FloatArray(5)
+        assertEquals(0f, said.mouth(0f, out), 0f)
+        said.start(10f); assertEquals("lips meet for m", 0f, said.mouth(10.01f, out), 0f)
+        said.mouth(10.08f, out); assertEquals(1f, out[0], 0f)
+        said.word(5, 11f); said.mouth(11.06f, out); assertEquals(1f, out[1], 0f)
+        assertEquals(0f, said.mouth(30f, out), 0f)
+    }
+}

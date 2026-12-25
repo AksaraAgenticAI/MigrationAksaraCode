@@ -25,6 +25,7 @@ import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.LiveVoice
 import my.aksara.engine.voice.VoiceState
 import androidx.compose.ui.platform.LocalContext
+import my.aksara.nativeapp.feature.sara.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -39,7 +40,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
-    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={}){
+    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={},mouth:((FloatArray)->Float)?=null){
     val margins=aksaraDeviceMargins()
     val endCallDescription=uiLabel("End call","Tamatkan sesi")
     val latestVolume by rememberUpdatedState(onVolume)
@@ -79,6 +80,15 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     // The live wallpaper hears the same measured sound as the ink.
     SideEffect{LiveVoice.listening=phase=="listening";LiveVoice.speaking=phase=="speaking";LiveVoice.level=measuredLevel}
     DisposableEffect(Unit){onDispose{LiveVoice.listening=false;LiveVoice.speaking=false;LiveVoice.level=0f}}
+    // The voice has a body: Sara, or the person's own character. Without her the ink speaks.
+    val context=LocalContext.current
+    val character=SaraCharacter.load(context).choice
+    var bodiless by remember(character){mutableStateOf(false)}
+    val embodied=character.voice&&!preview&&!bodiless
+    val mood=remember(state.lastSpoken,phase){if(phase=="speaking"||state.phase=="speaking")SaraFeeling.of(state.lastSpoken.takeLast(140)) else Mood.CALM}
+    val said by rememberUpdatedState(state)
+    val feeling by rememberUpdatedState(mood)
+    val lips by rememberUpdatedState(mouth)
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides false){
@@ -91,7 +101,38 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
             Spacer(Modifier.height(48.dp))
             // A short, wide window puts the session on the left and the controls, scrolling if needed, on the right.
             VoicePanes(sideBySide=wide,modifier=Modifier.weight(1f),stage={stage->
-            Column(stage.padding(horizontal=if(peeking)20.dp else 26.dp),horizontalAlignment=if(peeking)Alignment.Start else Alignment.CenterHorizontally){
+            if(embodied)Box(stage){
+                val source=remember(character){SaraCharacter.source(context,character)}
+                val light=remember(wallpaper,flatTheme){saraLight(wallpaper,flatTheme)}
+                // She stands beside the kittens. Room is kept for the words, so white letters never lie on a light dress and she does not move when they come.
+                SaraFigure(source,SaraShot.WAIST,.16f,light,if(character.imported)character.name else "Sara",
+                    Modifier.align(if(peeking)Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth(if(peeking).78f else 1f).fillMaxHeight().padding(bottom=if(captionsVisible&&!wide)108.dp else 0.dp),
+                    instead={LaunchedEffect(Unit){bodiless=true}}){her->
+                    val now=said
+                    her.speaking=now.phase=="speaking"&&now.speaker&&now.volume>0f
+                    her.listening=LiveVoice.listening
+                    her.thinking=now.phase=="thinking"
+                    her.mood=feeling
+                    val open=if(her.speaking)lips?.invoke(her.mouth)?:0f else 0f
+                    if(open==0f)her.mouth.fill(0f)
+                    her.level=open
+                }
+                val warning=listOf(state.routeWarning.take(140),if(captionsVisible)state.transcriptWarning else "").filter{it.isNotBlank()}
+                val failure=if(actionableError!=null||state.phase=="error")actionableError?:state.message else ""
+                val words=captionsVisible&&(state.lastSpoken.isNotBlank()||state.lastHeard.isNotBlank())
+                if(words||warning.isNotEmpty()||failure.isNotBlank())AksaraGlassSurface(Modifier.align(Alignment.BottomCenter).padding(horizontal=side).padding(bottom=12.dp).widthIn(max=420.dp).fillMaxWidth().semantics{testTag="voice-words"},
+                    radius=26.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+                    Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        if(words&&state.lastSpoken.isNotBlank())AksaraText(voiceCaption(state.lastSpoken,if(wide)70 else 130),size=if(wide)15f else 18f,line=if(wide)21f else 25f,weight=600,color=AksaraColors.text)
+                        if(words&&state.lastHeard.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            AksaraText(uiLabel("You","Kau")+" · "+voiceCaption(state.lastHeard,110),Modifier.weight(1f),size=12f,line=17f,color=AksaraColors.muted)
+                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable{captionDraft=state.lastHeard;voiceDialog="caption"}.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
+                        }
+                        warning.forEach{AksaraText(it,size=11f,line=15f,color=Color(0xffffb49e))}
+                        if(failure.isNotBlank())AksaraText(failure,size=12f,line=17f,color=AksaraSemanticColour.error)
+                    }
+                }
+            } else Column(stage.padding(horizontal=if(peeking)20.dp else 26.dp),horizontalAlignment=if(peeking)Alignment.Start else Alignment.CenterHorizontally){
                 Spacer(Modifier.weight(1f))
                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_icon_transparent),"Aksara",Modifier.size(if(wide)64.dp else 96.dp).graphicsLayer{ scaleX=1f+measuredLevel*.1f;scaleY=scaleX })
                 Spacer(Modifier.height(8.dp))

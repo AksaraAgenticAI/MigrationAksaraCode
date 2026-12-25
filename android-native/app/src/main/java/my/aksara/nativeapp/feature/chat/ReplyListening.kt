@@ -40,6 +40,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.library.BookListenService
 import my.aksara.nativeapp.feature.library.EditorialAction
 import my.aksara.nativeapp.feature.library.ReadAloud
+import my.aksara.nativeapp.feature.sara.*
 
 /**
  * A reply read aloud, by the same voice and with the same care as a book. One for the app, so it goes on while another
@@ -60,6 +61,8 @@ internal object ReplyListener:ReadAloud {
     var pieces by mutableStateOf<List<SpokenPiece>>(emptyList());private set
     var mode by mutableStateOf(false);private set
     val error:String? get()=voice?.error
+    /** The words that are heard now; null while the voice waits. */
+    val saying get()=voice?.saying
     override val active:Boolean get()=messageId!=null
     override val piece:Int get()=voice?.piece?:0
     override val paused:Boolean get()=voice?.paused!=false
@@ -226,6 +229,27 @@ internal suspend fun BringIntoViewRequester.showSpoken(top:Float,bottom:Float,wi
 @Composable internal fun SpokenMessage(id:String,follow:()->Boolean,above:Dp,onJump:()->Unit,content:@Composable ()->Unit){
     val now=if(ReplyListener.messageId!=id)null else SpokenOnScreen(ReplyListener.pieces,ReplyListener.piece,follow(),above){onJump();ReplyListener.moveTo(it)}
     CompositionLocalProvider(LocalSpokenOnScreen provides now,content=content)
+}
+
+/** The character reads the reply: small, over the controls, and out of the way of a keyboard. Touches pass through her. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun ReplyReader(){
+    val context=LocalContext.current
+    val character=SaraCharacter.load(context).choice
+    if(!character.listen||WindowInsets.isImeVisible)return
+    val source=remember(character){SaraCharacter.source(context,character)}
+    val wallpaper=LocalAksaraAppearance.current?.state?.wallpaper?:fallbackWallpaperId
+    val flat=aksaraFlatTheme()
+    var absent by remember(character){mutableStateOf(false)}
+    if(!absent)Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.BottomCenter){
+        SaraFigure(source,SaraShot.BUST,.10f,remember(wallpaper,flat){saraLight(wallpaper,flat)},if(character.imported)character.name else "Sara",Modifier.size(176.dp,152.dp),instead={LaunchedEffect(Unit){absent=true}}){her->
+            val said=ReplyListener.saying
+            her.speaking=said!=null
+            her.mood=said?.mood?:Mood.CALM
+            her.level=said?.mouth(her.mouth)?:0f
+            if(said==null)her.mouth.fill(0f)
+        }
+    }
 }
 
 /** The controls of a reply being read: the ones of a book, in one row over the composer. */

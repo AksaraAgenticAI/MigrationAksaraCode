@@ -134,9 +134,9 @@
    },
    "ranked": [
     "customization",
+    "sara-character",
     "execution-local-media",
-    "offline-use",
-    "studio-antara"
+    "offline-use"
    ]
   },
   {
@@ -162,7 +162,7 @@
     "byok-adaptive",
     "provider-access",
     "execution-paid-media",
-    "customization"
+    "ai-models"
    ]
   },
   {
@@ -334,9 +334,9 @@
    },
    "ranked": [
     "product-history",
+    "sara-character",
     "linux-agent",
-    "retired-features",
-    "aksara-dashboard"
+    "retired-features"
    ]
   },
   {
@@ -638,8 +638,8 @@
    "ranked": [
     "customization",
     "integrated-apps",
-    "feature-status",
-    "retired-features"
+    "sara-character",
+    "feature-status"
    ]
   },
   {
@@ -867,8 +867,8 @@
    },
    "ranked": [
     "writing-studio",
-    "offline-use",
-    "today-library"
+    "today-library",
+    "offline-use"
    ]
   },
   {
@@ -1041,8 +1041,8 @@
    "ranked": [
     "android-ownership",
     "live-translation",
-    "thinking-context",
-    "creator-philosophy"
+    "sara-character",
+    "thinking-context"
    ]
   },
   {
@@ -1080,7 +1080,7 @@
     "execution-editor-debugger",
     "product-history",
     "feature-status",
-    "retired-features"
+    "cortex-workstation"
    ]
   },
   {
@@ -1156,13 +1156,29 @@
    ]
   },
   {
-   "id": "retired-sara-ms",
-   "question": "Ada tak Sara dalam Aksara?",
+   "id": "sara-ms",
+   "question": "Siapa Sara dalam Voice Chat dan macam mana nak tukar watak?",
    "expect": {
-    "first": "retired-features"
+    "first": "sara-character"
    },
    "ranked": [
-    "retired-features"
+    "sara-character",
+    "retired-features",
+    "conversation-history",
+    "voice-audio"
+   ]
+  },
+  {
+   "id": "sara-en",
+   "question": "Can I import my own VRM anime character?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "byok-adaptive",
+    "conversation-history",
+    "execution-paid-media"
    ]
   },
   {
@@ -1195,8 +1211,8 @@
    "ranked": [
     "integrated-apps",
     "camera-media",
-    "retired-features",
-    "product-history"
+    "product-history",
+    "retired-features"
    ]
   },
   {
@@ -1214,7 +1230,8 @@
     "first": "conversation-history"
    },
    "ranked": [
-    "conversation-history"
+    "conversation-history",
+    "sara-character"
    ]
   },
   {
@@ -1412,7 +1429,8 @@
     ]
    },
    "ranked": [
-    "askesis-memory"
+    "askesis-memory",
+    "execution-local-media"
    ]
   },
   {
@@ -1493,7 +1511,7 @@
     "app-update",
     "product-history",
     "aksara-overview",
-    "feature-status"
+    "retired-features"
    ]
   },
   {

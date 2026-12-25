@@ -133,6 +133,12 @@ class LiveVoiceClient(
     private var packetQueue = Channel<Pair<Int, ByteArray>>(128)
     private var recorder: AudioRecord? = null
     private var outputTrack: AudioTrack? = null
+    private val lips = VoiceLips()
+    /** The mouth of the voice that is heard now (a, i, u, e, o), and how open it is. Any thread; zeros when nothing plays. */
+    fun mouth(out: FloatArray): Float {
+        val head = runCatching { outputTrack?.playbackHeadPosition }.getOrNull() ?: run { out.fill(0f, 0, 5); return 0f }
+        return lips.read(head.toLong() and 0xFFFFFFFFL, out)
+    }
     private var echo: AcousticEchoCanceler? = null
     private var noise: NoiseSuppressor? = null
     private var gain: AutomaticGainControl? = null
@@ -575,6 +581,7 @@ class LiveVoiceClient(
                             }
                             val count = playback.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)
                             if (count <= 0) throw IOException("AudioTrack write: " + count)
+                            lips.push(bytes, offset, count, runCatching { playback.playbackHeadPosition }.getOrDefault(0).toLong() and 0xFFFFFFFFL, playback.bufferSizeInFrames)
                             if(offset==0) {
                                 val level=VoiceAudioPolicy.rms(bytes,count)
                                 mutable.update { current ->

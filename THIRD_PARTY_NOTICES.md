@@ -83,6 +83,8 @@ The Android tokenizer bridge is built from the pinned Rust crate graph in `andro
 
 `LiquidShaders.kt` adapts the curl, vorticity, divergence, pressure and advection steps of [WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) (revision `a2d2929`, MIT License, Copyright (c) 2017 Pavel Dobryakov). The license text ships in the app at `assets/licenses/WebGL-Fluid-Simulation-MIT.txt`. No package is added.
 
+`assets/sara/sara.vrm` is "Victoria Rubin", a VRoid sample model by pixiv Inc. Source: `madjin/vrm-samples`, `vroid/beta/Victoria_Rubin.vrm`. Her file states the licence CC0 (`meta.licenseName`) and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. The renderer is Aksara's own and follows the public VRM 0.x, VRM 1.0 and MToon specifications. The official VRoid page was not reachable from the build environment; the statement was read from the file.
+
 [Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either is included; `GravityWorld.kt` is an original implementation.
 
 ### Built-in wallpapers
