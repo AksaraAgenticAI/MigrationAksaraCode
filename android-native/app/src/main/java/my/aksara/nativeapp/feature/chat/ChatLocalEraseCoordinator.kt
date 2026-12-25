@@ -63,6 +63,7 @@ internal class ChatLocalEraseCoordinator(
                         store.save(emptyList(),emptyList())
                         store.clearSessionMarks()
                         ambient.clearLocal()
+                        my.aksara.nativeapp.core.design.MarkdownRenderers.forget()
                         // Reflect each committed deletion immediately. A later storage failure
                         // must not leave deleted conversations available to a subsequent save.
                         clearAttachment()

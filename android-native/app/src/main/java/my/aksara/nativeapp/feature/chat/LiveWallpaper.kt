@@ -134,6 +134,8 @@ private fun liveSeconds(now: Long): Float = ((now - liveEpoch).coerceAtLeast(0L)
 
 /** Ambient motion is slow; 30 frames a second keeps it smooth and halves shader and glass-blur work. */
 private const val LIVE_FRAME_NANOS = 30_000_000L
+/** Short enough to be awake for the frame that is due on any display. */
+private const val LIVE_REST_MILLIS = 20L
 
 @Composable internal fun LiveShaderWallpaper(id: String, modifier: Modifier = Modifier) {
     val source = LiveWallpaperShaders.source(id)
@@ -155,8 +157,12 @@ private const val LIVE_FRAME_NANOS = 30_000_000L
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var last = 0L
             // Declared endless, so a test that waits for the screen to settle does not wait for the sea.
-            while (true) withInfiniteAnimationFrameNanos { now ->
-                if (now - last >= LIVE_FRAME_NANOS) { last = now; time.floatValue = liveSeconds(now) }
+            while (true) {
+                val moved = withInfiniteAnimationFrameNanos { now ->
+                    (now - last >= LIVE_FRAME_NANOS).also { if (it) { last = now; time.floatValue = liveSeconds(now) } }
+                }
+                // Let the main thread sleep instead of waking for every refresh of the display in between.
+                if (moved) kotlinx.coroutines.delay(LIVE_REST_MILLIS)
             }
         }
     }
