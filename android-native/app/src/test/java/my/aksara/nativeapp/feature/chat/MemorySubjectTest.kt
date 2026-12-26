@@ -27,10 +27,10 @@ class MemorySubjectTest {
 
     @Test fun theOwnersAgeAndPlaceAreTheirOwn() {
         fun own(q:String,value:String,self:String="")=MemorySubject.isOwners(q,q,value,self)
-        for((q,value) in listOf("Aku umur 30" to "30","umur aku 30" to "30","My age is 30" to "30","Umur 30, tinggal di Ipoh" to "30","Aku kawan Jenna, umur 30" to "30","Nama penuh Zed Contoh" to "Zed Contoh",
+        for((q,value) in listOf("Aku umur 30" to "30","umur aku 30" to "30","My age is 30" to "30","Umur 30, tinggal di Ipoh" to "30","Aku kawan Jenna, umur 30" to "30","Nama penuh Zed Contoh" to "Zed Contoh","nama Ari duk Klang" to "Ari",
             "Jenna kawan aku. Aku tinggal di Ipoh" to "Ipoh"))assertTrue("$q → $value",own(q,value))
         assertTrue(own("Zed umur 30","30","Zed"))
-        for((q,value) in listOf("Mira umur 25" to "25","mira umur 25" to "25","Jenna kawan aku, umur 24" to "24","adik aku umur 10" to "10","Jenna kawan aku. Dia tinggal di Ipoh" to "Ipoh","Nama kawan aku Jenna" to "Jenna"))assertFalse("$q → $value",own(q,value))
+        for((q,value) in listOf("Mira umur 25" to "25","mira umur 25" to "25","Mira duk Klang" to "Klang","Jenna kawan aku, umur 24" to "24","adik aku umur 10" to "10","Jenna kawan aku. Dia tinggal di Ipoh" to "Ipoh","Nama kawan aku Jenna" to "Jenna"))assertFalse("$q → $value",own(q,value))
     }
 
     @Test fun aModelCannotMoveAFactToSomeoneElse() {
@@ -42,5 +42,20 @@ class MemorySubjectTest {
         assertEquals("a wider quotation is no way around it",KnownPerson("Jenna","Kawan"),MemoryPeople.of(merge(q,friend,row("Person Jenna: age","25 tahun","Jenna kawan aku. Mira umur 25 tahun"))))
         assertEquals("nor is the owner that old","",merge(q,row("Umur","25 tahun","Mira umur 25 tahun")))
         assertEquals(fact+"Umur => 30 tahun",merge("Aku umur 30 tahun dan suka lepak dengan kawan lama aku",row("Umur","30 tahun","Aku umur 30 tahun")))
+    }
+
+    /** A proposal that quotes nothing is held to the same rule: whose fact it is, is then read from the whole message. */
+    @Test fun aProposalWithoutEvidenceIsNoWayAroundTheOwner() {
+        fun merge(q:String,topic:String,value:String,evidence:String,kind:String)=AksaraMemoryProfile.mergeSynthesis("",q,"""{"facts":[{"topic":"$topic","value":"$value"$kind$evidence}]}""",preserveExisting=true)
+        for(evidence in listOf("",""","evidence":""""",""","evidence":"  """",""","evidence":null"""))for(kind in listOf("",""","kind":"fact"""")) {
+            fun kept(q:String,topic:String,value:String)=merge(q,topic,value,evidence,kind)
+            for((q,topic,value) in listOf(
+                Triple("Mira umur 25 tahun","Umur","25 tahun"),
+                Triple("Jenna kawan aku, umur 24 tahun","Umur","24 tahun"),
+                Triple("Jenna kawan aku. Lokasi dia di Ipoh","Lokasi","Ipoh"),
+                Triple("Aku ada 25 tahun lagi nak bayar rumah. Mira umur 25 tahun","Umur","25 tahun")))
+                assertEquals("$q $evidence$kind","",kept(q,topic,value))
+            assertEquals(evidence,fact+"Umur => 30 tahun",kept("Umur aku 30 tahun","Umur","30 tahun"))
+        }
     }
 }

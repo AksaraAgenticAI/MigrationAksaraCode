@@ -447,7 +447,7 @@ internal object AksaraMemoryProfile {
             val key=if(isPreference)"Minat: "+canonicalTopic(topic).removePrefix("Minat: ") else canonicalTopic(topic)
             if(NativeMemoryIntegrity.topicKey(key) in blockedTopics.map(NativeMemoryIntegrity::topicKey))continue
             // "Mira umur 25" is not how old the owner is.
-            if(!isPreference&&!evidence.isNullOrBlank()&&key in ownersOwn&&!MemorySubject.isOwners(q,evidence,value,
+            if(!isPreference&&key in ownersOwn&&!MemorySubject.isOwners(q,evidence.orEmpty(),value,
                     NativeMemoryIntegrity.consolidate(result).lines().lastOrNull{it.startsWith(fact+"Identiti => ")}?.substringAfter(" => ").orEmpty()))continue
             // Refine only the same grounded subject. The caller still protects
             // newer revisions and deleted topics before this merge.

@@ -18,6 +18,8 @@ internal object MemorySubject {
     private val pronouns=set("dia beliau she he her his him")
     private val not=set("bukan tak tidak bukanlah takkan bekas not never don doesn isn wasn didn ex")
     private val places=set("di kat ke dari dekat in at from near to")
+    /** Informal Malay leaves "di" out: "duk Klang". */
+    private val dwells=set("tinggal duduk duk menetap pindah lokasi")
     /** What a clause says about someone who was named just before it. */
     private val attributes=set("umur umurnya berumur berusia aged age tinggal duduk duk menetap pindah lives live living moved kerja bekerja works suka gemar minat likes loves lokasi")
     private val openings=set("si tu ni ini itu the a an oh eh btw by way ya yes ok okay so jadi lepas pastu then also juga pun dah sudah sekarang now semalam tadi hari dulu baru memang nama namanya name named called bernama "+
@@ -46,13 +48,13 @@ internal object MemorySubject {
         fun common(low:String)=low in owner||low in pronouns||low in attributes||low in openings||low in not||low in has||low in joins||MemoryPeople.isRelationWord(low)
         fun range(clause:Int)=words.indices.filter{words[it].clause==clause}
         fun person(i:Int)=names.isNotEmpty()&&(words[i].low==names[0]||words[i].low in names&&i>0&&words[i-1].low in names&&words[i-1].clause==words[i].clause)
-        /** Someone who is named and is not the person asked about. A place after "di" is nobody. */
+        /** Someone who is named and is not the person asked about. A place after "di" or "duk" is nobody. */
         fun other(i:Int):Boolean {
             if(!capitalName(words[i])||person(i))return false
             var at=i
             while(at>0&&words[at-1].clause==words[i].clause&&words[at-1].capital&&!common(words[at-1].low)&&!person(at-1))at--
             val before=words.getOrNull(at-1)?.takeIf{it.clause==words[i].clause}?:return true
-            return before.low !in places&&!person(at-1)
+            return before.low !in places&&before.low !in dwells&&!person(at-1)
         }
         /** Whether the relation at [i] is one to the owner: "kawan sekolah aku", "my sister", "aku ada kawan". */
         fun ofOwner(i:Int):Boolean {
@@ -117,11 +119,12 @@ internal object MemorySubject {
         }
     }
 
-    /** Whether [value] can be the owner's own. False when it is said of someone else. [self] is the owner's known name. */
+    /** Whether [value] can be the owner's own. False when it is said of someone else. [self] is the owner's known name.
+     * Without [evidence] nothing says which place is meant, so every place in the message has to be the owner's. */
     fun isOwners(q:String,evidence:String,value:String,self:String=""):Boolean {
         val r=Reading(q,self)
-        val at=r.places(evidence,value)
-        return at.isEmpty()||at.any{value->
+        val at=r.places(evidence.ifBlank{q},value)
+        val own={value:IntRange->
             generateSequence(r.words[value.first].clause){it-1}.takeWhile{it>=0}.firstNotNullOfOrNull{clause->
                 val rest=r.range(clause).filterNot{it in value}
                 val opens=rest.firstOrNull()
@@ -134,5 +137,6 @@ internal object MemorySubject {
                 }
             }?:true
         }
+        return at.isNotEmpty()&&if(evidence.isBlank())at.all(own) else at.any(own)
     }
 }
