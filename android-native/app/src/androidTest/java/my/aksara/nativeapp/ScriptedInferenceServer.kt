@@ -78,7 +78,10 @@ internal class ScriptedInferenceServer(private val marker:String):Closeable {
         val trust=HandshakeCertificates.Builder().addTrustedCertificate(identity.certificate).build()
         return OkHttpClient.Builder().socketFactory(sockets).sslSocketFactory(trust.sslSocketFactory(),trust.trustManager)
             .proxy(java.net.Proxy.NO_PROXY).protocols(listOf(okhttp3.Protocol.HTTP_1_1)).connectionPool(okhttp3.ConnectionPool(0,1,TimeUnit.SECONDS))
-            .retryOnConnectionFailure(false).addInterceptor{chain->
+            .retryOnConnectionFailure(false)
+            // The app's own patience: OkHttp's default of ten seconds would end an answer a test is still looking at.
+            .readTimeout(my.aksara.nativeapp.core.network.ChatTransportBudget.CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+            .addInterceptor{chain->
                 val url=chain.request().url
                 chain.proceed(chain.request().newBuilder().url("https://localhost:${listener.localPort}/"+route(url.host)+url.encodedPath).build())
             }.build()

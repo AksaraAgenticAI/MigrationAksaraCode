@@ -520,8 +520,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
     }
     // Same control as Main Chat, floating over the conversation so it never shifts the content.
-    if(!showSettings && scroll.maxValue != Int.MAX_VALUE && scroll.maxValue-scroll.value>160) AksaraButton(uiLabel("Jump to latest message","Ke mesej terkini"),{scrollScope.launch{scroll.scrollTo(scroll.maxValue)}},
-        Modifier.align(Alignment.BottomEnd).padding(6.dp),size=10f,height=33.dp,radius=999.dp)
+    if(!showSettings && scroll.maxValue != Int.MAX_VALUE && scroll.maxValue-scroll.value>160) 
+        JumpToLatest(Modifier.align(Alignment.BottomCenter).padding(6.dp)){scrollScope.launch{scroll.scrollTo(scroll.maxValue)}}
     }
     }
 }

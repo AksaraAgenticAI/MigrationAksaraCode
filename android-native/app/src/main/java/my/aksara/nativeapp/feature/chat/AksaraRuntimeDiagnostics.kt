@@ -5,6 +5,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import androidx.compose.ui.platform.LocalContext
+import my.aksara.nativeapp.core.apps.AppExits
 import my.aksara.nativeapp.core.design.*
 
 /** Only known metadata channels are displayed. Never display prompts, tool arguments or output. */
@@ -29,4 +31,36 @@ internal fun safeRuntimeEvents(snapshot:NativeRuntimeBus.Snapshot):List<NativeRu
             }
         }
     }
+    AksaraAppRecord()
+}
+
+@Composable private fun exitLabel(why:AppExits.Why)=when(why){
+    AppExits.Why.CRASH->uiLabel("Crashed","Ranap")
+    AppExits.Why.STUCK->uiLabel("Stopped responding","Tidak bertindak balas")
+    AppExits.Why.MEMORY->uiLabel("Phone ran out of memory","Memori telefon tidak cukup")
+    AppExits.Why.RESOURCES->uiLabel("Used too much power","Guna terlalu banyak kuasa")
+    AppExits.Why.SYSTEM->uiLabel("Closed by Android","Ditutup oleh Android")
+    AppExits.Why.PERSON->uiLabel("Closed by you","Ditutup oleh anda")
+    AppExits.Why.UPDATE->uiLabel("Updated","Dikemas kini")
+}
+/** Android's own record of this app, read once when the page opens. */
+@Composable private fun AksaraAppRecord(){
+    val context=LocalContext.current.applicationContext
+    val record by produceState<Pair<List<AppExits.Opening>,List<AppExits.Exit>>?>(null){
+        value=withContext(Dispatchers.IO){runCatching{AppExits.openings(context)}.getOrDefault(emptyList()) to runCatching{AppExits.read(context)}.getOrDefault(emptyList())}
+    }
+    val (openings,exits)=record?:return
+    val format=remember{java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT)}
+    @Composable fun line(at:Long,title:String,detail:String,where:String?=null)=Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraText(remember(at){format.format(java.util.Date(at))},size=10f,color=AksaraUnifiedGlass.secondary)
+        Column(Modifier.weight(1f)){
+            AksaraText(title,size=11.5f,weight=500)
+            AksaraText(detail,size=10.5f,color=AksaraUnifiedGlass.secondary)
+            if(where!=null)AksaraText(where,size=9.5f,color=AksaraUnifiedGlass.secondary)
+        }
+    }
+    if(openings.isNotEmpty())AksaraSettingsCluster{
+        openings.forEach{line(it.at,uiLabel("Opening","Pembukaan"),String.format(java.util.Locale.ROOT,"%.2f s",it.millis/1000f))}
+    }
+    if(exits.isNotEmpty())AksaraSettingsCluster{exits.forEach{line(it.at,it.app,exitLabel(it.why),it.where)}}
 }

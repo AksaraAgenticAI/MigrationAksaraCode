@@ -108,7 +108,9 @@ internal fun updateActivity(state:UpdateState):WorkspaceActivity? {
     return WorkspaceActivity("Update",status,UnifiedNotificationEngine.Identity.AKSARA,progress=progress,page=UPDATE_PAGE)
 }
 
-internal data class IntegratedEntry(val activity:WorkspaceActivity,val stop:(()->Unit)?,val controls:IslandMediaControls?=null)
+internal data class IntegratedEntry(val activity:WorkspaceActivity,val stop:(()->Unit)?,val controls:IslandMediaControls?=null,
+    /** The player behind it, which says itself when it changes. */
+    val session:MediaSession.Token?=null)
 
 /** Music paused a moment ago stays in the island, so that it can be played again from there. */
 internal class PausedMedia(private val holdMs:Long=20_000L) {
@@ -295,7 +297,7 @@ internal fun readIntegrated(context:Context,inside:String?=null):List<Integrated
             else->null
         }
         val controls=controller?.let{playerControls(it,artworkOf(channel,media?.title+"\n"+media?.artist,metadata,notification,context))}
-        IntegratedEntry(activity,stop,controls)
+        IntegratedEntry(activity,stop,controls,controller?.sessionToken)
     }.distinctBy{it.activity.label}
     val finished=buildMap{
         for(row in posted){
@@ -351,12 +353,9 @@ private val announcements=BackgroundAnnouncements()
     var entries by remember{mutableStateOf<List<IntegratedEntry>>(emptyList())}
     LaunchedEffect(context,lifecycle){
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
-            while(true){
-                val found=withContext(Dispatchers.Default){
-                    val found=readIntegrated(context)
-                    announcements.apply(found.map{it.activity},SystemClock.elapsedRealtime()).zip(found){activity,entry->entry.copy(activity=activity)}
-                }
-                // A player is read every second. A song that goes on as foretold is kept as it is, so nothing is drawn again for it.
+            followIntegrated(context){all->
+                val found=announcements.apply(all.map{it.activity},SystemClock.elapsedRealtime()).zip(all){activity,entry->entry.copy(activity=activity)}
+                // A song that goes on as foretold is kept as it is, so nothing is drawn again for it.
                 val now=SystemClock.elapsedRealtime()
                 val kept=entries.associateBy{it.activity.label}
                 val read=found.map{entry->
@@ -364,7 +363,6 @@ private val announcements=BackgroundAnnouncements()
                     if(old!=null&&new!=null&&old.foretells(new,now))entry.copy(activity=entry.activity.copy(media=old)) else entry
                 }
                 if(read.map{it.activity to it.controls?.artwork}!=entries.map{it.activity to it.controls?.artwork})entries=read
-                delay(if(read.isEmpty())2_000L else 1_000L)
             }
         }
     }

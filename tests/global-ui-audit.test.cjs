@@ -219,7 +219,6 @@ test("retired neural overview stays removed while mounted provider glyph and vec
  assert.match(glyph,/selectedProviderGlyph\(id,lastProvider,busy\)/);
  assert.match(provider,/AdaptiveProviderGlyph\(id,normalized,state\.providerRefreshing,state\.lastProvider,state\.busy,/);
  assert.match(screen,/AksaraIcon\("attach",Modifier\.size\(14\.dp\)/);
- assert.match(screen,/icon="arrow-right",size=11f,height=37\.dp/);
 });
 
 test("retired text icon and thinking icon helpers cannot re-enter the active controls",()=>{

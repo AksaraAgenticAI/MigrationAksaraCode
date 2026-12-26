@@ -151,11 +151,10 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(chatBubble,/MessageContextAction\("Reuse","repeat"\)/);
 
  const chat=read("feature/chat/AksaraScreen.kt");
- const jumpIndex=chat.indexOf("Jump to latest message");
+ const jumpIndex=chat.indexOf("JumpToLatest(");
  const actionsIndex=chat.indexOf("actions={");
- assert.ok(jumpIndex>=0 && jumpIndex<actionsIndex,"Jump to Latest sits in the suggested-question row above composer actions");
- assert.match(chat,/quoteContinuation \|\| \(!autoFollow && list\.canScrollForward\)/);
- assert.match(chat,/if\(quoteContinuation\) AksaraButton\("Words of Wisdom"/);
+ assert.ok(jumpIndex>=0 && jumpIndex<actionsIndex,"Jump to Latest sits above composer actions");
+ assert.match(chat,/if\(state\.messages\.isNotEmpty\(\) && !autoFollow && list\.canScrollForward\) JumpToLatest\(\s*Modifier\.align\(Alignment\.CenterHorizontally\)/);
  assert.doesNotMatch(chat,/Modifier\.align\(Alignment\.BottomEnd\)[\s\S]{0,180}chat-jump-latest/);
 
 });

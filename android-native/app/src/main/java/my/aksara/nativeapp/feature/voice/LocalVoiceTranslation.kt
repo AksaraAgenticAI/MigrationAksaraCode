@@ -99,6 +99,7 @@ internal object LocalVoiceTranslation {
                 check(total==file.bytes&&digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==file.sha){"Language pack checksum mismatch"}
             }
             val target=dir(context,code)
+            BergamotRuntime.release()
             target.deleteRecursively()
             Files.move(staging.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE)
         }finally{staging.deleteRecursively()}
@@ -106,6 +107,7 @@ internal object LocalVoiceTranslation {
     }}
     suspend fun remove(context:Context,code:String)=modelLock.withLock{withContext(Dispatchers.IO){
         pairs(code)
+        BergamotRuntime.release()
         check(dir(context,code).deleteRecursively())
     }}
     fun isMalayPackaged(context:Context)=BundledMalayTranslation.isPackaged(context)

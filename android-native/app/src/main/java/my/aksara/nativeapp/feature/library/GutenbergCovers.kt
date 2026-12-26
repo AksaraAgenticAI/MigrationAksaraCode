@@ -54,6 +54,8 @@ internal object GutenbergCovers {
     }
     fun source(id:Int)="https://www.gutenberg.org/cache/epub/$id/pg$id.cover.medium.jpg"
     private fun key(id:Int,width:Int)="$id@$width"
+    /** The files stay; only the decoded pictures go. */
+    fun forget()=memory.evictAll()
     fun cached(id:Int,width:Int):Bitmap?=memory.get(key(id,width))
 
     suspend fun load(context:Context,id:Int,width:Int,height:Int):Bitmap? {

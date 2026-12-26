@@ -34,7 +34,7 @@ test("agent header minimal and logs in settings, evidence remains independent",(
   assert.doesNotMatch(a,/Agentic Coding Agent|Autonomous Intelligence Agent/);
   assert.ok(a.indexOf("if(!showSettings)return@content")<a.indexOf('"Hide Logs"'));
   assert.ok(a.indexOf("s.toolEvidence.forEach")<a.indexOf("if(!showSettings)return@content"));
-  assert.match(a,/Jump to latest/);
+  assert.match(a,/JumpToLatest\(Modifier\.align\(Alignment\.BottomCenter\)/);
 });
 test("terminal coalesces redraw only, retains session checks",()=>{
   const t=require("./lib/ui-source.cjs").cortexWorkspace();

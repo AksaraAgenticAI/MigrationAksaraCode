@@ -87,6 +87,9 @@ internal object BundledSpeech {
         warm = null; warmPath = null
     }
 
+    /** After whoever is speaking now, never under them. */
+    fun releaseWarm() { housekeeping.launch { GlobalModelExecution.runSpeech { closeWarm() } } }
+
     suspend fun <T> decode(app: Context, block: suspend (SherpaOnnxNative.Session) -> T): T {
         val path = model(app)
         return GlobalModelExecution.runSpeech {
