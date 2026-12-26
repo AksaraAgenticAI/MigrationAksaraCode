@@ -65,7 +65,7 @@ test('updates start by hand, install in the page, and leave a needed confirmatio
   const folder = path.join(root, app, 'feature/update');
   const source = fs.readdirSync(folder).map((file) => fs.readFileSync(path.join(folder, file), 'utf8')).join('\n');
   // Owner, 2026-12-26: Android asks only where the phone insists; then its own page is opened from a button here.
-  assert.match(source, /setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED\)/);
+  assert.match(source, /setRequireUserAction\(if\(ask\)PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED else PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED\)/);
   assert.match(source, /STATUS_PENDING_USER_ACTION/);
   assert.match(source, /state\.awaitingUser\)UpdateAction\(uiLabel\("Open Android's confirmation"/);
   assert.doesNotMatch(source, /WorkManager|AlarmManager|JobScheduler|Runtime\.getRuntime|ProcessBuilder|ACTION_DELETE|ACTION_UNINSTALL|\.uninstall\(|com\.google\.android/);

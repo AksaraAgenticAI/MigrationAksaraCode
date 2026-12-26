@@ -119,7 +119,9 @@ class UpdateReleaseTest {
         assertFalse(UpdateTrust.updatable(facts(1,signers(otherKey)),UpdateFixtures.PACKAGE,key))
     }
     @Test fun androidResultsKeepTheirMeaning(){
-        assertEquals(listOf(InstallOutcome.CONFIRM,InstallOutcome.SUCCESS,InstallOutcome.FAILED,InstallOutcome.BLOCKED,InstallOutcome.CANCELLED,InstallOutcome.DAMAGED,
-            InstallOutcome.CERTIFICATE,InstallOutcome.STORAGE,InstallOutcome.INCOMPATIBLE,InstallOutcome.FAILED),(-1..8).map(::installOutcome))
+        assertEquals(listOf(InstallOutcome.CONFIRM,InstallOutcome.SUCCESS,InstallOutcome.FAILED,InstallOutcome.BLOCKED,InstallOutcome.ABORTED,InstallOutcome.DAMAGED,
+            InstallOutcome.CERTIFICATE,InstallOutcome.STORAGE,InstallOutcome.INCOMPATIBLE,InstallOutcome.FAILED),(-1..8).map{installOutcome(it)})
+        assertEquals("Play Protect is not the person",InstallOutcome.BLOCKED,installOutcome(3,"INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed"))
+        assertEquals(InstallOutcome.ABORTED,installOutcome(3,"INSTALL_FAILED_ABORTED: User rejected permissions"));assertNull(installReason(" "))
     }
 }

@@ -49,12 +49,14 @@ internal class FixtureDevice(@Volatile var installed:PackageFacts=UpdateFixtures
     /** Called while the engine asks, as a broadcast can arrive at that moment. */
     @Volatile var asked:()->Unit={}
     override fun waiting(session:Int):Boolean{asked();return session in held}
-    override fun install(apk:File,release:UpdateRelease,check:()->Unit,handing:(Int)->Unit){
+    /** For each installation, whether Android was told to ask. */
+    val asks=java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+    override fun install(apk:File,release:UpdateRelease,ask:Boolean,check:()->Unit,handing:(Int)->Unit){
         if(tamper)apk.writeBytes(ByteArray(release.bytes.toInt()){1})
         written.reset()
         apk.inputStream().use{copyVerified(it,release,check){buffer,count->written.write(buffer,0,count)}}
         (committed+1).let{held+=it;handing(it)}
-        committed++
+        asks+=ask;committed++
     }
     override fun abandon(){abandoned++;held.clear()}
 }

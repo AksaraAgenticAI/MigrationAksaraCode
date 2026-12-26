@@ -116,7 +116,7 @@ class UpdateEngineTest {
         withTimeout(10_000){while(device.committed==0)delay(5)}
         assertArrayEquals(bytes,device.written.toByteArray())
         engine.installResult(InstallOutcome.CONFIRM);assertTrue(engine.await<UpdateState.Installing>().let{(engine.state.value as UpdateState.Installing).awaitingUser})
-        engine.installResult(InstallOutcome.CANCELLED)
+        engine.installResult(InstallOutcome.ABORTED)
         assertTrue(engine.await<UpdateState.Available>().cancelled)
         // The verified file is still there, so nothing is downloaded a second time.
         engine.downloadAndInstall();withTimeout(10_000){while(device.committed<2)delay(5)}
@@ -129,7 +129,7 @@ class UpdateEngineTest {
         val engine=engine();engine.offered();engine.downloadAndInstall()
         withTimeout(10_000){while(device.committed==0)delay(5)}
         files.clear();allowed={it.host==web.hostName&&!it.encodedPath.startsWith("/storage")}
-        engine.installResult(InstallOutcome.CANCELLED);engine.downloadAndInstall()
+        engine.installResult(InstallOutcome.ABORTED);engine.downloadAndInstall()
         assertEquals(UpdateProblem.UNSAFE_SOURCE,engine.await<UpdateState.Failed>().problem)
         assertEquals(1,device.committed)
     }
@@ -238,6 +238,27 @@ class UpdateEngineTest {
         }
         assertEquals(0,web.requestCount)
     }
+    @Test fun aQuietInstallationThatThePhoneRefusesIsAskedForInstead()=run{
+        for(refusal in listOf(InstallOutcome.ABORTED,InstallOutcome.BLOCKED,InstallOutcome.FAILED)){
+            device.committed=0;device.asks.clear();val downloaded=downloads.size
+            val engine=engine();engine.offered();engine.downloadAndInstall()
+            withTimeout(10_000){while(device.committed==0)delay(5)}
+            assertTrue(engine.installResult(files.session!!,refusal,"INSTALL_FAILED_ABORTED"))
+            assertFalse("Nobody was asked, so nothing was cancelled",engine.state.value is UpdateState.Available)
+            withTimeout(10_000){while(device.committed<2)delay(5)}
+            assertEquals(listOf(false,true),device.asks.toList());assertTrue("The APK is not downloaded again",downloads.size<=downloaded+1)
+            // Android now asks, and this time a cancellation is the person's own.
+            engine.installResult(files.session!!,InstallOutcome.CONFIRM);engine.installResult(files.session!!,InstallOutcome.ABORTED)
+            assertTrue((engine.state.value as UpdateState.Available).cancelled)
+            // It is remembered, and a refusal without a question is told with its reason instead of being repeated.
+            engine.downloadAndInstall();withTimeout(10_000){while(device.committed<3)delay(5)}
+            assertTrue(device.asks.last());engine.installResult(files.session!!,InstallOutcome.ABORTED,"Not allowed here")
+            val failed=engine.state.value as UpdateState.Failed
+            assertEquals(UpdateProblem.INSTALL_BLOCKED,failed.problem);assertEquals("Not allowed here",failed.reason);assertNotNull(failed.release)
+            delay(50);assertEquals(3,device.committed)
+        }
+    }
+
     /** Everything up to Android's question, and then a new process that has only the files. */
     private suspend fun recreated():Pair<UpdateEngine,Int> {
         val first=engine();first.offered();first.downloadAndInstall()
@@ -246,7 +267,7 @@ class UpdateEngineTest {
         return engine() to session
     }
     @Test fun anAnswerThatArrivesInANewProcessIsKept()=run{
-        val expected=mapOf(InstallOutcome.CANCELLED to null,InstallOutcome.BLOCKED to UpdateProblem.INSTALL_BLOCKED,
+        val expected=mapOf(InstallOutcome.ABORTED to null,InstallOutcome.BLOCKED to UpdateProblem.INSTALL_BLOCKED,
             InstallOutcome.STORAGE to UpdateProblem.STORAGE,InstallOutcome.DAMAGED to UpdateProblem.DAMAGED)
         for((outcome,problem) in expected){
             device.committed=0
