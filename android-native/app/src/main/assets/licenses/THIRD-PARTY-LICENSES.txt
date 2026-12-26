@@ -1140,7 +1140,7 @@ USED BY:
 - material-ripple-android 1.12.1 | pkg:maven/androidx.compose.material/material-ripple-android@1.12.1?type=aar
 - material3 1.10.0-alpha05 | pkg:maven/org.jetbrains.compose.material3/material3@1.10.0-alpha05?type=pom
 - material3 1.11.0-alpha07 | pkg:maven/org.jetbrains.compose.material3/material3@1.11.0-alpha07?type=pom
-- material3 1.5.0-alpha22 | pkg:maven/androidx.compose.material3/material3@1.5.0-alpha22?type=pom
+- material3 1.6.0-alpha03 | pkg:maven/androidx.compose.material3/material3@1.6.0-alpha03?type=pom
 - material3-android 1.5.0-alpha22 | pkg:maven/androidx.compose.material3/material3-android@1.5.0-alpha22?type=aar
 - media 1.7.0 | pkg:maven/androidx.media/media@1.7.0?type=aar
 - media 1.7.1 | pkg:maven/androidx.media/media@1.7.1?type=aar
