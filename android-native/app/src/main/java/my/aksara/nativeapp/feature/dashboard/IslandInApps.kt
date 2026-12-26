@@ -31,10 +31,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import my.aksara.look.AksaraHome
 import my.aksara.look.AksaraLook
 import my.aksara.nativeapp.core.design.AksaraThemeState
@@ -93,11 +90,9 @@ private class AppIsland(private val activity: ComponentActivity, private val aks
     private var moving: ValueAnimator? = null
 
     suspend fun follow() {
-        while (true) {
-            val read = withContext(Dispatchers.Default) { readIntegrated(activity.applicationContext, module) }
+        followIntegrated(activity.applicationContext, module) { read ->
             if (read.map { it.activity to it.controls?.artwork } != entries.map { it.activity to it.controls?.artwork }) entries = read
             if (island == null && read.isNotEmpty()) attach()
-            delay(if (read.isEmpty()) 2_000L else 1_000L)
         }
     }
 
