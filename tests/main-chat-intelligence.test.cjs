@@ -36,7 +36,10 @@ test("Provider status normalizes contradictory evidence",()=>{
 test("Stale foreground stop does not terminate current chat",()=>{
  const s=read("feature/chat/ChatForegroundService.kt");
  assert.ok(s.includes("else if(active==null)stopSelf(startId)"));
- assert.ok(s.includes("if(id==null||id!=active){if(active==null)"));
+ // A late start serves the turn that is running, and only stops the service when none is.
+ assert.ok(s.includes("val id=active?:requested?:run{stopSelf(startId);return START_NOT_STICKY}"));
+ assert.match(s,/startForeground\(ID[^\n]*\n\s*promoted=true\s*if\(active==null\)\{stopForeground\(STOP_FOREGROUND_REMOVE\);stopSelf\(startId\)/);
+ assert.match(s,/active=null\s*(?:\/\/[^\n]*\s*)?if\(promoted\)context\.stopService/);
 });
 test("Complete response is bounded explicitly and evidence deduplicated",()=>{
  const a=read("core/network/ChatApi.kt");
@@ -212,7 +215,8 @@ test("PDF document intelligence stays local and bounded before semantic retrieva
  assert.match(ocr,/PdfRenderer/);
  assert.match(ocr,/minOf\(total,3\)/);
  assert.match(context,/retrieveDocument\(/);
- assert.match(context,/MAX_CHUNKS = 80/);
+ assert.match(context,/MAX_CANDIDATES = 80/);
+ assert.match(context,/WHOLE_CHARS = 40_000/);
 });
 
 
