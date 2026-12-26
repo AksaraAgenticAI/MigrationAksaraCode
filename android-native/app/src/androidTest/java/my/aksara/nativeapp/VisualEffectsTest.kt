@@ -81,18 +81,13 @@ class VisualEffectsTest {
         aksara.device.pressBack();aksara.see(aksara.composer)
         aksara.until("Settings is closed"){aksara.find(By.text("Notification"))==null}
     }
-    /** What the control beside [name] shows. */
-    private fun shown(name:String):String{
-        aksara.find(By.text(name));val row=aksara.see(By.text(name)).visibleBounds.centerY()
-        return aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).minBy{abs(it.visibleBounds.centerY()-row)}.text
+    /** The switch of the row [name], as Android's accessibility describes it. */
+    private fun control(name:String)=aksara.see(By.text(name)).visibleBounds.centerY().let{row->
+        aksara.device.findObjects(By.checkable(true)).minBy{abs(it.visibleBounds.centerY()-row)}
     }
+    private fun shown(name:String)=if(control(name).isChecked)"On" else "Off"
     private fun switch(name:String,to:String){
-        val row=aksara.see(By.text(name)).visibleBounds
-        val control={aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).minBy{abs(it.visibleBounds.centerY()-row.centerY())}}
-        val options=aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).size+2
-        control().click()
-        aksara.until("the choices for $name"){aksara.find(By.text(name));aksara.device.findObjects(By.text(java.util.regex.Pattern.compile("On|Off"))).size>=options}
-        aksara.device.findObjects(By.text(to)).filter{it.visibleBounds.top>row.bottom}.minBy{it.visibleBounds.top}.click()
+        control(name).click()
         aksara.until("$name is $to"){runCatching{shown(name)==to}.getOrDefault(false)}
     }
 

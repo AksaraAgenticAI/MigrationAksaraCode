@@ -28,8 +28,10 @@ class P3P4SettingsUiTest {
     }
     @Test fun directoryUsesTheCurrentNamesWithoutStatusLabels(){
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
-        listOf("Account","AI Models","Audio","Chat","Privacy","About").forEach { compose.onNodeWithText(it).assertExists() }
-        listOf("Voice & Audio","Chat & Attachments","Developer","Unverified").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("AI Models","Notification","Prayer Times","Customize","Audio","Privacy","Update","Report a Problem","About").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("Voice & Audio","Chat & Attachments","Unverified").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        // The name of an account that nobody has named, at the top; never a status of a row.
+        compose.onAllNodesWithText("Developer",useUnmergedTree=true).assertCountEquals(1)
         compose.onNodeWithText("Audio").performScrollTo().performClick()
         compose.onNodeWithText("Microphone Mode").assertExists()
     }
