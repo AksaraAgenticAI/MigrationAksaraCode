@@ -28,7 +28,7 @@ internal object MediaRemote {
             delay(POLL_MS)
             val now=player.media()
             if(now!=null&&now.heard&&now.title.isNotBlank()&&(before==null||!before.playing||other(before,now)||now.position(clock())<from))
-                return Outcome(true,described(player.name,now,clock(),t))
+                return Outcome(true,described(player.name,now,t))
             refusal.words()?.let{return Outcome(false,plain(it))}
         }
         return Outcome(false,t("Mochy did not start a song in time","Mochy tidak memulakan lagu dalam masa yang diberi"))
@@ -63,15 +63,16 @@ internal object MediaRemote {
                 shows{kotlin.math.abs(it.position(clock())-target)<=SEEK_TOLERANCE_MS}
             }
         }?:return Outcome(false,t("${player.name} did not confirm the change","${player.name} tidak mengesahkan perubahan itu"))
-        return Outcome(true,described(player.name,after,clock(),t))
+        return Outcome(true,described(player.name,after,t,clock().takeIf{command.toIntOrNull()!=null}))
     }
     /** Titles come from the outside: shown as plain words, never as Markdown. */
     private fun plain(text:String)=text.replace(Regex("""[\r\n*_`\[\]<>#]+""")," ").trim().take(160)
-    fun described(name:String,media:IslandMedia,now:Long,t:(String,String)->String):String {
+    /** A message stays as it was written, so it gives the whole length; the island counts. Only a jump says where it went, at [movedAt]. */
+    fun described(name:String,media:IslandMedia,t:(String,String)->String,movedAt:Long?=null):String {
         fun time(ms:Long)=workspaceElapsedText(1L,ms+1L).orEmpty()
         val state=if(media.playing&&media.loading)t("Loading","Sedang dimuatkan") else if(media.playing)t("Playing","Sedang dimainkan") else t("Paused","Dijeda")
         return "**"+plain(media.title).ifBlank{name}+"**"+plain(media.artist).let{if(it.isBlank())"" else "\n"+it}+
-            "\n\n$state · $name"+if(media.durationMs>0)" · ${time(media.position(now))} / ${time(media.durationMs)}" else ""
+            "\n\n$state · $name"+if(media.durationMs>0)" · "+movedAt?.let{time(media.position(it))+" / "}.orEmpty()+time(media.durationMs) else ""
     }
     private const val POLL_MS=150L
     private const val SEEK_TOLERANCE_MS=3_000L

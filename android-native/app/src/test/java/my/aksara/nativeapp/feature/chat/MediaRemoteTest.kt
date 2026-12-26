@@ -20,11 +20,11 @@ class MediaRemoteTest {
 
     @Test fun itPressesTheButtonsOfThePlayerThatPlays()=runTest {
         val (paused,pausedNow)=player("Stream",song.copy(title="Video",playing=false));val (playing,now)=player("Mochy",song)
-        assertEquals("**Song**\nSinger\n\nPlaying · Mochy · 01:00 / 03:20",run("now",paused,playing).text)
+        assertEquals("**Song**\nSinger\n\nPlaying · Mochy · 03:20",run("now",paused,playing).text)
         assertTrue(run("pause",paused,playing).text.contains("Paused · Mochy"));assertFalse(now().playing)
         assertTrue(run("play",playing).done);assertTrue(now().playing)
         assertTrue(run("next",paused,playing).text.startsWith("**After**"));assertTrue(run("previous",playing).text.startsWith("**Before**"))
-        run("+30",playing);assertEquals(90_000L,now().position(0));run("-500",playing);assertEquals(0L,now().position(0))
+        assertTrue("a jump says where it went",run("+30",playing).text.endsWith(" · 01:30 / 03:20"));assertEquals(90_000L,now().position(0));run("-500",playing);assertEquals(0L,now().position(0))
         assertEquals("the other player is left alone","Video",pausedNow().title)
     }
     @Test fun itNeverClaimsWhatThePlayerDidNotDo()=runTest {
@@ -35,7 +35,7 @@ class MediaRemoteTest {
         for(command in listOf("next","previous","-10"))assertFalse(command,run(command,single).done)
     }
     @Test fun aTitleCannotBringMarkup() {
-        val text=MediaRemote.described("Mochy",song.copy(title="[tap](https://x.example)\n# Big"),0,english)
+        val text=MediaRemote.described("Mochy",song.copy(title="[tap](https://x.example)\n# Big"),english)
         assertFalse(text.contains("](")||text.contains("\n#"))
     }
     @Test fun aSingleVideoHasNoNext() {
@@ -53,7 +53,7 @@ class MediaRemoteTest {
         var now:IslandMedia?=null
         val closed=RemotePlayer("Mochy",IslandMediaControls(null,{},{},{},{})){now}
         val started=MediaRemote.start(closed,said(null),english,{0L}){now=song}
-        assertTrue(started.done);assertEquals("**Song**\nSinger\n\nPlaying · Mochy · 01:00 / 03:20",started.text)
+        assertTrue(started.done);assertEquals("**Song**\nSinger\n\nPlaying · Mochy · 03:20",started.text)
         // The song that already played goes on while Mochy looks: that is not an answer.
         val late=MediaRemote.start(closed,said(null),english,{0L}){}
         assertFalse(late.done);assertTrue(late.text.contains("did not start"))
