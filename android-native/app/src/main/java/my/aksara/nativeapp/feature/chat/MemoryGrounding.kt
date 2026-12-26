@@ -10,6 +10,7 @@ import java.util.Locale
  * laughter, hedging or social tail, is the model's semantic task; this only proves provenance.
  */
 internal object MemoryGrounding {
+    private val spaces=Regex("\\s+")
     fun words(text:String):List<String> {
         val out=ArrayList<String>()
         val current=StringBuilder()
@@ -39,6 +40,6 @@ internal object MemoryGrounding {
     /** Surface form of a stored value: no dangling separators or spacing from the surrounding sentence. */
     fun surface(value:String):String {
         val trimmed=value.trim().trim{!Character.isLetterOrDigit(it)}
-        return trimmed.split(Regex("\\s+")).filter{it.isNotEmpty()}.joinToString(" ")
+        return trimmed.split(spaces).filter{it.isNotEmpty()}.joinToString(" ")
     }
 }

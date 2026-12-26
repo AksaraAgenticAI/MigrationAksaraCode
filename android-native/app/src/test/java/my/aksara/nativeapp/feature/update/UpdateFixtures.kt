@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.update
 
+import my.aksara.nativeapp.core.storage.hex
 import java.io.File
 import java.security.MessageDigest
 import okhttp3.HttpUrl

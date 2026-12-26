@@ -13,27 +13,16 @@ object ContextPolicy {
      * explicit owner fact revision or forget event from ordinary inference. */
     fun withoutSupersededPairs(rows: List<Message>, stamps: List<FactStamp>): List<Message> {
         if (stamps.isEmpty()) return rows
-        val rules = stamps.filter { it.topic.isNotBlank() && it.at > 0 }.map { stamp ->
-            stamp to Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(stamp.topic) +
-                "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-        }
-        // Compute natural fact topics at most once per source row in this scan.
-        // Do not retain a second persistent cache of owner statements.
-        val topicCache=mutableMapOf<String,Set<String>>()
-        fun match(row:Message,stamp:FactStamp,pattern:Regex):Boolean =
-            stamp.previous.any{it.sourceMessageId.isNotBlank()&&it.sourceMessageId==row.id} ||
-            pattern.containsMatchIn(row.text) || row.role=="user" &&
-                NativeMemoryIntegrity.topicKey(stamp.topic) in topicCache.getOrPut(row.id){
-                    AksaraMemoryProfile.factTopics(row.text).map(NativeMemoryIntegrity::topicKey).toSet()
-                }
-        val matching = rows.filter { row -> rules.any { (stamp, pattern) ->
-            stamp.at > row.at && match(row,stamp,pattern)
-        } }.map { it.id }.toSet()
-        val paired = rows.zipWithNext().filter { (user, answer) ->
-            user.role == "user" && answer.role == "assistant" && rules.any { (stamp, pattern) ->
-                stamp.at > user.at && (match(user,stamp,pattern)||pattern.containsMatchIn(answer.text))
+        val superseded = SupersededFacts(stamps.filter { it.topic.isNotBlank() && it.at > 0 })
+        val matching = rows.filter(superseded::matches).mapTo(HashSet()) { it.id }
+        val paired = HashSet<String>()
+        rows.zipWithNext { user, answer ->
+            if (user.role == "user" && answer.role == "assistant" &&
+                (superseded.matches(user) || superseded.mentionedAfter(answer, user.at))) {
+                paired += user.id
+                paired += answer.id
             }
-        }.flatMap { listOf(it.first.id, it.second.id) }.toSet()
+        }
         return rows.filterNot { it.id in matching || it.id in paired }
     }
     fun mergeThoughtLedger(existing:List<ThoughtEntry>, incoming:List<ThoughtEntry>):List<ThoughtEntry> {
@@ -70,10 +59,12 @@ object ContextPolicy {
     private val continuation=Regex("^(lagi|teruskan|sambung|yang tadi|yang tu|itu|dia|kenapa|bukan tu|pastu|lepas tu|jadi|macam mana|okay|ya|buat semua|betulkan|laksanakan|implementasikan)\\b",RegexOption.IGNORE_CASE)
     private val preferenceWords=Regex("""\b(?:suka|gemar|minat|kegemaran|pilihan|favourite|favorite|preferences|interests|like|enjoy)\b""",RegexOption.IGNORE_CASE)
     private val requestBoundary=Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE)
-    private val conceptTokenPattern = Regex("[\\p{L}\\p{N}]{3,}")
     private val malayLocale = Locale.forLanguageTag("ms-MY")
-    private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.lowercase(malayLocale))
-        .map { it.value }.filter { it !in stop }.toSet()
+    private fun tokens(text:String):Set<String> {
+        val found=LinkedHashSet<String>()
+        TextWords.each(text.lowercase(malayLocale)){word,letters->if(letters>=3&&word !in stop)found+=word}
+        return found
+    }
     fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24,fillSpare:Boolean=true):List<Message> {
         val eligible=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }
         // Rank the complete eligible session; limit the delivered context,
@@ -130,7 +121,7 @@ object ContextPolicy {
         val candidates=(0 until recentStart).mapNotNull { i ->
             val row=rows[i]
             val overlap=if(query.isEmpty())0 else conceptTokens(row.text).count { it in query }
-            val correctionHit=row.role=="user"&&correction.containsMatchIn(row.text)&&(overlap>0||followUp)
+            val correctionHit=row.role=="user"&&(overlap>0||followUp)&&correction.containsMatchIn(row.text)
             val ordinalHit=ordinalMention(row.text,ordinal)
             if(overlap==0&&!correctionHit&&!ordinalHit)null else
                 i to (overlap*6+(if(ordinalHit && row.role=="assistant")28 else if(ordinalHit)12 else 0)+
@@ -198,8 +189,12 @@ object ContextPolicy {
         setOf("context","konteks","continuity","kesinambungan","sambungan")
     )
     internal fun conceptTokens(text:String):Set<String> = expandConceptTokens(tokens(text))
-    private fun expandConceptTokens(base:Set<String>):Set<String> =
-        base+conceptAliases.filter{group->group.any{it in base}}.flatten()
+    private val aliasGroups:Map<String,List<Int>> = conceptAliases.withIndex()
+        .flatMap{(index,group)->group.map{it to index}}.groupBy({it.first},{it.second})
+    private fun expandConceptTokens(base:Set<String>):Set<String> {
+        val groups=base.flatMapTo(java.util.TreeSet()){aliasGroups[it].orEmpty()}
+        return if(groups.isEmpty())base else base+groups.flatMap{conceptAliases[it]}
+    }
     internal fun canRankHistory(question: String, rows: Int, notes:String="") =
         (rows >= 2||NativeMemoryIntegrity.factKeys(notes).isNotEmpty()||
              notes.lineSequence().any{it.startsWith(skillMarker)&&NativeLearningQuality.safeLesson(it.removePrefix(skillMarker).substringBefore(" => ").trim(),it.substringAfter(" => ",""))}) &&

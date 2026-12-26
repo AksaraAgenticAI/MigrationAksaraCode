@@ -23,7 +23,8 @@ internal object NativeMemoryIntegrity{
         "Projek peribadi" to setOf("projek peribadi","personal project","personal project name","nama projek peribadi"),
         "Penulisan" to setOf("penulisan","gaya penulisan","writing style")
     )
-    fun canonicalTopic(raw:String):String = aliases.entries.firstOrNull{normalized(raw) in it.value}?.key
+    private val ownerTopic:Map<String,String> = aliases.flatMap{(topic,names)->names.map{it to topic}}.toMap()
+    fun canonicalTopic(raw:String):String = ownerTopic[normalized(raw)]
         ?:raw.trim().replace(spaces," ")
     fun topicKey(raw:String)=normalized(canonicalTopic(raw))
     fun topicMentioned(text:String,topic:String):Boolean{
@@ -61,7 +62,7 @@ internal object NativeMemoryIntegrity{
         return notes.lines().asReversed().filter{line->
             val trimmed=line.trim()
             val topic=rawTopic(trimmed)
-            val knownOwner=topic!=null&&aliases.values.any{normalized(topic) in it}
+            val knownOwner=topic!=null&&normalized(topic) in ownerTopic
             val identity=if(knownOwner||trimmed.startsWith(markers[0]))key(trimmed) else null
             identity==null||seen.add(identity)
         }.asReversed().joinToString("\n"){canonicalRow(it)}

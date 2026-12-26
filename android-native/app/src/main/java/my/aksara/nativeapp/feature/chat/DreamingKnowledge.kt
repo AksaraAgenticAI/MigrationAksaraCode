@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.storage.hex
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.coroutines.currentCoroutineContext
@@ -206,8 +207,7 @@ internal object DreamingKnowledge {
         return normalized(label).takeIf{it.count{ch->ch==' '}>=2}.orEmpty()
     }
     private fun identity(entry:Entry):String = if(entry.slot.isNotBlank()) normalized(entry.slot) else normalized(entry.text)
-    private fun digest(value:String):String=MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-        .joinToString(""){"%02x".format(it)}
+    private fun digest(value:String):String=MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).hex()
 
     /** Tombstones contain identities only, no deleted prose or evidence. */
     fun deletedKeys(before:String,after:String):List<String> {
@@ -243,10 +243,10 @@ internal object DreamingKnowledge {
         val asked=ContextPolicy.conceptTokens(question)
         if(asked.isEmpty())return emptyList()
         return notes.lineSequence().mapNotNull(::decode).filter{it.source in sources}.mapNotNull{entry->
-            if(!NativeMemoryIntegrity.eligibleNote(entry.text)||NativeSemanticRetrieval.blocksMemory(entry.text))return@mapNotNull null
             val subject=ContextPolicy.conceptTokens(entry.slot)
             val shared=ContextPolicy.conceptTokens(entry.text).count{it in asked}
-            if(shared<2&&(subject.isEmpty()||!asked.containsAll(subject)))null else entry to shared
+            if(shared<2&&(subject.isEmpty()||!asked.containsAll(subject))||!NativeMemoryIntegrity.eligibleNote(entry.text)||
+                NativeSemanticRetrieval.blocksMemory(entry.text))null else entry to shared
         }.sortedWith(compareByDescending<Pair<Entry,Int>>{it.second}.thenByDescending{it.first.at}).take(MAX_DELIVERED).map{(entry,_)->
             DELIVERY+(if(entry.kind==Kind.FICTION)"(fiction) " else "")+(if(entry.conflict)"(another answer disagrees) " else "")+entry.text
         }.toList()

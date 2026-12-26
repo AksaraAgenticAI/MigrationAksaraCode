@@ -296,7 +296,8 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
             val cut=scan(text,0,true)
             return if(cut.control<0)text else text.substring(0,cut.control).trimEnd()
         }
-        private fun countFences(s:String)=Regex("```").findAll(s).count()
+        private val fence=Regex("```")
+        private fun countFences(s:String)=fence.findAll(s).count()
         /**
          * [safe]: text before this index cannot become part of a control token. [control]: index of the first
          * control token outside a code fence, or -1. A possibly-incomplete token at the end is held unless [final].

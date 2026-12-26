@@ -6,6 +6,8 @@ import org.json.JSONObject
 
 /** The single JSON shape of a stored [Message]; every field is re-validated on read. */
 internal object MessageCodec {
+    private val imageId=Regex("[a-f0-9-]{36}")
+    private val repositoryName=Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
     fun encode(it: Message): JSONObject = JSONObject().put("id", it.id).put("role", it.role)
                 .put("text", it.text).put("at", it.at).put("incomplete", it.incomplete)
                 .put("provider", it.provider ?: JSONObject.NULL)
@@ -40,7 +42,7 @@ internal object MessageCodec {
                     }
                 } ?: emptyList(),
                 it.optString("evidenceLevel").takeIf { v -> v.isNotBlank() && v != "null" },
-                it.opt("reviewApplied") as? Boolean, it.optString("studioImageId").takeIf{v->v.matches(Regex("[a-f0-9-]{36}"))},
+                it.opt("reviewApplied") as? Boolean, it.optString("studioImageId").takeIf{v->v.matches(imageId)},
                 it.optString("routingMode").takeIf{v->v in setOf("cahaya","adaptive","gelap")},
                 it.optString("thinkingTarget").takeIf{v->v.isNotBlank()&&v!="null"}?.take(64),
                 it.optLong("firstTokenMs",-1).takeIf{v->v>=0},
@@ -52,7 +54,7 @@ internal object MessageCodec {
                 it.optLong("intentPreflightMs",-1).takeIf{v->v in 0L..200_000L},
                 it.optLong("gatewayRoutingMs",-1).takeIf{v->v in 0L..200_000L},
                 it.optString("connectorRepository").takeIf{v->it.optString("role")=="assistant"&&
-                    v.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))},
+                    v.matches(repositoryName)},
                 if(it.optString("role")=="assistant")it.optJSONArray("connectorWriteReceipts")?.let{receipts->
                     (0 until minOf(receipts.length(),32)).mapNotNull{i->receipts.optString(i).takeIf(ConnectorWriteJournal::valid)}
                 }.orEmpty() else emptyList())

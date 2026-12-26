@@ -222,7 +222,7 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
     }
 
     private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(bytes).hex()
 
     private companion object {
         const val MANIFEST = "manifest-v2.enc"

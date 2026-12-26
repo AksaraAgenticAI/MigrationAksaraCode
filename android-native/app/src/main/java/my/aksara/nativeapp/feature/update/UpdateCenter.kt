@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.update
 
+import my.aksara.nativeapp.core.storage.hex
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver

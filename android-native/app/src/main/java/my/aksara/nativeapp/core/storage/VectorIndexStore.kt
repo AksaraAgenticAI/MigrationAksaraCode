@@ -199,7 +199,7 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
 internal object VectorMath {
     /** The opaque, stable identifier under which a source id is stored in the derived index. */
     fun sourceHash(value: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        .digest(value.toByteArray(Charsets.UTF_8)).hex()
     /** Existing big-endian storage format; one buffer per vector, not per component. */
     fun decodeStored(bytes: ByteArray, dimensions: Int): FloatArray {
         require(dimensions in 1..4096 && bytes.size == dimensions * 4)

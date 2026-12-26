@@ -14,7 +14,6 @@ import my.aksara.engine.knowledgegraph.GraphNode
 import my.aksara.engine.knowledgegraph.GraphTraversalRequest
 import my.aksara.engine.knowledgegraph.KnowledgeGraphStore
 import my.aksara.engine.knowledgegraph.KnowledgeGraphTraversal
-import java.security.MessageDigest
 import kotlinx.coroutines.ensureActive
 
 /**
@@ -674,10 +673,7 @@ internal class UnifiedContextEngine(
         runCatching { embeddingRuntime.close() }
     }
 
-    private fun hash(value: String): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+    private fun hash(value: String): String = VectorMath.sourceHash(value)
 
     companion object {
         private const val TURN_NODE = "turn:"
