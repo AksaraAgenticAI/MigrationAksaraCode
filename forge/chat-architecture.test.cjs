@@ -3,7 +3,7 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
-const names=["ChatAutonomousRecovery","ChatAutonomousTurnRunner","ChatContextFingerprint","ChatContextMaintenance","ChatDerivedContextCoordinator","ChatDeviceLinkController","ChatInferencePayloadBuilder","ChatInferenceReducer","ChatInferenceTransport","ChatLocalEraseCoordinator","ChatMcpApprovalCoordinator","ChatProviderRefreshCoordinator","ChatSessionMutationCoordinator","ChatSessionPersistence","ChatState","ChatStreamCoordinator","ChatWorkspaceCheckpointCoordinator","ChatViewModel"];
+const names=["ChatAutonomousRecovery","ChatAutonomousTurnRunner","ChatContextFingerprint","ChatContextMaintenance","ChatDerivedContextCoordinator","ChatInferencePayloadBuilder","ChatInferenceReducer","ChatInferenceTransport","ChatLocalEraseCoordinator","ChatMcpApprovalCoordinator","ChatProviderRefreshCoordinator","ChatSessionMutationCoordinator","ChatSessionPersistence","ChatState","ChatStreamCoordinator","ChatWorkspaceCheckpointCoordinator","ChatViewModel"];
 const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat");
 const sources=()=>Object.fromEntries(names.map(name=>[name,fs.readFileSync(path.join(root,name+".kt"),"utf8")]));
 function ownershipErrors(sources) {
@@ -11,7 +11,7 @@ function ownershipErrors(sources) {
   const owners={
     SessionStore:"ChatViewModel",SessionContextStore:"ChatViewModel",PendingDraftStore:"ChatViewModel",
     VectorIndexStore:"ChatDerivedContextCoordinator",SqliteKnowledgeGraphStore:"ChatDerivedContextCoordinator",
-    UnifiedContextEngine:"ChatDerivedContextCoordinator",DeviceLinkSession:"ChatDeviceLinkController"
+    UnifiedContextEngine:"ChatDerivedContextCoordinator"
   };
   for(const [constructor,owner] of Object.entries(owners)) {
     const pattern=new RegExp("\\b"+constructor+"\\s*\\(","g");

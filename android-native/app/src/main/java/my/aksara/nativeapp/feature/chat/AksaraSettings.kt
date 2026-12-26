@@ -39,7 +39,7 @@ internal fun AksaraSettings(
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded=="Qibla"->expanded="Prayer Times";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
@@ -54,8 +54,6 @@ internal fun AksaraSettings(
                             "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");else->"Chat"}
                             "Tentang Aksara"->uiLabel("About","Tentang")
                             "Licences"->uiLabel("Licences","Lesen")
-                            "Prayer Times"->uiLabel("Prayer Times","Waktu Solat")
-                            "Qibla"->uiLabel("Qibla","Kiblat")
                             "Notification"->uiLabel("Notification","Notifikasi")
                             "Voice & Audio"->"Audio"
                             "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
@@ -78,7 +76,6 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster {
                             AdaptiveEntryRow(onAdaptive)
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
-                            AksaraSettingsRow(uiLabel("Prayer Times","Waktu Solat"),"prayer-times",{notice="";expanded="Prayer Times"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"customize",{expanded="customize";customizePage=""})
@@ -172,8 +169,6 @@ internal fun AksaraSettings(
                                     AksaraAboutContent{expanded="Licences"}
                                 }
                                 "Licences" -> AksaraSettingsCluster(readable=true) { Column(Modifier.padding(vertical=10.dp)) { OpenSourceNotices() } }
-                                "Prayer Times" -> my.aksara.nativeapp.feature.prayer.PrayerSettingsPage(onQibla={notice="";expanded="Qibla"})
-                                "Qibla" -> my.aksara.nativeapp.feature.prayer.QiblaPage()
                                 "Report a Problem" -> {
                                     AksaraReportIssuePage()
                                 }

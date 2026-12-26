@@ -28,7 +28,6 @@ internal class ChatLocalEraseCoordinator(
     private val incrementEraseEpoch: () -> Unit,
     private val readContext: () -> SavedConversationContext,
     private val writeContext: (SavedConversationContext) -> Unit,
-    private val deviceLink: ChatDeviceLinkController,
     private val workspaceCheckpoint: ChatWorkspaceCheckpointCoordinator,
     private val derivedContext: ChatDerivedContextCoordinator,
     private val ambient: AmbientController,
@@ -48,7 +47,6 @@ internal class ChatLocalEraseCoordinator(
         try {
             LocalModelOperationOwner.cancelAndJoin()
             ChatGptTrialOwner.erase(app)
-            deviceLink.clearLocal()
             withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(app).clearRegistrations() }
             withContext(Dispatchers.IO){
                 val notes=java.io.File(app.filesDir,"voice-notes")

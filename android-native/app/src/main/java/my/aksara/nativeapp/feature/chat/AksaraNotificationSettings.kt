@@ -56,7 +56,6 @@ private fun notificationIcon(channel:NotificationChannel,owner:String):String {
     return when {
         owner=="Mochy" -> "music"
         owner=="Stream" -> "video"
-        "prayer" in id -> "prayer-times"
         "update" in id||"download" in id||"model" in id -> "download"
         "runtime" in id||"cortex" in id||"terminal" in id -> "terminal"
         "listen" in id||"read" in id -> "reading-mode"

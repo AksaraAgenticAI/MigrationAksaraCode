@@ -30,7 +30,7 @@ test('Memory and reporting reuse existing actions with centered layouts and one 
 });
 test('Cortex settings pages are open pages that scroll as Settings does',()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace(),modal=read(chat+'AksaraGlassModal.kt');
- assert.match(c,/val open=runtimeEmpty\|\|title in setOf\("Settings",[^\n]*"System Monitor",[^\n]*"About Cortex"\)/);
+ assert.match(c,/val open=runtimeEmpty\|\|title in setOf\("Settings",[^\n]*"System Monitor",[^\n]*"About Cortex","Licences"\)/);
  assert.ok(c.includes('open=open)'));
  assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())'));
  assert.ok(modal.includes('if(!preferredHeight.isSpecified) Modifier.wrapContentHeight()'));

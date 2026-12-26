@@ -116,21 +116,14 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
     private val sessionMarks = ChatSessionMarksCoordinator(store, mutable)
-    private val deviceLink = ChatDeviceLinkController(
-        app, viewModelScope, nativeBridge,
-        canPoll = { !state.value.busy && !archiveMutation },
-        memoryEnabled = { savedContext.memoryEnabled },
-        contextReadable = { contextReadable },
-        linkNotice = ::linkNotice
-    )
-    private val inferencePayload = ChatInferencePayloadBuilder(app, mutable, deviceLink) { savedContext }
+    private val inferencePayload = ChatInferencePayloadBuilder(app, mutable) { savedContext }
     private val localErase = ChatLocalEraseCoordinator(
         app, mutable, store, contextStore, pendingStore, archiveMutex, contextMutex, pendingMutex,
         storageReadable = { storageReadable }, contextReadable = { contextReadable },
         pendingReadable = { pendingReadable }, archiveMutation = { archiveMutation },
         setArchiveMutation = { archiveMutation = it }, incrementEraseEpoch = { eraseEpoch++ },
         readContext = { savedContext }, writeContext = { savedContext = it },
-        deviceLink = deviceLink, workspaceCheckpoint = workspaceCheckpoint, derivedContext = derivedContext,
+        workspaceCheckpoint = workspaceCheckpoint, derivedContext = derivedContext,
         ambient = ambient, clearAttachment = { activeAttachment = null },
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
@@ -227,7 +220,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 mutable.update { it.copy(error = "Saved sessions could not be read yet. The original file is kept.", loaded = true) }
             }
         }
-        deviceLink.observeForeground()
         viewModelScope.launch {
             state.first{it.loaded}
             AutonomousMediaService.updates.collect{snapshot->
@@ -337,7 +329,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         if(!enabled){
             ambient.clearLocal()
-            deviceLink.stopShared()
             NativeThinkingBenchmark(getApplication<Application>()).clear()
             NativeRuntimeBus.clearSkillMetrics()
             derivedContext.scheduleClear()
@@ -468,11 +459,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         TurnAdmission.rejection(TurnAdmission.Facts(
             hasAttachment=input.hasAttachment,hasUploads=input.hasUploads,nativeDeterministic=nativeDeterministic,localOnly=localOnly,
             localQuestionBlank=localOnly&&LocalChatRoute.question(question).isBlank()))?.let{return refuse(it)}
-        if (state.value.busy || deviceLink.commandActive) return false
+        if (state.value.busy) return false
         deferredMemoryJob?.cancel()
         deferredMemoryJob=null
         deferredTurnMaintenance=null
-        if(!localOnly && handleLinkCommand(question))return true
         val publicPrefix=Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).find(question.trim())
         val publicOnly=publicPrefix!=null
         val publicQuestion=if(publicPrefix!=null)question.trim().substring(publicPrefix.range.last+1).trim()else question
@@ -1336,11 +1326,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     suspend fun eraseLocalData():Boolean = localErase.eraseLocalData()
 
-    private fun linkNotice(text:String){
-        // The command itself (including pairing secrets) never enters the conversation archive.
-        mutable.update{it.copy(error=text.take(350))}
-    }
-    private fun handleLinkCommand(question: String): Boolean = deviceLink.handleLinkCommand(question)
     private fun finishedAnswer(messages:List<Message>,id:String)=messages.any{it.id==id&&!it.incomplete&&it.text.isNotBlank()}
     /** The embedding model holds hundreds of megabytes outside the Java heap until it is closed. */
     override fun onCleared() { derivedContext.resetEngine() }

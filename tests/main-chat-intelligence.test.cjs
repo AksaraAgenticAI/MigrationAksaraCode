@@ -109,7 +109,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));
- const aboutCortex=cortex.slice(cortex.indexOf('private fun CortexAbout()'),cortex.indexOf('internal fun CortexStorageBrowser('));
+ const aboutCortex=cortex.slice(cortex.indexOf('private fun CortexAbout('),cortex.indexOf('internal fun CortexStorageBrowser('));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(aboutCortex,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
 });

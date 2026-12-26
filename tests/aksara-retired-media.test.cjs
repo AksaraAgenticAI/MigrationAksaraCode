@@ -25,9 +25,9 @@ test("retired media sources, services, dependencies and permissions are gone",()
   assert.ok(!fs.existsSync(path.join(root,p)),p);
  const manifest=read(app+"AndroidManifest.xml");
  assert.doesNotMatch(manifest,/MediaSessionService/);
- // Reading a book aloud (owner-approved 2026-12-25) and the azan at its prayer time (owner-approved 2026-12-26) are Aksara's only playback.
+ // Reading a book aloud (owner-approved 2026-12-25) is Aksara's only playback. The azan was removed by the owner on 2026-12-26.
  const playback=manifest.split("\n").filter(line=>/mediaPlayback/.test(line));
- assert.deepEqual(playback.map(line=>line.match(/android:name="([^"]+)"/)[1]).sort(),[".feature.library.BookListenService",".feature.prayer.AzanService"]);
+ assert.deepEqual(playback.map(line=>line.match(/android:name="([^"]+)"/)[1]).sort(),[".feature.library.BookListenService"]);
  const gradle=read("android-native/app/build.gradle.kts");
  for(const a of ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-session","media3-ui"]) assert.ok(!gradle.includes("androidx.media3:"+a+":"),a);
  assert.ok(!gradle.includes("androidx.media3"),"the integrations declare the media libraries they use");

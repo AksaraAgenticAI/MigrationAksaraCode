@@ -9,7 +9,7 @@ import my.aksara.nativeapp.core.storage.*
 
 /**
  * Answers a turn with the model installed on this device. Nothing here creates a transport or a session: no cloud
- * summary, connector, reflection, public search or device link can follow from it.
+ * summary, connector, reflection, or public search can follow from it.
  */
 internal class ChatOnDeviceTurn(private val host: ChatTurnHost) {
     private val app get() = host.app

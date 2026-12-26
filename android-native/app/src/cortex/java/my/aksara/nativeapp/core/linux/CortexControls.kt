@@ -25,7 +25,7 @@ import kotlinx.coroutines.*
 @Composable
 internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=false,content:@Composable ColumnScope.()->Unit) {
     // The settings pages are open: groups of glass over the blurred scene, the same as Chat's Settings.
-    val open=runtimeEmpty||title in setOf("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex")
+    val open=runtimeEmpty||title in setOf("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex","Licences")
     val preferred=when(title){
         "SSH"->androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library"->620.dp
@@ -36,7 +36,7 @@ internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=fals
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Backup"),refinedWallpaperOptics=title in setOf("Tutorial Library","Smart Clipboard"),open=open) {
         Column(if(open)Modifier.fillMaxWidth().padding(horizontal=10.dp) else (if(title=="SSH")Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)
+            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="About Cortex")uiLabel("About","Tentang") else if(title=="Licences")uiLabel("Licences","Lesen") else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; every other page scrolls here.
             val body=when(title) {
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()

@@ -1036,9 +1036,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             "dashboard"->open("dashboard")
             // The Weather widget.
             "weather"->open("weather")
-            // A prayer notification, and its Qibla button.
-            "prayer"->open("settings:Prayer Times")
-            "qibla"->open("settings:Qibla")
             "memory-summary"->open("settings:memory-summary")
             else->overlay=null
         }

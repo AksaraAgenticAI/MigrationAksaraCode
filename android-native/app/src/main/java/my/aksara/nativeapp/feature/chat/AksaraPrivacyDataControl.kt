@@ -88,8 +88,8 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
         }
     }
     if(confirmErase)AksaraConfirmDialog("Delete Local Chat Data","Padam Data Chat Setempat",
-        uiLabel("Deletes local chat history, Dreaming Memory, drafts, Voice Notes, saved AI provider credentials, MCP registrations and device links. Studio, profile, Cortex files and remote provider records are not deleted. This cannot be undone.",
-            "Memadam sejarah chat setempat, Dreaming Memory, draf, Nota Suara, kelayakan penyedia AI yang disimpan, pendaftaran MCP dan pautan peranti. Studio, profil, fail Cortex dan rekod penyedia di awan tidak dipadam. Tindakan ini tidak boleh dibuat asal."),
+        uiLabel("Deletes local chat history, Dreaming Memory, drafts, Voice Notes, saved AI provider credentials and MCP registrations. Studio, profile, Cortex files and remote provider records are not deleted. This cannot be undone.",
+            "Memadam sejarah chat setempat, Dreaming Memory, draf, Nota Suara, kelayakan penyedia AI yang disimpan dan pendaftaran MCP. Studio, profil, fail Cortex dan rekod penyedia di awan tidak dipadam. Tindakan ini tidak boleh dibuat asal."),
         uiLabel("Delete data","Padam data"),{confirmErase=false},{erasing=true;scope.launch{try{eraseResult=onErase()}finally{erasing=false}}},destructive=true)
 }
 @Composable private fun PrivacyNote(text:String)=AksaraText(text,size=13f,line=19f,color=AksaraUnifiedGlass.secondary)

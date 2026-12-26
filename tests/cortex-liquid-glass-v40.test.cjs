@@ -8,7 +8,7 @@ const p=fs.readFileSync(root+'CortexPanelProbe.kt','utf8');
 test('shared modal and fixed runtime layout',()=>{
  assert.match(s,/AksaraGlassModal\(onClose=onClose/);
  assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
- const about=s.slice(s.indexOf('private fun CortexAbout()'),s.indexOf('internal fun CortexStorageBrowser('));
+ const about=s.slice(s.indexOf('private fun CortexAbout('),s.indexOf('internal fun CortexStorageBrowser('));
  assert.ok(about.length>0,"About Cortex dialog block exists");
  assert.match(about,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
  assert.doesNotMatch(about,/CortexOrbit|animate|infiniteTransition|Animatable/);
