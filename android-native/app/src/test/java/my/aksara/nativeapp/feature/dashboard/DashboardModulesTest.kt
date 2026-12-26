@@ -8,7 +8,7 @@ class DashboardModulesTest {
         assertEquals(listOf(
             "Mochy" to "Music Player","Stream" to "Videos & Channels",
             "Editor" to "Video Projects","Studio" to "Generative Media",
-            "Today" to "Weather & Prayer","Browser" to "Explore the Web",
+            "Today" to "Weather & Prayer","Crypto" to "Bitcoin & News","Browser" to "Explore the Web",
             "Warden" to "Network Protection","Gutenberg" to "Classic Books",
             "Philosophy" to "Words of Wisdom","Typewriter" to "Drafts & Pages",
             "Literature" to "Puisi Gaya Bebas"

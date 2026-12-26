@@ -1,9 +1,5 @@
 package my.aksara.nativeapp.feature.today
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -17,14 +13,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
@@ -64,31 +56,20 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
 /** Show only one detail at a time; network requests are launched in the selected window. */
 @Composable internal fun TodayDetailWindow(
     kind:String,onClose:()->Unit,clock:java.time.ZonedDateTime,
-    prayer:TodayFeed<TodayPrayer>?,coins:TodayFeed<List<TodayCoin>>?,
+    prayer:TodayFeed<TodayPrayer>?,
     location:Location?,detailRepo:TodayDetailRepository,
     onPrayerZoneSelected:(String)->Unit={}
 ) {
     var monthly by remember(kind,prayer?.value?.zone) {
         mutableStateOf<TodayFeed<List<TodayPrayerDate>>?>(null)
     }
-    val marketContext=LocalContext.current
-    val marketRepo=remember(marketContext) { TodayMarketQuotes(marketContext) }
-    var market by remember(kind) { mutableStateOf<TodayMarketResult?>(null) }
-    var btcTrend by remember(kind) { mutableStateOf<TodayFeed<List<Double>>?>(null) }
     LaunchedEffect(kind,prayer?.value?.zone) {
         val zone=prayer?.value?.zone
         if(kind=="prayer" && !zone.isNullOrBlank())monthly=detailRepo.prayerMonth(zone)
     }
-    LaunchedEffect(kind) {
-        if(kind=="crypto") {
-            launch { market=marketRepo.quotes() }
-            launch { btcTrend=detailRepo.btcHistory() }
-        }
-    }
     val title=when(kind) {
         "calendar"->uiLabel("Calendar & Holidays","Kalendar & Cuti")
         "prayer"->uiLabel("Prayer Times & Reflections","Waktu Solat & Tazkirah")
-        "crypto"->uiLabel("Crypto Market & Shariah","Pasaran Kripto & Syariah")
         else->"AKSARA TODAY"
     }
     var showDiagnostics by remember(kind){mutableStateOf(false)}
@@ -100,27 +81,22 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
                 verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 val activeFeed:TodayFeed<*>?=when(kind) {
                     "prayer" -> prayer
-                    "crypto" -> coins
                     else -> null
                 }
                 if(activeFeed?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale data","Data lama"),size=11f,color=AksaraSemanticColour.warning)
                 when(kind) {
                     "calendar" -> CalendarDetail(clock,prayer?.value?.hijri,location)
                     "prayer" -> PrayerDetail(prayer,monthly,clock.toLocalTime(),onPrayerZoneSelected)
-                    "crypto" -> CryptoDetail(coins,market,btcTrend)
                 }
-                if(kind in setOf("calendar","prayer","crypto")) {
+                if(kind in setOf("calendar","prayer")) {
                     AksaraButton(if(showDiagnostics)uiLabel("Hide data information","Sembunyikan maklumat data") else uiLabel("Data information","Maklumat data"),{showDiagnostics=!showDiagnostics},Modifier.fillMaxWidth(),height=36.dp)
                 }
-                if(showDiagnostics && kind in setOf("calendar","prayer","crypto")) {
+                if(showDiagnostics && kind in setOf("calendar","prayer")) {
                     GlassSection(uiLabel("Data information","Maklumat data")) {
                         WindowLine(uiLabel("Source","Sumber"),when(kind) {
                             "calendar" -> "Malaysia Holiday API · JPM"
-                            "prayer" -> "JAKIM e-Solat"
-                            else -> "CoinGecko · CoinPaprika · SC Malaysia"
+                            else -> "JAKIM e-Solat"
                         })
-                        if(kind=="crypto"&&(market?.cached==true||coins?.fromCache==true))DetailNote(uiLabel("Cached prices","Harga cache"))
-                        if(kind=="crypto")DetailNote("SC Malaysia · sc.com.my/digital-assets · "+TodayShariahReference.checkedOn+". Asset status does not certify leveraged products or platforms. MATIC and POL require separate verification. Not investment advice or a fatwa.")
                         if(kind=="calendar")DetailNote("Holiday dates may change; verify official announcements.")
                         if(kind!="calendar")WindowLine(uiLabel("Status","Status"),when(activeFeed?.freshness) {
                             TodayFreshness.LIVE -> uiLabel("Received from source","Diterima daripada sumber")
@@ -250,44 +226,6 @@ internal fun formatDashboardHijri(raw:String):String {
     return if(year in 1300..1600&&day in 1..30&&month in 1..12) "$day ${names[month-1]} $year H" else raw
 }
 
-/** Inspect only actual source samples. Buttons provide the same navigation as tapping the plot. */
-@Composable private fun DashboardSampleChart(values:List<Double>,labels:List<String>,startAtFirst:Boolean=false,format:(Double)->String){
-    if(values.size<2||labels.size!=values.size||values.any{!it.isFinite()})return
-    var selected by remember(values,labels,startAtFirst){mutableIntStateOf(if(startAtFirst)0 else values.lastIndex)}
-    val low=values.minOrNull()?:return
-    val high=values.maxOrNull()?:return
-    val span=(high-low).coerceAtLeast(0.000001)
-    val ink=AksaraSemanticColour.primary
-    val marker=AksaraSemanticColour.information
-    val previousSample=uiLabel("Previous sample","Sampel sebelumnya")
-    val nextSample=uiLabel("Next sample","Sampel seterusnya")
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-        AksaraButton("",{selected=(selected-1).coerceAtLeast(0)},Modifier.size(44.dp).semantics{contentDescription=previousSample},icon="arrow-left",enabled=selected>0)
-        Column(horizontalAlignment=Alignment.CenterHorizontally){
-            AksaraRoleText(format(values[selected]),AksaraTypeRole.METRIC,tabularNums=true)
-            DetailNote(labels[selected])
-        }
-        AksaraButton("",{selected=(selected+1).coerceAtMost(values.lastIndex)},Modifier.size(44.dp).semantics{contentDescription=nextSample},icon="arrow-right",enabled=selected<values.lastIndex)
-    }
-    Canvas(Modifier.fillMaxWidth().height(90.dp).pointerInput(values){
-        detectTapGestures{position->selected=(position.x/size.width.coerceAtLeast(1)*values.lastIndex+0.5f).toInt().coerceIn(0,values.lastIndex)}
-    }){
-        val inset=5.dp.toPx()
-        fun point(index:Int):Offset=Offset(inset+(size.width-2*inset)*index/values.lastIndex,
-            inset+(size.height-2*inset)*(1f-((values[index]-low)/span).toFloat()))
-        val path=Path()
-        values.indices.forEach{index->val p=point(index);if(index==0)path.moveTo(p.x,p.y)else path.lineTo(p.x,p.y)}
-        drawPath(path,color=ink,style=Stroke(width=2.dp.toPx(),cap=StrokeCap.Round))
-        val p=point(selected)
-        drawLine(marker.copy(alpha=.45f),Offset(p.x,0f),Offset(p.x,size.height),strokeWidth=1.dp.toPx())
-        drawCircle(marker,radius=4.dp.toPx(),center=p)
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-        DetailNote(uiLabel("Min: ","Min: ")+format(low));DetailNote(uiLabel("Max: ","Maks: ")+format(high))
-    }
-}
-
-/** Actual Open-Meteo temperature samples, never a synthetic activity sparkline. */
 private val reminders=listOf(
     "Periksa niat sebelum memulakan tugas. Perkara kecil juga bernilai apabila dibuat dengan amanah.",
     "Luangkan beberapa minit untuk menilai cara kita melayani orang lain hari ini.",
@@ -375,68 +313,6 @@ private val reminders=listOf(
             }
             if(entries.size>7)AksaraButton(if(allDays)uiLabel("Show less","Ringkaskan") else uiLabel("Show all","Lihat semua")+" "+entries.size+" "+uiLabel("days","hari"),
                 {allDays=!allDays},Modifier.fillMaxWidth(),height=34.dp,size=10f)
-        }
-    }
-}
-
-/** Only genuine BTC/USD historical samples may be plotted. */
-@Composable private fun MarketPriceChart(prices:List<Double>) {
-    if(prices.size<2)return
-    DashboardSampleChart(prices,prices.indices.map{"Sample ${it+1} / ${prices.size}"}){String.format(Locale.US,"USD %,.2f",it)}
-}
-
-@Composable private fun CryptoDetail(
-    coins:TodayFeed<List<TodayCoin>>?,market:TodayMarketResult?,
-    trend:TodayFeed<List<Double>>?
-) {
-    var search by remember { mutableStateOf("") }
-    var onlySc by remember { mutableStateOf(true) }
-    GlassSection("") {
-
-        AksaraGlobalSearchField(search,{search=it},contentDescription=uiLabel("Search assets","Cari aset"),maxLength=60)
-        val sc=uiLabel("SC Listed","SC sahaja");val allAssets=uiLabel("All Assets","Semua aset")
-        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf(sc,allAssets),if(onlySc)sc else allAssets){onlySc=it==sc}
-    }
-    GlassSection(uiLabel("BTC · 24H","Graf BTC 24 jam")) {
-        val prices=trend?.value
-        if(prices==null)DetailNote(if(trend==null)uiLabel("Loading BTC history…","Memuatkan sejarah harga CoinGecko…")
-            else uiLabel("Price history unavailable.","Sejarah harga tidak tersedia. Graf tidak direka secara sintetik."))
-        else {
-            MarketPriceChart(prices)
-
-        }
-    }
-    val known=TodayShariahReference.listed+TodayShariahReference.unverified
-    // SC status and public market prices are separate independently sourced records.
-    val extras=coins?.value.orEmpty().filter { coin -> known.none{it.symbol==coin.symbol} }
-        .map { TodayShariahCoin(it.symbol,it.symbol,"") }
-    val all=(known+extras).filter {
-        (it.symbol.contains(search,true)||it.name.contains(search,true)) &&
-            (!onlySc || TodayShariahReference.status(it.symbol).startsWith("Patuh"))
-    }
-    GlassSection(uiLabel("Digital Assets","Aset digital")+" ("+all.size+")") {
-        if(all.isEmpty())DetailNote(uiLabel("No matching assets.","Tiada aset sepadan dengan carian."))
-        all.forEach { asset ->
-            val quote=market?.quotes?.get(asset.symbol)
-            val fallback=coins?.value?.firstOrNull { it.symbol==asset.symbol }
-            val usd=quote?.usd ?: fallback?.usd
-            val change=quote?.change24h ?: fallback?.change24h
-            Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    AksaraText(asset.name+" ("+asset.symbol+")",Modifier.weight(1f),
-                        size=11.5f,weight=650)
-                    AksaraText(usd?.let{String.format(Locale.US,
-                        if(it<0.01)"$%.6f" else if(it<1)"$%.4f" else "$%.2f",it)}
-                        ?: uiLabel("Price unavailable","Harga tiada"),size=10f,color=muted)
-                    if(change!=null)CryptoChangeText(change)
-                }
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    val status=TodayShariahReference.status(asset.symbol)
-                    AksaraText(if(status.startsWith("Patuh"))uiLabel("Shariah Compliant","Patuh Syariah") else uiLabel("Not verified","Belum disahkan"),Modifier.weight(1f),size=10.5f,color=muted)
-                }
-                if(asset.symbol=="MATIC")DetailNote(uiLabel("MATIC and POL require separate status verification.","Token MATIC lama telah beralih kepada POL. Status Syariah POL perlu semakan berasingan; harga POL tidak dipaparkan sebagai MATIC."))
-            }
-            Spacer(Modifier.height(6.dp))
         }
     }
 }

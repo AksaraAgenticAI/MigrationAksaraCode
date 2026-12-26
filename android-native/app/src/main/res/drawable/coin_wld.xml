@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for AKSARA after the Worldcoin mark -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp"
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:pathData="M16 0A16 16 0 1 1 16 32A16 16 0 1 1 16 0ZM16 6.2A9.8 9.8 0 1 1 16 25.8A9.8 9.8 0 1 1 16 6.2ZM16.9 8.1A7.95 7.95 0 0 1 23.9 15.05L12.45 15.05A4.3 4.3 0 0 1 16.6 11.9L20.9 11.9L20.9 10L16.6 10A6.2 6.2 0 0 0 10.5 15.05L8.1 15.05A7.95 7.95 0 0 1 16.9 8.1ZM8.1 16.95L10.5 16.95A6.2 6.2 0 0 0 16.6 22L20.9 22L20.9 20.1L16.6 20.1A4.3 4.3 0 0 1 12.45 16.95L23.9 16.95A7.95 7.95 0 0 1 8.1 16.95Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd"/>
+</vector>

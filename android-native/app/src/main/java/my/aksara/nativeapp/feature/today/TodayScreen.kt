@@ -35,6 +35,8 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
+import my.aksara.nativeapp.feature.crypto.CoinLogo
+import my.aksara.nativeapp.feature.crypto.CryptoExperience
 import my.aksara.nativeapp.feature.weather.WeatherExperience
 import my.aksara.nativeapp.feature.weather.WeatherSummary
 import my.aksara.nativeapp.feature.weather.WeatherViewModel
@@ -51,13 +53,6 @@ private val todayMuted get()=AksaraUnifiedGlass.secondary
 private val todayHighlight get()=AksaraUnifiedGlass.highlightInk
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
-private fun todayCoinArtwork(symbol:String):String=when(symbol.uppercase(Locale.US)) {
-    "BTC" -> "btc"
-    "ETH" -> "eth"
-    "SOL" -> "sol"
-    else -> "crypto-market"
-}
-
 private fun money(value:Double):String=NumberFormat.getCurrencyInstance(Locale.US).apply {
     maximumFractionDigits=when{value<1.0->4;value<1000.0->2;else->0}
 }.format(value)
@@ -383,7 +378,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                                 val coin=coins[symbol]
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        AksaraIcon(todayCoinArtwork(symbol),Modifier.size(13.dp),AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
+                                        CoinLogo(symbol,14.dp)
                                         AksaraText(symbol,size=11f,line=15f,weight=600,color=todayMuted)
                                     }
                                     AksaraText(coin?.usd?.let(::money)?:"—",size=15f,line=19f,weight=650,tabularNums=true,maxLines=1,softWrap=false)
@@ -410,10 +405,11 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             AksaraModalFocusLayer(scene,detailFocus,Modifier.fillMaxSize())
             if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
             if(detailWindow=="weather")WeatherExperience(onClose={closeDetail()})
+            else if(detailWindow=="crypto")CryptoExperience(onClose={closeDetail()})
             else if(!showLocationDialog) {
                 TodayDetailWindow(
                     kind=detailWindow!!,onClose={closeDetail()},clock=clock,
-                    prayer=dashboard.prayer,coins=dashboard.crypto,
+                    prayer=dashboard.prayer,
                     location=dashboard.latestLocation,detailRepo=detailRepo,
                     onPrayerZoneSelected={ zone ->
                         val selected=zone.takeIf { it.isNotBlank() }

@@ -41,6 +41,7 @@
   {"name":"Backup & Restore","section":"backup-restore","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/backup/BackupDialog.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatBackupCoordinator.kt"]},
   {"name":"Picture Card","section":"writing-studio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/card/PoemCardDialog.kt"]},
   {"name":"Weather","section":"dashboard-widgets","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/weather/WeatherExperience.kt"]},
+  {"name":"Crypto","section":"dashboard-widgets","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/crypto/CryptoExperience.kt"]},
   {"name":"Mochy","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"]},
   {"name":"Stream","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"]},
   {"name":"Editor","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"]},

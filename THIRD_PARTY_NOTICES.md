@@ -111,6 +111,16 @@ Local, monochrome vectors only; nothing is loaded remotely. Names and marks belo
 | OVHcloud | res/drawable/ic_provider_ovhcloud.xml | Path unmodified from simple-icons 16.41.0 (CC0-1.0), "ovh"; upstream cites ovh.com/ca/en/newsroom |
 | BlockRun | res/drawable/ic_provider_blockrun.xml | Geometry of the official blockrun.ai/icon.svg |
 
+### Coin marks
+
+The Crypto page and Today show each coin with a local white mark. Names and marks belong to their owners and only identify the coin.
+
+| Coins | Asset | Source and license |
+|---|---|---|
+| BTC, ETH, XRP, LTC, BCH, SOL, ADA, LINK, UNI, MATIC, AVAX, DOT, ATOM, XLM, SNX, MKR, CRV, AAVE, ALGO, GRT | res/drawable/coin_*.xml | Paths unmodified (every number written apart, as Android requires) from cryptocurrency-icons 0.18.1 (CC0-1.0) |
+| NEAR, HBAR | res/drawable/coin_near.xml, coin_hbar.xml | simple-icons 16.41.0 (CC0-1.0), "near" (made smaller and cut out of a disc) and "hedera" (scaled) |
+| WLD | res/drawable/coin_wld.xml | Drawn for AKSARA after the Worldcoin mark; no free source was found |
+
 ## Licence inventory of a published release
 
 [docs/licenses](docs/licenses/README.md) lists the owner, licence and source of every file in a published APK and its Ubuntu archive: applications, libraries, native code, AI models, fonts, pictures, Ubuntu packages and tools. It also names the open problems and the conditions Aksara must keep. `android-native/ci/license_ledger.py` writes it and stops when a file has no owner.
@@ -143,6 +153,8 @@ Cortex's Apache-2.0 license applies to the Cortex project, not the entire Ubuntu
 ## Content fetched on request
 
 Project Gutenberg book texts and cover images are requested from www.gutenberg.org by the user's device and kept in app-private storage; none is packaged in the APK. Project Gutenberg's own terms apply to them, and copyright status outside the United States depends on the reader's country. No clearance of individual cover images is claimed. The library hero, generated covers, weather scenes, typewriter artwork and typewriter sounds are drawn or synthesised by this repository's own code.
+
+The Crypto page requests prices from CoinGecko (named on the page) and headlines from the public RSS feed of Cointelegraph, directly from the user's device. Only the headline, its time and its link are shown, with the publisher named; articles open on the publisher's own site. Headlines are not stored and not sent to an AI provider: Cointelegraph's terms, read on 26 December 2026, keep its content for personal use and away from AI systems.
 
 ## Maintainer release checklist
 

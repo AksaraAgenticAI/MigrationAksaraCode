@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple Icons 16.41.0, CC0-1.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp"
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:pathData="M16 0A16 16 0 1 1 16 32A16 16 0 1 1 16 0ZM22.421 7.84c-0.605 0 -1.166 0.313 -1.482 0.828l-3.412 5.065a0.362 0.362 0 0 0 0.539 0.476l3.358 -2.912a0.136 0.136 0 0 1 0.227 0.103v9.119a0.136 0.136 0 0 1 -0.241 0.087L11.26 8.455A1.737 1.737 0 0 0 9.933 7.84h-0.354A1.739 1.739 0 0 0 7.84 9.579v12.842a1.739 1.739 0 0 0 3.22 0.91l3.412 -5.065a0.362 0.362 0 0 0 -0.539 -0.476l-3.358 2.912a0.136 0.136 0 0 1 -0.226 -0.103V11.479a0.136 0.136 0 0 1 0.241 -0.087l10.148 12.152c0.33 0.39 0.816 0.615 1.327 0.616h0.354A1.739 1.739 0 0 0 24.16 22.423V9.579A1.739 1.739 0 0 0 22.421 7.84Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd"/>
+</vector>

@@ -37,3 +37,11 @@ One-ink vectors bundled with the app; nothing is loaded remotely. Names and mark
 - BlockRun: Geometry of the official blockrun.ai/icon.svg.
 
 The LobeHub MIT text ships at `licenses/LobeHub-Brand-Icons-MIT.txt`; the LLMFaucet MIT text is the same license with the copyright line above.
+
+## Coin marks
+
+White local marks on the Crypto page and in Today. Names and marks belong to their owners and are used only to identify each coin.
+
+- NEAR and HBAR: simple-icons 16.41.0 (CC0-1.0), "near" (made smaller and cut out of a disc) and "hedera" (scaled).
+- WLD: drawn for AKSARA after the Worldcoin mark.
+- All others: paths unmodified from cryptocurrency-icons 0.18.1 (CC0-1.0).

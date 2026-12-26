@@ -33,6 +33,7 @@ internal object DashboardModules {
     const val GUTENBERG_ROUTE="gutenberg"
     const val PHILOSOPHY_ROUTE="quote-library"
     const val TODAY_ROUTE="today"
+    const val CRYPTO_ROUTE="crypto"
 
     val all=listOf(
         DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY,artwork=R.drawable.dashboard_mochy),
@@ -40,6 +41,7 @@ internal object DashboardModules {
         DashboardModule("editor","Editor","Video Projects","video-editor",activity=EDITOR_ACTIVITY,artwork=R.drawable.dashboard_editor),
         DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE,artwork=R.drawable.dashboard_studio),
         DashboardModule("today","Today","Weather & Prayer","calendar",route=TODAY_ROUTE,artwork=R.drawable.dashboard_today),
+        DashboardModule("crypto","Crypto","Bitcoin & News","crypto-market",route=CRYPTO_ROUTE,artwork=R.drawable.dashboard_crypto),
         DashboardModule("browser","Browser","Explore the Web","browser",activity=BROWSER_ACTIVITY,artwork=R.drawable.dashboard_browser),
         DashboardModule("firewall","Warden","Network Protection","network-shield",activity=FIREWALL_ACTIVITY,artwork=R.drawable.dashboard_warden),
         DashboardModule("gutenberg","Gutenberg","Classic Books","book",route=GUTENBERG_ROUTE,artwork=R.drawable.dashboard_gutenberg),

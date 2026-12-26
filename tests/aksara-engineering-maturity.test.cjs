@@ -62,6 +62,9 @@ test("Today opens its calendar, prayer and market details and keeps wallpaper an
   for(const key of ["weather","calendar","prayer","crypto"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
   // Weather opens its own page from here, GitHub lives in Update, and the map is gone.
   assert.match(s,/if\(detailWindow=="weather"\)WeatherExperience\(onClose=\{closeDetail\(\)\}\)/);
+  // Crypto is one page, whether Today or its own card opens it.
+  assert.match(s,/else if\(detailWindow=="crypto"\)CryptoExperience\(onClose=\{closeDetail\(\)\}\)/);
+  assert.doesNotMatch(d,/crypto/i);
   for(const key of ["clock","development","map"])assert.ok(!s.includes('"'+key+'"'),key);
   assert.match(s,/PrayerRow\(name,shown,if\(upcoming\)countdown\?\.second else null/);
   assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\)\)/);

@@ -35,6 +35,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 | Editor | Edits video on several tracks, with effects, transitions, captions and keyframes, and exports on the phone. An image or video from Studio opens in it as a new project. |
 | Studio | Generates images from a prompt. Generating video needs a compatible provider. |
 | Today | The weather now with its forecast hour by hour and day by day, prayer times on the line of the day, the date with its Hijri date, the next public holiday, crypto prices and home-screen widgets. |
+| Crypto | Bitcoin in US dollars and ringgit with a chart of a day, a week, a month or a year, the prices of the coins on the SC Malaysia list with their Shariah status, and news headlines that open in Browser. Nothing is bought or sold. |
 | Browser | Tabs, bookmarks, incognito and downloads, with ads blocked from the start. |
 | Warden | Blocks network access per app and filters domains. It starts only after you allow Android's VPN request. |
 | Gutenberg | Classic public-domain books, downloaded for reading offline. |
