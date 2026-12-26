@@ -225,6 +225,7 @@ private object LiveArtwork {
     private val cache = object : android.util.LruCache<Int, Bitmap>(40 shl 20) {
         override fun sizeOf(key: Int, value: Bitmap) = value.allocationByteCount
     }
+    fun forget() = cache.evictAll()
     fun cached(maps: List<LiveMap>): List<Bitmap>? = maps.map { cache.get(it.resource) ?: return null }
     @Volatile var warming = false
     private val reading = java.util.concurrent.ConcurrentHashMap<Int, Any>()
@@ -237,6 +238,9 @@ private object LiveArtwork {
         }.getOrNull()?.also { cache.put(map.resource, it) }
     }
 }
+
+/** A wallpaper on screen holds its own pictures; this only stops them being kept for later. */
+internal fun forgetLiveArtwork() = LiveArtwork.forget()
 
 /**
  * Reads the pictures of the chosen live wallpaper side by side while Android still shows the splash, long before the

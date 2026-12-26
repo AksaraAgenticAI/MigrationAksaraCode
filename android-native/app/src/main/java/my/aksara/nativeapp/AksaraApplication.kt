@@ -16,6 +16,7 @@ import dev.warden.WardenApp
 import java.io.File
 import my.aksara.nativeapp.core.apps.AppExits
 import my.aksara.nativeapp.core.apps.AppPresence
+import my.aksara.nativeapp.core.apps.HiddenMemory
 import my.aksara.nativeapp.core.design.AppLanguage
 import my.aksara.nativeapp.core.design.integratedLook
 import my.aksara.nativeapp.feature.dashboard.IslandInApps
@@ -41,6 +42,7 @@ class AksaraApplication : MochyHostApplication(), Configuration.Provider {
         if (process == BrowserApp.INCOGNITO_PROCESS) BrowserApp.forgetIncognito(this)
         // Two processes may not share one WebView data directory.
         if (process.isNotEmpty() && Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(process.drop(1))
+        if (process.isEmpty()) HiddenMemory.follow(this)
         when (process) {
             ConcatApplication.PROCESS -> ConcatApplication.start(this) { integratedLook(this) }
             WardenApp.PROCESS -> WardenApp.start(this) { integratedLook(this) }

@@ -7,14 +7,17 @@ import com.duckduckgo.translatekit.TranslationModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 
 /** Single owner of the native Bergamot engine for packaged and downloaded models. Call off the main thread. */
 internal object BergamotRuntime {
     /** A conversation goes both ways, so the two directions stay open between its sentences. */
-    private val models=KeptModels<ModelSpec,TranslationModel>(2,90_000L,CoroutineScope(SupervisorJob()+Dispatchers.Default)){it.close()}
+    private val housekeeping=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+    private val models=KeptModels<ModelSpec,TranslationModel>(2,90_000L,housekeeping){it.close()}
     /** Also needed when the files of a model are replaced or removed. */
     fun release()=models.release()
+    fun releaseWarm(){housekeeping.launch{release()}}
     @Synchronized fun prepare(context:Context) {
         if(!TranslateKit.isInitialized())try{TranslateKit.init(context.applicationContext)}
         catch(e:LinkageError){throw IllegalStateException("Bergamot runtime unavailable",e)}
