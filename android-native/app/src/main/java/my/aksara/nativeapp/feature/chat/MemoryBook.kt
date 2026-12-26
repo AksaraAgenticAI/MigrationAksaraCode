@@ -24,7 +24,7 @@ internal object MemoryBook {
 
     /** [dream] is set only for what came from an AI answer; everything else is the owner's. */
     data class Entry(val line:String,val topic:String,val text:String,val group:Group,val at:Long=0,val changes:Int=0,
-        val typed:Boolean=false,val dream:DreamingKnowledge.Entry?=null,val person:KnownPerson?=null)
+        val typed:Boolean=false,val dream:DreamingKnowledge.Entry?=null,val person:KnownPerson?=null,val revision:Int=0)
 
     private fun rows(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().filter{it.isNotBlank()}
     private fun key(topic:String)=NativeMemoryIntegrity.topicKey(topic)
@@ -48,7 +48,7 @@ internal object MemoryBook {
             val stamp=byTopic[key(topic)]
             val person=MemoryPeople.of(line)
             Entry(line,topic,person?.name?:line.substringAfter(" => ").trim(),if(person!=null)Group.PEOPLE else if(key(topic).startsWith("projek"))Group.PROJECTS else Group.FACTS,
-                stamp?.at?:0,stamp?.previous?.size?:0,stamp!=null&&stamp.sourceMessageId.isBlank(),person=person)
+                stamp?.at?:0,stamp?.previous?.size?:0,stamp!=null&&stamp.sourceMessageId.isBlank(),person=person,revision=stamp?.revision?:0)
         }
     }
     fun of(entries:List<Entry>,group:Group)=if(group==Group.DISAGREE)entries.filter{it.dream?.conflict==true} else entries.filter{it.group==group}
@@ -56,8 +56,17 @@ internal object MemoryBook {
     fun rivals(entries:List<Entry>,entry:Entry)=entry.dream?.takeIf{it.conflict&&it.slot.isNotBlank()}?.let{own->
         entries.filter{it.line!=entry.line&&it.dream?.slot==own.slot&&it.dream.kind==own.kind}}.orEmpty()
 
-    /** Points at a saved note without saying what is in it. It stays the same when the value of a fact changes. */
-    fun ref(line:String):String {
+    /** Points at a saved note as it is now, without saying what is in it: which note, and which writing of it. A fact is
+     * marked with its revision and the time of it, so a later value, or the same subject told again after it was
+     * forgotten, is never taken for the one that was used. An answer and a free note are found by their own words. */
+    fun ref(entry:Entry)=subject(entry.line)+mark(entry)?.let{"@$it"}.orEmpty()
+    private fun mark(entry:Entry):String?=when{
+        entry.dream!=null->null
+        entry.group==Group.SKILLS->entry.text.hashCode().toUInt().toString()
+        topicOf(entry.line)!=null->"${entry.revision}.${entry.at}"
+        else->null
+    }
+    private fun subject(line:String):String {
         val dream=DreamingKnowledge.decode(line)
         val subject=when{
             dream!=null->"answer:"+dream.source+":"+DreamingKnowledge.normalized(dream.text)
@@ -66,15 +75,23 @@ internal object MemoryBook {
         }
         return java.security.MessageDigest.getInstance("SHA-256").digest(subject.toByteArray(Charsets.UTF_8)).take(8).joinToString(""){"%02x".format(it)}
     }
-    /** The notes behind [refs], in that order. What was forgotten or rewritten since is simply not there. */
-    fun find(entries:List<Entry>,refs:List<String>):List<Entry> = entries.associateBy{ref(it.line)}.let{known->refs.mapNotNull(known::get)}
+    /** The notes behind some references: those that still say what they said, those with another value since, and how many
+     * are no longer there. */
+    data class Found(val same:List<Entry>,val changed:List<Entry>,val gone:Int)
+    /** [at] is when the references were noted. Build 793 noted no revision, so there only a later time tells a change. */
+    fun find(entries:List<Entry>,refs:List<String>,at:Long):Found {
+        val known=entries.associateBy{subject(it.line)}
+        val (same,changed)=refs.mapNotNull{ref->known[ref.substringBefore('@')]?.let{ref to it}}
+            .partition{(ref,entry)->if('@' in ref)ref==ref(entry) else mark(entry)==null||entry.at<=at}
+        return Found(same.map{it.second},changed.map{it.second},refs.size-same.size-changed.size)
+    }
     /** What of [notes] is in the text a question was sent with. An age that a birth date makes counts as the birth date. */
-    fun used(notes:String,delivered:String):List<String> {
-        val rows=rows(notes);val known=rows.map(::ref).toSet()
-        val answers=rows.mapNotNull{line->DreamingKnowledge.decode(line)?.let{it.text to ref(line)}}
+    fun used(notes:String,delivered:String,stamps:List<FactStamp> = emptyList()):List<String> {
+        val rows=rows(notes);val known=entries(notes,stamps).associate{subject(it.line) to ref(it)}
+        val answers=rows.mapNotNull{line->DreamingKnowledge.decode(line)?.let{it.text to known[subject(line)]}}
         return delivered.lines().filter{it.isNotBlank()}.mapNotNull{line->
             if(line.startsWith(DreamingKnowledge.DELIVERY))answers.firstOrNull{line.endsWith(it.first)}?.second
-            else (if(topicOf(line)?.let(::key)=="umur")OwnerBirth.row(rows)?.let(::ref) else null)?:ref(line).takeIf{it in known}
+            else (if(topicOf(line)?.let(::key)=="umur")OwnerBirth.row(rows)?.let{known[subject(it)]} else null)?:known[subject(line)]
         }.distinct().take(my.aksara.nativeapp.core.storage.LearningLedger.MAX_REFS)
     }
 

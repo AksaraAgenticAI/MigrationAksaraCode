@@ -51,8 +51,12 @@ internal class UpdateFiles(private val directory:File) {
     /** The install session that Android was given and has not answered. It outlives this process, as Android's question does. */
     private val handed=File(directory,"install-session")
     var session:Int?
-        get()=runCatching{handed.readText().trim().toInt()}.getOrNull()
+        get()=runCatching{handed.readText().substringBefore(' ').trim().toInt()}.getOrNull()
         set(value){if(value==null)handed.delete() else handed.writeText(value.toString())}
+    /** Whether Android has put its question about this [session]. Without one, nobody can have pressed Cancel. */
+    val asked get()=runCatching{handed.readText().endsWith(ASKED)}.getOrDefault(false)
+    fun questioned(){session?.let{handed.writeText("$it$ASKED")}}
+    private companion object{const val ASKED=" asked"}
     fun clear(){directory.listFiles()?.forEach{it.delete()}}
 }
 

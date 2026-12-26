@@ -64,7 +64,7 @@ internal class ChatTurnHost(
     /** Notes which saved notes go with this question. Only while memory is on; an answer without it says nothing about it. */
     fun noteMemoryUsed(turn: ChatTurn, delivered: String) {
         if (!memoryAvailable || !turn.isCurrent) return
-        val refs = MemoryBook.used(savedContext.memoryNotes, delivered)
+        val refs = MemoryBook.used(savedContext.memoryNotes, delivered, savedContext.learning.factStamps)
         state.update { value -> value.copy(messages = value.messages.map { if (it.id == turn.assistant.id) it.copy(memoryUsed = refs) else it }) }
     }
 

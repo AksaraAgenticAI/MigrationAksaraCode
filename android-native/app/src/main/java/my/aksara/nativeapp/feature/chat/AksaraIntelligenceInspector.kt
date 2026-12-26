@@ -37,16 +37,18 @@ internal enum class InspectorSection(val label:String){INSPECTOR("Inspector"),EV
     }
 }
 
-/** How many saved notes went with the question; a tap shows which. A note forgotten since is not shown again. */
+/** How many saved notes went with the question; a tap shows which. A note with another value since is named without that
+ * value, because the answer never saw it, and a forgotten one is only counted. */
 @Composable private fun MemoryUsed(state:ChatState,answer:Message) {
     val refs=answer.memoryUsed?:return
     var open by rememberSaveable(answer.id){mutableStateOf(false)}
-    val notes=remember(open,refs,state.memoryNotes){if(open)MemoryBook.find(MemoryBook.entries(state.memoryNotes),refs) else emptyList()}
+    val notes=remember(open,refs,state.memoryNotes,state.learning.factStamps){if(open)MemoryBook.find(MemoryBook.entries(state.memoryNotes,state.learning.factStamps),refs,answer.at) else null}
     AksaraSettingsAlignedRow(uiLabel("Memory Used","Memori Digunakan"),{if(refs.isNotEmpty())open=!open},
         trailing={AksaraText(refs.size.toString(),size=14f,weight=600)}){AksaraIcon("memory",Modifier.size(21.dp),AksaraColors.foregroundInk)}
-    if(open)Column(Modifier.fillMaxWidth().padding(start=34.dp,bottom=8.dp).aksaraMotionEntrance("memory-used"),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        notes.forEach{AksaraText(it.text,size=13f,line=19f)}
-        if(notes.size<refs.size)AksaraText(uiLabel("${refs.size-notes.size} changed by hand or forgotten since","${refs.size-notes.size} telah diubah sendiri atau dilupakan"),size=12f,line=17f,color=AksaraColors.muted)
+    if(notes!=null)Column(Modifier.fillMaxWidth().padding(start=34.dp,bottom=8.dp).aksaraMotionEntrance("memory-used"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        notes.same.forEach{AksaraText(it.text,size=13f,line=19f)}
+        notes.changed.forEach{AksaraText((it.person?.name?:it.topic)+uiLabel(" · changed since this answer"," · berubah selepas jawapan ini"),size=12f,line=17f,color=AksaraColors.muted)}
+        if(notes.gone>0)AksaraText(uiLabel("${notes.gone} rewritten or forgotten since","${notes.gone} telah ditulis semula atau dilupakan"),size=12f,line=17f,color=AksaraColors.muted)
     }
     Spacer(Modifier.height(9.dp))
 }

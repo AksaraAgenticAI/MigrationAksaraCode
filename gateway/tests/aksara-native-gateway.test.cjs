@@ -477,6 +477,20 @@ test("table profile preserves quoted CSV and missing cells",()=>{
  assert.equal(A.table("plain text"),null);
 });
 
+test("a table profile calculates exactly and says when a mean is rounded",()=>{
+ const A=require("../netlify/functions/aksara-native-analysis-v5");
+ const of=(...cells)=>{const {count,min,max,sum,mean,meanRounded}=A.table(["id,amount",...cells.map(x=>"r,"+x)].join("\n")).stats[1];return {count,min,max,sum,mean,meanRounded};};
+ assert.deepEqual(of("0.1","0.2"),{count:2,min:0.1,max:0.2,sum:0.3,mean:0.15,meanRounded:undefined});
+ // 9007199254740993 is no JSON number that JavaScript can hold, so its digits are text.
+ assert.deepEqual(of("9007199254740993","1"),{count:2,min:1,max:"9007199254740993",sum:9007199254740994,mean:4503599627370497,meanRounded:undefined});
+ assert.deepEqual(of("1.10","2.20","3.30"),{count:3,min:1.1,max:3.3,sum:6.6,mean:2.2,meanRounded:undefined});
+ assert.deepEqual(of("-.5","+0.25","0"),{count:3,min:-0.5,max:0.25,sum:-0.25,mean:-0.083333333333,meanRounded:true});
+ assert.deepEqual(of("-1","1"),{count:2,min:-1,max:1,sum:0,mean:0,meanRounded:undefined});
+ assert.equal(of("1","1","0").mean,0.666666666667);
+ // Half a unit in the last place goes to the even digit.
+ assert.equal(of("0.000000000001","0").mean,0);assert.equal(of("0.000000000003","0").mean,"0.000000000002");
+ assert.equal(A.table("id,amount\nr,"+"9".repeat(41)).stats[1].numeric,false);
+});
 test("a table profile covers every supplied row and never calls a cut table complete",()=>{
  const A=require("../netlify/functions/aksara-native-analysis-v5");
  const rows=n=>["id,amount",...Array.from({length:n},(_,i)=>(i+1)+",1")].join("\n");

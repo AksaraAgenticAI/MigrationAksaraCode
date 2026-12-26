@@ -279,6 +279,37 @@ class UpdateEngineTest {
             assertFalse("It is answered once",engine.installResult(session,outcome));assertNull(files.session)
         }
     }
+    /** The process ends after Android was given the session and before it said anything. */
+    private suspend fun recreatedUnasked():Pair<UpdateEngine,Int> {
+        val first=engine();first.offered();first.downloadAndInstall()
+        withTimeout(10_000){while(device.committed==0)delay(5)}
+        return engine() to files.session!!
+    }
+    @Test fun aRefusalWithoutAQuestionIsNotACancellationInANewProcess()=run{
+        // The answer itself starts the new process.
+        for(refusal in listOf(InstallOutcome.ABORTED,InstallOutcome.BLOCKED,InstallOutcome.FAILED)){
+            device.committed=0;device.asks.clear()
+            val (engine,session)=recreatedUnasked()
+            assertTrue(engine.installResult(session,refusal,"Not allowed here"))
+            val failed=engine.state.value as UpdateState.Failed
+            assertEquals("Not allowed here",failed.reason);assertNotNull(failed.release);delay(50);assertEquals("Nothing starts by itself",1,device.committed)
+            engine.downloadAndInstall();withTimeout(10_000){while(device.committed<2)delay(5)}
+            assertEquals("The next press goes through Android's question",listOf(false,true),device.asks.toList())
+            engine.installResult(files.session!!,InstallOutcome.CONFIRM);engine.installResult(files.session!!,InstallOutcome.ABORTED)
+            assertTrue((engine.state.value as UpdateState.Available).cancelled)
+        }
+        // The app was opened first and waits for the answer.
+        device.committed=0;device.asks.clear()
+        val (opened,session)=recreatedUnasked()
+        opened.open();withTimeout(10_000){opened.state.first{it is UpdateState.Installing}}
+        assertTrue(opened.installResult(session,InstallOutcome.ABORTED));assertFalse(opened.state.value is UpdateState.Available)
+        withTimeout(10_000){while(device.committed<2)delay(5)};assertEquals(listOf(false,true),device.asks.toList())
+        // Android's question can also reach the new process first.
+        device.committed=0
+        val (late,asked)=recreatedUnasked()
+        assertTrue(late.installResult(asked,InstallOutcome.CONFIRM));assertTrue((late.state.value as UpdateState.Installing).awaitingUser)
+        assertTrue(late.installResult(asked,InstallOutcome.ABORTED));assertTrue((late.state.value as UpdateState.Available).cancelled)
+    }
     @Test fun openingTheAppDoesNotTakeAndroidsQuestionAway()=run{
         val (engine,session)=recreated();val abandoned=device.abandoned
         engine.open();assertTrue(withTimeout(10_000){engine.state.first{it is UpdateState.Installing}}.let{(it as UpdateState.Installing).awaitingUser})

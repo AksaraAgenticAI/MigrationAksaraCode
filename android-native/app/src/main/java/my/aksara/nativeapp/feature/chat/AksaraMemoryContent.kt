@@ -172,14 +172,14 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
     }
 }
 
-/** What one dream learned and changed, as it is kept now. Each opens its own page, where it is corrected or forgotten. */
+/** What one dream learned and changed, as long as it still says that. Each opens its own page, where it is corrected or forgotten. */
 @Composable private fun DreamDetail(dream:my.aksara.nativeapp.core.storage.DreamRecord,entries:List<MemoryBook.Entry>,onPage:(String)->Unit){
-    val added=dream.added?.let{MemoryBook.find(entries,it)};val revised=dream.revised?.let{MemoryBook.find(entries,it)}
+    val added=dream.added?.let{MemoryBook.find(entries,it,dream.at).same};val revised=dream.revised?.let{MemoryBook.find(entries,it,dream.at).same}
     val gone=(dream.added.orEmpty().size-added.orEmpty().size)+(dream.revised.orEmpty().size-revised.orEmpty().size)
     AksaraSettingsCluster(readable=true){
         AksaraSettingsLine(dreamResult(dream),"dreaming-memory",when{
             added==null->uiLabel("What it learned was not noted in this version yet.","Apa yang dipelajari belum dicatat dalam versi ini.")
-            gone>0->uiLabel("$gone of them were changed by hand or forgotten since.","$gone daripadanya telah diubah sendiri atau dilupakan.")
+            gone>0->uiLabel("$gone of them were changed or forgotten since.","$gone daripadanya telah diubah atau dilupakan.")
             else->null})
     }
     @Composable fun rows(title:String,notes:List<MemoryBook.Entry>?){
