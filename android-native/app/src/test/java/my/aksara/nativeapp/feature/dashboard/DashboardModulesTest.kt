@@ -8,10 +8,10 @@ class DashboardModulesTest {
         assertEquals(listOf(
             "Mochy" to "Music Player","Stream" to "Videos & Channels",
             "Editor" to "Video Projects","Studio" to "Generative Media",
-            "Weather" to "Daily Forecast","Today" to "Prayer & Calendar",
-            "Browser" to "Explore the Web","Warden" to "Network Protection",
-            "Gutenberg" to "Classic Books","Philosophy" to "Words of Wisdom",
-            "Typewriter" to "Drafts & Pages","Literature" to "Puisi Gaya Bebas"
+            "Today" to "Weather & Prayer","Browser" to "Explore the Web",
+            "Warden" to "Network Protection","Gutenberg" to "Classic Books",
+            "Philosophy" to "Words of Wisdom","Typewriter" to "Drafts & Pages",
+            "Literature" to "Puisi Gaya Bebas"
         ),DashboardModules.all.map{it.primary to it.secondary})
     }
     @Test fun aModuleWithoutATargetHasNoCard() {

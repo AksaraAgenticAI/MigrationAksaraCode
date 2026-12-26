@@ -43,6 +43,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.AksaraPermission
@@ -59,6 +61,9 @@ internal class WeatherViewModel:ViewModel() {
     var forecast by mutableStateOf<TodayFeed<TodayForecast>?>(null)
     var loading by mutableStateOf(false)
     var located by mutableStateOf<Boolean?>(null)
+    private var place:Location?=null
+    // Today and this page can ask at the same moment; the second then reads what the first has just stored.
+    private val oneAtATime=Mutex()
 
     suspend fun load(context:Context,dashboard:TodayDashboardViewModel,force:Boolean) {
         loading=true
@@ -71,9 +76,19 @@ internal class WeatherViewModel:ViewModel() {
                 fresh?:previous
             } else previous
             located=found!=null
-            if(found==null){current=null;forecast=null;return}
-            if(previous==null||previous.distanceTo(found)>1500f){current=null;forecast=null}
+            if(found==null){clear();return}
             dashboard.latestLocation=found
+            read(context,dashboard,found,force)
+        } finally { loading=false }
+    }
+    /** The readings of a place already found, by this page or by Today. */
+    suspend fun read(context:Context,dashboard:TodayDashboardViewModel,found:Location,force:Boolean)=oneAtATime.withLock{
+        val now=System.currentTimeMillis()
+        loading=true
+        try {
+            located=true
+            if(place?.distanceTo(found)?.let{it>1500f}!=false)clear()
+            place=Location(found)
             coroutineScope{
                 launch{TodayRepository(context).weather(found,force).let{current=it}}
                 launch{forecast=TodayDetailRepository(context).forecast(found.latitude,found.longitude,force,maxHours=168)}
@@ -86,8 +101,10 @@ internal class WeatherViewModel:ViewModel() {
             if(reading!=null&&at!=null)withContext(Dispatchers.IO){my.aksara.nativeapp.AksaraWidgetSnapshot.publishWeather(context,reading,dashboard.city,at)}
         } finally { loading=false }
     }
+    /** Nothing is known about this place. */
+    fun clear(){current=null;forecast=null;place=null}
     suspend fun forget(context:Context,dashboard:TodayDashboardViewModel) {
-        current=null;forecast=null;located=null
+        clear();located=null
         dashboard.latestLocation=null;dashboard.clearCity()
         withContext(Dispatchers.IO){
             context.getSharedPreferences("aksara_today_location",Context.MODE_PRIVATE).edit().clear().apply()
@@ -160,6 +177,37 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
                 CurrentReading(Modifier.fillMaxWidth().padding(horizontal=8.dp),dashboard.city,current,hour,showingNow,condition,index?.let{timeline?.time(it)},model,allowed,
                     onAllow={permission.request(true){}},onRetry={refresh++})
                 if(timeline!=null&&index!=null)ForecastPanel(Modifier.fillMaxWidth(),timeline,index,nowIndex,clock,metric,{metric=it}){next->chosen=if(next==nowIndex)null else timeline.hour(next)?.time}
+            }
+        }
+    }
+}
+
+/** The weather as the first card of Today; the page it opens has the rest. */
+@Composable internal fun WeatherSummary(model:WeatherViewModel,city:String?,allowed:Boolean,now:Instant) {
+    val timeline=model.forecast?.value?.let{value->remember(value){ForecastTimeline(value)}}
+    val hour=timeline?.nowIndex(now)?.let(timeline::hour)
+    val current=model.current?.value
+    val celsius=current?.celsius?:hour?.celsius
+    val today=timeline?.let{line->line.forecast.days.firstOrNull{it.date==line.localNow(now).toLocalDate().toString()}}
+    val muted=AksaraUnifiedGlass.secondary
+    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        if(celsius==null) {
+            AksaraIcon("weather",Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+            AksaraText(when{
+                !allowed->uiLabel("Tap to see the weather where you are.","Tekan untuk melihat cuaca di tempat anda.")
+                model.loading||model.current==null&&model.located!=false->uiLabel("Loading weather…","Memuatkan cuaca…")
+                else->uiLabel("Weather unavailable. Tap for details.","Cuaca tidak tersedia. Tekan untuk butiran.")
+            },Modifier.weight(1f),size=11.5f,line=17f,color=muted)
+        } else {
+            AksaraText(degrees(celsius),size=38f,line=44f,weight=650,tabularNums=true)
+            Column(Modifier.weight(1f)) {
+                AksaraText(conditionLabel(skyCondition(current?.code?.takeIf{it>=0}?:hour?.code)),size=14f,line=18f,weight=650)
+                AksaraText(city?:uiLabel("Current location","Lokasi semasa"),size=11f,line=15f,weight=600,color=muted)
+                if(listOfNotNull(model.current,model.forecast).any{it.freshness==TodayFreshness.STALE})AksaraText(uiLabel("Stale data","Data lama"),size=10f,line=13f,color=muted)
+            }
+            if(today!=null)Column(horizontalAlignment=Alignment.End) {
+                AksaraText(degrees(today.high)+" / "+degrees(today.low),size=12.5f,line=17f,weight=600,tabularNums=true)
+                AksaraText(uiLabel("Rain ","Hujan ")+"${today.rain}%",size=11f,line=15f,weight=600,color=muted,tabularNums=true)
             }
         }
     }

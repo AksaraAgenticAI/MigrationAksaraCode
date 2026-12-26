@@ -225,6 +225,7 @@ Owner-approved 2026-12-26 (Liquid Glass 2.0 everywhere, Settings, prayer times, 
 
 Owner-approved 2026-12-26 (Weather, Browser, Warden and Mochy follow Aksara). This supersedes earlier wording for the same surfaces:
 
+- Weather has no card of its own in Explore AKSARA. The first card of Today shows the weather now, and a tap opens the Weather page; the Weather widget opens that page directly. The Today card reads "Weather & Prayer". This supersedes the order and the Today contents written above.
 - Weather is an open page over the wallpaper, like Settings: readings and forecast are separate pieces of bright glass with the theme's ordinary ink. The animated sky, its dark panel and its fixed light ink are gone.
 - Browser starts without bookmarks. Until the user has saved or visited a page, the start page is the wallpaper alone. Google is the default for search and suggestions; the homepage setting stays.
 - Warden's DNS card and its sheet have no colours of their own: logos, tags and the chosen server are white in Glass. Only "Not encrypted" keeps the warning colour.

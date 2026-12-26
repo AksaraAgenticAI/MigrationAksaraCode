@@ -59,9 +59,10 @@ test("Today and Cortex use direct navigation without slide, and the header keeps
 });
 test("Today opens its calendar, prayer and market details and keeps wallpaper and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
-  for(const key of ["calendar","prayer","crypto"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
-  // Weather has its own app, GitHub lives in Update, and the map is gone.
-  for(const key of ["clock","weather","development","map"])assert.ok(!s.includes('"'+key+'"'),key);
+  for(const key of ["weather","calendar","prayer","crypto"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  // Weather opens its own page from here, GitHub lives in Update, and the map is gone.
+  assert.match(s,/if\(detailWindow=="weather"\)WeatherExperience\(onClose=\{closeDetail\(\)\}\)/);
+  for(const key of ["clock","development","map"])assert.ok(!s.includes('"'+key+'"'),key);
   assert.match(s,/PrayerRow\(name,shown,if\(upcoming\)countdown\?\.second else null/);
   assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\)\)/);
   assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
@@ -98,9 +99,9 @@ test("Cortex header carries no engine selector; tasks and environment live insid
   assert.match(m,/hapticFeedback&&selected!=true/);
 });
 
-test("Today has one direct workspace route, one overlay host and four shared glass tiles",()=>{
+test("Today has one direct workspace route, one overlay host and five shared glass tiles",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
-  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,4);
+  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,5);
   assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
   assert.match(s,/role=LiquidGlassRole\.Row,border=Color\.Transparent,content=content/);
   assert.doesNotMatch(s,/var showLocationDialog/);
@@ -444,8 +445,8 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   assert.match(notification,/for\(owner in listOf\("Aksara","Stream","Mochy",OTHER_NOTIFICATIONS\)\)/);
   assert.match(notification,/AksaraSettingsCluster \{\s*rows\.forEach\{channel->/);
   assert.match(notification,/ACTION_CHANNEL_NOTIFICATION_SETTINGS/);
-  // Owner, 26 December: Today holds prayer times, the date, the next holiday and crypto; what other pages show is not repeated.
-  assert.equal(today.match(/^\s*TodayCard\(Modifier/gm)?.length,4);
+  // Owner, 26 December: Today holds the weather, prayer times, the date, the next holiday and crypto.
+  assert.equal(today.match(/^\s*TodayCard\(Modifier/gm)?.length,5);
   assert.match(today,/uiLabel\("Prayer Times","Waktu Solat"\)/);
   assert.match(today,/uiLabel\("Next holiday","Cuti seterusnya"\)/);
   assert.doesNotMatch(today,/TodayMap|"GitHub"|TodayWeather/);
