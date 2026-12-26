@@ -28701,6 +28701,8 @@ SPLru/noties/jlatexmath/JLatexMathAndroid;->init(Landroid/content/Context;)V
 Lru/noties/jlatexmath/JLatexMathInitProvider;
 SPLru/noties/jlatexmath/JLatexMathInitProvider;-><init>()V
 SPLru/noties/jlatexmath/JLatexMathInitProvider;->onCreate()Z
+HPLmy/aksara/nativeapp/**->**(**)**
+HPLmy/aksara/engine/**->**(**)**
 HSPLmy/aksara/look/**->**(**)**
 HSPLorg/schabi/newpipe/**->**(**)**
 HSPLnet/newpipe/app/**->**(**)**
