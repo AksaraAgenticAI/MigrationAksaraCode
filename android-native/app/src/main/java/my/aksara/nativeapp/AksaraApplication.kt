@@ -14,6 +14,7 @@ import com.mochyy.mochymusic.host.MochyHostApplication
 import dagger.hilt.android.HiltAndroidApp
 import dev.warden.WardenApp
 import java.io.File
+import my.aksara.nativeapp.core.apps.AppExits
 import my.aksara.nativeapp.core.apps.AppPresence
 import my.aksara.nativeapp.core.design.AppLanguage
 import my.aksara.nativeapp.core.design.integratedLook
@@ -32,6 +33,7 @@ import org.schabi.newpipe.App as NewPipeApp
 class AksaraApplication : MochyHostApplication(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
+        AppExits.follow(baseContext)
         // Before any other start-up: Mochy's process has folders of its own, and the language is Aksara's.
         AppLanguage.follow(baseContext)
         AppPresence.follow(this, baseContext)
