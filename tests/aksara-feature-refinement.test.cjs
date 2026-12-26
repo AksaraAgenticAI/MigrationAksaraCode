@@ -75,7 +75,7 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  assert.match(bundle,/BergamotRuntime\.translate\(context, source, target, text/);
  assert.match(runtime,/val spec=ModelSpec\([\s\S]*TranslateKit\.loadModel\(spec\)/);
  assert.match(runtime,/loaded\.translate\(text,false\)/);
- assert.match(runtime,/finally\{loaded\.close\(\)\}/);
+ assert.match(runtime,/KeptModels<ModelSpec,TranslationModel>\(2,90_000L,housekeeping\)\{it\.close\(\)\}/);
  assert.match(bundle,/digest\(file\) == entry\.sha/);
  assert.doesNotMatch(bundle,/https?:|RemoteModelManager|downloadModelIfNeeded/);
  assert.match(translation,/setOf\(source,target\)-setOf\("en","ms"\)/);
