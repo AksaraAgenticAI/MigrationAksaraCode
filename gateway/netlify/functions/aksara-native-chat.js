@@ -554,4 +554,3 @@ function finalizeNativeDiagnostics(output,builders){
  return result;
 }
 module.exports={nativeResearch,handler:follow(event=>Credentials.run(event,handler)),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
-module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

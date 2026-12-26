@@ -94,9 +94,3 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  });
  return new Response(frames,{headers});
 }
-
-// Platform-wide ingress rate limit for the primary NDJSON Chat endpoint.
-// JSON fallback retains the existing in-process 12/min throttle and the
-// optional shared budget; Netlify Free code-limit rules are finite.
-export const config={path:"/.netlify/functions/aksara-native-stream",
- rateLimit:{windowLimit:60,windowSize:60,aggregateBy:["ip","domain"]}};

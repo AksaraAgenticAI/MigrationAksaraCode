@@ -1,6 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { handler, validate, redact } = require("../netlify/functions/aksara-report-issue.js");
 
 test("requires explicit public disclosure confirmation", () => {
@@ -29,4 +31,37 @@ test("redactor masks common provider and GitHub credentials", () => {
 test("handler rejects requests without confirmation before contacting GitHub", async () => {
   const result = await handler({ httpMethod: "POST", headers: {}, body: JSON.stringify({ title: "Aksara issue", description: "A sufficiently long report description." }) });
   assert.equal(result.statusCode, 400);
+});
+test("one address can publish three reports an hour, through the deployed entrypoint", async () => {
+  const { default: entry } = await import("../entrypoints/aksara-report-issue.mjs");
+  const before = global.fetch, token = process.env.AKSARA_GITHUB_ISSUES_TOKEN;
+  process.env.AKSARA_GITHUB_ISSUES_TOKEN = "test-only";
+  let issues = 0;
+  global.fetch = async url => { if (url.endsWith("/issues")) issues++; return { ok: true, json: async () => ({ number: 1, html_url: "https://github.test/1" }) }; };
+  const send = ip => entry(new Request("https://gateway.test/.netlify/functions/aksara-report-issue", { method: "POST",
+    body: JSON.stringify({ publicDisclosureConfirmed: true, category: "bug", title: "Aksara issue", description: "A sufficiently long report description." }) }), { ip });
+  try {
+    const statuses = [];
+    for (let i = 0; i < 4; i++) statuses.push((await send("192.0.2.1")).status);
+    assert.deepEqual(statuses, [201, 201, 201, 429]);
+    assert.equal(issues, 3);
+    assert.equal((await send("192.0.2.2")).status, 201);
+    const preflight = await entry(new Request("https://gateway.test/", { method: "OPTIONS" }), { ip: "192.0.2.3" });
+    assert.equal(preflight.status, 204);
+  } finally {
+    global.fetch = before;
+    if (token === undefined) delete process.env.AKSARA_GITHUB_ISSUES_TOKEN; else process.env.AKSARA_GITHUB_ISSUES_TOKEN = token;
+  }
+});
+test("a platform rate limit is only written where Netlify reads it", () => {
+  const root = path.join(__dirname, "..");
+  for (const dir of ["entrypoints", "netlify/functions", "netlify/functions/lib"]) for (const name of fs.readdirSync(path.join(root, dir))) {
+    if (!/\.m?js$/.test(name)) continue;
+    const source = fs.readFileSync(path.join(root, dir, name), "utf8");
+    if (!/rateLimit\s*:/.test(source)) continue;
+    assert.equal(dir, "entrypoints", name);
+    assert.match(source, /^export default /m, name);
+    assert.match(source, /^export const config=\{rateLimit:/m, name);
+    assert.ok(Number(source.match(/windowSize:(\d+)/)[1]) <= 180, name);
+  }
 });
