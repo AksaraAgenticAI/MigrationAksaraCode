@@ -230,6 +230,9 @@ android {
     testOptions { animationsDisabled = true }
     packaging {
         jniLibs.useLegacyPackaging = true
+        // Owner decision: 150 MB of code travels compressed, so every update is smaller to download. Android unpacks it
+        // once while it installs.
+        dex.useLegacyPackaging = true
         // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
         jniLibs.pickFirsts += setOf("**/libtermux.so", "**/libc++_shared.so")
         jniLibs.keepDebugSymbols += setOf("**/libcortex-exec.so", "**/libcortex-pty.so")
