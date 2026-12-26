@@ -446,6 +446,9 @@ internal object AksaraMemoryProfile {
             val isPreference=row.optString("kind")=="preference"
             val key=if(isPreference)"Minat: "+canonicalTopic(topic).removePrefix("Minat: ") else canonicalTopic(topic)
             if(NativeMemoryIntegrity.topicKey(key) in blockedTopics.map(NativeMemoryIntegrity::topicKey))continue
+            // "Mira umur 25" is not how old the owner is.
+            if(!isPreference&&!evidence.isNullOrBlank()&&key in ownersOwn&&!MemorySubject.isOwners(q,evidence,value,
+                    NativeMemoryIntegrity.consolidate(result).lines().lastOrNull{it.startsWith(fact+"Identiti => ")}?.substringAfter(" => ").orEmpty()))continue
             // Refine only the same grounded subject. The caller still protects
             // newer revisions and deleted topics before this merge.
             val marker=if(isPreference)preference else fact
@@ -475,7 +478,8 @@ internal object AksaraMemoryProfile {
         }
         return result
     }
-    /** The people a proposal names. Each value must stand in the owner's own words, and so must the name. Someone new
+    private val ownersOwn=setOf("Identiti","Panggilan","Umur","Lokasi","Peranan")
+    /** The people a proposal names. Each value must stand in the owner's own words and be said of that person. Someone new
      * needs a relation; what is already known changes only through a stated update. */
     private fun mergePeople(notes:String,q:String,rows:org.json.JSONArray,blocked:Set<String>,sameSource:Set<String>):String {
         val closed=blocked.map(NativeMemoryIntegrity::topicKey)
@@ -485,7 +489,8 @@ internal object AksaraMemoryProfile {
             val name=MemoryPeople.nameIn(row.optString("topic"))?:continue
             val value=MemoryGrounding.surface(row.optString("value"));val evidence=row.optString("evidence").trim()
             if(evidence.isBlank()||value.isBlank()||!MemoryGrounding.supported(q,evidence)||!MemoryGrounding.supported(evidence,value)||!q.contains(name,true)||
-                NativeMemoryIntegrity.topicKey("Individu "+name) in closed||!NativeMemoryIntegrity.eligibleNote(value)||NativeSemanticRetrieval.blocksMemory(value))continue
+                NativeMemoryIntegrity.topicKey("Individu "+name) in closed||!NativeMemoryIntegrity.eligibleNote(value)||NativeSemanticRetrieval.blocksMemory(value)||
+                !MemorySubject.isOf(name,q,evidence,value,MemoryPeople.isRelationTopic(row.optString("topic"))))continue
             val part=MemoryPeople.part(row.optString("topic"),value)?:continue
             val old=found[name.lowercase(Locale.ROOT)]?.first
             found[name.lowercase(Locale.ROOT)]=KnownPerson(name,part.relation.ifBlank{old?.relation.orEmpty()},part.age.ifBlank{old?.age.orEmpty()},part.place.ifBlank{old?.place.orEmpty()},old?.more.orEmpty()+part.more) to
