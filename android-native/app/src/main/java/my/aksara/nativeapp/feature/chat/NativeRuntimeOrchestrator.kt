@@ -35,8 +35,7 @@ internal object NativeRuntimeBus {
     fun expireNotice(expected:WorkspaceNotice,now:Long=SystemClock.elapsedRealtime()){
         noticeMutable.update{current->if(current==expected&&expected.remaining(now)==0L)null else current}
     }
-    fun publish(module:String,status:String,elapsedMs:Long=0,count:Boolean=false){
-        val nowElapsed=AksaraMonotonicClock.nowMillis()
+    fun publish(module:String,status:String,elapsedMs:Long=0,count:Boolean=false,nowElapsed:Long=AksaraMonotonicClock.nowMillis()){
         val nowWall=System.currentTimeMillis()
         mutable.update{old->
             val previous=old.latest[module]
@@ -80,8 +79,9 @@ internal object NativeRuntimeBus {
 }
 
 /** Monotonic process clock shared by runtime owners and their UI elapsed labels. */
+/** The clock Android and every player stamp their times with. [System.nanoTime] stands still while the phone sleeps, so it runs behind them. */
 internal object AksaraMonotonicClock {
-    fun nowMillis()=System.nanoTime()/1_000_000L
+    fun nowMillis()=android.os.SystemClock.elapsedRealtime()
 }
 
 internal object NativeRuntimePlanner {

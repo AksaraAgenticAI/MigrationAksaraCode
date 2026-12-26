@@ -56,9 +56,9 @@ data class LearningLedger(
     companion object{
         const val MAX_DREAMS=30
         const val MAX_REFS=60
-        private val refFormat=Regex("[0-9a-f]{16}")
+        private val refFormat=Regex("""[0-9a-f]{16}(?:@[0-9]{1,10}(?:\.[0-9]{1,19})?)?""")
         /** Pointers to notes; null when none were recorded. */
-        fun refs(a:JSONArray?):List<String>? = a?.let{rows->strings(rows,MAX_REFS,16).filter(refFormat::matches).distinct()}
+        fun refs(a:JSONArray?):List<String>? = a?.let{rows->strings(rows,MAX_REFS,64).filter(refFormat::matches).distinct()}
         private fun strings(a:JSONArray?,max:Int,len:Int):List<String> =
             if(a==null)emptyList() else (0 until minOf(a.length(),max)).mapNotNull{i->(a.opt(i) as? String)?.take(len)}
         fun decode(o:JSONObject?):LearningLedger{

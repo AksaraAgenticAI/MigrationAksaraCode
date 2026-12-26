@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.sara
 
 import java.util.Locale
+import kotlin.math.ceil
 import my.aksara.nativeapp.feature.chat.LyricLine
 import my.aksara.nativeapp.feature.chat.lineAt
 
@@ -37,6 +38,10 @@ internal class SaraReading(val text: String, private val speed: Float) {
     val length get() = times.last()
     /** How many letters have been said at [now]. */
     fun letters(now: Float): Int { val t = now - started + shift; return if (started < 0 || t < 0) 0 else times.binarySearch(t).let { if (it >= 0) it else -it - 1 }.coerceAtMost(text.length) }
+    /** The same, between two letters as well, and back: when the voice is at [letter]. */
+    fun reached(now: Float): Float { val t = now - started + shift; if (started < 0 || t <= 0) return 0f; if (t >= times.last()) return text.length.toFloat()
+        val i = times.binarySearch(t).let { if (it >= 0) it else -it - 2 }; return i + (t - times[i]) / (times[i + 1] - times[i]) }
+    fun at(letter: Float): Float { val i = letter.toInt().coerceIn(0, text.length); return if (i == text.length) times.last() else times[i] + (times[i + 1] - times[i]) * (letter - i) }
     fun start() = start(seconds())
     fun word(at: Int) = word(at, seconds())
     fun mouth(out: FloatArray) = mouth(seconds(), out)
@@ -67,8 +72,9 @@ internal class SaraReading(val text: String, private val speed: Float) {
 }
 
 /**
- * The mouth for a song. Its words come with the time of each line only, so the letters are spread over the line: slower than
- * speech, and never so slow that a line lasts through the music after it.
+ * The words and the mouth for a song. Where the source gives the time of every word, both follow it. Otherwise only the start
+ * of each line is known, and the letters are spread over the line: slower than speech, and never so slow that a line lasts
+ * through the music after it.
  */
 internal class SaraSong(private val lines: List<LyricLine>) {
     private val sung = lines.mapIndexed { i, line ->
@@ -79,12 +85,23 @@ internal class SaraSong(private val lines: List<LyricLine>) {
     }
     /** What the whole song feels like; a face that changes with every line would look nervous. */
     val mood by lazy { SaraFeeling.of(lines.joinToString("\n") { it.text }) }
-    private fun now(ms: Long) = sung.getOrNull(lines.lineAt(ms))
+    /** Whether line [index] has words at all. */
+    fun has(index: Int) = sung.getOrNull(index) != null
+    /** How many letters of line [index] have been sung at [ms], also a part of one. */
+    fun sung(index: Int, ms: Long): Float {
+        val line = sung.getOrNull(index) ?: return 0f; val marks = lines[index].marks
+        if (marks.isEmpty()) return line.reached(ms / 1000f)
+        val i = marks.indexOfLast { it.atMs <= ms }
+        if (i < 0) return 0f
+        val from = marks[i]; val to = marks.getOrNull(i + 1) ?: return line.text.length.toFloat()
+        return from.letter + (to.letter - from.letter) * (ms - from.atMs) / (to.atMs - from.atMs).toFloat()
+    }
     /** Whether words are being sung at [ms], and not only played. */
-    fun sings(ms: Long) = now(ms)?.let { ms / 1000f - lines[lines.lineAt(ms)].atMs / 1000f < it.length } == true
-    fun mouth(ms: Long, out: FloatArray): Float { val line = now(ms); if (line == null) { out.fill(0f); return 0f }; return line.mouth(ms / 1000f, out) }
-    /** The letters of the present line that have been sung, up to the end of a word. */
-    fun letters(ms: Long): Int { val line = now(ms) ?: return 0; val n = line.letters(ms / 1000f)
-        return if (n <= 0) 0 else line.text.indexOfFirstFrom(n - 1) }
+    fun sings(ms: Long): Boolean { val i = lines.lineAt(ms); val line = sung.getOrNull(i) ?: return false
+        return ms >= (lines[i].marks.firstOrNull()?.atMs ?: 0L) && sung(i, ms) < line.text.length }
+    fun mouth(ms: Long, out: FloatArray): Float { val i = lines.lineAt(ms); val line = sung.getOrNull(i); if (line == null) { out.fill(0f); return 0f }
+        return line.mouth(lines[i].atMs / 1000f + line.at(sung(i, ms)), out) }
+    /** The letters of line [index] that have been sung, up to the end of a word. */
+    fun letters(index: Int, ms: Long): Int { val n = ceil(sung(index, ms)).toInt(); return if (n <= 0) 0 else lines[index].text.indexOfFirstFrom(n - 1) }
     private fun String.indexOfFirstFrom(from: Int): Int { var i = from; while (i < length && !this[i].isWhitespace()) { if (this[i++].code >= 0x2E80) break }; return i }   // Chinese and Japanese put no spaces between words
 }

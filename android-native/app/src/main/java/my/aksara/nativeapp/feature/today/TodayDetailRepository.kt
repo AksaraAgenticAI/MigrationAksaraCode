@@ -8,6 +8,7 @@ import my.aksara.nativeapp.core.network.awaitBoundedText
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.Locale
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
@@ -26,6 +27,16 @@ internal data class TodayForecast(
     val hours:List<TodayForecastHour>,val days:List<TodayForecastDay>,val utcOffsetSeconds:Int?=null
 )
 internal data class TodayPrayerDate(val date:String,val hijri:String,val times:List<Pair<String,String>>)
+/** One sample of the price of Bitcoin, in US dollars. */
+internal data class CryptoPrice(val at:Long,val usd:Double)
+/** The ranges of the Bitcoin chart; a longer one changes slowly, so it is kept longer. */
+internal enum class CryptoRange(val label:String,val key:String,val days:Int,val ttlMs:Long) {
+    DAY("24H","24h",1,15*60_000L),WEEK("7D","7d",7,60*60_000L),MONTH("30D","30d",30,3*60*60_000L),YEAR("1Y","1y",365,12*60*60_000L)
+}
+/** The change from the first sample of a range to its last, in percent. */
+internal fun changeOver(prices:List<CryptoPrice>):Double?=
+    prices.takeIf{it.size>1}?.let{(it.last().usd/it.first().usd-1)*100}
+
 /** No fabricated live weather or prayer time. */
 internal object TodayDetailParsers {
     private fun JSONObject?.numbers(key:String):(Int)->Double? {
@@ -69,18 +80,17 @@ internal object TodayDetailParsers {
         }
         return TodayForecast(hours,days,if(root.has("utc_offset_seconds"))root.optInt("utc_offset_seconds") else null)
     }
-    /** Historical BTC/USD prices from CoinGecko; no synthetic chart when unavailable. */
-    fun btcHistory(raw:String):List<Double> {
+    /** Historical BTC/USD prices from CoinGecko, thinned evenly over the whole range; nothing is made up when they are missing. */
+    fun btcHistory(raw:String):List<CryptoPrice> {
         val rows=JSONObject(raw).getJSONArray("prices")
-        val values=(0 until rows.length().coerceAtMost(1000)).mapNotNull { i ->
-            rows.optJSONArray(i)?.optDouble(1,Double.NaN)?.takeIf { it.isFinite() && it>0.0 }
+        val values=(0 until rows.length().coerceAtMost(2000)).mapNotNull { i ->
+            val row=rows.optJSONArray(i)?:return@mapNotNull null
+            row.optDouble(1,Double.NaN).takeIf { it.isFinite() && it>0.0 }?.let{CryptoPrice(row.optLong(0),it)}
         }
         require(values.size>=2) { "Not enough BTC price history" }
-        val limited=values.takeLast(300)
-        val step=((limited.size+47)/48).coerceAtLeast(1)
-        return limited.filterIndexed { index,_ -> index%step==0 }.let { sampled ->
-            if(sampled.last()!=limited.last()) sampled+limited.last() else sampled
-        }
+        val step=(values.size+119)/120
+        // Counted from the end, so the latest price is always one of them.
+        return values.filterIndexed { index,_ -> (values.lastIndex-index)%step==0 }
     }
     fun prayerMonth(raw:String):List<TodayPrayerDate> {
         val root=JSONObject(raw)
@@ -162,9 +172,9 @@ internal class TodayDetailRepository(context:Context) {
         }
     }
 
-    suspend fun btcHistory():TodayFeed<List<Double>> =
-        cached("btc-history-24h",15L*60_000L,TodayDetailParsers::btcHistory) {
-            get("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1")
+    suspend fun btcHistory(range:CryptoRange,force:Boolean=false):TodayFeed<List<CryptoPrice>> =
+        cached("btc-history-"+range.key,range.ttlMs,TodayDetailParsers::btcHistory,force) {
+            get("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days="+range.days)
         }
 
     suspend fun prayerMonth(zone:String):TodayFeed<List<TodayPrayerDate>> {
@@ -176,12 +186,12 @@ internal class TodayDetailRepository(context:Context) {
     }
 }
 
-/** Source: Securities Commission Malaysia digital-assets page, reviewed 11 Nov 2026.
+/** Source: Securities Commission Malaysia digital-assets page, reviewed 26 Dec 2026.
  * "Belum disahkan" MUST be used for coins absent from the explicit SC list. */
 internal data class TodayShariahCoin(val symbol:String,val name:String,val sacDate:String)
 internal object TodayShariahReference {
     const val sourceUrl="https://www.sc.com.my/digital-assets"
-    const val checkedOn="11 November 2026"
+    val checkedOn:LocalDate=LocalDate.of(2026,12,26)
     val listed=listOf(
         TodayShariahCoin("BTC","Bitcoin","20 Jul 2020"),
         TodayShariahCoin("ETH","Ethereum","20 Jul 2020"),

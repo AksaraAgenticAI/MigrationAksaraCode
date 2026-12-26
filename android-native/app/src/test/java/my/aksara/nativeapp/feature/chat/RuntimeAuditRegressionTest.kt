@@ -7,8 +7,8 @@ class RuntimeAuditRegressionTest {
     @Test fun memoryOptOutClearsSkillMetricsWithoutErasingRuntimeHealth() {
         NativeRuntimeBus.reset()
         try {
-            NativeRuntimeBus.publish("skill.v9.s001","selected",count=true)
-            NativeRuntimeBus.publish("provider.health","ok",count=true)
+            NativeRuntimeBus.publish("skill.v9.s001","selected",count=true,nowElapsed=5_000)
+            NativeRuntimeBus.publish("provider.health","ok",count=true,nowElapsed=5_000)
             NativeRuntimeBus.clearSkillMetrics()
             val snapshot=NativeRuntimeBus.state.value
             assertFalse(snapshot.metrics.containsKey("skill.v9.s001"))

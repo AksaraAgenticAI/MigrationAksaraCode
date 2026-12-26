@@ -21,9 +21,8 @@ test("scoped UI fixes preserve connector registrations and global typography",()
 });
 
 test("physical verification hotfix preserves data/voice boundaries",()=>{
- const crypto=read(main+"feature/today/TodayDetailWindows.kt");
- assert.ok(crypto.indexOf('Cached prices')<crypto.indexOf('private fun CryptoDetail('));
- assert.equal((crypto.match(/Cached prices/g)||[]).length,1);
+ // Old prices are named as old, with their time, where they are read.
+ assert.match(read(main+"feature/crypto/CryptoExperience.kt"),/staleSince\?\.let\{AksaraText\(uiLabel\("Prices from "/);
  const voice=read(main+"feature/chat/VoiceModelsContent.kt");
  assert.doesNotMatch(voice.split("fun VoiceSpeechDiagnostics")[0],/SpeechModelReadiness\.query|AksaraText\(c\.tier/);
  assert.match(voice,/SpeechModelReadiness\.query\(app,"en-US"\)/);

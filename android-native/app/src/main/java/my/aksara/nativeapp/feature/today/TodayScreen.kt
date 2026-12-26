@@ -35,6 +35,11 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
+import my.aksara.nativeapp.feature.crypto.CoinLogo
+import my.aksara.nativeapp.feature.crypto.CryptoExperience
+import my.aksara.nativeapp.feature.weather.WeatherExperience
+import my.aksara.nativeapp.feature.weather.WeatherSummary
+import my.aksara.nativeapp.feature.weather.WeatherViewModel
 import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
@@ -48,13 +53,6 @@ private val todayMuted get()=AksaraUnifiedGlass.secondary
 private val todayHighlight get()=AksaraUnifiedGlass.highlightInk
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
-private fun todayCoinArtwork(symbol:String):String=when(symbol.uppercase(Locale.US)) {
-    "BTC" -> "btc"
-    "ETH" -> "eth"
-    "SOL" -> "sol"
-    else -> "crypto-market"
-}
-
 private fun money(value:Double):String=NumberFormat.getCurrencyInstance(Locale.US).apply {
     maximumFractionDigits=when{value<1.0->4;value<1000.0->2;else->0}
 }.format(value)
@@ -193,6 +191,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     // a permanent forced-refresh flag on every return to Today.
     var consumedRefreshEpoch by remember { mutableIntStateOf(0) }
     val dashboard=androidx.lifecycle.viewmodel.compose.viewModel<TodayDashboardViewModel>()
+    val weather=androidx.lifecycle.viewmodel.compose.viewModel<WeatherViewModel>()
     var clock by remember { mutableStateOf(ZonedDateTime.now(malaysiaZone)) }
     val todayLocationPermission=rememberAksaraPermission(AksaraPermission.LOCATION)
     LaunchedEffect(resumed) {
@@ -231,13 +230,16 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                 if(dashboard.cityLocation?.distanceTo(found)?.let{it>1500f}==true)dashboard.clearCity()
                 if(manualPrayerZone==null)
                     launch { dashboard.prayer=repo.prayer(found,force=forceReload) }
+                launch { weather.read(context,dashboard,found,forceReload) }
             } else if(previous==null) {
+                weather.clear();weather.located=false
                 dashboard.clearCity()
                 if(manualPrayerZone==null)dashboard.prayer=null
             }
         } else {
             dashboard.latestLocation=null
             dashboard.clearCity()
+            weather.clear();weather.located=null
             if(manualPrayerZone==null)dashboard.prayer=null
         }
         manualPrayerZone?.let { zone ->
@@ -316,10 +318,13 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,refinedWallpaperOptics=true) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
             // The cards keep their own height. A window too low for them scrolls; otherwise a pull down refreshes.
-            val scrolls=maxHeight<560.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val scrolls=maxHeight<640.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
             Column(Modifier.fillMaxWidth().then(if(scrolls)Modifier.verticalScroll(rememberScrollState()) else refreshModifier)
                 .padding(start=12.dp,end=12.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 AksaraDialogHeader(uiLabel("Today","Hari Ini"),onBack=onBack)
+                TodayCard(Modifier.fillMaxWidth(),uiLabel("Weather","Cuaca"),onClick={detailWindow="weather"}) {
+                    WeatherSummary(weather,dashboard.city,permissionLocation,clock.toInstant())
+                }
                 TodayCard(Modifier.fillMaxWidth(),uiLabel("Prayer times","Waktu solat"),onClick={
                     // Without a zone the page has nothing to show yet, so it first says why location helps.
                     detailWindow=if(!permissionLocation&&manualPrayerZone==null)"location-permission" else "prayer"
@@ -373,7 +378,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                                 val coin=coins[symbol]
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        AksaraIcon(todayCoinArtwork(symbol),Modifier.size(13.dp),AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
+                                        CoinLogo(symbol,14.dp)
                                         AksaraText(symbol,size=11f,line=15f,weight=600,color=todayMuted)
                                     }
                                     AksaraText(coin?.usd?.let(::money)?:"—",size=15f,line=19f,weight=650,tabularNums=true,maxLines=1,softWrap=false)
@@ -399,10 +404,12 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             } // Today scene ends before the overlay.
             AksaraModalFocusLayer(scene,detailFocus,Modifier.fillMaxSize())
             if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
-            if(!showLocationDialog) {
+            if(detailWindow=="weather")WeatherExperience(onClose={closeDetail()})
+            else if(detailWindow=="crypto")CryptoExperience(onClose={closeDetail()})
+            else if(!showLocationDialog) {
                 TodayDetailWindow(
                     kind=detailWindow!!,onClose={closeDetail()},clock=clock,
-                    prayer=dashboard.prayer,coins=dashboard.crypto,
+                    prayer=dashboard.prayer,
                     location=dashboard.latestLocation,detailRepo=detailRepo,
                     onPrayerZoneSelected={ zone ->
                         val selected=zone.takeIf { it.isNotBlank() }
@@ -427,7 +434,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                                 AksaraText(uiLabel("Location Permission","Kebenaran Lokasi"),size=17f,weight=600,family=FluidityTypography.dialog)
                             }
                         }
-                        AksaraText(uiLabel("Location finds your prayer zone and the public holidays of your state, and the forecast in Weather.","Lokasi digunakan untuk mencari zon solat, cuti umum negeri anda, dan ramalan dalam Weather."),
+                        AksaraText(uiLabel("Location finds your prayer zone and the public holidays of your state, and the weather.","Lokasi digunakan untuk mencari zon solat, cuti umum negeri anda, dan cuaca."),
                             size=12.5f,line=19f)
                         AksaraText(uiLabel("You may decline: choose a prayer zone by hand, and the crypto market still works. Coordinates are sent only to the prayer zone and weather services, when they are used.","Izin boleh ditolak: pilih zon solat sendiri, dan pasaran kripto masih berfungsi. Koordinat dihantar hanya kepada servis zon solat dan cuaca, apabila digunakan."),
                             size=10.5f,line=17f,color=todayMuted)

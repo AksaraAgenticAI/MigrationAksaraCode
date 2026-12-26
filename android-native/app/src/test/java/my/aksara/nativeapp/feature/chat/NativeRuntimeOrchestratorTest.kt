@@ -32,7 +32,7 @@ class NativeRuntimeOrchestratorTest {
     @Test fun dynamicModuleIdsCannotGrowTelemetryWithoutBound(){
         NativeRuntimeBus.reset()
         try{
-            repeat(400){NativeRuntimeBus.publish("autonomous.project.step."+it,"ok",10,true)}
+            repeat(400){NativeRuntimeBus.publish("autonomous.project.step."+it,"ok",10,true,nowElapsed=5_000)}
             val s=NativeRuntimeBus.state.value
             assertEquals(256,s.latest.size)
             assertEquals(256,s.metrics.size)
@@ -42,7 +42,7 @@ class NativeRuntimeOrchestratorTest {
     }
     @Test fun busRecordsRealStatusAndBoundedHistory(){
         NativeRuntimeBus.reset()
-        repeat(80){NativeRuntimeBus.publish("today.crypto",if(it%2==0)"ok" else "unavailable",10,true)}
+        repeat(80){NativeRuntimeBus.publish("today.crypto",if(it%2==0)"ok" else "unavailable",10,true,nowElapsed=5_000)}
         val s=NativeRuntimeBus.state.value
         assertEquals(64,s.recent.size)
         assertEquals(80,s.metrics.getValue("today.crypto").calls)
@@ -53,12 +53,12 @@ class NativeRuntimeOrchestratorTest {
     @Test fun runtimeSignalsPreserveActualStartAcrossActivePhasesAndClearOnTerminal(){
         NativeRuntimeBus.reset()
         try {
-            NativeRuntimeBus.publish("cortex.agent.opencode", "starting")
+            NativeRuntimeBus.publish("cortex.agent.opencode", "starting",nowElapsed=5_000)
             val started = NativeRuntimeBus.state.value.latest.getValue("cortex.agent.opencode").startedAtElapsedMs
             assertTrue(started > 0)
-            NativeRuntimeBus.publish("cortex.agent.opencode", "running")
+            NativeRuntimeBus.publish("cortex.agent.opencode", "running",nowElapsed=5_000)
             assertEquals(started, NativeRuntimeBus.state.value.latest.getValue("cortex.agent.opencode").startedAtElapsedMs)
-            NativeRuntimeBus.publish("cortex.agent.opencode", "ok")
+            NativeRuntimeBus.publish("cortex.agent.opencode", "ok",nowElapsed=5_000)
             assertEquals(0L, NativeRuntimeBus.state.value.latest.getValue("cortex.agent.opencode").startedAtElapsedMs)
         } finally { NativeRuntimeBus.reset() }
     }

@@ -78,6 +78,28 @@ function prompt(parts){
 }
 module.exports={document,decisionLedger,graph,prompt};
 
+/** Exact decimals: a binary double turns 0.1 + 0.2 and whole numbers above 2^53 into something else. */
+const DECIMAL=/^[+-]?(?:\d{1,40}(?:\.\d{1,40})?|\.\d{1,40})$/,MEAN_PLACES=12;
+function units(cell,scale){
+ const [whole,part=""]=cell.replace(/^[+-]/,"").split("."),n=BigInt(whole+part.padEnd(scale,"0"));
+ return cell[0]==="-"?-n:n;
+}
+/** A JSON number where that is exactly the figure, otherwise its digits as text. */
+function written(n,scale){
+ const digits=(n<0n?-n:n).toString().padStart(scale+1,"0"),cut=digits.length-scale;
+ const part=digits.slice(cut).replace(/0+$/,""),text=(n<0n?"-":"")+digits.slice(0,cut)+(part?"."+part:"");
+ return String(Number(text))===text?Number(text):text;
+}
+function figures(cells){
+ const scale=Math.max(...cells.map(x=>(x.split(".")[1]||"").length)),all=cells.map(x=>units(x,scale));
+ let sum=0n,min=all[0],max=all[0];
+ for(const n of all){sum+=n;if(n<min)min=n;if(n>max)max=n;}
+ // Half to even, as the app rounds it.
+ const count=BigInt(all.length),places=Math.max(scale,MEAN_PLACES),share=sum*10n**BigInt(places-scale),size=share<0n?-share:share;
+ let mean=size/count;const twice=size%count*2n;
+ if(twice>count||twice===count&&mean%2n===1n)mean++;
+ return {count:all.length,min:written(min,scale),max:written(max,scale),sum:written(sum,scale),mean:written(share<0n?-mean:mean,places),...(twice?{meanRounded:true}:{})};
+}
 /** Bounded CSV/TSV analysis: no formulas or execution; quoted fields/newlines supported. */
 const TABLE_CHARS=40000;
 function table(input){
@@ -112,11 +134,9 @@ function table(input){
  if(!header||header.length<2||data.length<1||header.length>30||data.some(r=>r.length!==header.length))return null;
  const stats=header.map((name,i)=>{
   const cells=data.map(r=>r[i].trim()),present=cells.filter(Boolean);
-  const nums=present.filter(x=>/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(x)).map(Number).filter(Number.isFinite);
-  const numeric=nums.length>0&&nums.length===present.length;
-  const sum=nums.reduce((a,b)=>a+b,0);
+  const numeric=present.length>0&&present.every(x=>DECIMAL.test(x));
   return {name:name.slice(0,100),missing:cells.length-present.length,numeric,
-    ...(numeric&&Number.isFinite(sum)?{count:nums.length,min:Math.min(...nums),max:Math.max(...nums),sum,mean:sum/nums.length}:{})};
+    ...(numeric?figures(present):{})};
  });
  return {rows:data.length,columns:header.length,stats,scope:"bounded_supplied_text_first_row_header",possiblyTruncated:truncated};
 }

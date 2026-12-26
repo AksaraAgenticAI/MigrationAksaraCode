@@ -7,19 +7,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,9 +39,9 @@ internal object SongOnStage {
     var sung by mutableStateOf(false)
     var controls by mutableStateOf<IslandMediaControls?>(null)
     /** Plays on from [at]; the words follow at once. */
-    fun goTo(at:Long){
+    fun goTo(at:Long,now:Long=AksaraMonotonicClock.nowMillis()){
         val seek=controls?.seek?:return
-        song=song?.takeIf{it.canSeek}?.movedTo(at,AksaraMonotonicClock.nowMillis())?:return
+        song=song?.takeIf{it.canSeek}?.movedTo(at,now)?:return
         seek(at)
     }
 }
@@ -103,24 +107,54 @@ private fun Modifier.softEnds()=graphicsLayer{compositingStrategy=CompositingStr
     onDrawWithContent{drawContent();drawRect(mask,blendMode=BlendMode.DstIn)}
 }
 
-/** The line being sung, large and lit word by word, with [around] lines before and after it; with none, only the next one. */
+/**
+ * One line that lights up as it is sung. The light moves over the letters without a new layout or a new composition, and rests
+ * once the line is over. With animations removed it goes on word by word.
+ */
+@Composable internal fun SungLine(media:IslandMedia,line:Int,text:String,style:TextStyle,maxLines:Int,modifier:Modifier=Modifier){
+    val song=remember(media.lyrics){SaraSong(media.lyrics)}
+    val flows=aksaraMotionAllowed()
+    val lit=remember(line,media.lyrics){mutableFloatStateOf(song.sung(line,media.position(AksaraMonotonicClock.nowMillis())))}
+    LaunchedEffect(media,line,flows){while(true){
+        val at=media.position(AksaraMonotonicClock.nowMillis())
+        lit.floatValue=if(flows)song.sung(line,at) else song.letters(line,at).toFloat()
+        if(!media.moves||!song.has(line)||lit.floatValue>=text.length)break
+        if(flows)withFrameNanos{} else delay(60L)
+    }}
+    val layout=remember{mutableStateOf<TextLayoutResult?>(null)}
+    BasicText(text,modifier.graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{
+        drawContent()
+        val rows=layout.value
+        if(rows!=null&&song.has(line))for(row in 0 until rows.lineCount)dimUnsung(rows,row,lit.floatValue,10.dp.toPx())
+    },style=style,maxLines=maxLines,overflow=TextOverflow.Ellipsis,onTextLayout={layout.value=it})
+}
+/** Takes light from the letters of one [row] that are still to come. The border between is [soft] wide. */
+private fun DrawScope.dimUnsung(rows:TextLayoutResult,row:Int,lit:Float,soft:Float){
+    val first=rows.getLineStart(row);val last=rows.getLineEnd(row,visibleEnd=true)
+    if(lit>=last)return
+    val leftward=rows.getParagraphDirection(first)==ResolvedTextDirection.Rtl
+    val begin=if(leftward)rows.getLineRight(row) else rows.getLineLeft(row);val end=if(leftward)rows.getLineLeft(row) else rows.getLineRight(row)
+    fun x(letter:Int)=if(letter<=first)begin else if(letter>=last)end else rows.getHorizontalPosition(letter,true)
+    val whole=lit.toInt();val at=if(lit<=first)begin else x(whole)+(x(whole+1)-x(whole))*(lit-whole)
+    val top=if(row==0)0f else rows.getLineTop(row);val bottom=if(row==rows.lineCount-1)size.height else rows.getLineBottom(row)
+    // Before the first letter the border lies outside the row, so that a line still to come is dim as a whole.
+    val edge=if(lit<=first)(if(leftward)at+soft else at-soft) else at
+    val light=if(leftward)listOf(Color.Black.copy(alpha=.62f),Color.Black) else listOf(Color.Black,Color.Black.copy(alpha=.62f))
+    drawRect(Brush.horizontalGradient(light,edge-soft/2,edge+soft/2),Offset(0f,top),Size(size.width,bottom-top),blendMode=BlendMode.DstIn)
+}
+
+/** The line being sung, large and lit as it is sung, with [around] lines before and after it; with none, only the next one. */
 @Composable private fun SongWords(media:IslandMedia,around:Int,size:Float,modifier:Modifier=Modifier){
     DisposableEffect(Unit){SongOnStage.sung=true;onDispose{SongOnStage.sung=false}}
     val line=rememberLyricLine(media)
-    val song=remember(media.lyrics){SaraSong(media.lyrics)}
-    var letters by remember(line,media.lyrics){mutableIntStateOf(0)}
-    LaunchedEffect(media,line){while(true){letters=song.letters(media.position(AksaraMonotonicClock.nowMillis()));if(!media.playing)break;delay(60L)}}
     val ink=AksaraColors.text
     Column(modifier.fillMaxWidth().semantics{testTag="song-words"}.aksaraMotionChange(line),verticalArrangement=Arrangement.spacedBy(if(around>0)11.dp else 4.dp)){
         for(offset in -around..maxOf(around,1)){
             val text=media.lyrics.getOrNull(line+offset)?.text.orEmpty()
             val at=media.lyrics.getOrNull(line+offset)?.atMs
             val tap=if(at!=null&&media.canSeek)Modifier.aksaraBouncyClick{SongOnStage.goTo(at)} else Modifier
-            if(offset==0){
-                val shown=text.ifEmpty{"…"}
-                BasicText(buildAnnotatedString{append(shown);if(letters<text.length)addStyle(SpanStyle(color=ink.copy(alpha=.62f)),letters,text.length)},tap,
-                    style=aksaraResolvedTextStyle(size,size*1.28f,700,ink),maxLines=if(size>20f)4 else 2,overflow=TextOverflow.Ellipsis)
-            } else if(text.isNotEmpty())AksaraText(text,tap.alpha(if(offset==1||offset==-1).78f else .5f),size=if(around>0)15f else 12.5f,line=if(around>0)20f else 17f,weight=500,maxLines=2,overflow=TextOverflow.Ellipsis)
+            if(offset==0)SungLine(media,line,text.ifEmpty{"…"},aksaraResolvedTextStyle(size,size*1.28f,700,ink),if(size>20f)4 else 2,tap)
+            else if(text.isNotEmpty())AksaraText(text,tap.alpha(if(offset==1||offset==-1).78f else .5f),size=if(around>0)15f else 12.5f,line=if(around>0)20f else 17f,weight=500,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
     }
 }

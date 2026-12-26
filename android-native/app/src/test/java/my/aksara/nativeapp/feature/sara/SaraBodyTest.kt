@@ -6,6 +6,7 @@ import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.sqrt
 import my.aksara.nativeapp.feature.chat.LyricLine
+import my.aksara.nativeapp.feature.chat.parseLyricLines
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -112,11 +113,23 @@ class SaraBodyTest {
 
     @Test fun `she sings a line in its own time and is quiet in the music between`() {
         val out = FloatArray(5)
-        assertFalse(song.sings(0)); assertEquals(0f, song.mouth(500, out), 0f); assertEquals(0, song.letters(500))
-        assertTrue(song.sings(1_100)); assertEquals("the first word is lit whole", 4, song.letters(1_200)); assertEquals(9, song.letters(2_900))
+        assertFalse(song.sings(0)); assertEquals(0f, song.mouth(500, out), 0f); assertEquals(0, song.letters(0, 500))
+        assertTrue(song.sings(1_100)); assertEquals("the first word is lit whole", 4, song.letters(0, 1_200)); assertEquals(9, song.letters(0, 2_900))
         assertFalse(song.sings(4_000)); assertTrue(song.sings(21_000)); assertFalse("music for half a minute", song.sings(40_000))
         assertTrue((1_000L..2_800L step 20).map { song.mouth(it, out) }.count { it == 1f } > 20)
-        assertTrue("another script opens her mouth too", (60_000L..61_000L step 20).any { song.mouth(it, out) == 1f }); assertEquals(1, song.letters(60_050))
+        assertTrue("another script opens her mouth too", (60_000L..61_000L step 20).any { song.mouth(it, out) == 1f }); assertEquals(1, song.letters(3, 60_050))
+    }
+
+    @Test fun `words that come with their own times are lit and sung at those times`() {
+        val timed = SaraSong(parseLyricLines("[00:10.00]<00:10.50>So<00:10.90> <00:14.00>far<00:15.00>\n[00:20.00]mari sini"))
+        val out = FloatArray(5)
+        assertFalse("the line is there, the voice is not", timed.sings(10_200)); assertEquals(0f, timed.sung(0, 10_200), 0f)
+        assertEquals(1f, timed.sung(0, 10_700), .01f); assertTrue("the light waits with the singer", timed.sung(0, 12_000) in 2f..3f)
+        assertEquals("half a word is half lit", 4.5f, timed.sung(0, 14_500), .01f); assertEquals("without animation the whole word", 6, timed.letters(0, 14_500))
+        timed.mouth(14_500, out); assertEquals("the a of far", 1f, out[0], 0f)
+        assertEquals(6f, timed.sung(0, 15_000), 0f); assertFalse(timed.sings(16_000)); assertEquals(0f, timed.mouth(16_000, out), 0f)
+        assertTrue("a line without times still moves evenly", (20_000L..21_500L step 100).map { timed.sung(1, it) }.zipWithNext().all { (a, b) -> b > a })
+        assertFalse(timed.has(7)); assertEquals(0f, timed.sung(-1, 500), 0f)
     }
 
     @Test fun `singing is as slow as everything else`() {

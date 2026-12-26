@@ -31,7 +31,7 @@ class DreamingMemoryUiTest {
             val haze=remember{HazeState()}
             ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
             CompositionLocalProvider(LocalBackdrop provides haze){
-                AksaraSettings(ChatState(loaded=true,memoryEnabled=true,memoryNotes=notes,learning=LearningSnapshot(pendingSources=3,dreams=listOf(DreamRecord(1_766_000_000_000L,4,3,1,listOf(MemoryBook.ref(friend)),emptyList())))),
+                AksaraSettings(ChatState(loaded=true,memoryEnabled=true,memoryNotes=notes,learning=LearningSnapshot(pendingSources=3,dreams=listOf(DreamRecord(1_766_000_000_000L,4,3,1,listOf(MemoryBook.ref(MemoryBook.entries(friend).single())),emptyList())))),
                     "",{},{_,next->notes=next},{},{},{false},{false},{},{false},{},initialSection="memory-summary")
             }
         }

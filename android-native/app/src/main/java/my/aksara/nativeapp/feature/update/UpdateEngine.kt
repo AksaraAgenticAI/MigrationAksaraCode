@@ -99,8 +99,10 @@ internal class UpdateEngine(
             if(state.value.active)return false
             val release=files.pending()?:return false
             opened=true;turn++;job?.cancel()
-            // It is unknown whether Android had asked. It is taken as asked, so nothing starts again by itself.
-            mutable.value=UpdateState.Installing(release,awaitingUser=true)
+            mutable.value=UpdateState.Installing(release)
+            // A quiet refusal is told here instead of being tried again: this process may have no screen to ask on. The
+            // next press goes through Android's question.
+            if(!files.asked)ask=true
         }
         installResult(outcome,reason)
         return true
@@ -174,14 +176,15 @@ internal class UpdateEngine(
     @Synchronized fun installResult(outcome:InstallOutcome,reason:String?=null){
         val current=state.value as? UpdateState.Installing?:return
         val release=current.release
-        if(outcome!=InstallOutcome.CONFIRM)files.session=null
+        val asked=files.asked
+        if(outcome==InstallOutcome.CONFIRM)files.questioned() else files.session=null
         // Nobody was asked, so nobody cancelled: Android, Play Protect or the maker of the phone does not accept a quiet
         // replacement. Android's usual question is the way that is left, and it is tried once.
-        if(!current.awaitingUser&&!ask&&outcome in QUIETLY_REFUSED){ask=true;install(release,UpdateState.Verifying(release));return}
+        if(!asked&&!ask&&outcome in QUIETLY_REFUSED){ask=true;install(release,UpdateState.Verifying(release));return}
         mutable.value=when(outcome){
             InstallOutcome.CONFIRM->UpdateState.Installing(release,awaitingUser=true)
             InstallOutcome.SUCCESS->{files.clear();UpdateState.Installed(release)}
-            InstallOutcome.ABORTED->if(current.awaitingUser)UpdateState.Available(release,files.downloaded,cancelled=true)
+            InstallOutcome.ABORTED->if(asked)UpdateState.Available(release,files.downloaded,cancelled=true)
                 else UpdateState.Failed(UpdateProblem.INSTALL_BLOCKED,release,reason=reason)
             InstallOutcome.DAMAGED->{files.clear();UpdateState.Failed(UpdateProblem.DAMAGED,release)}
             InstallOutcome.CERTIFICATE->{files.clear();UpdateState.Failed(UpdateProblem.WRONG_CERTIFICATE)}

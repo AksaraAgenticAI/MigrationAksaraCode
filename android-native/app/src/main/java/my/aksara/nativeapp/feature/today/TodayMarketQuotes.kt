@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 internal data class TodayMarketQuote(
-    val symbol:String,val usd:Double,val change24h:Double?,val updatedAt:Long?
+    val symbol:String,val usd:Double,val change24h:Double?,val updatedAt:Long?,val myr:Double?=null
 )
 internal data class TodayMarketResult(
     val quotes:Map<String,TodayMarketQuote>,val cached:Boolean,val checkedAt:Long
@@ -37,7 +37,9 @@ internal object TodayMarketIds {
             val change=row.optDouble("usd_24h_change",Double.NaN)
                 .takeIf { it.isFinite() }
             val stamp=row.optLong("last_updated_at",0).takeIf { it>0L }
-            result[symbol]=TodayMarketQuote(symbol,usd,change,stamp)
+            // Absent in a response cached before ringgit was asked for.
+            val myr=row.optDouble("myr",Double.NaN).takeIf { it.isFinite() && it>0 }
+            result[symbol]=TodayMarketQuote(symbol,usd,change,stamp,myr)
         }
         require(result.isNotEmpty()) { "No valid price" }
         return result
@@ -58,7 +60,7 @@ internal class TodayMarketQuotes(context:Context) {
         if(!force&&now>=fetched&&now-fetched<15*60_000L)saved()?.let { return@withContext it }
         val ids=TodayMarketIds.mapped.values.joinToString(",")
         val url="https://api.coingecko.com/api/v3/simple/price?ids="+ids+
-            "&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true"
+            "&vs_currencies=usd,myr&include_24hr_change=true&include_last_updated_at=true"
         runCatching {
             client.newCall(Request.Builder().url(url)
                 .header("User-Agent","AksaraAndroid/0.2 (crypto dashboard)")

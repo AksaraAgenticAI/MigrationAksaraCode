@@ -51,6 +51,8 @@ internal object MemoryPeople {
 
     private fun key(name:String)=name.trim().replace(follows," ").lowercase(Locale.ROOT)
     private fun isRelation(text:String)=key(text) in relationWords
+    private val relationTokens=relationWords.filterNot{' ' in it}.toSet()
+    fun isRelationWord(word:String)=word in relationTokens
     private fun name(raw:String,mustBeWritten:Boolean):String? {
         val words=raw.trim().split(' ').filter{it.isNotBlank()}
         if(words.size !in 1..4||raw.trim().length !in 2..50||words.any{it.lowercase(Locale.ROOT) in notAName}||isRelation(raw))return null
@@ -111,6 +113,7 @@ internal object MemoryPeople {
     /** The people in a model's proposal: topic "Person Jenna: age". Someone new needs a relation, or nothing is kept. */
     private val proposed=Regex("""^(?:person|individu)\s+(.{2,50}?)\s*:\s*(relation(?:ship)?|age|location|about)$""",RegexOption.IGNORE_CASE)
     fun isProposed(topic:String)=proposed.matches(topic.trim())
+    fun isRelationTopic(topic:String)=proposed.matchEntire(topic.trim())?.groupValues?.get(2)?.startsWith("rel",true)==true
     fun nameIn(topic:String)=proposed.matchEntire(topic.trim())?.groupValues?.get(1)?.let{name(it,false)}
     fun part(topic:String,value:String):KnownPerson? {
         val m=proposed.matchEntire(topic.trim())?:return null

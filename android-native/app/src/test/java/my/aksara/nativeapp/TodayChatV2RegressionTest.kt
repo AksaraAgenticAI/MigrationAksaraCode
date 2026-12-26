@@ -93,7 +93,7 @@ class TodayChatV2RegressionTest {
         val prices=TodayDetailParsers.btcHistory("""
             {"prices":[[1000,90000.0],[2000,91000.0],[3000,90500.0]]}
         """.trimIndent())
-        assertEquals(listOf(90000.0,91000.0,90500.0),prices)
+        assertEquals(listOf(90000.0,91000.0,90500.0),prices.map{it.usd});assertEquals(listOf(1000L,2000L,3000L),prices.map{it.at})
         assertThrows(IllegalArgumentException::class.java) {
             TodayDetailParsers.btcHistory("""{"prices":[[1000,-10.0]]}""")
         }

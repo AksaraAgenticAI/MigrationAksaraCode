@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- cryptocurrency-icons 0.18.1, CC0-1.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp"
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:pathData="M16 0c8.837 0 16 7.163 16 16s-7.163 16 -16 16S0 24.837 0 16S7.163 0 16 0zm8.706 19.517H10.34a0.59 0.59 0 0 0 -0.415 0.17l-2.838 2.815a0.291 0.291 0 0 0 0.207 0.498H21.66a0.59 0.59 0 0 0 0.415 -0.17l2.838 -2.816a0.291 0.291 0 0 0 -0.207 -0.497zm-3.046 -5.292H7.294l-0.068 0.007a0.291 0.291 0 0 0 -0.14 0.49l2.84 2.816l0.07 0.06c0.1 0.07 0.22 0.11 0.344 0.11h14.366l0.068 -0.007a0.291 0.291 0 0 0 0.14 -0.49l-2.84 -2.816l-0.07 -0.06a0.59 0.59 0 0 0 -0.344 -0.11zM24.706 9H10.34a0.59 0.59 0 0 0 -0.415 0.17l-2.838 2.816a0.291 0.291 0 0 0 0.207 0.497H21.66a0.59 0.59 0 0 0 0.415 -0.17l2.838 -2.815A0.291 0.291 0 0 0 24.706 9z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd"/>
+</vector>

@@ -107,3 +107,14 @@ test('Browser starts empty with Google, and the glass of the Mochy mini player e
   assert.match(mochy, /^\+\s+corner = if \(merged\) 100\.dp else [\w.]*PillCornerRadius/m);
   assert.match(mochy, /^\+.*AksaraSnackbarHost\(/m);
 });
+
+test('a song is followed on the clock its player uses, with the time of every word', () => {
+  // System.nanoTime stands still while the phone sleeps; a media session counts that time.
+  assert.match(read('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeRuntimeOrchestrator.kt'),
+    /object AksaraMonotonicClock \{\s+fun nowMillis\(\)=android\.os\.SystemClock\.elapsedRealtime\(\)/);
+  const mochy = read('android-native/integrations/mochy/patches/0006-lyrics-for-the-island.patch');
+  const bridge = read('android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/IntegratedActivity.kt');
+  for (const key of ['my.aksara.media.extra.LYRICS_SONG', 'my.aksara.media.extra.LYRICS']) {
+    assert.ok(mochy.includes(`"${key}"`) && bridge.includes(`"${key}"`), key);
+  }
+});

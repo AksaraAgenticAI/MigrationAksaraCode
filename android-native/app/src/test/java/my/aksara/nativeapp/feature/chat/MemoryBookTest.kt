@@ -83,7 +83,8 @@ class MemoryBookTest {
         val after=before.copy(memoryNotes=fact+"Lokasi => Johor\n"+dream("Zeta kekal guna SQLite","a1"),learning=LearningLedger(pendingDreamingAnswers=listOf("a2")))
         val once=AksaraContinuousLearning.dreamed(before,after,1_000_000L)
         val rows=after.memoryNotes.lines()
-        val noted=DreamRecord(1_000_000L,2,1,1,listOf(MemoryBook.ref(rows[1])),listOf(MemoryBook.ref(rows[0])))
+        fun ref(line:String)=MemoryBook.ref(MemoryBook.entries(line).single())
+        val noted=DreamRecord(1_000_000L,2,1,1,listOf(ref(rows[1])),listOf(ref(rows[0])))
         assertEquals(listOf(noted),once.learning.dreams)
         val more=AksaraContinuousLearning.dreamed(once,once.copy(learning=once.learning.copy(pendingDreamingAnswers=emptyList())),1_060_000L)
         assertEquals(listOf(noted.copy(at=1_060_000L,read=3)),more.learning.dreams)
@@ -94,15 +95,18 @@ class MemoryBookTest {
 
     @Test fun aDreamPointsAtItsNotesAndKeepsNoWordOfThem() {
         val before=SavedConversationContext(memoryNotes=fact+"Lokasi => Ipoh")
-        val after=before.copy(memoryNotes=fact+"Lokasi => Johor\n"+dream("Zeta kekal guna SQLite","a1"))
+        val after=saved(before.memoryNotes,fact+"Lokasi => Johor\n"+dream("Zeta kekal guna SQLite","a1"))
         val saved=AksaraContinuousLearning.dreamed(before,after,5L).learning
-        val stored=saved.encode().toString()
+        val stored=saved.encode().getJSONArray("dreams").toString()
         for(word in listOf("Johor","Lokasi","SQLite"))assertFalse(word,stored.contains(word))
         val record=LearningLedger.decode(saved.encode()).dreams.single()
-        val now=MemoryBook.entries(after.memoryNotes.replace("Johor","Melaka"))
-        assertEquals(listOf("Zeta kekal guna SQLite"),MemoryBook.find(now,record.added!!).map{it.text})
-        assertEquals("the note as it is now",listOf("Melaka"),MemoryBook.find(now,record.revised!!).map{it.text})
-        assertEquals(emptyList<MemoryBook.Entry>(),MemoryBook.find(MemoryBook.entries(MemoryBook.forget(after.memoryNotes,now.single{it.dream!=null})),record.added!!))
+        assertEquals(listOf("Johor"),MemoryBook.find(MemoryBook.entries(after.memoryNotes,after.learning.factStamps),record.revised!!,5L).same.map{it.text})
+        val later=AksaraContinuousLearning.stampFactChanges(after,after.memoryNotes.replace("Johor","Melaka"),9L)
+        val now=MemoryBook.entries(later.memoryNotes,later.learning.factStamps)
+        assertEquals(listOf("Zeta kekal guna SQLite"),MemoryBook.find(now,record.added!!,5L).same.map{it.text})
+        val revised=MemoryBook.find(now,record.revised!!,5L)
+        assertEquals("the dream never learned Melaka",emptyList<MemoryBook.Entry>(),revised.same);assertEquals(listOf("Lokasi"),revised.changed.map{it.topic})
+        assertEquals(1,MemoryBook.find(MemoryBook.entries(MemoryBook.forget(after.memoryNotes,now.single{it.dream!=null})),record.added!!,5L).gone)
         // A dream from an earlier build has its numbers only.
         val old=LearningLedger.decode(org.json.JSONObject("""{"dreams":[{"at":1,"read":4,"learned":3,"changed":1}]}""")).dreams.single()
         assertEquals(DreamRecord(1,4,3,1),old);assertNull(old.added)
@@ -113,12 +117,38 @@ class MemoryBookTest {
         val notes=listOf(fact+"Tarikh lahir => 14/3/1995",fact+"Lokasi => Ipoh",dream("Zeta kekal guna SQLite","a1"),fact+"Individu Jenna => Kawan").joinToString("\n")
         val sent=ContextPolicy.selectMemory(notes,"berapa umur aku dan apa keputusan projek Zeta SQLite",dreamingSources=setOf("a1"))
         val refs=MemoryBook.used(notes,sent)
-        assertEquals(setOf("14/3/1995","Zeta kekal guna SQLite"),MemoryBook.find(MemoryBook.entries(notes),refs).map{it.text}.toSet())
+        assertEquals(setOf("14/3/1995","Zeta kekal guna SQLite"),MemoryBook.find(MemoryBook.entries(notes),refs,0).same.map{it.text}.toSet())
         assertEquals(emptyList<String>(),MemoryBook.used(notes,""))
         val answer=Message("a","assistant","ya",memoryUsed=refs)
         assertEquals(refs,MessageCodec.decode(MessageCodec.encode(answer)).memoryUsed)
         assertEquals(emptyList<String>(),MessageCodec.decode(MessageCodec.encode(answer.copy(memoryUsed=emptyList()))).memoryUsed)
         assertNull("an older answer says nothing about it",MessageCodec.decode(MessageCodec.encode(answer.copy(memoryUsed=null))).memoryUsed)
+    }
+
+    @Test fun anAnswerIsNeverShownAValueItWasNotGiven() {
+        val row="[Kemahiran Aksara] Ringkas => Jawab dalam tiga ayat"
+        fun changed(from:SavedConversationContext,notes:String,at:Long)=AksaraContinuousLearning.stampFactChanges(from,notes,at)
+        fun entries(s:SavedConversationContext)=MemoryBook.entries(s.memoryNotes,s.learning.factStamps)
+        val ipoh=changed(SavedConversationContext(),fact+"Lokasi => Ipoh\n"+fact+"Individu Jenna => Kawan\n"+row,10)
+        val refs=MemoryBook.used(ipoh.memoryNotes,ipoh.memoryNotes,ipoh.learning.factStamps)
+        assertEquals(3,refs.size);assertEquals(refs,MessageCodec.decode(MessageCodec.encode(Message("a","assistant","ya",memoryUsed=refs))).memoryUsed)
+        assertEquals(setOf("Ipoh","Jenna","Jawab dalam tiga ayat"),MemoryBook.find(entries(ipoh),refs,20).same.map{it.text}.toSet())
+
+        // A correction can carry the time of an older message, so the time alone does not tell.
+        val johor=changed(ipoh,ipoh.memoryNotes.replace("Ipoh","Johor").replace("tiga","dua"),5)
+        val after=MemoryBook.find(entries(johor),refs,20)
+        assertEquals(listOf("Jenna"),after.same.map{it.text});assertEquals(setOf("Lokasi","Ringkas"),after.changed.map{it.topic}.toSet());assertEquals(0,after.gone)
+
+        // Forgotten, and then told again on the same subject.
+        val without=changed(ipoh,ipoh.memoryNotes.lines().drop(1).joinToString("\n"),30)
+        assertEquals(1,MemoryBook.find(entries(without),refs,20).gone)
+        val again=changed(without,fact+"Lokasi => Ipoh\n"+without.memoryNotes,40)
+        assertEquals(listOf("Lokasi"),MemoryBook.find(entries(again),refs,20).changed.map{it.topic})
+
+        // Build 793 noted the subject only.
+        val old=refs.map{it.substringBefore('@')}
+        assertEquals(3,MemoryBook.find(entries(ipoh),old,20).same.size)
+        assertEquals(listOf("Lokasi"),MemoryBook.find(entries(changed(ipoh,ipoh.memoryNotes.replace("Ipoh","Johor"),30)),old,20).changed.map{it.topic})
     }
 
     @Test fun backLeadsOneStepUp() {

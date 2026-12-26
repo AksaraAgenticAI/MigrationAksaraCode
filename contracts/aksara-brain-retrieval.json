@@ -21,8 +21,8 @@
    },
    "ranked": [
     "aksara-overview",
+    "cortex-workstation",
     "feature-status",
-    "dashboard-widgets",
     "voice-audio"
    ]
   },
@@ -923,7 +923,8 @@
    },
    "ranked": [
     "conversation-history",
-    "memory-control"
+    "memory-control",
+    "customization"
    ]
   },
   {

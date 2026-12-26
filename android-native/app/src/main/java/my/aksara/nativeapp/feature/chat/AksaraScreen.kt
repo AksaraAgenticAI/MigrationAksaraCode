@@ -83,7 +83,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 )
 
 /** Overlay pages that rebuild completely from their route after process death. */
-internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather")
+internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather","crypto")
 
 /** Overlays that take the whole screen; everything else is a panel with the chat and its wallpaper still in view. */
 internal fun coversScene(kind:String):Boolean = overlayPage(kind)||kind.startsWith("settings")||
@@ -102,7 +102,7 @@ internal fun flowsAway(kind:String):Boolean = !kind.startsWith("voice")&&
 
 /** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
 internal fun overlayPage(kind:String):Boolean = kind in setOf(
-    "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather",
+    "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather","crypto",
     "explorer"
 )
 
@@ -1411,6 +1411,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 else if(overlay=="library") my.aksara.nativeapp.feature.library.PoetryLibrary(onClose={dismissOverlay()},initialPoemId=literarySearchId)
                 else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="weather") my.aksara.nativeapp.feature.weather.WeatherExperience(onClose={dismissOverlay()})
+                else if(overlay=="crypto") my.aksara.nativeapp.feature.crypto.CryptoExperience(onClose={dismissOverlay()})
                 else if(overlay=="writing") my.aksara.nativeapp.feature.writing.WritingStudio(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){closeOverlay();autoFollow=true}

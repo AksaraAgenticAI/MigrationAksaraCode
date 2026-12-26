@@ -76,9 +76,16 @@ internal object AksaraContinuousLearning {
             ?:(NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it) !in known}!=false)}
         if(read==0&&learned.isEmpty()&&changed.isEmpty())return after
         val last=after.learning.dreams.lastOrNull()?.takeIf{now-it.at in 0..ONE_DREAM_MS}
-        val new=((last?.added?:emptyList())+learned.map(MemoryBook::ref)).distinct().takeLast(LearningLedger.MAX_REFS)
+        val entries=MemoryBook.entries(after.memoryNotes,after.learning.factStamps).associateBy{it.line}
+        fun refs(earlier:List<String>?,lines:List<String>):List<String> {
+            val now=lines.mapNotNull{entries[it]?.let(MemoryBook::ref)}
+            // The same note written twice in one dream counts as it was left.
+            val again=now.map{it.substringBefore('@')}.toSet()
+            return earlier.orEmpty().filterNot{it.substringBefore('@') in again}+now
+        }
+        val new=refs(last?.added,learned+changed.filter{line->entries[line]?.let(MemoryBook::ref)?.substringBefore('@') in last?.added.orEmpty().map{it.substringBefore('@')}}).distinct().takeLast(LearningLedger.MAX_REFS)
         val record=DreamRecord(now,read+(last?.read?:0),learned.size+(last?.learned?:0),changed.size+(last?.changed?:0),
-            new,((last?.revised?:emptyList())+changed.map(MemoryBook::ref)).distinct().filterNot{it in new}.takeLast(LearningLedger.MAX_REFS))
+            new,refs(last?.revised,changed).distinct().filterNot{it in new}.takeLast(LearningLedger.MAX_REFS))
         val dreams=((if(last==null)after.learning.dreams else after.learning.dreams.dropLast(1))+record).takeLast(LearningLedger.MAX_DREAMS)
         return after.copy(learning=after.learning.copy(dreams=dreams))
     }

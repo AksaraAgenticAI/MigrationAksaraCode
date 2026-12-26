@@ -21,7 +21,7 @@ class LiveScenesTest {
     }
 
     @Test fun onlyWholePagesCoverTheScene() {
-        for (page in listOf("dashboard", "settings", "settings:privacy", "weather", "studio", "connectors", "voice")) assertTrue(page, coversScene(page))
+        for (page in listOf("dashboard", "settings", "settings:privacy", "weather", "crypto", "studio", "connectors", "voice")) assertTrue(page, coversScene(page))
         for (panel in listOf("connection", "thinking", "attachments", "message-actions", "voice-menu", "voice-permission")) assertTrue(panel, !coversScene(panel))
     }
 
