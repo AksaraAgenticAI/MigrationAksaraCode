@@ -2,7 +2,9 @@ package my.aksara.nativeapp.feature.dashboard
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -13,16 +15,20 @@ import androidx.core.os.BundleCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
 import my.aksara.nativeapp.feature.chat.LiveMusic
 import my.aksara.nativeapp.feature.chat.LyricLine
+import my.aksara.nativeapp.feature.chat.MediaRemote
 import my.aksara.nativeapp.feature.chat.SongOnStage
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
+import my.aksara.nativeapp.feature.chat.RemotePlayer
 import my.aksara.nativeapp.feature.chat.ThoughtState
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 import my.aksara.nativeapp.feature.chat.WorkspaceActivity
@@ -193,6 +199,73 @@ private fun answering(notification:Notification):IntegratedEntry {
         stop?.let{{runCatching{it.send()};Unit}})
 }
 
+private fun MediaController.isPlaying()=playbackState?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING)
+private fun Notification.player(context:Context)=
+    BundleCompat.getParcelable(extras,Notification.EXTRA_MEDIA_SESSION,MediaSession.Token::class.java)?.let{MediaController(context,it)}
+private fun playerControls(player:MediaController,artwork:android.graphics.Bitmap?)=IslandMediaControls(artwork,
+    playPause={if(player.isPlaying())player.transportControls.pause() else player.transportControls.play()},
+    previous={player.transportControls.skipToPrevious()},next={player.transportControls.skipToNext()},seek={player.transportControls.seekTo(it)})
+
+/**
+ * Stream always announces "next" and "previous", also for a single video. Its queue says whether there is one.
+ * null: this player publishes no queue, and its own word counts.
+ */
+internal fun queueHas(ids:List<Long>?,active:Long,forward:Boolean):Boolean? {
+    val at=ids?.indexOf(active)?.takeIf{it>=0}?:return null
+    return if(forward)at<ids.lastIndex else at>0
+}
+private fun islandMedia(channel:String,player:MediaController,notification:Notification?,lyrics:List<LyricLine> = emptyList()):IslandMedia {
+    val playback=player.playbackState;val metadata=player.metadata;val extras=notification?.extras
+    val actions=playback?.actions?:0L
+    val queue=if(channel=="newpipe")player.queue?.map{it.queueId} else null
+    fun can(action:Long,forward:Boolean)=actions and action!=0L&&queueHas(queue,playback?.activeQueueItemId?:-1L,forward)!=false
+    return IslandMedia(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.ifBlank{null}?:extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+        metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+        player.isPlaying(),metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
+        playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
+        can(PlaybackState.ACTION_SKIP_TO_PREVIOUS,false),can(PlaybackState.ACTION_SKIP_TO_NEXT,true),lyrics,canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L)
+}
+
+/** The players that are open now, also paused ones: what Chat can control. */
+internal fun openPlayers(context:Context):List<RemotePlayer> {
+    val posted=runCatching{context.getSystemService(NotificationManager::class.java)?.activeNotifications}.getOrNull()?:return emptyList()
+    return posted.mapNotNull{row->
+        val channel=row.notification.channelId?.takeIf{it=="mochy_playback"||it=="newpipe"}?:return@mapNotNull null
+        val player=row.notification.player(context)?:return@mapNotNull null
+        RemotePlayer(DashboardModules.all.first{it.id==integratedChannels.getValue(channel).module}.primary,playerControls(player,null)){islandMedia(channel,player,row.notification)}
+    }.distinctBy{it.name}
+}
+
+private const val MOCHY_SERVICE="com.mochyy.mochymusic.playback.MusicService"
+internal fun playsSongs(context:Context)=moduleResolves(context,DashboardModules.MUSIC_ACTIVITY)
+/**
+ * Plays what the person named, in Mochy, whether or not Mochy is open. This is Android's own way of asking a music app
+ * for a song by its words: Mochy looks in its library and its source as it does for a car or an assistant.
+ */
+internal suspend fun startSong(context:Context,words:String,t:(String,String)->String):MediaRemote.Outcome=withContext(Dispatchers.Main) {
+    val answered=CompletableDeferred<Boolean>()
+    val browser=MediaBrowser(context.applicationContext,ComponentName(context,MOCHY_SERVICE),object:MediaBrowser.ConnectionCallback(){
+        override fun onConnected(){answered.complete(true)}
+        override fun onConnectionFailed(){answered.complete(false)}
+    },null)
+    var said:String?=null
+    // Mochy sends its reason and takes it back at once, so it has to be heard, not read.
+    val listener=object:MediaController.Callback(){
+        override fun onPlaybackStateChanged(state:PlaybackState?){state?.errorMessage?.toString()?.ifBlank{null}?.let{said=it}}
+    }
+    var player:MediaController?=null
+    try {
+        browser.connect()
+        if(withTimeoutOrNull(12_000L){answered.await()}!=true)return@withContext MediaRemote.Outcome(false,t("Mochy did not answer","Mochy tidak menjawab"))
+        val controller=MediaController(context,browser.sessionToken).also{player=it;it.registerCallback(listener)}
+        val remote=RemotePlayer("Mochy",playerControls(controller,null)){islandMedia("mochy_playback",controller,null)}
+        MediaRemote.start(remote,object:MediaRemote.Refusal{override fun words()=said},t){said=null;controller.transportControls.playFromSearch(words,null)}
+    } finally {
+        player?.unregisterCallback(listener)
+        browser.disconnect()
+    }
+}
+
 /** [inside]: the app whose island this is, or null for Aksara's own. */
 internal fun readIntegrated(context:Context,inside:String?=null):List<IntegratedEntry> {
     val manager=context.getSystemService(NotificationManager::class.java)?:return emptyList()
@@ -203,22 +276,13 @@ internal fun readIntegrated(context:Context,inside:String?=null):List<Integrated
         val channel=notification.channelId?.takeIf{if(inside==null)it in integratedChannels else shownInside(inside,it)}?:return@mapNotNull null
         if(channel==CHAT_CHANNEL)return@mapNotNull answering(notification)
         val extras=notification.extras
-        val controller=BundleCompat.getParcelable(extras,Notification.EXTRA_MEDIA_SESSION,MediaSession.Token::class.java)?.let{MediaController(context,it)}
-        val playback=controller?.playbackState
-        val playing=controller?.let{playback?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING)}
+        val controller=notification.player(context)
+        val playing=controller?.isPlaying()
         val held=pausedMedia.held(channel,playing,now)
         val title=extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val metadata=controller?.metadata
-        val media=controller?.let{
-            val actions=playback?.actions?:0L
-            IslandMedia(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.ifBlank{null}?:title,
-                metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
-                playing==true,metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
-                playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
-                actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L,actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L,
-                if(channel!="mochy_playback")emptyList() else it.extras.let{words->songLyrics.of(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID),playing==true,
-                    words?.getString(LYRICS_SONG),words?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)}},canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L)
-        }
+        val media=controller?.let{islandMedia(channel,it,notification,if(channel!="mochy_playback")emptyList() else songLyrics.of(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID),playing==true,
+            it.extras?.getString(LYRICS_SONG),it.extras?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)})}
         val activity=integratedActivity(IntegratedStatus(channel,title,row.isOngoing,playing,
             extras.getInt(Notification.EXTRA_PROGRESS),extras.getInt(Notification.EXTRA_PROGRESS_MAX),
             extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE),media),held)?:return@mapNotNull null
@@ -228,9 +292,7 @@ internal fun readIntegrated(context:Context,inside:String?=null):List<Integrated
             channel=="exports"->notification.actions?.singleOrNull()?.actionIntent?.let{cancel->{runCatching{cancel.send()};Unit}}
             else->null
         }
-        val controls=controller?.let{player->IslandMediaControls(artworkOf(channel,media?.title+"\n"+media?.artist,metadata,notification,context),
-            playPause={if(player.playbackState?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING))player.transportControls.pause() else player.transportControls.play()},
-            previous={player.transportControls.skipToPrevious()},next={player.transportControls.skipToNext()},seek={player.transportControls.seekTo(it)})}
+        val controls=controller?.let{playerControls(it,artworkOf(channel,media?.title+"\n"+media?.artist,metadata,notification,context))}
         IntegratedEntry(activity,stop,controls)
     }.distinctBy{it.activity.label}
     val finished=buildMap{

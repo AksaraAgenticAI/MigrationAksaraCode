@@ -201,3 +201,10 @@ Owner-approved 2026-12-26 (Sara sings, mockup approved):
 - While Mochy plays, an empty Main Chat shows the words in the left column and Sara below them; the wallpaper keeps the right side. The line being sung is large and lit word by word, two lines before and after it are quieter. In a conversation she stands small above the composer beside the present line and the next one, and takes no room when a song has no timed words.
 - The voice is the singer's; Sara only moves her lips, and slowly. The island shows the title while the words stand in the chat. She makes way for a keyboard, for a reply that is read and for Voice Chat, lets touches beside the words through, and is turned off with Customize → Character → Sings with Mochy.
 - A tapped line is where the song goes on. The live kittens look over to her most of the time, slowly and never all together, and one keeps resting. The light on her takes a soft colour from the cover, melts into the next song's, and stays plain for a grey cover.
+
+Owner-requested 2026-12-26 (launch and welcome). This supersedes the earlier launch picture:
+
+- Android's own splash shows one colour and one icon. There the quill writes the approved logo in 0.9 seconds: the crossbar, the legs of the A, the red stroke, then the seal. The logo is a vector traced from the approved artwork, on black, or as dark ink on paper with Light Mode.
+- The chosen wallpaper, live as always, is read while that splash is up. The splash dissolves over the same logo at the same place, a welcome with the time of day and the account's name comes up below it, and Chat follows. Over a bright picture the A turns to ink, and beside the kittens the logo moves over to the empty wall.
+- It happens once for each start of Aksara, never holds the first frame, and the first touch ends it and already reaches Chat. A launch with something to do (a shared file, a shortcut, a widget), a locked Vault and Remove animations go straight on.
+- Studio offers Edit in Editor for a finished image or video, only where Editor is part of the build.

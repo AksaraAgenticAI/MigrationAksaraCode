@@ -1,32 +1,15 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.design.isKnownAksaraIcon
-import my.aksara.nativeapp.core.design.useOriginalHumanisticArtwork
 import my.aksara.nativeapp.core.design.AksaraAppearance
 import my.aksara.nativeapp.core.design.HumanisticArtwork
 import my.aksara.nativeapp.core.design.AksaraVectorIcons
 import my.aksara.nativeapp.core.design.restoreIconAppearance
-import my.aksara.nativeapp.core.design.detailPreservingInkAlpha
-import my.aksara.nativeapp.core.design.navigationDetailInkAlpha
-import my.aksara.nativeapp.feature.chat.SettingsCategoryIcons
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Regression for missing Chat & Lampiran artwork and duplicate category symbols. */
 class SettingsIconContractTest {
-    @Test fun ordinaryVectorsNeverRestoreArtworkAndIdentityMarksPreserveOriginalColor() {
-        assertFalse(useOriginalHumanisticArtwork(false, true, true, false))
-        assertFalse(useOriginalHumanisticArtwork(false, true, true, true))
-        assertFalse(useOriginalHumanisticArtwork(false, true, false, false))
-        assertFalse(useOriginalHumanisticArtwork(false, false, true, false))
-        for (custom in listOf(false, true)) {
-            for (neutral in listOf(false, true)) {
-                for (customize in listOf(false, true)) {
-                        assertTrue(useOriginalHumanisticArtwork(true, customize, neutral, custom))
-                }
-            }
-        }
-    }
     @Test fun everyOrdinaryAssetAndAliasHasNonEmptyVectorGeometry() {
         val ordinary=HumanisticArtwork.assets.keys.filterNot { HumanisticArtwork.usesAuthoredColor(it,true) }
         assertTrue(ordinary.isNotEmpty())
@@ -88,7 +71,6 @@ class SettingsIconContractTest {
         assertEquals("EA8895" to true,restoreIconAppearance("EA8895",true,false))
         assertEquals("F4F7FB" to false,restoreIconAppearance("F4F7FB",false,true))
         assertEquals("79B9EF" to true,restoreIconAppearance("79B9EF",true,true))
-        assertFalse(useOriginalHumanisticArtwork(false,true,true,AksaraAppearance().customIconInk))
     }
     @Test fun ordinaryIllustrationsFollowSwatchesButIdentityMarksDoNot() {
         for(id in listOf("customize","chat-module","privacy","adaptive_ai","dashboard","menu","search","grid","settings","attachment-plus","mic","person-outline","aksara-book-mark","novel","on-device-llm","thinking-mode")) {
@@ -100,50 +82,12 @@ class SettingsIconContractTest {
             assertFalse(HumanisticArtwork.usesAuthoredColor(id,true))
         }
         for(id in listOf("chatgpt","gemini","github","connector-notion","btc","eth","sol")) assertTrue(HumanisticArtwork.usesAuthoredColor(id))
-        assertFalse(HumanisticArtwork.needsDetailInkMask("customize"))
-        assertTrue(HumanisticArtwork.needsDetailInkMask("privacy"))
-        assertTrue(HumanisticArtwork.needsDetailInkMask("chat-module"))
-        assertFalse(HumanisticArtwork.needsDetailInkMask("chatgpt"))
     }
-    @Test fun derivedInkRetainsTransparencyAndInteriorContrast() {
-        assertEquals(0,detailPreservingInkAlpha(0x00FFFFFF))
-        assertEquals(255,detailPreservingInkAlpha(0xFF000000.toInt()))
-        assertEquals(115,detailPreservingInkAlpha(0xFFFFFFFF.toInt()))
-        assertEquals(128,detailPreservingInkAlpha(0x80000000.toInt()))
-        assertTrue(detailPreservingInkAlpha(0xFF333333.toInt())>detailPreservingInkAlpha(0xFFCCCCCC.toInt()))
-    }
-    @Test fun smallNavigationInkOpensInteriorHighlightsWithoutChangingOriginalArtworkPolicy() {
-        assertEquals(0,navigationDetailInkAlpha(0x00FFFFFF))
-        assertEquals(255,navigationDetailInkAlpha(0xFF000000.toInt()))
-        assertEquals(0,navigationDetailInkAlpha(0xFFFFFFFF.toInt()))
-        assertEquals(128,navigationDetailInkAlpha(0x80000000.toInt()))
-        assertTrue(navigationDetailInkAlpha(0xFF333333.toInt())>navigationDetailInkAlpha(0xFFCCCCCC.toInt()))
-        for(id in listOf("browser","photos","documents","voice","storage","github","ubuntu","opencode")){
-            assertTrue(HumanisticArtwork.hasPaintedArtwork(id,true))
-        }
-        assertTrue(HumanisticArtwork.usesAuthoredColor("github"))
-        assertTrue(HumanisticArtwork.usesAuthoredColor("ubuntu"))
-        assertFalse(HumanisticArtwork.hasPaintedArtwork("attachment-film",true))
-    }
-
-    @Test fun retiredMediaRoutesAreNotDashboardRoutes(){
+    @Test fun everyDashboardModuleHasAKnownIcon(){
         val modules=my.aksara.nativeapp.feature.dashboard.DashboardModules.all
-        assertFalse(modules.mapNotNull{it.route}.any{it in my.aksara.nativeapp.feature.chat.RetiredMediaRoutes})
         assertTrue(modules.all{isKnownAksaraIcon(it.icon)})
     }
-    @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
-        assertEquals(4, SettingsCategoryIcons.size)
-        assertEquals(4, SettingsCategoryIcons.values.toSet().size)
-        assertFalse(SettingsCategoryIcons.containsKey("Kecerdasan & Model"))
-        SettingsCategoryIcons.forEach { (category, icon) ->
-            assertTrue("Unknown icon for $category: $icon", isKnownAksaraIcon(icon))
-        }
-        assertEquals("chat", SettingsCategoryIcons["Chat & Lampiran"])
-        assertEquals("shield",SettingsCategoryIcons["Privacy"])
-        assertFalse(SettingsCategoryIcons.containsKey("Memori & Privasi"))
-        assertFalse(SettingsCategoryIcons.containsKey("Intelligence Inspector"))
-        assertFalse(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
-        assertFalse(SettingsCategoryIcons.containsKey("Advanced Settings"))
+    @Test fun settingsNavigationIconsAreKnown() {
         assertTrue(isKnownAksaraIcon("settings"))
         assertTrue(isKnownAksaraIcon("home"))
         assertTrue(isKnownAksaraIcon("track-lock"))

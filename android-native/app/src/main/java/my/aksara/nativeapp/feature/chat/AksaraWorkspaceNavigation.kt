@@ -206,10 +206,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Typewriter","Exporting document",module="writing"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt",module="studio"))
-    when(runtime.latest["studio.speech"]?.status){
-        "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio",module="studio"))
-        "playing"->add(WorkspaceActivity("Studio Audio","Playing Audio",module="studio"))
-    }
     if(runtime.latest["research.workspace"]?.status=="running"){
         val phase=runtime.latest["research.workspace.phase"]?.status
         val current=runtime.latest["research.workspace.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..DeepResearchEngine.angles.size}
@@ -401,7 +397,10 @@ private fun ThoughtState.shape()=when(this){
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else if(open)10.dp else 6.dp)) {
                 val headline=!open||display.media==null
                 val lyric=if(open)null else if(display.module=="music"&&SongOnStage.sung)display.media?.title?.ifBlank{null} else display.media?.takeIf{it.playing}?.let{it.lyrics.getOrNull(rememberLyricLine(it))?.text?.ifEmpty{null}}
-                if(headline)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                val player=if(display.media!=null)NativeRuntimeBus.media[display.label] else null
+                if(headline)Row(Modifier.islandSwipe(player!=null&&interactive&&active){right->
+                    display.media?.let{media->player?.let{swipeMedia(media,it,right,AksaraMonotonicClock.nowMillis())}}
+                },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
                         AksaraText(lyric?:display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(lyric?:display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)
@@ -424,8 +423,7 @@ private fun ThoughtState.shape()=when(this){
                             cancellations.available(display.label)->{{cancellations.stop(display.label)}}
                             else->null
                         }
-                        val controls=if(media!=null)NativeRuntimeBus.media[display.label] else null
-                        if(media!=null&&controls!=null)WorkspaceHeaderIcon(if(media.playing)"pause" else "play",if(media.playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),controls.playPause)
+                        if(media!=null&&player!=null)WorkspaceHeaderIcon(if(media.playing)"pause" else "play",if(media.playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),player.playPause)
                         else if(stopAction!=null)WorkspaceStopControl(stopAction)
                     }
                 }
@@ -478,15 +476,17 @@ internal fun activityIcon(label:String):String=when(label){
             else if(operation.label!=display.label||operation.module!=null||operation.page!=null){
                 val module=my.aksara.nativeapp.feature.dashboard.dashboardModule(operation.module)
                 val opens=module!=null||operation.page!=null
+                // The island's own row already says what this work is doing: here it only offers the way to it.
+                val repeated=operation.label==display.label
                 Column(Modifier.fillMaxWidth().then(if(opens)Modifier.aksaraBouncyClick{onOpen(operation)} else Modifier),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         if(operation.thought!=null||operation.finished||module?.artwork!=null)WorkspaceActivityMark(operation,22.dp)
                         else AksaraIcon(activityIcon(operation.label),Modifier.size(17.dp),AksaraUnifiedGlass.primary)
-                        AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.widthIn(max=150.dp),size=11.5f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                        if(cancellations.available(operation.label)&&operation.label!=display.label) WorkspaceStopControl{cancellations.stop(operation.label)}
+                        AksaraText(if(repeated)uiLabel("Open ${module?.primary?:operation.label}","Buka ${module?.primary?:operation.label}") else workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        if(!repeated)AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.widthIn(max=150.dp),size=11.5f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                        if(!repeated&&cancellations.available(operation.label)) WorkspaceStopControl{cancellations.stop(operation.label)}
                     }
-                    if(operation.label!=display.label)operation.progress?.let{IslandProgressBar(it.percent/100f,uiLabel("${it.percent}% complete","${it.percent}% selesai"))}
+                    if(!repeated)operation.progress?.let{IslandProgressBar(it.percent/100f,uiLabel("${it.percent}% complete","${it.percent}% selesai"))}
                 }
             }
         } }

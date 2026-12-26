@@ -16,8 +16,6 @@ internal class ChatProviderRefreshCoordinator(
     private val direct: DirectProviderStatus? = null
 ) {
     private data class ParsedHealth(
-        val capabilities: List<P3Intelligence.Capability>,
-        val modelRegistry: List<P3Intelligence.ModelInfo>,
         val providerHealth: ProviderHealthSnapshot,
         val statuses: List<Pair<String, String>>,
         val details: Map<String, String>
@@ -80,8 +78,6 @@ internal class ChatProviderRefreshCoordinator(
             }
             val healthMs=nowMs()-started
             val parsed = withContext(Dispatchers.Default) {
-                val capabilities = P3Intelligence.inventory(response)
-                val modelRegistry = P3Intelligence.models(response)
                 val providerHealth = ProviderHealthParser.parse(response).let{if(direct==null)it else it.withDirect(direct)}
                 val rows = response.optJSONArray("providers")
                     ?: throw java.io.IOException("Provider health returned invalid JSON.")
@@ -106,9 +102,9 @@ internal class ChatProviderRefreshCoordinator(
                     } else null
                     provider.optString("id") to listOfNotNull(reason, poolSummary).joinToString(" · ")
                 }
-                ParsedHealth(capabilities, modelRegistry, providerHealth, statuses, details)
+                ParsedHealth(providerHealth, statuses, details)
             }
-            val (capabilities, modelRegistry, providerHealth, statuses, details) = parsed
+            val (providerHealth, statuses, details) = parsed
             if (providerRefreshGate.isCurrent(requestId)) mutable.update { current ->
                 val recentId=current.lastProvider.takeIf{current.completedRequests>completedAtStart}
                 val wallNow=System.currentTimeMillis()
@@ -116,7 +112,6 @@ internal class ChatProviderRefreshCoordinator(
                 val resolvedStatuses=statuses.map{(id,status)->id to (resolvedHealth.providers.firstOrNull{it.id==id}?.status?:status)}
                 current.copy(
                 providers = resolvedStatuses, providerDetails = details,
-                capabilities = capabilities, modelRegistry = modelRegistry,
                 providerHealth = resolvedHealth.withRetainedChatEvidence(current.providerHealth,wallNow), healthRoundTripMs=healthMs) }
             // Refreshing ends when both sides have reported.
             directCheck?.join()
@@ -124,10 +119,10 @@ internal class ChatProviderRefreshCoordinator(
             if ((e !is CancellationException || e is TimeoutCancellationException) && providerRefreshGate.isCurrent(requestId)) mutable.update {
                 val reason = if(e is TimeoutCancellationException) "Backend error: health timeout" else if (e.message?.startsWith("Backend unreachable") == true) "Backend unreachable"
                     else "Backend error: " + (e.message ?: "unavailable").take(90)
-                // Do not retain old model/capability metadata beside an unreachable backend.
+                // Do not retain old provider details beside an unreachable backend.
                 // Evidence about providers this device reaches itself does not depend on that backend.
                 it.copy(providers = listOf("backend" to reason)+direct?.rows().orEmpty().map{row->row.id to row.status}, providerDetails = mapOf("backend" to reason),
-                    capabilities = emptyList(), modelRegistry = emptyList(), providerHealth = direct?.let{own->ProviderHealthSnapshot(System.currentTimeMillis(),emptyList(),emptyList(),0,"").withDirect(own)}, healthRoundTripMs=null)
+                    providerHealth = direct?.let{own->ProviderHealthSnapshot(System.currentTimeMillis(),emptyList(),emptyList(),0,"").withDirect(own)}, healthRoundTripMs=null)
             }
             if(e !is CancellationException || e is TimeoutCancellationException){
                 directCheck?.join()

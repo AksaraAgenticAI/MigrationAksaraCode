@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.core.mcp
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Callback

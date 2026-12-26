@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.*
 import kotlin.math.roundToInt

@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.BackendRoutes
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -49,7 +50,7 @@ private object AksaraReportClient {
                 }
                 val url=json.optString("url")
                 require(url.startsWith("https://github.com/AksaraAgenticAI/MigrationAksaraCode/issues/")) {
-                    "Pautan laporan tidak sah."
+                    appText("The link to the report is not valid.","Pautan laporan tidak sah.")
                 }
                 AksaraReportResponse(json.optInt("number"),url)
             }

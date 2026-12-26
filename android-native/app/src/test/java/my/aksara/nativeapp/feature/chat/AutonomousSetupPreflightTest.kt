@@ -4,32 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AutonomousSetupPreflightTest {
-    private fun warning(command:String,linux:Boolean=false,opencode:Boolean=false,python:Boolean=false,ffmpeg:Boolean=false)=
-        AutonomousRuntimeCatalog.setupWarning(AutonomousCore.parse(command),linux,opencode,python,ffmpeg)
+    private fun warning(mode:String,goal:String,linux:Boolean=false,opencode:Boolean=false,ffmpeg:Boolean=false)=
+        AutonomousRuntimeCatalog.setupWarning(AutonomousCore.typed(mode,goal),linux,opencode,ffmpeg)
 
-    @Test fun remoteBenchmarkDoesNotRequireUnrelatedLocalAgents(){
-        assertNull(warning("/agent benchmark providers"))
-        assertNull(warning("/agent benchmark providers",linux=true,opencode=true))
-        assertNotNull(warning("/agent run team: bina kalkulator"))
-    }
     @Test fun nativeDocumentsAreNotBlockedByMissingLinux(){
-        assertNull(warning("/agent docx: sistem solar"))
-        assertNull(warning("/agent pdf: sistem solar"))
+        assertNull(warning("docx","sistem solar"))
+        assertNull(warning("pdf","sistem solar"))
     }
-    @Test fun agentSetupFollowsActualRoute(){
-        assertNotNull(warning("/agent run project: bina kalkulator",linux=true))
-        assertNull(warning("/agent run project: bina kalkulator",linux=true,opencode=true))
-        assertNotNull(warning("/agent run team: bina kalkulator",linux=true))
-        assertNull(warning("/agent run team: bina kalkulator",linux=true,opencode=true))
-        assertNotNull(warning("/agent run python: print(2)",linux=true))
-        assertNull(warning("/agent run python: print(2)",linux=true,python=true))
-        assertNotNull(warning("/agent buat video animasi neuron 10 saat",linux=true))
-        assertNull(warning("/agent buat video animasi neuron 10 saat",linux=true,ffmpeg=true))
-    }
-    @Test fun benchmarkStatusDoesNotTreatMissingProvidersAsSuccess(){
-        assertEquals("Tidak tersedia",AutonomousRuntimeCatalog.BenchmarkReport("",0,0,10).status)
-        assertEquals("Hasil separa",AutonomousRuntimeCatalog.BenchmarkReport("",0,2,8).status)
-        assertEquals("Hasil separa",AutonomousRuntimeCatalog.BenchmarkReport("",8,0,2).status)
-        assertEquals("Selesai",AutonomousRuntimeCatalog.BenchmarkReport("",10,0,0).status)
+    @Test fun setupFollowsActualRoute(){
+        val project=AutonomousCore.semanticPlan("""{"kind":"EXECUTION"}""","bina kalkulator")
+        assertNotNull(AutonomousRuntimeCatalog.setupWarning(project,true,false,false))
+        assertNull(AutonomousRuntimeCatalog.setupWarning(project,true,true,false))
+        assertNotNull(warning("video","animasi neuron 10 saat",linux=true))
+        assertNull(warning("video","animasi neuron 10 saat",linux=true,ffmpeg=true))
+        assertNotNull(warning("video","wanita bergaun ayu 10 saat",linux=true,ffmpeg=true))
     }
 }

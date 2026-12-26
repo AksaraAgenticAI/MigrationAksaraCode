@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./app-language");
 const crypto = require("node:crypto");
 
 const LIMITS = Object.freeze({
@@ -63,7 +64,7 @@ function spec({mimeType,sizeBytes,name}){
   const kind=MIME[mime];
   const bytes=Number(sizeBytes);
   if(!kind||!Number.isSafeInteger(bytes)||bytes<=0||bytes>LIMITS[kind])
-    throw Error("Jenis atau saiz fail tidak disokong.");
+    throw Error(say("The file type or size is not supported.","Jenis atau saiz fail tidak disokong."));
   const displayName=String(name||"lampiran").replace(/[\x00-\x1f\x7f<>]/g,"").slice(0,100)||"lampiran";
   return {mimeType:mime,sizeBytes:bytes,displayName,kind};
 }

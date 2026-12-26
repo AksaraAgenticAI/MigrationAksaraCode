@@ -15,6 +15,7 @@ import dagger.hilt.android.HiltAndroidApp
 import dev.warden.WardenApp
 import java.io.File
 import my.aksara.nativeapp.core.apps.AppPresence
+import my.aksara.nativeapp.core.design.AppLanguage
 import my.aksara.nativeapp.core.design.integratedLook
 import my.aksara.nativeapp.feature.dashboard.IslandInApps
 import org.schabi.newpipe.App as NewPipeApp
@@ -31,6 +32,8 @@ import org.schabi.newpipe.App as NewPipeApp
 class AksaraApplication : MochyHostApplication(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
+        // Before any other start-up: Mochy's process has folders of its own, and the language is Aksara's.
+        AppLanguage.follow(baseContext)
         AppPresence.follow(this, baseContext)
         val process = processSuffix()
         if (process == BrowserApp.INCOGNITO_PROCESS) BrowserApp.forgetIncognito(this)

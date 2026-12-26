@@ -27,7 +27,7 @@ internal class ChatContextMaintenance(
         val segment=completed.slice(window)
         if(segment.size>=4) {
             try {
-                val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary).put("maintenancePool",true)).optString("summary").trim().take(4000)}
+                val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,ChatPayload.summaryPayload(segment,savedContext.summary).put("maintenancePool",true)).optString("summary").trim().take(4000)}
                 if(!next.isNullOrBlank() && isCurrentRequest()&&savedContext==original&&savedContext.memoryEnabled){
                     val before=savedContext
                     commitOwnerMemory(before,before.copy(summary=next,summarizedThrough=window.last+1))

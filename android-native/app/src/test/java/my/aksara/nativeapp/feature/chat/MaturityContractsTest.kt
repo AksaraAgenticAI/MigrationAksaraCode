@@ -20,7 +20,6 @@ class MaturityContractsTest {
         assertTrue("Graf hubungan berjenis",MaturityKnowledgeGraph.edges(nodes).any{it.first.kind!=it.second.kind})
         assertTrue("Agent setempat tidak dihantar semula",NativeEpisodicMemory.cloudHistory(listOf(Message("x","user","audit peranti"),Message("y","assistant","private",model="native-agent"))).isEmpty())
         assertTrue("Gelap menggunakan strategi analisis, cahaya langsung",NativeCognitivePlan.reasoningFor("high","gelap")=="analysis"&&NativeCognitivePlan.reasoningFor("high","cahaya")=="direct")
-        assertTrue("Retry hanya alat bacaan",NativeRuntimePlanner.retrySafe(NativeToolRouter.Tool.MONITOR)&&!NativeRuntimePlanner.retrySafe(NativeToolRouter.Tool.STUDIO_GENERATE)&&!NativeRuntimePlanner.retrySafe(NativeToolRouter.Tool.RESEARCH))
         assertTrue("Alias workspace setempat",NativeRuntimePlanner.plan("/native explorer.list")?.requests?.singleOrNull()?.tool==NativeToolRouter.Tool.EXPLORER)
         assertTrue("Alias Studio hanya sejarah",NativeRuntimePlanner.plan("/native studio.history")?.requests?.singleOrNull()?.tool==NativeToolRouter.Tool.STUDIO)
         assertTrue("Gabungan pemerhatian setempat",NativeRuntimePlanner.plan("/native system.monitor; /native explorer.list; /native studio.history")?.requests?.size==3)

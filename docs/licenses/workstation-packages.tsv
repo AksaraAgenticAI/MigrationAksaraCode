@@ -1,91 +1,24 @@
 kind	package	version	licence
-Node.js	@gar/promise-retry	1.0.3	MIT
 Node.js	@isaacs/cliui	8.0.2	ISC
 Node.js	@isaacs/fs-minipass	4.0.1	ISC
-Node.js	@isaacs/string-locale-compare	1.1.0	ISC
 Node.js	@npmcli/agent	3.0.0	ISC
-Node.js	@npmcli/agent	4.0.2	ISC
-Node.js	@npmcli/agent	5.0.2	ISC
-Node.js	@npmcli/arborist	10.0.4	ISC
-Node.js	@npmcli/arborist	9.9.2	ISC
-Node.js	@npmcli/config	10.13.0	ISC
-Node.js	@npmcli/config	11.2.0	ISC
 Node.js	@npmcli/fs	4.0.0	ISC
-Node.js	@npmcli/fs	5.0.0	ISC
-Node.js	@npmcli/fs	6.0.0	ISC
-Node.js	@npmcli/git	7.0.2	ISC
-Node.js	@npmcli/git	8.0.0	ISC
-Node.js	@npmcli/installed-package-contents	4.0.0	ISC
-Node.js	@npmcli/installed-package-contents	5.0.0	ISC
-Node.js	@npmcli/map-workspaces	5.0.3	ISC
-Node.js	@npmcli/map-workspaces	6.0.0	ISC
-Node.js	@npmcli/metavuln-calculator	10.0.0	ISC
-Node.js	@npmcli/metavuln-calculator	9.0.3	ISC
-Node.js	@npmcli/name-from-folder	4.0.0	ISC
-Node.js	@npmcli/name-from-folder	5.0.0	ISC
-Node.js	@npmcli/node-gyp	5.0.0	ISC
-Node.js	@npmcli/node-gyp	6.0.0	ISC
-Node.js	@npmcli/package-json	7.0.5	ISC
-Node.js	@npmcli/package-json	8.0.0	ISC
-Node.js	@npmcli/promise-spawn	10.0.1	ISC
-Node.js	@npmcli/promise-spawn	9.0.1	ISC
-Node.js	@npmcli/query	5.0.0	ISC
-Node.js	@npmcli/redact	4.0.0	ISC
-Node.js	@npmcli/redact	5.0.0	ISC
-Node.js	@npmcli/run-script	10.0.4	ISC
-Node.js	@npmcli/run-script	11.0.0	ISC
 Node.js	@pkgjs/parseargs	0.11.0	MIT
-Node.js	@sigstore/bundle	4.0.0	Apache-2.0
-Node.js	@sigstore/bundle	5.0.0	Apache-2.0
-Node.js	@sigstore/core	3.2.1	Apache-2.0
-Node.js	@sigstore/core	4.0.1	Apache-2.0
-Node.js	@sigstore/protobuf-specs	0.5.1	Apache-2.0
-Node.js	@sigstore/sign	4.1.1	Apache-2.0
-Node.js	@sigstore/sign	5.0.0	Apache-2.0
-Node.js	@sigstore/tuf	4.0.2	Apache-2.0
-Node.js	@sigstore/tuf	5.0.0	Apache-2.0
-Node.js	@sigstore/verify	3.1.1	Apache-2.0
-Node.js	@sigstore/verify	4.1.0	Apache-2.0
-Node.js	@tufjs/canonical-json	2.0.0	MIT
-Node.js	@tufjs/models	4.1.0	MIT
-Node.js	@tufjs/models	5.0.0	MIT
 Node.js	abbrev	3.0.1	ISC
-Node.js	abbrev	4.0.0	ISC
-Node.js	abbrev	5.0.0	ISC
 Node.js	agent-base	7.1.4	MIT
-Node.js	agent-base	9.0.0	MIT
 Node.js	ansi-regex	5.0.1	MIT
 Node.js	ansi-regex	6.4.0	MIT
 Node.js	ansi-styles	4.3.0	MIT
 Node.js	ansi-styles	6.2.3	MIT
-Node.js	aproba	2.1.0	ISC
-Node.js	archy	1.0.0	MIT
 Node.js	balanced-match	1.0.2	MIT
-Node.js	balanced-match	4.0.4	MIT
-Node.js	bin-links	6.0.2	ISC
-Node.js	bin-links	7.0.1	ISC
-Node.js	binary-extensions	3.1.0	MIT
 Node.js	brace-expansion	2.1.7	MIT
-Node.js	brace-expansion	5.0.12	MIT
-Node.js	brace-expansion	5.0.9	MIT
 Node.js	cacache	19.0.1	ISC
-Node.js	cacache	20.0.4	ISC
-Node.js	cacache	21.0.1	ISC
-Node.js	chalk	5.6.2	MIT
 Node.js	chownr	3.0.0	BlueOak-1.0.0
-Node.js	ci-info	4.4.0	MIT
-Node.js	cidr-regex	5.0.5	BSD-2-Clause
-Node.js	cidr-regex	6.0.0	BSD-2-Clause
-Node.js	cmd-shim	8.0.0	ISC
-Node.js	cmd-shim	9.0.2	ISC
 Node.js	color-convert	2.0.1	MIT
 Node.js	color-name	1.1.4	MIT
-Node.js	common-ancestor-path	2.0.0	BlueOak-1.0.0
 Node.js	content-type	2.1.0	MIT
 Node.js	cross-spawn	7.0.6	MIT
-Node.js	cssesc	3.0.0	MIT
 Node.js	debug	4.4.3	MIT
-Node.js	diff	8.0.4	BSD-3-Clause
 Node.js	eastasianwidth	0.2.0	MIT
 Node.js	emoji-regex	8.0.0	MIT
 Node.js	emoji-regex	9.2.2	MIT
@@ -93,486 +26,66 @@ Node.js	encoding	0.1.13	MIT
 Node.js	env-paths	2.2.1	MIT
 Node.js	err-code	2.0.3	MIT
 Node.js	exponential-backoff	3.1.3	Apache-2.0
-Node.js	fastest-levenshtein	1.0.16	MIT
 Node.js	fdir	6.5.0	MIT
 Node.js	foreground-child	3.3.1	ISC
 Node.js	fs-minipass	3.0.3	ISC
-Node.js	get-pnpm	0.0.5	MIT
 Node.js	glob	10.5.0	ISC
-Node.js	glob	13.0.6	BlueOak-1.0.0
 Node.js	graceful-fs	4.2.11	ISC
-Node.js	hosted-git-info	10.1.1	ISC
-Node.js	hosted-git-info	9.0.3	ISC
-Node.js	http-cache-semantics	4.2.0	BSD-2-Clause
 Node.js	http-cache-semantics	4.3.0	BSD-2-Clause
 Node.js	http-proxy-agent	7.0.2	MIT
-Node.js	http-proxy-agent	9.1.0	MIT
 Node.js	https-proxy-agent	7.0.6	MIT
-Node.js	https-proxy-agent	9.1.0	MIT
 Node.js	iconv-lite	0.6.3	MIT
-Node.js	iconv-lite	0.7.2	MIT
-Node.js	iconv-lite	0.7.3	MIT
-Node.js	ignore-walk	8.0.0	ISC
-Node.js	ignore-walk	9.0.0	ISC
 Node.js	imurmurhash	0.1.4	MIT
-Node.js	ini	6.0.0	ISC
-Node.js	ini	7.0.0	ISC
-Node.js	init-package-json	8.2.5	ISC
-Node.js	init-package-json	9.0.0	ISC
-Node.js	ip-address	10.5.0	MIT
 Node.js	ip-address	10.7.3	MIT
-Node.js	ip-address	10.7.5	MIT
-Node.js	is-cidr	6.0.4	BSD-2-Clause
-Node.js	is-cidr	7.0.0	BSD-2-Clause
 Node.js	is-fullwidth-code-point	3.0.0	MIT
 Node.js	isexe	2.0.0	ISC
 Node.js	isexe	3.1.5	BlueOak-1.0.0
-Node.js	isexe	4.0.0	BlueOak-1.0.0
 Node.js	jackspeak	3.4.3	BlueOak-1.0.0
-Node.js	json-parse-even-better-errors	5.0.0	MIT
-Node.js	json-parse-even-better-errors	6.0.0	MIT
-Node.js	json-stringify-nice	1.1.4	ISC
-Node.js	jsonparse	1.3.1	MIT
-Node.js	just-diff	6.0.2	MIT
-Node.js	just-diff-apply	5.5.0	MIT
-Node.js	libnpmaccess	10.0.3	ISC
-Node.js	libnpmaccess	11.0.0	ISC
-Node.js	libnpmdiff	8.1.13	ISC
-Node.js	libnpmdiff	9.0.4	ISC
-Node.js	libnpmexec	10.3.3	ISC
-Node.js	libnpmexec	11.0.5	ISC
-Node.js	libnpmfund	7.0.27	ISC
-Node.js	libnpmfund	8.0.4	ISC
-Node.js	libnpmorg	8.0.1	ISC
-Node.js	libnpmorg	9.0.0	ISC
-Node.js	libnpmpack	10.0.4	ISC
-Node.js	libnpmpack	9.1.14	ISC
-Node.js	libnpmpublish	11.2.1	ISC
-Node.js	libnpmpublish	12.0.1	ISC
-Node.js	libnpmsearch	10.0.0	ISC
-Node.js	libnpmsearch	9.0.1	ISC
-Node.js	libnpmteam	8.0.2	ISC
-Node.js	libnpmteam	9.0.0	ISC
-Node.js	libnpmversion	8.0.4	ISC
-Node.js	libnpmversion	9.0.0	ISC
 Node.js	lru-cache	10.4.3	ISC
-Node.js	lru-cache	11.5.1	BlueOak-1.0.0
-Node.js	lru-cache	11.5.2	BlueOak-1.0.0
 Node.js	make-fetch-happen	14.0.3	ISC
-Node.js	make-fetch-happen	15.0.6	ISC
-Node.js	make-fetch-happen	16.0.1	ISC
-Node.js	minimatch	10.2.5	BlueOak-1.0.0
 Node.js	minimatch	9.0.9	ISC
 Node.js	minipass	3.3.6	ISC
 Node.js	minipass	7.1.3	BlueOak-1.0.0
 Node.js	minipass-collect	2.0.1	ISC
 Node.js	minipass-fetch	4.0.1	MIT
-Node.js	minipass-fetch	5.0.2	MIT
-Node.js	minipass-fetch	6.0.0	MIT
-Node.js	minipass-flush	1.0.6	BlueOak-1.0.0
 Node.js	minipass-flush	1.0.7	BlueOak-1.0.0
 Node.js	minipass-pipeline	1.2.4	ISC
 Node.js	minipass-sized	1.0.3	ISC
-Node.js	minipass-sized	2.0.0	ISC
 Node.js	minizlib	3.1.0	MIT
 Node.js	ms	2.1.3	MIT
-Node.js	mute-stream	3.0.0	ISC
-Node.js	mute-stream	4.0.0	ISC
-Node.js	negotiator	1.0.0	MIT
 Node.js	negotiator	1.1.0	MIT
 Node.js	node-gyp	11.5.0	MIT
-Node.js	node-gyp	12.3.0	MIT
-Node.js	node-gyp	12.4.0	MIT
-Node.js	node-gyp	13.0.0	MIT
-Node.js	nopt	10.0.1	ISC
 Node.js	nopt	8.1.0	ISC
-Node.js	nopt	9.0.0	ISC
-Node.js	npm	11.20.0	Artistic-2.0
-Node.js	npm	12.2.2	Artistic-2.0
-Node.js	npm-audit-report	7.0.0	ISC
-Node.js	npm-audit-report	8.0.0	ISC
-Node.js	npm-bundled	5.0.0	ISC
-Node.js	npm-bundled	6.0.0	ISC
-Node.js	npm-install-checks	8.0.0	BSD-2-Clause
-Node.js	npm-install-checks	9.0.0	BSD-2-Clause
-Node.js	npm-normalize-package-bin	5.0.0	ISC
-Node.js	npm-normalize-package-bin	6.0.0	ISC
-Node.js	npm-package-arg	13.0.2	ISC
-Node.js	npm-package-arg	14.0.0	ISC
-Node.js	npm-packlist	10.0.4	ISC
-Node.js	npm-packlist	11.3.0	ISC
-Node.js	npm-pick-manifest	11.0.3	ISC
-Node.js	npm-pick-manifest	12.0.0	ISC
-Node.js	npm-profile	12.0.2	ISC
-Node.js	npm-profile	13.0.1	ISC
-Node.js	npm-registry-fetch	19.1.1	ISC
-Node.js	npm-registry-fetch	20.0.1	ISC
-Node.js	npm-user-validate	4.0.0	BSD-2-Clause
-Node.js	npm-user-validate	5.0.0	BSD-2-Clause
-Node.js	p-map	7.0.4	MIT
-Node.js	p-map	7.0.5	MIT
 Node.js	p-map	7.1.0	MIT
 Node.js	package-json-from-dist	1.0.1	BlueOak-1.0.0
-Node.js	pacote	21.5.1	ISC
-Node.js	pacote	22.0.1	ISC
-Node.js	parse-conflict-json	5.0.1	ISC
-Node.js	parse-conflict-json	6.0.0	ISC
 Node.js	path-key	3.1.1	MIT
 Node.js	path-scurry	1.11.1	BlueOak-1.0.0
-Node.js	path-scurry	2.0.2	BlueOak-1.0.0
-Node.js	picomatch	4.0.4	MIT
-Node.js	picomatch	4.0.5	MIT
 Node.js	picomatch	4.0.7	MIT
 Node.js	pnpm	10.34.7	MIT
-Node.js	postcss-selector-parser	7.1.4	MIT
-Node.js	postcss-selector-parser	7.1.6	MIT
 Node.js	proc-log	5.0.0	ISC
-Node.js	proc-log	6.1.0	ISC
-Node.js	proc-log	7.0.0	ISC
-Node.js	proggy	4.0.0	ISC
-Node.js	promise-all-reject-late	1.0.1	ISC
-Node.js	promise-call-limit	3.0.2	ISC
 Node.js	promise-retry	2.0.1	MIT
-Node.js	promzard	3.0.1	ISC
-Node.js	promzard	4.0.0	ISC
-Node.js	proxy-agent-negotiate	1.1.0	MIT
-Node.js	qrcode-terminal	0.12.0	Apache 2.0
-Node.js	read	5.0.1	ISC
-Node.js	read	6.0.0	ISC
-Node.js	read-cmd-shim	6.0.0	ISC
-Node.js	read-cmd-shim	7.0.0	ISC
 Node.js	retry	0.12.0	MIT
 Node.js	safer-buffer	2.1.2	MIT
 Node.js	semver	7.8.5	ISC
-Node.js	semver	7.8.6	ISC
 Node.js	shebang-command	2.0.0	MIT
 Node.js	shebang-regex	3.0.0	MIT
 Node.js	signal-exit	4.1.0	ISC
-Node.js	sigstore	4.1.1	Apache-2.0
-Node.js	sigstore	5.0.0	Apache-2.0
 Node.js	smart-buffer	4.2.0	MIT
 Node.js	socks	2.8.10	MIT
-Node.js	socks	2.8.9	MIT
-Node.js	socks-proxy-agent	10.1.0	MIT
 Node.js	socks-proxy-agent	8.0.5	MIT
-Node.js	spdx-exceptions	2.5.0	CC-BY-3.0
-Node.js	spdx-expression-parse	4.0.0	MIT
-Node.js	spdx-license-ids	3.0.23	CC0-1.0
 Node.js	ssri	12.0.0	ISC
-Node.js	ssri	13.0.1	ISC
-Node.js	ssri	14.0.0	ISC
 Node.js	string-width	4.2.3	MIT
 Node.js	string-width	5.1.2	MIT
 Node.js	strip-ansi	6.0.1	MIT
 Node.js	strip-ansi	7.2.0	MIT
-Node.js	supports-color	10.2.2	MIT
 Node.js	tar	7.5.22	BlueOak-1.0.0
-Node.js	text-table	0.2.0	MIT
-Node.js	tiny-relative-date	2.0.2	MIT
 Node.js	tinyglobby	0.2.17	MIT
-Node.js	treeverse	3.0.0	ISC
-Node.js	tuf-js	4.1.0	MIT
-Node.js	tuf-js	6.0.0	MIT
-Node.js	undici	6.28.0	MIT
-Node.js	undici	6.29.1	MIT
 Node.js	unique-filename	4.0.0	ISC
 Node.js	unique-slug	5.0.0	ISC
-Node.js	util-deprecate	1.0.2	MIT
 Node.js	v8-compile-cache	2.4.0	MIT
-Node.js	validate-npm-package-name	7.0.2	ISC
-Node.js	validate-npm-package-name	8.0.0	ISC
-Node.js	walk-up-path	4.0.0	ISC
 Node.js	which	2.0.2	ISC
 Node.js	which	5.0.0	ISC
-Node.js	which	6.0.1	ISC
-Node.js	which	7.0.0	ISC
 Node.js	wrap-ansi	7.0.0	MIT
 Node.js	wrap-ansi	8.1.0	MIT
-Node.js	write-file-atomic	7.0.1	ISC
-Node.js	write-file-atomic	8.0.0	ISC
 Node.js	yallist	4.0.0	ISC
 Node.js	yallist	5.0.0	BlueOak-1.0.0
-Python	APScheduler	3.11.3	MIT
-Python	Deprecated	1.3.1	MIT
-Python	Jinja2	3.1.6	BSD License
-Python	Markdown	3.11.2	BSD-3-Clause
-Python	MarkupSafe	3.0.4	BSD-3-Clause
-Python	PyJWT	2.15.1	MIT
-Python	PyNaCl	1.6.2	Apache-2.0
-Python	PyYAML	6.0.3	MIT
-Python	Pygments	2.21.0	BSD-2-Clause
-Python	SecretStorage	3.5.0	BSD-3-Clause
-Python	agent-client-protocol	0.9.0	Apache-2.0
-Python	aiofiles	24.1.0	Apache-2.0
-Python	aiohappyeyeballs	2.7.1	PSF-2.0
-Python	aiohttp	3.14.5	Apache-2.0 AND MIT
-Python	aiohttp-retry	2.9.1	MIT
-Python	aiohttp_socks	0.12.0	Apache-2.0
-Python	aiosignal	1.4.0	Apache 2.0
-Python	aiosqlite	0.22.1	MIT License
-Python	alibabacloud-credentials	1.0.12	Apache License 2.0
-Python	alibabacloud-credentials-api	1.0.1	Apache License 2.0
-Python	alibabacloud-dingtalk	2.2.65	Apache License 2.0
-Python	alibabacloud-gateway-spi	0.0.4	Apache License 2.0
-Python	alibabacloud-openapi-util	0.2.4	Apache License 2.0
-Python	alibabacloud-tea	0.4.3	Apache License 2.0
-Python	alibabacloud-tea-openapi	0.4.6	Apache License 2.0
-Python	alibabacloud-tea-util	0.3.15	Apache License 2.0
-Python	alibabacloud_endpoint_util	0.0.4	Apache License 2.0
-Python	alibabacloud_gateway_dingtalk	1.0.2	Apache License 2.0
-Python	annotated-doc	0.0.5	MIT
-Python	annotated-types	0.8.0	MIT
-Python	anthropic	0.125.0	MIT
-Python	anyio	4.15.1	MIT
-Python	asyncpg	0.32.0	Apache-2.0
-Python	attrs	26.1.0	MIT
-Python	audioop-lts	0.2.2	PSF-2.0
-Python	autocommand	2.2.2	LGPLv3
-Python	av	18.1.0	BSD-3-Clause
-Python	azure-core	1.41.0	MIT
-Python	azure-identity	1.26.0	MIT
-Python	backports.tarfile	1.2.0	MIT License
-Python	base58	2.1.1	MIT
-Python	bidict	0.24.1	MPL-2.0
-Python	boto3	1.43.115	Apache-2.0
-Python	botocore	1.43.115	Apache-2.0
-Python	brotlicffi	1.2.1.0	MIT
-Python	browser-harness	0.1.13	MIT
-Python	cbor2	6.1.5	MIT
-Python	cdp-use	1.4.5	MIT
-Python	certifi	2026.10.19	MPL-2.0
-Python	cffi	2.1.1	MIT-0
-Python	charset-normalizer	3.5.2	MIT
-Python	click	8.5.0	BSD-3-Clause
-Python	croniter	6.2.4	MIT
-Python	cryptography	50.0.2	Apache-2.0 OR BSD-3-Clause
-Python	ctranslate2	4.8.3	MIT
-Python	darabonba-core	1.0.9	Apache License 2.0
-Python	davey	0.1.7	MIT License
-Python	daytona	0.225.0	Apache-2.0
-Python	daytona_analytics_api_client	0.225.0	Apache-2.0
-Python	daytona_analytics_api_client_async	0.225.0	Apache-2.0
-Python	daytona_api_client	0.225.0	Apache-2.0
-Python	daytona_api_client_async	0.225.0	Apache-2.0
-Python	daytona_toolbox_api_client	0.225.0	Apache-2.0
-Python	daytona_toolbox_api_client_async	0.225.0	Apache-2.0
-Python	ddgs	9.16.0	MIT
-Python	defusedxml	0.7.1	PSFL
-Python	dependency-injector	4.49.1	BSD License
-Python	dingtalk-stream	0.24.3	MIT
-Python	discord.py	2.7.1	MIT License
-Python	distro	1.9.0	Apache License, Version 2.0
-Python	docstring_parser	0.18.0	MIT
-Python	edge-tts	7.3.1	GNU Lesser General Public License v3 (LGPLv3)
-Python	elevenlabs	1.59.0	MIT
-Python	et_xmlfile	2.0.0	MIT
-Python	eval_type_backport	0.4.0	MIT
-Python	exa-py	2.26.0	MIT
-Python	fal_client	0.14.1	NOASSERTION
-Python	fastapi	0.133.1	MIT
-Python	faster-whisper	1.2.1	MIT
-Python	fetch-use	0.4.0	MIT
-Python	filelock	4.2.6	MIT
-Python	fire	0.7.1	Apache-2.0
-Python	firecrawl-anydoc	0.2.4	MIT
-Python	firecrawl-py	4.53.2	MIT License
-Python	flatbuffers	25.12.19	Apache 2.0
-Python	frozenlist	1.8.0	Apache-2.0
-Python	fsspec	2026.9.0	BSD-3-Clause
-Python	google-api-core	2.42.0	Apache 2.0
-Python	google-api-python-client	2.201.0	Apache 2.0
-Python	google-auth	2.62.0	Apache 2.0
-Python	google-auth-httplib2	0.4.4	Apache 2.0
-Python	google-auth-oauthlib	1.5.0	Apache 2.0
-Python	google-cloud-pubsub	2.43.0	Apache-2.0
-Python	googleapis-common-protos	1.75.5	Apache-2.0
-Python	greenlet	3.5.6	MIT AND PSF-2.0
-Python	grpc-google-iam-v1	0.14.5	Apache 2.0
-Python	grpcio	1.84.0	Apache-2.0
-Python	grpcio-status	1.84.0	Apache-2.0
-Python	grpclib	0.4.9	BSD-3-Clause
-Python	h11	0.16.0	MIT
-Python	h2	4.4.1	MIT
-Python	hermes-agent	0.0.0	MIT
-Python	hf-xet	1.7.0	Apache-2.0
-Python	hpack	4.2.0	MIT
-Python	httpcore	1.0.9	BSD-3-Clause
-Python	httpcore2	2.15.1	BSD-3-Clause
-Python	httplib2	0.32.0	MIT
-Python	httptools	0.8.0	MIT
-Python	httpx	0.28.1	BSD-3-Clause
-Python	httpx-sse	0.4.3	MIT
-Python	httpx-ws	0.9.0	MIT License
-Python	httpx2	2.15.1	BSD-3-Clause
-Python	huggingface_hub	1.33.0	Apache-2.0
-Python	hyperframe	6.1.0	MIT License
-Python	idna	3.20	BSD-3-Clause
-Python	importlib_metadata	8.7.1	Apache-2.0
-Python	jaraco.classes	3.4.0	MIT License
-Python	jaraco.context	6.1.0	MIT
-Python	jaraco.context	6.1.2	MIT
-Python	jaraco.functools	4.4.0	MIT
-Python	jaraco.functools	4.6.0	MIT
-Python	jaraco.text	4.0.0	MIT License
-Python	jeepney	0.9.0	MIT
-Python	jiter	0.17.0	MIT
-Python	jmespath	1.1.0	MIT
-Python	jsonpath-python	1.1.6	MIT License
-Python	jsonschema	4.26.0	MIT
-Python	jsonschema-specifications	2025.9.1	MIT
-Python	keyring	25.7.0	MIT
-Python	lark-oapi	1.7.5	MIT
-Python	lxml	6.1.3	BSD-3-Clause
-Python	markdown-it-py	4.2.0	MIT License
-Python	mautrix	0.21.1	Mozilla Public License 2.0 (MPL 2.0)
-Python	mcp	2.3.0	MIT
-Python	mcp-types	2.3.0	MIT
-Python	mdurl	0.1.2	MIT License
-Python	microsoft-teams-api	2.1.1	MIT
-Python	microsoft-teams-apps	2.1.1	MIT
-Python	microsoft-teams-cards	2.1.1	MIT
-Python	microsoft-teams-common	2.1.1	MIT
-Python	mistralai	2.10.1	Apache-2.0
-Python	modal	1.6.2	Apache-2.0
-Python	more-itertools	10.8.0	MIT
-Python	more-itertools	11.2.1	MIT
-Python	msal	1.39.0	MIT
-Python	msal-extensions	1.3.1	MIT License
-Python	msgpack	1.2.3	Apache-2.0
-Python	multidict	6.9.1	Apache License 2.0
-Python	nemo-relay	0.11.0	Apache-2.0
-Python	nest-asyncio	1.6.0	BSD
-Python	numpy	2.5.4	BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
-Python	oauthlib	4.0.1	BSD-3-Clause
-Python	obstore	0.11.1	MIT License
-Python	onnxruntime	1.31.0	MIT License
-Python	openai	2.54.0	Apache-2.0
-Python	openpyxl	3.1.5	MIT
-Python	opentelemetry-api	1.45.2	Apache-2.0
-Python	opentelemetry-exporter-http-transport	0.66b2	Apache-2.0
-Python	opentelemetry-exporter-otlp-common	0.66b2	Apache-2.0
-Python	opentelemetry-exporter-otlp-proto-common	1.45.2	Apache-2.0
-Python	opentelemetry-exporter-otlp-proto-http	1.45.2	Apache-2.0
-Python	opentelemetry-instrumentation	0.66b2	Apache-2.0
-Python	opentelemetry-instrumentation-aiohttp-client	0.66b2	Apache-2.0
-Python	opentelemetry-proto	1.45.2	Apache-2.0
-Python	opentelemetry-sdk	1.45.2	Apache-2.0
-Python	opentelemetry-semantic-conventions	0.66b2	Apache-2.0
-Python	opentelemetry-util-http	0.66b2	Apache-2.0
-Python	packaging	26.0	Apache-2.0 OR BSD-2-Clause
-Python	packaging	26.3	Apache-2.0 OR BSD-2-Clause
-Python	packaging	26.4	Apache-2.0 OR BSD-2-Clause
-Python	parallel-web	0.6.0	MIT
-Python	pathspec	1.1.1	Mozilla Public License 2.0 (MPL 2.0)
-Python	pathvalidate	3.3.1	MIT License
-Python	pdfminer.six	20260107	MIT
-Python	pdfplumber	0.11.10	MIT License
-Python	pilk	0.2.4	GNU General Public License v3 (GPLv3)
-Python	pillow	13.0.0	MIT-CMU
-Python	pillow_heif	1.8.1	BSD-3-Clause
-Python	pip	26.2.2	MIT
-Python	piper-tts	1.8.0	GPL-3.0-or-later
-Python	platformdirs	4.4.0	MIT
-Python	playwright	1.64.0	Apache-2.0
-Python	primp	2.0.1	MIT License
-Python	prompt_toolkit	3.0.53	BSD License
-Python	propcache	0.5.4	Apache-2.0
-Python	proto-plus	1.29.0	Apache 2.0
-Python	protobuf	6.33.6	3-Clause BSD License
-Python	psutil	7.2.2	BSD-3-Clause
-Python	ptyprocess	0.7.0	ISC License (ISCL)
-Python	pvporcupine	4.0.3	Apache Software License
-Python	pyasn1	0.6.5	BSD-2-Clause
-Python	pyasn1_modules	0.4.2	BSD
-Python	pycparser	3.11	BSD-3-Clause
-Python	pycparser	3.12	BSD-3-Clause
-Python	pycryptodome	3.24.1	BSD, Public Domain
-Python	pydantic	2.14.1	MIT
-Python	pydantic-settings	2.16.0	MIT
-Python	pydantic_core	2.50.1	MIT
-Python	pyee	13.0.1	MIT
-Python	pyopen-wakeword	1.1.0	Apache-2.0
-Python	pyparsing	3.3.3	MIT
-Python	pypdf	6.21.4	BSD-3-Clause
-Python	pypdfium2	5.14.0	BSD-3-Clause, Apache-2.0, dependency licenses
-Python	pypinyin	0.55.0	MIT
-Python	pypng	0.20220715.0	MIT
-Python	python-dateutil	2.9.0.post0	Apache Software License OR BSD License
-Python	python-docx	1.2.0	MIT
-Python	python-dotenv	1.2.4	BSD-3-Clause
-Python	python-engineio	4.14.0	MIT
-Python	python-multipart	0.0.32	Apache-2.0
-Python	python-olm	3.2.16	Apache-2.0
-Python	python-pptx	1.0.2	MIT
-Python	python-socketio	5.17.0	MIT
-Python	python-socks	2.8.2	Apache-2.0
-Python	python-telegram-bot	22.8	LGPL-3.0-only
-Python	qrcode	7.4.2	BSD
-Python	referencing	0.37.0	MIT
-Python	reportlab	5.1.0	BSD License
-Python	requests	2.34.2	Apache-2.0
-Python	requests-oauthlib	2.0.0	ISC
-Python	requests-toolbelt	1.0.0	Apache 2.0
-Python	resvg_py	0.5.0	MIT
-Python	rich	14.3.4	MIT
-Python	rpds-py	2026.9.1	MIT
-Python	ruamel.yaml	0.18.16	MIT license
-Python	ruamel.yaml.clib	0.2.15	MIT
-Python	s3transfer	0.19.3	Apache License 2.0
-Python	semver	3.1.0	BSD License
-Python	sentencepiece	0.2.2	Apache-2.0
-Python	setuptools	84.1.0	MIT
-Python	setuptools	84.2.1	MIT
-Python	sherpa-onnx-core	1.13.8	Apache-2.0
-Python	sherpa_onnx	1.13.8	Apache licensed, as found in the LICENSE file
-Python	simple-websocket	1.1.0	MIT License
-Python	six	1.17.0	MIT
-Python	slack_bolt	1.30.0	MIT
-Python	slack_sdk	3.45.0	MIT
-Python	sniffio	1.3.1	MIT OR Apache-2.0
-Python	snowballstemmer	3.1.1	BSD-3-Clause
-Python	socksio	1.0.0	MIT License
-Python	sounddevice	0.5.6	MIT
-Python	sse-starlette	3.5.0	BSD-3-Clause
-Python	starlette	1.9.0	BSD-3-Clause
-Python	synchronicity	0.12.6	Apache Software License
-Python	tabulate	0.10.0	MIT
-Python	termcolor	3.3.0	MIT
-Python	tokenizers	0.23.3	Apache Software License
-Python	toml	0.10.2	MIT
-Python	tomli	2.4.0	MIT
-Python	tomli_w	1.2.0	MIT License
-Python	tornado	6.6.1	Apache-2.0
-Python	tqdm	4.70.1	MPL-2.0 AND MIT
-Python	truststore	0.10.5	MIT
-Python	types-certifi	2021.10.8.3	Apache-2.0 license
-Python	types-toml	0.10.8.20260518	Apache-2.0
-Python	typing-inspection	0.4.4	MIT
-Python	typing_extensions	4.16.0	PSF-2.0
-Python	tzlocal	5.4.4	MIT
-Python	unpaddedbase64	2.1.0	Apache-2.0
-Python	uritemplate	4.2.0	BSD 3-Clause OR Apache-2.0
-Python	urllib3	2.8.0	MIT
-Python	uvicorn	0.54.0	BSD-3-Clause
-Python	uvloop	0.23.0	MIT License
-Python	vercel	0.12.0	MIT
-Python	vercel-blob	0.5.0	MIT
-Python	vercel-cache	0.7.6	MIT
-Python	vercel-headers	0.7.2	MIT
-Python	vercel-internal-core	0.2.2	MIT
-Python	vercel-internal-telemetry	0.8.1	MIT
-Python	vercel-oidc	0.10.0	MIT
-Python	vercel-queue	0.9.2	MIT
-Python	vercel-sandbox	0.9.1	MIT
-Python	vercel-workflow	0.11.2	MIT
-Python	watchfiles	1.3.0	MIT
-Python	wcwidth	0.9.2	MIT License
-Python	websocket-client	1.9.2	Apache-2.0
-Python	websockets	15.0.1	BSD-3-Clause
-Python	wheel	0.46.3	MIT
-Python	wrapt	1.17.3	BSD
-Python	wsproto	1.3.2	MIT
-Python	xlsxwriter	3.3.0	BSD-2-Clause
-Python	yarl	1.25.1	Apache-2.0
-Python	youtube-transcript-api	1.2.4	MIT
-Python	zipp	3.23.0	MIT

@@ -14,7 +14,6 @@ test("persistent island has a monotonic event and route-independent host",()=>{
  assert.match(s,/val workspaceChatState=if\(attachmentError==null\)state else remember\(state,attachmentError\)\{state.copy\(error=attachmentError\)\}/);
  assert.match(s,/WorkspaceLiveActivity\(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive/);
  assert.match(s,/LocalWorkspaceIslandOpen provides \{islandOpen=true\}/);
- assert.match(s,/onTaskStatus=\{vm\.showTaskQueueStatus\(taskStatusLabel\)\}/);
  // The calendar notice belonged to the retired companion schedule shortcut.
  assert.doesNotMatch(read("feature/chat/HumanExperiencePolicy.kt"),/CALENDAR_UNAVAILABLE/);
  assert.match(s,/pendingMcp!=null\|\|pendingRemoteSelection\.isNotEmpty\(\)/);

@@ -2,6 +2,7 @@ package my.aksara.nativeapp.core.network
 
 import java.io.IOException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import my.aksara.nativeapp.core.design.appText
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
@@ -10,9 +11,9 @@ import okhttp3.ResponseBody
 /** Bounds decoded HTTP bytes before materializing a String, including chunked bodies. */
 internal fun ResponseBody.boundedText(maxBytes: Int): String {
     require(maxBytes > 0)
-    if (contentLength() > maxBytes.toLong()) throw IOException("Respons melebihi had saiz.")
+    if (contentLength() > maxBytes.toLong()) throw IOException(appText("The response is too large.","Respons melebihi had saiz."))
     val input = source()
-    if (input.request(maxBytes.toLong() + 1L)) throw IOException("Respons melebihi had saiz.")
+    if (input.request(maxBytes.toLong() + 1L)) throw IOException(appText("The response is too large.","Respons melebihi had saiz."))
     return input.readUtf8()
 }
 

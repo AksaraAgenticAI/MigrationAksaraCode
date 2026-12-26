@@ -7,10 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -18,7 +15,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.draw.clipToBounds
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
@@ -26,8 +22,6 @@ import my.aksara.nativeapp.feature.chat.LiveVoice
 import my.aksara.engine.voice.VoiceState
 import androidx.compose.ui.platform.LocalContext
 import my.aksara.nativeapp.feature.sara.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     "listening" -> if(state.ready && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio) "listening" else "active"
@@ -117,7 +111,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     if(open==0f)her.mouth.fill(0f)
                     her.level=open
                 }
-                val warning=listOf(state.routeWarning.take(140),if(captionsVisible)state.transcriptWarning else "").filter{it.isNotBlank()}
+                val warning=listOf(uiStatusLabel(state.routeWarning),if(captionsVisible)state.transcriptWarning else "").filter{it.isNotBlank()}
                 val failure=if(actionableError!=null||state.phase=="error")actionableError?:state.message else ""
                 val words=captionsVisible&&(state.lastSpoken.isNotBlank()||state.lastHeard.isNotBlank())
                 if(words||warning.isNotEmpty()||failure.isNotBlank())AksaraGlassSurface(Modifier.align(Alignment.BottomCenter).padding(horizontal=side).padding(bottom=12.dp).widthIn(max=420.dp).fillMaxWidth().semantics{testTag="voice-words"},
@@ -150,7 +144,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         }
                         if(state.transcriptWarning.isNotBlank())AksaraText(state.transcriptWarning,size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
                     }
-                    if(state.routeWarning.isNotBlank()) AksaraText(state.routeWarning.take(140),size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
+                    if(state.routeWarning.isNotBlank()) AksaraText(uiStatusLabel(state.routeWarning),size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
                     if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=12f,line=17f,color=AksaraSemanticColour.error,textAlign=side)
                 }
                 Spacer(Modifier.weight(1.4f))

@@ -1,9 +1,13 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,13 +20,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 
 /** What a player reports about itself through its media session. */
@@ -86,11 +97,82 @@ internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,va
     else Box(Modifier.size(size),contentAlignment=Alignment.Center){AksaraIcon(activityIcon(activity.label),Modifier.size(size*.6f),AksaraUnifiedGlass.primary)}
 }
 
-/** Previous, play or pause, and next act on the player that is already running; nothing is played from here. */
-@Composable internal fun IslandMediaPanel(activity:WorkspaceActivity,media:IslandMedia,onOpen:()->Unit){
+/** How far one step moves a video. */
+internal const val MEDIA_STEP_MS=10_000L
+/** [distance] from where it is now, inside the recording. */
+internal fun IslandMedia.stepped(distance:Long,now:Long):Long = (position(now)+distance).coerceIn(0L,if(durationMs>0)durationMs else Long.MAX_VALUE)
+/** Swiping the closed island turns to the next or previous song, as a page turns; what has none moves with the finger, ten seconds. */
+internal fun swipeMedia(media:IslandMedia,controls:IslandMediaControls,right:Boolean,now:Long){
+    when{
+        !right&&media.canNext->controls.next()
+        right&&media.canPrevious->controls.previous()
+        media.canSeek&&!media.canNext&&!media.canPrevious->controls.seek?.invoke(media.stepped(if(right)MEDIA_STEP_MS else -MEDIA_STEP_MS,now))
+    }
+}
+/** Gives a little under the finger and comes back; [onSwipe] is told once, when a long enough swipe ends. */
+@Composable internal fun Modifier.islandSwipe(enabled:Boolean,onSwipe:(right:Boolean)->Unit):Modifier {
+    if(!enabled)return this
+    val latest by rememberUpdatedState(onSwipe)
+    val scope=rememberCoroutineScope()
+    val shift=remember{Animatable(0f)}
+    val motion=aksaraMotionAllowed()
+    return graphicsLayer{translationX=shift.value}.pointerInput(motion){
+        var travelled=0f
+        fun rest(){if(motion)scope.launch{shift.animateTo(0f,spring(dampingRatio=.8f,stiffness=650f))}}
+        detectHorizontalDragGestures(onDragStart={travelled=0f},onDragCancel={rest()},
+            onDragEnd={rest();if(kotlin.math.abs(travelled)>=40.dp.toPx())latest(travelled>0f)}){change,amount->
+            change.consume();travelled+=amount
+            val limit=18.dp.toPx()
+            if(motion)scope.launch{shift.snapTo((travelled*.3f).coerceIn(-limit,limit))}
+        }
+    }
+}
+
+/** The player's time line: tap or drag to go there. The player moves when the finger lets go; the time shows where it will. */
+@Composable private fun IslandTimeline(media:IslandMedia,position:Long,seek:((Long)->Unit)?){
+    var dragged by remember{mutableStateOf<Float?>(null)}
+    val latestSeek by rememberUpdatedState(seek)
+    val length by rememberUpdatedState(media.durationMs)
+    val fraction=dragged?:(position.toFloat()/media.durationMs)
+    val shown=(fraction*media.durationMs).toLong()
+    val label=uiLabel("Position","Kedudukan")
+    val move=if(seek==null)Modifier else Modifier
+        .semantics{contentDescription=label;testTag="island-timeline"
+            progressBarRangeInfo=ProgressBarRangeInfo(fraction.coerceIn(0f,1f),0f..1f)
+            setProgress{latestSeek?.invoke((it.coerceIn(0f,1f)*length).toLong());true}}
+        .pointerInput(Unit){detectTapGestures{latestSeek?.invoke(((it.x/size.width).coerceIn(0f,1f)*length).toLong())}}
+        .pointerInput(Unit){
+            detectHorizontalDragGestures(onDragStart={dragged=(it.x/size.width).coerceIn(0f,1f)},onDragCancel={dragged=null},
+                onDragEnd={dragged?.let{latestSeek?.invoke((it*length).toLong())};dragged=null}){change,_->
+                change.consume();dragged=(change.position.x/size.width).coerceIn(0f,1f)
+            }
+        }
+    Column(Modifier.fillMaxWidth()){
+        // The line stays thin; the finger has the room around it.
+        Box(Modifier.fillMaxWidth().then(move).height(if(seek!=null)28.dp else 4.dp),contentAlignment=Alignment.Center){
+            IslandProgressBar(fraction,null,height=if(dragged!=null)8.dp else 4.dp)
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            for(value in listOf(shown,media.durationMs))AksaraText(workspaceElapsedText(1L,value+1L).orEmpty(),size=11f,maxLines=1,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
+        }
+    }
+}
+
+@Composable private fun IslandStep(text:String,label:String,onClick:()->Unit){
+    Box(Modifier.size(44.dp).aksaraBouncyClick(onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
+        AksaraText(text,Modifier.clearAndSetSemantics{},size=14f,weight=600,maxLines=1,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+    }
+}
+
+/** The controls act on the player that is already running; nothing is played from here. */
+@Composable internal fun IslandMediaPanel(activity:WorkspaceActivity,reported:IslandMedia,onOpen:()->Unit){
     val controls=NativeRuntimeBus.media[activity.label]
+    // Where it was sent is shown at once; the player's own next report replaces it.
+    var media by remember(reported){mutableStateOf(reported)}
     var now by remember{mutableLongStateOf(AksaraMonotonicClock.nowMillis())}
     LaunchedEffect(media){while(true){now=AksaraMonotonicClock.nowMillis();if(!media.playing)break;delay(500L)}}
+    val seek:((Long)->Unit)?=controls?.seek?.takeIf{media.canSeek}?.let{go->{target->
+        go(target);now=AksaraMonotonicClock.nowMillis();media=media.movedTo(target,now)}}
     Column(Modifier.fillMaxWidth().semantics{testTag="island-media"},verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onOpen),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             IslandArtwork(activity,52.dp,12.dp)
@@ -100,16 +182,14 @@ internal class IslandMediaControls(val artwork:Bitmap?,val playPause:()->Unit,va
             }
         }
         if(media.lyrics.isNotEmpty())IslandLyrics(media.lyrics,rememberLyricLine(media))
-        if(media.durationMs>0){
-            val position=media.position(now)
-            IslandProgressBar(position.toFloat()/media.durationMs,null)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                for(value in listOf(position,media.durationMs))AksaraText(workspaceElapsedText(1L,value+1L).orEmpty(),size=11f,maxLines=1,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
-            }
-        }
-        if(controls!=null)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(20.dp,Alignment.CenterHorizontally)){
+        if(media.durationMs>0)IslandTimeline(media,media.position(now),seek)
+        if(controls!=null)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(seek!=null&&activity.module=="streaming")10.dp else 20.dp,Alignment.CenterHorizontally)){
+            // A song is turned over; a video is also gone through.
+            val steps=seek?.takeIf{activity.module=="streaming"}
             if(media.canPrevious)WorkspaceHeaderIcon("media-previous",uiLabel("Previous","Sebelumnya"),controls.previous)
+            if(steps!=null)IslandStep("−10",uiLabel("Back 10 seconds","Undur 10 saat")){steps(media.stepped(-MEDIA_STEP_MS,AksaraMonotonicClock.nowMillis()))}
             WorkspaceHeaderIcon(if(media.playing)"pause" else "play",if(media.playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),controls.playPause)
+            if(steps!=null)IslandStep("+10",uiLabel("Forward 10 seconds","Maju 10 saat")){steps(media.stepped(MEDIA_STEP_MS,AksaraMonotonicClock.nowMillis()))}
             if(media.canNext)WorkspaceHeaderIcon("media-next",uiLabel("Next","Seterusnya"),controls.next)
             val cancellations=LocalWorkspaceCancellation.current?:NativeRuntimeBus.cancellations
             if(media.canStop&&cancellations.available(activity.label))WorkspaceStopControl{cancellations.stop(activity.label)}

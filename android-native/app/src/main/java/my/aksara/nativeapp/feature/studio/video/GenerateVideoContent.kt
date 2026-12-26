@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.feature.studio.StudioEditor
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.studio.StudioConfirm
 import my.aksara.nativeapp.feature.studio.StudioInput
@@ -166,6 +167,12 @@ fun GenerateVideoContent() {
             } finally { submitting = false }
         }
     }
+    val editorAvailable = remember(context) { StudioEditor.available(context) }
+    val editorFailed = uiLabel("Editor could not be opened.", "Editor tidak dapat dibuka.")
+    fun edit(job: VideoJob) {
+        val file = job.outputPath?.let(::File)?.takeIf { it.isFile } ?: return
+        try { StudioEditor.open(context, file, "video/mp4") } catch (_: Exception) { message = editorFailed }
+    }
     fun share(job: VideoJob) {
         val file = File(job.outputPath ?: return)
         val uri = FileProvider.getUriForFile(context, context.packageName + ".autonomous.files", file)
@@ -196,6 +203,10 @@ fun GenerateVideoContent() {
                 AksaraButton(uiLabel("Fullscreen", "Skrin penuh"), { selectedId = shown.id; dialog = "fullscreen" }, Modifier.weight(1f), height = 34.dp, size = 10f)
                 AksaraButton(uiLabel("Save", "Simpan"), { scope.launch { message = try { VideoStudioRuntime.export(context, shown); "Saved to Movies/Aksara." } catch (e: CancellationException) { throw e } catch (e: Exception) { e.message.orEmpty() } } }, Modifier.weight(1f), height = 34.dp, size = 10f)
                 AksaraButton(uiLabel("Share", "Kongsi"), { share(shown) }, Modifier.weight(1f), height = 34.dp, size = 10f)
+            }
+            if (shown != null && shown.state == VideoJobState.SUCCEEDED && editorAvailable) {
+                Spacer(Modifier.height(5.dp))
+                AksaraButton(uiLabel("Edit in Editor", "Sunting dalam Editor"), { edit(shown) }, Modifier.fillMaxWidth(), height = 34.dp, size = 10f)
             }
             Spacer(Modifier.height(11.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {

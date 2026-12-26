@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.platform
 
+import my.aksara.nativeapp.core.design.appText
 import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -62,13 +63,13 @@ object DocxTextExtractor {
             val children=node.childNodes
             for(i in 0 until children.length){
                 append(children.item(i),depth+1)
-                require(answer.length<=maxChars){"Teks DOCX melebihi had "+maxChars+" aksara."}
+                require(answer.length<=maxChars){appText("The DOCX text is over the limit of ","Teks DOCX melebihi had ")+maxChars+appText(" characters."," aksara.")}
             }
         }
         for(i in 0 until paragraphs.length){
             if(i>0)answer.append('\n')
             append(paragraphs.item(i))
-            require(answer.length<=maxChars){"Teks DOCX melebihi had "+maxChars+" aksara."}
+            require(answer.length<=maxChars){appText("The DOCX text is over the limit of ","Teks DOCX melebihi had ")+maxChars+appText(" characters."," aksara.")}
         }
         return answer.toString().trim().also {
             require(it.isNotEmpty()){"DOCX has no readable text."}

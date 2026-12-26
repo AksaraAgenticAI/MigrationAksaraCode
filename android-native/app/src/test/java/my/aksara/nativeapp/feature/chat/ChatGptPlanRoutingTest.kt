@@ -10,7 +10,7 @@ class ChatGptPlanRoutingTest {
         assertTrue(ChatGptPlanRouting.eligible("Write a short poem about rain"))
         // A URL or a news question is the provider's own web tool to use, not a reason to leave the route.
         assertTrue(ChatGptPlanRouting.eligible("https://example.com"))
-        for(q in listOf("/local hi","/agent native: check","my password")){
+        for(q in listOf("/local hi","my password")){
             assertFalse(q,ChatGptPlanRouting.eligible(q))
         }
     }

@@ -24,6 +24,16 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
 
+/** Offered only while the task has a checkpoint that can continue without repeating inference, an agent or a charge. */
+@Composable internal fun AutonomousContinueButton(id:String,onContinue:()->Unit){
+    val context=LocalContext.current
+    val activity by AutonomousMediaService.updates.collectAsState()
+    val available by produceState(false,id,activity?.id,activity?.state){
+        value=withContext(Dispatchers.IO){runCatching{AutonomousMediaService.continuation(context,id)!=null}.getOrDefault(false)}
+    }
+    if(available)AksaraButton(uiLabel("Continue","Sambung"),onContinue,Modifier.padding(horizontal=12.dp),height=36.dp,size=11f)
+}
+
 @Composable internal fun AutonomousVideoCard(id:String,onAttach:((android.net.Uri)->Unit)?=null){
     val context=LocalContext.current
     val artifact=remember(id){AutonomousArtifacts.lookup(context,id)}?:return

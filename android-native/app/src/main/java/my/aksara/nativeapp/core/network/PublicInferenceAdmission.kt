@@ -16,7 +16,6 @@ internal object PublicInferenceAdmission{
         /** The answer is a deterministic receipt computed by the gateway, not by a model. */
         CALCULATOR_RECEIPT(Kind.PROTOCOL),
         /** The reply is the gateway's intent record, which has no meaning in the chat completion protocol. */
-        INTENT_RECORD(Kind.PROTOCOL),
         /** Results or a handoff that belong to a conversation one gateway recipient already holds. */
         GATEWAY_CONTINUATION(Kind.PROTOCOL),
         /** Files held by the gateway under an upload receipt; the device no longer has their content in the request. */
@@ -50,7 +49,6 @@ internal object PublicInferenceAdmission{
         fun has(key:String)=prepared.has(key)&&!prepared.isNull(key)
         if(prepared.optBoolean("publicEvidence"))return GatewayOnly.GATEWAY_RESEARCH
         if(prepared.optBoolean("calculatorOnly"))return GatewayOnly.CALCULATOR_RECEIPT
-        if(prepared.optBoolean("nativeIntentOnly")||prepared.optString("nativeIntentImageContext").isNotBlank())return GatewayOnly.INTENT_RECORD
         if(listOf("nativeResults","nativeMcpProtocol","nativeAction").any(::has))return GatewayOnly.GATEWAY_CONTINUATION
         if((prepared.optJSONArray("fileUploads")?.length()?:0)>0)return GatewayOnly.GATEWAY_UPLOAD
         if(has("coarseLocation"))return GatewayOnly.LOCATION
@@ -70,7 +68,7 @@ internal object PublicInferenceAdmission{
             if(question.trimStart().startsWith("/"))return GatewayOnly.GATEWAY_COMMAND
         }
         // Consent to share a conversation is not consent to publish a credential that happens to be in it.
-        val context=listOf("memoryNotes","summary","documentText","skillContext","episodicContext").map{prepared.optString(it)}+
+        val context=listOf("memoryNotes","summary","documentText","episodicContext").map{prepared.optString(it)}+
             prepared.optJSONArray("history")?.let{h->(0 until h.length()).map{h.optJSONObject(it)?.optString("content").orEmpty()}}.orEmpty()
         if(NativeSensitiveInput.blocksOrdinaryInference(question)||context.any(NativeSensitiveInput::protectedMaterial))return GatewayOnly.PROTECTED_MATERIAL
         return null

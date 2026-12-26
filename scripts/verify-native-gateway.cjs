@@ -35,7 +35,6 @@ function checkReply(data){
  if(process.env.AKSARA_REQUIRE_NATIVE_REVISION)assert.equal(health.nativeRevision,Number(process.env.AKSARA_REQUIRE_NATIVE_REVISION),"Native revision not yet deployed");
  assert.equal(health.nativePatch,"adaptive-mesh-v1-v5","Native contextual routing patch not yet deployed");
  assert.equal(health.identityRevision,expectedIdentity,"Native shared identity revision not yet deployed");
- assert.equal(health.skillContextRevision,2,"Chat Skill Plugins retirement contract not yet deployed");
  assert.equal(health.providerHealthRevision,3,"Unknown provider health contract");
  assert.equal(health.nativeParityRevision,3);
  assert.equal(health.postForgeRepairRevision,1,"Post-Forge gateway repair not yet deployed");
@@ -44,7 +43,7 @@ function checkReply(data){
  if(contractOnly){console.log("Native gateway release contract verified");return;}
  assert.ok(health.providers.some(p=>["ready","online"].includes(p.status)),"No configured provider");
  console.log("Native health: "+health.providers.map(p=>p.id+":"+p.status).join(", "));
- const payload={nativeProtocol:1,nativePlan:plan("chat"),question:"Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.",history:[],memoryNotes:"",summary:"",thoughtMode:"cahaya",contextFallback:false,mediaFallback:false};
+ const payload={nativeProtocol:1,nativePlan:plan("chat"),question:"Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.",history:[],memoryNotes:"",summary:"",thoughtMode:"cahaya",contextFallback:false};
  checkReply(JSON.parse((await post("aksara-native-chat",payload)).body));
  const stream=await post("aksara-native-stream",{...payload,contextFallback:true,nativePlan:{...payload.nativePlan,private:true,contextFallback:true,reasoning:"continuity"},history:[{role:"user",content:"Ujian sintetik Kotlin."},{role:"assistant",content:"Coroutines."}]});
  assert.match(stream.contentType,/application\/x-ndjson/i);

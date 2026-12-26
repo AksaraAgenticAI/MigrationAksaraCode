@@ -87,7 +87,7 @@ class ChatJourneyTest {
         // Background answers are measured too, in seconds on a slow device. The gaps are wide enough that they never change the order.
         repeat(12){health.success(first,"scripted/$first",100);health.success(second,"scripted/$second",60_000);health.success(PublicProviderHealth.GATEWAY,"m",1_200_000)}
         settleProcessChat()
-        instrumentation.runOnMainSync{vm=chatIn(chats){ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client,nativeCore=true,nativeOrigin="https://gateway.invalid"))}}
+        instrumentation.runOnMainSync{vm=chatIn(chats){ChatViewModel(app,engine,ChatApi("https://gateway.invalid",client))}}
         state("saved sessions are read"){it.loaded}
         instrumentation.runOnMainSync{assertTrue(vm.clearScreen())}
         state("a new conversation"){it.messages.isEmpty()&&!it.busy}

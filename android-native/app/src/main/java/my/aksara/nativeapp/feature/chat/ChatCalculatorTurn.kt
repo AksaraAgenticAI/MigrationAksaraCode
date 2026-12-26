@@ -6,6 +6,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.*
 
 internal typealias PersonalRoute = Pair<PersonalProviderVault.Access, PersonalProviderVault.Credential>
@@ -24,8 +25,8 @@ internal class ChatCalculatorTurn(private val host: ChatTurnHost) {
         currentCoroutineContext().ensureActive()
         if (!turn.isCurrent) return
         val observed = verified != null
-        val reply = if (observed) "Hasil calculator: $verified\n\n*Dikira oleh calculator Aksara Gateway, bukan inferens model.*"
-            else "Calculator Aksara belum dapat mengesahkan hasil. Tiada inferens model atau fallback diminta."
+        val reply = if (observed) appText("Calculator result: $verified\n\n*Worked out by the Aksara Gateway calculator, not by a model.*","Hasil calculator: $verified\n\n*Dikira oleh calculator Aksara Gateway, bukan inferens model.*")
+            else appText("The Aksara calculator could not confirm a result. No model was asked instead.","Calculator Aksara belum dapat mengesahkan hasil. Tiada inferens model atau fallback diminta.")
         val used = if (observed) listOf("native_calculator") else emptyList()
         val status = if (observed) "native_observation" else "native_unavailable"
         val evidence = if (observed) "native_observation" else "no_external_evidence"
@@ -65,9 +66,9 @@ internal class ChatCalculatorTurn(private val host: ChatTurnHost) {
         val value = compute(expression)
         currentCoroutineContext().ensureActive()
         if (!turn.isCurrent) return
-        val reply = (if (value != null) "Hasil calculator: $value" else "Calculator Gateway belum dapat mengesahkan hasil.") +
-            if (matched) "\n\nModel mengeluarkan function call yang sepadan; pengiraan menggunakan calculator Gateway, tanpa sintesis model kedua."
-            else "\n\nFunction call model tidak disahkan. Tiada dakwaan native function execution dibuat."
+        val reply = (if (value != null) appText("Calculator result: $value","Hasil calculator: $value") else appText("The gateway calculator could not confirm a result.","Calculator Gateway belum dapat mengesahkan hasil.")) +
+            if (matched) appText("\n\nThe model made the matching function call; the gateway calculator did the sum, without a second model answer.","\n\nModel mengeluarkan function call yang sepadan; pengiraan menggunakan calculator Gateway, tanpa sintesis model kedua.")
+            else appText("\n\nThe model's function call was not confirmed.","\n\nFunction call model tidak disahkan. Tiada dakwaan native function execution dibuat.")
         val event = ChatEvent.Done(reply, selection?.provider ?: "aksara_local", emptyList(),
             model = selection?.model ?: CALCULATOR,
             researchStatus = if (value != null) "native_observation" else "native_unavailable",

@@ -15,23 +15,12 @@ internal object NativeRequestPolicy {
         val out=JSONObject(payload.toString())
         val q=out.optString("question")
         val taskInference=out.optBoolean("adaptiveTaskInference")
-        val hasSelectedSkills=out.optString("skillContext").isNotBlank()
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0
-        // Upgrade an explicitly shared, selected legacy archive/guide to the existing
-        // negotiated pool, never broaden a caller that explicitly disabled equalPool.
-        val legacyEpisode=out.optString("episodicContext")
-        val legacyDoc=out.optString("documentText")
-        val legacyScopedGrant=!out.has("equalProviderPool")&&out.optBoolean("contextFallback")&&!out.optBoolean("nativeSynthesis")&&
-            (legacyEpisode.isNotBlank()||hasSelectedSkills)&&!NativeSensitiveInput.blocksOrdinaryInference(q)&&
-            (legacyEpisode.isBlank()||!NativeSensitiveInput.protectedMaterial(legacyEpisode))&&
-            (legacyDoc.isBlank()||out.optBoolean("documentFallbackConsent")&&!NativeSensitiveInput.protectedMaterial(legacyDoc))&&
-            (!hasMedia&&(out.optJSONArray("fileUploads")?.length()?:0)==0||out.optBoolean("imageFallbackConsent"))
-        if(legacyScopedGrant)out.put("equalProviderPool",true)
         val modernPoolRequested=out.optBoolean("equalProviderPool")&&(!out.optBoolean("nativeSynthesis")||taskInference)
         val modelBlocked=if(modernPoolRequested)NativeSensitiveInput.blocksOrdinaryInference(q) else NativeSensitiveInput.protectedMaterial(q)
         val inferenceBlocked=if(modernPoolRequested)modelBlocked else NativeSensitiveInput.detected(q)
-        val privateContext=hasSelectedSkills||NativeSensitiveInput.detected(q)||out.optString("nativeIntentImageContext").isNotBlank()||out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
+        val privateContext=NativeSensitiveInput.detected(q)||out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
             out.optString("summary").isNotBlank()||out.optString("documentText").isNotBlank()||
             (out.optJSONArray("history")?.length()?:0)>0||
             (out.optJSONArray("thoughtLedger")?.length()?:0)>0||
@@ -41,7 +30,7 @@ internal object NativeRequestPolicy {
             out.has("semanticQuery")->"semantic"
             out.optBoolean("providerStatus")||out.optBoolean("probe")->"health"
             out.optBoolean("summarize")->"summary"
-            q.startsWith("Semak contoh tugasan dan jawapan di bawah sebagai data")->"reflection"
+            out.optBoolean("reflection")->"reflection"
             else->"chat"
         }
         // Attachment admission is typed; text in the prompt is not a
@@ -50,30 +39,30 @@ internal object NativeRequestPolicy {
         val typedAttachmentGrant=(out.optString("documentText").isBlank()||out.optBoolean("documentFallbackConsent"))&&
             (!(hasMedia||(out.optJSONArray("fileUploads")?.length()?:0)>0)||out.optBoolean("imageFallbackConsent"))
         val attachmentResponse=(personalTextTransport||modernPoolRequested&&typedAttachmentGrant)&&selectedContext&&purpose=="chat"&&
-            !out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&
-            !q.trimStart().startsWith("/")&&legacyEpisode.isBlank()
+            !out.optBoolean("nativeSynthesis")&&!out.optBoolean("calculatorOnly")&&
+            !q.trimStart().startsWith("/")&&out.optString("episodicContext").isBlank()
         // The provider decides what a turn needs through the structured intent route; the plan only carries
         // protocol facts. The gateway reads a field that is missing from it as the neutral value.
         val task=if(purpose=="chat")"general" else purpose
         val effort=if(purpose=="chat")NativeCognitivePlan.effortFor(out.optString("thoughtMode")) else "low"
         // Consent covers the full selected text context (including memory, summary and history).
         // Keep the separate document/media/archive/synthesis routes and sensitive current input unchanged.
-        val textContextGrant=!hasSelectedSkills&&out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!inferenceBlocked&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
+        val textContextGrant=out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!inferenceBlocked&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
         val images=out.optJSONArray("media")
-        val imageConsent=(!hasSelectedSkills||modernPoolRequested)&&purpose=="chat"&&(out.optBoolean("imageFallbackConsent")||q.trim().startsWith("izin fallback imej:",ignoreCase=true)&&q.substringAfter(":").isNotBlank())&&!inferenceBlocked&&!out.optBoolean("nativeSynthesis")&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&images!=null&&images.length() in 1..3&&(0 until images.length()).all{index->images.optJSONObject(index)?.let{item->item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp")&&item.optString("data").length in 4..4_800_000}==true}
+        val imageConsent=purpose=="chat"&&out.optBoolean("imageFallbackConsent")&&!inferenceBlocked&&!out.optBoolean("nativeSynthesis")&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&images!=null&&images.length() in 1..3&&(0 until images.length()).all{index->images.optJSONObject(index)?.let{item->item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp")&&item.optString("data").length in 4..4_800_000}==true}
         val document=out.optString("documentText")
-        val documentConsent=out.optBoolean("documentFallbackConsent")&&(!hasSelectedSkills||modernPoolRequested)&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!inferenceBlocked&&document.isNotBlank()&&document.length<=40000&&!(if(modernPoolRequested)NativeSensitiveInput.protectedMaterial(document) else NativeSensitiveInput.detected(document))&&out.optString("episodicContext").isBlank()&&(images?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
+        val documentConsent=out.optBoolean("documentFallbackConsent")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!inferenceBlocked&&document.isNotBlank()&&document.length<=40000&&!(if(modernPoolRequested)NativeSensitiveInput.protectedMaterial(document) else NativeSensitiveInput.detected(document))&&out.optString("episodicContext").isBlank()&&(images?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
         val requestedMemoryProvider=out.optString("memoryProposalProvider")
         val pinnedMemoryProposal=requestedMemoryProvider.isNotBlank()
         val memoryProposalPool=out.optBoolean("memoryProposalPool")
         if(memoryProposalPool)require(!pinnedMemoryProposal&&out.optBoolean("nativeSynthesis")&&purpose=="chat"&&!modelBlocked&&
-            !hasSelectedSkills&&!hasDocument&&!hasMedia&&out.optString("episodicContext").isBlank()&&
-            out.optString("nativeIntentImageContext").isBlank()&&out.optString("memoryNotes").isBlank()&&out.optString("summary").isBlank()&&
+            !hasDocument&&!hasMedia&&out.optString("episodicContext").isBlank()&&
+            out.optString("memoryNotes").isBlank()&&out.optString("summary").isBlank()&&
             (out.optJSONArray("history")?.length()?:0)==0&&(out.optJSONArray("thoughtLedger")?.length()?:0)==0&&
-            !out.optBoolean("nativeIntentOnly")&&!out.optBoolean("contextFallback")){"Invalid cooperative memory proposal scope."}
+            !out.optBoolean("contextFallback")){"Invalid cooperative memory proposal scope."}
         if(pinnedMemoryProposal)require(out.optBoolean("nativeSynthesis")&&purpose=="chat"&&!modelBlocked&&
-            !hasSelectedSkills&&!hasDocument&&!hasMedia&&out.optString("episodicContext").isBlank()&&
-            out.optString("nativeIntentImageContext").isBlank()&&out.optString("memoryNotes").isBlank()&&out.optString("summary").isBlank()&&
+            !hasDocument&&!hasMedia&&out.optString("episodicContext").isBlank()&&
+            out.optString("memoryNotes").isBlank()&&out.optString("summary").isBlank()&&
             (out.optJSONArray("history")?.length()?:0)==0&&(out.optJSONArray("thoughtLedger")?.length()?:0)==0&&
             requestedMemoryProvider in memoryProposalProviders){"Invalid isolated memory proposal route."}
         // Equal-pool protocol is scoped to ordinary Adaptive chat. Named
@@ -82,11 +71,10 @@ internal object NativeRequestPolicy {
         val equalPool=modernPoolRequested&&purpose=="chat"&&!pinnedMemoryProposal&&!memoryProposalPool
         val episode=out.optString("episodicContext")
         val maintenancePool=out.optBoolean("maintenancePool")&&purpose in setOf("summary","reflection")&&
-            !hasSelectedSkills&&!hasDocument&&!hasMedia&&episode.isBlank()
+            !hasDocument&&!hasMedia&&episode.isBlank()
         // Evaluate each independently authorized input scope once. A selected
         // attachment or Skill does not revoke permission for another scope.
-        val ordinaryContext=out.optString("nativeIntentImageContext").isNotBlank()||
-            out.optString("memoryNotes").isNotBlank()||out.optString("summary").isNotBlank()||
+        val ordinaryContext=out.optString("memoryNotes").isNotBlank()||out.optString("summary").isNotBlank()||
             (out.optJSONArray("history")?.length()?:0)>0||(out.optJSONArray("thoughtLedger")?.length()?:0)>0
         val hasInlineOrUploadedMedia=hasMedia||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val modernAdmission=equalPool&&!modelBlocked&&
@@ -109,7 +97,7 @@ internal object NativeRequestPolicy {
         }
         // A selected reference guide does not revoke an explicit public search request.
         // Send only the current public question/URL to research; never forward the guide.
-        val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")
+        val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("calculatorOnly")
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",2).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort)
             .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")

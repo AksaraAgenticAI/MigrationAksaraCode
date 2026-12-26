@@ -34,7 +34,6 @@ internal object AksaraMotionTokens {
     const val selectionMs=150
     const val entranceMs=220
     const val exitMs=180
-    const val staggerMs=24
     const val pressScale=.96f
     fun duration(base:Int,allowed:Boolean)=if(allowed)base else 0
 }

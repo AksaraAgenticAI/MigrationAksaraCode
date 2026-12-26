@@ -12,7 +12,6 @@ run_suite() {
 failures=0
 run_suite P3P4SettingsUiTest || failures=$((failures+1))
 run_suite P4EncryptedDraftStoreAndroidTest || failures=$((failures+1))
-run_suite NativeGameAssetsTest || failures=$((failures+1))
 adb shell pm grant io.renaissance.dev android.permission.RECORD_AUDIO || failures=$((failures+1))
 run_suite LiveVoiceLifecycleTest || failures=$((failures+1))
 adb pull /sdcard/Android/data/io.renaissance.dev/files/live-audio-lifecycle.json "$out/" || failures=$((failures+1))

@@ -12,11 +12,10 @@ const NEW_PROVIDERS=Object.freeze([
  {id:"nararouter",key:"NARA_API_KEY",allow:null,url:"https://router.bynara.id/v1/chat/completions",model:NARA_MODELS[0]}
 ]);
 function effort(q,n={},purpose="chat"){
- // Structural signals only: an explicit agent command, the plan's own task, and message size.
+ // Structural signals only: the plan's own task and message size.
  // No phrase or keyword list decides how much reasoning a turn deserves.
  if(purpose!=="chat")return n.effort||"low";
  q=String(q||"").trim();
- if(/^\/agent\b/i.test(q))return "high";
  if(n.task==="research"||n.task==="technical"||n.task==="critical"||q.length>220)return "medium";
  return "low";
 }

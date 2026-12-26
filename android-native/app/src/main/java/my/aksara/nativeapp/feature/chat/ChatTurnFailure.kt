@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.ApiFailure
 import my.aksara.nativeapp.core.network.ChatFailurePolicy
 
@@ -7,7 +8,7 @@ import my.aksara.nativeapp.core.network.ChatFailurePolicy
 internal object ChatTurnFailure {
     const val TIMED_OUT = "The response time limit was reached. Any partial text is kept; tap Retry if needed."
     const val STOPPED = "Generation stopped. Any partial text is kept."
-    private const val PUBLIC_HINT = " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi."
+    private val PUBLIC_HINT get() = appText(" For a general question that needs no history or memory, type /umum and then the question. Leave out personal details."," Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi.")
 
     /** [mayAskPublicly]: nothing was answered yet and the turn is an ordinary question without a file. */
     fun message(error: Exception, mayAskPublicly: Boolean): String {

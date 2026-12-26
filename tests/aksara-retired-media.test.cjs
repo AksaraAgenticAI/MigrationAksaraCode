@@ -50,19 +50,14 @@ test("Camera Vision is gone and the phone's own camera takes the photo",()=>{
  assert.match(read(app+"AndroidManifest.xml"),/android\.permission\.CAMERA/);
  assert.match(read(app+"res/xml/autonomous_file_paths.xml"),/<cache-path name="camera" path="camera\/" \/>/);
  // Photos a person saved as references in Camera Vision are theirs; the upgrade does not delete them.
- assert.doesNotMatch(read(app+"java/my/aksara/nativeapp/core/storage/RetiredMediaCleanup.kt"),/camera-visual-references/);
+ assert.doesNotMatch(read(app+"java/my/aksara/nativeapp/core/storage/RetiredCameraCleanup.kt"),/camera-visual-references/);
 });
 
-test("stale retired routes close safely and app-private state is cleaned once without touching user media",()=>{
- const overlay=read(chat+"AksaraOverlay.kt");
- assert.match(overlay,/if\(kind in RetiredMediaRoutes\) \{\s*LaunchedEffect\(kind\) \{ onClose\(\) \}\s*return/);
- assert.match(overlay,/RetiredMediaRoutes=setOf\("music-player","video-editor"\)/);
- const cleanup=read(app+"java/my/aksara/nativeapp/core/storage/RetiredMediaCleanup.kt");
- assert.match(cleanup,/"aksara_music_preferences", "aksara_music_discovery_v3"/);
- assert.match(cleanup,/deleteSharedPreferences/);
- assert.match(cleanup,/isRetiredEditorTemp/);
+test("Camera Vision's app-private state is cleaned once without touching user media",()=>{
+ const cleanup=read(app+"java/my/aksara/nativeapp/core/storage/RetiredCameraCleanup.kt");
+ assert.match(cleanup,/File\(folder, "camera-vision"\)/);
  assert.doesNotMatch(cleanup,/MediaStore|DIRECTORY_MUSIC|DIRECTORY_MOVIES|externalCacheDir|getExternalFilesDir|deleteRecursively/);
- assert.match(read(chat+"AmbientIntelligence.kt"),/RetiredMediaCleanup\.run\(app\)/);
+ assert.match(read(chat+"AmbientIntelligence.kt"),/RetiredCameraCleanup\.run\(app\)/);
 });
 
 test("tracked delivery surfaces keep no Music Player or Video Editor implementation",()=>{

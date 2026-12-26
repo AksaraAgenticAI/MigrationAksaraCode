@@ -89,7 +89,7 @@ internal fun StudioInput(value: String, onValueChange: (String) -> Unit, hint: S
 }
 
 @Composable
-internal fun StudioViewer(bitmap: Bitmap, title:String?=null, onClose: () -> Unit) {
+internal fun StudioViewer(bitmap: Bitmap, title:String?=null, onEdit:(()->Unit)?=null, onClose: () -> Unit) {
     AksaraNativeGlassDialog(onDismissRequest=onClose, properties=DialogProperties(usePlatformDefaultWidth=false)) {
         var zoom by remember { mutableFloatStateOf(1f) }
         var shift by remember { mutableStateOf(Offset.Zero) }
@@ -109,6 +109,7 @@ internal fun StudioViewer(bitmap: Bitmap, title:String?=null, onClose: () -> Uni
                     .graphicsLayer(scaleX=zoom,scaleY=zoom,translationX=shift.x,translationY=shift.y),
                     contentScale=ContentScale.Fit)
             }
+            if(onEdit!=null){Spacer(Modifier.height(10.dp));AksaraButton(uiLabel("Edit in Editor","Sunting dalam Editor"),onEdit,Modifier.fillMaxWidth(),height=40.dp,size=12f)}
         }
         }
     }
@@ -282,6 +283,8 @@ fun StudioContent() {
         if(studioDialog==null)studioDialog="viewer"
     }catch(e:CancellationException){throw e}catch(_:Exception){message=localized("Could not read image.","Imej tidak dapat dibaca.")}}}
     fun usePrompt(record:StudioRecord){prompt=record.prompt;selectModel(cloudModelId(record.model)?:"klein");ratio=if(model=="klein"&&record.ratio in StudioRules.cloudRatios)record.ratio else "1:1";quality=record.quality.takeIf{it in StudioRules.cloudQualities}?:"balanced";style=record.style;seedDraft=if(model=="klein")record.seed?.toString().orEmpty() else "";prefs.edit().putString("ratio",ratio).putString("quality",quality).apply();page=StudioPage.GENERATE.name}
+    val editorAvailable=remember(context){StudioEditor.available(context)}
+    fun edit(item:StudioPreview){scope.launch{try{StudioEditor.open(context,item.bitmap)}catch(e:CancellationException){throw e}catch(_:Exception){message=localized("Editor could not be opened.","Editor tidak dapat dibuka.")}}}
     val enhancedDraftLabel=uiLabel("Enhanced draft","Draf perkemas")
     fun copy(value:String){(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Studio prompt",value));message=localized("Prompt copied.","Prompt disalin.")}
     Spacer(Modifier.height(6.dp))
@@ -316,6 +319,7 @@ fun StudioContent() {
                     AksaraButton(uiLabel("Variation","Variasi"),{generate(item,true)},Modifier.weight(1f),height=34.dp,size=10f,enabled=!busy&&cloudModelId(item.model)=="klein")
                     AksaraButton(uiLabel("Regenerate","Ulang"),{generate(item)},Modifier.weight(1f),height=34.dp,size=10f,enabled=!busy&&cloudModelId(item.model)!=null)
                 }
+                if(editorAvailable){Spacer(Modifier.height(5.dp));AksaraButton(uiLabel("Edit in Editor","Sunting dalam Editor"),{edit(item)},Modifier.fillMaxWidth(),height=34.dp,size=10f)}
             }
             Spacer(Modifier.height(11.dp))
             Row(verticalAlignment=Alignment.CenterVertically){AksaraText(uiLabel("Creative prompt","Arahan kreatif"),Modifier.weight(1f),size=13f,weight=650);AksaraText(prompt.length.toString()+"/1200",size=10f,color=AksaraColors.muted)}
@@ -412,7 +416,6 @@ fun StudioContent() {
         }
     }
     when(studioDialog) {
-        "speech"->StudioSpeechDialog{studioDialog=null}
         "templates"->AksaraNativeGlassDialog(onDismissRequest={studioDialog=null}){
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                 Column(Modifier.heightIn(max=580.dp).padding(12.dp)) {
@@ -426,7 +429,7 @@ fun StudioContent() {
         "ideas"->StudioIdeas({prompt=it;studioDialog=null;page=StudioPage.GENERATE.name},{studioDialog=null})
         "delete"->confirmDelete?.let{id->StudioConfirm(uiLabel("Delete this Studio work?","Padam karya ini daripada Studio?"),{confirmDelete=null;studioDialog=null;scope.launch{store.delete(id);records=store.list()}},{confirmDelete=null;studioDialog=null})}
         "clear"->StudioConfirm(uiLabel("Clear Studio history? Exported images are kept.","Kosongkan sejarah Studio? Imej eksport kekal."),{studioDialog=null;scope.launch{store.clear();records=emptyList()}},{studioDialog=null})
-        "viewer"->preview?.let{StudioViewer(it.bitmap){studioDialog=null}}
+        "viewer"->preview?.let{StudioViewer(it.bitmap,onEdit=if(editorAvailable)({studioDialog=null;edit(it)}) else null){studioDialog=null}}
     }
     Spacer(Modifier.height(12.dp))
 }

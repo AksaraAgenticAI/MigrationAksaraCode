@@ -1,16 +1,16 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.ThoughtEntry
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Bounded Android request serialization for both legacy and dedicated native routes.
- * The native route preserves local context selection and applies NativeRequestPolicy.
+ * Bounded request serialization for the gateway: keeps the local context selection; NativeRequestPolicy adds the plan.
  * No arbitrary client-supplied system instructions or credentials.
  */
-internal object WebBrainBridge {
+internal object ChatPayload {
     private fun safeHistory(rows: List<Message>): JSONArray = JSONArray().apply {
         LocalChatRoute.cloudSafeHistory(rows).forEach { put(JSONObject().put("role", it.role).put("content", it.text)) }
     }
@@ -88,7 +88,6 @@ internal object WebBrainBridge {
             .put("history", serializedHistory)
             .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,modeHistory))
             .put("contextFallback", false)
-            .put("mediaFallback", false)
             .put("summary", if(memoryEnabled)summary.take(4000) else "")
             .put("memoryNotes", notes)
             .put("thoughtLedger", JSONArray().apply {
@@ -103,7 +102,7 @@ internal object WebBrainBridge {
             .put("media", media?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
             .put("fileUploads", fileUploads?.takeIf { it.length() > 0 } ?: JSONObject.NULL)
         require(result.toString().toByteArray(Charsets.UTF_8).size <= 5_350_000) {
-            "Jumlah mesej, sejarah dan lampiran melebihi had API 5.35 MB."
+            appText("The message, history and attachments together are over the 5.35 MB limit.","Jumlah mesej, sejarah dan lampiran melebihi had API 5.35 MB.")
         }
         return result
     }

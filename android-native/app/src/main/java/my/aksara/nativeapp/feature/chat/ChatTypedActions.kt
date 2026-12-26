@@ -59,7 +59,7 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         if (!turn.nativeEligible) return refused("An autonomous task needs a message without an attachment or Skill. No task was run.", "Tugasan autonomi memerlukan giliran tanpa lampiran atau Skill. Tiada tugasan dijalankan.")
         val task = runCatching { AutonomousCore.typed(action.args.optString("mode"), action.prompt) }
             .getOrElse { return refused(it.message ?: "Task is invalid. Nothing was run.") }
-        return finished(autonomous.run(turn, offer.api, action.prompt, eligible = true, task = task))
+        return finished(autonomous.run(turn, offer.api, eligible = true, task = task))
     }
 
     private suspend fun generateMedia(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
@@ -94,11 +94,11 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         val proposal = PersonalMediaProposal.from(JSONObject(action.args.toString()).put("kind", kind), action.prompt, image, audio)
         val route = withContext(Dispatchers.IO) { PersonalProviderVault(app).mediaRoute(proposal) }
             ?: return refused("The allowed personal media model does not support this request. No media request was sent.", "Model media peribadi yang dibenarkan tidak menyokong permintaan ini. Tiada permintaan media dihantar.")
-        val command = PersonalMediaRequest.commandFor(route.second.profile, proposal)
+        val request = PersonalMediaRequest.requestFor(route.second.profile, proposal)
             ?: return refused("The allowed personal media model does not support these settings. No media request was sent.", "Model media peribadi yang dibenarkan tidak menyokong parameter ini. Tiada permintaan media dihantar.")
         val api = if (offer.personalSession != null && route.second.profile == offer.personalRoute?.second?.profile) offer.api
             else host.api.withPersonal(PersonalInferenceSession(app, route.first, route.second))
-        return finished(autonomous.run(turn, api, command, eligible = true, attachment = input, mediaCommand = command))
+        return finished(autonomous.run(turn, api, eligible = true, attachment = input, task = AutonomousCore.media(request)))
     }
 
     private suspend fun changeMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {

@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.studio
 
+import my.aksara.nativeapp.core.design.appText
+
 /** Cloud generation policy. LOCAL is retained only to read historical image records. */
 internal enum class StudioEngine { CLOUD, LOCAL }
 internal enum class StudioPage { GENERATE, GALLERY, HISTORY, SETTINGS }
@@ -34,13 +36,13 @@ internal object StudioRules {
         val asked = requested?.takeIf { it in cloudRatios }
         val r = if (chosen == "klein") asked ?: ratio?.takeIf { it in cloudRatios } ?: "1:1" else "1:1"
         // Not a silent substitution: the owner's engine is kept and the reply says why the ratio differs.
-        val note = if (asked != null && asked != r) "Nisbah $asked diminta, tetapi enjin Studio yang dipilih hanya menyokong 1:1. Pilih FLUX.2 Klein dalam Studio untuk nisbah lain." else null
+        val note = if (asked != null && asked != r) appText("You asked for $asked, but the selected Studio engine only makes 1:1. Choose FLUX.2 Klein in Studio for other ratios.","Nisbah $asked diminta, tetapi enjin Studio yang dipilih hanya menyokong 1:1. Pilih FLUX.2 Klein dalam Studio untuk nisbah lain.") else null
         return ChatSettings(chosen, r, q, note)
     }
     fun cloud(model: String, ratio: String, quality: String, seed: Long?) {
         require(model in cloudModels && ratio in cloudRatios && quality in cloudQualities) { "Cloud settings are invalid." }
         require(model == "klein" || (ratio == "1:1" && seed == null)) {
-            "Schnell, OVH dan Horde hanya menyokong 1:1 tanpa seed."
+            appText("Schnell, OVH and Horde only support 1:1 without a seed.","Schnell, OVH dan Horde hanya menyokong 1:1 tanpa seed.")
         }
     }
 }

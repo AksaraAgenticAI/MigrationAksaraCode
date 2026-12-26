@@ -1,4 +1,6 @@
 import main from "./aksara-native-chat.js";
+import language from "./lib/app-language.js";
+const {say,inLanguage}=language;
 // Dedicated native transport; never imports the Web chat handler.
 // NDJSON separates partial text from a committed final answer.
 const ORIGIN="https://aksara-native-gateway.netlify.app";
@@ -17,14 +19,14 @@ export async function readNativeBody(request,limit=MAX_BODY){
  let timedOut=false;
  const timer=setTimeout(()=>{timedOut=true;stop();},30000);
  try{
-  if(request.signal.aborted)throw error(499,"Permintaan dibatalkan.");
+  if(request.signal.aborted)throw error(499,say("The request was cancelled.","Permintaan dibatalkan."));
   while(true){
    const {done,value}=await reader.read();
-   if(timedOut)throw error(408,"Had masa membaca permintaan dicapai.");
-   if(request.signal.aborted)throw error(499,"Permintaan dibatalkan.");
+   if(timedOut)throw error(408,say("The request took too long to arrive.","Had masa membaca permintaan dicapai."));
+   if(request.signal.aborted)throw error(499,say("The request was cancelled.","Permintaan dibatalkan."));
    if(done)break;
    bytes+=value.byteLength;
-   if(bytes>limit)throw error(413,"Permintaan terlalu besar.");
+   if(bytes>limit)throw error(413,say("The request is too large.","Permintaan terlalu besar."));
    parts.push(decoder.decode(value,{stream:true}));
   }
   parts.push(decoder.decode());
@@ -32,7 +34,8 @@ export async function readNativeBody(request,limit=MAX_BODY){
  }catch(e){stop();throw e;}
  finally{clearTimeout(timer);request.signal.removeEventListener("abort",stop);reader.releaseLock();}
 }
-export default async function(request,cloudflareAI=null,publicEvidence="",ownedPage=null){
+export default (request,...grants)=>inLanguage(request.headers,()=>stream(request,...grants));
+async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null){
  const ingressStarted=Date.now();
  const origin=process.env.ALLOWED_ORIGIN||ORIGIN;
  const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
@@ -40,17 +43,17 @@ export default async function(request,cloudflareAI=null,publicEvidence="",ownedP
   "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
  const fail=(status,error)=>Response.json({error},{status,headers:{...headers,"Content-Type":"application/json; charset=utf-8"}});
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
- if(request.method!=="POST")return fail(405,"Gunakan POST.");
- if(request.headers.get("origin")&&request.headers.get("origin")!==origin)return fail(403,"Origin tidak dibenarkan.");
- if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,"Permintaan terlalu besar.");
- let body;try{body=await readNativeBody(request);}catch(e){return fail(e.status||400,e.status?e.message:"Badan permintaan tidak sah.");}
+ if(request.method!=="POST")return fail(405,say("Use POST.","Gunakan POST."));
+ if(request.headers.get("origin")&&request.headers.get("origin")!==origin)return fail(403,say("This origin is not allowed.","Origin tidak dibenarkan."));
+ if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,say("The request is too large.","Permintaan terlalu besar."));
+ let body;try{body=await readNativeBody(request);}catch(e){return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
  const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false;
  let resolveStop;
  const stopped=new Promise(resolve=>{resolveStop=resolve;});
  const stop=()=>{abort.abort();resolveStop(null);};
  request.signal.addEventListener("abort",stop,{once:true});
  if(request.signal.aborted)stop();
- const stream=new ReadableStream({
+ const frames=new ReadableStream({
   async start(controller){
    let lastWrite=Date.now(),heartbeat=null;
    const emit=value=>{if(!cancelled&&!abort.signal.aborted){controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));lastWrite=Date.now();}};
@@ -89,7 +92,7 @@ export default async function(request,cloudflareAI=null,publicEvidence="",ownedP
   },
   cancel(){cancelled=true;stop();}
  });
- return new Response(stream,{headers});
+ return new Response(frames,{headers});
 }
 
 // Platform-wide ingress rate limit for the primary NDJSON Chat endpoint.

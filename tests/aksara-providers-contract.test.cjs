@@ -29,10 +29,10 @@ test("every provider has an implementation, artwork and attribution, and nothing
   assert.ok(notices.includes(mark),id+" attribution");
  }
 });
-test("the README names the same providers in the same groups",()=>{
+test("the feature guide names the same providers in the same groups",()=>{
  const list=names=>names.slice(0,-1).join(", ")+" and "+names.at(-1);
  const [keyed,open]=[providers.filter(p=>p.credential),providers.filter(p=>!p.credential)].map(rows=>list(rows.map(p=>p.name)));
- const readme=read("README.md");assert.ok(readme.includes(keyed+" are served"));assert.ok(readme.includes(open+" are contacted"));
+ const guide=read("docs/FEATURES.md");assert.ok(guide.includes(keyed+" are served"));assert.ok(guide.includes(open+" are contacted"));
 });
 test("names of server settings never reach the Android copy",()=>{
  const kotlin=read(main+"core/network/AdaptiveProviders.kt");

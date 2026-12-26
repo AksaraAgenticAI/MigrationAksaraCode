@@ -4,7 +4,6 @@ import android.content.Context
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -38,8 +37,8 @@ internal object InstallationToken {
         token = prefs.getString(KEY, null)
     }
 
-    private fun gatewayHosts(): Set<String> =
-        listOf(BackendRoutes.PRODUCTION, BackendRoutes.configuredOrigin, BackendRoutes.nativeGatewayOrigin)
+    internal fun gatewayHosts(): Set<String> =
+        listOf(BackendRoutes.PRODUCTION, BackendRoutes.configuredOrigin)
             .mapNotNull { it.trimEnd('/').toHttpUrlOrNull()?.host }.toSet()
 
     /**
@@ -65,7 +64,7 @@ internal object InstallationToken {
     }
 
     private fun mint(): String? {
-        val origin = BackendRoutes.nativeGatewayOrigin.trimEnd('/')
+        val origin = BackendRoutes.configuredOrigin.trimEnd('/')
         val request = Request.Builder().url(origin + MINT_PATH).header("Origin", origin)
             .post("{}".toRequestBody("application/json".toMediaType())).build()
         mintClient.newCall(request).execute().use { response ->

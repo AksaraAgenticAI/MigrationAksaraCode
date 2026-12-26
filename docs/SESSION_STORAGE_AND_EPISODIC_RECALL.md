@@ -61,12 +61,12 @@ source of a forgotten fact stamp, are never anchored, so deletion integrity is p
 Aksara decides intent semantically, not by wording. Retained non-semantic inputs are limited to protocol
 and safety facts:
 
-- explicit commands (`/agent`, `/umum`, `ingat sesi lama:`, `rujuk sesi lama:`, `jana imej:`) and exact device aliases;
+- explicit commands (`/umum`, `ingat sesi lama:`, `rujuk sesi lama:`, `jana imej:`) and exact device aliases;
 - privacy and consent filters, the `webDenied` veto and SSRF-checked URL extraction;
 - schema validation of every provider proposal (typed action, bounded arguments, owner switches).
 
 Natural-language actions (search, page read, crawl, weather, prayer times, Studio, device status, deep research)
 reach the app only as a provider's structured proposal. Location is never attached from message wording.
-Retained, not yet redesigned: MCP connector routing (`McpChatTools`), personal-provider media grammar
-(`PersonalMediaWire`), saved-fact recall (`AksaraMemoryProfile`) and `/agent` task classification
-(`AutonomousWorkspace`), each reached only after an explicit command or consent boundary.
+Projects, files and media are tasks the model proposes (`task.run`, `media.generate`); paid media and OpenCode permissions
+wait for the user's approval card. Retained, not yet redesigned: MCP connector routing (`McpChatTools`) and saved-fact
+recall (`AksaraMemoryProfile`), each reached only after an explicit command or consent boundary.

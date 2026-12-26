@@ -33,9 +33,6 @@ if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/session-persistence-tests.tx
 adb shell am instrument -w -r -e class my.aksara.nativeapp.AttributionAndLiteUiTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/attribution-lite-tests.txt" || failures=$((failures+1))
 cat "$out/android/attribution-lite-tests.txt"
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/attribution-lite-tests.txt"; then failures=$((failures+1)); fi
-adb shell am instrument -w -r -e class my.aksara.nativeapp.NativeCodeWebViewTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/browser-code-tests.txt" || failures=$((failures+1))
-cat "$out/android/browser-code-tests.txt"
-if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/browser-code-tests.txt"; then failures=$((failures+1)); fi
 if ! grep -Eq '^OK \([0-9]+ tests?\)' "$out/android/native-engine-tests.txt"; then failures=$((failures+1)); fi
 adb shell am instrument -w -r -e class my.aksara.nativeapp.StudioV2UiTest io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/android/studio-ui-tests.txt" || failures=$((failures+1))
 cat "$out/android/studio-ui-tests.txt"

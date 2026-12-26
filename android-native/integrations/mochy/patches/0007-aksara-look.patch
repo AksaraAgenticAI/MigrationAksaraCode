@@ -3605,8 +3605,35 @@ index 65933c9..2266a5c 100644
              .clickable(onClick = onClick)
              .padding(horizontal = 14.dp),
      ) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt
+index 86c7b83..7a6bc5b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt
+@@ -68,6 +68,7 @@ import com.mochyy.mochymusic.ui.screens.profile.landedOnly
+ import com.mochyy.mochymusic.ui.screens.profile.reveal
+ import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
+ import com.mochyy.mochymusic.ui.theme.CircleShape
++import com.mochyy.mochymusic.ui.theme.LookTheme
+ import com.mochyy.mochymusic.ui.utils.stableStatusBars
+ import com.mochyy.mochymusic.utils.dataStore
+ import com.mochyy.mochymusic.viewmodels.ProfileEvent
+@@ -199,10 +200,13 @@ internal fun SocialProfileContent(
+         Row(
+             (morphState?.let { Modifier.reveal(it, row = 0) } ?: Modifier)
+                 .fillMaxWidth()
+-                .padding(start = 16.dp, end = 16.dp, top = top + 14.dp),
++                .padding(start = 16.dp, end = 16.dp, top = top + 6.dp),
++            verticalAlignment = Alignment.CenterVertically,
+         ) {
+             LabBackButton(onBack = backAction)
+             Spacer(Modifier.weight(1f))
++            // beside the profile's own menu, as beside the profile picture on Home
++            my.aksara.look.DashboardButton(tint = LookTheme.ink ?: Color.White)
+             if (ready != null && actions != null) {
+                 MoreButton {
+                     menuState.show(surface = SocialColors.Sheet) {
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
-index 7f8d91e..c3d6130 100644
+index 7f8d91e..9d85a82 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
 @@ -60,6 +60,7 @@ import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
@@ -3617,7 +3644,28 @@ index 7f8d91e..c3d6130 100644
  import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
  import com.mochyy.mochymusic.ui.utils.stableStatusBars
  import com.mochyy.mochymusic.utils.rememberPreference
-@@ -240,7 +241,7 @@ private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modi
+@@ -171,12 +172,17 @@ private fun SocialsLanding(
+                 Modifier
+                     .fillMaxWidth()
+                     .widthIn(max = 560.dp)
+-                    .padding(start = 16.dp, end = 16.dp, top = top + 14.dp),
++                    .padding(start = 16.dp, end = 16.dp, top = top + 6.dp),
+             ) {
+-                Box(morphState?.let { Modifier.reveal(it, row = 0) } ?: Modifier) {
++                Row(
++                    verticalAlignment = Alignment.CenterVertically,
++                    modifier = morphState?.let { Modifier.reveal(it, row = 0) } ?: Modifier,
++                ) {
+                     LabBackButton(onBack = backAction)
++                    Spacer(Modifier.weight(1f))
++                    my.aksara.look.DashboardButton(tint = LookTheme.ink ?: Color.White)
+                 }
+-                Spacer(Modifier.height(30.dp))
++                Spacer(Modifier.height(22.dp))
+                 Row(
+                     verticalAlignment = Alignment.CenterVertically,
+                     modifier = morphState?.let { Modifier.reveal(it, row = 1) } ?: Modifier,
+@@ -240,7 +246,7 @@ private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modi
              .fillMaxWidth()
              .height(78.dp)
              .clip(RoundedCornerShape(16.dp))
@@ -3626,7 +3674,7 @@ index 7f8d91e..c3d6130 100644
              .clickable(enabled = !connecting, onClick = onClick)
              .padding(horizontal = 26.dp),
      ) {
-@@ -260,7 +261,7 @@ private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modif
+@@ -260,7 +266,7 @@ private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modif
          modifier = modifier
              .fillMaxWidth()
              .clip(RoundedCornerShape(18.dp))

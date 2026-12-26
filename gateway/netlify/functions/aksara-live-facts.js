@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./lib/app-language");
 /* Deterministic, consented public live facts. No LLM guesses or broad URL fetch. */
 const TZ="Asia/Kuala_Lumpur";
 const cache=new Map();
@@ -55,7 +56,7 @@ async function locate(placeName,coarseLocation,options){
    name:String(match.name||city).slice(0,70)}:null;
 }
 function answerMissing(){
- return {status:"location_required",reply:"Untuk beri jawapan tepat, aku perlukan kawasan kau dahulu. Nyatakan bandar, contohnya ‘Subang Jaya’, atau benarkan lokasi dalam Aksara Today. Aku tak nak teka cuaca atau zon solat kau.",
+ return {status:"location_required",reply:say("To answer this I need your area first. Name a town, such as ‘Subang Jaya’, or allow location in Aksara Today. I will not guess your weather or prayer zone.","Untuk beri jawapan tepat, aku perlukan kawasan kau dahulu. Nyatakan bandar, contohnya ‘Subang Jaya’, atau benarkan lokasi dalam Aksara Today. Aku tak nak teka cuaca atau zon solat kau."),
    sources:[],toolsUsed:[]};
 }
 function formatTime(value){
@@ -78,7 +79,7 @@ async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date
  let place;
  if(deviceZone)place={name:"zon "+deviceZone,zone:deviceZone};
  else try{place=await locate(intent.place,coarseLocation,options);}
- catch(e){if(signal?.aborted)throw e;return {status:"location_unavailable",reply:"Aku belum dapat sahkan lokasi daripada sumber geografi. Cuba nyatakan bandar Malaysia yang lebih khusus.",sources:[],toolsUsed:[]};}
+ catch(e){if(signal?.aborted)throw e;return {status:"location_unavailable",reply:say("I could not confirm that location. Try naming a more specific town in Malaysia.","Aku belum dapat sahkan lokasi daripada sumber geografi. Cuba nyatakan bandar Malaysia yang lebih khusus."),sources:[],toolsUsed:[]};}
  if(!place)return answerMissing();
  const day=malaysiaDate(intent.when==="tomorrow"?"tomorrow":"today",now);
  try{
@@ -90,7 +91,7 @@ async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date
        const time=String(current?.time||"");
        const observed=Date.parse(time+"+08:00");
        if(!Number.isFinite(current?.temperature_2m)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time)||!Number.isFinite(observed)||Math.abs(now.getTime()-observed)>2*3600000)throw new Error("invalid_current_weather");
-       return {status:"verified",reply:"Cuaca semasa "+place.name+" pada "+time.replace("T"," ")+" (waktu Malaysia): "+Math.round(current.temperature_2m)+"°C"+(Number.isFinite(current.precipitation)?", presipitasi "+current.precipitation+" mm":"")+". Sumber: Open-Meteo, anggaran model cuaca semasa.",
+       return {status:"verified",reply:say("Current weather in ","Cuaca semasa ")+place.name+say(" at "," pada ")+time.replace("T"," ")+say(" (Malaysia time): "," (waktu Malaysia): ")+Math.round(current.temperature_2m)+"°C"+(Number.isFinite(current.precipitation)?say(", precipitation ",", presipitasi ")+current.precipitation+" mm":"")+say(". Source: Open-Meteo, a current weather model estimate.",". Sumber: Open-Meteo, anggaran model cuaca semasa."),
          sources:[{title:"Open-Meteo Forecast API",url:"https://open-meteo.com/en/docs"}],toolsUsed:["open_meteo"]};
      }
      const key="weather:"+place.lat+":"+place.lon+":"+day;
@@ -103,10 +104,10 @@ async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date
      const low=data?.daily?.temperature_2m_min?.[i],high=data?.daily?.temperature_2m_max?.[i];
      const rain=data?.daily?.precipitation_probability_max?.[i];
      if(i<0||!Number.isFinite(low)||!Number.isFinite(high))throw new Error("invalid_forecast");
-     return {status:"verified",reply:"Ramalan cuaca "+place.name+" untuk "+day+" (waktu Malaysia): suhu sekitar "+
+     return {status:"verified",reply:say("Forecast for ","Ramalan cuaca ")+place.name+say(" on ",say(" for "," untuk "))+day+say(" (Malaysia time): about "," (waktu Malaysia): suhu sekitar ")+
        Math.round(low)+"–"+Math.round(high)+"°C"+
-       (Number.isFinite(rain)?", kebarangkalian hujan maksimum "+Math.round(rain)+"%":"")+
-       ". Sumber: Open-Meteo. Ini ramalan, bukan jaminan keadaan sebenar.",
+       (Number.isFinite(rain)?say(", chance of rain up to ",", kebarangkalian hujan maksimum ")+Math.round(rain)+"%":"")+
+       say(". Source: Open-Meteo. This is a forecast, not a guarantee.",". Sumber: Open-Meteo. Ini ramalan, bukan jaminan keadaan sebenar."),
        sources:[{title:"Open-Meteo Forecast API",url:"https://open-meteo.com/en/docs"}],toolsUsed:["open_meteo"]};
    }
    const zone=place.zone||await memo("zone:"+place.lat+":"+place.lon,6*3600000,async()=>{
@@ -134,15 +135,15 @@ async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date
    const keys=intent.prayer?[intent.prayer]:Object.keys(names);
    const times=keys.map(k=>({name:names[k],time:formatTime(entry[fields[k]])}));
    if(times.some(x=>!x.time))throw new Error("invalid_prayer_time");
-   return {status:"verified",reply:"Waktu solat "+(intent.prayer?names[intent.prayer]:"")+" untuk "+place.name+
-     " (zon "+zone+") pada "+day+": "+times.map(x=>x.name+" "+x.time).join(", ")+
-     ". Sumber: e-Solat JAKIM. "+(place.zone?"Zon dikesan pada peranti.":"Zon disahkan daripada lokasi anggaran."),
+   return {status:"verified",reply:say("Prayer times ","Waktu solat ")+(intent.prayer?names[intent.prayer]:"")+say(" for "," untuk ")+place.name+
+     say(" (zone "," (zon ")+zone+say(") on ",") pada ")+day+": "+times.map(x=>x.name+" "+x.time).join(", ")+
+     say(". Source: JAKIM e-Solat. ",". Sumber: e-Solat JAKIM. ")+(place.zone?say("The zone was detected on the device.","Zon dikesan pada peranti."):say("The zone was confirmed from an approximate location.","Zon disahkan daripada lokasi anggaran.")),
      sources:[{title:"Jadual waktu solat JAKIM ("+zone+")",url}],toolsUsed:["jakim_esolat","zone_detection"]};
  }catch(e){
    if(signal?.aborted)throw e;
-   return {status:"source_unavailable",reply:"Aku dah cuba dapatkan "+
-     (intent.kind==="weather"?"ramalan cuaca":"jadual waktu solat JAKIM")+
-     " untuk "+place.name+", tetapi sumber data langsung tak dapat disahkan sekarang. Aku tak akan reka waktu atau ramalan. Cuba semula sebentar lagi.",
+   return {status:"source_unavailable",reply:say("I tried to get the ","Aku dah cuba dapatkan ")+
+     (intent.kind==="weather"?say("weather forecast","ramalan cuaca"):say("JAKIM prayer timetable","jadual waktu solat JAKIM"))+
+     say(" for "," untuk ")+place.name+say(", but the live source could not be confirmed right now. I will not make up a time or forecast. Try again shortly.",", tetapi sumber data langsung tak dapat disahkan sekarang. Aku tak akan reka waktu atau ramalan. Cuba semula sebentar lagi."),
      sources:[],toolsUsed:[]};
  }
 }

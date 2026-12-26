@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.appText
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -67,7 +68,7 @@ object AttachmentReader {
                         val count = source.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= 22 * 1024 * 1024) { "PDF melebihi had pemprosesan setempat 22 MiB." }
+                        require(total <= 22 * 1024 * 1024) { appText("The PDF is over the 22 MiB limit for reading on this device.","PDF melebihi had pemprosesan setempat 22 MiB.") }
                         output.write(buffer, 0, count)
                     }
                     require(total > 0) { "PDF kosong." }
@@ -158,17 +159,17 @@ object AttachmentReader {
         require(bytes.size<=limit) {
             when {
                 image -> "Image exceeds the 22 MB limit for resizing. Choose a smaller image."
-                pdf -> "PDF melebihi had OCR setempat 22 MB."
+                pdf -> appText("The PDF is over the 22 MB limit for reading on this device.","PDF melebihi had OCR setempat 22 MB.")
                 media -> "Attachment exceeds the 3.6 MB direct limit. Choose a smaller clip or file."
-                docx -> "Dokumen DOCX melebihi had 3.6 MB."
-                else -> "Dokumen teks melebihi had 100 KB."
+                docx -> appText("The DOCX document is over the 3.6 MB limit.","Dokumen DOCX melebihi had 3.6 MB.")
+                else -> appText("The text document is over the 100 KB limit.","Dokumen teks melebihi had 100 KB.")
             }
         }
         val result=when {
             docx -> Attachment(name,text=DocxTextExtractor.extract(bytes))
             pdf -> {
                 require(bytes.size>=5 && bytes.copyOfRange(0,5).contentEquals("%PDF-".toByteArray())) {
-                    "Kandungan PDF tidak sah."
+                    appText("This is not a valid PDF.","Kandungan PDF tidak sah.")
                 }
                 val temp=java.io.File.createTempFile("aksara-document-",".pdf",context.cacheDir)
                 try {
@@ -186,7 +187,7 @@ object AttachmentReader {
             else -> {
                 require(mime.startsWith("text/")||mime=="application/json"||
                     mime=="application/octet-stream"&&extension in textExtensions||
-                    extension in textExtensions){"Format fail ini belum disokong untuk analisis."}
+                    extension in textExtensions){appText("This file format is not supported yet.","Format fail ini belum disokong untuk analisis.")}
                 require(!bytes.contains(0)){"Binary files cannot be read as text."}
                 val decoder=Charsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
@@ -218,7 +219,7 @@ object AttachmentReader {
         val dimensions=BitmapFactory.Options().apply { inJustDecodeBounds=true }
         BitmapFactory.decodeByteArray(raw,0,raw.size,dimensions)
         require(dimensions.outWidth in 1..16_000 && dimensions.outHeight in 1..16_000) {
-            "Dimensi gambar tidak disokong atau fail rosak."
+            appText("The picture size is not supported, or the file is damaged.","Dimensi gambar tidak disokong atau fail rosak.")
         }
         var sample=1
         while(maxOf(dimensions.outWidth,dimensions.outHeight)/sample>2560)sample*=2

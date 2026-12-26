@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("Minor adjustment menu positions are exact", () => {
   const attachments = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentsPopover.kt");
-  const rootMenu=attachments.slice(attachments.indexOf('internal val attachmentMenuItems'),attachments.indexOf('/** Anchored'));
+  const rootMenu=attachments.slice(attachments.indexOf('internal val attachmentMenuItems'),attachments.indexOf('internal fun AttachmentsPopover'));
   assert.deepEqual([...rootMenu.matchAll(/AttachmentMenuItem\("([^"]+)"/g)].map(m=>m[1]),['Camera','Photos','Documents','Connector','Web Search','Smart Clipboard']);
 
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");

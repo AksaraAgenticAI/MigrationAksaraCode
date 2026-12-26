@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./app-language");
 // Provider diagnostics: connection probes, cached health rows and the owner's model benchmark.
 const Cap=require("../aksara-capabilities");
 const Credentials=require("./adaptive-credentials");
@@ -16,7 +17,7 @@ const {gemini,Pool,modelFor}=require("./native-gemini");
 const recent=Credentials.scoped(()=>new Map());
 async function modelBenchmark(r,signal,deadline,ai,{geminiCall=gemini,routerCall=Router.complete}={}){
  const provider=r.benchmarkProvider;
- if(!Mesh.CHAT_PROVIDERS.includes(provider))throw fail(400,"Provider benchmark teks tidak disokong.");
+ if(!Mesh.CHAT_PROVIDERS.includes(provider))throw fail(400,say("This provider is not supported for the text benchmark.","Provider benchmark teks tidak disokong."));
  const system="Ikut format jawapan secara tepat; tiada penerangan.";
  const cases=[
   {name:"Arithmetic exact",question:"Balas hanya nombor: 37 darab 24.",check:x=>x.trim()==="888"},
@@ -75,7 +76,7 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
   cooldown:Math.max(0,Math.ceil((Runtime.get(id,now).until-now)/1000),routerHealth.find(p=>p.provider===id)?.retryAfterSeconds||0),
   pool,probe:probes.find(p=>p.id===id),now,model:id==="gemini"?modelFor("low"):recent.get(id)?.model||configuredProviders.find(p=>p.id===id)?.model
  }),credentialRevision:Credentials.revision(id)}));
- return {ok:true,providers,adaptiveCredentialRevision:1,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillContextRevision:2,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
+ return {ok:true,providers,adaptiveCredentialRevision:1,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
 }
 const healthProbes=Credentials.scoped(()=>({at:0,rows:[],pending:null}));
 const providerProbePending=Credentials.scoped(()=>new Map());

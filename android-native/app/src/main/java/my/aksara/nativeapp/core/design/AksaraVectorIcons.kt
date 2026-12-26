@@ -297,11 +297,4 @@ internal object AksaraVectorIcons {
             (!navigationInk || !hasGlyph(assetId(name,directAsset)))
 
     fun pathData(id:String):List<String> = paths[id] ?: paths.getValue("help")
-
-    /** Trusted, local path data for the embedded Code Engine actions. */
-    fun svgMarkup(id:String,cssClass:String="action-icon"):String = buildString {
-        append("<svg class=\"").append(cssClass).append("\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\">")
-        pathData(id).forEach { append("<path d=\"").append(it).append("\"/>") }
-        append("</svg>")
-    }
 }

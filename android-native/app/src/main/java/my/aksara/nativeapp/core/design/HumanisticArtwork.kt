@@ -410,27 +410,6 @@ internal object HumanisticArtwork {
         "voice-notes" to R.drawable.humanistic_inkmask_voice_notes,
         "system-monitor" to R.drawable.humanistic_inkmask_system_monitor
     )
-    private val authoredColorIds = setOf(
-        "aksara-hub", "cortex-hub", "customize", "btc", "crypto-market", "eth",
-        "events", "prayer-times", "sol", "weather", "browser", "camera",
-        "chat-module", "code-module", "connectors", "cortex", "dashboard", "documents",
-        "image-generation", "live-translation", "mcp-plugins", "memory", "photos",
-        "privacy", "reading-mode", "sastera", "search-module", "settings", "skills",
-        "video-editor", "voice", "voice-notes", "mcp-aws", "mcp-cloudflare-docs", "mcp-context7",
-        "mcp-deepwiki", "mcp-exa", "mcp-hugging-face", "mcp-microsoft-learn", "mcp-openai-docs", "org-cloudflare",
-        "org-google", "org-hugging-face-org", "org-microsoft", "org-nous-research", "org-vercel", "ai-horde",
-        "alibaba-cloud", "apisfreellm", "chatgpt", "claude", "crowllm", "deepseek",
-        "gemini", "groq", "kilo-gateway", "mistral", "nararouter", "nvidia",
-        "openrouter", "qwen", "sealion", "typhoon", "workers-ai", "zai",
-        "access-lock", "adaptive-routing", "ai-models", "diagnostics", "dreaming-memory", "free-fallback",
-        "github", "linux", "netlify", "notion", "on-device-llm", "opencode", "sentry",
-        "storage", "system-monitor", "thinking-mode", "ubuntu", "features", "getting-started",
-        "help", "tutorial-adaptive", "tutorial-agentic", "tutorial-ai", "tutorial-audio", "tutorial-autonomous",
-        "tutorial-background", "tutorial-builder", "tutorial-changes", "tutorial-chat", "tutorial-cortex", "tutorial-data",
-        "tutorial-diagnostics", "tutorial-fix", "tutorial-intelligence", "tutorial-literary", "tutorial-media", "tutorial-privacy",
-        "tutorial-readiness", "tutorial-research", "tutorial-skills", "tutorial-studio", "tutorial-tests", "tutorial-thinking",
-        "tutorial-today", "tutorial-voice", "tutorial-workspace"
-    )
     // Manifest category ink describes the source artwork; it does not select a default tint.
     private val inkArtworkIds = setOf(
         "account", "activity", "adapter", "adaptive-intelligence-pulse", "aksara-book-mark", "aksara-provider-arrow",
@@ -469,12 +448,6 @@ internal object HumanisticArtwork {
     fun icon(id: String): Int? = asset(iconAssetId(id))
     fun usesAuthoredColor(id: String,directAsset:Boolean=false): Boolean =
         (if(directAsset) id else iconAssetId(id)) in protectedIdentityIds
-    fun hasPaintedArtwork(id:String,directAsset:Boolean=false):Boolean =
-        (if(directAsset) id else iconAssetId(id)) in authoredColorIds
-    fun needsDetailInkMask(id:String,directAsset:Boolean=false):Boolean {
-        val assetId=if(directAsset) id else iconAssetId(id)
-        return assetId in authoredColorIds && assetId !in inkMasks && assetId !in protectedIdentityIds
-    }
     fun uniqueIcon(id: String): Boolean = iconAssets[id]?.let { asset ->
         iconAssets.values.count { it == asset } == 1 && assets.containsKey(asset)
     } ?: assets.containsKey(id)

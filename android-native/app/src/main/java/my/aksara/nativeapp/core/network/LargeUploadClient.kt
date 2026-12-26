@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.platform.Attachment
 import my.aksara.nativeapp.core.platform.UploadCandidate
 import okhttp3.MediaType.Companion.toMediaType
@@ -78,7 +79,7 @@ class LargeUploadClient(
                         if(n<0)break
                         if(n==0)continue
                         uploaded+=n
-                        if(uploaded>file.sizeBytes)throw IOException("Saiz lampiran berubah semasa upload.")
+                        if(uploaded>file.sizeBytes)throw IOException(appText("The attachment changed while it was uploading.","Saiz lampiran berubah semasa upload."))
                         sink.write(buffer,0,n)
                         val percent=(uploaded*100L/file.sizeBytes).toInt()
                         if(percent!=reported){reported=percent;onProgress(percent)}

@@ -40,8 +40,6 @@ test('the Master evidence ledger contains each of the 35 locked domains exactly 
 test('Chat preserves intent through shared execution, memory and connector owners', () => {
   const chat = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt', 'utf8');
   assert.match(chat, /val question=rawQuestion\n/);
-  assert.match(chat, /AutonomousCore\.isRequest\(question\)/);
-  assert.match(chat, /AutonomousTaskQueue\.isControl\(question\)/);
   // Connectors are selected only by the provider's typed proposal; no wording-based MCP routing.
   assert.doesNotMatch(chat, /McpChatTools\.explicitRequest|McpChatTools\.registeredIntent|McpChatTools\.nativeComposition/);
   const actions = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatTypedActions.kt', 'utf8');

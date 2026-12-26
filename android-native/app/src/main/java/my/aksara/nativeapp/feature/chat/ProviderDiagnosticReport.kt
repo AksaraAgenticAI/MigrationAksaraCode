@@ -6,6 +6,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.*
 
 /** Answers "are my providers healthy?" from observed state. What was not executed is always reported as not tested. */
@@ -23,7 +24,7 @@ internal class ProviderDiagnosticReport(private val host: ChatTurnHost, private 
         currentCoroutineContext().ensureActive()
         val report = if (target.isNotBlank()) targetedProviderReport(snapshot, target, request.refresh)
             else overview(snapshot, state.providers) + (if (unified) coverage(snapshot, planSelected, calculator) else "") +
-                "\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal."
+                appText("\nNative tools and Cloud Studio use separate routes. Degraded does not mean that every provider failed.","\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal.")
         val observed = snapshot != null && (target.isBlank() || snapshot.providers.any { it.id == target })
         return ChatEvent.Done(report, "aksara_local", emptyList(), model = "native-system-bridge-v6",
             researchStatus = if (observed) "native_observation" else "native_unavailable",
@@ -94,13 +95,13 @@ internal class ProviderDiagnosticReport(private val host: ChatTurnHost, private 
 
         /** Each provider's normalized status with the evidence behind it, then the capabilities it reported. */
         fun overview(snapshot: ProviderHealthSnapshot?, rows: List<Pair<String, String>>): String = buildString {
-            append("**Diagnostik Adaptive AI**\n\nStatus: " + ProviderConnectionStatus.label(rows) + "\n\n")
+            append(appText("**Adaptive AI diagnostics**\n\nStatus: ","**Diagnostik Adaptive AI**\n\nStatus: ") + ProviderConnectionStatus.label(rows) + "\n\n")
             if (snapshot == null) {
-                append(rows.firstOrNull { it.first == "backend" }?.second ?: "Gateway belum disahkan")
+                append(rows.firstOrNull { it.first == "backend" }?.second ?: appText("The gateway is not confirmed","Gateway belum disahkan"))
                 return@buildString
             }
             snapshot.providers.forEach { p ->
-                append("- **" + p.name + "**: " + (rows.firstOrNull { it.first == p.id }?.second ?: p.status) + " · " + (p.http?.let { "HTTP $it" } ?: "HTTP tidak dilaporkan"))
+                append("- **" + p.name + "**: " + (rows.firstOrNull { it.first == p.id }?.second ?: p.status) + " · " + (p.http?.let { "HTTP $it" } ?: appText("HTTP not reported","HTTP tidak dilaporkan")))
                 if (p.latencyMs != null) append(" · " + p.latencyMs + " ms")
                 if (p.reason.isNotBlank()) append(" · " + p.reason)
                 append("\n")

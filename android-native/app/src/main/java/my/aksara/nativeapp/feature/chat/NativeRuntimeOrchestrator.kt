@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.ChatEvent
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SavedConversationContext
@@ -67,14 +68,12 @@ internal object NativeRuntimeBus {
         publish("cortex.agent."+agent,normalized,elapsedMs,count=normalized in setOf("ok","partial","failed","cancelled","unknown"))
     }
     fun publishHeadlessState(agent:String,status:String,elapsedMs:Long=0){
-        if(agent !in setOf("opencode","python")||status !in setOf("running","ok","failed","cancelled","partial","unknown"))return
+        if(agent!="opencode"||status !in setOf("running","ok","failed","cancelled","partial","unknown"))return
         publish("execution.headless."+agent,status,elapsedMs,count=status!="running")
     }
-    fun agentReport():String = listOf("opencode","python").joinToString("\n"){id->
-        val interactive=state.value.latest["cortex.agent."+id]
-        val headless=state.value.latest["execution.headless."+id]
+    fun agentReport():String {
         fun format(signal:Signal?)=(signal?.status?:"not observed")+(signal?.let{" · "+it.elapsedMs+" ms"}?:"")
-        id+" · Code: "+format(interactive)+" · Main Chat: "+format(headless)
+        return "opencode · Code: "+format(state.value.latest["cortex.agent.opencode"])+" · Main Chat: "+format(state.value.latest["execution.headless.opencode"])
     }
     fun clearSkillMetrics(){mutable.update{old->old.copy(latest=old.latest.filterKeys{!it.startsWith("skill.v9.")},metrics=old.metrics.filterKeys{!it.startsWith("skill.v9.")},recent=old.recent.filterNot{it.module.startsWith("skill.v9.")})}}
     fun reset(){mutable.value=Snapshot();noticeMutable.value=null}
@@ -86,7 +85,7 @@ internal object AksaraMonotonicClock {
 }
 
 internal object NativeRuntimePlanner {
-    data class Plan(val requests:List<NativeToolRouter.Request>,val readiness:Boolean=false,val sequential:Boolean=false)
+    data class Plan(val requests:List<NativeToolRouter.Request>,val sequential:Boolean=false)
     /** Deterministic command grammar only (`/native …`, optionally several joined by `;`). Natural requests are
      * typed proposals from the selected model (SemanticNativeActions), never local phrase heuristics. */
     fun plan(question:String,@Suppress("UNUSED_PARAMETER") previous:List<Message> = emptyList()):Plan?{
@@ -100,17 +99,6 @@ internal object NativeRuntimePlanner {
                 Plan(requests,sequential=true) else null
         }
         return NativeToolRouter.explicit(text)?.let{Plan(listOf(it))}
-    }
-    fun retrySafe(tool:NativeToolRouter.Tool):Boolean=tool in setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY)
-    // Explicit local agent request: only typed read-only observations, never arbitrary commands.
-    fun agentPlan(question:String):Plan?{
-        if(!question.trim().startsWith("/agent native:",ignoreCase=true))return null
-        val objective=question.trim().substringAfter(':').trim()
-        if(objective.isBlank()||objective.length>500)return null
-        // Objective is typed action ids (`system.monitor; linux.inventory gcc`), not phrases.
-        val p=plan(objective.split(';').joinToString(";"){c->c.trim().let{if(it.startsWith("/"))it else "/native "+it}})?:return null
-        val allowed=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY)
-        return p.takeIf{it.requests.isNotEmpty()&&it.requests.size<=4&&it.requests.all{r->r.tool in allowed}}
     }
     /** Adapt only scheduling; past success cannot create permissions or change factual results. */
     fun adapt(plan:Plan,s:SavedConversationContext):Plan{
@@ -135,7 +123,7 @@ internal object NativeLinuxProbe {
     fun supported(name:String)=name in commands
     suspend fun run(context:Context,name:String):String=withContext(Dispatchers.IO){
         require(CortexAgentRuntime.installed(context)){
-            "Runtime Linux aktif belum dipasang/disahkan"
+            appText("Ubuntu is not installed or not confirmed","Runtime Linux aktif belum dipasang/disahkan")
         }
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not allow diagnostics"}
         val command=requireNotNull(commands[name])

@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.network
 
+import my.aksara.nativeapp.feature.chat.AutonomousCore
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -11,30 +12,32 @@ class PersonalProviderContractTest {
     @Test fun mediaDiscoveryDoesNotDependOnAnInventedProbeModel(){
         // Typed proposal fields are checked against the model's documented contract; no wording is parsed.
         val q=mp("image","taman",size="2048x2048",quality="max")
-        assertNull(PersonalMediaRequest.commandFor(PersonalProviderVault.Profile("openai","gpt-image-1"),q))
-        assertNotNull(PersonalMediaRequest.commandFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q))
-        assertNull(PersonalMediaRequest.commandFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q.copy(kind="unknown")))
-        assertNull(PersonalMediaRequest.commandFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q.copy(prompt=" ")))
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-1"),q))
+        assertNotNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q))
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q.copy(kind="unknown")))
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q.copy(prompt=" ")))
         // An image proposal while a file is attached is not silently turned into an edit.
-        assertNull(PersonalMediaRequest.commandFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q.copy(referenceImage=true)))
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q.copy(referenceImage=true)))
     }
-    @Test fun explicitMediaDiscoveryUsesExactRequestedModelAndContract(){
+    @Test fun mediaDiscoveryUsesTheAdvertisedModelAndContract(){
         val model="vendor/video"
         val row=PersonalProviderCatalog.Model(model,null,null,setOf("text_to_video","video_duration:8","video_resolution:1080p","video_aspect:16:9"),outputModalities=setOf("video"),mediaAdapter="openrouter_video")
-        val q="/agent run premiumvideo: openrouter/vendor/video 8 1080p 16:9: garden"
-        val task=PersonalMediaRequest.explicitRequest(q)!!
-        val selected=PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row.copy(id="vendor/other"),row),task)!!
+        val proposal=mp("video","garden",seconds=8,resolution="1080p",aspect="16:9")
+        val selected=PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row.copy(id="vendor/other"),row),proposal,model)!!
+        val task=PersonalMediaRequest.requestFor(selected,proposal)!!
         assertEquals(model,selected.model)
         assertTrue(PersonalMediaRequest.supportsRequest(selected,task))
-        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row.copy(id="vendor/other")),task))
-        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),PersonalMediaRequest.explicitRequest(q.replace(" 8 "," 9 "))!!))
-        assertNull(PersonalMediaRequest.selectDiscoveredProfile("gemini",listOf(row),task))
-        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),PersonalMediaRequest.explicitRequest("/agent run recovervideo: 123e4567-e89b-12d3-a456-426614174000")!!))
+        // The approved request belongs to exactly this provider and model.
+        assertFalse(PersonalMediaRequest.supportsRequest(selected.copy(model="vendor/other"),task))
+        assertFalse(PersonalMediaRequest.supportsRequest(selected,task.copy(seconds=9)))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),proposal.copy(seconds=9)))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("gemini",listOf(row),proposal.copy(resolution="8K")))
+        assertFalse(PersonalMediaRequest.supportsRequest(selected,PersonalMediaRequest.recovery("123e4567-e89b-12d3-a456-426614174000")))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.recovery("not-a-task")}
     }
     @Test fun omniUsesDocumented4kUriDeliveryAndDefaultDuration(){
         val profile=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
-        val cmd=PersonalMediaRequest.commandFor(profile,mp("video","taman",resolution="4K"))!!
-        val task=PersonalMediaRequest.parse("premiumvideo",cmd.substringAfter("premiumvideo: "))
+        val task=PersonalMediaRequest.requestFor(profile,mp("video","taman",resolution="4K"))!!
         assertEquals(10,task.seconds)
         assertEquals("4k",task.size)
         val req=PersonalMediaWire.request(task,"fixture-key")
@@ -54,17 +57,17 @@ class PersonalProviderContractTest {
         assertEquals("fixture-key",request.header("x-goog-api-key"))
     }
     @Test fun imageQualityAndDimensionsFollowActualProviderContracts(){
-        val openai=PersonalMediaRequest.parse("premiumimage","gpt-image-2.6-sunburst 3840x2160 max: garden")
+        val openai=PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-sunburst"),mp("image","garden",size="3840x2160",quality="max"))!!
         val openaiWire=okio.Buffer();PersonalMediaWire.request(openai,"fixture-key").body!!.writeTo(openaiWire)
         val openaiJson=JSONObject(openaiWire.readUtf8())
         assertEquals("3840x2160",openaiJson.getString("size"))
         assertEquals("max",openaiJson.getString("quality"))
-        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gpt-image-2 3840x2160 max: garden")}
-        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gpt-image-2.6-flare 3840x3840 high: garden")}
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-2"),mp("image","garden",size="3840x2160",quality="max")))
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),mp("image","garden",size="3840x3840",quality="high")))
         assertTrue(PersonalMediaRequest.supportsOpenAiImageParameters("gpt-image-2","auto","auto"))
         val model=PersonalProviderCatalog.openRouterImages(JSONObject("""{"data":[{"id":"vendor/image","supported_parameters":{"resolution":{"values":["1K","2K","4K"]},"aspect_ratio":{"values":["16:9","1:1"]},"quality":{"values":["high","low"]}}}]}""")).single()
         val profile=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,discoveredMediaAdapter=model.mediaAdapter,mediaMethods=model.methods)
-        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("image","taman",resolution="4K",aspect="16:9",quality="high"))!!).personalMedia!!
+        val task=PersonalMediaRequest.requestFor(profile,mp("image","taman",resolution="4K",aspect="16:9",quality="high"))!!
         assertTrue(PersonalMediaRequest.supportsRouterImageParameters(profile,task.size,task.quality,task.renderQuality))
         assertFalse(PersonalMediaRequest.supportsRouterImageParameters(profile,"4K","9:16","high"))
         val routerWire=okio.Buffer();PersonalMediaWire.request(task,"fixture-key").body!!.writeTo(routerWire)
@@ -75,13 +78,13 @@ class PersonalProviderContractTest {
     }
 
     @Test fun nanoBananaSendsRequestedSizeAndAspectInNativeFormat(){
-        val task=PersonalMediaRequest.parse("premiumimage","gemini/gemini-nano-banana-3 4K 16:9: garden")
+        val task=PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("gemini","gemini-nano-banana-3"),mp("image","garden",resolution="4K",aspect="16:9"))!!
         val req=PersonalMediaWire.request(task,"fixture-key")
         val buffer=okio.Buffer();req.body!!.writeTo(buffer)
         val format=JSONObject(buffer.readUtf8()).getJSONObject("response_format")
         assertEquals("4K",format.getString("image_size"))
         assertEquals("16:9",format.getString("aspect_ratio"))
-        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gemini/gemini-nano-banana-2.1 8K 1:1: garden")}
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("gemini","gemini-nano-banana-2.1"),mp("image","garden",resolution="8K",aspect="1:1")))
     }
     @Test fun directMcpReplayAcceptsFullSelectedGuideWithoutGatewayCeiling(){
         val text="Selected procedure: "+"x".repeat(64_000)
@@ -94,8 +97,7 @@ class PersonalProviderContractTest {
     }
     @Test fun mistralSpeechUsesNativeWireAndExactModel(){
         val profile=PersonalProviderVault.Profile("mistral","voxtral-mini-tts-3-0")
-        val cmd=PersonalMediaRequest.commandFor(profile,mp("speech","Selamat pagi"))!!
-        val task=PersonalMediaRequest.parse("premiumspeech",cmd.substringAfter("premiumspeech: "))
+        val task=PersonalMediaRequest.requestFor(profile,mp("speech","Selamat pagi"))!!
         assertEquals("gb_jane_neutral",task.voice)
         val request=PersonalMediaWire.request(task,"fixture-key")
         assertEquals("https://api.mistral.ai/v1/audio/speech",request.url.toString())
@@ -123,13 +125,12 @@ class PersonalProviderContractTest {
         val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"vendor/quality","required_input_modalities":["text"],"supported_durations":[8],"supported_resolutions":["720p","2K"],"supported_aspect_ratios":["1:1","21:9"]}]}"""))
         val proposal=mp("video","taman",seconds=8,quality="high",aspect="1:1")
         val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,proposal)!!
-        val cmd=PersonalMediaRequest.commandFor(profile,proposal)!!
-        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(cmd).personalMedia!!
+        val task=PersonalMediaRequest.requestFor(profile,proposal)!!
         assertEquals("2K",task.size)
         assertEquals("1:1",task.quality)
         assertEquals(8,task.seconds)
-        assertNull(PersonalMediaRequest.commandFor(profile,mp("video","taman",seconds=8,resolution="4K",aspect="1:1")))
-        assertNull(PersonalMediaRequest.commandFor(profile,mp("video","taman",seconds=8,resolution="2K",aspect="9:16")))
+        assertNull(PersonalMediaRequest.requestFor(profile,mp("video","taman",seconds=8,resolution="4K",aspect="1:1")))
+        assertNull(PersonalMediaRequest.requestFor(profile,mp("video","taman",seconds=8,resolution="2K",aspect="9:16")))
     }
     @Test fun mcpImageIsEncodedOnceOnOriginalUserTurnWithReplay(){
         val png="iVBORw0KGgo="
@@ -296,7 +297,7 @@ class PersonalProviderContractTest {
     @Test fun automaticTranscriptionDiscoversModelsOnlyForSelectedAudio(){
         val row=PersonalProviderCatalog.openRouterTranscriptions(JSONObject("""{"data":[{"id":"vendor/transcribe","input_modalities":[{"type":"audio"}],"output_modalities":[{"type":"transcription"}]}]}""")).single()
         val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),mp("transcribe","audio ini",audio=true))!!
-        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("transcribe","audio ini",audio=true))!!).personalMedia!!
+        val task=PersonalMediaRequest.requestFor(profile,mp("transcribe","audio ini",audio=true))!!
         assertTrue(task.transcription)
         assertTrue(task.requiresAudio)
         assertFalse(task.requiresImage)
@@ -304,21 +305,21 @@ class PersonalProviderContractTest {
         val input=PersonalAudioInput("audio/wav","RIFF0000WAVE".toByteArray())
         assertEquals("https://openrouter.ai/api/v1/audio/transcriptions",PersonalMediaWire.request(task,"synthetic-test-key",audioInput=input).url.toString())
         // Transcription needs the attached audio; a non-transcription proposal never reuses it.
-        assertNull(PersonalMediaRequest.commandFor(profile,mp("transcribe","audio ini")))
-        assertNull(PersonalMediaRequest.commandFor(profile,mp("speech","audio ini",audio=true)))
+        assertNull(PersonalMediaRequest.requestFor(profile,mp("transcribe","audio ini")))
+        assertNull(PersonalMediaRequest.requestFor(profile,mp("speech","audio ini",audio=true)))
         val openai=PersonalProviderVault.Profile("openai","gpt-transcribe")
-        val direct=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(openai,mp("transcribe","this audio",audio=true))!!).personalMedia!!
+        val direct=PersonalMediaRequest.requestFor(openai,mp("transcribe","this audio",audio=true))!!
         assertEquals("https://api.openai.com/v1/audio/transcriptions",PersonalMediaWire.request(direct,"synthetic-test-key",audioInput=input).url.toString())
     }
     @Test fun audioGenerationUsesCurrentDocumentedModelsAndRealContainers(){
         val music=PersonalProviderVault.Profile("gemini","lyria-3.5")
         val speech=PersonalProviderVault.Profile("gemini","gemini-3.8-flash-tts")
         val voice=PersonalProviderVault.Profile("openai","gpt-audio-1.5")
-        val song=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(music,mp("music","instrumental piano"))!!)
+        val song=AutonomousCore.media(PersonalMediaRequest.requestFor(music,mp("music","instrumental piano"))!!)
         assertTrue(song.personalMedia!!.music)
         assertEquals("output.mp3",song.kind!!.nameOnDisk)
         for(profile in listOf(speech,voice)){
-            val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("speech","Selamat pagi"))!!)
+            val task=AutonomousCore.media(PersonalMediaRequest.requestFor(profile,mp("speech","Selamat pagi"))!!)
             assertTrue(task.personalMedia!!.speech)
             assertEquals("output.wav",task.kind!!.nameOnDisk)
             assertEquals(if(profile.provider=="gemini")"https://generativelanguage.googleapis.com/v1beta/interactions" else "https://api.openai.com/v1/chat/completions",
@@ -337,7 +338,7 @@ class PersonalProviderContractTest {
         assertEquals(clip,profile.model)
         assertEquals(pro,PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,mp("music","piano"))!!.model)
         assertEquals(pro,PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,mp("music","piano",seconds=180))!!.model)
-        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("music","piano"))!!).personalMedia!!
+        val task=PersonalMediaRequest.requestFor(profile,mp("music","piano"))!!
         assertTrue(task.music)
         val request=PersonalMediaWire.request(task,"synthetic-test-key")
         assertEquals("https://openrouter.ai/api/v1/chat/completions",request.url.toString())
@@ -375,7 +376,7 @@ class PersonalProviderContractTest {
         val model=PersonalProviderCatalog.openRouterSpeech(JSONObject("""{"data":[{"id":"vendor/speech","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"speech","supported_parameters":{"response_format":{"values":["mp3"]},"voice":{"values":["fixture_voice"]}}}]}]}""")).single()
         val profile=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,
             discoveredMediaAdapter=model.mediaAdapter,mediaMethods=model.methods)
-        val parsed=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("speech","Selamat pagi"))!!)
+        val parsed=AutonomousCore.media(PersonalMediaRequest.requestFor(profile,mp("speech","Selamat pagi"))!!)
         val task=parsed.personalMedia!!
         assertTrue(task.speech)
         assertFalse(task.video)
@@ -383,7 +384,7 @@ class PersonalProviderContractTest {
         assertEquals("Selamat pagi",task.prompt)
         assertEquals("output.mp3",parsed.kind!!.nameOnDisk)
         assertEquals("https://openrouter.ai/api/v1/audio/speech",PersonalMediaWire.request(task,"synthetic-test-key").url.toString())
-        assertNull(PersonalMediaRequest.commandFor(profile,mp("transcribe","audio")))
+        assertNull(PersonalMediaRequest.requestFor(profile,mp("transcribe","audio")))
     }
     @Test fun mediaSelectionHonorsAdvertisedVideoParametersAndFullSongCapability(){
         val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[
@@ -395,13 +396,13 @@ class PersonalProviderContractTest {
         assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,mp("video","taman",seconds=9)))
         assertEquals("vendor/z",PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,mp("video","taman",quality="high"))!!.model)
         val clip=PersonalProviderVault.Profile("openrouter","google/lyria-3-clip-preview")
-        assertNull(PersonalMediaRequest.commandFor(clip,mp("music","piano",seconds=180)))
+        assertNull(PersonalMediaRequest.requestFor(clip,mp("music","piano",seconds=180)))
     }
     @Test fun dedicatedOpenRouterVideoUsesCatalogAndProviderBoundRecovery(){
         val row=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"alibaba/wan-2.7","input_modalities":[{"type":"text"},{"type":"image"}],"required_input_modalities":["text"],"supported_frame_images":["first_frame"]}]}""")).single()
         val profile=PersonalProviderVault.Profile("openrouter",row.id,outputModalities=row.outputModalities,
             discoveredMediaAdapter=row.mediaAdapter,discoveredMediaReference=row.mediaReference,mediaMethods=row.methods)
-        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("video","taman",seconds=6))!!).personalMedia!!
+        val task=PersonalMediaRequest.requestFor(profile,mp("video","taman",seconds=6))!!
         assertTrue(task.video)
         assertEquals("alibaba/wan-2.7",task.model)
         assertEquals(6,task.seconds)
@@ -410,7 +411,7 @@ class PersonalProviderContractTest {
         assertEquals("https://openrouter.ai/api/v1/videos/job-abc123/content?index=0",PersonalMediaWire.routerPoll("job-abc123","synthetic-test-key",true).url.toString())
         assertEquals("gemini",PersonalVideoReceipt("job-abc123","a".repeat(64)).provider)
         assertEquals("openrouter",PersonalVideoReceipt("job-abc123","a".repeat(64),"openrouter").provider)
-        assertTrue(my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("animate","gentle motion",image=true))!!).personalMedia!!.referenceVideo)
+        assertTrue(PersonalMediaRequest.requestFor(profile,mp("animate","gentle motion",image=true))!!.referenceVideo)
     }
     @Test fun videoIdentityValidationIsSharedByGenerationAndRecovery(){
         for(provider in listOf("gemini","openrouter")){
@@ -446,61 +447,57 @@ class PersonalProviderContractTest {
         val router=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,
             discoveredMediaAdapter=model.mediaAdapter,discoveredMediaReference=model.mediaReference)
         for(profile in listOf(gemini,router)){
-            val command=PersonalMediaRequest.commandFor(profile,mp("image","taman"))!!
-            val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(command).personalMedia!!
+            val command=PersonalMediaRequest.requestFor(profile,mp("image","taman"))!!
+            val task=command
             assertFalse(task.video)
             assertEquals(profile.provider,task.provider)
             assertEquals(profile.model,task.model)
             assertEquals("default",task.size)
             val request=PersonalMediaWire.request(task,"synthetic-test-key")
             assertEquals(if(profile.provider=="gemini")"https://generativelanguage.googleapis.com/v1beta/interactions" else "https://openrouter.ai/api/v1/images",request.url.toString())
-            val edit=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("edit","night version",image=true))!!).personalMedia!!
+            val edit=PersonalMediaRequest.requestFor(profile,mp("edit","night version",image=true))!!
             assertTrue(edit.edit)
             assertFalse(edit.video)
         }
-        assertNull(PersonalMediaRequest.commandFor(PersonalProviderVault.Profile("openrouter","vendor/image",outputModalities=setOf("image")),mp("image","taman")))
-        assertNull(PersonalMediaRequest.commandFor(router.copy(discoveredMediaReference=false),mp("edit","night version",image=true)))
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openrouter","vendor/image",outputModalities=setOf("image")),mp("image","taman")))
+        assertNull(PersonalMediaRequest.requestFor(router.copy(discoveredMediaReference=false),mp("edit","night version",image=true)))
     }
     @Test fun naturalReferenceMediaReusesExistingEditAndAnimationContracts(){
         val image=PersonalProviderVault.Profile("openai","gpt-image-1.5")
         val video=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
-        val edit=PersonalMediaRequest.commandFor(image,mp("edit","black and white",image=true))!!
-        assertTrue(my.aksara.nativeapp.feature.chat.AutonomousCore.parse(edit).personalMedia!!.edit)
-        val animate=PersonalMediaRequest.commandFor(video,mp("animate","gentle motion",seconds=6,image=true))!!
-        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(animate).personalMedia!!
+        val edit=PersonalMediaRequest.requestFor(image,mp("edit","black and white",image=true))!!
+        assertTrue(edit.edit)
+        val animate=PersonalMediaRequest.requestFor(video,mp("animate","gentle motion",seconds=6,image=true))!!
+        val task=animate
         assertTrue(task.referenceVideo)
         assertEquals(6,task.seconds)
         // Edit and animate need the attached image; a text-to-video proposal never consumes it.
-        assertNull(PersonalMediaRequest.commandFor(image,mp("edit","black and white")))
-        assertNull(PersonalMediaRequest.commandFor(video,mp("video","taman",image=true)))
-        assertNull(PersonalMediaRequest.commandFor(image,mp("animate","motion",image=true)))
+        assertNull(PersonalMediaRequest.requestFor(image,mp("edit","black and white")))
+        assertNull(PersonalMediaRequest.requestFor(video,mp("video","taman",image=true)))
+        assertNull(PersonalMediaRequest.requestFor(image,mp("animate","motion",image=true)))
     }
-    @Test fun naturalMediaUsesOnlySelectedSupportedMediaModelAndKeepsExplicitCommands(){
+    @Test fun naturalMediaUsesOnlySelectedSupportedMediaModel(){
         val image=PersonalProviderVault.Profile("openai","gpt-image-1.5")
         val video=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
-        val command=PersonalMediaRequest.commandFor(image,mp("image","A quiet garden at dusk"))!!
-        val imageRequest=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(command).personalMedia!!
+        val command=PersonalMediaRequest.requestFor(image,mp("image","A quiet garden at dusk"))!!
+        val imageRequest=command
         assertEquals("gpt-image-1.5",imageRequest.model)
         // The provider's faithful prompt is sent, not the raw chat message.
         assertEquals("A quiet garden at dusk",imageRequest.prompt)
         assertEquals("auto",imageRequest.size)
-        val square=PersonalMediaRequest.commandFor(image,mp("image","taman",size="1024x1024"))!!
-        assertEquals("1024x1024",my.aksara.nativeapp.feature.chat.AutonomousCore.parse(square).personalMedia!!.size)
+        val square=PersonalMediaRequest.requestFor(image,mp("image","taman",size="1024x1024"))!!
+        assertEquals("1024x1024",square.size)
         assertEquals("auto",imageRequest.quality)
-        val low=PersonalMediaRequest.commandFor(image,mp("image","taman",quality="low"))!!
-        assertEquals("low",my.aksara.nativeapp.feature.chat.AutonomousCore.parse(low).personalMedia!!.quality)
-        val videoCommand=PersonalMediaRequest.commandFor(video,mp("video","taman",seconds=6,resolution="720p",aspect="9:16"))!!
-        val videoRequest=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(videoCommand).personalMedia!!
+        val low=PersonalMediaRequest.requestFor(image,mp("image","taman",quality="low"))!!
+        assertEquals("low",low.quality)
+        val videoCommand=PersonalMediaRequest.requestFor(video,mp("video","taman",seconds=6,resolution="720p",aspect="9:16"))!!
+        val videoRequest=videoCommand
         assertEquals(6,videoRequest.seconds)
         assertEquals("720p",videoRequest.size)
         assertEquals("9:16",videoRequest.quality)
-        assertNull(PersonalMediaRequest.commandFor(image.copy(model="gpt-5"),mp("image","taman")))
-        assertNull(PersonalMediaRequest.commandFor(video,mp("video","taman",seconds=99)))
-        assertNull(PersonalMediaRequest.commandFor(image,mp("image","taman",size="2048x2048",quality="max")))
-        for(mode in listOf("premiumimage","premiumedit","premiumvideo","premiumanimate","recovervideo")){
-            assertTrue(mode,PersonalMediaRequest.explicitCommand("/agent run $mode: fixture"))
-        }
-        assertFalse(PersonalMediaRequest.explicitCommand("/agent premiumvideo: fixture"))
+        assertNull(PersonalMediaRequest.requestFor(image.copy(model="gpt-5"),mp("image","taman")))
+        assertNull(PersonalMediaRequest.requestFor(video,mp("video","taman",seconds=99)))
+        assertNull(PersonalMediaRequest.requestFor(image,mp("image","taman",size="2048x2048",quality="max")))
     }
 
     @Test fun imageAttachmentsAreEncodedForTheSelectedProviderOnly(){
@@ -554,15 +551,14 @@ class PersonalProviderContractTest {
         assertFalse(publicResearchTopicEligible("kata laluan private"))
         assertFalse(publicResearchTopicEligible(""))
         val isolated=publicEvidencePayload("sejarah fizik")
-        assertEquals(setOf("question","thoughtMode","contextFallback","mediaFallback","publicEvidence"),isolated.keys().asSequence().toSet())
+        assertEquals(setOf("question","thoughtMode","contextFallback","publicEvidence"),isolated.keys().asSequence().toSet())
         assertFalse(isolated.getBoolean("contextFallback"))
-        assertFalse(isolated.getBoolean("mediaFallback"))
         assertThrows(IllegalArgumentException::class.java){publicEvidencePayload("alice@example.com")}
 
     }
-    @Test fun premiumMediaExplicitParametersAndFixedOrigins(){
-        val image=PersonalMediaRequest.parse("premiumimage","gpt-image-1.5 1024x1024 low: a garden")
-        val video=PersonalMediaRequest.parse("premiumvideo","gemini-omni-1.2-flash 3 360p 16:9: a garden: rain")
+    @Test fun paidMediaKeepsItsParametersAndFixedOrigins(){
+        val image=PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","gpt-image-1.5"),mp("image","a garden",size="1024x1024",quality="low"))!!
+        val video=PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash"),mp("video","a garden: rain",seconds=3,resolution="360p",aspect="16:9"))!!
         assertEquals("a garden: rain",video.prompt)
         val key="synthetic-test-key"
         val ir=PersonalMediaWire.request(image,key)
@@ -578,8 +574,8 @@ class PersonalProviderContractTest {
         assertEquals("3s",vi.getJSONObject("response_format").getString("duration"))
         assertEquals("16:9",vi.getJSONObject("response_format").getString("aspect_ratio"))
         assertFalse(im.toString().contains(key));assertFalse(vi.toString().contains(key))
-        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumvideo","gemini-omni-1.2-flash 99 360p 16:9: test")}
-        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","https://evil.invalid 1024x1024 low: test")}
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash"),mp("video","test",seconds=99,resolution="360p",aspect="16:9")))
+        assertNull(PersonalMediaRequest.requestFor(PersonalProviderVault.Profile("openai","https://evil.invalid"),mp("image","test",size="1024x1024",quality="low")))
         assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(video,JSONObject("""{"status":"in_progress"}"""))}
         assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.decode(image,JSONObject("""{"data":[{"url":"https://evil.invalid"}]}"""))}
     }
@@ -744,10 +740,10 @@ class PersonalProviderContractTest {
             val profile=PersonalMediaRequest.selectDiscoveredProfile(id,rows,mp("transcribe","audio ini",audio=true))!!
             assertEquals(id,profile.provider)
             assertEquals(model,profile.model)
-            val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("transcribe","audio ini",audio=true))!!).personalMedia!!
+            val task=PersonalMediaRequest.requestFor(profile,mp("transcribe","audio ini",audio=true))!!
             assertTrue(task.transcription)
             assertEquals(url,PersonalMediaWire.request(task,"synthetic-test-key",audioInput=input).url.toString())
-            assertNull(PersonalMediaRequest.commandFor(profile,mp("transcribe","audio ini")))
+            assertNull(PersonalMediaRequest.requestFor(profile,mp("transcribe","audio ini")))
         }
         assertTrue(PersonalProviderDiscovery.supportsModelInput("mistral","voxtral-small-latest",JSONObject(),setOf("text","audio")))
     }
@@ -756,7 +752,7 @@ class PersonalProviderContractTest {
         val model="canopylabs/orpheus-v1-english"
         val rows=PersonalProviderCatalog.parse("groq",JSONObject().put("data",JSONArray().put(JSONObject().put("id",model))))
         val profile=PersonalMediaRequest.selectDiscoveredProfile("groq",rows,mp("speech","Good morning"))!!
-        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.commandFor(profile,mp("speech","Good morning"))!!).personalMedia!!
+        val task=PersonalMediaRequest.requestFor(profile,mp("speech","Good morning"))!!
         val req=PersonalMediaWire.request(task,"synthetic-test-key")
         assertEquals("https://api.groq.com/openai/v1/audio/speech",req.url.toString())
         val buffer=okio.Buffer();req.body!!.writeTo(buffer)
@@ -764,8 +760,8 @@ class PersonalProviderContractTest {
         assertEquals(model,body.getString("model"))
         assertEquals("hannah",body.getString("voice"))
         assertEquals("wav",body.getString("response_format"))
-        assertNull(PersonalMediaRequest.commandFor(profile,mp("speech","Good morning",voice="noura")))
-        assertNull(PersonalMediaRequest.commandFor(profile,mp("speech","x".repeat(201))))
+        assertNull(PersonalMediaRequest.requestFor(profile,mp("speech","Good morning",voice="noura")))
+        assertNull(PersonalMediaRequest.requestFor(profile,mp("speech","x".repeat(201))))
     }
 
     @Test fun explicitToolMetadataAppliesToAllPersonalTransports(){

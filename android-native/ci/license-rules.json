@@ -1,118 +1,12 @@
 {
  "note": "Which files of a release belong to which component. The first matching rule wins; res:type/name is the resource name before the build shortens it. Read by license_ledger.py.",
  "components": {
-  "widevine": {
-   "name": "Google Widevine CDM",
-   "version": "4.10.3112.0",
-   "licence": "LicenseRef-Google-Widevine (proprietary)",
-   "source": "https://www.widevine.com",
-   "note": "PROBLEM: its LICENSE forbids distribution without an agreement with Google. Part of the Chromium that Hermes downloads."
-  },
-  "bws": {
-   "name": "Bitwarden Secrets Manager CLI",
-   "version": "2.0.0",
-   "licence": "LicenseRef-Bitwarden-SDK (proprietary)",
-   "source": "https://github.com/bitwarden/sdk-sm",
-   "note": "PROBLEM: section 3.4 of the Bitwarden SDK License Agreement forbids redistribution. Hermes downloads it by itself when Bitwarden is set up."
-  },
-  "bun-leftover": {
-   "name": "Bun native module left in /tmp",
-   "licence": "NOASSERTION",
-   "source": "https://github.com/oven-sh/bun",
-   "note": "UNRESOLVED: a temporary file of the build, not needed. Remove it."
-  },
-  "chromium": {
-   "name": "Chromium",
-   "version": "156.0.8078.80",
-   "licence": "BSD-3-Clause AND others",
-   "source": "https://chromium.googlesource.com/chromium/src",
-   "note": "Third-party notices are shown by chrome://credits."
-  },
-  "ffmpeg-gpl": {
-   "name": "FFmpeg, static build with x264 and x265",
-   "version": "9.0.1",
-   "licence": "GPL-3.0-or-later",
-   "source": "https://github.com/BtbN/FFmpeg-Builds",
-   "note": "CONDITION: GPL source must stay available. Build n9.0.1-11-ge47273f4d9 of 2026-08-31; BtbN keeps only recent builds. Separate from the LGPL FFmpeg inside Editor."
-  },
-  "gh-hermes": {
-   "name": "GitHub CLI of Hermes",
-   "version": "2.97.0",
-   "licence": "MIT",
-   "source": "https://github.com/cli/cli",
-   "note": "Notices of its Go modules: gh-licenses(1) beside it."
-  },
-  "iron-proxy": {
-   "name": "iron-proxy",
-   "version": "0.39.0",
-   "licence": "Apache-2.0",
-   "source": "https://github.com/ironsh/iron-proxy",
-   "note": "Notices of its Go modules are not in the package."
-  },
-  "llama-hermes": {
-   "name": "llama.cpp for Hermes (CPU and Vulkan)",
-   "version": "b12144",
-   "licence": "MIT",
-   "source": "https://github.com/ggml-org/llama.cpp"
-  },
-  "node-hermes": {
-   "name": "Node.js",
-   "version": "26.12.1",
-   "licence": "MIT AND others",
-   "source": "https://github.com/nodejs/node",
-   "note": "Its LICENSE lists the bundled parts."
-  },
-  "npm-hermes": {
-   "name": "npm",
-   "version": "12.2.2",
-   "licence": "Artistic-2.0",
-   "source": "https://github.com/npm/cli",
-   "note": "Its packages: workstation-packages.tsv."
-  },
-  "pnpm-hermes": {
-   "name": "pnpm of Hermes",
-   "version": "12.15.0",
-   "licence": "MIT",
-   "source": "https://github.com/pnpm/pnpm",
-   "note": "THIRD-PARTY-NOTICES.md beside it."
-  },
-  "python-hermes": {
-   "name": "CPython, python-build-standalone",
-   "version": "3.14.9+20261021",
-   "licence": "PSF-2.0 AND others",
-   "source": "https://github.com/astral-sh/python-build-standalone"
-  },
-  "ripgrep": {
-   "name": "ripgrep",
-   "version": "15.2.0",
-   "licence": "MIT OR Unlicense",
-   "source": "https://github.com/BurntSushi/ripgrep"
-  },
   "uv": {
    "name": "uv",
    "version": "0.13.5",
    "licence": "MIT OR Apache-2.0",
    "source": "https://github.com/astral-sh/uv",
-   "note": "No licence file in the package."
-  },
-  "cua": {
-   "name": "cua-driver",
-   "version": "0.52.0",
-   "licence": "MIT",
-   "source": "https://github.com/trycua/cua",
-   "note": "No licence file in the package; MIT per its PyPI record and SPDX headers."
-  },
-  "hermes": {
-   "name": "Hermes Agent",
-   "licence": "MIT AND others",
-   "source": "https://github.com/NousResearch/hermes-agent/tree/8fc0374447313e276f6b9a2764bfc750190c966a",
-   "note": "Some skills and plugins carry their own MIT or Apache-2.0 licence file."
-  },
-  "hermes-python": {
-   "name": "Python packages of Hermes",
-   "licence": "see workstation-packages.tsv",
-   "source": "https://pypi.org",
-   "note": "CONDITION: a few are GPL-3.0 (pilk, piper-tts) or LGPL; source must stay available."
+   "note": "Its licence texts are in assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt of the APK."
   },
   "opencode": {
    "name": "OpenCode",
@@ -303,7 +197,7 @@
    "name": "Victoria Rubin, the character Sara",
    "licence": "CC0-1.0",
    "source": "https://github.com/madjin/vrm-samples",
-   "note": "VRoid sample model by pixiv Inc. The licence is stated in the file itself. Added after the release examined."
+   "note": "VRoid sample model by pixiv Inc. The licence is stated in the file itself."
   },
   "fonts": {
    "name": "DM Sans, Inter, JetBrains Mono, Manrope and Space Grotesk",
@@ -325,7 +219,7 @@
    "name": "Android libraries",
    "licence": "see android-libraries.tsv",
    "source": "https://repo1.maven.org/maven2",
-   "note": "Google Maven, Maven Central and JitPack; mapped by the files inside each artifact. PROBLEM: android-state is EPL-1.0, which the FSF lists as incompatible with the GPL."
+   "note": "Google Maven, Maven Central and JitPack; mapped by the files inside each artifact."
   }
  },
  "apk": [
@@ -460,72 +354,8 @@
  ],
  "workstation": [
   {
-   "path": "/WidevineCdm/",
-   "component": "widevine"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/bws-",
-   "component": "bws"
-  },
-  {
-   "path": "^tmp/\\.bun-",
-   "component": "bun-leftover"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/chromium-",
-   "component": "chromium"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/ffmpeg-",
-   "component": "ffmpeg-gpl"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/gh-",
-   "component": "gh-hermes"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/iron-proxy-",
-   "component": "iron-proxy"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/llamacpp-",
-   "component": "llama-hermes"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/node-",
-   "component": "node-hermes"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/npm-",
-   "component": "npm-hermes"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/pnpm-",
-   "component": "pnpm-hermes"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/python-",
-   "component": "python-hermes"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/ripgrep-",
-   "component": "ripgrep"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/uv-",
+   "path": "^usr/local/bin/uvx?$",
    "component": "uv"
-  },
-  {
-   "path": "^opt/aksara/hermes/tools/cua-driver-",
-   "component": "cua"
-  },
-  {
-   "path": "^opt/aksara/hermes/(?!venv/|pm-runtime/|uv-cache/)",
-   "component": "hermes"
-  },
-  {
-   "path": "^opt/aksara/hermes/",
-   "component": "hermes-python"
   },
   {
    "path": "^usr/local/bin/opencode$",
@@ -560,11 +390,8 @@
    "component": "ubuntu-generated"
   }
  ],
- "package_overrides": {
-  "hermes-agent": "MIT"
- },
+ "package_overrides": {},
  "library_overrides": {
-  "org\\.maplibre\\.gl:.*": "BSD-2-Clause",
   "org\\.ocpsoft\\.prettytime:.*": "Apache-2.0",
   "com\\.termux\\.termux-app:.*": "Apache-2.0",
   "com\\.github\\.TeamNewPipe:nanojson": "Apache-2.0",

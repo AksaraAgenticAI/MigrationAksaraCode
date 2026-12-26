@@ -164,5 +164,5 @@ test("retired features are described as retired and planned ones as not active",
  assert.ok(section("local-runtimes").text.includes(Math.round(askesis.bytes/1e6)+" MB"));
  assert.match(section("local-runtimes").text,/tiada muat turun atau pengaktifan automatik/);
  assert.match(read("android-native/engine/local-inference/src/main/cpp/aksara_local_engine.cpp"),/n_gpu_layers = 0/);
- assert.doesNotMatch(read("README.md"),/Music Player|Video Editor|#\d{3}|Reading Mode/);
+ for(const page of ["README.md","docs/FEATURES.md"])assert.doesNotMatch(read(page),/Music Player|Video Editor|#\d{3}|Reading Mode/);
 });

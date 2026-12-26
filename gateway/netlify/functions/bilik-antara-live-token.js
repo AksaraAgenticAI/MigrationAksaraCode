@@ -1,4 +1,5 @@
 "use strict";
+const {say,follow}=require("./lib/app-language");
 /*
  * Bilik Antara Live Voice token broker.
  * Real GEMINI_API_KEY never leaves Netlify; browsers only receive one-use
@@ -39,15 +40,15 @@ function allowedOrigin(event){
 }
 exports.handler=async(event)=>{
   if(event.httpMethod==="OPTIONS"){
-    return allowedOrigin(event)?{statusCode:204,headers:headers(),body:""}:reply(403,{error:"Origin tidak dibenarkan."});
+    return allowedOrigin(event)?{statusCode:204,headers:headers(),body:""}:reply(403,{error:say("This origin is not allowed.","Origin tidak dibenarkan.")});
   }
-  if(event.httpMethod!=="POST")return reply(405,{error:"Gunakan POST."});
-  if(!allowedOrigin(event))return reply(403,{error:"Origin tidak dibenarkan."});
-  if(event.body && event.body.length>100)return reply(413,{error:"Permintaan terlalu besar."});
+  if(event.httpMethod!=="POST")return reply(405,{error:say("Use POST.","Gunakan POST.")});
+  if(!allowedOrigin(event))return reply(403,{error:say("This origin is not allowed.","Origin tidak dibenarkan.")});
+  if(event.body && event.body.length>100)return reply(413,{error:say("The request is too large.","Permintaan terlalu besar.")});
   const key=process.env.GEMINI_API_KEY;
-  if(!key)return reply(503,{error:"Voice belum boleh digunakan. Kunci API belum diset di Netlify."});
+  if(!key)return reply(503,{error:say("Voice is not available yet. Its API key is not set on the gateway.","Voice belum boleh digunakan. Kunci API belum diset di Netlify.")});
   const ip=String((event.headers||{})["x-nf-client-connection-ip"]||"unknown").slice(0,100);
-  if(rate(ip))return reply(429,{error:"Had cubaan atau sesi Voice Live dicapai buat sementara. Cuba kemudian.",reason:"LOCAL_RATE_LIMIT"});
+  if(rate(ip))return reply(429,{error:say("The Voice Live limit is reached for now. Try again later.","Had cubaan atau sesi Voice Live dicapai buat sementara. Cuba kemudian."),reason:"LOCAL_RATE_LIMIT"});
   // A previously opened Extended Thinking session may be rejected at the
   // WebSocket setup stage. The browser can explicitly request the proven
   // standard model. This does not bypass authorization, quotas or safeguards.
@@ -57,9 +58,9 @@ exports.handler=async(event)=>{
     if(!body||typeof body!=="object"||Array.isArray(body)||
        Object.keys(body).some(k=>k!=="mode")||
        (body.mode!==undefined&&body.mode!=="standard"))
-      return reply(400,{error:"Mod Voice tidak sah."});
+      return reply(400,{error:say("The Voice mode is not valid.","Mod Voice tidak sah.")});
     requestMode=body.mode==="standard"?"standard":"auto";
-  }catch(_){return reply(400,{error:"Permintaan Voice tidak sah."});}
+  }catch(_){return reply(400,{error:say("The Voice request is not valid.","Permintaan Voice tidak sah.")});}
   const configured=process.env.GEMINI_LIVE_MODEL||DEFAULT_MODEL;
   const preferred=/^gemini-(?:3\.8-live(?:-extended-thinking)?|3\.1-flash-live-preview)$/.test(configured)?configured:DEFAULT_MODEL;
   const model=requestMode==="standard"?"gemini-3.8-live":preferred;
@@ -91,7 +92,7 @@ exports.handler=async(event)=>{
       tried.push(candidate+" · model sahaja");
       if(response.ok){
         if(!json||typeof json.name!=="string"||!json.name.startsWith("auth_tokens/"))
-          return reply(502,{error:"Token sementara Google tidak sah.",reason:"TOKEN_FORMAT"});
+          return reply(502,{error:say("Google's temporary token is not valid.","Token sementara Google tidak sah."),reason:"TOKEN_FORMAT"});
         rate(ip,true);
         return reply(200,{
           token:json.name,model:candidate,durationSeconds:600,
@@ -121,7 +122,7 @@ exports.handler=async(event)=>{
         tried.push("short-lived-token · Live API only");
         if(fallback.ok){
           if(typeof bare.name!=="string"||!bare.name.startsWith("auth_tokens/"))
-            return reply(502,{error:"Token sementara Google tidak sah.",reason:"TOKEN_FORMAT"});
+            return reply(502,{error:say("Google's temporary token is not valid.","Token sementara Google tidak sah."),reason:"TOKEN_FORMAT"});
           rate(ip,true);
           return reply(200,{
             token:bare.name,
@@ -146,12 +147,12 @@ exports.handler=async(event)=>{
       if(lastStatus!==400&&lastStatus!==404)break outer;
     }
     const lower=lastMessage.toLowerCase();
-    const error=/billing|payment|restricted.*tier/.test(lower)?"Google menyatakan projek memerlukan akses/bil yang sesuai. Tiada caj atau pelan ditukar oleh Bilik Antara.":
+    const error=/billing|payment|restricted.*tier/.test(lower)?say("Google says the project needs suitable access or billing. Aksara changed no charge or plan.","Google menyatakan projek memerlukan akses/bil yang sesuai. Tiada caj atau pelan ditukar oleh Bilik Antara."):
       /leaked|blocked.*key/.test(lower)?"Kunci API projek disekat oleh Google. Semak kunci di AI Studio.":
-      lastStatus===429?"Kuota Gemini Live percuma penuh buat sementara (429).":
-      [401,403].includes(lastStatus)?"Kunci atau projek API tidak dibenarkan menggunakan Gemini Live ("+lastStatus+").":
-      [400,404].includes(lastStatus)?"Google menolak tetapan token Voice untuk model yang dicuba. Semak akses Live API dan konfigurasi (HTTP "+lastStatus+").":
-      "Google tidak mengeluarkan token Voice (HTTP "+lastStatus+").";
+      lastStatus===429?say("The free Gemini Live quota is full for now (429).","Kuota Gemini Live percuma penuh buat sementara (429)."):
+      [401,403].includes(lastStatus)?say("The API key or project may not use Gemini Live (","Kunci atau projek API tidak dibenarkan menggunakan Gemini Live (")+lastStatus+").":
+      [400,404].includes(lastStatus)?say("Google refused the Voice token settings for the models tried. Check Live API access and the setup (HTTP ","Google menolak tetapan token Voice untuk model yang dicuba. Semak akses Live API dan konfigurasi (HTTP ")+lastStatus+").":
+      say("Google did not issue a Voice token (HTTP ","Google tidak mengeluarkan token Voice (HTTP ")+lastStatus+").";
     const diagnostic=["INVALID_ARGUMENT","PERMISSION_DENIED","RESOURCE_EXHAUSTED","NOT_FOUND"].includes(lastReason)?lastReason:"UPSTREAM";
     const fieldIssue=SETUP_FIELD.test(lastMessage)?"TOKEN_CONSTRAINTS":
       /newSessionExpireTime|new_session_expire_time/i.test(lastMessage)?"TOKEN_SESSION_EXPIRY":
@@ -165,9 +166,10 @@ exports.handler=async(event)=>{
       hint:"Jika masalah berulang, semak akses Gemini Live dan model tersedia dalam Google AI Studio."
     });
   }catch(e){
-    return reply(502,{error:"Sambungan token Voice gagal. Cuba semula.",reason:"TOKEN_NETWORK"});
+    return reply(502,{error:say("The Voice token connection failed. Try again.","Sambungan token Voice gagal. Cuba semula."),reason:"TOKEN_NETWORK"});
   }finally{clearTimeout(timeout);}
 };
 
 // Cross-instance front-door limit complements in-memory voice session caps.
 exports.config={path:"/.netlify/functions/bilik-antara-live-token",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};
+exports.handler=follow(exports.handler);

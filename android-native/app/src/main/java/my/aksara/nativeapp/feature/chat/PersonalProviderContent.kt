@@ -1,14 +1,12 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,8 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
@@ -270,7 +266,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 val allowedCalls=calls.toIntOrNull()?.takeIf{it in 1..20}
                 if(confirm){
                     AksaraText(uiLabel("Selected context is sent directly to "+provider.name+". Provider charges may apply. Set a spending limit with the provider. Selected image attachments may be sent to a supported provider adapter. Other media and live tools depend on Aksara modules.","Konteks dipilih dihantar terus kepada "+provider.name+". Caj provider mungkin dikenakan. Tetapkan had perbelanjaan dengan provider. Lampiran imej dipilih mungkin dihantar melalui adapter provider yang disokong. Media dan tool lain bergantung pada modul Aksara."),size=10f,color=AksaraColors.muted)
-                    if(provider.id=="openai"||provider.id=="gemini")AksaraText(uiLabel("Premium media requires an explicit /agent run premiumimage, premiumedit, premiumvideo or premiumanimate command. Generation charges are separate from text tokens; cancelling locally may not cancel billing.","Media premium memerlukan arahan eksplisit /agent run premiumimage, premiumedit, premiumvideo atau premiumanimate. Caj penjanaan berasingan daripada token teks; pembatalan tempatan mungkin tidak membatalkan caj."),size=10f,color=AksaraColors.muted)
+                    if(provider.id=="openai"||provider.id=="gemini")AksaraText(uiLabel("Every paid image, video or audio request shows an approval card first. Generation charges are separate from text tokens; cancelling locally may not cancel billing.","Setiap permintaan imej, video atau audio berbayar memaparkan kad kelulusan dahulu. Caj penjanaan berasingan daripada token teks; pembatalan tempatan mungkin tidak membatalkan caj."),size=10f,color=AksaraColors.muted)
                     if(saved.toolCalling&&(allowedCalls?:0)>=2)AksaraText(uiLabel("Explicit supported native tool requests may use one additional model call for selection, within the per-task allowance.","Permintaan tool native yang disokong secara eksplisit boleh menggunakan satu panggilan model tambahan untuk pemilihan, dalam had setiap tugasan."),size=10f,color=AksaraColors.muted)
                     if(publicResearch)AksaraText(uiLabel("Explicit public research topics may be sent to built-in Gateway search providers for evidence; synthesis uses your personal model. With Web Search on, Anthropic, Gemini or OpenAI search models may also use their own web search, billed to your key. Do not include confidential information.","Topik kajian awam eksplisit mungkin dihantar kepada provider carian Gateway untuk bukti; sintesis menggunakan model peribadi. Jika Carian Web aktif, Anthropic, Gemini atau model carian OpenAI mungkin turut guna carian web sendiri, dicaj pada kunci anda. Jangan sertakan maklumat sulit."),size=10f,color=AksaraColors.muted)
                     if(billingFallback)AksaraText(if(automaticAccess)uiLabel("Before output, HTTP 402, 429, 502, 503, 504 or connection failure or timeout may route eligible text and bounded complete non-sensitive history to Adaptive. The first request may still incur charges. Memory notes, attachments and protected context stay local.","Sebelum output, HTTP 402, 429, 502, 503, 504 atau kegagalan sambungan atau had masa boleh menghalakan teks yang layak dan sejarah lengkap tidak sensitif yang terhad kepada Adaptive. Permintaan pertama mungkin masih dikenakan caj. Nota memori, lampiran dan konteks terlindung kekal tempatan.") else uiLabel("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.","Pada HTTP 402 sebelum output, teks layak dan sejarah tidak sensitif terhad mungkin dihantar kepada Adaptive. Nota memori, lampiran dan konteks terlindung kekal tempatan."),size=10f,color=AksaraColors.muted)

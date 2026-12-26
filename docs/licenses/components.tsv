@@ -1,9 +1,9 @@
 place	component	version	licence	files	bytes	source	note
-APK	Aksara		MIT	484	3148196	https://github.com/AksaraAgenticAI/MigrationAksaraCode	Own code, interface, sounds, texts and artwork. The repository holds no written origin for the older owner-supplied artwork and the interface sounds.
-APK	Android libraries		see android-libraries.tsv	1606	56034047	https://repo1.maven.org/maven2	Google Maven, Maven Central and JitPack; mapped by the files inside each artifact. PROBLEM: android-state is EPL-1.0, which the FSF lists as incompatible with the GPL.
+APK	Aksara		MIT	485	3056858	https://github.com/AksaraAgenticAI/MigrationAksaraCode	Own code, interface, sounds, texts and artwork. The repository holds no written origin for the older owner-supplied artwork and the interface sounds.
+APK	Android libraries		see android-libraries.tsv	1553	44867862	https://repo1.maven.org/maven2	Google Maven, Maven Central and JitPack; mapped by the files inside each artifact.
 APK	Bergamot translation models		MPL-2.0	14	44247532	https://github.com/mozilla/translations	
 APK	Browser, from Lightning Browser		MPL-2.0	53	2962993	https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4	Blocked hosts: StevenBlack/hosts (MIT). Search engine marks belong to their owners.
-APK	Compiled program, resource table and signature		AGPL-3.0-only as a whole	23	167325033	https://github.com/AksaraAgenticAI/MigrationAksaraCode	The combined work: Aksara, the five applications and the libraries of android-libraries.tsv.
+APK	Compiled program, resource table and signature		AGPL-3.0-only as a whole	23	166772158	https://github.com/AksaraAgenticAI/MigrationAksaraCode	The combined work: Aksara, the five applications and the libraries of android-libraries.tsv.
 APK	Cortex	1.30.11	Apache-2.0	26	874895	https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0	
 APK	DB-IP Lite, Natural Earth and published network ranges		CC-BY-4.0 AND public domain	5	5013626	https://db-ip.com	CONDITION: DB-IP must be credited; Aksara does so in About.
 APK	DM Sans, Inter, JetBrains Mono, Manrope and Space Grotesk		OFL-1.1	9	4292495	https://github.com/google/fonts	
@@ -13,7 +13,7 @@ APK	FFmpeg decoder for Media3, Jellyfin	1.9.0+1	GPL-3.0-or-later	1	1462200	https
 APK	firestack	d3d530ea3e	MPL-2.0	1	19797608	https://github.com/celzero/firestack	Its Go modules: embedded-native.tsv.
 APK	JLaTeXMath with its fonts	0.2.0	GPL-2.0-or-later WITH linking exception	77	849468	https://github.com/noties/jlatexmath-android	Fonts: Knuth licence, OFL-1.1 and the dsrom licence, in the assets.
 APK	Kuromoji with the IPADIC dictionary		Apache-2.0 AND NAIST-2003	8	33426790	https://github.com/atilika/kuromoji	
-APK	Licence texts		as stated in each	19	615104	https://spdx.org/licenses/	
+APK	Licence texts		as stated in each	19	600644	https://spdx.org/licenses/	
 APK	llama.cpp		MIT	6	6578034	https://github.com/ggml-org/llama.cpp	
 APK	LLVM C++ runtime		Apache-2.0 WITH LLVM-exception	1	1304848	https://github.com/llvm/llvm-project	
 APK	Marks of providers and connectors		MIT, CC0-1.0 or none stated; trademarks of their owners	23	70669	https://github.com/lobehub/lobe-icons	UNRESOLVED: a copyright licence is no trademark permission. Used to name the service only. Sources: THIRD_PARTY_NOTICES.md and assets/brand-notices.
@@ -28,31 +28,15 @@ APK	Tiny Malaysian STT Transducer		Apache-2.0	6	49317798	https://huggingface.co/
 APK	Tokenizer bridge with Hugging Face tokenizers	0.22.1	MIT AND Apache-2.0	1	2714176	https://github.com/huggingface/tokenizers	All crates: assets/licenses/THIRD-PARTY-RUST-LICENSES.html.
 APK	Tor for Android with OpenSSL, libevent and zlib	0.4.9.17	BSD-3-Clause AND Apache-2.0 AND Zlib	1	7588320	https://github.com/guardianproject/tor-android	The binary states that this build is covered by the GPL-3.0, which AGPL-3.0 permits.
 APK	Ubuntu packages	26.04, snapshot 20261219T190000Z	see ubuntu-packages.tsv	8	20306481	https://launchpad.net/ubuntu/+source	CONDITION: GPL and LGPL source must stay available. Every package has its copyright document in the archive.
+APK	Victoria Rubin, the character Sara		CC0-1.0	2	4660670	https://github.com/madjin/vrm-samples	VRoid sample model by pixiv Inc. The licence is stated in the file itself.
 APK	Warden		GPL-3.0-only	42	219970	https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4	Its drawings: Phosphor (MIT) and 3dicons (CC0-1.0). Fonts: Rubik and Pixelify Sans (OFL-1.1).
-APK	Victoria Rubin, the character Sara		CC0-1.0	1	4627336	https://github.com/madjin/vrm-samples	VRoid sample model by pixiv Inc. The licence is stated in the file itself. Added after the release examined.
-Ubuntu	Aksara		MIT	18	24655	https://github.com/AksaraAgenticAI/MigrationAksaraCode	Own code, interface, sounds, texts and artwork. The repository holds no written origin for the older owner-supplied artwork and the interface sounds.
-Ubuntu	Bitwarden Secrets Manager CLI	2.0.0	LicenseRef-Bitwarden-SDK (proprietary)	1	10650720	https://github.com/bitwarden/sdk-sm	PROBLEM: section 3.4 of the Bitwarden SDK License Agreement forbids redistribution. Hermes downloads it by itself when Bitwarden is set up.
-Ubuntu	Bun native module left in /tmp		NOASSERTION	1	7788816	https://github.com/oven-sh/bun	UNRESOLVED: a temporary file of the build, not needed. Remove it.
-Ubuntu	Chromium	156.0.8078.80	BSD-3-Clause AND others	299	400230407	https://chromium.googlesource.com/chromium/src	Third-party notices are shown by chrome://credits.
+Ubuntu	Aksara		MIT	17	22222	https://github.com/AksaraAgenticAI/MigrationAksaraCode	Own code, interface, sounds, texts and artwork. The repository holds no written origin for the older owner-supplied artwork and the interface sounds.
 Ubuntu	Cortex	1.30.11	Apache-2.0	13	429239	https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0	
-Ubuntu	CPython, python-build-standalone	3.14.9+20261021	PSF-2.0 AND others	4581	196094773	https://github.com/astral-sh/python-build-standalone	
-Ubuntu	cua-driver	0.52.0	MIT	9	63697001	https://github.com/trycua/cua	No licence file in the package; MIT per its PyPI record and SPDX headers.
-Ubuntu	FFmpeg, static build with x264 and x265	9.0.1	GPL-3.0-or-later	66	344462885	https://github.com/BtbN/FFmpeg-Builds	CONDITION: GPL source must stay available. Build n9.0.1-11-ge47273f4d9 of 2026-08-31; BtbN keeps only recent builds. Separate from the LGPL FFmpeg inside Editor.
 Ubuntu	Files Ubuntu generates or moves on installation		as the package they come from	12517	209354559	https://launchpad.net/ubuntu/+source	Python bytecode, package database, caches, configuration, keyrings, time zones and moved copies of packaged programs.
 Ubuntu	GitHub CLI built for Cortex	2.46.0	MIT	1	36765880	https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58	
-Ubuntu	GitHub CLI of Hermes	2.97.0	MIT	231	38445929	https://github.com/cli/cli	Notices of its Go modules: gh-licenses(1) beside it.
-Ubuntu	Google Widevine CDM	4.10.3112.0	LicenseRef-Google-Widevine (proprietary)	3	20043242	https://www.widevine.com	PROBLEM: its LICENSE forbids distribution without an agreement with Google. Part of the Chromium that Hermes downloads.
-Ubuntu	Hermes Agent		MIT AND others	13605	164034321	https://github.com/NousResearch/hermes-agent/tree/8fc0374447313e276f6b9a2764bfc750190c966a	Some skills and plugins carry their own MIT or Apache-2.0 licence file.
-Ubuntu	iron-proxy	0.39.0	Apache-2.0	6	48616014	https://github.com/ironsh/iron-proxy	Notices of its Go modules are not in the package.
-Ubuntu	llama.cpp for Hermes (CPU and Vulkan)	b12144	MIT	93	121425324	https://github.com/ggml-org/llama.cpp	
-Ubuntu	Node.js	26.12.1	MIT AND others	4743	224445400	https://github.com/nodejs/node	Its LICENSE lists the bundled parts.
-Ubuntu	npm	12.2.2	Artistic-2.0	1943	12459070	https://github.com/npm/cli	Its packages: workstation-packages.tsv.
 Ubuntu	OpenCode	2.4.0	MIT	1	269470712	https://github.com/anomalyco/opencode/tree/44aed4fd144611879046ae923c25541f913780ad	A single Bun executable; the notices of its packages are not in it.
 Ubuntu	Pebble		GPL-3.0-only	2	9830739	https://github.com/canonical/pebble	CONDITION: GPL source must stay available. Part of the Ubuntu base image; Aksara does not use it.
 Ubuntu	pnpm	10.34.7	MIT	1074	29764090	https://github.com/pnpm/pnpm/tree/f2c3feb5e3464ed8353534536bf78bd4a3ee885a	
-Ubuntu	pnpm of Hermes	12.15.0	MIT	441	48957043	https://github.com/pnpm/pnpm	THIRD-PARTY-NOTICES.md beside it.
-Ubuntu	Python packages of Hermes		see workstation-packages.tsv	60583	1414249904	https://pypi.org	CONDITION: a few are GPL-3.0 (pilk, piper-tts) or LGPL; source must stay available.
 Ubuntu	python-pptx	1.0.2	MIT	220	3101475	https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be	
-Ubuntu	ripgrep	15.2.0	MIT OR Unlicense	13	4843114	https://github.com/BurntSushi/ripgrep	
 Ubuntu	Ubuntu packages	26.04, snapshot 20261219T190000Z	see ubuntu-packages.tsv	80051	3080868780	https://launchpad.net/ubuntu/+source	CONDITION: GPL and LGPL source must stay available. Every package has its copyright document in the archive.
-Ubuntu	uv	0.13.5	MIT OR Apache-2.0	2	32266040	https://github.com/astral-sh/uv	No licence file in the package.
+Ubuntu	uv	0.13.5	MIT OR Apache-2.0	2	32266040	https://github.com/astral-sh/uv	Its licence texts are in assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt of the APK.

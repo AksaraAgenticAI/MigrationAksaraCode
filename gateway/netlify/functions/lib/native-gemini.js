@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./app-language");
 // The Gemini adapter: request shape, streaming, function calls, key rotation and error classification.
 const Credentials=require("./adaptive-credentials");
 const Intent=require("../aksara-native-intent");
@@ -40,7 +41,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
  const started=Date.now();
  let retried=false,acceptedStream=false,responseEnded=false,shown=false;
  const key=r.files.length?Credentials.env().GEMINI_API_KEY:slot?.apiKey;
- if(!key){const rows=Pool.snapshot(Credentials.env(),model);const quota=!r.files.length&&rows.length>0&&rows.every(x=>x.status==="offline"&&x.http===429);throw fail(quota?429:503,quota?"Semua slot Gemini sedang cooldown kuota.":"Gemini tidak tersedia.");}
+ if(!key){const rows=Pool.snapshot(Credentials.env(),model);const quota=!r.files.length&&rows.length>0&&rows.every(x=>x.status==="offline"&&x.http===429);throw fail(quota?429:503,quota?say("Every Gemini key is waiting for its quota.","Semua slot Gemini sedang cooldown kuota."):say("Gemini is unavailable.","Gemini tidak tersedia."));}
  const control=requestControl(Math.max(1,Math.min(firstBudget,deadline-Date.now())),signal);
  const contents=[];
  for(const m of r.history){
@@ -138,11 +139,11 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
     const calls=(candidate.content?.parts||[]).filter(p=>p.functionCall);
     const fc=calls[0]?.functionCall;
     const result=calls.length===1?Potential.executeFunction(fc.name,fc.args,functionTask):null;
-    if(!result||control.signal.aborted||deadline-Date.now()<1000)throw fail(502,"Function calling Gemini tidak sah.");
+    if(!result||control.signal.aborted||deadline-Date.now()<1000)throw fail(502,say("The Gemini function call is not valid.","Function calling Gemini tidak sah."));
     firstFunctionUsage=data?.usageMetadata||null;
     body.contents.push(candidate.content,{role:"user",parts:[{functionResponse:{name:fc.name,response:result,...(fc.id?{id:fc.id}:{})}}]});
     body.toolConfig={functionCallingConfig:{mode:"NONE"}};
-    response=await call();if(!response.ok)throw fail(response.status,"Function response Gemini gagal.");
+    response=await call();if(!response.ok)throw fail(response.status,say("The Gemini function response failed.","Function response Gemini gagal."));
     data=await response.json();candidate=data?.candidates?.[0]||{};functionExecuted=true;
    }
    if(r.mcpPinned&&(data?.candidates?.length!==1||candidate.finishReason!=="STOP"||
@@ -150,11 +151,11 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
    reply=r.mcpNativeDecision?JSON.stringify(parsePinnedMcpDecision(candidate)):visible(candidate);
   }
   if(!reply.trim())throw fail(502,"Jawapan Gemini kosong.");
-  if(!localOutputLimit&&!["STOP","MAX_TOKENS"].includes(candidate.finishReason))throw fail(502,"Gemini tidak mengesahkan jawapan lengkap.");
+  if(!localOutputLimit&&!["STOP","MAX_TOKENS"].includes(candidate.finishReason))throw fail(502,say("Gemini did not confirm a complete answer.","Gemini tidak mengesahkan jawapan lengkap."));
   if(candidate.finishReason==="MAX_TOKENS"&&r.format==="json")throw fail(502,"Provider truncated structured output.");
   const bounded=finalizeReply(reply.trim(),r.replyLimit||LEGACY_REPLY_CHARS,localOutputLimit||candidate.finishReason==="MAX_TOKENS",r.format);
   reply=bounded.reply;
-  if(r.format==="json"&&!Potential.validJson(reply))throw fail(502,"JSON Gemini tidak sah.");
+  if(r.format==="json"&&!Potential.validJson(reply))throw fail(502,say("Gemini's JSON is not valid.","JSON Gemini tidak sah."));
   if(slot&&r.purpose==="chat")Pool.success(slot.slot,{model,latencyMs:Date.now()-started});
   return {reply:reply.trim(),provider:"gemini",model,data,candidate,outputBudget:outputDecision,partial:bounded.partial,...(functionExecuted?{normalizedUsage:require("./aksara-provider-usage").combine("gemini",[firstFunctionUsage,data?.usageMetadata])}:{}),mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
  }catch(e){

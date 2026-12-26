@@ -1,6 +1,5 @@
 package my.aksara.nativeapp
 
-import kotlinx.coroutines.runBlocking
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
 import org.junit.Assert.*
@@ -11,7 +10,7 @@ class UnifiedMemoryDeliveryTest {
         val notes=AksaraMemoryProfile.learn("","Laman web aku ialah https://example.org")
         assertTrue(notes.contains("https://example.org"))
         val q="Apakah laman web aku?"
-        assertFalse(WebBrainBridge.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList()).getString("memoryNotes").contains("https://example.org"))
+        assertFalse(ChatPayload.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList()).getString("memoryNotes").contains("https://example.org"))
         assertTrue(ContextPolicy.selectMemory(notes,q,localOnly=true).contains("https://example.org"))
     }
     @Test fun semanticAdmissionAndLocalTransportDoNotDependOnArchiveSizeOrSixHundredCharacters(){
@@ -36,7 +35,7 @@ class UnifiedMemoryDeliveryTest {
         assertTrue(selected.contains("Project Nebula"))
         assertTrue(selected.contains("hijau zamrud"))
         assertEquals("",ContextPolicy.selectMemory(notes,combined,enabled=false))
-        val payload=WebBrainBridge.chatPayload(combined,emptyList(),"adaptive","",true,notes,emptyList())
+        val payload=ChatPayload.chatPayload(combined,emptyList(),"adaptive","",true,notes,emptyList())
         assertTrue(payload.getString("memoryNotes").contains("Project Nebula"))
         assertTrue(payload.getString("memoryNotes").contains("hijau zamrud"))
         val plan=ChatGptPlanRouting.input(combined,emptyList(),selected,true,"adaptive").toString()
@@ -50,12 +49,12 @@ class UnifiedMemoryDeliveryTest {
     @Test fun physicalBaselineNaturalCaptureAndCorrectionAcrossPayloads(){
         val notes=AksaraMemoryProfile.learn("","nama projek aku jennacyclone")
         val question="apa nama projek aku"
-        val payload=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,notes,emptyList())
+        val payload=ChatPayload.chatPayload(question,emptyList(),"adaptive","",true,notes,emptyList())
         val selected=payload.getString("memoryNotes")
         assertTrue(selected.contains("jennacyclone"))
         assertTrue(ChatGptPlanRouting.input(question,emptyList(),selected,true,"adaptive").toString().contains("jennacyclone"))
         assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains("jennacyclone"))
-        assertFalse(WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",false,notes,emptyList()).toString().contains("jennacyclone"))
+        assertFalse(ChatPayload.chatPayload(question,emptyList(),"adaptive","",false,notes,emptyList()).toString().contains("jennacyclone"))
         val rows=listOf(Message("u","user","nama projek aku jennacyclone",at=10),Message("a","assistant","jennacyclone",at=11))
         val corrected=my.aksara.nativeapp.core.storage.FactStamp("Projek utama",2,20,true)
         assertTrue(ContextPolicy.withoutSupersededPairs(rows,listOf(corrected)).isEmpty())
@@ -77,7 +76,7 @@ class UnifiedMemoryDeliveryTest {
         assertFalse(selected.contains("Invented"))
         assertTrue(ContextPolicy.selectMemory(notes,q,enabled=false,semanticFactTopics=hints).isEmpty())
         assertTrue(ContextPolicy.semanticFactTopics(notes,rows.filter{it.role=="assistant"}).isEmpty())
-        val wire=WebBrainBridge.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList(),semanticFactTopics=hints)
+        val wire=ChatPayload.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList(),semanticFactTopics=hints)
         assertTrue(wire.getString("memoryNotes").contains("Orchid"))
         assertFalse(wire.toString().contains("Invented"))
     }
@@ -111,7 +110,7 @@ class UnifiedMemoryDeliveryTest {
     @Test fun freshSessionDeliversTheSameFactAsDataAcrossRoutes() {
         val notes = AksaraMemoryProfile.learn("", "Please remember: my project is Orchid")
         val question = "What is my project?"
-        fun payload(enabled: Boolean) = WebBrainBridge.chatPayload(
+        fun payload(enabled: Boolean) = ChatPayload.chatPayload(
             question, emptyList(), "adaptive", "", enabled, notes, emptyList()
         )
         val selected = payload(true).getString("memoryNotes")
@@ -129,11 +128,11 @@ class UnifiedMemoryDeliveryTest {
     @Test fun disabledMemoryNeverSerializesPersistedSummaryOrThoughts(){
         val notes="[Pengetahuan pengguna] Projek utama => Orchid"
         val ledger=listOf(my.aksara.nativeapp.core.storage.ThoughtEntry("old private idea","confirmed"))
-        val payload=WebBrainBridge.chatPayload("Project?",emptyList(),"adaptive","old summary",false,notes,ledger)
+        val payload=ChatPayload.chatPayload("Project?",emptyList(),"adaptive","old summary",false,notes,ledger)
         assertEquals("",payload.getString("summary"))
         assertEquals("",payload.getString("memoryNotes"))
         assertEquals(0,payload.getJSONArray("thoughtLedger").length())
-        val enabled=WebBrainBridge.chatPayload("Project?",emptyList(),"adaptive","old summary",true,notes,ledger)
+        val enabled=ChatPayload.chatPayload("Project?",emptyList(),"adaptive","old summary",true,notes,ledger)
         assertEquals("old summary",enabled.getString("summary"))
         assertEquals(1,enabled.getJSONArray("thoughtLedger").length())
     }

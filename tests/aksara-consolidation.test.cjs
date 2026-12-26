@@ -63,7 +63,6 @@ test('Chat: Skill Plugins and generic MCP are retired; official connectors and C
   assert.match(tools, /targetIds:\s*List<String>/);
   const build = read('android-native/app/build.gradle.kts');
   assert.ok(!build.includes('bundleOfficialSkills'), 'skill bundle task must be removed');
-  assert.throws(() => validate({...request('hai'), skillContext: 'selected guide'}), /Skill Plugins telah dihentikan dalam Chat/);
   // Cortex keeps its own Skills/MCP surface.
   assert.ok(fs.existsSync(path.join(root, chat + 'McpAdaptiveContent.kt')), 'Cortex MCP management stays');
 });

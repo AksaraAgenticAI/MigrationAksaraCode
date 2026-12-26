@@ -9,7 +9,7 @@ const net = 'android-native/app/src/main/java/my/aksara/nativeapp/core/network/'
 
 test('no local phrase planner decides native tools, media or agents before inference', () => {
   const planner = read(chat + 'NativeRuntimeOrchestrator.kt');
-  const plan = planner.slice(planner.indexOf('fun plan('), planner.indexOf('fun retrySafe('));
+  const plan = planner.slice(planner.indexOf('fun plan('), planner.indexOf('\n    fun ', planner.indexOf('fun plan(') + 1));
   assert.doesNotMatch(plan, /Regex\(/);
   const router = read(chat + 'AksaraNativeSystemBridge.kt');
   const explicit = router.slice(router.indexOf('fun explicit('), router.indexOf('fun resolve('));
@@ -18,7 +18,7 @@ test('no local phrase planner decides native tools, media or agents before infer
   assert.doesNotMatch(read(chat + 'LiveExecution.kt'), /object LiveExecutionIntent/);
   const media = read(net + 'PersonalMediaWire.kt');
   assert.doesNotMatch(media, /recognizeMedia|fun naturalCommand|fun mayRequestMedia/);
-  assert.match(media, /fun commandFor\(profile:PersonalProviderVault\.Profile,proposal:PersonalMediaProposal\)/);
+  assert.match(media, /fun requestFor\(profile:PersonalProviderVault\.Profile,proposal:PersonalMediaProposal\)/);
   assert.doesNotMatch(read(net + 'PersonalProviderVault.kt'), /naturalCommand|mayRequestMedia/);
 });
 
@@ -50,7 +50,7 @@ test('paid media and agent tasks keep their approval owner; location leaves only
   const vm = read(chat + 'ChatViewModel.kt');
   const handler = read(chat + 'ChatTypedActions.kt');
   // Media still runs through the approval-owning autonomous runtime; a resolved asset reference rides along as the input.
-  assert.match(handler, /autonomous\.run\(turn, api, command, eligible = true, attachment = input, mediaCommand = command\)/);
+  assert.match(handler, /autonomous\.run\(turn, api, eligible = true, attachment = input, task = AutonomousCore\.media\(request\)\)/);
   assert.match(handler, /AksaraPermissions\.request\([^\n]*AksaraPermission\.LOCATION/);
   assert.match(read(chat + 'ChatAutonomousTurn.kt'), /turn\.isCurrent && host\.approve\(proposal\)/);
   assert.match(handler, /publicResearchAllowed/);

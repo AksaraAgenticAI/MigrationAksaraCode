@@ -144,9 +144,6 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     val context=LocalContext.current
     val repo=remember(context) { TodayRepository(context) }
     val detailRepo=remember(context) { TodayDetailRepository(context) }
-    val permissionPrefs=remember(context) {
-        context.getSharedPreferences("aksara_today_v1_permissions",Context.MODE_PRIVATE)
-    }
     val zonePrefs=remember(context) {
         context.getSharedPreferences("aksara_today_prayer_zone",Context.MODE_PRIVATE)
     }
@@ -180,10 +177,6 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
     }
     fun closeDetail() {
         detailWindow=null
-    }
-    fun explainLocation() {
-        permissionPrefs.edit().putBoolean("today_all_permissions_intro_shown",true).apply()
-        detailWindow="location-permission"
     }
     val backProgress=fluidityBackProgress(enabled=active,animated=aksaraMotionAllowed()) {
         if(detailWindow!=null)closeDetail() else onBack()
@@ -327,7 +320,10 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             Column(Modifier.fillMaxWidth().then(if(scrolls)Modifier.verticalScroll(rememberScrollState()) else refreshModifier)
                 .padding(start=12.dp,end=12.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 AksaraDialogHeader(uiLabel("Today","Hari Ini"),onBack=onBack)
-                TodayCard(Modifier.fillMaxWidth(),uiLabel("Prayer times","Waktu solat"),onClick={ detailWindow="prayer" }) {
+                TodayCard(Modifier.fillMaxWidth(),uiLabel("Prayer times","Waktu solat"),onClick={
+                    // Without a zone the page has nothing to show yet, so it first says why location helps.
+                    detailWindow=if(!permissionLocation&&manualPrayerZone==null)"location-permission" else "prayer"
+                }) {
                     val value=dashboard.prayer?.value
                     Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         AksaraText(uiLabel("Prayer Times","Waktu Solat"),size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
@@ -344,7 +340,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             }
                             AksaraText(uiLabel("Zone ","Zon ")+value.zone+if(dashboard.prayer?.freshness==TodayFreshness.STALE) uiLabel(" · Stale data"," · Data lama") else "",size=10f,line=13f,color=todayMuted)
                         } else TodayPending(if(!permissionLocation && manualPrayerZone==null)
-                            uiLabel("Enable location or select a zone in details.","Aktifkan lokasi atau pilih zon dalam butiran.")
+                            uiLabel("Tap to allow location or choose a zone.","Tekan untuk benarkan lokasi atau pilih zon.")
                             else if(dashboard.prayer==null)uiLabel("Loading prayer times…","Memuatkan jadual solat…")
                             else uiLabel("Prayer times unavailable. Check the zone or source.","Waktu solat tidak tersedia. Semak zon atau sumber."))
                     }
@@ -437,7 +433,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                             size=10.5f,line=17f,color=todayMuted)
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            AksaraButton(uiLabel("Not now","Bukan sekarang"),{closeDetail()},
+                            AksaraButton(uiLabel("Choose a zone","Pilih zon"),{detailWindow="prayer"},
                                 Modifier.weight(1f),height=42.dp,size=10.5f)
                             AksaraButton(uiLabel("Allow location","Benarkan lokasi"),{
                                 detailWindow=null

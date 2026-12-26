@@ -41,10 +41,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.AksaraTilt
 import my.aksara.nativeapp.core.design.aksaraAnimationsWanted
+import my.aksara.nativeapp.core.design.defaultWallpaperId
+import my.aksara.nativeapp.core.design.liveWallpaperIds
+import my.aksara.nativeapp.core.design.migratedWallpaperId
 import java.io.File
 
 /** One clock for every live surface, so the root wallpaper and the preview stay in step. */
@@ -99,14 +103,18 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
     val animate = aksaraAnimationsWanted(context) && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
     // Without motion the artwork is shown as it is.
     if (source.isEmpty() || Build.VERSION.SDK_INT < 33 || !animate) { StillWallpaper(id, modifier); return }
+    // While a launch is still behind its splash there is nothing to bridge: decoding the still picture on the main
+    // thread would only hold up the first frame.
+    var bridge by remember(id) { mutableStateOf(!LiveArtwork.warming) }
     // The key gives each wallpaper its own state: produceState alone keeps the pictures of the one before.
     val art by key(id) {
         produceState(LiveArtwork.cached(liveMaps(id)), id) {
             if (value == null) value = withContext(Dispatchers.IO) { LiveArtwork.load(context, liveMaps(id)) }
+            if (value == null) bridge = true
         }
     }
     val images = art
-    if (images == null) { StillWallpaper(id, modifier); return }
+    if (images == null) { if (bridge) StillWallpaper(id, modifier); return }
     val painter = remember(id, images) { LivePainter(id, images) }
     val time = remember { mutableLongStateOf(System.nanoTime()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -194,12 +202,31 @@ private object LiveArtwork {
         override fun sizeOf(key: Int, value: Bitmap) = value.allocationByteCount
     }
     fun cached(maps: List<LiveMap>): List<Bitmap>? = maps.map { cache.get(it.resource) ?: return null }
+    @Volatile var warming = false
+    private val reading = java.util.concurrent.ConcurrentHashMap<Int, Any>()
     /** All of them or none: a missing picture leaves the still artwork on screen. */
-    fun load(context: Context, maps: List<LiveMap>): List<Bitmap>? = maps.map { map ->
+    fun load(context: Context, maps: List<LiveMap>): List<Bitmap>? = maps.map { read(context, it) ?: return null }
+    /** Two callers of one picture share one decode. */
+    fun read(context: Context, map: LiveMap): Bitmap? = cache.get(map.resource) ?: synchronized(reading.computeIfAbsent(map.resource) { Any() }) {
         cache.get(map.resource) ?: runCatching {
             BitmapFactory.decodeResource(context.resources, map.resource, BitmapFactory.Options().apply { inScaled = false })
-        }.getOrNull()?.also { cache.put(map.resource, it) } ?: return null
+        }.getOrNull()?.also { cache.put(map.resource, it) }
     }
+}
+
+/**
+ * Reads the pictures of the chosen live wallpaper side by side while Android still shows the splash, long before the
+ * first composition asks for them. Returns when they are ready; the others load as before.
+ */
+internal suspend fun warmLiveWallpaper(context: Context) = withContext(Dispatchers.IO) {
+    if (Build.VERSION.SDK_INT < 33 || !aksaraAnimationsWanted(context)) return@withContext
+    val saved = context.getSharedPreferences("aksara_appearance_v1", Context.MODE_PRIVATE)
+    if (saved.getString("theme", "default") in setOf("light", "dark")) return@withContext
+    val id = migratedWallpaperId(saved.getString("wallpaper", defaultWallpaperId)) ?: return@withContext
+    if (id !in liveWallpaperIds) return@withContext
+    LiveArtwork.warming = true
+    try { kotlinx.coroutines.coroutineScope { liveMaps(id).forEach { map -> launch { LiveArtwork.read(context, map) } } } }
+    finally { LiveArtwork.warming = false }
 }
 
 /**

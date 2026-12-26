@@ -105,6 +105,9 @@ test("Today has one direct workspace route, one overlay host and four shared gla
   assert.match(s,/role=LiquidGlassRole\.Row,border=Color\.Transparent,content=content/);
   assert.doesNotMatch(s,/var showLocationDialog/);
   assert.match(s,/val showLocationDialog=detailWindow=="location-permission"/);
+  // The redesign once left this window with nothing that opened it, so Today never asked for location.
+  assert.match(s,/detailWindow=if\(!permissionLocation&&manualPrayerZone==null\)"location-permission" else "prayer"/);
+  assert.match(s,/\{detailWindow="prayer"\}/);
   assert.doesNotMatch(s,/TutorialScreen|detailWindow=="tutorial"/);
   assert.match(s,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
   assert.match(s,/aksaraModalForeground\(!flatTheme && active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)/);
@@ -396,7 +399,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.doesNotMatch(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
  assert.match(access,/Automatic Adaptive use/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=cortexWorkspace();
- const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
+ const thinking=o.split('"thinking" -> {')[1];
  assert.doesNotMatch(thinking,/NativeThinkingContent\(state,onMode\)/);
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
  assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);

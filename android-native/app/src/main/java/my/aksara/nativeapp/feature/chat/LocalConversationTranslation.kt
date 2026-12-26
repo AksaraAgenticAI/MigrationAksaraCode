@@ -4,7 +4,6 @@ import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.rememberAksaraPermission
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment

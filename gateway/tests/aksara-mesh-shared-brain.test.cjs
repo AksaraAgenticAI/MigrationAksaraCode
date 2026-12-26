@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const B=require("../netlify/functions/aksara-shared-brain"),H=require("../netlify/functions/lib/aksara-horde-queue"),C=require("../studio-antara-config");
 // All canonical text (compact core, persona and every retrievable section). Retrieval is covered in the native gateway suite.
 const ALL=B.CORE+"\n"+B.PERSONA+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
-test("one brain has product, engines and provider boundaries",()=>{for(const name of ["Native System Bridge","Kali Linux","OpenCode","/agent","Studio Antara","Deep Research","SEA Lion","Crow LLM","Horde"])assert.ok(ALL.includes(name),name);assert.equal(B.attach(B.attach("task")),B.attach("task"));});
+test("one brain has product, engines and provider boundaries",()=>{for(const name of ["Native System Bridge","Kali Linux","OpenCode","Studio Antara","Deep Research","SEA Lion","Crow LLM","Horde"])assert.ok(ALL.includes(name),name);assert.equal(B.attach(B.attach("task")),B.attach("task"));});
 test("Horde signed receipt expires and cannot be modified",()=>{const env={AIHORDE_API_KEY:"test-secret"},id="12345678-1234-1234-1234-123456789abc",now=1790000000000;const receipt=H.issue(id,env,now);assert.equal(H.verify(receipt,env,now),id);assert.throws(()=>H.verify(receipt.replace(/^1/,"2"),env,now));assert.throws(()=>H.verify(receipt,env,now+600001));});
 test("Horde Studio square configuration never charges Cloudflare neurons",()=>{const s=C.settings({prompt:"test image",model:"horde"});assert.equal(s.width,512);assert.equal(C.estimate(s),0);assert.throws(()=>C.settings({prompt:"test image",model:"horde",ratio:"9:16"}));});
 

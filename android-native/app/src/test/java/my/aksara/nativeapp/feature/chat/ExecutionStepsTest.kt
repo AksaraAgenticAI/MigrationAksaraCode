@@ -118,6 +118,21 @@ class ExecutionStepsTest {
         } finally {SongOnStage.song=null;SongOnStage.controls=null}
     }
 
+    @Test fun aSwipeTurnsTheSongOrMovesTheVideo() {
+        val asked=mutableListOf<String>()
+        val controls=IslandMediaControls(null,{},{asked+="previous"},{asked+="next"},{asked+="$it"})
+        val song=IslandMedia("Song",durationMs=60_000,positionMs=5_000,canPrevious=true,canNext=true,canSeek=true)
+        swipeMedia(song,controls,right=false,now=0);swipeMedia(song,controls,right=true,now=0)
+        assertEquals(listOf("next","previous"),asked);asked.clear()
+        val video=song.copy(canPrevious=false,canNext=false)
+        swipeMedia(video,controls,right=true,now=0);swipeMedia(video,controls,right=false,now=0)
+        assertEquals("ten seconds, never before the start",listOf("15000","0"),asked);asked.clear()
+        assertEquals("never past the end",60_000L,video.stepped(90_000,0))
+        swipeMedia(song.copy(canNext=false),controls,right=false,now=0)
+        swipeMedia(video.copy(canSeek=false),controls,right=true,now=0)
+        assertTrue("the last song stays where it is",asked.isEmpty())
+    }
+
     @Test fun lyricsFollowTheSong() {
         val lines=parseLyricLines("[ar:Someone]\n[00:12.50]First\n[00:16.00]\n[01:02.03]Last [live]\nno time")
         assertEquals(listOf(LyricLine(12_500,"First"),LyricLine(16_000,""),LyricLine(62_030,"Last [live]")),lines)

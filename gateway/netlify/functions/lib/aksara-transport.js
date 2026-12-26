@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./app-language");
 // Shared bounds keep complete recent turns where possible and explicitly mark omissions.
 function boundedText(value,limit=32000){
  const text=typeof value==="string"?value.trim():"";
@@ -56,7 +57,7 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
   const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
   if(data==="[DONE]"){marked=true;return false;}
   if(!data)return true;
-  let parsed;try{parsed=JSON.parse(data);}catch(_){throw Object.assign(new Error("Aliran AI tidak sah."),{reason:"malformed_stream",conclusive:true});}
+  let parsed;try{parsed=JSON.parse(data);}catch(_){throw Object.assign(new Error(say("The AI stream is not valid.","Aliran AI tidak sah.")),{reason:"malformed_stream",conclusive:true});}
   if(parsed.error)throw Object.assign(new Error("Aliran AI terhenti."),{status:Number(parsed.error.code)||502,reason:"provider_error",conclusive:true});
   try{return consume(parsed)!==false;}
   catch(error){if(error?.name!=="AbortError")error.conclusive=true;throw error;}
@@ -83,7 +84,7 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
    if(frame===null)break; // optional usage must never hold a completed answer open
    const {value,done}=frame;
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
-   if(buffer.length>1000000)throw new Error("Aliran AI melebihi had.");
+   if(buffer.length>1000000)throw new Error(say("The AI stream is too long.","Aliran AI melebihi had."));
    const blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||"";
    for(const text of blocks){checkAbort();if(block(text)===false)return marked;}
    if(done){if(buffer.trim())block(buffer);break;}
@@ -143,7 +144,7 @@ function visibleContent(content){
 function finalizeReply(text,limit,partial=false,format="default"){
  if(format==="json"&&(partial||text.length>limit))throw Object.assign(new Error("Structured reply exceeds output envelope or is incomplete"),{status:502,reason:"output_limit"});
  if(text.length<=limit&&!partial)return {reply:text,partial:false};
- const marker="\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]";
+ const marker=say("\n\n[The output or session limit was reached; the answer is incomplete.]","\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]");
  return {reply:replyPrefix(text,limit-marker.length)+marker,partial:true};
 }
 module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};

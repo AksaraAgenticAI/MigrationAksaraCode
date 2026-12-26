@@ -1,4 +1,5 @@
 "use strict";
+const {say}=require("./lib/app-language");
 // Public HTTPS only; DNS is re-resolved and pinned on each redirect.
 const https=require("node:https");
 const dns=require("node:dns").promises;
@@ -184,17 +185,17 @@ async function read(url,{crawl=false,signal:outerSignal,readImpl=null,fetchImpl=
  return {status:sources.length?"page-read":"native-page-unavailable",sources,webReadReport:report};
 }
 function reportText(report){
- const reasons={http_error:"HTTP gagal",dns_unavailable:"DNS tidak tersedia",non_public_address:"Alamat bukan awam",timeout:"Timeout",cancelled:"Had masa / dibatalkan",cancelled_or_unsafe:"Dibatalkan atau URL tidak selamat",redirect_blocked:"Redirect di luar origin / tidak selamat",redirect_loop:"Redirect berulang",redirect_limit:"Had redirect",unsupported_content:"Format tidak disokong",size_limit:"Saiz halaman melebihi had",insufficient_text:"Teks terlalu sedikit",robots_disallowed:"Disekat robots.txt",robots_unavailable:"robots.txt tidak dapat disemak",crawl_delay:"Crawl-delay memerlukan masa tambahan",connection_error:"Sambungan gagal",page_unavailable:"Halaman tidak tersedia"};
+ const reasons={http_error:say("HTTP failed","HTTP gagal"),dns_unavailable:say("DNS unavailable","DNS tidak tersedia"),non_public_address:say("Not a public address","Alamat bukan awam"),timeout:"Timeout",cancelled:say("Time limit / cancelled","Had masa / dibatalkan"),cancelled_or_unsafe:say("Cancelled, or an unsafe URL","Dibatalkan atau URL tidak selamat"),redirect_blocked:say("Redirected to another or unsafe site","Redirect di luar origin / tidak selamat"),redirect_loop:say("Repeated redirect","Redirect berulang"),redirect_limit:say("Redirect limit","Had redirect"),unsupported_content:say("Unsupported format","Format tidak disokong"),size_limit:say("The page is too large","Saiz halaman melebihi had"),insufficient_text:say("Too little text","Teks terlalu sedikit"),robots_disallowed:say("Blocked by robots.txt","Disekat robots.txt"),robots_unavailable:say("robots.txt could not be checked","robots.txt tidak dapat disemak"),crawl_delay:say("Crawl-delay needs more time","Crawl-delay memerlukan masa tambahan"),connection_error:say("Connection failed","Sambungan gagal"),page_unavailable:say("Page unavailable","Halaman tidak tersedia")};
  const safeDisplay=u=>String(u||"").replace(/[\r\n\u0000-\u001f<>]/g,"").replace(/[\x60]/g,"%60").slice(0,1800);
- const stop={time_budget:"Had masa",page_limit:"Had halaman",queue_exhausted:"Giliran URL selesai"}[report.stopReason]||"Tidak diketahui";
- const lines=["**Laporan Native Web "+(report.mode==="crawl"?"Crawler":"Reader")+" V2**",report.read+" halaman dibaca · "+report.failed+" gagal / disekat · "+report.duplicates+" duplikasi."];
+ const stop={time_budget:say("Time limit","Had masa"),page_limit:say("Page limit","Had halaman"),queue_exhausted:say("All pages visited","Giliran URL selesai")}[report.stopReason]||say("Unknown","Tidak diketahui");
+ const lines=[say("**Native Web ","**Laporan Native Web ")+(report.mode==="crawl"?"Crawler":"Reader")+" V2**",report.read+say(" pages read · "," halaman dibaca · ")+report.failed+say(" failed / blocked · "," gagal / disekat · ")+report.duplicates+say(" duplicates."," duplikasi.")];
  for(const p of report.pages){
-  const status=p.status==="read"?"Dibaca":p.status==="duplicate"?"Duplikasi":reasons[p.reason]||"Tidak dapat dibaca";
+  const status=p.status==="read"?say("Read","Dibaca"):p.status==="duplicate"?say("Duplicate","Duplikasi"):reasons[p.reason]||say("Could not be read","Tidak dapat dibaca");
   lines.push("- "+status+(p.http?" · HTTP "+p.http:"")+": "+safeDisplay(p.url)+(p.finalUrl&&p.finalUrl!==p.url?" → "+safeDisplay(p.finalUrl):""));
  }
- lines.push("Berhenti: "+stop+". "+report.pending+" URL dalam giliran yang belum diperiksa.");
+ lines.push(say("Stopped: ","Berhenti: ")+stop+". "+report.pending+say(" URLs were still waiting."," URL dalam giliran yang belum diperiksa."));
  if(report.mode==="crawl")lines.push("robots.txt: "+report.robots+" · Sitemap: "+report.sitemap+".");
- lines.push("Skop: teks HTTPS awam, bukan render JavaScript atau audit seluruh website.");
+ lines.push(say("Scope: public HTTPS text, not JavaScript rendering or a full site audit.","Skop: teks HTTPS awam, bukan render JavaScript atau audit seluruh website."));
  return lines.join("\n");
 }
 module.exports={read,readDetailed,fetchPublic,extract,publicIp,safeTarget,parseSitemap,robotsPolicy,reportText};

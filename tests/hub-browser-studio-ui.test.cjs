@@ -35,11 +35,9 @@ test("the browser blocks ads from the start, asks for https and keeps its files 
  assert.match(hosts.sha256,/^[0-9a-f]{64}$/);
 });
 
-test("Studio image action, temporary TTS hiding, and AI Horde settings copy are UI-only",()=>{
+test("Studio image action and AI Horde settings copy are UI-only",()=>{
  const studio=read("main/java/my/aksara/nativeapp/feature/studio","StudioWorkspace.kt");
  assert.match(studio,/AksaraButton\(if\(busy\)uiLabel\("Stop generation","Hentikan penjanaan"\) else uiLabel\("Generate Image","Jana imej"\),\{if\(busy\)job\?\.cancel\(\)else generate\(\)\}/);
- assert.doesNotMatch(studio,/Studio Audio · TTS/);
- assert.match(studio,/"speech"->StudioSpeechDialog/);
  assert.doesNotMatch(studio,/jangan hantar data sensitif/i);
  assert.match(studio,/AksaraGlobalSearchField/);
  assert.doesNotMatch(studio,/Cari karya atau model/);

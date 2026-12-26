@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import my.aksara.nativeapp.core.design.appText
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -93,7 +94,7 @@ internal object AutonomousAgentBundle {
         require(Files.isRegularFile(current,NOFOLLOW_LINKS)){"Deliverable is not a regular file."}
         return current.toFile()
     }
-    suspend fun export(context:Context,id:String,workspace:File,objective:String="",reviewPassed:Boolean?=null):File {
+    suspend fun export(context:Context,id:String,workspace:File,objective:String=""):File {
         require(UUID.fromString(id).toString()==id)
         val root=File(workspace,"deliverables")
         require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"The agent has not produced a deliverables folder yet."}
@@ -112,7 +113,7 @@ internal object AutonomousAgentBundle {
         val missing=requiredFormats(objective)-files.map{it.extension.lowercase()}.toSet()
         require(missing.isEmpty()){"Requested deliverables were not produced: "+missing.joinToString(", ")}
         val total=files.sumOf{it.length()}
-        require(total in 1..AutonomousVideo.MAX_BYTES-4_000_000){"Saiz projek melebihi kapasiti eksport."}
+        require(total in 1..AutonomousVideo.MAX_BYTES-4_000_000){appText("The project is too large to export.","Saiz projek melebihi kapasiti eksport.")}
         val base=File(context.filesDir,"autonomous-artifacts")
         require(!Files.isSymbolicLink(base.toPath())&&(base.isDirectory||base.mkdir()))
         require(base.usableSpace>total+files.maxOf{it.length()}+4_000_000){"Not enough storage."}
@@ -140,7 +141,7 @@ internal object AutonomousAgentBundle {
                                     count+=n;require(count<=expected);out.write(buffer,0,n)}
                             }
                         }
-                        require(count==expected&&checkedSource(root,f).length()==expected&&source.lastModified()==modified){"Deliverable berubah semasa disalin."}
+                        require(count==expected&&checkedSource(root,f).length()==expected&&source.lastModified()==modified){appText("A file changed while it was being copied.","Deliverable berubah semasa disalin.")}
                         val validation=verify(staged)
                         val md=MessageDigest.getInstance("SHA-256")
                         z.putNextEntry(ZipEntry("deliverables/"+relative))
@@ -156,7 +157,7 @@ internal object AutonomousAgentBundle {
                     }finally{staged.delete()}
                 }
                 z.putNextEntry(ZipEntry("manifest.json"))
-                z.write(JSONObject().put("projectId",id).put("state",if(reviewPassed==false)"partial" else "imported").put("agentReview",when(reviewPassed){true->"pass";false->"unresolved";null->"not_requested"}).put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
+                z.write(JSONObject().put("projectId",id).put("state","imported").put("agentReview","not_requested").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
                 z.closeEntry()
             }
             ZipFile(output).use{z->require(z.size()==files.size+1&&z.getEntry("manifest.json")!=null)}

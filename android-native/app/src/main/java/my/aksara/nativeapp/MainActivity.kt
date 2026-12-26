@@ -8,11 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.os.Build
 import android.view.animation.DecelerateInterpolator
-import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
-import android.view.View
 import androidx.metrics.performance.JankStats
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -114,10 +110,8 @@ class MainActivity : ComponentActivity() {
     }
     /** With an app of the Dashboard below it, closing Aksara would show that app. Back leaves the task instead, as it does without one. */
     private val leaveAppsBehind=object:androidx.activity.OnBackPressedCallback(false){override fun handleOnBackPressed(){moveTaskToBack(true)}}
-    private companion object{val open=mutableSetOf<MainActivity>()}
+    private companion object{val open=mutableSetOf<MainActivity>();const val SPLASH_WAIT_MS=600L;const val SPLASH_FADE_MS=360L}
     private var perfStats: JankStats? = null
-    // One-shot platform splash pulse; never hold the first application frame.
-    private var startupPulse: AnimatorSet? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Aksara and the apps of its Dashboard are windows of one task. Its icon brings the task back as it was left;
@@ -130,30 +124,22 @@ class MainActivity : ComponentActivity() {
         my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()
         my.aksara.nativeapp.feature.chat.AmbientAppEntry.install(application)
         my.aksara.nativeapp.feature.chat.AutonomousMediaService.openFromIntent(intent)
-        // The platform splash remains visible until the first app frame is ready.
-        // Animate its exit, not a second artificial loading screen.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            splashScreen.setOnExitAnimationListener { provider ->
-                val splash = provider
-                val icon = provider.iconView
-                if (icon != null) {
-                    val pulseX = ObjectAnimator.ofFloat(icon, View.SCALE_X, 0.97f, 1.055f, 1.0f)
-                    val pulseY = ObjectAnimator.ofFloat(icon, View.SCALE_Y, 0.94f, 1.10f, 1.0f)
-                    val pulseAlpha = ObjectAnimator.ofFloat(icon, View.ALPHA, 0.86f, 1.0f, 1.0f)
-                    startupPulse = AnimatorSet().apply {
-                        playTogether(pulseX, pulseY, pulseAlpha)
-                        duration = 410L
-                        interpolator = DecelerateInterpolator()
-                        start()
-                    }
+        // The wallpaper is read while Android's splash is up and before anything is composed.
+        val wallpaper=lifecycleScope.launch{my.aksara.nativeapp.feature.chat.warmLiveWallpaper(applicationContext)}
+        // Android's splash stays until the first frame of Aksara is ready. It then waits only for what is nearly done, the
+        // quill and the wallpaper, and dissolves over the same logo. The frame below it is not held.
+        splashScreen.setOnExitAnimationListener{splash->
+            lifecycleScope.launch{
+                val began=splash.iconAnimationStart?.toEpochMilli();val length=splash.iconAnimationDuration?.toMillis()?:0L
+                if(aksaraAnimationsEnabled())kotlinx.coroutines.withTimeoutOrNull(SPLASH_WAIT_MS){
+                    if(began!=null)delay((began+length-System.currentTimeMillis()).coerceIn(0L,length))
+                    wallpaper.join()
                 }
-                splash.animate().alpha(0f).setStartDelay(170L).setDuration(390L)
-                    .setInterpolator(DecelerateInterpolator())
-                    .withEndAction {
-                        startupPulse?.cancel()
-                        startupPulse = null
-                        provider.remove()
-                    }.start()
+                my.aksara.nativeapp.feature.splash.LaunchWelcome.splashLeaves()
+                // The icon may lie on a surface of its own, which does not fade with its parent.
+                splash.iconView?.animate()?.alpha(0f)?.setStartDelay(SPLASH_FADE_MS/2)?.setDuration(SPLASH_FADE_MS/2)?.start()
+                splash.animate().alpha(0f).setDuration(SPLASH_FADE_MS).setInterpolator(DecelerateInterpolator())
+                    .withEndAction{splash.remove()}.start()
             }
         }
         setTheme(R.style.Theme_Aksara)
@@ -166,6 +152,7 @@ class MainActivity : ComponentActivity() {
         setVaultLocked(enabled)
         applyVault(enabled,persist=false)
         if(savedInstanceState==null) launchRequest.value=runCatching{NativeEntry.parse(intent)}.getOrNull()
+        my.aksara.nativeapp.feature.splash.LaunchWelcome.begin(plain=savedInstanceState==null&&!enabled&&launchRequest.value==null&&intent?.action==Intent.ACTION_MAIN)
         // Shortcut registration uses Binder and is independent of vault/first-frame readiness.
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { NativeEntry.shortcuts(applicationContext) }

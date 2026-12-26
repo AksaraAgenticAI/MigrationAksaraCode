@@ -89,16 +89,16 @@ class WorkspaceActivityPolicyTest {
         assertNull(model("activating","34").compactDownloadStatus)
     }
 
-    @Test fun studioAudioAndPromptAreIndependent(){
-        val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","studio.enhance" to "running","studio.speech" to "playing"))
-        assertEquals(setOf("Generate Image","Studio Prompt","Studio Audio"),active.map{it.label}.toSet())
-        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "idle","studio.enhance" to "idle","studio.speech" to "idle")).isEmpty())
+    @Test fun studioImageAndPromptAreIndependent(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","studio.enhance" to "running"))
+        assertEquals(setOf("Generate Image","Studio Prompt"),active.map{it.label}.toSet())
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "idle","studio.enhance" to "idle")).isEmpty())
     }
 
     @Test fun workOwnedByACardCarriesThatCardsLogo(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","video.generate" to "running","studio.enhance" to "running",
-            "studio.speech" to "playing","writing.export" to "running","media.process" to "running")).associateBy{it.label}
-        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Studio Audio" to "studio","Typewriter" to "writing")) {
+            "writing.export" to "running","media.process" to "running")).associateBy{it.label}
+        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Typewriter" to "writing")) {
             assertEquals(label,module,active.getValue(label).module)
             assertNotNull(label,my.aksara.nativeapp.feature.dashboard.dashboardModule(module)?.artwork)
         }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.storage.*
 import my.aksara.nativeapp.core.network.*
 
@@ -90,8 +91,8 @@ internal class ChatLocalEraseCoordinator(
             }
             true
         } catch(e:Exception) {
-            mutable.update { it.copy(error="Data was not fully deleted: "+(e.message?:"periksa storan").take(120)+
-                ". Semak arkib dan cuba lagi.") }
+            mutable.update { it.copy(error="Data was not fully deleted: "+(e.message?:appText("check the storage","periksa storan")).take(120)+
+                appText(". Check the archive and try again.",". Semak arkib dan cuba lagi.")) }
             false
         } finally { setArchiveMutation(false) }
     }

@@ -4,8 +4,10 @@ import java.io.IOException
 import okhttp3.Call
 import okhttp3.Dispatcher
 import okhttp3.EventListener
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import my.aksara.nativeapp.core.design.appText
 
 /**
  * One connection pool and dispatcher for the whole app. Individual subsystems keep their own
@@ -13,10 +15,17 @@ import okhttp3.Request
  * pool, thread set and TLS session cache.
  */
 internal object SharedHttp {
+    /** Aksara's gateway writes its own messages in the app's language. No other server is told it. */
+    private val gatewayLanguage = Interceptor { chain ->
+        val request = chain.request()
+        chain.proceed(if (request.url.host !in InstallationToken.gatewayHosts()) request
+            else request.newBuilder().header("Accept-Language", appText("en", "ms")).build())
+    }
     val base: OkHttpClient by lazy {
         OkHttpClient.Builder()
             // Streaming chat holds a call open for minutes; do not let unrelated lookups queue behind it.
             .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 })
+            .addInterceptor(gatewayLanguage)
             .build()
     }
 

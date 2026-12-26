@@ -27,11 +27,4 @@ class AksaraNativeCapabilitiesTest {
             assertTrue(runCatching { WorkspaceExplorerPolicy.resolve(root,parts) }.isFailure)
         }
     }
-    @Test fun cpuUsesMeasuredProcessTimeAndRejectsInvalidIntervals() {
-        val first = AksaraRuntimeSampler.Sample("","","","","","",100,1000)
-        assertNull(AksaraRuntimeSampler.processCpuPercent(null,first))
-        assertNull(AksaraRuntimeSampler.processCpuPercent(first,first))
-        assertEquals(50.0,AksaraRuntimeSampler.processCpuPercent(first,first.copy(cpuMs=600,elapsedMs=2000))!!,0.001)
-        assertEquals(150.0,AksaraRuntimeSampler.processCpuPercent(first,first.copy(cpuMs=1600,elapsedMs=2000))!!,0.001)
-    }
 }

@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.core.network
 
+import my.aksara.nativeapp.core.design.appText
+
 /**
  * A source link is not proof that a page was read, or that a factual claim is correct.
  * Never promote unverified model/tool metadata into a stronger evidence label.
@@ -39,15 +41,15 @@ object EvidenceIntegrity {
         if(valid.isEmpty())return ""
         val lines=valid.joinToString("\n") { (title,url) ->
             val safeTitle=title.replace(Regex("""[\[\]()\r\n\t]""")," ")
-                .replace('\\',' ').replace(Regex("""\s+""")," ").trim().take(180).ifBlank { "Sumber" }
+                .replace('\\',' ').replace(Regex("""\s+""")," ").trim().take(180).ifBlank { appText("Source","Sumber") }
             val safeUrl=url.replace("(", "%28").replace(")", "%29")
             "[$safeTitle]($safeUrl)"
         }
         val disclaimer=when(evidenceLevel) {
-            "page_text" -> "\n\n_Teks halaman dirujuk; ketepatan setiap dakwaan masih perlu disemak._"
+            "page_text" -> appText("\n\n_The page text was read; check each claim yourself._","\n\n_Teks halaman dirujuk; ketepatan setiap dakwaan masih perlu disemak._")
             "grounded_search","search_excerpt" ->
-                "\n\n_Rujukan hasil carian atau petikan; kandungan penuh halaman belum disahkan._"
-            else -> "\n\n_Pautan rujukan sahaja. Kandungan laman belum disahkan._"
+                appText("\n\n_From search results or excerpts; the full pages were not checked._","\n\n_Rujukan hasil carian atau petikan; kandungan penuh halaman belum disahkan._")
+            else -> appText("\n\n_Links only. The pages were not checked._","\n\n_Pautan rujukan sahaja. Kandungan laman belum disahkan._")
         }
         return "\n\n"+lines+disclaimer
     }

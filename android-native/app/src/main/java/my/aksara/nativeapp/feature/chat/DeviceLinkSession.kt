@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import kotlinx.coroutines.*
+import my.aksara.nativeapp.core.design.appText
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -40,7 +41,7 @@ internal class DeviceLinkSession {
             if(id.isNotBlank())payload.put("id",id)
             if(approved)payload.put("approved",true)
             if(op=="result")payload.put("result",result.take(3000)).put("resultStatus",status)
-            val origin=BuildConfig.NATIVE_API_ORIGIN.trimEnd('/')
+            val origin=BuildConfig.API_ORIGIN.trimEnd('/')
             require(DeviceLinkOrigin.supported(origin))
             val call=client.newCall(Request.Builder().url(origin+"/.netlify/functions/aksara-device-link")
                 .post(payload.toString().toRequestBody("application/json".toMediaType())).build())
@@ -118,6 +119,6 @@ internal class DeviceLinkSession {
         check(remote&&DeviceLinkForeground.active.value)
         val status=when(outcome.researchStatus){"native_observation","research_findings"->"ok";"native_unavailable"->"unavailable";else->"partial"}
         request("result",id=id,result=outcome.reply.take(2600)+outcome.sources.take(3).joinToString(""){"\n"+it.second},status=status)
-        return "Remote "+name+" · "+status+" · hasil tersedia melalui Telegram."
+        return "Remote "+name+" · "+status+appText(" · the result is in Telegram."," · hasil tersedia melalui Telegram.")
     }
 }

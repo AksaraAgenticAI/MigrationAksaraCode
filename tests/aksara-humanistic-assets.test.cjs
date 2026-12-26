@@ -151,20 +151,6 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
   assert.ok(ids.every(id=>manifest.assets[id]));
   assert.match(studio,/HumanisticAsset\(template\.artwork/);
   assert.doesNotMatch(studio,/AksaraText\(template\.symbol/);
-  const overlay=read(p+"feature/chat/AksaraOverlay.kt");
-  assert.match(overlay,/uiLabel\("Stop","Henti"\)[^\n]*icon="stop"/);
-  const html=read("android-native/app/src/main/assets/aksara-code-engine.html");
-  const web=read(p+"feature/tools/CodeEngineWebRuntime.kt");
-  for(const token of ["LOGO","BACK","PLAY","STOP"]){
-    assert.ok(html.includes("{{AKSARA_ICON_"+token+"}}"));
-    assert.ok(web.includes("{{AKSARA_ICON_"+token+"}}"));
-  }
-  assert.match(web,/openRawResource\(drawable\)/);
-  assert.match(web,/data:image\/webp;base64,/);
-  assert.match(web,/AksaraVectorIcons\.svgMarkup\("back"/);
-  assert.match(web,/AksaraVectorIcons\.svgMarkup\("play"\)/);
-  assert.match(web,/AksaraVectorIcons\.svgMarkup\("stop"\)/);
-  assert.doesNotMatch(html,/▶ Run Code|■ Henti|← Bilik Antara/);
   assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.aksara_runtime_status/);
 });
 
@@ -174,7 +160,7 @@ test("ordinary vector icons follow the selected swatch and protected identity ma
   const design=read(p+"core/design/AksaraDesign.kt");
   const vector=read(p+"core/design/AksaraVectorIcons.kt");
   const renderer=design.slice(design.indexOf("@Composable fun AksaraIcon("),design.indexOf("/** Light/Dark retain"));
-  assert.match(design,/\): Boolean = authoredColor/);
+  assert.match(renderer,/if\(authoredColor\) \{/);
   assert.match(renderer,/AksaraVectorIcons\.preserveIdentity\(name,directAsset,navigationInk\)/);
   assert.match(renderer,/customize && \(color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk\)->uiIconAccent\(\)/);
   assert.match(renderer,/customize && neutralIcon->uiCustomIcon\(color\)/);

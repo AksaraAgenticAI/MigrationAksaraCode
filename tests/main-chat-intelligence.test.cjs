@@ -59,25 +59,14 @@ test("Research budgets and evidence handoff remain bounded",()=>{
  assert.ok(b.includes("withTimeoutOrNull(45_000L){DeepResearchEngine.query"));
  assert.ok(d.includes("check(result.nativeAction==null)"));
 });
-test("Capability registry covers all known provider IDs",()=>{
- const p=read("feature/chat/P3Intelligence.kt");
- assert.ok(p.includes("if(provider !in ProviderConnectionStatus.expected)continue"));
- assert.ok(p.includes("count<24&&rows.size<240"));
-});
-
 test("Agent input and previews use bounded isolated paths and actual engine records",()=>{
  const a=read("feature/chat/AutonomousInlineInput.kt"), p=read("core/storage/ArtifactPreviewWidgets.kt"), c=read("feature/chat/AutonomousCore.kt"), e=read("feature/chat/AutonomousOpenCodeProgress.kt"), i=read("feature/chat/AutonomousArtifactIndex.kt");
  assert.match(a,/InlineInput\(redacted\)/);assert.match(a,/total<=14_400_000/);assert.match(a,/NOFOLLOW_LINKS/);
- assert.match(c,/task.inlineInput.stage\(folder\)/);assert.match(c,/AutonomousInlineInput.clean\(folder\)/);
+ assert.match(c,/task\.inlineInput\?\.let\{[\s\S]{0,80}it\.stage\(folder\)/);assert.match(c,/AutonomousInlineInput.clean\(folder\)/);
  assert.match(p,/javaScriptEnabled=false/);assert.match(p,/blockNetworkLoads=true/);assert.match(p,/allowFileAccess=false/);
  assert.match(i,/require\(safeMember\(name\)\)/);assert.match(i,/member.size in 1\.\.limit/);
  assert.match(e,/if\(!ended&&!final\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
 });
-
-test("provider benchmark uses normalized deduplicated evidence and avoids known cooldowns",()=>{
- const c=read("feature/chat/AutonomousRuntimeCatalog.kt");assert.match(c,/ProviderHealthParser.parse\(health\)/);assert.match(c,/snapshot.providers.associateBy/);assert.match(c,/retryAfterSeconds/);assert.match(c,/gateway reports verified/);assert.match(c,/optInt\("passed",-1\) in 0\.\./);
-});
-
 
 test("Locked UI refinements preserve the exact presentation and report contract",()=>{
  const notification=read("feature/chat/AksaraNotificationSettings.kt");
@@ -238,10 +227,8 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(api,/e.status===402|e.status==402/);
  assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);
  assert.match(wire,/access.billingFallback&&attempts.get\(\)==1/);
- assert.match(vm,/val vault=PersonalProviderVault\(getApplication<Application>\(\)\)/);
+ assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(turn\.sentQuestion\)/);
  assert.match(vm,/val media=!turn\.publicOnly&&runCatching\{PersonalProviderVault\(app\)\.personalMediaAvailable\(\)\}/);
- assert.match(vm,/vault\.routeWithMediaDiscovery\(turn\.question,image,audio\)/);
- assert.match(vm,/else vault\.route\(turn\.sentQuestion,image,audio\)/);
  const transport=read("feature/chat/ChatInferenceTransport.kt");
  assert.match(vm,/turn\.publicOnly,route\.personalSession!=null,turn\.attachment/);
  assert.match(transport,/publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
@@ -272,8 +259,8 @@ test("MCP approval is bound to the selected registration and cancellable transpo
 
 test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
- assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
- assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw OpenCodeOutcomeUnverified\(\)/);
+ assert.match(core,/events\.drain\(stdout,progress,final=true\)/);
+ assert.match(core,/if\(!events\.complete\(\)\)throw OpenCodeOutcomeUnverified\(\)/);
  assert.match(core,/catch\(e:AgentOutcomeUnverified\)\{outcome="unknown"/);
  assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)&&approvalNonce\.isEmpty\(\)/);
  assert.match(events,/pending\[call\]=key/);

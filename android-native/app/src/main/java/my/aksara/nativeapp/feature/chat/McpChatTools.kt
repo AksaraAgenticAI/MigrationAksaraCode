@@ -640,7 +640,7 @@ internal object McpChatTools {
                         if (freshExchange) null else continuation, images
                     )
                     else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
-                        .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false)
+                        .put("nativeSynthesis", true).put("contextFallback", false)
                         .apply { if(images!=null)put("media",images)
                             if(nativePersonalSelection){
                             put("mcpAllowTools",toolsAllowed)

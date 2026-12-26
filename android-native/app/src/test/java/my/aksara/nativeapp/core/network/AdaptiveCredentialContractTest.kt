@@ -34,8 +34,8 @@ class AdaptiveCredentialContractTest {
                 Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                     .body("""{"nativeProtocol":1,"adaptiveCredentialRevision":1,"providers":[]}""".toResponseBody()).build()
             }.build()
-            val origin=if(allowed)BuildConfig.NATIVE_API_ORIGIN else "https://unrelated.invalid"
-            val api=ChatApi(BuildConfig.API_ORIGIN,client,true,origin).withAdaptiveDraft("groq",key)
+            val origin=if(allowed)BuildConfig.API_ORIGIN else "https://unrelated.invalid"
+            val api=ChatApi(origin,client).withAdaptiveDraft("groq",key)
             val payload=JSONObject().put("providerStatus",true)
             api.post(BackendRoutes.CHAT,payload)
             assertTrue(called)
@@ -47,7 +47,7 @@ class AdaptiveCredentialContractTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body("""{"nativeProtocol":1,"providers":[]}""".toResponseBody()).build()
         }.build()
-        val api=ChatApi(BuildConfig.API_ORIGIN,client,true,BuildConfig.NATIVE_API_ORIGIN).withAdaptiveDraft("groq","synthetic-personal-key")
+        val api=ChatApi(BuildConfig.API_ORIGIN,client).withAdaptiveDraft("groq","synthetic-personal-key")
         try{api.post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true));fail("Unacknowledged credential route must fail")}
         catch(e:java.io.IOException){assertEquals("Adaptive credential gateway unavailable",e.message)}
     }

@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.today
 
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.runCatchingCancellable
 import android.Manifest
 import android.content.Context
@@ -32,7 +33,6 @@ internal object TodayDevelopmentSource {
     const val ANDROID_REPO="https://api.github.com/repos/AksaraAgenticAI/MigrationAksaraCode"
     const val WEB_REPO="https://api.github.com/repos/ShaifulRidhwan/shaifulridhwan-penulispuisigayabebas"
     const val GATEWAY_BRANCH="native-gateway"
-    val encodedBranch: String get()=java.net.URLEncoder.encode(ANDROID_BRANCH,"UTF-8")
 }
 internal enum class TodayFreshness { LIVE, CACHED, STALE, UNAVAILABLE }
 internal data class TodayFeed<T>(
@@ -153,7 +153,7 @@ internal object TodayParsers {
         val entries=root.optJSONArray("prayers") ?: return text
         require(root.optString("zone").uppercase(Locale.US)==zone) { "Timetable zone does not match" }
         require(root.optInt("year")==requested.year && root.optInt("month_number")==requested.monthValue) {
-            "Bulan atau tahun jadual tidak sepadan"
+            appText("The timetable is for another month or year","Bulan atau tahun jadual tidak sepadan")
         }
         val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
         val rows=JSONArray()
@@ -185,7 +185,7 @@ internal object TodayParsers {
             "Maghrib" to "maghrib","Isyak" to "isha")
         val values=fields.map { (name,key) -> name to item.optString(key).take(5) }
         require(values.all { it.second.matches(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) }) {
-            "Format waktu solat tidak sah"
+            appText("A prayer time is not valid","Format waktu solat tidak sah")
         }
         val tomorrow=indexed.firstOrNull { jakimDate(it.optString("date"))==today.plusDays(1) }
             ?.optString("fajr")?.take(5)?.takeIf {

@@ -28,12 +28,6 @@ internal object NativeSensitiveInput {
     private val credentialDefinition=Regex("""^(?:apa itu|apakah maksud|what is|what are|explain|terangkan|jelaskan)\s+(?:(?:a|an)\s+)?(?:api keys?|passwords?|kata laluan|private keys?|access keys?|seed phrases?|recovery codes?|credentials?|otp|pin number)[?.!]*$""",RegexOption.IGNORE_CASE)
     fun blocksOrdinaryInference(text:String):Boolean =
         protectedMaterial(text)&&!credentialDefinition.matches(text.trim())
-    /** Verified bundled reference text only. Topic words such as token and
-     * API key are normal documentation; actual credential/value patterns are not.
-     * Never use this predicate to admit live requests, observations or arguments. */
-    internal fun referenceMaterialDetected(text:String):Boolean =
-        credentialValue.containsMatchIn(text)||explicitSensitiveField.containsMatchIn(text)||
-            protectedValues.containsMatchIn(text)||privateFieldValue.containsMatchIn(text)
     // Only structured technical identifiers are exempt from the generic
     // long-number heuristic. Free-form numbers, account fields and actual
     // secret values continue through the original detector.

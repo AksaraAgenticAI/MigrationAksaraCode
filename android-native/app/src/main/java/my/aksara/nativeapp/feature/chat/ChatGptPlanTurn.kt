@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
+import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.core.storage.Message
 import org.json.JSONArray
@@ -95,7 +96,7 @@ internal class ChatGptPlanTurn(private val host: ChatTurnHost) {
                     val unavailable = admission.web && !verified
                     val framed = inline?.finish(reply.text)
                     if (reply.localTools.isEmpty() && reply.sources.isEmpty()) proposal = framed?.proposal
-                    ChatEvent.Done(if (unavailable) "Carian web tidak disahkan. Tiada sumber akan direka." else framed?.reply ?: reply.text,
+                    ChatEvent.Done(if (unavailable) appText("The web search was not confirmed. No source was made up.","Carian web tidak disahkan. Tiada sumber akan direka.") else framed?.reply ?: reply.text,
                         "chatgpt_plan", if (verified) reply.sources else emptyList(), model = model,
                         researchStatus = if (unavailable) "native_unavailable" else if (verified) "web_search" else "",
                         toolsUsed = reply.localTools + if (verified) listOf("openai_web_search") else emptyList(),

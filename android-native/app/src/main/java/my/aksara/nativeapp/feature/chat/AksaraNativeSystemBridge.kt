@@ -18,7 +18,8 @@ internal object NativeToolRouter {
         CRYPTO("today.crypto"), WEATHER("today.weather"), FORECAST("today.forecast"),
         PRAYER("today.prayer"), COMMIT("today.github"), MONITOR("system.monitor"),
         LINUX("linux.inventory"), EXPLORER("explorer.list"), RESEARCH("deep_research"),
-        LINUX_PROBE("linux.probe"), STUDIO("studio.history"), STUDIO_GENERATE("studio.generate"), REGISTRY("system.registry"), PROVIDER_HEALTH("provider.health")
+        LINUX_PROBE("linux.probe"), STUDIO("studio.history"), STUDIO_GENERATE("studio.generate"), REGISTRY("system.registry"), PROVIDER_HEALTH("provider.health"),
+        MEDIA("media.control"),SONG("media.play")
     }
     /** [aspect]: an aspect ratio the user stated for a Studio image (validated closed set), empty otherwise. */
     data class Request(val tool:Tool,val argument:String="",val refresh:Boolean=false,val aspect:String="")
@@ -58,29 +59,10 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         researchStatus=if(available)"native_observation" else "native_unavailable",toolsUsed=listOf(r.tool.id),
         evidenceLevel=if(available)"native_observation" else "no_external_evidence")
     private fun unavailable(r:NativeToolRouter.Request,why:String)=answer(r,t("Aksara could not verify ","Aksara tidak dapat mengesahkan data ")+r.tool.id+": "+why+t(". No number or status was made up.",". Tiada angka atau status direka."),false)
-    suspend fun executeAgent(plan:NativeRuntimePlanner.Plan,progress:(String,String)->Unit={_,_->}):ChatEvent.Done {
-        val result=executePlanWithRecovery(plan,progress,allowReadRetry=true)
-        val status=if(result.researchStatus=="native_observation") t("Observation available","Pemerhatian tersedia") else t("Observation incomplete","Pemerhatian belum lengkap")
-        return result.copy(reply="**Native Agent Loop**\n\nPlan: "+plan.requests.joinToString{it.tool.id}+
-            t("\nExecute: on this device · a failed read is tried once more; a successful one is not repeated","\nExecute: pemerhatian setempat · maksimum satu ulang bagi alat bacaan yang gagal; hasil berjaya tidak diulang")+
-            "\nVerify: "+status+t(" (does not confirm outside facts)\n\n"," (bukan pengesahan fakta luar)\n\n")+result.reply)
-    }
-    suspend fun executePlan(plan:NativeRuntimePlanner.Plan,progress:(String,String)->Unit={_,_->}):ChatEvent.Done=executePlanWithRecovery(plan,progress,false)
-    private suspend fun executePlanWithRecovery(plan:NativeRuntimePlanner.Plan,progress:(String,String)->Unit,allowReadRetry:Boolean):ChatEvent.Done=coroutineScope {
+    suspend fun executePlan(plan:NativeRuntimePlanner.Plan,progress:(String,String)->Unit={_,_->}):ChatEvent.Done=coroutineScope {
         val limit=if(plan.sequential)1 else NativeResourceGovernor.parallelism(context)
-        val initial=plan.requests.chunked(limit).flatMap{batch->
+        val results=plan.requests.chunked(limit).flatMap{batch->
             if(batch.size==1)listOf(execute(batch.first(),progress)) else batch.map{r->async{execute(r,progress)}}.awaitAll()
-        }
-        val results=initial.mapIndexed{index,result->
-            val request=plan.requests[index]
-            if(allowReadRetry&&result.researchStatus=="native_unavailable"&&NativeRuntimePlanner.retrySafe(request.tool)&&NativeResourceGovernor.allowExtraWork(context)){
-                progress("native.read.retry","queued")
-                try {
-                    delay(250)
-                    progress("native.read.retry","running")
-                    execute(request,progress)
-                } finally { progress("native.read.retry","idle") }
-            }else result
         }
         progress("native.result.validate","running")
         try { combineObservations(plan,results) }
@@ -92,14 +74,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         if(results.size==1)return results.first()
         val ok=results.count{it.researchStatus=="native_observation"}
         val any=results.any{it.researchStatus!="native_unavailable"}
-        val summary=if(plan.readiness)withContext(Dispatchers.IO){
-            val resources=NativeResourceGovernor.allowExtraWork(context)
-            val installed=CortexAgentRuntime.installed(context)
-            val gcc=File(CortexAgentRuntime.root(context),"usr/bin/gcc").exists()
-            val cpp=File(CortexAgentRuntime.root(context),"usr/bin/g++").exists()
-            val assessment=when{!installed||!gcc||!cpp->t("Not ready: Linux, GCC or G++ is not confirmed.","Belum sedia: Linux/GCC/G++ belum disahkan.");NativeResourceGovernor.heavyWorkBatteryWarning(context)->t("Postpone heavy compiling: the battery is below 20% and not charging.","Tangguh kompilasi berat: bateri di bawah 20% dan tidak dicas.");!resources->t("Postpone heavy compiling: the device is short of resources for extra work.","Tangguh kompilasi berat: sumber peranti di bawah ambang kerja tambahan.");else->t("Ready for a small test build; a large project still has to be measured.","Sedia untuk ujian kompilasi kecil; saiz projek besar masih perlu diukur.")}
-            t("## Readiness\n","## Penilaian kesiapsiagaan\n")+assessment+t("\nThis checks resources; it is not a benchmark.","\nIni saringan sumber, bukan benchmark.")
-        }else t("## Check across modules","## Semakan rentas modul")
+        val summary=t("## Check across modules","## Semakan rentas modul")
         return ChatEvent.Done(summary+"\n\n"+results.joinToString("\n\n---\n\n"){it.reply},"aksara_local",results.flatMap{it.sources}.distinctBy{it.second},
             model="native-system-bridge-v6",researchStatus=if(ok==results.size)"native_observation" else if(!any)"native_unavailable" else "native_partial",
             toolsUsed=results.flatMap{it.toolsUsed}.distinct(),evidenceLevel=if(any)"native_observation" else "no_external_evidence")
@@ -117,7 +92,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         return result
     }
     private suspend fun executeOne(r:NativeToolRouter.Request,progress:(String,String)->Unit):ChatEvent.Done=try{
-        withTimeoutOrNull(when(r.tool){NativeToolRouter.Tool.RESEARCH->240_000L;NativeToolRouter.Tool.STUDIO_GENERATE->110_000L;NativeToolRouter.Tool.CRYPTO->45_000L;else->25_000L}){
+        withTimeoutOrNull(when(r.tool){NativeToolRouter.Tool.RESEARCH->240_000L;NativeToolRouter.Tool.STUDIO_GENERATE->110_000L;NativeToolRouter.Tool.CRYPTO,NativeToolRouter.Tool.SONG->45_000L;else->25_000L}){
             when(r.tool){
                 NativeToolRouter.Tool.CRYPTO->crypto(r)
                 NativeToolRouter.Tool.WEATHER,NativeToolRouter.Tool.FORECAST,NativeToolRouter.Tool.PRAYER->location(r)
@@ -130,6 +105,10 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
                 NativeToolRouter.Tool.STUDIO->studio(r)
                 NativeToolRouter.Tool.STUDIO_GENERATE->generateStudio(r)
                 NativeToolRouter.Tool.REGISTRY->registry(r)
+                NativeToolRouter.Tool.MEDIA->MediaRemote.run(r.argument,my.aksara.nativeapp.feature.dashboard.openPlayers(context),::t)
+                    .let{if(it.done)answer(r,it.text) else unavailable(r,it.text)}
+                NativeToolRouter.Tool.SONG->my.aksara.nativeapp.feature.dashboard.startSong(context,r.argument,::t)
+                    .let{if(it.done)answer(r,it.text) else unavailable(r,it.text)}
                 NativeToolRouter.Tool.PROVIDER_HEALTH->unavailable(r,t("ask for the provider diagnostics in the chat","gunakan diagnostik provider melalui chat"))
             }
         }?:unavailable(r,t("the check ran out of time","had masa semakan dicapai"))
@@ -259,7 +238,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
     private suspend fun registry(r:NativeToolRouter.Request)=withContext(Dispatchers.IO){
         val installed=CortexAgentRuntime.installed(context)
         val state=NativeRuntimeBus.state.value
-        answer(r,t("**Native System Bridge V6.6**\nAdaptive AI goes by capability and runtime evidence, not by a fixed number of providers. Chat | Code is the current navigation. Automatic Code and Main Chat share how an agent is chosen; their backends, sessions and permissions stay separate.\n\nExecution evidence:\n","**Native System Bridge V6.6**\nAdaptive AI menggunakan capability dan bukti runtime, bukan bilangan provider tetap. Chat | Code ialah navigasi semasa. Automatic Code dan Main Chat berkongsi polisi pemilihan agent; backend, sesi dan izin sedia ada kekal.\n\nExecution evidence:\n")+NativeRuntimeBus.agentReport()+"\n\nLinux: "+(if(installed) my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.detect(CortexAgentRuntime.root(context))?.label ?: t("not identified yet","identiti belum disahkan") else t("not confirmed yet","belum disahkan"))+t("\n\nLocation: ","\n\nLokasi: ")+(if(hasTodayLocationPermission(context))t("allowed","diizinkan") else t("not allowed yet","belum diizinkan"))+"\n\nWorkspace: "+(if(File(context.filesDir,"linux-workspace").isDirectory)t("available","tersedia") else t("not available yet","belum tersedia"))+"\n\n"+(if(installed)agentObservation() else t("Agentic AI: OpenCode; Linux is not confirmed yet.","Agentic AI: OpenCode; Linux belum disahkan."))+"\n\n"+NativeToolRouter.Tool.entries.joinToString("\n"){tool->"- **"+tool.id+"**"+": "+(state.latest[tool.id]?.status?:t("not tried since the app started","belum diuji dalam proses ini"))})
+        answer(r,t("**Native System Bridge**\nAdaptive AI goes by capability and runtime evidence, not by a fixed number of providers. Chat | Code is the current navigation. Automatic Code and Main Chat share how an agent is chosen; their backends, sessions and permissions stay separate.\n\nExecution evidence:\n","**Native System Bridge**\nAdaptive AI menggunakan capability dan bukti runtime, bukan bilangan provider tetap. Chat | Code ialah navigasi semasa. Automatic Code dan Main Chat berkongsi polisi pemilihan agent; backend, sesi dan izin sedia ada kekal.\n\nExecution evidence:\n")+NativeRuntimeBus.agentReport()+"\n\nLinux: "+(if(installed) my.aksara.nativeapp.core.linux.LinuxRuntimeIdentity.detect(CortexAgentRuntime.root(context))?.label ?: t("not identified yet","identiti belum disahkan") else t("not confirmed yet","belum disahkan"))+t("\n\nLocation: ","\n\nLokasi: ")+(if(hasTodayLocationPermission(context))t("allowed","diizinkan") else t("not allowed yet","belum diizinkan"))+"\n\nWorkspace: "+(if(File(context.filesDir,"linux-workspace").isDirectory)t("available","tersedia") else t("not available yet","belum tersedia"))+"\n\n"+(if(installed)agentObservation() else t("Agentic AI: OpenCode; Linux is not confirmed yet.","Agentic AI: OpenCode; Linux belum disahkan."))+"\n\n"+NativeToolRouter.Tool.entries.joinToString("\n"){tool->"- **"+tool.id+"**"+": "+(state.latest[tool.id]?.status?:t("not tried since the app started","belum diuji dalam proses ini"))})
     }
     private suspend fun studio(r:NativeToolRouter.Request):ChatEvent.Done{
         val rows=my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).list()

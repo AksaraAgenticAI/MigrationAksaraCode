@@ -4,12 +4,8 @@ import android.app.Application
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.core.storage.*
-import my.aksara.nativeapp.feature.today.hasTodayLocationPermission
-import my.aksara.nativeapp.feature.today.todayLocation
-import kotlin.math.round
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -41,7 +37,7 @@ internal class ChatInferencePayloadBuilder(
         val ambientReply=if(!isolatedContext)acceptedAmbient else ""
         // The user's words travel unchanged; product and Linux facts come from the selected Brain sections.
         val promptQuestion = if(publicOnly) publicQuestion else question
-        val payload = WebBrainBridge.chatPayload(
+        val payload = ChatPayload.chatPayload(
             question = promptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
                 if(row.role=="assistant")row.copy(text=NativeActionFrame.stripControl(row.text)) else row

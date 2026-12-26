@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.graphics.*
+import my.aksara.nativeapp.core.design.appText
 import org.json.JSONObject
 import kotlin.math.*
 import kotlin.random.Random
@@ -91,7 +92,7 @@ internal object AutonomousScene {
         val json=JSONObject(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
         require(json.keys().asSequence().all{it in setOf("style","title","labels","values","elements")})
         val styleName=json.getString("style")
-        require(styleName!="UNSUPPORTED"){"This visual is outside the local animation renderer. Use /agent run media: if a suitable media tool is available. Generative video needs a model that supports it."}
+        require(styleName!="UNSUPPORTED"){"This visual is outside the local animation renderer. Generative video needs a model that supports it."}
         val style=Style.valueOf(styleName)
         require(style!=Style.PROMO||allowPromo){"Promosi Aksara mesti diminta secara jelas."}
         val labels=json.optJSONArray("labels")?.let{a->require(a.length()<=24);List(a.length()){a.getString(it)}}?:emptyList()
@@ -269,7 +270,7 @@ internal object AutonomousScene {
                         text(canvas,plan.values[i].toString(),x,525-h,20f,Color.WHITE,spacing*.9f)
                         text(canvas,plan.labels[i],x,575f,19f,Color.LTGRAY,spacing*.95f)
                     }
-                    text(canvas,"Data yang diberi pengguna",500f,630f,18f,Color.LTGRAY)
+                    text(canvas,appText("Data from the user","Data yang diberi pengguna"),500f,630f,18f,Color.LTGRAY)
                 }
             }
             canvas.restore()

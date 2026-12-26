@@ -222,8 +222,6 @@ class PublicInferenceEngineTest {
     @Test fun gatewayOnlyWorkIsLeftToTheGateway(){
         prove("kilo")
         for((p,reason) in listOf(
-            payload().put("nativeIntentOnly",true) to PublicInferenceAdmission.GatewayOnly.INTENT_RECORD,
-            payload().put("nativeIntentImageContext","gambar") to PublicInferenceAdmission.GatewayOnly.INTENT_RECORD,
             payload().put("calculatorOnly",true) to PublicInferenceAdmission.GatewayOnly.CALCULATOR_RECEIPT,
             payload().put("publicEvidence",true) to PublicInferenceAdmission.GatewayOnly.GATEWAY_RESEARCH,
             payload().put("nativeResults",JSONArray().put(JSONObject())) to PublicInferenceAdmission.GatewayOnly.GATEWAY_CONTINUATION,

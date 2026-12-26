@@ -191,7 +191,7 @@ class LiveVoiceClient(
         retryJob?.cancel()
         tearDownTransport()
         attempts = 0
-        mutable.value = mutable.value.copy(phase = "reconnecting", message = "Menyelaraskan gaya suara…", ready = false)
+        mutable.value = mutable.value.copy(phase = "reconnecting", message = "Updating the voice style…", ready = false)
         connect()
     }
 
@@ -423,7 +423,7 @@ class LiveVoiceClient(
                 outgoingTranscript = ""
                 completedTurn = false
                 thinkingSince = 0
-                mutable.value = mutable.value.copy(phase = "listening", message = "Aku dengar.")
+                mutable.value = mutable.value.copy(phase = "listening", message = "Listening.")
             }
             val transcript = content.optJSONObject("inputTranscription")?.optString("text").orEmpty()
             if (transcript.isNotBlank() && !correctionPending) {
@@ -492,7 +492,7 @@ class LiveVoiceClient(
             completedTurn = false
             mutable.update { current ->
                 if (!focusSuspended && current.phase != "paused")
-                    current.copy(phase = "listening", message = "Aku dengar.")
+                    current.copy(phase = "listening", message = "Listening.")
                 else current
             }
         }
@@ -635,7 +635,7 @@ class LiveVoiceClient(
                 }
                 val n = try { input.read(frame, 0, frameBytes, AudioRecord.READ_BLOCKING) }
                     catch(e:SecurityException){if(active(id))recover(id,"Microphone permission is unavailable.",false);break}
-                    catch(e:Exception){if(active(id))recover(id,"Mikrofon terputus.",true);break}
+                    catch(e:Exception){if(active(id))recover(id,"Microphone disconnected.",true);break}
                 if (n < 0) { if (active(id)) recover(id, "AudioRecord read: " + n, true); break }
                 if (n > 0 && !routeSampled) {
                     routeSampled = true
@@ -801,7 +801,7 @@ class LiveVoiceClient(
         val micType = VoiceAudioRoute.preferredMicrophoneType(outputType, inputs.map { it.type })
         val microphone = inputs.firstOrNull { it.type == micType } ?: return
         if (!capture.setPreferredDevice(microphone)) {
-            routeError = "Android menolak mikrofon aksesori. Semak MIC sebenar di bawah."
+            routeError = "Android refused the accessory's microphone. Check the microphone in use below."
         }
     }
 

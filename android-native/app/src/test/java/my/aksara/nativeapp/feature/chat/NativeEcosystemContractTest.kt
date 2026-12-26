@@ -27,8 +27,8 @@ class NativeEcosystemContractTest{
   val rows=listOf(Message("1","user","ingat sesi lama: Kotlin"),Message("2","assistant","private quote",model="native-episodic-v1"),Message("3","user","status peranti"),Message("4","assistant","private status",model="native-ecosystem-v1"),Message("5","user","rujuk sesi lama: Kotlin"),Message("6","assistant","private answer",provider="gemini"),Message("7","user","hello"),Message("8","assistant","hello"))
   assertEquals(listOf("7","8"),NativeEpisodicMemory.cloudHistory(rows).map{it.id})
  }
- @Test fun explicitlySharedLegacyEpisodeUsesNegotiatedPool(){
-  val p=NativeRequestPolicy.prepare(JSONObject().put("question","rujuk sesi lama: Kotlin").put("episodicContext","archive").put("contextFallback",true))
+ @Test fun sharedEpisodeUsesNegotiatedPool(){
+  val p=NativeRequestPolicy.prepare(JSONObject().put("question","rujuk sesi lama: Kotlin").put("episodicContext","archive").put("contextFallback",true).put("equalProviderPool",true))
   val plan=p.getJSONObject("nativePlan")
   assertEquals(7,plan.getJSONArray("providers").length());assertTrue(plan.getBoolean("equalProviderPool"));assertFalse(plan.has("search"))
  }

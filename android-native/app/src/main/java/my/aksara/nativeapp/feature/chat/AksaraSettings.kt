@@ -6,21 +6,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-
-/** Every category has a distinct, present icon. Keys are stable section ids, not the labels shown. */
-internal val SettingsCategoryIcons = mapOf(
-    "Chat & Lampiran" to "chat",
-    "Voice & Audio" to "voice",
-    "Privacy" to "shield",
-    "Tentang Aksara" to "home"
-)
 
 /** P3 + P4 user-facing settings. Controls here are wired to real storage/backend metadata. */
 @Composable
@@ -243,76 +232,6 @@ internal fun SettingsFact(name:String,value:String) {
         AksaraText(name,Modifier.weight(1f),size=10f,line=14f,color=AksaraColors.muted)
         if(value.isNotBlank())AksaraText(value.take(120),Modifier.weight(1f),size=10f,line=14f,textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
-}
-
-@Composable
-internal fun SettingsGroup(name:String,description:String,icon:String,open:Boolean,
-    toggle:()->Unit,content:@Composable ()->Unit
-) {
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=4.dp,
-        role=LiquidGlassRole.Row,border=Color.Transparent) {
-        Column(Modifier.fillMaxWidth().padding(9.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=32.dp).aksaraBouncyClick(onClick=toggle).padding(vertical=3.dp),
-                horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
-                val iconDescription=uiLabel("Icon ","Ikon ")+name
-                AksaraIcon(icon,Modifier.size(20.dp).semantics { contentDescription = iconDescription },AksaraUnifiedGlass.primary)
-                Column(Modifier.weight(1f)) {
-                    AksaraText(name,size=13f,weight=650)
-                }
-            }
-            if(open) {
-                Spacer(Modifier.height(10.dp))
-                content()
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-    }
-}
-
-@Composable
-internal fun AksaraIntelligenceDiagnostics(state:ChatState){
-    Spacer(Modifier.height(10.dp))
-    SettingsLabel("Model Capability Registry")
-    if(state.modelRegistry.isEmpty())AksaraText(uiLabel("Active models have not been reported.","Model aktif belum dilaporkan."),size=10f,color=AksaraColors.muted)
-    state.modelRegistry.forEach { info ->
-        SettingsFact(info.provider+" · "+info.model,info.status)
-    }
-    Spacer(Modifier.height(7.dp))
-    AksaraText(uiLabel("Based on backend configuration, not a guarantee of a successful model response.","Berdasarkan manifest konfigurasi backend, bukan jaminan model berjaya menjawab."),
-        size=10f,color=AksaraColors.muted)
-    Spacer(Modifier.height(5.dp))
-    if(state.capabilities.isEmpty())AksaraText(uiLabel("No manifest yet. Refresh to check.","Belum ada manifest. Tekan Semak semula."),size=10.5f)
-    state.capabilities.take(18).forEach {
-        SettingsFact(it.provider+" · "+it.name,
-            if(it.configured)"Dikonfigurasi" else "Dimatikan")
-    }
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel(uiLabel("Task Planner · preview only","Task Planner · pratonton sahaja"))
-    val lastRequest=state.messages.lastOrNull{it.role=="user"}?.text.orEmpty()
-    val plan=P3Intelligence.previewPlan(lastRequest)
-    if(plan.isEmpty())AksaraText(uiLabel("No multi-step request to preview.","Tiada permintaan berbilang langkah untuk dipratonton."),
-        size=10.5f,color=AksaraColors.muted)
-    else plan.forEachIndexed { index,step ->
-        AksaraText((index+1).toString()+". "+step.label,
-            size=11f,line=16f)
-    }
-    AksaraText(uiLabel("These steps are not executed automatically. Actual planning, tools and verification run on the web backend.","Langkah ini tidak dijalankan secara automatik. Planner, alat dan verifikasi sebenar berada pada backend Web."),
-        size=10f,color=AksaraColors.muted)
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel(uiLabel("Latest response verification","Pengesahan jawapan terkini"))
-    AksaraText(P3Intelligence.reviewLabel(state.lastReviewApplied,state.lastEvidenceLevel),
-        size=10.5f,line=15f)
-    Spacer(Modifier.height(8.dp))
-    SettingsLabel(uiLabel("Local topic connections","Peta kaitan topik · setempat"))
-    val links=P3Intelligence.topicLinks(state.archive+state.messages)
-    if(links.isEmpty())AksaraText(uiLabel("No explicit topic connections detected.","Tiada kaitan topik eksplisit dikesan."),
-        size=10f,color=AksaraColors.muted)
-    links.take(6).forEach { edge ->
-        SettingsFact(edge.first+" + "+edge.second,
-            edge.mentions.toString()+" sebutan bersama")
-    }
-    AksaraText(uiLabel("Counts co-occurrences in user messages only; not verified knowledge.","Hanya mengira sebutan bersama dalam mesej pengguna. Bukan pengetahuan yang terbukti."),
-        size=10f,color=AksaraColors.muted)
 }
 
 @Composable private fun MemoryNavigationRow(label:String,onClick:()->Unit,enabled:Boolean=true,destructive:Boolean=false){
