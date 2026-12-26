@@ -22,8 +22,8 @@
    "ranked": [
     "aksara-overview",
     "feature-status",
-    "dashboard-widgets",
-    "voice-audio"
+    "voice-audio",
+    "forge-product"
    ]
   },
   {
@@ -1024,7 +1024,8 @@
    "ranked": [
     "privacy-data",
     "connectors-catalogue",
-    "backup-restore"
+    "backup-restore",
+    "app-update"
    ]
   },
   {

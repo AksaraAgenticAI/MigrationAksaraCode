@@ -12,7 +12,7 @@ test("Cortex refreshed engineering onboarding retains consent and content; quick
   for (const text of ["Ubuntu 26.04 ARM64 · Native ELF Loader","Install Ubuntu","Pasang Ubuntu","Downloading Ubuntu","Extracting filesystem","Configuring environment","Verifying runtime","Preparing workspace"]) assert.ok(s.includes(text),text);
   for (const removed of ["Your Engineering Workspace","Integrated Developer Toolchain","Agree & Install"]) assert.ok(!s.includes(removed),removed);
   assert.ok(s.includes('onAgree={vm.submit("agree")}'));
-  assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(500\)\)/);
+  assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(550\)\)/);
 });
 test("Motion timing retains shared tokens and protected literary scope", () => {
   const s = read(main+"core/design/AksaraMotion.kt");
@@ -133,7 +133,7 @@ test("Today tutorial and calendar use the new interaction system and current nav
   assert.match(r,/Tekan ikon menu di kiri header Chat untuk Dashboard\./);
   assert.match(r,/Gunakan tab Chat \| Code untuk bertukar ruang kerja\./);
   assert.doesNotMatch(r,/Tutorial Library/);
-  assert.match(r,/Buka kad waktu solat untuk countdown, progress/);
+  assert.match(r,/Buka kad waktu solat dalam Today untuk kiraan dan zon/);
   assert.doesNotMatch(r,/Akses swipe Today ditangguhkan/);
 });
 
@@ -190,7 +190,7 @@ test("New Chat stays fixed in the Dashboard while Session management is reached 
   assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewChat/);
   assert.match(c,/onNewChat=\{startNewChat\(\)\}/);
   assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
-  assert.match(p,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
+  assert.match(p,/AksaraSettingsLine\(uiLabel\("Session","Sesi"\),"history",null,Modifier\.aksaraBouncyClick\(enabled=canEdit,onClick=onSessions\),canEdit\)/);
   assert.match(c,/if\(attachmentLoading \|\| attachmentName!=null\) \{/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
@@ -247,9 +247,9 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
   assert.ok(s.includes('AksaraSettingsRow(uiLabel("About"'));
-  assert.ok(s.includes('AksaraAccountEntry { expanded="account" }'));
+  assert.ok(s.includes('AksaraSettingsCluster { AksaraAccountCard { expanded="account" } }'));
   const account=read(main+"feature/chat/AksaraLocalAccount.kt");
-  assert.match(account,/fun AksaraAccountEntry[\s\S]*LocalAksaraAccount.current[\s\S]*LocalAccountAvatar/);
+  assert.match(account,/fun AksaraAccountCard[\s\S]*LocalAksaraAccount.current[\s\S]*LocalAccountAvatar/);
   assert.ok(s.includes('uiLabel("Account","Akaun")'));
 });
 
@@ -319,7 +319,7 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(o,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
   assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);
   assert.doesNotMatch(o,/AdaptiveEntryRow/);
-  const account=u.split('AksaraAccountEntry { expanded="account" }')[1].split('uiLabel("Customize"')[0];
+  const account=u.split('AksaraAccountCard { expanded="account" }')[1].split('uiLabel("Customize"')[0];
   assert.match(account,/AdaptiveEntryRow\(onAdaptive\)/);
   // Owner, 2026-12-23: the entry has no status label; the Free Fallback page shows it.
   assert.doesNotMatch(r,/ProviderConnectionStatus/);
@@ -399,7 +399,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.doesNotMatch(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
  assert.match(access,/Automatic Adaptive use/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=cortexWorkspace();
- const thinking=o.split('"thinking" -> {')[1];
+ const thinking=o.split('if(kind=="connection"||kind=="thinking") {')[1].split("val margins=")[0];
  assert.doesNotMatch(thinking,/NativeThinkingContent\(state,onMode\)/);
  assert.match(thinking,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
  assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
@@ -439,10 +439,11 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
 
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
-  assert.match(notification,/NotificationCenteredLabel\("App Notifications",12f,FontWeight\.SemiBold\)/);
-  assert.match(notification,/heightIn\(min=43\.dp\)/);
-  assert.match(notification,/Column\(Modifier\.fillMaxWidth\(\),verticalArrangement=Arrangement\.spacedBy\(8\.dp\)\)/);
-  assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
+  // Owner, 26 December: the channels are grouped by the app that owns them, one row each, and Android keeps the switches.
+  assert.match(notification,/channels\.groupBy\{notificationOwner\(it\.id\)\}/);
+  assert.match(notification,/for\(owner in listOf\("Aksara","Stream","Mochy",OTHER_NOTIFICATIONS\)\)/);
+  assert.match(notification,/AksaraSettingsCluster \{\s*rows\.forEach\{channel->/);
+  assert.match(notification,/ACTION_CHANNEL_NOTIFICATION_SETTINGS/);
   // Owner, 26 December: Today holds prayer times, the date, the next holiday and crypto; what other pages show is not repeated.
   assert.equal(today.match(/^\s*TodayCard\(Modifier/gm)?.length,4);
   assert.match(today,/uiLabel\("Prayer Times","Waktu Solat"\)/);

@@ -58,7 +58,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - **Liquid Touch** moves water over the Main Chat wallpaper under your finger. **Gravity** drops the chat bubbles when you shake the phone, and **Reverse Gravity** pulls them back.
-- Built-in, photo, video and live wallpapers, with separate icon and font colours.
+- Built-in, photo, video and living wallpapers, with separate icon and font colours.
 - English or Malay, and layouts for portrait, landscape, tablets, foldables and split screen.
 
 ### Privacy
@@ -71,7 +71,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 
 | Status | Features |
 | --- | --- |
-| Depends on the device | Live wallpaper and full glass effects (Android 13+), speech recognition quality, Cortex performance |
+| Depends on the device | Living wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
 | Depends on a provider or account | Cloud models, Voice Chat, image and video generation, quotas |
 | Experimental | OCR of scanned documents |
 | Not active | Alibaba Cloud (listed as Incoming) |

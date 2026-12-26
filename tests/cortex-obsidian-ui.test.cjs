@@ -18,7 +18,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/CortexTerminalStyle\.apply\(this,terminalTheme\)/);
  assert.match(s,/internal fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Backup"\),refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Backup"\),refinedWallpaperOptics=title in setOf\("Tutorial Library","Smart Clipboard"\),open=open\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -209,8 +209,8 @@ test('Cortex header drops the selector; remaining chrome keeps its geometry',()=
        assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
  assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
- assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
- assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
+ assert.match(thinking,/AksaraSettingsLine\(thinkingModeLabel\(id\),null,thinkingModeDescription\(id\),/);
+ assert.match(thinking,/\{AksaraChoiceMark\(active==index\)\}/);
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
  assert.doesNotMatch(provider,/opencode/i);
 });
@@ -244,11 +244,11 @@ test('New Cortex UI uses Humanistic icon identities and customizable text tokens
  assert.match(history,/ClipData\.newPlainText\(label,text\)/);
  assert.match(history,/putString\("clipboard_history",JSONArray\(items\)\.toString\(\)\)/);
  assert.match(history,/if\(persist&&eligible\(text\)\)/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Backup"\),refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\),sound=true\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Backup"\),refinedWallpaperOptics=title in setOf\("Tutorial Library","Smart Clipboard"\),open=open\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.foregroundInk/);
  assert.doesNotMatch(shared,/AksaraColors\.gold|AksaraUnifiedGlass\.accent/);
- assert.match(shared,/AksaraIcon\(icon,Modifier\.size\(20\.dp\),iconColor,navigationInk=navigationInk\)/);
+ assert.match(shared,/AksaraIcon\(icon,Modifier\.size\(21\.dp\),iconColor,navigationInk=navigationInk\)/);
  assert.match(shared,/navigationInk:Boolean=false/);
 });
 

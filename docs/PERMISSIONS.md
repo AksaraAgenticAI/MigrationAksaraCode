@@ -10,19 +10,19 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 |---|---|---|---|---|---|
 | `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
 | `CAMERA` | Attachment → Camera, which opens the phone's own camera app | Camera is chosen | Main Chat says the camera needs permission; choosing Camera again asks again; other attachments still work | All | First launch |
-| `ACCESS_COARSE_LOCATION` | Weather; prayer times and public holidays in Today; the weather widget, which reuses the last position for up to three days and never takes a new one; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
+| `ACCESS_COARSE_LOCATION` | Weather; the qibla; prayer times and public holidays in Today; the weather widget, which reuses the last position for up to three days and never takes a new one; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
 | `ACCESS_FINE_LOCATION` | The prayer zone of the current place, which needs a precise position near a zone boundary | Together with approximate location | The zone follows the approximate position, or the one chosen by hand | All | First launch |
 | `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |
-| `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model and update downloads, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
+| `POST_NOTIFICATIONS` | Prayer notifications, Deep Research, autonomous tasks, model and update downloads, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
 
-Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media, accessibility and exact alarm permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
+Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media and accessibility permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
 
 ## Special access
 
 | Access | Owner | Asked when | If refused |
 |---|---|---|---|
 | `MANAGE_EXTERNAL_STORAGE` | Cortex Storage, and a Cortex command that asks for it | The user presses Allow Access in Cortex Storage; Android Settings owns the switch | Cortex keeps its private workspace; Android's file picker still works everywhere else |
-| `REQUEST_INSTALL_PACKAGES` ("install unknown apps") | Update, in Settings and Cortex Settings | A verified Aksara release is about to be installed and the user presses Allow Installation; Android Settings owns the switch, and Android asks again before each installation | Nothing is installed; the verified download stays for a later attempt |
+| `REQUEST_INSTALL_PACKAGES` ("install unknown apps") | Update, in Settings and Cortex Settings | A verified Aksara release is about to be installed and the user presses Allow Installation; Android Settings owns the switch, and Android may ask again before an installation | Nothing is installed; the verified download stays for a later attempt |
 
 ## Dashboard applications
 
@@ -58,7 +58,10 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `FOREGROUND_SERVICE_DATA_SYNC` | Chat response, model download, update download |
 | `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Media generation |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |
-| `RECEIVE_BOOT_COMPLETED` | Declared by a library: WorkManager |
+| `RECEIVE_BOOT_COMPLETED` | Prayer notifications: the next alarm is set again after a restart. Also WorkManager |
+| `USE_EXACT_ALARM` (Android 13+), `SCHEDULE_EXACT_ALARM` (Android 12) | Prayer notifications, only while they are turned on. One alarm waits at a time |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reading aloud, and the azan the person chose |
+| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Update: lets Android install the next Aksara without its own question. Android may still ask |
 
 ## Evidence
 

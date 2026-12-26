@@ -46,7 +46,7 @@ test('diagnostics and runtime are grounded in measured values',()=>{
  assert.match(s,/android\.os\.Debug\.getMemoryInfo\(it\)/);
  assert.doesNotMatch(s,/Limited \/ observed/);
  assert.doesNotMatch(s,/CortexStatusLine\("Linux Child CPU"/);
- assert.match(s,/CortexStatusLine\("Active Sessions",active\.toString\(\),AksaraUnifiedGlass\.primary\)/);
+ assert.match(s,/MonitorLine\("Active Sessions",active\.toString\(\)\)/);
  assert.match(s,/NativeResourceGovernor.allowExtraWork\(context\)/);
  assert.match(s,/CortexPanelProbe.packages\(context\)/);
  assert.match(s,/CortexPanelProbe.github\(context,false\)/);

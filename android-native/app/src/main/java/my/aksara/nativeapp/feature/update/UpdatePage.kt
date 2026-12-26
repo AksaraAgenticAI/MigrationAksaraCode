@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.update
 
 import android.text.format.Formatter
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
@@ -19,7 +18,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -28,9 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
-import my.aksara.nativeapp.feature.chat.AksaraGlassModal
-import my.aksara.nativeapp.feature.chat.AksaraModalPages
+import my.aksara.nativeapp.feature.chat.*
 import my.aksara.nativeapp.feature.today.TodayCommit
 import my.aksara.nativeapp.feature.today.TodayRepository
 
@@ -53,80 +49,108 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
 @Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,latest:TodayCommit?=null,onClose:()->Unit){
     val back=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack=onClose)
     CompositionLocalProvider(LocalFluidityBackProgress provides back){
-        AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,refinedWallpaperOptics=true){
-            Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding)){
+        AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){
+            Column(Modifier.fillMaxWidth().padding(horizontal=10.dp)){
                 AksaraDialogHeader("Update",onClose)
                 Spacer(Modifier.height(10.dp))
-                AksaraModalPages(Modifier.weight(1f,fill=false).fillMaxWidth().testTag("update-page"),Arrangement.spacedBy(14.dp)){
-                    CurrentRelease()
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(AksaraUnifiedGlass.muted.copy(alpha=.22f)))
+                AksaraModalPages(Modifier.weight(1f,fill=false).fillMaxWidth().testTag("update-page"),Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
                     UpdateBody(state,actions)
-                    if(latest!=null)LatestChange(latest)
+                    if(latest!=null&&!state.running)LatestChange(latest)
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }
     }
 }
 
-@Composable private fun CurrentRelease(){
-    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-        Image(painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
-            contentDescription=null,modifier=Modifier.size(52.dp),contentScale=ContentScale.Fit)
-        Spacer(Modifier.height(4.dp))
-        AksaraText(ReleaseIdentity.wordmark,size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
-        AksaraText(ReleaseIdentity.name,size=15f,weight=600,color=AksaraColors.foregroundInk)
-        AksaraText(withBuild(uiLabel("Current release","Keluaran semasa"),ReleaseIdentity.build),size=11f,color=AksaraColors.muted)
+/** While these are shown, the card tells what is happening and nothing else is offered. */
+private val UpdateState.running get()=this is UpdateState.Downloading||this is UpdateState.Verifying||this is UpdateState.Installing
+
+/** The logo, one title and one line; the bar is part of it. */
+@Composable private fun Hero(title:String,line:String,progress:(@Composable ()->Unit)?=null){
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=30.dp,border=Color.Transparent,refractionScale=.7f,readable=true){
+        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=26.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Image(painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
+                contentDescription=ReleaseIdentity.wordmark,modifier=Modifier.size(84.dp),contentScale=ContentScale.Fit)
+            Spacer(Modifier.height(8.dp))
+            AksaraText(title,size=24f,line=30f,weight=700,color=AksaraColors.foregroundInk,textAlign=TextAlign.Center)
+            AksaraText(line,Modifier.semantics{liveRegion=LiveRegionMode.Polite},size=14f,line=20f,color=AksaraColors.foregroundInk,textAlign=TextAlign.Center,tabularNums=true)
+            if(progress!=null){Spacer(Modifier.height(14.dp));progress()}
+        }
     }
 }
+/** The version in use: the title of a page with nothing newer, and a quiet line under one that has. */
+@Composable private fun currentRelease()=withBuild(uiLabel("Current release","Keluaran semasa"),ReleaseIdentity.build)
+@Composable private fun availableRelease(release:UpdateRelease)=withBuild(uiLabel("Available release","Keluaran tersedia"),release.build)
 
 @Composable private fun UpdateBody(state:UpdateState,actions:UpdateActions){
     val context=LocalContext.current
     val checkLabel=uiLabel("Check for Updates","Semak Kemas Kini")
     val cancel=uiLabel("Cancel","Batal")
     val release=state.release
-    if(release!=null&&state !is UpdateState.UpToDate)AvailableRelease(release)
+    fun size(bytes:Long)=Formatter.formatShortFileSize(context,bytes)
+    if(state.running&&release!=null){
+        Running(state,release)
+        if(state is UpdateState.Installing&&state.awaitingUser)UpdateAction(uiLabel("Open Android's confirmation","Buka pengesahan Android"),actions.confirm)
+        UpdateAction(cancel,actions.cancel)
+        return
+    }
+    val offered=release!=null&&state !is UpdateState.UpToDate
+    if(offered)Hero(release!!.name,availableRelease(release)+" · "+size(release.bytes))
+    else Hero(ReleaseIdentity.name,currentRelease(),if(state==UpdateState.Checking){{Progress(null)}} else null)
     when(state){
         UpdateState.Idle->UpdateAction(checkLabel,actions.check)
         is UpdateState.Unsupported->Message(if(state.development)
             uiLabel("This is a development build. It is a separate app from the official release and cannot be updated here.","Ini binaan pembangunan. Ia aplikasi berasingan daripada keluaran rasmi dan tidak boleh dikemas kini di sini.")
             else uiLabel("This is a test build without the official signature. Android cannot replace it with the official release, so it cannot be updated here.","Ini binaan ujian tanpa tandatangan rasmi. Android tidak boleh menggantikannya dengan keluaran rasmi, jadi ia tidak boleh dikemas kini di sini."))
-        UpdateState.Checking->{Message(uiLabel("Checking…","Menyemak…"));Progress(null)}
+        UpdateState.Checking->Message(uiLabel("Checking…","Menyemak…"))
         UpdateState.NoRelease->{Message(uiLabel("No official release is available yet.","Belum ada keluaran rasmi."));UpdateAction(checkLabel,actions.check)}
         is UpdateState.UpToDate->{Message(uiLabel("Aksara is up to date.","Aksara sudah terkini."));UpdateAction(checkLabel,actions.check)}
         is UpdateState.Available->{
             if(state.cancelled)Message(uiLabel("Cancelled. Nothing was installed.","Dibatalkan. Tiada apa-apa dipasang."))
             UpdateAction("Download & Install",actions.downloadAndInstall)
         }
-        is UpdateState.Downloading->{
-            Progress(state.fraction)
-            val received=Formatter.formatShortFileSize(context,state.received);val total=Formatter.formatShortFileSize(context,state.total)
-            val remaining=Formatter.formatShortFileSize(context,state.remaining)
-            Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
-                AksaraText(uiLabel("$received of $total","$received daripada $total"),size=12f,color=AksaraColors.foregroundInk,tabularNums=true)
-                AksaraText(uiLabel("$remaining remaining","Baki $remaining")+if(state.bytesPerSecond>0)" · "+Formatter.formatShortFileSize(context,state.bytesPerSecond)+uiLabel("/s","/saat") else "",
-                    size=11f,color=AksaraColors.muted,tabularNums=true)
-            }
-            UpdateAction(cancel,actions.cancel)
-        }
-        is UpdateState.Verifying->{Message(uiLabel("Verifying…","Mengesahkan…"));Progress(null);UpdateAction(cancel,actions.cancel)}
         is UpdateState.NeedsPermission->{
             Message(uiLabel("The download is verified. Android needs your permission for Aksara to install it. If Aksara restarts, open Update again to continue.",
                 "Muat turun telah disahkan. Android memerlukan kebenaran anda untuk Aksara memasangnya. Jika Aksara bermula semula, buka Update sekali lagi untuk menyambung."))
             UpdateAction(uiLabel("Allow Installation","Benarkan Pemasangan"),actions.allowInstalls)
             UpdateAction(cancel,actions.cancel)
         }
-        is UpdateState.Installing->if(state.awaitingUser){
-            Message(uiLabel("Confirm the installation in Android's dialog. Aksara closes while it is replaced; your data stays.","Sahkan pemasangan dalam dialog Android. Aksara ditutup ketika digantikan; data anda kekal."))
-            UpdateAction(uiLabel("Continue","Teruskan"),actions.confirm)
-            UpdateAction(cancel,actions.cancel)
-        }else{Message(uiLabel("Preparing installation…","Menyediakan pemasangan…"));Progress(null);UpdateAction(cancel,actions.cancel)}
         is UpdateState.Installed->Message(uiLabel("Installed. Restart Aksara to use it.","Telah dipasang. Mulakan semula Aksara untuk menggunakannya."))
         is UpdateState.Failed->{
             Message(problemText(state.problem,state.retryAtMillis?.let{android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it))}))
             if(release!=null)UpdateAction(uiLabel("Try Again","Cuba Lagi"),actions.downloadAndInstall) else UpdateAction(checkLabel,actions.check)
         }
+        is UpdateState.Downloading,is UpdateState.Verifying,is UpdateState.Installing->Unit
+    }
+    if(offered){ReleaseNotes(release!!);AksaraText(currentRelease(),Modifier.fillMaxWidth(),size=13f,line=18f,textAlign=TextAlign.Center)}
+}
+
+/** Download, check and installation in one card, with each finished step staying in sight. */
+@Composable private fun Running(state:UpdateState,release:UpdateRelease){
+    val context=LocalContext.current
+    fun size(bytes:Long)=Formatter.formatShortFileSize(context,bytes)
+    val number=release.build?.let{uiLabel("Build $it","Binaan $it")}?:release.name
+    val step=when(state){is UpdateState.Downloading->0;is UpdateState.Verifying->1;else->2}
+    val total=size(release.bytes)
+    when(state){
+        is UpdateState.Downloading->{
+            val received=size(state.received)
+            val speed=if(state.bytesPerSecond>0)" · "+size(state.bytesPerSecond)+uiLabel("/s","/saat") else ""
+            Hero(uiLabel("Downloading ","Memuat turun ")+number,uiLabel("$received of $total","$received daripada $total")+speed){Progress(state.fraction)}
+        }
+        is UpdateState.Verifying->Hero(uiLabel("Checking ","Mengesahkan ")+number,uiLabel("Making sure it is a genuine Aksara release","Memastikan ia keluaran Aksara yang tulen")){Progress(null)}
+        else->if((state as? UpdateState.Installing)?.awaitingUser==true)Hero(uiLabel("Android is asking","Android bertanya"),uiLabel("This phone wants a confirmation of its own. Aksara closes while it is replaced; your data stays.","Telefon ini mahu pengesahannya sendiri. Aksara ditutup ketika digantikan; data anda kekal."))
+            else Hero(uiLabel("Installing ","Memasang ")+number,uiLabel("Aksara will close. Your data stays.","Aksara akan tertutup. Data anda kekal.")){Progress(null)}
+    }
+    AksaraSettingsCluster(readable=true){
+        Step(uiLabel("Downloaded","Dimuat turun"),uiLabel("Download","Muat turun"),total,0,step)
+        Step(uiLabel("Verified","Disahkan"),uiLabel("Verification","Pengesahan"),uiLabel("Signed by Aksara","Ditandatangani Aksara"),1,step)
+        Step(uiLabel("Installed","Dipasang"),uiLabel("Installation","Pemasangan"),uiLabel("A notification opens Aksara again","Notifikasi membuka Aksara semula"),2,step)
     }
 }
+@Composable private fun Step(done:String,name:String,note:String,index:Int,current:Int)=
+    AksaraSettingsLine(if(index<current)done else name,if(index<current)"success" else if(index==current)"download" else "clock",note)
 
 /** What was last merged on GitHub, and whether an APK of it exists. */
 @Composable private fun LatestChange(commit:TodayCommit){
@@ -136,38 +160,32 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
         commit.releaseApk=="Lulus"->uiLabel("Released","Dikeluarkan")
         else->uiLabel("Not released yet","Belum dikeluarkan")
     }
-    AksaraGlassSurface(Modifier.fillMaxWidth().testTag("update-latest-change"),radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraText(uiLabel("Latest on GitHub","Terkini di GitHub"),Modifier.weight(1f),size=11f,line=15f,color=AksaraColors.muted)
-                AksaraText(status,size=11f,line=15f,weight=600,color=AksaraColors.foregroundInk)
-            }
-            AksaraText(if(pull==null)commit.message else "PR #${pull.number}"+pull.title.let{if(it.isBlank())"" else " · $it"},
-                size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk,maxLines=2,overflow=TextOverflow.Ellipsis)
+    Box(Modifier.testTag("update-latest-change")){
+        AksaraSettingsCluster(readable=true){
+            AksaraSettingsLine(uiLabel("Latest on GitHub","Terkini di GitHub"),"git-branch",
+                (if(pull==null)commit.message.lineSequence().first() else "PR #${pull.number}"+pull.title.let{if(it.isBlank())"" else " · $it"})+"\n"+status)
         }
     }
 }
 
-@Composable private fun AvailableRelease(release:UpdateRelease){
-    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-        AksaraText(withBuild(uiLabel("Available release","Keluaran tersedia"),release.build),size=11f,color=AksaraColors.muted)
-        AksaraText(release.name,size=15f,weight=600,color=AksaraColors.foregroundInk)
-    }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        for((heading,lines) in releaseNoteSections(release.notes)){
-            AksaraText(heading,size=13f,weight=600,color=AksaraColors.foregroundInk)
-            lines.forEach{AksaraText(it,size=12f,line=17f,color=AksaraUnifiedGlass.secondary)}
+@Composable private fun ReleaseNotes(release:UpdateRelease){
+    AksaraSettingsCluster(readable=true){
+        Column(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            for((heading,lines) in releaseNoteSections(release.notes)){
+                AksaraText(heading,size=16f,line=21f,weight=650,color=AksaraColors.foregroundInk)
+                lines.forEach{AksaraText(it,size=14f,line=20f,color=AksaraUnifiedGlass.primary)}
+            }
+            if(release.notes.isEmpty())AksaraText(uiLabel("No release notes were provided.","Tiada nota keluaran diberikan."),size=14f,line=20f)
         }
-        if(release.notes.isEmpty())AksaraText(uiLabel("No release notes were provided.","Tiada nota keluaran diberikan."),size=12f,line=17f,color=AksaraUnifiedGlass.secondary)
     }
 }
 
 /** Releases share a name, so the build number is what tells two of them apart. */
 @Composable private fun withBuild(label:String,build:Long?)=if(build==null)label else label+" · "+uiLabel("Build $build","Binaan $build")
-@Composable private fun Message(text:String)=AksaraText(text,Modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
-@Composable private fun UpdateAction(label:String,onClick:()->Unit)=AksaraButton(label,onClick,Modifier.fillMaxWidth().testTag("update-action"),size=13f,height=46.dp)
+@Composable private fun Message(text:String)=AksaraText(text,Modifier.fillMaxWidth().padding(horizontal=12.dp).semantics{liveRegion=LiveRegionMode.Polite},size=14f,line=20f,textAlign=TextAlign.Center)
+@Composable private fun UpdateAction(label:String,onClick:()->Unit)=AksaraButton(label,onClick,Modifier.fillMaxWidth().testTag("update-action"),size=15f,height=52.dp)
 @Composable private fun Progress(value:Float?){
-    val bar=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50));val track=AksaraUnifiedGlass.muted.copy(alpha=.22f)
+    val bar=Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50));val track=AksaraUnifiedGlass.muted.copy(alpha=.22f)
     if(value==null&&!aksaraMotionAllowed())return
     if(value!=null)LinearProgressIndicator(progress={value},modifier=bar,color=uiAccent(),trackColor=track,drawStopIndicator={})
     else LinearProgressIndicator(modifier=bar,color=uiAccent(),trackColor=track)

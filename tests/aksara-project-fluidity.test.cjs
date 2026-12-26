@@ -17,9 +17,9 @@ test("optical shader preserves one material across IME states",()=>{
   assert.match(d,/ime -> 2.dp/);
   assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
   assert.match(d,/val wallpaperOpticalBlur = 3\.dp/);
-  // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint under the lens, the earlier 8% only where Android has no lens.
+  // Liquid Glass 2.0: no tint under the lens; where Android has no lens, light instead of shade (owner, 2026-12-26: nothing is darkened).
   assert.match(d,/val wallpaperOpticalTint get\(\) = opticalTint\(android\.os\.Build\.VERSION\.SDK_INT >= 33\)/);
-  assert.match(d,/fun opticalTint\(lens:Boolean\) = if\(lens\) Color\.Transparent else Color\(0x140A1722\)/);
+  assert.match(d,/fun opticalTint\(lens:Boolean\) = if\(lens\) Color\.Transparent else Color\(0x14FFFFFF\)/);
   assert.doesNotMatch(d,/!useShader && optical|if\(useShader\).*Tint/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
 });

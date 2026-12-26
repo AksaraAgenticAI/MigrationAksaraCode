@@ -43,7 +43,7 @@ Nothing happens until the user presses a button. There is no background check, d
 1. **Check.** It asks the GitHub Releases API without a token: the latest stable release, then the recent list. It reads the metadata of at most five stable releases and offers the highest `versionCode` that fits the device. A rate limit shows when to try again. A failed or unreadable answer is never shown as "up to date".
 2. **Download.** Into `noBackupFilesDir/aksara-update`, after checking space for the download, Android's own copy and a 128 MB margin. A foreground service keeps the process alive, as for model downloads. A partial file continues only when the server answers with the exact range and the same strong ETag. GitHub's asset storage ignores `If-Range`, so the ETag of the answer is compared as well.
 3. **Verify.** See below.
-4. **Install.** Through a `PackageInstaller` session that always requires Android's confirmation. "Install unknown apps" is requested only here. Android may restart Aksara when that switch changes; the verified file is kept and Update continues from it.
+4. **Install.** Through a `PackageInstaller` session, begun only by Download & Install. Android 12 and later let an app replace itself without a question of its own; when a phone still asks, the page offers a button that opens Android's confirmation. A version up to Build 789 asks once more, because the installed version does the installing. Afterwards a notification opens Aksara again. "Install unknown apps" is requested only here. Android may restart Aksara when that switch changes; the verified file is kept and Update continues from it.
 
 The file is deleted when it fails verification, when another release replaces it, and after the update has been installed.
 

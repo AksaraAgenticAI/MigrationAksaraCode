@@ -7,7 +7,7 @@ const cortex=root+'cortex/java/my/aksara/nativeapp/core/linux/';
 const read=p=>fs.readFileSync(p,'utf8');
 test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace();
- assert.ok(c.includes('AksaraAccountEntry { dialog="Settings:Account" }'));
+ assert.ok(c.includes('AksaraAccountCard { dialog="Settings:Account" }'));
  for(const title of ['Keyboard','Ubuntu','OpenCode','System Monitor'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('AksaraSettingsRow(uiLabel("About","Tentang"),"info"'));
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('"'+title+'","'),title);
@@ -21,13 +21,11 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(keys.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))'));
  assert.ok(keys.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
- assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
- assert.ok(c.includes('val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex")'));
  assert.ok(c.includes('runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Packages","GitHub","SSH","Doctor","Projects","Backup")'));
- assert.ok(c.includes('val preferred = if(runtimeEmpty) androidx.compose.ui.unit.Dp.Unspecified'));
- assert.ok(c.includes('"Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified'));
+ assert.match(c,/val open=runtimeEmpty\|\|title in setOf\("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex"\)/);
+ assert.match(c,/else->260\.dp\s*\}\s*AksaraGlassModal\([^\n]*open=open\)/);
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
- assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())'));
+ assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())'));
  const shared=read(main+'feature/chat/SmartClipboardContent.kt');
  const history=read(main+'core/linux/CortexClipboardHistory.kt');
  assert.ok(c.includes('SmartClipboardContent(clipboardItems,selectedSlot.label'));

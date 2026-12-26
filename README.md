@@ -40,7 +40,7 @@ Later versions install from **Settings**, **Update**. Aksara checks only when yo
 - **Offline**: Askesis, a small language model of about 105 MB, answers without internet.
 - **Applications**: Mochy, Stream, Editor, Studio, Weather, Today, Browser, Warden, Gutenberg, Philosophy, Typewriter and Literature. Nothing else needs installing.
 - **Cortex**: Ubuntu 26.04 with a terminal, development tools and OpenCode, without root.
-- **Interface**: Liquid Glass, Light and Dark themes, Dynamic Island and live wallpapers, in English or Malay.
+- **Interface**: Liquid Glass, Light and Dark themes, Dynamic Island and living wallpapers, in English or Malay.
 - **Privacy**: history and memory are encrypted on the device, and actions that change data ask first. Text sent to a cloud provider falls under that provider's policy.
 
 Every feature, its limits and what happens to a request are in [Features and how they work](docs/FEATURES.md).

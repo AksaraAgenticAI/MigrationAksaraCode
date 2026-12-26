@@ -36,7 +36,7 @@ test("Attachment and modal surfaces share optical material and borderless policy
   assert.match(modal,/role = LiquidGlassRole\.Modal/);
   assert.match(modal,/val border get\(\)=Color\.Transparent/);
   const settings=read(main+"feature/chat/AksaraSettings.kt");
-  assert.match(settings,/if\(compactDetail\) androidx\.compose\.ui\.unit\.Dp\.Unspecified else 620\.dp/);
+  assert.match(settings,/preferredHeight = androidx\.compose\.ui\.unit\.Dp\.Unspecified,open=true/);
 });
 test("Focus and spring motion remain global across Chat, Dashboard, Voice, Cortex and native windows",()=>{
   const motion=read(main+"core/design/AksaraMotion.kt");
@@ -95,7 +95,7 @@ test("Dashboard detail sections and tiles use borderless non-optical rows",()=>{
   assert.match(detail,/radius=16\.dp,role=LiquidGlassRole\.Row,\s*border=Color\.Transparent/);
   assert.doesNotMatch(detail,/AksaraModalStyle\.border|border=if\(date==selected\)/);
   const update=read(main+"feature/update/UpdatePage.kt");
-  assert.match(update,/private fun LatestChange[\s\S]*?role=LiquidGlassRole\.Row,border=Color\.Transparent[\s\S]*?maxLines=2,overflow=TextOverflow\.Ellipsis/);
+  assert.match(update,/private fun LatestChange[\s\S]*?AksaraSettingsCluster\(readable=true\)\{\s*AksaraSettingsLine\(uiLabel\("Latest on GitHub"/);
 });
 
 test("Post-release refinement keeps fixed directories, direct setup and shared provider icons",()=>{
@@ -115,17 +115,16 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(mcp,/else\s*->\s*WorkspaceNoticeKind\.MCP_CONNECTION_FAILED/);
   assert.match(mcp,/NativeRuntimeBus\.publishNotice\(kind\)/);
   assert.doesNotMatch(mcp,/Toast\.makeText/);
-  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
-  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
-  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
-  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onClearMemory\(\);confirmClearMemory=false/);
+  assert.match(settings,/AksaraSettingsRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
+  assert.match(settings,/AksaraSettingsLine\(uiLabel\("Clear Memory","Kosongkan Memori"\),"trash",null,Modifier\.aksaraBouncyClick\(enabled=canEdit\)\{confirmClearMemory=true\},canEdit,AksaraSemanticColour\.error\)/);
+  assert.match(settings,/if\(confirmClearMemory\)AksaraConfirmDialog\("Clear Memory"[\s\S]*?\{confirmClearMemory=false\},onClearMemory,destructive=true\)/);
   const screen=read(main+"feature/chat/AksaraScreen.kt");
   const overlay=read(main+"feature/chat/AksaraOverlay.kt");
   const memoryOwner=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(screen,/onClearMemory=vm::clearMemory/);
   assert.match(overlay,/onClearMemory=onClearMemory/);
   assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,""\)/);
-  assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
+  assert.match(settings,/AksaraSettingsSwitch\(uiLabel\("Memory","Memori"\),state\.memoryEnabled,\{onMemory\(it,state\.memoryNotes\)\},canEdit/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
 });
 
@@ -178,8 +177,8 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   assert.match(status,/"failed","error","offline"/);
   assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
   assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
-  assert.match(adaptive,/AksaraText\(uiStatusLabel\(status\)/);
-  assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=11f,color=AksaraSemanticColour.status\(label\)/);
+  assert.match(adaptive,/uiStatusLabel\(status\)\)\.joinToString\(" · "\)/);
+  assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=12f,color=AksaraSemanticColour.status\(label\)/);
   assert.match(cortex,/Text\(uiStatusLabel\(s.status\),color=aksaraMotionColor\(AksaraSemanticColour.status\(s.status\)\)/);
 });
 
@@ -196,7 +195,7 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);
   assert.match(design,/optical=!locked&&selectedFamily!=FluidityTypography\.mono/);
   assert.match(markdown,/typeface=KeptTypefaces\.cut\([^\n]*AksaraVisualPolicy\.nativeBodyAxes\)/);
-  assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
+  assert.match(notification,/AksaraSettingsRow\(/);assert.doesNotMatch(notification,/fontSize|Text\(/);
 });
 
 test("Thinking Mode follows the owner-approved neutral status palette",()=>{
@@ -207,9 +206,8 @@ test("Thinking Mode follows the owner-approved neutral status palette",()=>{
   assert.doesNotMatch(status,/"quick thinking"|"autonomous"|"deep reasoning"|0xFFF4C5D1|0xFF80CFC0|0xFFD6B2DB/);
   assert.match(status,/"failed","error","offline"/);
   assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
-  assert.match(thinking,/aksaraMotionColor\(AksaraSemanticColour.status\(thinkingModeLabel\(id\)\)\)/);
   assert.match(thinking,/semantics\{selected=active==index\}/);
-  assert.match(thinking,/if\(active==index\) AksaraText\(uiLabel\("Selected","Dipilih"\)/);
+  assert.match(thinking,/\{AksaraChoiceMark\(active==index\)\}/);
 });
 
 test("retired neural overview stays removed while mounted provider glyph and vector controls remain",()=>{
@@ -231,8 +229,8 @@ test("retired text icon and thinking icon helpers cannot re-enter the active con
  assert.doesNotMatch(design,/leadingText/);
  assert.doesNotMatch(screen,/leadingText\s*=/);
  assert.doesNotMatch(thinking,/fun thinkingModeIcon|AksaraIcon\(thinkingModeIcon/);
- assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
- assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
+ assert.match(thinking,/AksaraSettingsLine\(thinkingModeLabel\(id\),null,thinkingModeDescription\(id\),/);
+ assert.match(thinking,/\{AksaraChoiceMark\(active==index\)\}/);
  assert.match(thinking,/semantics\{selected=active==index\}/);
 });
 
@@ -285,16 +283,15 @@ test("post-176 refinement reuses the global selector and retains privacy control
   const privacy=read(main+"feature/chat/AksaraPrivacyDataControl.kt");
   const voice=read(main+"feature/voice/VoiceAudioPreferences.kt");
   const design=read(main+"core/design/AksaraDesign.kt");
-  assert.ok(selector.includes("Modifier.width(156.dp).height(AksaraGlassTokens.controlHeight)"));
-  assert.ok(selector.includes("if(expanded&&enabled)AksaraGlobalSelector(labels,selected,enabled=enabled,vertical=true)"));
+  assert.ok(selector.includes("AksaraGlobalSelector(labels,selected,enabled=enabled,onSelect=onSelect)"));
   for(const label of ["Microphone Mode","Captions"])assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'));
   for(const label of ["Access Lock","Data Sharing","Voice Data"])assert.ok(privacy.includes('AksaraCompactSelector(uiLabel("'+label+'"'));
   assert.ok(voice.includes('AksaraCompactSelector(uiLabel("Audio Devices"'));
   assert.ok(privacy.includes("ConnectorSharingPolicy.set(context,mode)"));
   assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
   assert.ok(privacy.includes("activity.setVaultEnabled(choice==on)"));
-  assert.ok(privacy.includes("activity::lockVault"));
-  assert.ok(design.includes("if(lens) Color.Transparent else Color(0x140A1722)"));
+  assert.ok(privacy.includes("activity.lockVault()"));
+  assert.ok(design.includes("if(lens) Color.Transparent else Color(0x14FFFFFF)"));
   assert.ok(design.includes("val wallpaperOpticalBlur = 3.dp"));
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
@@ -303,16 +300,16 @@ test("post-176 refinement reuses the global selector and retains privacy control
 });
 
 
-test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>{
+test("visual hotfix keeps shared wallpaper optics and the privacy order",()=>{
   const voice=read(main+"feature/voice/VoiceScreen.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
   const privacy=read(main+"feature/chat/AksaraPrivacyDataControl.kt");
   assert.ok(voice.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))"));
   assert.ok(!voice.includes("voiceGlassStyle"));
-  const menu=settings.slice(settings.indexOf('uiLabel("Report a Problem"'),settings.indexOf('uiLabel("About Aksara"',settings.indexOf('uiLabel("Report a Problem"')));
+  const menu=settings.slice(settings.indexOf('AksaraAccountCard {'),settings.indexOf("when(expanded) {"));
   assert.ok(menu.includes('uiLabel("Privacy"'));
-  const body=privacy.slice(privacy.indexOf('    Column(Modifier.fillMaxWidth()'),privacy.indexOf('@Composable private fun PrivacySection'));
-  const order=["AI Provider Privacy","Access Lock","Voice Data","Data Sharing","Data Privacy","Delete Local Chat Data"].map(x=>body.indexOf('uiLabel("'+x+'"'));
+  const body=privacy.slice(privacy.indexOf('    Column(Modifier.fillMaxWidth()'),privacy.indexOf('@Composable private fun PrivacyNote'));
+  const order=["Access Lock","Context Sharing","Voice Data","Data Sharing","Read full policy","Delete Local Chat Data"].map(x=>body.indexOf('uiLabel("'+x+'"'));
   assert.ok(order.every((x,i)=>x>=0&&(i===0||x>order[i-1])));
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));

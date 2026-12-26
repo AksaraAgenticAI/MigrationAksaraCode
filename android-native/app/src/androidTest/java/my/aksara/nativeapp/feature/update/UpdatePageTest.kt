@@ -22,8 +22,9 @@ class UpdatePageTest {
             compose.runOnIdle{name=next}
             compose.waitForIdle()
             compose.onNodeWithText("Update").assertIsDisplayed()
-            compose.onNodeWithText(ReleaseIdentity.name).assertExists()
-            if(next=="update-available")compose.onNodeWithText("Available release · Build 899").assertExists()
+            // While it is being fetched the card says so; otherwise it carries the release's name.
+            if(next=="update-downloading")compose.onNodeWithText("Downloading",substring=true).assertExists() else compose.onNodeWithText(ReleaseIdentity.name).assertExists()
+            if(next=="update-available")compose.onNodeWithText("Available release · Build 899",substring=true).assertExists()
             compose.onNodeWithTag("update-action").performScrollTo().assert(hasText(label) or hasAnyDescendant(hasText(label))).performClick()
         }
         compose.runOnIdle{assertEquals(listOf("check","download","cancel","check"),taps)}

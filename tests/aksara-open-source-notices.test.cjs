@@ -17,7 +17,9 @@ test("the licence texts the page opens are packaged, and the combined work is st
  assert.ok(files.length>=3);
  for(const file of files)assert.ok(fs.statSync(path.join(root,"android-native/app/src/main/assets/licenses",file)).size>500,file);
  assert.match(page,/GNU AGPL 3\.0/);assert.match(page,/no warranty/);
- assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"),/OpenSourceNotices\(\)/);
+ // About opens the page of licences, and the page shows them.
+ assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"),/uiLabel\("Open source licences"[^\n]*onLicences/);
+ assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt"),/"Licences" -> [^\n]*OpenSourceNotices\(\)/);
 });
 
 test("every packaged asset and font has an owner in the licence inventory",()=>{

@@ -74,7 +74,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.doesNotMatch(settings,/AksaraSettingsRow\(uiLabel\("Aksara Skills"|AksaraSettingsRow\(uiLabel\("Aksara Memory"|AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
   assert.doesNotMatch(settings,/AksaraSkillContent\(state\)/);
   assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
-  assert.match(settings,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
+  assert.match(settings,/AksaraSettingsLine\(uiLabel\("Session","Sesi"\),"history",null,Modifier\.aksaraBouncyClick\(enabled=canEdit,onClick=onSessions\),canEdit\)/);
   const search=readUi(chat+"AksaraSessionManager.kt");
   assert.doesNotMatch(search,/Aksara Skills|Aksara Memory|Aksara Engineering|Manage Memory & Session|Buka tetapan Memori dan Privasi/);
   assert.match(search,/fun AksaraSessionManager\(/);

@@ -59,7 +59,6 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             if(photo!=null) {
                 Box(modifier.fillMaxSize()) {
                     Image(photo,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f)))
                 }
                 return
             }

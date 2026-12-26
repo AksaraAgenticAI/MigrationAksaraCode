@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.BuildConfig
+import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
 
 /**
  * The process-wide updater. Main Chat, Cortex and the Dynamic Island observe the same [state].
@@ -125,7 +126,9 @@ private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
             setAppPackageName(release.applicationId)
             setSize(release.bytes)
             setInstallReason(PackageManager.INSTALL_REASON_USER)
-            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+            // The press on Download & Install is the consent. Android lets an app replace itself without asking again,
+            // but the decision stays Android's: when it does ask, STATUS_PENDING_USER_ACTION shows its question.
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id=try{installer.createSession(parameters)}catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
         try{
@@ -162,10 +165,21 @@ class UpdateReceiver:BroadcastReceiver(){
             }
             // The installed version no longer needs its own download.
             Intent.ACTION_MY_PACKAGE_REPLACED->{
+                updated(context)
                 val pending=goAsync()
                 Thread{try{UpdateFiles(UpdateCenter.directory(context)).clear()}finally{pending.finish()}}.start()
             }
         }
+    }
+    /** Android closes an app that it replaces; this is the way back in. */
+    private fun updated(context:Context){
+        fun say(english:String,malay:String)=my.aksara.nativeapp.core.design.backgroundUiLabel(context,english,malay)
+        UnifiedNotificationEngine.ensureChannel(context,"aksara_updated","Aksara · "+say("Updated","Telah dikemas kini"),android.app.NotificationManager.IMPORTANCE_DEFAULT)
+        val open=PendingIntent.getActivity(context,75,my.aksara.nativeapp.NativeEntry.intent(context,"chat"),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val build=ReleaseIdentity.build
+        UnifiedNotificationEngine.notify(context,7430,UnifiedNotificationEngine.build(context,"aksara_updated",0,say("Aksara is updated","Aksara telah dikemas kini"),
+            if(build==null)say("Tap to open.","Tekan untuk buka.") else say("Build $build is ready. Tap to open.","Binaan $build sedia. Tekan untuk buka."),
+            kind=UnifiedNotificationEngine.Kind.RESULT,open=open))
     }
     internal companion object{const val RESULT="my.aksara.nativeapp.UPDATE_RESULT"}
 }

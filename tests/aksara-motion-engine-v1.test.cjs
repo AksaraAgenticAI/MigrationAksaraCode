@@ -61,7 +61,7 @@ const checks=[
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt",
     [
       "thinkingModeIds.forEachIndexed",
-      "AksaraText(thinkingModeLabel(id)",
+      "AksaraSettingsLine(thinkingModeLabel(id)",
       "AksaraHaptics.play(hapticView,AksaraHapticEvent.SELECTION)",
       "if(enabled && index!=active)",
       "onMode(thinkingModeIds[index])",

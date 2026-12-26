@@ -26,14 +26,14 @@ test('the release identity has one source', () => {
   assert.match(read('android-native/ci/sign_release_apk.py'), /contracts\/aksara-release\.json/);
   // About does not repeat the name: the Update page beside it shows it.
   assert.doesNotMatch(read(app + 'feature/chat/AksaraAboutContent.kt'), /ReleaseIdentity/);
-  assert.match(read(app + 'feature/update/UpdatePage.kt'), /AksaraText\(ReleaseIdentity\.name,/);
+  assert.match(read(app + 'feature/update/UpdatePage.kt'), /Hero\(ReleaseIdentity\.name,currentRelease\(\)/);
 });
 
-test('both settings open the same Update page, directly above About', () => {
+test('both settings open the same Update page, between Privacy and Report a Problem', () => {
   const settings = read(app + 'feature/chat/AksaraSettings.kt');
   const cortex = read('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDialogs.kt');
   for (const source of [settings, cortex]) {
-    assert.match(source, /AksaraSettingsRow\("Update","download",\{[^\n]*\n\s*AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+    assert.match(source, /AksaraSettingsRow\(uiLabel\("Privacy","Privasi"\)[^\n]*\n\s*AksaraSettingsRow\("Update","download",\{[^\n]*\n\s*AksaraSettingsRow\(uiLabel\("Report a Problem","Laporkan Masalah"\)[^\n]*\n\s*AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
     assert.equal(source.split('AksaraSettingsRow("Update"').length, 2);
     assert.match(source, /my\.aksara\.nativeapp\.feature\.update\.UpdatePage\(onClose=/);
     // No badge or trailing label.
@@ -61,13 +61,17 @@ test('the page keeps the feature names in English and the build number as its on
   assert.ok(order[0] > 0 && order[1] < order[2]);
 });
 
-test('updates are manual, confirmed by Android and never need privileges', () => {
+test('updates start by hand, install in the page, and leave a needed confirmation to Android', () => {
   const folder = path.join(root, app, 'feature/update');
   const source = fs.readdirSync(folder).map((file) => fs.readFileSync(path.join(folder, file), 'utf8')).join('\n');
-  assert.match(source, /setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED\)/);
+  // Owner, 2026-12-26: Android asks only where the phone insists; then its own page is opened from a button here.
+  assert.match(source, /setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED\)/);
+  assert.match(source, /STATUS_PENDING_USER_ACTION/);
+  assert.match(source, /state\.awaitingUser\)UpdateAction\(uiLabel\("Open Android's confirmation"/);
   assert.doesNotMatch(source, /WorkManager|AlarmManager|JobScheduler|Runtime\.getRuntime|ProcessBuilder|ACTION_DELETE|ACTION_UNINSTALL|\.uninstall\(|com\.google\.android/);
   const manifest = read('android-native/app/src/main/AndroidManifest.xml');
   assert.match(manifest, /REQUEST_INSTALL_PACKAGES/);
+  assert.match(manifest, /UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
   assert.match(manifest, /\.feature\.update\.UpdateReceiver" android:exported="false"/);
   assert.match(manifest, /\.feature\.update\.UpdateDownloadService" android:exported="false" android:foregroundServiceType="dataSync"/);
   // Only the page and the notification's Cancel act on the updater; opening the app does nothing.

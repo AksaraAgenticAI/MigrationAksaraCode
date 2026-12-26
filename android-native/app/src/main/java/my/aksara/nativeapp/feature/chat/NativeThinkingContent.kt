@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,18 +31,9 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
     val modeDescription=uiLabel("Thinking Mode","Mod pemikiran")
     Column(Modifier.fillMaxWidth().semantics{contentDescription=modeDescription},verticalArrangement=Arrangement.spacedBy(5.dp)){
         thinkingModeIds.forEachIndexed{index,id->
-            val tint=aksaraMotionColor(AksaraSemanticColour.status(thinkingModeLabel(id)))
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-                Row(Modifier.fillMaxWidth().background(if(active==index)AksaraUnifiedGlass.primary.copy(alpha=.16f) else Color.Transparent)
-                    .aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}
-                    .semantics{selected=active==index}.padding(horizontal=10.dp,vertical=11.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                        AksaraText(thinkingModeLabel(id),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass.primary)
-                        AksaraText(thinkingModeDescription(id),size=12f,line=16f,color=AksaraUnifiedGlass.secondary)
-                    }
-                    if(active==index) AksaraText(uiLabel("Selected","Dipilih"),size=AksaraTypeRole.STATUS.size,weight=550,color=tint)
-                }
+            AksaraSettingsCluster(readable=true){
+                AksaraSettingsLine(thinkingModeLabel(id),null,thinkingModeDescription(id),
+                    Modifier.aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}.semantics{selected=active==index},enabled||active==index){AksaraChoiceMark(active==index)}
             }
         }
     }

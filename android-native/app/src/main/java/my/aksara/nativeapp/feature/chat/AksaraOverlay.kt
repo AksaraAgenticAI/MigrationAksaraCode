@@ -1,8 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.keyframes
-
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -51,17 +48,32 @@ import my.aksara.nativeapp.feature.library.NovelContent
         my.aksara.nativeapp.core.linux.CortexSharedWorkspace(onClose,onAttachWorkspace)
         return
     }
+    if(kind=="connection"||kind=="thinking") {
+        var expandedProviderId by remember(kind){mutableStateOf("")}
+        fun back(){if(expandedProviderId.isNotBlank())expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId) else onClose()}
+        val progress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
+        CompositionLocalProvider(LocalFluidityBackProgress provides progress) {
+            AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,open=true) {
+                Column(Modifier.fillMaxWidth().padding(horizontal=10.dp)) {
+                    AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId)?:if(AdaptiveMenuRoutes.isHybrid(expandedProviderId)||expandedProviderId.isBlank())"AI Models" else ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId,onBack={back()})
+                    Spacer(Modifier.height(10.dp))
+                    Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
+                        AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,onExpandedChange={expandedProviderId=it},overviewScrollable=true,onMode=onMode)
+                    }
+                }
+            }
+        }
+        return
+    }
     val margins=aksaraDeviceMargins()
     val haze=LocalBackdrop.current
     // Modal lens samples the original scene.
     val passiveDialog=kind !in setOf("voice","voice-audio")
     val animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy
     var closing by remember(kind){mutableStateOf(false)}
-    var expandedProviderId by remember(kind){mutableStateOf("")}
     val latestClose by rememberUpdatedState(onClose)
     val requestClose:()->Unit={
-        if(expandedProviderId.isNotBlank())expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId)
-        else if(!closing){
+        if(!closing){
             if(animateClose)closing=true else onClose()
         }
     }
@@ -73,14 +85,12 @@ import my.aksara.nativeapp.feature.library.NovelContent
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h=maxHeight
-        Box(Modifier.fillMaxSize().background(AksaraModalStyle.scrim).clickable(onClick=requestClose))
-        fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId)}
-        val compactConnection=kind=="connection"
-        val wrapModal=kind in setOf("thinking","voice-permission","voice-permission-audio")||compactConnection
-        val height=when(kind){"response-details"->minOf(600.dp,h-36.dp);"connection"->minOf(if(expandedProviderId.isBlank()||expandedProviderId==AdaptiveMenuRoutes.FREE||expandedProviderId==AdaptiveMenuRoutes.DREAMING) 650.dp else 315.dp,h-36.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio","studio-video"->minOf(800.dp,h-24.dp);"novel"->minOf(750.dp,h-32.dp);else->minOf(650.dp,h-60.dp)}
+        Box(Modifier.fillMaxSize().clickable(onClick=requestClose))
+        val wrapModal=kind in setOf("voice-permission","voice-permission-audio")
+        val height=when(kind){"response-details"->minOf(600.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio","studio-video"->minOf(800.dp,h-24.dp);"novel"->minOf(750.dp,h-32.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
-        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight().then(if(compactConnection)Modifier.heightIn(max=height) else Modifier) else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
+        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).aksaraModalEntrance().then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
             radius=if(kind=="voice-permission")24.dp else AksaraModalStyle.radius,blur=AksaraModalStyle.blur,
             role=LiquidGlassRole.Modal,
             border=AksaraModalStyle.border) {
@@ -98,14 +108,10 @@ import my.aksara.nativeapp.feature.library.NovelContent
                         AksaraButton(uiLabel("Enable Microphone","Aktifkan Mikrofon"),{onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")},Modifier.weight(.63f))
                     }
                 } else {
-                    val title=when(kind){"response-details"->"Intelligence Inspector";"connection"->"AI Models";"thinking"->"AI Models";"studio"->"Generate Image";"studio-video"->"Generate Video";"novel"->"Baca Novel";else->kind}
-                    AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId) ?: if(AdaptiveMenuRoutes.isHybrid(expandedProviderId)||kind=="thinking")title else if(kind in setOf("connection","thinking") && expandedProviderId.isNotBlank())ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId else title,onBack=requestClose)
+                    val title=when(kind){"response-details"->"Intelligence Inspector";"studio"->"Generate Image";"studio-video"->"Generate Video";"novel"->"Baca Novel";else->kind}
+                    AksaraDialogHeader(title,onBack=requestClose)
                     when(kind) {
                         "response-details" -> AksaraIntelligenceInspector(state,selectedAnswer)
-                        "connection" -> Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
-                            AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                onExpandedChange={expandedProviderId=it},onMode=onMode)
-                        }
                         "studio","studio-video" -> {
                             val image=uiLabel("Image","Imej")
                             val video="Video"
@@ -115,13 +121,6 @@ import my.aksara.nativeapp.feature.library.NovelContent
                             if(kind=="studio")StudioContent() else my.aksara.nativeapp.feature.studio.video.GenerateVideoContent()
                         }
                         "novel" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { NovelContent() }
-                        "thinking" -> {
-                            Spacer(Modifier.height(12.dp))
-                            Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
-                                AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,
-                                    onExpandedChange={expandedProviderId=it},onMode=onMode)
-                            }
-                        }
                     }
                 }
             }
@@ -130,25 +129,5 @@ import my.aksara.nativeapp.feature.library.NovelContent
         if(closing) Box(Modifier.matchParentSize().pointerInput(Unit){
             awaitPointerEventScope { while(true){awaitPointerEvent().changes.forEach{it.consume()}} }
         })
-    }
-}
-
-/** Fast, spring-style entrance scoped to the Adaptive AI overview only. */
-@Composable
-private fun Modifier.adaptiveOverviewEntrance(): Modifier {
-    val allowMotion = aksaraMotionAllowed()
-    if(!allowMotion) return this
-    val scale = remember { Animatable(.94f) }
-    LaunchedEffect(Unit) {
-        scale.animateTo(1f, keyframes {
-            durationMillis = 220
-            1.012f at 145
-            1f at 220
-        })
-    }
-    return graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
-        alpha = ((scale.value - .94f) / .06f).coerceIn(.65f, 1f)
     }
 }

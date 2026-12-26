@@ -75,7 +75,7 @@ test("one app-owned capture feeds the Android recogniser; endpoints restart reco
 
 test("Askesis download progress has one owner and one label in the model sheet",()=>{
  const menu=read("feature/chat/AdaptiveMenuContent.kt");
- const sheet=menu.slice(menu.indexOf("fun AskesisMemoryContent"),menu.indexOf("fun AdaptiveQualifier"));
+ const sheet=menu.slice(menu.indexOf("fun AskesisMemoryContent"),menu.indexOf("fun AskesisStateRow"));
  assert.match(sheet,/LocalChatRuntime\.download\(app,id,owner::report\)/);
  assert.match(sheet,/owner\.error/);
  assert.equal((sheet.match(/owner\.progress/g)||[]).length,1);

@@ -69,7 +69,7 @@ internal fun AksaraReportIssuePage(){
     var error by remember{mutableStateOf("")}
     var result by remember{mutableStateOf<AksaraReportResponse?>(null)}
 
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
         val categories=listOf("bug" to "Bug","feature" to "Feature","ui" to "UI","other" to "Other")
         AksaraModeSegments(categories.map{it.second},categories.first{it.first==category}.second,!submitting){label->
             category=categories.first{it.second==label}.first
@@ -78,52 +78,39 @@ internal fun AksaraReportIssuePage(){
         ReportInput(description,{description=it},uiLabel("Describe the issue or suggestion","Terangkan masalah atau cadangan"),singleLine=false)
         AksaraButton(if(submitting)uiLabel("Submitting…","Menghantar…") else uiLabel("Submit","Hantar"),{
             warning=true
-        },Modifier.fillMaxWidth(),height=38.dp,size=10.5f,enabled=!submitting&&result==null&&title.trim().length>=8&&description.trim().length>=20)
-        if(error.isNotBlank())AksaraText(error,size=10f,line=14f,color=AksaraSemanticColour.error)
+        },Modifier.fillMaxWidth(),height=50.dp,size=14f,enabled=!submitting&&result==null&&title.trim().length>=8&&description.trim().length>=20)
+        if(error.isNotBlank())AksaraText(error,size=13f,line=18f,color=AksaraSemanticColour.error)
         result?.let{item->
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
-                Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraText(uiLabel("Report submitted","Laporan berjaya dihantar")+" · #${item.number}",size=11f,weight=650,color=AksaraSemanticColour.success)
-                    AksaraButton("Open GitHub Issue",{uriHandler.openUri(item.url)},Modifier.fillMaxWidth(),height=34.dp,size=10f)
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,border=Color.Transparent){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    AksaraText(uiLabel("Report submitted","Laporan berjaya dihantar")+" · #${item.number}",size=14f,weight=650,color=AksaraSemanticColour.success)
+                    AksaraButton("Open GitHub Issue",{uriHandler.openUri(item.url)},Modifier.fillMaxWidth(),height=44.dp,size=13f)
                 }
             }
         }
     }
-    if(warning){
-        AksaraNativeGlassDialog(onDismissRequest={if(!submitting)warning=false}) {
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
-                Column(Modifier.fillMaxWidth().padding(17.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                    AksaraText(uiLabel("Public report","Laporan awam"),size=15f,weight=700,color=AksaraSemanticColour.primary)
-                    AksaraText(uiLabel("This report will be published publicly. Continue?","Laporan ini akan diterbitkan secara umum. Teruskan?"),size=12f,line=18f)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraButton("Cancel",{warning=false},Modifier.weight(1f),height=36.dp,size=10f,enabled=!submitting)
-                        AksaraButton(if(submitting)uiLabel("Submitting…","Menghantar…") else uiLabel("Submit","Hantar"),{
-                            warning=false
-                            submitting=true
-                            error=""
-                            scope.launch{
-                                try{result=AksaraReportClient.submit(category,title.trim(),description.trim())}
-                                catch(e:Exception){error=e.message?: "The report could not be sent."}
-                                finally{submitting=false}
-                            }
-                        },Modifier.weight(1f),height=36.dp,size=10f,enabled=!submitting)
-                    }
-                }
+    if(warning)AksaraConfirmDialog("Public report","Laporan awam",uiLabel("This report will be published publicly. Continue?","Laporan ini akan diterbitkan secara umum. Teruskan?"),
+        uiLabel("Submit","Hantar"),{warning=false},{
+            submitting=true
+            error=""
+            scope.launch{
+                try{result=AksaraReportClient.submit(category,title.trim(),description.trim())}
+                catch(e:Exception){error=e.message?: "The report could not be sent."}
+                finally{submitting=false}
             }
-        }
-    }
+        })
 }
 
 @Composable
 private fun ReportInput(value:String,onValue:(String)->Unit,hint:String,singleLine:Boolean){
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
-        Box(Modifier.fillMaxWidth().padding(horizontal=11.dp,vertical=9.dp)){
-            if(value.isEmpty())AksaraText(hint,size=10.5f,color=AksaraUnifiedGlass.secondary)
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=22.dp,border=Color.Transparent,refractionScale=.7f,readable=true){
+        Box(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=13.dp)){
+            if(value.isEmpty())AksaraText(hint,size=14f,line=21f,color=AksaraUnifiedGlass.secondary)
             BasicTextField(
                 value=value,onValueChange={onValue(it.take(if(singleLine)120 else 4000))},
-                modifier=Modifier.fillMaxWidth().heightIn(min=if(singleLine)22.dp else 112.dp),
+                modifier=Modifier.fillMaxWidth().heightIn(min=if(singleLine)22.dp else 150.dp),
                 singleLine=singleLine,
-                textStyle=AksaraTypography.style(12f,18f,color=AksaraUnifiedGlass.primary),
+                textStyle=AksaraTypography.style(14f,21f,color=uiTextColor(AksaraUnifiedGlass.primary)),
                 cursorBrush=androidx.compose.ui.graphics.SolidColor(AksaraColors.foregroundInk)
             )
         }

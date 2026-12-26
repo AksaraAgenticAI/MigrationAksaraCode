@@ -170,24 +170,24 @@ test("ordinary vector icons follow the selected swatch and protected identity ma
   assert.match(vector,/!navigationInk \|\| !hasGlyph/);
   assert.doesNotMatch(renderer,/tintedIcon|tintedAsset|rememberHumanisticDetailMask/);
   const customize=read(p+"feature/chat/AksaraCustomize.kt");
-  assert.match(customize,/ColorEditor\(uiLabel\("Icon Color","Warna Ikon"\)/);
-  assert.match(customize,/ColorEditor\(uiLabel\("Font Color","Warna Fon"\)/);
+  assert.match(customize,/AksaraGroupLabel\(uiLabel\("Icon Color","Warna Ikon"\)\)\s*ColorEditor\(/);
+  assert.match(customize,/AksaraGroupLabel\(uiLabel\("Font Color","Warna Fon"\)\)\s*ColorEditor\(/);
   // One editor draws both palettes; Reset to Default in Customize is the only reset.
-  assert.equal((customize.match(/ColorEditor\(uiLabel/g)||[]).length,2);
+  assert.equal((customize.match(/ColorEditor\(/g)||[]).length,3,"its declaration and the two palettes");
   assert.doesNotMatch(customize,/Theme default|onDefault|uiLabel\("White"/);
   assert.match(customize,/uiLabel\("Reset to Default"/);
 });
 
 test("physical QA modal and wallpaper list preserve touch and avoid full-size bitmap decoding",()=>{
   const modal=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt");
-  assert.ok(modal.includes("indication=null,onClick=requestClose"));
+  assert.ok(modal.includes("indication=null){if(!open)requestClose()}"));
   const customize=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
   assert.ok(customize.includes("WallpaperPicture(id,controller)"));
   assert.ok(customize.includes('"custom" to uiLabel("Imported Photo"'));
   assert.ok(customize.includes("withContext(Dispatchers.IO)"));
   assert.ok(customize.includes("inSampleSize=sample"));
-  assert.ok(customize.includes('AksaraSettingsRow("Liquid Glass","layers"'));
-  assert.ok(customize.includes('AksaraSettingsRow("Bahasa Melayu","globe"'));
+  assert.ok(customize.includes('ThemeCard(id,title,appearance.theme==id,controller'));
+  assert.ok(customize.includes('AksaraSettingsChoice("Bahasa Melayu","globe",appearance.language=="ms"'));
 });
 
 
@@ -242,7 +242,7 @@ test("post-install Cortex profiles and attachments use existing artwork owners",
 test("physical QA distinct account, import and message inspection actions",()=>{
  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
  const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
- assert.ok(read(p+"feature/chat/AksaraLocalAccount.kt").includes('uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline"'));
+ assert.ok(read(p+"feature/chat/AksaraLocalAccount.kt").includes('uiLabel("Change Profile Picture","Ubah Gambar Profil"),"camera"'));
  assert.ok(read(p+"feature/chat/AksaraCustomize.kt").includes('icon="upload",enabled=!importing'));
  assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('MessageContextAction("Details","inspector",onDetails)'));
  assert.ok(require("./lib/ui-source.cjs").cortexWorkspace().includes('MessageContextAction("Details","inspector")'));

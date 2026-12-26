@@ -20,6 +20,7 @@ import java.util.Date
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import my.aksara.nativeapp.core.design.backgroundUiLabel
+import my.aksara.nativeapp.feature.prayer.PrayerAlarms
 import my.aksara.nativeapp.feature.today.TodayPrayer
 import my.aksara.nativeapp.feature.today.TodayRepository
 import my.aksara.nativeapp.feature.today.TodayWeather
@@ -78,6 +79,7 @@ internal object AksaraWidgetSnapshot {
         val days=prayer.days+(date to prayer.times.map{it.second})
         prefs(context).edit().putString("timetable",WidgetPrayer(prayer.zone,days).json()).apply()
         AksaraHomeWidget.refresh(context,AksaraTodayWidget(),AksaraPrayerWidget())
+        PrayerAlarms.schedule(context)
     }
     fun publishWeather(context:Context,weather:TodayWeather,city:String?,at:Long,where:Location?=null){
         val prefs=prefs(context)

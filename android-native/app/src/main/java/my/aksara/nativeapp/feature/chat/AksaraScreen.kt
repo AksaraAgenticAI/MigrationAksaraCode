@@ -1036,6 +1036,9 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             "dashboard"->open("dashboard")
             // The Weather widget.
             "weather"->open("weather")
+            // A prayer notification, and its Qibla button.
+            "prayer"->open("settings:Prayer Times")
+            "qibla"->open("settings:Qibla")
             "memory-summary"->open("settings:memory-summary")
             else->overlay=null
         }
@@ -1570,8 +1573,8 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     val duration=attachment.durationMs?.let{ms->val seconds=ms/1000;String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60)}
     if(thumbnail!=null) Box(Modifier.size(width=96.dp,height=112.dp).clip(RoundedCornerShape(14.dp))){
         Image(thumbnail,contentDescription=attachment.name,modifier=Modifier.fillMaxSize(),contentScale=if(mime=="application/pdf")ContentScale.Fit else ContentScale.Crop)
-        if(duration!=null)AksaraText(duration,Modifier.align(Alignment.BottomStart).background(Color.Black.copy(alpha=.65f),RoundedCornerShape(6.dp)).padding(4.dp),size=10f,color=Color.White)
-        Box(Modifier.align(Alignment.TopEnd).size(40.dp).background(Color.Black.copy(alpha=.55f),CircleShape).aksaraBouncyClick(onClick=onRemove).semantics{contentDescription=removeLabel},contentAlignment=Alignment.Center){AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)}
+        if(duration!=null)AksaraText(duration,Modifier.align(Alignment.BottomStart).background(Color.White.copy(alpha=.82f),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=3.dp),size=11f,weight=600,color=Color(0xFF2B2520))
+        Box(Modifier.align(Alignment.TopEnd).size(40.dp).background(Color.White.copy(alpha=.82f),CircleShape).aksaraBouncyClick(onClick=onRemove).semantics{contentDescription=removeLabel},contentAlignment=Alignment.Center){AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)}
     } else AksaraGlassSurface(Modifier.widthIn(max=220.dp),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
         Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraIcon(when{mime.startsWith("audio/")->"audio";mime.startsWith("video/")->"video";mime.startsWith("image/")->"attachment-gallery";else->"attachment-folder-open"},Modifier.size(23.dp),AksaraUnifiedGlass.primary)
