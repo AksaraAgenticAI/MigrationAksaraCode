@@ -1,8 +1,9 @@
-Aksara's Dynamic Island shows the line being sung. Mochy already writes timed lyrics into its session's extras for one
-phone maker's music card. The same place now answers Aksara too, one song at a time and only when it asks.
+Aksara's Dynamic Island and Main Chat show the words being sung. Mochy already writes timed lyrics into its session's extras
+for one phone maker's music card. Aksara gets its own answer there, one song at a time and only when it asks, with the time
+of every word where the source of the lyrics has it.
 
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
-index 71231af..5689202 100644
+index 71231af..e6eeba6 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
 @@ -109,6 +109,7 @@ constructor(
@@ -43,7 +44,7 @@ index 71231af..5689202 100644
 +                null
 +            }
 +            if (service.currentMediaMetadata.value?.id == song.id) {
-+                session.setSessionExtras(OriginCard.withLyrics(session.sessionExtras, song.id, OriginCard.lrc(lines)))
++                session.setSessionExtras(OriginCard.withTimedLyrics(session.sessionExtras, song.id, OriginCard.timedLrc(lines)))
 +            }
 +        }
 +    }
@@ -52,16 +53,60 @@ index 71231af..5689202 100644
      private fun connectOriginCard(session: MediaLibrarySession) {
          if (originCard != null) return
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
-index 18a257a..eaf4a89 100644
+index 18a257a..11fcead 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
-@@ -48,6 +48,9 @@ internal object OriginCard {
+@@ -15,6 +15,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+ import androidx.media3.session.SessionCommand
+ import com.mochyy.mochymusic.car.CarLyricLines
+ import com.mochyy.mochymusic.car.CarLyricsSource
++import com.mochyy.mochymusic.lyrics.LyricsUtils
+ import com.mochyy.mochymusic.constants.SongSortType
+ import com.mochyy.mochymusic.db.MusicDatabase
+ import kotlinx.coroutines.CancellationException
+@@ -48,6 +49,11 @@ internal object OriginCard {
      // the loop button sends this, with the mode it wants next under KeyLoopMode
      val PlayModeCommand = SessionCommand("vivomusicmix.media.action.PLAY_MODE", Bundle.EMPTY)
  
-+    // Aksara's own island asks for the words of the song that is playing; the answer goes where the card reads them
++    // Aksara's own island asks for the words of the song that is playing; the answer has keys of its own, because the card does not know the times of words
 +    val LyricsCommand = SessionCommand("my.aksara.media.action.LYRICS", Bundle.EMPTY)
++    private const val ExtraTimedId = "my.aksara.media.extra.LYRICS_SONG"
++    private const val ExtraTimedLyrics = "my.aksara.media.extra.LYRICS"
 +
      // the lyrics go in the session's extras, as lrc; the misspellings are the card's own
      private const val ExtraAction = "vivomusicmix.meida.extra.key.action"
      private const val ActionLyricsChanged = "vivomusicmix.extra.lrc_change"
+@@ -156,6 +162,33 @@ internal object OriginCard {
+         }
+     }
+ 
++    // Aksara: the same lines, and inside a line the time each word starts and ends where the source knows it: [00:12.50]<00:12.50>So<00:12.70> <00:12.80>far<00:13.40>
++    fun timedLrc(lyrics: CarLyricLines?): String {
++        if (lyrics == null || !lyrics.synced) return ""
++        fun stamp(ms: Long): String {
++            val at = (ms - lyrics.offsetMs).coerceAtLeast(0)
++            return "%02d:%02d.%02d".format(Locale.ROOT, at / 60_000, at / 1_000 % 60, at % 1_000 / 10)
++        }
++        return lyrics.lines.joinToString("\n") { line ->
++            val text = line.text.replace('\n', ' ')
++            val pieces = line.syllables ?: line.words.orEmpty()
++            val timed = StringBuilder()
++            var written = 0
++            LyricsUtils.wordCharRanges(text, pieces).forEachIndexed { index, range ->
++                if (range.isEmpty()) return@forEachIndexed
++                timed.append(text, written, range.first).append('<').append(stamp((pieces[index].startTime * 1000).toLong())).append('>')
++                    .append(text, range.first, range.last + 1).append('<').append(stamp((pieces[index].endTime * 1000).toLong())).append('>')
++                written = range.last + 1
++            }
++            "[${stamp(line.time)}]" + timed.append(text, written, text.length)
++        }
++    }
++
++    fun withTimedLyrics(extras: Bundle, mediaId: String, lrc: String) = Bundle(extras).apply {
++        putString(ExtraTimedId, mediaId)
++        putString(ExtraTimedLyrics, lrc)
++    }
++
+     fun withLyrics(extras: Bundle, mediaId: String, lrc: String) = Bundle(extras).apply {
+         putString(ExtraAction, ActionLyricsChanged)
+         putString(ExtraMediaId, mediaId)

@@ -44,6 +44,8 @@ internal data class IslandMedia(val title:String,val artist:String="",val playin
     val canStop:Boolean=false,val canSeek:Boolean=false,
     /** Asked to play and still loading: nothing is heard yet and its time stands still. */
     val loading:Boolean=false) {
+    /** Whether [other], read later, says nothing new: the same song, going on as this already does. */
+    fun foretells(other:IslandMedia,now:Long)=moves&&kotlin.math.abs(position(now)-other.position(now))<150L&&copy(positionMs=other.positionMs,updatedAtMs=other.updatedAtMs)==other
     /** The same song, gone to [target]: shown at once, before the player has said so itself. */
     fun movedTo(target:Long,now:Long)=copy(positionMs=target,updatedAtMs=now)
     val moves:Boolean get()=playing&&!loading&&updatedAtMs>0
@@ -55,38 +57,52 @@ internal data class IslandMedia(val title:String,val artist:String="",val playin
         return (positionMs+moved).coerceIn(0L,if(durationMs>0)durationMs else Long.MAX_VALUE)
     }
 }
-/** One line of a song and when it is sung. A line without words is a pause in the singing. */
-internal data class LyricLine(val atMs:Long,val text:String)
+/** One line of a song and when it is sung. A line without words is a pause in the singing. [marks] are the times inside it, where the source knows them. */
+internal data class LyricLine(val atMs:Long,val text:String,val marks:List<LyricMark> = emptyList())
+/** The singing has come to [letter] of the line at [atMs]. */
+internal data class LyricMark(val letter:Int,val atMs:Long)
+/** How early a line lights up, the same as in Mochy's own player: the eye needs a moment before the voice. */
+internal const val LYRIC_LEAD_MS=300L
+private val lyricMark=Regex("""<(\d{1,3}):(\d{2})\.(\d{2})>""")
 private val lyricLine=Regex("""\[(\d{1,3}):(\d{2})[.:](\d{2})](.*)""")
-internal fun parseLyricLines(lrc:String):List<LyricLine> = lrc.lineSequence().mapNotNull{lyricLine.matchEntire(it.trim())?.destructured?.let{(minutes,seconds,hundredths,text)->
-    LyricLine(minutes.toLong()*60_000+seconds.toLong()*1_000+hundredths.toLong()*10,text.trim())}}.sortedBy{it.atMs}.toList()
+private fun lyricTime(minutes:String,seconds:String,hundredths:String)=minutes.toLong()*60_000+seconds.toLong()*1_000+hundredths.toLong()*10
+internal fun parseLyricLines(lrc:String):List<LyricLine> = lrc.lineSequence().mapNotNull{lyricLine.matchEntire(it.trim())?.destructured?.let{(minutes,seconds,hundredths,raw)->
+    val marks=ArrayList<LyricMark>();val words=StringBuilder();val sung=raw.trim();var from=0
+    for(found in lyricMark.findAll(sung)){
+        words.append(sung,from,found.range.first);from=found.range.last+1
+        val at=found.destructured.let{(m,s,h)->lyricTime(m,s,h)}
+        // Voices that overlap can name a time twice or out of order; the light only goes forward.
+        marks+=LyricMark(words.length,maxOf(at,marks.lastOrNull()?.atMs?:0L))
+    }
+    LyricLine(lyricTime(minutes,seconds,hundredths),words.append(sung,from,sung.length).toString().trimEnd(),marks)}}.sortedBy{it.atMs}.toList()
 /** The line being sung, or -1 before the first one. */
 internal fun List<LyricLine>.lineAt(position:Long):Int = indexOfLast{it.atMs<=position}
 
 /** Follows the song and wakes only when the line changes. */
 @Composable internal fun rememberLyricLine(media:IslandMedia?):Int {
-    var line by remember(media?.lyrics){mutableIntStateOf(media?.lyrics?.lineAt(media.position(AksaraMonotonicClock.nowMillis()))?:-1)}
+    var line by remember(media?.lyrics){mutableIntStateOf(media?.lyrics?.lineAt(media.position(AksaraMonotonicClock.nowMillis())+LYRIC_LEAD_MS)?:-1)}
     LaunchedEffect(media){
         val lyrics=media?.lyrics?.takeIf{it.isNotEmpty()}?:return@LaunchedEffect
         while(true){
             val now=AksaraMonotonicClock.nowMillis()
-            line=lyrics.lineAt(media.position(now))
+            line=lyrics.lineAt(media.position(now)+LYRIC_LEAD_MS)
             val next=lyrics.getOrNull(line+1)?:break
-            delay((media.millisUntil(next.atMs,now)?:break).coerceAtLeast(16L))
+            delay((media.millisUntil(next.atMs-LYRIC_LEAD_MS,now)?:break).coerceAtLeast(16L))
         }
     }
     return line
 }
 
 /** The line before, the line being sung and the next one. The block keeps its height, so the controls below stay still. */
-@Composable private fun IslandLyrics(lyrics:List<LyricLine>,line:Int){
+@Composable private fun IslandLyrics(media:IslandMedia,line:Int){
+    val lyrics=media.lyrics
     Column(Modifier.fillMaxWidth().semantics{testTag="island-lyrics"},verticalArrangement=Arrangement.spacedBy(3.dp)){
         for(offset in -1..1){
             val sung=offset==0
             val text=lyrics.getOrNull(line+offset)?.text.orEmpty().ifEmpty{if(sung)"♪" else ""}
-            AksaraText(text,Modifier.fillMaxWidth().heightIn(min=if(sung)24.dp else 19.dp).aksaraMotionChange(line),size=if(sung)15.5f else 12f,line=if(sung)22f else 18f,weight=if(sung)650 else 500,
-                maxLines=if(sung)2 else 1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                color=uiExternalStatusTextColor(if(sung)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary))
+            if(sung)SungLine(media,line,text,aksaraResolvedTextStyle(15.5f,22f,650,uiExternalStatusTextColor(AksaraUnifiedGlass.primary)),2,Modifier.fillMaxWidth().heightIn(min=24.dp).aksaraMotionChange(line))
+            else AksaraText(text,Modifier.fillMaxWidth().heightIn(min=19.dp).aksaraMotionChange(line),size=12f,line=18f,weight=500,
+                maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
         }
     }
 }
@@ -183,7 +199,7 @@ internal fun swipeMedia(media:IslandMedia,controls:IslandMediaControls,right:Boo
                 AksaraText(media.artist.ifBlank{activity.label},size=12f,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
             }
         }
-        if(media.lyrics.isNotEmpty())IslandLyrics(media.lyrics,rememberLyricLine(media))
+        if(media.lyrics.isNotEmpty())IslandLyrics(media,rememberLyricLine(media))
         if(media.durationMs>0)IslandTimeline(media,media.position(now),seek)
         if(controls!=null)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(seek!=null&&activity.module=="streaming")10.dp else 20.dp,Alignment.CenterHorizontally)){
             // A song is turned over; a video is also gone through.

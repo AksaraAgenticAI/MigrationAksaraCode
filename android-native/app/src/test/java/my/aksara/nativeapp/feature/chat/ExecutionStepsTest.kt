@@ -126,8 +126,8 @@ class ExecutionStepsTest {
         val asked=mutableListOf<Long>();val song=IslandMedia("Song",playing=true,positionMs=5_000,updatedAtMs=1,durationMs=90_000)
         try {
             SongOnStage.controls=IslandMediaControls(null,{},{},{},{asked+=it})
-            SongOnStage.song=song;SongOnStage.goTo(30_000);assertTrue("this player cannot be moved",asked.isEmpty());assertEquals(song,SongOnStage.song)
-            SongOnStage.song=song.copy(canSeek=true);SongOnStage.goTo(30_000)
+            SongOnStage.song=song;SongOnStage.goTo(30_000,0);assertTrue("this player cannot be moved",asked.isEmpty());assertEquals(song,SongOnStage.song)
+            SongOnStage.song=song.copy(canSeek=true);SongOnStage.goTo(30_000,0)
             assertEquals(listOf(30_000L),asked);assertEquals(30_000L,SongOnStage.song!!.position(0))
         } finally {SongOnStage.song=null;SongOnStage.controls=null}
     }
@@ -152,5 +152,16 @@ class ExecutionStepsTest {
         assertEquals(listOf(LyricLine(12_500,"First"),LyricLine(16_000,""),LyricLine(62_030,"Last [live]")),lines)
         assertEquals(listOf(-1,0,1,2),listOf(0L,12_500L,20_000L,99_000L).map{lines.lineAt(it)})
         assertTrue(parseLyricLines("").isEmpty())
+        assertEquals("the times inside a line are no words of it, and never go back",
+            listOf(LyricLine(12_500,"So far",listOf(LyricMark(0,12_500),LyricMark(2,12_700),LyricMark(3,12_700),LyricMark(6,13_400)))),
+            parseLyricLines("[00:12.50]<00:12.50>So<00:12.70> <00:12.60>far<00:13.40>"))
+    }
+
+    @Test fun aSongReadAgainOnlyCountsWhenItSaysSomethingNew(){
+        val song=IslandMedia("Song",durationMs=200_000,positionMs=10_000,updatedAtMs=5_000)
+        assertTrue(song.foretells(IslandMedia("Song",durationMs=200_000,positionMs=11_000,updatedAtMs=6_000),6_000))
+        assertFalse("moved to another place",song.foretells(IslandMedia("Song",durationMs=200_000,positionMs=40_000,updatedAtMs=6_000),6_000))
+        assertFalse("paused",song.foretells(IslandMedia("Song",playing=false,durationMs=200_000,positionMs=11_000,updatedAtMs=6_000),6_000))
+        assertFalse("another song",song.foretells(IslandMedia("Next",durationMs=200_000,positionMs=11_000,updatedAtMs=6_000),6_000))
     }
 }

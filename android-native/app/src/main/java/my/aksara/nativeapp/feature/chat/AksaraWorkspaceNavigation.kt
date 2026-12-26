@@ -397,14 +397,19 @@ private fun ThoughtState.shape()=when(this){
                 else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else if(open)10.dp else 6.dp)) {
                 val headline=!open||display.media==null
-                val lyric=if(open)null else if(display.module=="music"&&SongOnStage.sung)display.media?.title?.ifBlank{null} else display.media?.takeIf{it.playing}?.let{it.lyrics.getOrNull(rememberLyricLine(it))?.text?.ifEmpty{null}}
+                val staged=display.module=="music"&&SongOnStage.sung
+                val line=if(open||staged)-1 else rememberLyricLine(display.media?.takeIf{it.playing})
+                val lyric=display.media?.lyrics?.getOrNull(line)?.text?.ifEmpty{null}
+                val title=if(open||!staged)null else display.media?.title?.ifBlank{null}
                 val player=if(display.media!=null)NativeRuntimeBus.media[display.label] else null
                 if(headline)Row(Modifier.islandSwipe(player!=null&&interactive&&active){right->
                     display.media?.let{media->player?.let{swipeMedia(media,it,right,AksaraMonotonicClock.nowMillis())}}
                 },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
-                        AksaraText(lyric?:display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(lyric?:display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)
+                        val song=display.media
+                        if(lyric!=null&&song!=null)SungLine(song,line,lyric,aksaraResolvedTextStyle(14f,14f*1.6f,550,uiExternalStatusTextColor(AksaraUnifiedGlass.primary)),1,Modifier.weight(1f).aksaraMotionChange(lyric))
+                        else AksaraText(title?:display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(title?:display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)
                         display.progress?.takeIf{!compactDownload&&'%' !in display.status}?.let{AksaraText("${it.percent}%",size=13f,weight=550,maxLines=1,softWrap=false,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
                         if(display.label!="Recovery"&&elapsedText!=null)Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
                             AksaraText(elapsedText,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true)

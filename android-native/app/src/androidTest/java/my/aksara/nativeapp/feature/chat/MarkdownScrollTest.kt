@@ -5,9 +5,24 @@ import android.text.style.StyleSpan
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.noties.markwon.core.spans.StrongEmphasisSpan
 import my.aksara.nativeapp.VisualTestActivity
 import my.aksara.nativeapp.core.storage.Message
@@ -62,5 +77,37 @@ class MarkdownScrollTest {
             }
         }
         assertTrue("replies seen: ${seen.keys}", seen.size >= 12)
+    }
+
+    /** The light of a sung line covers what has been sung and no more, on one row, over two and from right to left. */
+    @Test fun theLightOfASungLineEndsWhereTheVoiceIs() {
+        val shown = mutableStateOf("mmmmmmmmmm" to 0L)
+        compose.setContent {
+            val (text, at) = shown.value
+            // One second for each letter, and a player that stands still there.
+            val media = IslandMedia("Song", playing = false, durationMs = 100_000, positionMs = at,
+                lyrics = listOf(LyricLine(0, text, listOf(LyricMark(0, 0), LyricMark(text.length, text.length * 1_000L)))))
+            Box(Modifier.background(Color.Black)) { key(text, at) {
+                SungLine(media, 0, text, TextStyle(color = Color.White, fontSize = 20.sp, fontFamily = FontFamily.Monospace), 2, Modifier.width(260.dp).testTag("sung"))
+            } }
+        }
+        /** The brightest point in a part of the line, all in shares of its size. */
+        fun light(text: String, at: Long, x: ClosedFloatingPointRange<Float>, y: ClosedFloatingPointRange<Float> = 0f..1f): Int {
+            compose.runOnUiThread { shown.value = text to at }; compose.waitForIdle()
+            val picture = compose.onNodeWithTag("sung").captureToImage().toPixelMap()
+            fun steps(range: ClosedFloatingPointRange<Float>, size: Int) = (range.start * (size - 1)).toInt()..(range.endInclusive * (size - 1)).toInt()
+            return steps(y, picture.height).maxOf { row -> steps(x, picture.width).maxOf { (picture[it, row].red * 255).toInt() } }
+        }
+        val dim = 130..185
+        val short = "mmmmmmmmmm"
+        assertTrue("before the voice", light(short, 0, 0f..1f) in dim)
+        assertTrue("sung", light(short, 5_000, 0f..0.1f) > 235)
+        assertTrue("still to come", light(short, 5_000, 0.32f..1f) in dim)
+        assertTrue("over", light(short, 10_000, 0.32f..1f) > 235)
+        val long = "mmmmmmmmmm mmmmmmmmmm mmmmmmmmmm mmmmmmmmmm mmmmmmmmmm"
+        assertTrue("the first row is lit first", light(long, 10_000, 0f..0.3f, 0f..0.4f) > 235)
+        assertTrue("the second waits", light(long, 10_000, 0f..1f, 0.6f..1f) in dim)
+        val arabic = "\u0645\u0645\u0645\u0645\u0645\u0645\u0645\u0645\u0645\u0645"
+        for (at in 0L..10_000L step 2_500L) light(arabic, at, 0f..1f)
     }
 }

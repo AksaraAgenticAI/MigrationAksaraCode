@@ -179,8 +179,8 @@ internal class SongLyrics {
 }
 private val songLyrics=SongLyrics()
 private const val LYRICS_COMMAND="my.aksara.media.action.LYRICS"
-private const val LYRICS_SONG="vivomusicmix.extra.key.meidia_id"
-private const val LYRICS_TEXT="vivomusicmix.extra.key.lyric"
+private const val LYRICS_SONG="my.aksara.media.extra.LYRICS_SONG"
+private const val LYRICS_TEXT="my.aksara.media.extra.LYRICS"
 
 /**
  * What an island inside the app [own] shows: the work of the others, never what that app has on its own screen. A
@@ -352,9 +352,16 @@ private val announcements=BackgroundAnnouncements()
     LaunchedEffect(context,lifecycle){
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
             while(true){
-                val read=withContext(Dispatchers.Default){
+                val found=withContext(Dispatchers.Default){
                     val found=readIntegrated(context)
                     announcements.apply(found.map{it.activity},SystemClock.elapsedRealtime()).zip(found){activity,entry->entry.copy(activity=activity)}
+                }
+                // A player is read every second. A song that goes on as foretold is kept as it is, so nothing is drawn again for it.
+                val now=SystemClock.elapsedRealtime()
+                val kept=entries.associateBy{it.activity.label}
+                val read=found.map{entry->
+                    val old=kept[entry.activity.label]?.activity?.media;val new=entry.activity.media
+                    if(old!=null&&new!=null&&old.foretells(new,now))entry.copy(activity=entry.activity.copy(media=old)) else entry
                 }
                 if(read.map{it.activity to it.controls?.artwork}!=entries.map{it.activity to it.controls?.artwork})entries=read
                 delay(if(read.isEmpty())2_000L else 1_000L)
