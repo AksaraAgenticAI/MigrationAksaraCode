@@ -117,9 +117,7 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
     }
     if(!state.loaded||!state.memoryEnabled)return
     AksaraSettingsCluster {
-        val known=listOf(MemoryBook.Field.CALLED,MemoryBook.Field.NAME).firstNotNullOfOrNull{MemoryBook.read(state.memoryNotes,it).takeIf(String::isNotBlank)}
-        AksaraSettingsRow(uiLabel("About Me","Tentang Aku"),"account",{onPage(MemoryPages.ABOUT)},
-            value=listOfNotNull(known,MemoryBook.read(state.memoryNotes,MemoryBook.Field.LANGUAGE).takeIf{it.isNotBlank()}).joinToString(" · ").ifBlank{uiLabel("Name, language, answer style","Nama, bahasa, gaya jawapan")})
+        AksaraSettingsRow(uiLabel("About Me","Tentang Aku"),"account",{onPage(MemoryPages.ABOUT)})
     }
     val groups=MemoryBook.Group.entries.map{it to MemoryBook.of(entries,it)}.filter{it.second.isNotEmpty()}
     if(groups.isNotEmpty()){
@@ -127,13 +125,12 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
         AksaraSettingsCluster {
             groups.forEach{(group,rows)->
                 AksaraSettingsAlignedRow(groupTitle(group),{onPage(MemoryPages.group(group))},
-                    value=when(group){MemoryBook.Group.KNOWLEDGE,MemoryBook.Group.DECISIONS->uiLabel("From AI answers","Dari jawapan AI");MemoryBook.Group.DISAGREE->uiLabel("Pick the right one","Pilih yang betul");else->null},
                     trailing={AksaraText(rows.size.toString(),size=14f,weight=600)}){AksaraIcon(groupIcon(group),Modifier.size(21.dp),AksaraColors.foregroundInk)}
             }
         }
     }
     AksaraSettingsCluster {
-        AksaraSettingsRow(uiLabel("Dream History","Sejarah Dreaming"),"history",{onPage(MemoryPages.HISTORY)},value=last?.let{dreamResult(it)})
+        AksaraSettingsRow(uiLabel("Dream History","Sejarah Dreaming"),"history",{onPage(MemoryPages.HISTORY)})
     }
 }
 @Composable private fun AksaraGroupLabelStart(text:String)=Box(Modifier.fillMaxWidth()){AksaraGroupLabel(text)}

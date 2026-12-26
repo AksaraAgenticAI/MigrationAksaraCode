@@ -46,6 +46,8 @@ class DreamingMemoryUiTest {
     @Test fun homeSaysWhatIsKnownAndAboutMeSavesOnlyWhatWasTyped(){
         open()
         for(text in listOf("Resting","About Me","What Aksara Remembers","Answers That Disagree","Dream History"))compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        // A row says its title only; what is known is read on its page.
+        for(text in listOf("Zed","4 read"))compose.onAllNodesWithText(text,substring=true).assertCountEquals(0)
         keep("home")
         tap("About Me")
         compose.onNodeWithContentDescription("What Aksara calls you").performScrollTo().performTextInput("Zee")

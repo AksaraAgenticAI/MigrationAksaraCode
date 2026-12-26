@@ -101,7 +101,7 @@ internal fun AksaraSettings(
                                         AksaraGroupLabel(uiLabel("Memory","Memori"))
                                         AksaraSettingsCluster {
                                             AksaraSettingsSwitch(uiLabel("Memory","Memori"),state.memoryEnabled,{onMemory(it,state.memoryNotes)},canEdit,"memory")
-                                            AksaraSettingsRow("Dreaming Memory","dreaming-memory",{memoryPage=MemoryPages.HOME},value=uiLabel("About you, and what Aksara learned","Tentang kau, dan apa Aksara belajar"))
+                                            AksaraSettingsRow("Dreaming Memory","dreaming-memory",{memoryPage=MemoryPages.HOME})
                                             AksaraSettingsLine(uiLabel("Session","Sesi"),"history",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onSessions),canEdit)
                                         }
                                         AksaraGroupLabel(uiLabel("Files","Fail"))
