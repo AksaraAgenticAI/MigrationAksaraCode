@@ -133,3 +133,15 @@ test('A card never says its own name twice',()=>{
  const stem=word=>word.toLowerCase().slice(0,5);
  for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
 });
+
+test('every Explore logo is black and white', () => {
+  const folder = path.join(__dirname, '..', 'android-native/app/src/main/res/drawable');
+  const logos = fs.readdirSync(folder).filter(name => /^dashboard_.*\.xml$/.test(name));
+  assert.equal(logos.length, 21);
+  for (const name of logos) {
+    for (const [, hex] of fs.readFileSync(path.join(folder, name), 'utf8').matchAll(/"#(?:[0-9A-F]{2})?([0-9A-F]{6})"/gi)) {
+      const channels = [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16));
+      assert.ok(Math.max(...channels) - Math.min(...channels) <= 24, `${name} has the colour #${hex}`);
+    }
+  }
+});
