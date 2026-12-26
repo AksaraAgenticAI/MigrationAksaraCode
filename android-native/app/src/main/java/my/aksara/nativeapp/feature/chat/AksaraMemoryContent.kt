@@ -140,7 +140,7 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
 @Composable private fun DreamCount(count:Int,label:String,modifier:Modifier){
     Column(modifier.semantics(mergeDescendants=true){},horizontalAlignment=Alignment.CenterHorizontally){
         AksaraText(count.toString(),size=22f,line=27f,weight=650,family=AksaraTypography.heading)
-        AksaraText(label,size=12f,line=17f)
+        AksaraText(label,size=12f,line=17f,textAlign=TextAlign.Center)
     }
 }
 @Composable private fun dreamResult(dream:my.aksara.nativeapp.core.storage.DreamRecord)=listOf(
