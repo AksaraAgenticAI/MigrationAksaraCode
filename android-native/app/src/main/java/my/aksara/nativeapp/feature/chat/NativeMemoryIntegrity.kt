@@ -13,6 +13,7 @@ internal object NativeMemoryIntegrity{
     private fun normalized(raw:String)=raw.trim().replace(spaces," ").lowercase(Locale.ROOT)
     private val aliases=mapOf(
         "Identiti" to setOf("identiti","identity","nama","name","nama sendiri","own name","full name","nama penuh"),
+        "Panggilan" to setOf("panggilan","nama panggilan","nickname","preferred name","form of address"),
         "Umur" to setOf("umur","age","usia"),
         "Lokasi" to setOf("lokasi","location","residence","place of residence","current residence","current location","tempat tinggal","kediaman","lokasi kediaman","lokasi semasa"),
         "Tempat kerja" to setOf("tempat kerja","lokasi kerja","lokasi tempat kerja","workplace","work location","place of work"),

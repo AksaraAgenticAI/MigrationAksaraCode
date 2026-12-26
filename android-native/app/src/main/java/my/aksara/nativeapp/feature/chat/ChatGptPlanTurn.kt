@@ -141,7 +141,8 @@ internal class ChatGptPlanTurn(private val host: ChatTurnHost) {
     /** The encrypted archive stays authoritative. Local E5 and graph ranking is optional and never uses a remote embedding. */
     private suspend fun selectContext(turn: ChatTurn, admission: Admission): Selected {
         val useMemory = host.memoryAvailable
-        val plain = Selected(ContextPolicy.selectMemory(savedContext.memoryNotes, turn.question, savedContext.learning, enabled = useMemory))
+        val dreaming = if (useMemory) DreamingKnowledge.shareableSources(savedContext.memoryNotes, state.value.archive, savedContext.learning.factStamps) else emptySet()
+        val plain = Selected(ContextPolicy.selectMemory(savedContext.memoryNotes, turn.question, savedContext.learning, enabled = useMemory, dreamingSources = dreaming))
         if (!useMemory || admission.archive.isNotBlank() || admission.web || admission.native != null ||
             !ContextPolicy.canRankHistory(turn.question, state.value.archive.size, savedContext.memoryNotes) ||
             !NativeResourceGovernor.allowEmbeddingWork(host.app)) return plain
@@ -151,7 +152,7 @@ internal class ChatGptPlanTurn(private val host: ChatTurnHost) {
             val corpus = state.value.archive.filterNot { it.id == turn.user.id || it.id == turn.assistant.id }
             val retrieval = host.derivedContext.retrieveReady(engine, ConversationTurns.answeredPairs(turn.previous), corpus, turn.question,
                 NativeMemoryIntegrity.MEMORY_BUDGET, 24, savedContext.learning.factStamps, savedContext.memoryNotes, state.value.sessionStarts) ?: return plain
-            val notes = ContextPolicy.selectMemory(savedContext.memoryNotes, turn.question, savedContext.learning, enabled = useMemory,
+            val notes = ContextPolicy.selectMemory(savedContext.memoryNotes, turn.question, savedContext.learning, enabled = useMemory, dreamingSources = dreaming,
                 semanticTopics = if (savedContext.learning.semanticEnabled) retrieval.skillTopics else emptyList(),
                 semanticFactTopics = (retrieval.memoryTopics + ContextPolicy.semanticFactTopics(savedContext.memoryNotes,
                     retrieval.semanticMatches, savedContext.learning.factStamps)).distinct())

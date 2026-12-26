@@ -184,6 +184,7 @@ object ContextPolicy {
         setOf("job","occupation","role","pekerjaan","peranan","kerja"),
         setOf("location","lokasi","residence","tinggal","menetap"),
         setOf("cat","kucing"),
+        setOf("name","nama","identiti","identity"),
         setOf("interest","interests","minat","meminati","gemar"),
         setOf("test","tests","testing","ujian","menguji"),
         setOf("workflow","prosedur","langkah"),
@@ -223,7 +224,7 @@ object ContextPolicy {
             " => "+line.substringAfter(" => ").trim().replace(whitespace," ")
     }
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false):String {
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false,dreamingSources:Set<String> = emptySet()):String {
         if(!enabled||NativeSemanticRetrieval.blocksMemory(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
@@ -300,6 +301,10 @@ object ContextPolicy {
                 if(best!=null)scored.filter{it.second==best}.forEach{add(it.first)}
             }
         }
+        // How to address the owner is relevant to every answer, whatever its words. The full name is used only when
+        // the owner gave no form of address.
+        fun named(topic:String)=lines.lastOrNull{NativeMemoryIntegrity.revisionTopic(it)?.let(NativeMemoryIntegrity::topicKey)==topic}
+        (named("panggilan")?:named("identiti"))?.let(::add)
         val groups=listOf(preferences.iterator(),facts.iterator(),ranked.iterator())
         while(groups.any{it.hasNext()}){
             groups.forEach{if(it.hasNext())add(it.next())}
@@ -310,6 +315,8 @@ object ContextPolicy {
             Triple(i,item,tokens(item).count{it in target}*8+if(universal.containsMatchIn(item))4 else 0)
         }.filter{it.third>0}.sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenBy{it.first})
             .forEach{add(it.second)}
+        // Last, so an earlier AI answer never takes the place of something the owner said.
+        if(dreamingSources.isNotEmpty())DreamingKnowledge.relevant(notes,question,dreamingSources).forEach(::add)
         return selected.joinToString("\n")
     }
 }

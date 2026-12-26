@@ -52,7 +52,9 @@ internal class ChatInferencePayloadBuilder(
             historyAlreadySelected=historyAlreadySelected,
             personalContextLimits=personalContextLimits,
             ambientReply=ambientReply,
-            semanticFactTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticFactTopics
+            semanticFactTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticFactTopics,
+            dreamingSources=if(isolatedContext||!savedContext.memoryEnabled)emptySet() else
+                DreamingKnowledge.shareableSources(inferenceMemoryNotes,mutable.value.archive,savedContext.learning.factStamps)
         )
         val adaptiveContextAllowed=AdaptiveContextSharing.allowed(app)
         val attachmentMedia=actionOffer.attachmentMediaOnly&&actionOffer.personalMedia&&!publicOnly&&!hasEpisode

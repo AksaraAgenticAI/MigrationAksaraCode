@@ -115,7 +115,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(mcp,/else\s*->\s*WorkspaceNoticeKind\.MCP_CONNECTION_FAILED/);
   assert.match(mcp,/NativeRuntimeBus\.publishNotice\(kind\)/);
   assert.doesNotMatch(mcp,/Toast\.makeText/);
-  assert.match(settings,/AksaraSettingsRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
+  assert.match(settings,/AksaraSettingsRow\("Dreaming Memory","dreaming-memory",\{memoryPage=MemoryPages\.HOME\}/);
   assert.match(settings,/AksaraSettingsLine\(uiLabel\("Clear Memory","Kosongkan Memori"\),"trash",null,Modifier\.aksaraBouncyClick\(enabled=canEdit\)\{confirmClearMemory=true\},canEdit,AksaraSemanticColour\.error\)/);
   assert.match(settings,/if\(confirmClearMemory\)AksaraConfirmDialog\("Clear Memory"[\s\S]*?\{confirmClearMemory=false\},onClearMemory,destructive=true\)/);
   const screen=read(main+"feature/chat/AksaraScreen.kt");

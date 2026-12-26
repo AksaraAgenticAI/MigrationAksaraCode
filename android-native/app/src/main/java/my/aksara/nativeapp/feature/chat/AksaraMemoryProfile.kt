@@ -49,7 +49,7 @@ internal object AksaraMemoryProfile {
     )
     // General owner command envelope; the memory fields themselves are open-ended.
     // Never treat a management instruction as a new factual note.
-    private val managementPrefix=Regex("""^(?:(?:tolong|please)\s+)?(?:simpan|save|ubah|kemas kini|update|edit|betulkan|correct|buang|padam|hapus|delete|remove|ganti|replace)\s+(?:(?:dalam|in|the)\s+)?(?:memory summary|ringkasan memori|memori|memory)\b""",RegexOption.IGNORE_CASE)
+    private val managementPrefix=Regex("""^(?:(?:tolong|please)\s+)?(?:simpan|save|ubah|kemas kini|update|edit|betulkan|correct|buang|padam|hapus|delete|remove|ganti|replace)\s+(?:(?:dalam|in|the)\s+)?(?:dreaming memory|memory summary|ringkasan memori|memori|memory)\b""",RegexOption.IGNORE_CASE)
     internal fun isManagementRequest(question:String):Boolean=managementPrefix.containsMatchIn(question.trim())
     fun isExplicitSave(question:String):Boolean = isManagementRequest(question)||explicitSavePrefix.containsMatchIn(question.trim()) || explicitNamedSave.containsMatchIn(question.trim())
     private fun editableRows(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().filter{it.isNotBlank()}
@@ -715,7 +715,7 @@ internal object AksaraMemoryProfile {
     internal fun ownerSummarySections(notes:String):List<Section> =
         sections(notes.lineSequence().filterNot(::isProviderEvidence).joinToString("\n"))
 
-    fun sections(notes:String,english:Boolean=false):List<Section>{
+    fun sections(notes:String):List<Section>{
         val groups=headings.associateWith{mutableListOf<String>()}
         for(line in NativeMemoryIntegrity.consolidate(notes).lines().map{it.trim()}.filter{it.isNotBlank()}){
             if(isProviderEvidence(line)){
@@ -727,11 +727,10 @@ internal object AksaraMemoryProfile {
                     DreamingKnowledge.Kind.CONTEXT->"Konteks Perbualan"
                     DreamingKnowledge.Kind.DISCARD->continue
                 }
-                val status=if(entry.conflict){if(english)"Conflicting reports" else "Dapatan bercanggah"}
-                    else if(english)"Unverified" else "Belum disahkan"
+                val status=if(entry.conflict)"Dapatan bercanggah" else "Belum disahkan"
                 val scope=when(entry.kind){
-                    DreamingKnowledge.Kind.FICTION->if(english)"Fiction" else "Fiksyen"
-                    DreamingKnowledge.Kind.HYPOTHESIS->if(english)"Hypothesis" else "Hipotesis"
+                    DreamingKnowledge.Kind.FICTION->"Fiksyen"
+                    DreamingKnowledge.Kind.HYPOTHESIS->"Hipotesis"
                     else->""
                 }
                 groups.getValue(heading).add(listOf(scope,entry.text,entry.provider,entry.asOf,status).filter{it.isNotBlank()}.joinToString(" · "))

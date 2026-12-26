@@ -22,7 +22,7 @@ test('adaptive rows and memory avoid duplicate surfaces',()=>{
  assert.match(menu,/groups\.filter\{[^}]*\}\.forEach\{id->[\s\S]*?AdaptiveMenuRow\(id,icon,status/);
  assert.ok(fs.existsSync('android-native/artwork/humanistic-android-resources.zip'));
  assert.doesNotMatch(s,/memory entries/);
- assert.match(read('feature/chat/AksaraMemoryContent.kt'),/memory entries/);
+ assert.match(read('feature/chat/AksaraMemoryContent.kt'),/DreamCount\(state\.learning\.pendingSources/);
  const audio=read('feature/voice/VoiceAudioPreferences.kt'),selector=read('feature/chat/AksaraModeSegments.kt');
  assert.match(audio,/AksaraCompactSelector\(uiLabel\("Audio Devices","Peranti Audio"\),listOf\("Automatic","Manual"\),if\(manual\)"Manual" else "Automatic"/);
  assert.match(audio,/VoiceAudioPreferences\.setManual\(context,choice=="Manual"\);refresh\(\)/);

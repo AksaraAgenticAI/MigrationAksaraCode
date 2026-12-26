@@ -1,0 +1,74 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import java.io.File
+import my.aksara.nativeapp.VisualTestActivity
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.storage.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+/** The Dreaming Memory pages in the real Settings window. Fixtures only: nothing is stored and no provider is contacted. */
+class DreamingMemoryUiTest {
+    @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
+    private val name="[Pengetahuan pengguna] Identiti => Zed"
+    private fun dream(text:String,source:String)=DreamingKnowledge.Entry(DreamingKnowledge.Kind.DECISION,text,source,"groq",1_766_000_000_000L,"zeta",conflict=true).row()
+    private var notes by mutableStateOf(listOf(name,"[Pilihan pengguna] Minat: kopi => Suka kopi",
+        dream("Zeta kekal guna SQLite","a1"),dream("Zeta bertukar kepada Room","a2")).joinToString("\n"))
+
+    private fun open(){
+        compose.setContent {
+            val haze=remember{HazeState()}
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
+            CompositionLocalProvider(LocalBackdrop provides haze){
+                AksaraSettings(ChatState(loaded=true,memoryEnabled=true,memoryNotes=notes,learning=LearningSnapshot(pendingSources=3,dreams=listOf(DreamRecord(1_766_000_000_000L,4,3,1)))),
+                    "",{},{_,next->notes=next},{},{},{false},{false},{},{false},{},initialSection="memory-summary")
+            }
+        }
+        compose.waitForIdle()
+    }
+    private fun keep(name:String){
+        val dir=File(compose.activity.applicationContext.getExternalFilesDir(null),"evidence").apply{mkdirs()}
+        val bitmap=compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+        File(dir,"dreaming-$name.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+    }
+    private fun tap(text:String)=compose.onNodeWithText(text).performScrollTo().performClick().also{compose.waitForIdle()}
+
+    @Test fun homeSaysWhatIsKnownAndAboutMeSavesOnlyWhatWasTyped(){
+        open()
+        for(text in listOf("Resting","About Me","What Aksara Remembers","Answers That Disagree","Dream History"))compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        keep("home")
+        tap("About Me")
+        compose.onNodeWithContentDescription("What Aksara calls you").performScrollTo().performTextInput("Zee")
+        keep("about")
+        // A dream that ends while the page is open neither clears the field nor is lost by saving.
+        compose.runOnIdle{notes+="\n[Pengetahuan pengguna] Umur => 30 tahun"}
+        compose.waitForIdle()
+        tap("Save")
+        assertTrue(notes,notes.contains("Panggilan => Zee")&&notes.contains(name)&&notes.contains("30 tahun"))
+        compose.onNodeWithText("What Aksara Remembers").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aDisputedAnswerIsSettledAndAFactIsForgotten(){
+        open()
+        tap("Answers That Disagree");keep("disagree")
+        tap("Zeta kekal guna SQLite");keep("detail")
+        tap("Keep the First")
+        assertTrue(notes.contains("SQLite"));assertFalse(notes.contains("Room"))
+        compose.runOnIdle{compose.activity.onBackPressedDispatcher.onBackPressed()};compose.waitForIdle()
+        tap("Facts and Preferences")
+        tap("Suka kopi")
+        tap("Forget")
+        compose.onAllNodesWithText("Forget").onLast().performClick();compose.waitForIdle()
+        assertFalse(notes.contains("kopi"));assertTrue(notes.contains(name))
+    }
+}

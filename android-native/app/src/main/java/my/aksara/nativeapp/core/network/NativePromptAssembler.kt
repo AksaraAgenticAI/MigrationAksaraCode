@@ -24,7 +24,7 @@ internal object NativePromptAssembler {
         // The model's live capability is what this turn actually offers, not a blanket disclaimer.
         if(chatTurn)append("\n").append(NativeActionSchema.LIVE_GROUNDING)
         append("\nOnly Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
-        if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
+        if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text. A note marked as an earlier AI answer is unverified background, not something the user said.")
         append("\nReasoning effort controls depth only, never identity or personality.")
         if(plan.optString("effort")=="high")append("\nUse rigorous reasoning; distinguish assumptions, evidence and alternatives.")
         when(plan.optString("format")){

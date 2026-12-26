@@ -124,7 +124,7 @@ test("Dreaming queues successful assistant IDs locally after archive save and ke
  assert.doesNotMatch(finalizer,/extractDreamingKnowledge|\.memoryProposal\(/);
  assert.match(vm,/deferredMemoryJob\?\.cancel\(\)[\s\S]*deferredMemoryJob=null/);
  assert.match(vm,/prepareSemanticDreaming[\s\S]*prepareDeferredMemory[\s\S]*prepareDreamingKnowledge\(archive/);
- assert.match(vm,/pendingMemorySources=emptyList\(\),pendingDreamingAnswers=emptyList\(\)[\s\S]*DreamingKnowledge\.deletedKeys/);
+ assert.match(vm,/pendingMemorySources=if\(enabled\)[\s\S]*pendingDreamingAnswers=if\(enabled\)[\s\S]*DreamingKnowledge\.deletedKeys/);
  assert.match(maintenance,/if\(!isCurrent\(\)\|\|savedContext!=before\)return null[\s\S]*DreamingKnowledge\.merge/);
  assert.match(extraction,/row\.failureClass==null[\s\S]*!row.provider.isNullOrBlank\(\)/);
  assert.doesNotMatch(extraction,/Regex\(|NativeRequestPolicy\.memoryProposalProviders/);

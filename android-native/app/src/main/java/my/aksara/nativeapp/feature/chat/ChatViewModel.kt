@@ -339,7 +339,11 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
             learning=if(!enabled&&notes.isBlank())LearningLedger() else if(!enabled||notes!=savedContext.memoryNotes)
-                savedContext.learning.copy(pendingMemorySources=emptyList(),pendingDreamingAnswers=emptyList(),
+                savedContext.learning.copy(
+                    // An edit does not cancel chats still waiting to be read: fact stamps and forgotten keys already
+                    // keep older messages from undoing it.
+                    pendingMemorySources=if(enabled)savedContext.learning.pendingMemorySources else emptyList(),
+                    pendingDreamingAnswers=if(enabled)savedContext.learning.pendingDreamingAnswers else emptyList(),
                     forgottenDreamingKnowledge=(savedContext.learning.forgottenDreamingKnowledge+
                         DreamingKnowledge.deletedKeys(beforeMemoryEdit.memoryNotes,notes)).distinct()) else savedContext.learning,
             skillLedgerRevision=if(!enabled&&notes!=savedContext.memoryNotes)0 else savedContext.skillLedgerRevision)
@@ -1137,7 +1141,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
                     archiveMutation=true
                     try{
-                        commitOwnerMemory(prepared.first,prepared.second)
+                        commitOwnerMemory(prepared.first,AksaraContinuousLearning.dreamed(prepared.first,prepared.second))
                         val beforeOwner=prepared.first.memoryNotes.lineSequence().filterNot(AksaraMemoryProfile::isProviderEvidence).joinToString("\n")
                         val afterOwner=prepared.second.memoryNotes.lineSequence().filterNot(AksaraMemoryProfile::isProviderEvidence).joinToString("\n")
                         if(beforeOwner!=afterOwner)derivedContext.ownerMemoryChanged(beforeOwner,afterOwner)

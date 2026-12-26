@@ -14,7 +14,7 @@
   {"name":"Unified Memory","section":"memory-retrieval","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/storage/VectorIndexStore.kt"],"core":true},
   {"name":"Dreaming Memory","section":"dreaming-memory","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/DreamingKnowledge.kt"],"core":true},
   {"name":"E5-Small","section":"askesis-memory","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/embedding/E5SmallEmbeddingRuntimeFactory.kt"],"core":true},
-  {"name":"Memory Summary","section":"memory-control","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMemoryContent.kt"],"core":true},
+  {"name":"About Me","section":"memory-control","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMemoryContent.kt"],"core":true},
   {"name":"Voice Chat","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceContent.kt"],"core":true},
   {"name":"Voice Notes","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/VoiceNotesContent.kt"],"core":true},
   {"name":"Sherpa ONNX","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"]},

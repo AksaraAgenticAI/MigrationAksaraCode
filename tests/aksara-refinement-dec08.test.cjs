@@ -20,7 +20,7 @@ test('Memory and reporting reuse existing actions with centered layouts and one 
  assert.match(header,/fun AksaraDialogHeader\(/);
  assert.match(header,/contentAlignment\s*=\s*Alignment\.Center/);
  assert.ok(memory.includes('horizontalAlignment=Alignment.CenterHorizontally'));
- assert.ok(memory.includes('onMemory(state.memoryEnabled,draft)'));
+ assert.ok(memory.includes('onMemory(state.memoryEnabled,notes)'));
  const report=read(chat+'AksaraReportIssue.kt'),provider=read(chat+'PersonalProviderContent.kt'),selector=read(chat+'AksaraModeSegments.kt');
  assert.ok(report.includes('AksaraModeSegments(categories.map'));
  assert.ok(provider.includes('AksaraModeSegments(modes,tab'));
