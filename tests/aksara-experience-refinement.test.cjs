@@ -95,7 +95,7 @@ test('specialized selectors share selection styles and retain disabled options',
 
 test('smart composer shares one editor, conditionally expands, and preserves canonical mode IDs',()=>{
  const screen=read(chat+'AksaraScreen.kt'),layout=read(chat+'AdaptiveComposerLayout.kt'),thinking=read(chat+'NativeThinkingContent.kt');
- const composer=screen.slice(screen.indexOf('testTagCompat("composer-form")'),screen.indexOf('AksaraModalFocusLayer(scene,modalFocus'));
+ const composer=screen.slice(screen.indexOf('testTagCompat("composer-form")'),screen.indexOf('AksaraModalFocusLayer(scene,{pages.focus.value}'));
  assert.equal((composer.match(/BasicTextField\(/g)||[]).length,1);
  assert.match(screen,/composerExpanded=screenActive&&\(composerFocused\|\|imeOpen\|\|draft.isNotEmpty\(\)/);
  assert.match(composer,/forceExpanded=composerExpanded/);
@@ -149,8 +149,8 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.match(thinking,/thinkingModeIds\.forEachIndexed/);
  assert.doesNotMatch(thinking,/AksaraGlobalSelector|textOnly/);
  assert.match(screen,/aksaraModalFocusProgress\(composerThinkingOpen\)/);
- assert.match(screen,/AksaraModalFocusLayer\(scene,thinkingFocus,Modifier.fillMaxSize\(\)\)/);
- assert.match(screen,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
+ assert.match(screen,/AksaraModalFocusLayer\(scene,\{thinkingFocus\.value\},Modifier\.fillMaxSize\(\)/);
+ assert.match(screen,/aksaraModalForeground\(\(pageFocusCovers\|\|thinkingFocusCovers\) && !flatTheme\)/);
  // The popover is now anchored by its own IME-aware bottom-aligned layout.
  // Do not require obsolete per-frame coordinate writes from the message list.
  assert.doesNotMatch(screen,/thinkingAnchorBottom|thinkingRootTop/);
@@ -206,7 +206,7 @@ test('Device feedback: stable IME handoff and content-fitting Guest bubbles',()=
  const screen=read(chat+'AksaraScreen.kt');
  assert.match(screen,/focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true/);
  assert.match(screen,/composerThinkingPending&&!imeOpen/);
- assert.match(screen,/aksaraModalForeground\(thinkingFocusVisible\)/);
+ assert.match(screen,/aksaraModalForeground\(thinkingFocusCovers\)/);
  assert.match(screen,/identityMinimum=if\(ai\)0\.dp else singleLineIdentityWidth\(/);
  assert.match(screen,/minimum=identityMinimum/);
  assert.match(screen,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);

@@ -101,10 +101,10 @@ test("Modal focus is separate from the foreground source and survives dismissal"
  const d=read(main+"core/design/AksaraDesign.kt"),m=read(main+"core/design/AksaraMotion.kt"),s=read(main+"feature/chat/AksaraScreen.kt");
  assert.match(d,/fun AksaraModalFocusLayer\(/);
  assert.match(m,/fun aksaraModalFocusProgress\(active:Boolean\)/);
- assert.match(s,/val focusVisible=overlay!=null \|\| modalFocus>\.001f/);
- assert.match(s,/AksaraModalFocusLayer\(scene,modalFocus,Modifier.fillMaxSize\(\)\)/);
- const focus=s.indexOf('AksaraModalFocusLayer(scene,modalFocus');
- const modal=s.indexOf('if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene',focus);
+ assert.match(s,/val focusVisible=overlay!=null \|\| pageFocusVisible/);
+ assert.match(s,/AksaraModalFocusLayer\(scene,\{pages\.focus\.value\},Modifier\.fillMaxSize\(\),takesTouch=overlay!=null\)/);
+ const focus=s.indexOf('AksaraModalFocusLayer(scene,{pages.focus.value}');
+ const modal=s.indexOf('fun Content()=CompositionLocalProvider(LocalBackdrop provides scene',focus);
  assert.ok(focus>=0 && modal>focus);
  // Attachment and Voice & Audio now share the same wallpaper-focus modal owner.
  const attachment=s.indexOf('if(overlay=="attachments") AttachmentsPopover',modal);

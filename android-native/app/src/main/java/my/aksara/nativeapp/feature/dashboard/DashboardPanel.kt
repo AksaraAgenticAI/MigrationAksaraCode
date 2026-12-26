@@ -94,18 +94,25 @@ private val panelRadius=28.dp
     val scope=rememberCoroutineScope()
     val motion=aksaraMotionAllowed()
     // 1 is fully off screen, 0 is open.
-    val hidden=remember{Animatable(if(motion)1f else 0f)}
-    LaunchedEffect(Unit){hidden.animateTo(0f,spring(dampingRatio=.95f,stiffness=420f))}
+    val page=LocalFluidPage.current
+    val hidden=remember{Animatable(if(motion&&page?.uncovered!=true)1f else 0f)}
     var closing by remember{mutableStateOf(false)}
-    fun close() {
+    // Also when it is opened again on its way out.
+    LaunchedEffect(page?.live){if(page?.live!=false){closing=false;hidden.animateTo(0f,spring(dampingRatio=.95f,stiffness=420f))}}
+    /** [speed] is that of the finger, in panels a second. */
+    fun close(speed:Float=0f) {
         if(closing)return
         closing=true
         scope.launch{
-            if(motion)hidden.animateTo(1f,tween(AksaraMotionTokens.entranceMs))
-            onClose()
+            if(motion){
+                // The scene clears while the panel is still leaving.
+                if(page!=null)onClose()
+                hidden.animateTo(1f,spring(dampingRatio=1f,stiffness=420f,visibilityThreshold=.01f),speed.coerceIn(0f,FluidMotion.FASTEST))
+            }
+            if(!motion||page==null)onClose()
         }
     }
-    val back=fluidityBackProgress(enabled=active&&!dialogOpen,animated=motion,onBack={close()})
+    val back=fluidityBackProgress(enabled=active&&!dialogOpen,animated=motion,holds=true,onBack={close()})
     val scene=LocalBackdrop.current
     val density=LocalDensity.current
     val flat=aksaraFlatTheme()
@@ -125,7 +132,7 @@ private val panelRadius=28.dp
             .aksaraModalForeground(dialogVisible&&!flat)
             .draggable(drag,Orientation.Horizontal,enabled=active&&!dialogOpen,onDragStopped={velocity->
                 val speed=velocity/density.density
-                if(DashboardLayout.closes(-hidden.value*widthPx,widthPx,speed))close()
+                if(DashboardLayout.closes(-hidden.value*widthPx,widthPx,speed))close(-velocity/widthPx)
                 else scope.launch{hidden.animateTo(0f,spring(dampingRatio=.9f,stiffness=520f))}
             })) {
             Box(Modifier.fillMaxSize().clickable(remember{MutableInteractionSource()},indication=null,onClickLabel=closeLabel){close()}
@@ -146,7 +153,7 @@ private val panelRadius=28.dp
         }
         val dialogScene=if(flat)flatPanel else scene
         AksaraModalFocusLayer(dialogScene,dialogFocus,Modifier.fillMaxSize())
-        if(dialogOpen)CompositionLocalProvider(LocalBackdrop provides dialogScene) { dialog() }
+        if(dialogOpen)CompositionLocalProvider(LocalBackdrop provides dialogScene,LocalFluidPages provides null,LocalFluidPage provides null) { dialog() }
     }
 }
 

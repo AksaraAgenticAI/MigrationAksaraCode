@@ -47,7 +47,7 @@ internal suspend fun deleteConversation(startId:String,delete:suspend(String)->B
     var name by rememberSaveable(id){mutableStateOf(title)}
     var working by remember{mutableStateOf(false)}
     fun back(){if(page.isNotEmpty())page="" else onClose()}
-    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),pages=null,closes={page.isEmpty()},onBack={back()})
     fun mark(change:suspend()->Boolean){
         if(working)return
         working=true

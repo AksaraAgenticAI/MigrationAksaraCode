@@ -58,7 +58,14 @@ private val liveEpoch = System.nanoTime()
 private fun liveSeconds(now: Long): Double = (now - liveEpoch).coerceAtLeast(0L) / 1e9
 
 /** Where a finger is on the window, for the wallpaper only. Read when a frame is drawn, so moving it composes nothing. */
-internal object LiveTouch { @Volatile var at: Offset? = null }
+internal object LiveTouch {
+    @Volatile var at: Offset? = null
+        set(value) { field = value; if (value != null) { last = value; since = android.os.SystemClock.uptimeMillis() } }
+    private var last: Offset? = null
+    private var since = 0L
+    /** The place of a tap that has just been, for a page that grows out of its button; not the place of an old one. */
+    fun recent(within: Long = 900L): Offset? = last?.takeIf { android.os.SystemClock.uptimeMillis() - since <= within }
+}
 
 /** Whether Mochy is playing, as its media session says. For the wallpaper only, and read like [LiveTouch]. */
 internal object LiveMusic { @Volatile var playing = false }

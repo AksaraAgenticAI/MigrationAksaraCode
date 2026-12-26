@@ -44,7 +44,7 @@ test("Focus and spring motion remain global across Chat, Dashboard, Voice, Corte
   assert.match(motion,/fun Modifier\.aksaraAttachmentEntrance/);
   assert.match(motion,/ValueAnimator\.areAnimatorsEnabled/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(todayBackdrop,dashboardFocus/);
-  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(scene,\{pages\.focus\.value\}/);
   assert.match(read(main+"feature/today/TodayScreen.kt"),/AksaraModalFocusLayer\(scene,detailFocus/);
   assert.match(read(main+"feature/voice/VoiceScreen.kt"),/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
   assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/AksaraModalFocusLayer\(scene,modalFocus/);
@@ -78,8 +78,8 @@ test("In-app modal optics preserve wallpaper-only focus and restore flat theme s
   assert.match(chat,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
   assert.match(chat,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
   assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible && !flatTheme\)/);
-  assert.match(chat,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
-  assert.match(chat,/AksaraModalFocusLayer\(scene,thinkingFocus/);
+  assert.match(chat,/aksaraModalForeground\(\(pageFocusCovers\|\|thinkingFocusCovers\) && !flatTheme\)/);
+  assert.match(chat,/AksaraModalFocusLayer\(scene,\{thinkingFocus\.value\}/);
   assert.match(dashboard,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
   assert.match(cortex,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
   assert.match(voice,/val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);

@@ -69,12 +69,13 @@ import my.aksara.nativeapp.feature.library.NovelContent
     val haze=LocalBackdrop.current
     // Modal lens samples the original scene.
     val passiveDialog=kind !in setOf("voice","voice-audio")
+    val hosted=LocalFluidPage.current!=null
     val animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy
     var closing by remember(kind){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
     val requestClose:()->Unit={
         if(!closing){
-            if(animateClose)closing=true else onClose()
+            if(animateClose&&!hosted)closing=true else onClose()
         }
     }
     LaunchedEffect(kind,closing){

@@ -59,7 +59,7 @@ internal val LocalAksaraModalRegistry=staticCompositionLocalOf<AksaraModalRegist
                 BoxWithConstraints(Modifier.fillMaxSize().then(insets),contentAlignment=Alignment.Center){
                     val width=if(properties.usePlatformDefaultWidth)Modifier.padding(horizontal=21.dp).widthIn(max=600.dp).fillMaxWidth() else Modifier.fillMaxSize()
                     CompositionLocalProvider(entry.locals.value){
-                        CompositionLocalProvider(LocalBackdrop provides backdrop,LocalAksaraModalRegistry provides registry,LocalContentColor provides AksaraUnifiedGlass.primary){
+                        CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidPages provides null,LocalFluidPage provides null,LocalAksaraModalRegistry provides registry,LocalContentColor provides AksaraUnifiedGlass.primary){
                             Box(width.heightIn(max=maxHeight).aksaraModalEntrance().focusRequester(focusRequester).focusable(enabled=front).pointerInput(Unit){
                                 awaitPointerEventScope{while(true)awaitPointerEvent()}
                             }){entry.content.value()}

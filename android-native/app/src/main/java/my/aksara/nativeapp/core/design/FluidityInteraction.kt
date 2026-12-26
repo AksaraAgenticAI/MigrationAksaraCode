@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 // The system owns the refresh-rate decision. Never force a display mode or
 // resolution switch; request higher pacing only for active foreground work.
@@ -28,26 +29,65 @@ import kotlinx.coroutines.flow.collect
 // Read progress in the graphics layer, not in layout/recomposition. Cancelled
 // gestures never execute the navigation callback. Literary routes keep BackHandler.
 internal val LocalFluidityBackProgress = staticCompositionLocalOf<State<Float>?> { null }
-@Composable internal fun fluidityBackProgress(enabled:Boolean,animated:Boolean,onBack:()->Unit):State<Float> {
-    val progress=remember { mutableFloatStateOf(0f) }
+
+/** The back gesture as motion: how far it is, and, for a dialog that has a way out of its own, that way. */
+@Stable internal class FluidBack:State<Float> {
+    private val progress=androidx.compose.animation.core.Animatable(0f)
+    override val value:Float get()=progress.value
+    var leave:((()->Unit)->Unit)?=null
+    suspend fun follow(to:Float)=progress.snapTo(to)
+    suspend fun rest(){progress.animateTo(0f,FluidMotion.enter)}
+}
+
+/**
+ * Follows the back gesture and calls [onBack] when it is carried out. Nothing jumps when the finger lets go: a page over
+ * the chat goes on from where it is with the speed of the finger ([pages]), a dialog that [closes] takes its own way out
+ * from there, and a gesture that is taken back springs to rest. [holds] is for a surface that adds the gesture to a
+ * motion of its own and goes away with it.
+ */
+@Composable internal fun fluidityBackProgress(enabled:Boolean,animated:Boolean,pages:FluidPages?=LocalFluidPages.current,holds:Boolean=false,closes:()->Boolean={false},onBack:()->Unit):State<Float> {
+    val progress=remember { FluidBack() }
+    val scope=rememberCoroutineScope()
     val latestBack by rememberUpdatedState(onBack)
+    val latestCloses by rememberUpdatedState(closes)
     val latestAnimated by rememberUpdatedState(animated)
+    val latestPages by rememberUpdatedState(pages)
     if(Build.VERSION.SDK_INT>=34 && animated) {
         PredictiveBackHandler(enabled=enabled) { events ->
+            val page=latestPages?.live?.takeIf{it.flows}
+            val finger=GestureSpeed()
+            var done=false
+            var leaves=false
             try {
                 events.collect { event ->
-                    progress.floatValue=if(latestAnimated) event.progress.coerceIn(0f,1f) else 0f
+                    val at=if(latestAnimated) event.progress.coerceIn(0f,1f) else 0f
+                    finger.add(at,android.os.SystemClock.uptimeMillis())
+                    progress.follow(at)
+                    if(page!=null)latestPages?.drag(page,at)
                 }
-                latestBack()
-            } finally { progress.floatValue=0f }
+                done=true
+                val way=progress.leave
+                if(page!=null)latestPages?.release(page,finger.speed)
+                leaves=page==null&&way!=null&&latestCloses()
+                if(leaves)way?.invoke(latestBack) else latestBack()
+            } finally {
+                if(!done&&page!=null)latestPages?.release(page,0f)
+                if(!done||!holds)scope.launch{
+                    // A dialog on its way out keeps the size at which the finger left it.
+                    if(leaves)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong())
+                    progress.rest()
+                }
+            }
         }
     } else {
-        BackHandler(enabled=enabled) { latestBack() }
+        BackHandler(enabled=enabled) { val way=progress.leave;if(latestPages?.live?.flows!=true&&way!=null&&latestCloses())way(latestBack) else latestBack() }
     }
     return progress
 }
 @Composable internal fun Modifier.fluidityBackTransform():Modifier {
     val progress=LocalFluidityBackProgress.current ?: return this
+    // The page itself already follows the finger.
+    if(LocalFluidPage.current!=null)return this
     return graphicsLayer {
         val fraction=progress.value
         scaleX=1f-.035f*fraction
