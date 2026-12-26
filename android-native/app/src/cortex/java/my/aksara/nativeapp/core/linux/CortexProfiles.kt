@@ -51,12 +51,12 @@ import kotlinx.coroutines.*
     val data=snapshot
     if(data!=null){
         AksaraSettingsCluster{
-            AksaraSettingsRow("Free Tier","free-fallback",{mutate({CortexProfileVault.activate(context,slot,null)},true)},if(data.active==null)"Active" else null)
+            AksaraSettingsRow("Free Tier","free-fallback",{mutate({CortexProfileVault.activate(context,slot,null)},true)},if(data.active==null)uiStatusLabel("Active") else null)
             data.profiles.forEach{profile->
                 AksaraSettingsAlignedRow(profile.name,{mutate({CortexProfileVault.activate(context,slot,profile.id)},true)},value=if(profile.id==data.active)uiStatusLabel("Active") else null){ProviderBrandIcon(profile.provider,Modifier.size(20.dp),AksaraUnifiedGlass.primary)}
                 if(profile.id==data.active){
-                    AksaraText(profile.provider+" · "+profile.model,size=10.5f,color=AksaraUnifiedGlass.secondary)
-                    AksaraText(when(profile.provider){"anthropic"->"https://api.anthropic.com/v1";else->CortexProfileRoutes.endpoint(profile.provider)},size=10f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(profile.provider+" · "+profile.model,size=13f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(when(profile.provider){"anthropic"->"https://api.anthropic.com/v1";else->CortexProfileRoutes.endpoint(profile.provider)},size=12f,color=AksaraUnifiedGlass.secondary)
                 }
                 else AksaraSettingsRow("Remove "+profile.name,"trash",{mutate({CortexProfileVault.remove(context,slot,profile.id)})})
             }
@@ -75,16 +75,16 @@ import kotlinx.coroutines.*
                 }
             },Modifier.fillMaxWidth(),enabled=!probing&&!busy)
             modelProbe?.let{probe->AksaraSettingsCluster{
-                AksaraText("HTTP "+(probe.http?.toString()?:"—")+" · "+probe.elapsedMs+" ms",size=11f)
-                AksaraText(probe.status,size=11f,color=AksaraUnifiedGlass.secondary)
-                if(probe.http==200)AksaraText("Models observed: "+probe.count+" · "+if(probe.modelObserved)"Selected model listed" else "Selected model not observed",size=10.5f)
+                AksaraText("HTTP "+(probe.http?.toString()?:"—")+" · "+probe.elapsedMs+" ms",size=13f)
+                AksaraText(probe.status,size=13f,color=AksaraUnifiedGlass.secondary)
+                if(probe.http==200)AksaraText("Models observed: "+probe.count+" · "+if(probe.modelObserved)"Selected model listed" else "Selected model not observed",size=13f)
             }}
         }
         evidence?.let{receipt->AksaraSettingsCluster{
             AksaraText(if(receipt.verified)"Inference verified" else "Inference not verified",size=12f,weight=600)
-            AksaraText(receipt.operation+" · Exit "+receipt.exit+" · "+receipt.elapsedMs+" ms",size=11f)
-            AksaraText("Events: "+receipt.events+" · Text: "+receipt.textEvents+" · Tool results: "+receipt.toolResults,size=11f)
-            if(receipt.diagnostic.isNotBlank())AksaraText(receipt.diagnostic,size=11f)
+            AksaraText(receipt.operation+" · Exit "+receipt.exit+" · "+receipt.elapsedMs+" ms",size=13f)
+            AksaraText("Events: "+receipt.events+" · Text: "+receipt.textEvents+" · Tool results: "+receipt.toolResults,size=13f)
+            if(receipt.diagnostic.isNotBlank())AksaraText(receipt.diagnostic,size=13f)
         }}
         AksaraButton(if(add)"Cancel" else "Your Own API Key",{add=!add;key=""},Modifier.fillMaxWidth(),enabled=!busy)
         if(add){
@@ -99,16 +99,16 @@ import kotlinx.coroutines.*
                 AksaraButton("Save Profile",{val n=name;val p=provider;val m=model.trim();val k=key.trim()
                     mutate({CortexProfileVault.add(context,slot,n,p,m,k)})
                 },Modifier.fillMaxWidth(),enabled=!busy&&name.isNotBlank()&&model.isNotBlank()&&key.isNotBlank())
-                AksaraText("Activating a personal provider may incur charges.",size=10.5f,color=AksaraUnifiedGlass.secondary)
+                AksaraText("Activating a personal provider may incur charges.",size=13f,color=AksaraUnifiedGlass.secondary)
             }
         }
-        if(slot==CortexSlot.MAIN&&data.active!=null)AksaraText("Applies to the next Ubuntu shell. Programs in that shell can access the selected API key.",size=10.5f,color=AksaraUnifiedGlass.secondary)
+        if(slot==CortexSlot.MAIN&&data.active!=null)AksaraText("Applies to the next Ubuntu shell. Programs in that shell can access the selected API key.",size=13f,color=AksaraUnifiedGlass.secondary)
     }
-    if(busy)AksaraText("Working…",size=11f)
-    if(notice.isNotBlank())AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
+    if(busy)AksaraText("Working…",size=13f)
+    if(notice.isNotBlank())AksaraText(notice,size=13f,color=AksaraUnifiedGlass.secondary)
 }
 @Composable private fun CortexProfileField(label:String,value:String,onValue:(String)->Unit,secret:Boolean=false){
-    AksaraText(label,size=11f,color=AksaraUnifiedGlass.secondary)
+    AksaraText(label,size=13f,color=AksaraUnifiedGlass.secondary)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row){
         BasicTextField(value,onValue,Modifier.fillMaxWidth().padding(10.dp),singleLine=true,
             textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(uiAccent()),

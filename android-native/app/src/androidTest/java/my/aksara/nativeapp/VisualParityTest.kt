@@ -180,7 +180,11 @@ class VisualParityTest {
                     val section=mapOf("inspector" to "Inspector","evaluation" to "Evaluation","benchmark" to "Benchmark")[name]
                     compose.runOnIdle{screen=if(section==null)name else "inspector"}
                     compose.waitForIdle()
-                    if(section==null)for(status in listOf("Developer","Unverified"))compose.onNodeWithText(status,useUnmergedTree=true).assertDoesNotExist()
+                    if(section==null){
+                        compose.onNodeWithText("Unverified",useUnmergedTree=true).assertDoesNotExist()
+                        // Only as the name of an account that nobody has named, at the top of Settings; never as a status.
+                        compose.onAllNodesWithText("Developer",useUnmergedTree=true).assertCountEquals(if(name.endsWith("-settings"))1 else 0)
+                    }
                     else {
                         compose.onNodeWithText(section).performClick()
                         compose.waitForIdle()

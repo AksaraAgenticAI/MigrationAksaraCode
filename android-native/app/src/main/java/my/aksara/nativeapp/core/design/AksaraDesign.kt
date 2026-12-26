@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -74,9 +75,11 @@ object AksaraGlassTokens {
     // the shape; white ink stays readable through its weight and the adaptive contrast policy, never a dark layer.
     // Android 12 and older have no lens, so there the earlier 8% still marks where the glass is.
     val wallpaperOpticalTint get() = opticalTint(android.os.Build.VERSION.SDK_INT >= 33)
-    internal fun opticalTint(lens:Boolean) = if(lens) Color.Transparent else Color(0x140A1722)
+    internal fun opticalTint(lens:Boolean) = if(lens) Color.Transparent else Color(0x14FFFFFF)
     // Settles busy wallpaper behind text without hiding it.
     val wallpaperOpticalBlur = 3.dp
+    /** The same lens under a paragraph or a form: a calmer picture instead of a darker one. */
+    val readableOpticalBlur = 14.dp
     const val modalFlatOpacity = .97f
     val controlHeight = 42.dp
     val controlRadius = 17.dp
@@ -96,7 +99,7 @@ object AksaraUnifiedGlass {
     val highlightInk get()=if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
     val ready get()=if(AksaraThemeState.isLight)Color(0xFF176B43) else Color(0xFF9ED8B5)
     val edge get()=if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
-    val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x66262626);AksaraThemeState.isLight->AksaraThemeState.secondarySurface;else->Color(0x66111111)}
+    val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x1AFFFFFF);AksaraThemeState.isLight->AksaraThemeState.secondarySurface;else->Color(0x66111111)}
 }
 @OptIn(ExperimentalTextApi::class)
 object AksaraTypography {
@@ -109,6 +112,8 @@ object AksaraTypography {
         if(!wallpaper)return null
         if(ink==Color.Unspecified||ink.alpha<=.01f)return null
         val lightInk=ink.luminance()>=.32f
+        // Dark ink reads by itself on anything but a dark picture; a pale halo there only turns black into grey.
+        if(!lightInk&&AksaraThemeState.wallpaperLuminance>=.3f)return null
         val risk=if(lightInk)AksaraThemeState.wallpaperLuminance else 1f-AksaraThemeState.wallpaperLuminance
         val strength=if(open)AksaraVisualPolicy.openShadowAlpha(risk) else AksaraVisualPolicy.shadowAlpha(risk,readable)
         if(strength==0f)return null
@@ -159,7 +164,7 @@ internal enum class AksaraTypeRole(val size:Float,val line:Float,val weight:Int)
     color:Color=AksaraSemanticColour.primary,tabularNums:Boolean=role==AksaraTypeRole.METRIC){
     AksaraText(text,modifier,size=role.size,line=role.line,weight=role.weight,color=color,tabularNums=tabularNums)
 }
-object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 4.dp }
+object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 5.dp; val pageGroupGap = 11.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
     overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false) {
@@ -227,7 +232,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
     role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
-    physics:Boolean=true, content: @Composable BoxScope.() -> Unit) {
+    physics:Boolean=true, readable:Boolean=false, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val haze = LocalBackdrop.current
     val requested = if(role == LiquidGlassRole.Auto) {
@@ -273,6 +278,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
         material == LiquidGlassRole.Modal && !AksaraThemeState.isDefault -> AksaraGlassTokens.modalBlur
+        readable && optical && AksaraThemeState.isDefault -> AksaraGlassTokens.readableOpticalBlur
         optical && AksaraThemeState.isDefault -> AksaraGlassTokens.wallpaperOpticalBlur
         ime -> 2.dp
         optical -> 6.dp
@@ -281,7 +287,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     val effectStyle = remember(effectiveBlur) { aksaraBackdropBlur(effectiveBlur) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
     val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
-        LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
+        LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x14FFFFFF) else AksaraThemeState.surface
         LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
         LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
@@ -324,7 +330,9 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
-        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone))
+        // Glass inside glass has no lens of its own; the same soft light in its rim keeps it one material.
+        val rim=AksaraThemeState.isDefault&&!optical&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
+        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone).then(if(rim)Modifier.aksaraGlassRim(shape) else Modifier))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.
         // Keep intentional type weights, literary typography and dark camera/media ink intact.
@@ -338,6 +346,26 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
             androidx.compose.material3.LocalTextStyle provides opticalStyle,androidx.compose.material3.LocalContentColor provides contentInk) { content() }
     }
 }
+/** Soft light that exists only inside the rim: wide and faint, strongest above and below, never a drawn line. */
+internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=drawWithCache {
+    val outline=shape.createOutline(size,layoutDirection,this)
+    fun light(alpha:Float)=Brush.verticalGradient(0f to Color.White.copy(alpha=alpha*strength),.45f to Color.White.copy(alpha=alpha*.35f*strength),1f to Color.White.copy(alpha=alpha*.8f*strength))
+    val rings=listOf(9f to .035f,6f to .05f,3.5f to .07f).map{(width,alpha)->Stroke(width.dp.toPx()) to light(alpha)}
+    onDrawBehind { rings.forEach{(stroke,brush)->drawOutline(outline,brush,style=stroke)} }
+}
+
+/** What is chosen or pressed: brighter glass, never a tint. Flat themes keep their neutral fill. */
+@Composable internal fun Modifier.aksaraGlassLift(shape:Shape,strength:Float=1f):Modifier =
+    if(AksaraThemeState.isDefault)clip(shape).background(Color.White.copy(alpha=.26f*strength)).aksaraGlassRim(shape,1.6f*strength)
+    else clip(shape).background(AksaraUnifiedGlass.primary.copy(alpha=.14f*strength))
+
+/**
+ * A page of separate pieces of glass straight over the scene. Every group on it is a lens of its own, because no larger
+ * glass lies around it.
+ */
+@Composable internal fun AksaraOpenGlass(content:@Composable ()->Unit) =
+    CompositionLocalProvider(LocalGlassDepth provides 0,LocalOpticalBackdrop provides null,LocalOpenText provides true,LocalAksaraSurfaceColor provides null,content=content)
+
 @Composable fun AksaraButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null,
     size: Float = 12f, height: Dp = 44.dp, radius: Dp = 13.dp, enabled: Boolean = true, contentColor: Color = AksaraColors.text, iconSize:Dp?=null, navigationInk:Boolean=false) {
     val engine=icon=="code"||icon=="terminal"
@@ -426,6 +454,6 @@ internal fun aksaraBackdropBlur(radius:Dp):HazeBlurStyle = HazeBlurStyle {
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
     val style=remember(strength){aksaraBackdropBlur(AksaraGlassTokens.modalWallpaperFocusBlur*strength)}
-    Box(modifier.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality)).background(Color.Black.copy(alpha=.04f*strength))
+    Box(modifier.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality))
         .pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}})
 }

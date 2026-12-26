@@ -62,9 +62,9 @@ class GlobalVisualPolicyTest {
         assertEquals(8f,AksaraGlassTokens.modalBlur.value,0f)
         assertEquals(20f,AksaraGlassTokens.modalWallpaperFocusBlur.value,0f)
         assertEquals(3f,AksaraGlassTokens.bubbleBlur.value,0f)
-        // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint under the lens; the earlier 8% where there is none.
+        // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint under the lens. Where there is none, light and never shade (2026-12-26).
         assertEquals(0f,AksaraGlassTokens.opticalTint(true).alpha,0f)
-        assertEquals(Color(0x140A1722),AksaraGlassTokens.opticalTint(false))
+        assertEquals(Color(0x14FFFFFF),AksaraGlassTokens.opticalTint(false))
         assertEquals(3f,AksaraGlassTokens.wallpaperOpticalBlur.value,0f)
         assertEquals(.97f,AksaraGlassTokens.modalFlatOpacity,0f)
     }

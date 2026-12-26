@@ -60,6 +60,9 @@ class AdaptiveProvidersUiTest {
     private fun keep(name: String, bitmap: Bitmap) = File(context.getExternalFilesDir(null), "evidence").apply { mkdirs() }
         .let { d -> File(d, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
+    /** Where a node lies, also when the edge of the list cuts it off: scrolling to a name leaves the line under it outside. */
+    private fun androidx.compose.ui.semantics.SemanticsNode.placed() = androidx.compose.ui.geometry.Rect(positionInRoot, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()))
+
     @Test fun everyProviderRowShowsItsMarkLabelAndStatusInEveryTheme() {
         val names = ProviderConnectionStatus.expected.map { ProviderIdentity.of(it)!!.name }
         assertEquals(13, names.size)
@@ -68,9 +71,9 @@ class AdaptiveProvidersUiTest {
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             for ((i, name) in names.withIndex()) {
-                val row = compose.onNodeWithText(name, useUnmergedTree = true).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-                val access = compose.onAllNodesWithText(providerAccessLabel(ProviderConnectionStatus.expected[i]), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-                assertTrue("$look $name: inline label", access.any { it.left >= row.right && kotlin.math.abs(it.center.y - row.center.y) < 12f })
+                val row = compose.onNodeWithText(name, useUnmergedTree = true).performScrollTo().assertIsDisplayed().fetchSemanticsNode().placed()
+                val access = compose.onAllNodesWithText(providerAccessLabel(ProviderConnectionStatus.expected[i]), substring = true, useUnmergedTree = true).fetchSemanticsNodes().map { it.placed() }
+                assertTrue("$look $name: access under the name", access.any { kotlin.math.abs(it.left - row.left) < 2f && it.top >= row.bottom - 2f && it.top - row.bottom < 24f })
             }
             compose.onNodeWithText(names.first(), useUnmergedTree = true).performScrollTo(); compose.waitForIdle()
             keep("providers-$look", compose.onNodeWithTag("list").captureToImage().asAndroidBitmap())
@@ -98,7 +101,7 @@ class AdaptiveProvidersUiTest {
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->
-                compose.onNodeWithText(detail).assertIsDisplayed()
+                compose.onNodeWithText(detail, substring = true).assertIsDisplayed()
                 compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
             }
             assertEquals("Owner order", tops.sorted(), tops)
@@ -111,7 +114,7 @@ class AdaptiveProvidersUiTest {
                 compose.onNodeWithText(expected).assertExists()
                 keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())
                 compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
-                compose.onNodeWithText("Free Fallback").assertIsDisplayed()
+                compose.onNodeWithText("Free Fallback", substring = true).assertIsDisplayed()
             }
         }
     }

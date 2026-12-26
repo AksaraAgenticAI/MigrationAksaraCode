@@ -39,8 +39,8 @@ class PhaseOneFoundationContractTest {
         }
         for(role in roles) {
             for(swatch in listOf("79B9EF","EA8895","EE9B58"))assertEquals(appearanceColor(swatch),resolveAppearanceTextColor(role,swatch))
-            // Black is lifted only as far as the dark glass base needs to stay readable.
-            assertTrue(my.aksara.nativeapp.core.design.AksaraVisualPolicy.contrastRatio(resolveAppearanceTextColor(role,"000000"),AksaraThemeState.background)>=4.5f)
+            // Black is black: over a wallpaper the ink is exactly the colour that was chosen (owner, 2026-12-26).
+            assertEquals(Color.Black,resolveAppearanceTextColor(role,"000000"))
         }
         val semantic=my.aksara.nativeapp.core.design.AksaraSemanticColour
         for(ink in listOf(semantic.success,semantic.error,semantic.warning,semantic.information,semantic.disabled,AksaraUnifiedGlass.ready)) {
@@ -53,7 +53,7 @@ class PhaseOneFoundationContractTest {
         AksaraThemeState.set("default")
         assertTrue(AksaraThemeState.isDefault)
         assertEquals(Color(0xFFF4F7FB),AksaraUnifiedGlass.primary)
-        assertEquals(Color(0x66262626),AksaraUnifiedGlass.chatBubble)
+        assertEquals(Color(0x1AFFFFFF),AksaraUnifiedGlass.chatBubble)
 
         AksaraThemeState.set("light")
         assertTrue(AksaraThemeState.isLight)

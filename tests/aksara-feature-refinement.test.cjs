@@ -52,16 +52,14 @@ test("Android Speech is the default, Sherpa stays built-in, and system recovery 
  const settings=read("AksaraSettings.kt");
  const voiceSettings=settings.slice(settings.indexOf('"Voice & Audio" -> {'),settings.indexOf('"Tentang Aksara" -> {',settings.indexOf('"Voice & Audio" -> {')));
  assert.match(voiceSettings,/VoiceModelsContent\(state.busy\)/);
- assert.match(voiceSettings,/AksaraCompactAction\(uiLabel\("Diagnostics","Diagnostik"\),uiLabel\("Check","Semak"\)\)\{expanded="Voice Diagnostics"\}/);
+ assert.match(voiceSettings,/AksaraSettingsRow\(uiLabel\("Diagnostics","Diagnostik"\),"diagnostics",\{expanded="Voice Diagnostics"\}\)/);
  const segments=read("AksaraModeSegments.kt");
- const selector=segments.slice(segments.indexOf("internal fun AksaraCompactSelector"),segments.indexOf("internal fun AksaraCompactControl"));
- const control=segments.slice(segments.indexOf("internal fun AksaraCompactControl"),segments.indexOf("internal fun AksaraCompactAction"));
- const action=segments.slice(segments.indexOf("internal fun AksaraCompactAction"));
- assert.match(selector,/AksaraCompactControl\(selected,enabled\)/);
- assert.match(control,/Modifier\.width\(156\.dp\)\.height\(AksaraGlassTokens\.controlHeight\)/);
- assert.match(control,/aksaraBouncyClick\(enabled=enabled,onClick=onClick\)/);
- assert.match(action,/AksaraText\(label,Modifier\.weight\(1f\)/);
- assert.match(action,/AksaraCompactControl\(action,onClick=onClick\)/);
+ const selector=segments.slice(segments.indexOf("internal fun AksaraCompactSelector"),segments.indexOf("internal fun AksaraSettingsSwitch"));
+ // Every choice is in sight: a switch for on and off, segments for any other. Nothing opens or grows first.
+ assert.match(selector,/AksaraSettingsSwitch\(label,selected==on,/);
+ assert.match(selector,/AksaraGlobalSelector\(labels,selected,enabled=enabled,onSelect=onSelect\)/);
+ assert.doesNotMatch(selector,/expanded/);
+ assert.match(segments.slice(segments.indexOf("internal fun AksaraSettingsSwitch")),/role=Role\.Switch;toggleableState=ToggleableState\(checked\)/);
  assert.doesNotMatch(voice.slice(0,voice.indexOf("AksaraGlobalSelector")),/owner\.start|attemptedDefault/);
  assert.match(voice,/code=="en"\|\|\(code=="ms"&&malayPackaged\)/);
  assert.match(voice,/statusKnown&&!working&&!builtIn/);
@@ -87,10 +85,10 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
 });
 
 test("Speech shows two actual engine selectors and has no model download action",()=>{
- const ui=read("VoiceModelsContent.kt").split('    }else{\n        LocalVoiceTranslation.languages.forEach')[0];
+ const ui=read("VoiceModelsContent.kt").split('    }else AksaraSettingsCluster(readable=true){\n        LocalVoiceTranslation.languages.forEach')[0];
  assert.ok(ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"') < ui.indexOf('SpeechEngineSelector("Android Speech Engine"'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.SHERPA)'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.ANDROID)'));
- assert.ok(read("VoiceModelsContent.kt").includes('AksaraCompactControl(status,available&&editable&&!selected,onSelect)'));
+ assert.ok(read("VoiceModelsContent.kt").includes('selected,available&&editable&&!selected,uiStatusLabel("Unavailable").takeUnless{available},onSelect)'));
  assert.doesNotMatch(ui,/Whisper|uiLabel\("Download"/);
 });

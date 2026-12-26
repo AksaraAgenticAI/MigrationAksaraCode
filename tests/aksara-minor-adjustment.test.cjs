@@ -37,15 +37,12 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(appearance, /setOf\("default","light","dark"\)/);
   assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);
-  assert.match(customize, /AksaraSettingsRow\("Liquid Glass"/);
-  assert.doesNotMatch(customize, /AksaraSettingsRow\("Default Liquid Glass"/);
-  assert.match(customize, /uiLabel\("Default","Lalai"\)/);
-  assert.match(customize, /controller\.theme\("default"\)/);
-  assert.match(customize, /controller\.theme\("light"\)/);
-  assert.match(customize, /controller\.theme\("dark"\)/);
+  assert.match(customize, /listOf\("default" to "Liquid Glass","light" to "Light Mode","dark" to "Dark Mode"\)\.forEach/);
+  assert.match(customize, /ThemeCard\(id,title,[^\n]*\{controller\.theme\(id\)\}/);
+  assert.doesNotMatch(customize, /"Default Liquid Glass"/);
   assert.match(wallpaper, /selectedTheme=="light"\|\|selectedTheme=="dark"/);
   assert.match(appearance, /val isDefault:Boolean get\(\)=theme=="default"/);
-  assert.match(design, /Color\(0x66262626\)/);
+  assert.match(design, /chatBubble get\(\)=when \{AksaraThemeState\.isDefault->Color\(0x1AFFFFFF\)/);
   assert.match(design, /Color\(255,247,224,9\)/);
 });
 
@@ -141,7 +138,9 @@ test("Modal Focus covers workspace, Dashboard, Voice and native approval windows
   assert.doesNotMatch(focus,/addFlags\(WindowManager.LayoutParams.FLAG_BLUR_BEHIND\)/);
   assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(focus,/LocalBackdrop provides backdrop/);
-  assert.match(report,/AksaraNativeGlassDialog\(onDismissRequest/);
+  assert.match(report,/AksaraConfirmDialog\("Public report"/);
+  assert.match(read(base+"feature/chat/AksaraSettings.kt"),/fun AksaraConfirmDialog\([^\n]*\n\s*AksaraNativeGlassDialog\(onDismissRequest=onDismiss\)/);
+  assert.doesNotMatch(read(base+"feature/chat/AksaraSettings.kt"),/AlertDialog\(/);
   assert.match(studio,/AksaraNativeGlassDialog\(onDismissRequest/);
   assert.doesNotMatch(overlay,/Triple\("Video","Video"|Triple\("Audio","Audio"/);
   assert.match(provider,/ProviderListIconSize = 23\.dp/);

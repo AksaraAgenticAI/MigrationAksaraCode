@@ -24,40 +24,36 @@ import kotlinx.coroutines.*
 
 @Composable
 internal fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=false,content:@Composable ColumnScope.()->Unit) {
-    val preferred = if(runtimeEmpty) androidx.compose.ui.unit.Dp.Unspecified else when(title) {
-        "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
-        "SSH" -> androidx.compose.ui.unit.Dp.Unspecified
-        "Tutorial Library" -> 620.dp
-        "Account","Keyboard","Ubuntu","OpenCode","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Dependency Inventory","Runtime Event Journal" -> 530.dp
-        "Privacy" -> 530.dp
-        "Storage" -> 515.dp
-        "Packages","Doctor","Projects","Backup" -> 530.dp
-        "Runtime","GitHub","Saved Output" -> 445.dp
-        else -> 260.dp
+    // The settings pages are open: groups of glass over the blurred scene, the same as Chat's Settings.
+    val open=runtimeEmpty||title in setOf("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex")
+    val preferred=when(title){
+        "SSH"->androidx.compose.ui.unit.Dp.Unspecified
+        "Tutorial Library"->620.dp
+        "Smart Clipboard","Diagnostic","Dependency Inventory","Runtime Event Journal","Packages","Doctor","Projects","Backup"->530.dp
+        "Storage"->515.dp
+        "GitHub","Saved Output"->445.dp
+        else->260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Backup"),refinedWallpaperOptics=title in setOf("Settings","Tutorial Library","Smart Clipboard","About Cortex"),sound=true) {
-        val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex") || title=="SSH"
-        Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)
-            // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
-            val bodyModifier=if(runtimeEmpty) Modifier.fillMaxWidth() else when(title) {
-                "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Backup"),refinedWallpaperOptics=title in setOf("Tutorial Library","Smart Clipboard"),open=open) {
+        Column(if(open)Modifier.fillMaxWidth().padding(horizontal=10.dp) else (if(title=="SSH")Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
+            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)
+            // Tutorial Library owns a bounded LazyColumn; every other page scrolls here.
+            val body=when(title) {
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "SSH" -> Modifier.weight(1f,fill=false).fillMaxWidth()
-                "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
-                else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
+                else -> Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())
             }
-            Column(bodyModifier,verticalArrangement=Arrangement.spacedBy(if(title=="System Monitor") 4.dp else 7.dp),content=content)
+            Column(body,verticalArrangement=Arrangement.spacedBy(if(open)AksaraSpacing.pageGroupGap else 7.dp),content=content)
         }
     }
 }
 
 @Composable
 internal fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp,blur=4.dp,brush=GlassGradient,border=Color.Transparent) {
-        Row(Modifier.fillMaxWidth().padding(11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            AksaraIcon(icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary,navigationInk=icon=="opencode",directAsset=icon=="opencode")
-            Text(label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)),modifier=Modifier.weight(1f))
+    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=20.dp,border=Color.Transparent,refractionScale=.7f) {
+        Row(Modifier.fillMaxWidth().heightIn(min=50.dp).padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
+            AksaraIcon(icon,Modifier.size(21.dp),AksaraUnifiedGlass.primary,navigationInk=icon=="opencode",directAsset=icon=="opencode")
+            Text(label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=15.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(550)),modifier=Modifier.weight(1f))
         }
     }
 }

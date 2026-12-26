@@ -9,7 +9,7 @@ test("Weather and Writing expose one entry point each in the shared expanded she
   assert.match(s,new RegExp("@Composable internal fun "+entry+"\\(onClose:\\(\\)->Unit\\)"));
   assert.match(s,/AksaraGlassModal\([^\n]+expanded=true\)/);
  }
- assert.match(src("feature/chat/AksaraGlassModal.kt"),/if\(expanded\)Modifier\.safeDrawingPadding\(\)/);
+ assert.match(src("feature/chat/AksaraGlassModal.kt"),/if\(expanded\|\|open\)Modifier\.safeDrawingPadding\(\)/);
 });
 test("Weather reuses the existing repositories and adds no network client or service",()=>{
  const all=fs.readdirSync(path.join(root,app,"feature/weather")).map(f=>src("feature/weather/"+f)).join("\n");

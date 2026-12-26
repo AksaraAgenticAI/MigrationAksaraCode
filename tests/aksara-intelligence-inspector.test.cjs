@@ -60,7 +60,7 @@ test("every former inspection, evaluation and benchmark value is still reachable
 });
 
 test("Audio and Chat are the names in both languages while stored section ids stay valid",()=>{
- assert.match(directory,/AksaraSettingsAlignedRow\("Audio",\{notice="";expanded="Voice & Audio"\}/);
+ assert.match(directory,/AksaraSettingsRow\("Audio","headphones",\{notice="";expanded="Voice & Audio"\}/);
  assert.match(directory,/AksaraSettingsRow\("Chat","chat-module",\{notice="";expanded="Chat & Lampiran"\}/);
  assert.match(settings,/"Voice & Audio"->"Audio"/);
  assert.match(settings,/else->"Chat"\}/);
@@ -74,12 +74,13 @@ test("Settings navigation rows carry no status and the detail pages do",()=>{
  const row=read(chat+"ReactiveControls.kt"),account=read(chat+"AksaraLocalAccount.kt"),customize=read(chat+"AksaraCustomize.kt");
  assert.doesNotMatch(directory,/value=|uiStatusLabel|showStatus/);
  assert.doesNotMatch(row.slice(row.indexOf("fun AdaptiveEntryRow")),/value=|ProviderConnectionStatus|stateDescription/);
- assert.doesNotMatch(account.slice(account.indexOf("fun AksaraAccountEntry")),/value=|name|"Developer"/);
- assert.match(between(account,"fun LocalAccountSettings","fun AksaraAccountEntry"),/AksaraText\(account\.name/);
+ // Owner, 26 December: the first card of Settings shows whose Aksara it is, and nothing else about the account.
+ assert.doesNotMatch(account.slice(account.indexOf("fun AksaraAccountCard")),/value=|Status/);
+ assert.match(between(account,"fun LocalAccountSettings","fun AksaraAccountCard"),/AksaraText\(account\.name/);
  const provider=read(chat+"ProviderHealthContent.kt");
  assert.match(provider,/val overall=ProviderConnectionStatus\.label\(state\.providers\)[\s\S]*uiStatusLabel\(overall\)/);
  for(const page of ["themes","language","colors","wallpaper"])assert.match(customize,new RegExp('AksaraSettingsRow\\(AksaraCustomizeTitle\\("'+page+'"\\),"\\w+",\\{onPage\\("'+page+'"\\)\\}\\)\\n'),page);
- for(const chosen of ['appearance.theme=="light"','appearance.language=="en"'])assert.ok(customize.includes("if("+chosen+')uiLabel("Selected","Dipilih")'),chosen);
+ for(const chosen of ['ThemeCard(id,title,appearance.theme==id,','AksaraSettingsChoice("English","language",appearance.language=="en",'])assert.ok(customize.includes(chosen),chosen);
  assert.match(customize,/WallpaperCard\(id,title,appearance\.wallpaper==id/);
  const menu=between(read(cortex+"CortexDialogs.kt"),"fun CortexDialogState.SettingsMenu()","private fun CortexAbout");
  for(const title of ["Keyboard","Ubuntu","OpenCode","System Monitor"])assert.ok(menu.includes('AksaraSettingsRow("'+title+'"'),title);

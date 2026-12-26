@@ -10,7 +10,7 @@ import android.os.Build
 /** Shared presentation policy for Android-owned foreground and task notifications. */
 internal object UnifiedNotificationEngine {
     enum class Identity { AKSARA, CORTEX }
-    enum class Kind { STATUS, PROGRESS, RESULT, NAVIGATION, RECOVERY }
+    enum class Kind { STATUS, PROGRESS, RESULT, NAVIGATION, RECOVERY, REMINDER }
 
     data class Progress(val current: Int, val total: Int) {
         val boundedTotal get() = total.coerceAtLeast(1)
@@ -20,13 +20,14 @@ internal object UnifiedNotificationEngine {
     data class Action(val icon: Int, val label: String, val intent: PendingIntent)
 
     fun ensureChannel(context: Context, id: String, name: String, importance: Int,
-                      description: String = "", privateContent: Boolean = true) {
+                      description: String = "", privateContent: Boolean = true, sound: Boolean = true) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(id, name, importance).apply {
             if (description.isNotBlank()) this.description = description
             lockscreenVisibility = if (privateContent) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC
             setShowBadge(false)
+            if (!sound) setSound(null, null)
         }
         manager.createNotificationChannel(channel)
     }
@@ -35,20 +36,21 @@ internal object UnifiedNotificationEngine {
               identity: Identity = Identity.AKSARA, kind: Kind = Kind.STATUS,
               progress: Progress? = null, indeterminate: Boolean = false, ongoing: Boolean = false, autoCancel: Boolean = !ongoing,
               open: PendingIntent? = null, actions: List<Action> = emptyList(), subText: String? = null,
-              immediate: Boolean = false, startedAtWallTimeMillis: Long? = null, timeoutMs:Long?=null): Notification {
+              immediate: Boolean = false, startedAtWallTimeMillis: Long? = null, timeoutMs:Long?=null, privateContent: Boolean = true): Notification {
         val category = when (kind) {
             Kind.PROGRESS -> Notification.CATEGORY_PROGRESS
             Kind.NAVIGATION -> Notification.CATEGORY_NAVIGATION
             Kind.RECOVERY -> Notification.CATEGORY_ERROR
             Kind.RESULT -> Notification.CATEGORY_STATUS
             Kind.STATUS -> Notification.CATEGORY_SERVICE
+            Kind.REMINDER -> Notification.CATEGORY_REMINDER
         }
         val builder = Notification.Builder(context, channelId)
             .setSmallIcon(my.aksara.nativeapp.R.drawable.aksara_runtime_status)
             .setContentTitle(title)
             .setContentText(message.take(220))
             .setStyle(Notification.BigTextStyle().bigText(message.take(700)))
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setVisibility(if (privateContent) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(ongoing)
             .setAutoCancel(autoCancel)

@@ -105,31 +105,40 @@ internal class AksaraLocalAccount(context:Context) {
             }
         }
     }
-    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        LocalAccountAvatar(Modifier.size(72.dp))
-        AksaraText(account.name,size=17f,weight=600)
+    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)) {
+        AksaraSettingsCluster(readable=true) {
+            Column(Modifier.fillMaxWidth().padding(vertical=18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                LocalAccountAvatar(Modifier.size(104.dp))
+                AksaraText(account.name,size=22f,line=28f,weight=650)
+            }
+        }
         AksaraSettingsCluster {
-            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline",{ if(!importing)picker.launch("image/*") })
+            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"camera",{ if(!importing)picker.launch("image/*") })
             AksaraSettingsRow(uiLabel("Change Display Name","Ubah Nama Paparan"),"edit",{ draft=account.name;editing=true })
         }
-        if(editing) {
-            BasicTextField(draft,{draft=it.take(64)},Modifier.fillMaxWidth().padding(8.dp),
-                singleLine=true,textStyle=AksaraTypography.style(14f,20f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()))
+        if(editing) AksaraSettingsCluster(readable=true) {
+          Column(Modifier.padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            BasicTextField(draft,{draft=it.take(64)},Modifier.fillMaxWidth().padding(vertical=8.dp),
+                singleLine=true,textStyle=AksaraTypography.style(16f,22f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 AksaraButton(uiLabel("Cancel","Batal"),{editing=false},Modifier.weight(1f))
                 AksaraButton(uiLabel("Save","Simpan"),{account.changeName(draft);editing=false},Modifier.weight(1f))
             }
+          }
         }
         if(importing) AksaraText(uiLabel("Importing…","Mengimport…"),size=11f)
         if(failed) AksaraText(uiLabel("Unable to import photo","Gagal mengimport gambar"),size=11f)
     }
 }
 
-/** Shared account entry; the existing CompositionLocal is the only profile owner. */
-@Composable internal fun AksaraAccountEntry(onClick:()->Unit) {
+/** The first thing in Settings: whose Aksara this is. */
+@Composable internal fun AksaraAccountCard(onClick:()->Unit) {
     val account=LocalAksaraAccount.current
-    AksaraSettingsAlignedRow(uiLabel("Account","Akaun"),onClick){
-        if(account?.avatar!=null) LocalAccountAvatar(Modifier.size(20.dp))
-        else AksaraIcon("user",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+    Row(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick).padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+        LocalAccountAvatar(Modifier.size(56.dp))
+        Column(Modifier.weight(1f)) {
+            AksaraText(account?.name?:"Developer",size=18f,line=24f,weight=650,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            AksaraText(uiLabel("Account","Akaun"),size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
+        }
     }
 }

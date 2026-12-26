@@ -105,7 +105,7 @@ internal class KittenScene : LiveScene {
     val flick = FloatArray(COUNT * 2)
     /** How far each body leans, in artwork pixels, and how far its fur trails behind. */
     val body = FloatArray(COUNT * 4)
-    private val sway = FloatArray(4)
+    private val glow = FloatArray(2)
     // One kitten and its neighbours, as the shader wants them.
     private val near = Array(4) { FloatArray(12) }
     private val turn = FloatArray(12)
@@ -270,16 +270,13 @@ internal class KittenScene : LiveScene {
         return lid
     }
 
-    /** The shadows of a tree in the wind, and dust in the light. */
+    /** The light of one wide window wanders from kitten to kitten, and a little dust hangs in it. The wall under the words stays even. */
     private fun light(t: Double) {
-        val breeze = sin(t * .5) * .10 + sin(t * .83 + 2) * .05
-        val x = t * .012 + breeze; val y = breeze * .6
-        sway[0] = cells(x * 1.7 + 3); sway[1] = cells(y * 1.7 + 3)
-        sway[2] = cells(x * 5.3 + breeze * 2.4); sway[3] = cells(y * 5.3 + 8)
+        glow[0] = (1010 + 70 * sin(t * .13)).toFloat(); glow[1] = (1100 + 800 * sin(t * .16)).toFloat()
         for (i in 0 until DUST) {
             val h = chance(i, 1); val h2 = chance(i, 4)
-            dust.put(i * 4, part(h + t * blend(.004, .013, h2) + .02 * sin(t * .4 + i)) * WIDE, part(h2 * 7 - t * blend(.005, .014, h) + .012 * sin(t * .6 + i * 2)) * 2370,
-                blend(1.6, 6.5, h * h), blend(.55, .20, h * h) * (.6 + .4 * sin(t * 1.3 + i * 5)))
+            dust.put(i * 4, blend(.60, .98, part(h + t * .004 * (1 + h2))) * WIDE, part(h2 * 7 - t * blend(.005, .014, h)) * 2370,
+                blend(1.6, 6.5, h * h), blend(.55, .20, h * h) * (.6 + .4 * sin(t * .9 + i * 5)))
         }
     }
 
@@ -289,7 +286,7 @@ internal class KittenScene : LiveScene {
         fun y(a: Float) = height / 2 + (a - 1185) * scale
         touch[0] = hand[0].toFloat(); touch[1] = hand[1].toFloat(); touch[2] = comb[0].toFloat(); touch[3] = comb[1].toFloat()
         fur.put(0, cells(last * .23).toDouble(), cells(sin(last * .37) * .6 + last * .05).toDouble(), press, 0.0)
-        val light = { shader: RuntimeShader -> shader.setFloatUniform("sway", sway); shader.setFloatUniform("sunny", (.80 + .20 * sin(last * .23)).toFloat()) }
+        val light = { shader: RuntimeShader -> shader.setFloatUniform("glow", glow) }
         // Nothing but light moves on the wall.
         piece.draw(WALL, 0f, 0f, x(FROM) + 2, height, light)
         for (i in 0 until COUNT) {
@@ -347,7 +344,7 @@ internal class KittenScene : LiveScene {
         }
     }
 
-    internal companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = .75; const val NECK = 190.0; /** How high the ink of Voice Chat runs. */ const val INK = 900f; const val PART = 13.0; const val DUST = 26; const val WALL = 0; const val BODY = 1; const val EYES = 2
+    internal companion object { val SUNLIT = Color(0xFFFFEDCC); const val COUNT = 5; const val SLEEPY = 2; const val SWAY = .75; const val NECK = 190.0; /** How high the ink of Voice Chat runs. */ const val INK = 900f; const val PART = 13.0; const val DUST = 16; const val WALL = 0; const val BODY = 1; const val EYES = 2
         const val TOGETHER = 0; const val WATCHES = 1; const val RESTS = 2 /* and 3: looks about */
         /** The width of the picture, and where the kittens begin; they go on to its right edge. */
         const val WIDE = 1064f; const val FROM = 500f }
@@ -461,21 +458,20 @@ internal object LiveWallpaperShaders {
         float fbm(float2 p) { return float(grain.eval(fract(p/32.0)*256.0).g); }
     """
 
-    /** The wall: a photograph, and the sun through a tree outside the window. */
+    /** The photograph, and the soft light of a window on the kittens. Bright fur takes less of it, so it never turns to plain white. */
     private const val LIGHT = """
         uniform shader photo;
         uniform shader depth;
-        uniform float2 sway[2];   // where the shadows of the leaves are, at two sizes
-        uniform float sunny;
+        uniform float2 glow;      // the middle of the light
         const float2 ART = float2(1064.0, 2370.0);
         half3 view(float2 a) { return photo.eval(clamp(a, float2(1.0), ART-float2(1.0))).rgb; }
         float nearness(float2 a) { return float(depth.eval(clamp(a*0.25, float2(1.0), ART*0.25-float2(1.0))).r); }
         float2 place(float2 p) { float s = max(size.x/ART.x, size.y/ART.y); return float2(ART.x-(size.x-p.x)/s, (p.y-size.y*0.5)/s+ART.y*0.5); }
         half4 lit(half3 c, float2 a, float z) {
-            float2 q = float2(a.x*0.9131-a.y*0.4078, a.x*0.4078+a.y*0.9131)*float2(0.0021, 0.0033);
-            float leafy = fbm(q*1.7+sway[0])*0.68+noise(q*5.3+sway[1])*0.32;
-            float sun = smoothstep(0.44, 0.62, leafy)*sunny*(0.79+0.42*z);
-            return half4(clamp(c*(half3(0.90, 0.875, 0.865)+half3(0.26, 0.21, 0.14)*half(sun)), half3(0.0), half3(1.0)), 1.0);
+            float2 d = (a-glow)/float2(360.0, 620.0);
+            float bright = dot(float3(c), float3(0.333));
+            float sun = 0.62*exp(-dot(d, d))*(0.50+0.50*smoothstep(0.20, 0.55, z))*(1.0-0.85*smoothstep(0.38, 0.80, bright));
+            return half4(clamp(c*(half3(0.935, 0.915, 0.905)+half3(0.88, 0.68, 0.40)*half(sun)), half3(0.0), half3(1.0)), 1.0);
         }
     """
     private const val WALL = """

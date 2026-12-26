@@ -39,7 +39,7 @@ internal fun CortexTaskReturn(running:Boolean,onOpen:()->Unit) {
 /** Terminal keys a touch keyboard lacks. Ctrl and Alt latch for one key press. */
 @Composable
 internal fun CortexExtraKeys(vm:CortexPreviewViewModel) {
-    listOf(listOf("Esc","Tab","Ctrl","Alt","Home","↑","End"),listOf("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard")).forEach { keys ->
+    terminalExtraKeys.forEach { keys ->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
             keys.forEach { key ->
                 val active=(key=="Ctrl" && vm.extraCtrl)||(key=="Alt" && vm.extraAlt)
@@ -164,3 +164,6 @@ internal fun CortexCommandBar(
         }
     }
 }
+
+/** The two rows above the keyboard. Settings shows the same ones. */
+internal val terminalExtraKeys=listOf(listOf("Esc","Tab","Ctrl","Alt","Home","↑","End"),listOf("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard"))

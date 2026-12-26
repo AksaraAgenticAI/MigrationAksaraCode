@@ -122,7 +122,7 @@ test('video wallpaper: asynchronous preparation, replacement shows at once, idle
 test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps and at 60 only while a lid moves, artwork decoded once and shared', () => {
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
   // A live wallpaper is offered as a still picture of its own, decoded at the size of its card.
-  assert.match(read(main + 'feature/chat/AksaraCustomize.kt'), /val options=if\(live\)liveWallpaperOptions[\s\S]*WallpaperCard\(id,title[\s\S]*WallpaperPicture\(id,controller\)/);
+  assert.match(read(main + 'feature/chat/AksaraCustomize.kt'), /LIVING->liveWallpaperOptions[\s\S]*WallpaperCard\(id,title[\s\S]*WallpaperPicture\(id,controller\)/);
   assert.match(l, /!animate\) \{ StillWallpaper\(id, modifier\); return \}/);
   assert.match(l, /LIVE_FRAME_NANOS = 30_000_000L/);
   assert.match(l, /LIVE_SWIFT_NANOS = 15_000_000L/);

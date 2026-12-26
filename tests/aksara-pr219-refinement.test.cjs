@@ -13,7 +13,7 @@ test("privacy keeps controls and expandable disclosures",()=>{
  assert.ok(privacy.includes("You control your personal data, memories and connected services."));
  assert.ok(privacy.includes("Read full policy"));
  for(const term of ["Context Sharing","Access Lock","Voice Data","Data Sharing","Delete Local Chat Data","OCR (Tesseract)","remote deletion"]) assert.ok(privacy.includes(term),term);
- assert.ok(privacy.includes('if(details)PrivacySection(uiLabel("Data Privacy"'));
+ assert.ok(/if\(details\)Column\([\s\S]*?PrivacyNote\(uiLabel\("You control your personal data/.test(privacy));
 });
 test("Cortex gates unavailable local agents and uses existing consent owner",()=>{
  assert.ok(cortex.includes('slot!=CortexSlot.MAIN&&status!="Ready"'));

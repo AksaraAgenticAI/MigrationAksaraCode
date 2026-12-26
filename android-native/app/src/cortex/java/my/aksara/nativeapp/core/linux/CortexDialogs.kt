@@ -20,6 +20,9 @@ import androidx.compose.ui.Modifier
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
+import my.aksara.nativeapp.feature.chat.AksaraSettingsSwitch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import my.aksara.nativeapp.feature.chat.AksaraReportIssuePage
 import my.aksara.nativeapp.feature.chat.LocalAccountSettings
 import my.aksara.nativeapp.feature.chat.AksaraRuntimeJournal
@@ -212,10 +215,16 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                 "Settings" -> SettingsMenu()
                 "Account" -> LocalAccountSettings()
                 "Keyboard" -> AksaraSettingsCluster {
-                    AksaraSettingsRow("Terminal Extra Keys","keyboard",{
+                    AksaraSettingsSwitch("Terminal Extra Keys",extraKeys,{
                         toggleExtraKeys()
                         if(!extraKeys)vm.resetExtraModifiers()
-                    },if(extraKeys)"On" else "Off",iconColor=AksaraUnifiedGlass.primary)
+                    },icon="keyboard")
+                    // The very keys that stand above the keyboard, only to look at here.
+                    Column(Modifier.padding(top=2.dp,bottom=12.dp).graphicsLayer{alpha=if(extraKeys)1f else .55f}.clearAndSetSemantics{},verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        terminalExtraKeys.forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            row.filter{it!="Keyboard"}.forEach{key->AksaraGlassSurface(Modifier.weight(1f).height(36.dp),radius=12.dp,border=Color.Transparent){AksaraText(key,Modifier.align(Alignment.Center),size=11f,line=14f,weight=600,maxLines=1,softWrap=false)}}
+                        }}
+                    }
                 }
                 "Ubuntu","OpenCode" -> {
                     val slot=if(dialog.substringAfter("Settings:")=="Ubuntu")CortexSlot.MAIN else CortexSlot.OPENCODE
@@ -240,7 +249,8 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                 }
                 "Runtime" -> {
                     CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady,rememberCortexMetrics(vm.readySince))
-                    if(!transcriptBusy && vm.session?.emulator!=null) CortexModalAction("Save Output","save") {
+                    AksaraSettingsCluster {
+                    if(!transcriptBusy && vm.session?.emulator!=null) AksaraSettingsRow("Save Output","save",{
                         val output=vm.session?.emulator?.screen?.transcriptText
                         if(output!=null) {
                             val snapshot=my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint.capture(selectedSlot.name,output)
@@ -252,9 +262,10 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                                 finally{transcriptBusy=false}
                             }
                         }
-                    }
-                    if(!transcriptBusy) CortexModalAction("Saved Output","archive") {
-                        outputSlot=selectedSlot;savedOutput=null;transcriptNotice="";dialog="Saved Output"
+                    })
+                    AksaraSettingsRow("Saved Output","archive",{
+                        if(!transcriptBusy){outputSlot=selectedSlot;savedOutput=null;transcriptNotice="";dialog="Saved Output"}
+                    })
                     }
                     if(transcriptNotice.isNotBlank()) Text(transcriptNotice,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
                 }
@@ -331,42 +342,38 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
 
 @Composable
 internal fun CortexDialogState.SettingsMenu() {
-    AksaraSettingsCluster {
-        my.aksara.nativeapp.feature.chat.AksaraAccountEntry { dialog="Settings:Account" }
-        AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
-    }
+    AksaraSettingsCluster { my.aksara.nativeapp.feature.chat.AksaraAccountCard { dialog="Settings:Account" } }
     AksaraSettingsCluster {
         AksaraSettingsRow("Ubuntu","ubuntu",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
         AksaraSettingsRow("OpenCode","opencode",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-    }
-    AksaraSettingsCluster {
+        AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow("System Monitor","system-monitor",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
     }
     AksaraSettingsCluster {
-        AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
         AksaraSettingsRow("Update","download",{dialog="Settings:Update"},iconColor=AksaraUnifiedGlass.primary)
+        AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(uiLabel("About","Tentang"),"info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
     }
 }
 
 @Composable
 private fun CortexAbout() {
-    AksaraGlassSurface(modifier=Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
-            Box(Modifier.size(52.dp),contentAlignment=Alignment.Center){
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=26.dp,border=Color.Transparent,refractionScale=.7f,readable=true){
+        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=26.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Box(Modifier.size(84.dp),contentAlignment=Alignment.Center){
                 Image(
                     painter=painterResource(R.drawable.humanistic_ubuntu),
                     contentDescription="Ubuntu mark",
                     contentScale=androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier=Modifier.size(42.dp)
+                    modifier=Modifier.size(72.dp)
                 )
             }
-            AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
-            AksaraText("UNIFIED EXECUTION ENGINE",size=10f,weight=650,tracking=1.1f,color=AksaraColors.muted)
-            AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            AksaraText("AKSARA CORTEX",size=24f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
+            AksaraText("UNIFIED EXECUTION ENGINE",size=12f,weight=650,tracking=1.1f,color=AksaraColors.muted)
+            AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=14f,line=21f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(2.dp))
-            AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)
+            AksaraText("Part of the Aksara ecosystem",size=13f,weight=550,color=AksaraUnifiedGlass.primary)
         }
     }
 }

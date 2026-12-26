@@ -51,9 +51,8 @@ test("Session management and Thinking are stripped of redundant decoration witho
  const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
  for(const s of ["thinkingModeIds.forEachIndexed","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
  assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
- assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
- assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
- assert.match(thinking,/aksaraMotionColor\(AksaraSemanticColour\.status\(thinkingModeLabel\(id\)\)\)/);
+ assert.match(thinking,/AksaraSettingsLine\(thinkingModeLabel\(id\),null,thinkingModeDescription\(id\),/);
+ assert.match(thinking,/\{AksaraChoiceMark\(active==index\)\}/);
  assert.ok(!thinking.includes("Slider("));
 });
 test("Shared Search UI law and settings share compact modal spacing",()=>{
@@ -62,10 +61,9 @@ test("Shared Search UI law and settings share compact modal spacing",()=>{
  assert.match(globalSearch,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  const design=read("main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
  assert.ok(design.includes("modalContentGap = 6.dp"));
- assert.ok(design.includes("settingsClusterVertical = 4.dp"));
+ assert.ok(design.includes("settingsClusterVertical = 5.dp"));
  const settings=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
- assert.ok(settings.includes("AksaraSpacing.dialogPadding"));
- assert.ok(settings.includes("AksaraSpacing.modalContentGap"));
+ assert.ok(settings.includes("AksaraSpacing.pageGroupGap"));
 });
 test("Studio uses continuous lazy lists with no pagination or decorative settings copy",()=>{
  const s=read("main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt");
@@ -96,8 +94,7 @@ test("Cortex has no header selector and no tab semantics",()=>{
  assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
- assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),AksaraUnifiedGlass.primary)'));
- assert.ok(s.includes("drawStopIndicator={}"));
+ assert.ok(s.includes('MonitorLine("Active Sessions",active.toString())'));
 });
 test("Brand notices remain bundled after the Chat skill catalogue retirement",()=>{
  for(const file of ["README.txt","LOBEHUB-LICENSE.txt","SIMPLE-ICONS-LICENSE.txt","SIMPLE-ICONS-DISCLAIMER.txt"])assert.ok(read("main/assets/brand-notices/"+file).length>100,file);

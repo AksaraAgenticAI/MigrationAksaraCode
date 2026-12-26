@@ -28,10 +28,11 @@ test('Memory and reporting reuse existing actions with centered layouts and one 
  assert.ok(report.includes('publicDisclosureConfirmed'));
  assert.ok(selector.includes('selected=selected==label'));
 });
-test('Cortex Settings and System Monitor share content-fit modal without scroll',()=>{
+test('Cortex settings pages are open pages that scroll as Settings does',()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace(),modal=read(chat+'AksaraGlassModal.kt');
- assert.ok(c.includes('"Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified'));
- assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
+ assert.match(c,/val open=runtimeEmpty\|\|title in setOf\("Settings",[^\n]*"System Monitor",[^\n]*"About Cortex"\)/);
+ assert.ok(c.includes('open=open)'));
+ assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())'));
  assert.ok(modal.includes('if(!preferredHeight.isSpecified) Modifier.wrapContentHeight()'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
 });

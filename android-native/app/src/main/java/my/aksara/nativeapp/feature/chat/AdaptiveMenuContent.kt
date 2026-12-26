@@ -90,7 +90,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
 
 /** Five rows with one shared layout. Every value is a live runtime state. */
 @Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+    AksaraSettingsCluster {
         AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
             val (icon,status)=when(id){
                 AdaptiveMenuRoutes.ALIBABA->"alibaba-cloud-navigation" to "Incoming"
@@ -104,16 +104,22 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     }
 }
 
+/** What a row is and how it stands are one line under its name. */
 @Composable private fun AdaptiveMenuRow(id:String,icon:String,status:String,enabled:Boolean,onOpen:()->Unit){
-    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=enabled,onClick=onOpen).padding(horizontal=4.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+    val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
+    ProviderRow(name,listOf(qualifier,uiStatusLabel(status)).joinToString(" · "),aiModelStatusInk(status),Modifier.aksaraBouncyClick(enabled=enabled,onClick=onOpen)){
         AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-        val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
-        Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
-            AdaptiveQualifier(qualifier)
+    }
+}
+/** The shared row of the AI Models pages: a provider's own mark, its name and one quiet line. */
+@Composable internal fun ProviderRow(name:String,note:String,noteColor:androidx.compose.ui.graphics.Color=AksaraUnifiedGlass.secondary,modifier:Modifier=Modifier,trailing:(@Composable ()->Unit)?=null,icon:@Composable ()->Unit){
+    Row(modifier.fillMaxWidth().heightIn(min=50.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
+        Box(Modifier.size(24.dp),contentAlignment=Alignment.Center){icon()}
+        Column(Modifier.weight(1f)){
+            AksaraText(name,size=15f,line=20f,weight=600,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if(note.isNotBlank())AksaraText(note,size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,color=noteColor)
         }
-        AksaraText(uiStatusLabel(status),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        if(trailing!=null)Box(Modifier.widthIn(max=116.dp)){trailing()}
     }
 }
 
@@ -266,20 +272,5 @@ internal object LocalModelOperationOwner {
     }
 }
 
-@Composable private fun AskesisStateRow(icon:String,label:String,status:String,control:(@Composable ()->Unit)?=null){
-    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).padding(horizontal=4.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-        AksaraText(label,Modifier.weight(1f),size=13f,weight=550)
-        if(status.isNotEmpty())AksaraText(uiStatusLabel(status),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-        // Leaves the name and the status room on a 360 dp screen.
-        if(control!=null)Box(Modifier.widthIn(max=92.dp)){control()}
-    }
-}
-
-/** Shared compact qualifier for Adaptive model and routing rows. */
-@Composable internal fun AdaptiveQualifier(label:String){
-    AksaraGlassSurface(Modifier.widthIn(max=122.dp),radius=7.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
-        AksaraText(label,Modifier.padding(horizontal=5.dp,vertical=2.dp),size=10f,line=13f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=1,softWrap=false)
-    }
-}
+@Composable private fun AskesisStateRow(icon:String,label:String,status:String,control:(@Composable ()->Unit)?=null)=
+    ProviderRow(label,if(status.isEmpty())"" else uiStatusLabel(status),aiModelStatusInk(status),trailing=control){AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)}

@@ -71,13 +71,13 @@ test("Agent input and previews use bounded isolated paths and actual engine reco
 test("Locked UI refinements preserve the exact presentation and report contract",()=>{
  const notification=read("feature/chat/AksaraNotificationSettings.kt");
  assert.match(notification,/notificationChannels/);
- assert.doesNotMatch(notification,/Enabled|Disabled|importanceLabel|\bManage\b|Refresh/);
+ assert.doesNotMatch(notification,/"Enabled"|"Disabled"|importanceLabel|\bManage\b|Refresh/);
  const settings=read("feature/chat/AksaraSettings.kt");
  assert.match(settings,/AksaraSettingsRow\(uiLabel\("Notification","Notifikasi"\)/);
  assert.doesNotMatch(settings,/Notification Settings/);
 
  const report=read("feature/chat/AksaraReportIssue.kt");
- assert.match(report,/Dialog\(/);
+ assert.match(report,/AksaraConfirmDialog\(/);
  assert.match(report,/if\(submitting\)uiLabel\("Submitting…","Menghantar…"\) else uiLabel\("Submit","Hantar"\)/);
  assert.doesNotMatch(report,/AlertDialog|Review & Submit/);
  assert.match(report,/\.put\("title",title\)/);assert.match(report,/\.put\("description",description\)/);
@@ -130,14 +130,13 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.match(update,/TodayRepository\(context\)\.github\(\)/);
  assert.match(update,/commit\.releaseApk=="Lulus"->uiLabel\("Released","Dikeluarkan"\)/);
  assert.match(update,/else->uiLabel\("Not released yet","Belum dikeluarkan"\)/);
- assert.match(update,/if\(latest!=null\)LatestChange\(latest\)/);
+ assert.match(update,/if\(latest!=null&&!state\.running\)LatestChange\(latest\)/);
 
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);
 
  const notification=read("feature/chat/AksaraNotificationSettings.kt");
- assert.match(notification,/NotificationCenteredLabel/);
- assert.match(notification,/textAlign=TextAlign\.Center/);
+ assert.match(notification,/notificationOwner\(it\.id\)/);
 
  const providers=read("feature/chat/ProviderHealthContent.kt");
  assert.match(providers,/ProviderConnectionStatus\.expected\.forEach/);

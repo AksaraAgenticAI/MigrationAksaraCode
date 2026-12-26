@@ -25,7 +25,6 @@ internal object AksaraModalStyle {
     val radius = 27.dp
     val blur get() = AksaraGlassTokens.modalBlur
     val border get()=Color.Transparent
-    val scrim get()=Color.Black.copy(alpha=.025f)
     val side = 21.dp
 }
 
@@ -34,6 +33,7 @@ internal val LocalModalDismiss=staticCompositionLocalOf<((()->Unit)->Unit)?>{nul
 /**
  * Shared, centered Liquid Glass shell for Search Hub and Settings. [expanded] is the same shell for a reading, writing or
  * weather surface: it takes the whole safe area (bars, cutout and keyboard) at every width instead of a 600 dp card.
+ * [open] is the same shell without a glass of its own: a full page whose groups are each a lens over the blurred scene.
  */
 @Composable
 internal fun AksaraGlassModal(
@@ -45,6 +45,7 @@ internal fun AksaraGlassModal(
     refinedWallpaperOptics: Boolean = false,
     sound: Boolean = false,
     expanded: Boolean = false,
+    open: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     if(sound){
@@ -66,16 +67,24 @@ internal fun AksaraGlassModal(
     LaunchedEffect(closing,motion){if(closing){if(motion)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     // The modal samples the scene directly, not a blurred scrim.
     // A page starts below the Dynamic Island, which would otherwise lie over its title and buttons.
-    val island=if(expanded)LocalWorkspaceIslandHeight.current else 0.dp
-    BoxWithConstraints(Modifier.fillMaxSize().then(if(expanded)Modifier.safeDrawingPadding().padding(top=if(island>0.dp)island+4.dp else 0.dp) else if(imeAware)Modifier.imePadding() else Modifier)) {
+    val island=if(expanded||open)LocalWorkspaceIslandHeight.current else 0.dp
+    // The flat themes have no blurred scene to stand on, so an open page brings its own plain ground.
+    if(open&&!AksaraThemeState.isDefault)Box(Modifier.fillMaxSize().background(AksaraThemeState.background))
+    BoxWithConstraints(Modifier.fillMaxSize().then(if(expanded||open)Modifier.safeDrawingPadding().padding(top=if(island>0.dp)island+4.dp else 0.dp) else if(imeAware)Modifier.imePadding() else Modifier)) {
         val availableHeight = maxHeight
-        val usableHeight=if(expanded)(availableHeight-12.dp).coerceAtLeast(0.dp) else (availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
+        val usableHeight=if(expanded||open)(availableHeight-12.dp).coerceAtLeast(0.dp) else (availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(
             Modifier.fillMaxSize()
-                .background(AksaraModalStyle.scrim)
-                .clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,onClick=requestClose)
+                .clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){if(!open)requestClose()}
         )
-        CompositionLocalProvider(LocalBackdrop provides haze, LocalModalDismiss provides dismiss) {
+        if(open)CompositionLocalProvider(LocalModalDismiss provides dismiss) {
+            AksaraOpenGlass {
+                Box(Modifier.align(Alignment.TopCenter).padding(horizontal=6.dp).widthIn(max=600.dp).fillMaxWidth()
+                    .heightIn(max=usableHeight).aksaraModalEntrance().aksaraMotionDismiss(closing).fluidityBackTransform().testTag("aksara-glass-modal"),
+                    content=content)
+            }
+        }
+        else CompositionLocalProvider(LocalBackdrop provides haze, LocalModalDismiss provides dismiss) {
             AksaraGlassSurface(
                 Modifier.align(if(bottomAligned)Alignment.BottomCenter else Alignment.Center)
                     .padding(horizontal = if(expanded) 6.dp else AksaraModalStyle.side)

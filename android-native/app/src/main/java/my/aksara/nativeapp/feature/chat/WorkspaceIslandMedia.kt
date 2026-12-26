@@ -198,7 +198,7 @@ internal fun swipeMedia(media:IslandMedia,controls:IslandMediaControls,right:Boo
 }
 
 @Composable internal fun IslandProgressBar(fraction:Float,description:String?,modifier:Modifier=Modifier,height:Dp=4.dp){
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(if(AksaraThemeState.isDefault)androidx.compose.ui.graphics.Color.Black.copy(alpha=.20f) else AksaraUnifiedGlass.secondary.copy(alpha=.22f))
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.24f))
         .then(if(description!=null)Modifier.semantics{contentDescription=description} else Modifier)){
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(AksaraUnifiedGlass.primary))
     }

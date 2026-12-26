@@ -70,7 +70,7 @@ test('quote selection creates assistant-only local receipt and retains session b
 test('existing Adaptive selector is shared with memory and voice',()=>{
  const selector=read(chat+'AksaraModeSegments.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.match(selector,/AksaraGlobalSelector\(labels,selected,enabled/);
- assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)/);
+ assert.match(settings,/AksaraSettingsSwitch\(uiLabel\("Memory","Memori"\),state\.memoryEnabled,\{onMemory\(it,state\.memoryNotes\)\},canEdit/);
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
  assert.doesNotMatch(voice,/AksaraGlobalSelector\(VoicePersonalities/);
@@ -143,8 +143,8 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.match(access,/ThinkingModeSelector\(state.mode,!state.busy\)/);
  assert.match(access,/onMode\(id\)\s*onExpandedChange\(""\)/);
  assert.match(popup,/AdaptiveAccessContent\(state,onRefresh,expandedId/);
- assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass.secondary\)/);
- assert.match(thinking,/if\(active==index\) AksaraText\(uiLabel\("Selected","Dipilih"\).*color=tint\)/);
+ assert.match(thinking,/AksaraSettingsLine\(thinkingModeLabel\(id\),null,thinkingModeDescription\(id\),/);
+ assert.match(thinking,/\{AksaraChoiceMark\(active==index\)\}/);
  assert.match(thinking,/@Composable internal fun thinkingModeDescription/);
  assert.match(thinking,/thinkingModeIds\.forEachIndexed/);
  assert.doesNotMatch(thinking,/AksaraGlobalSelector|textOnly/);
@@ -167,11 +167,11 @@ test('Approved UI label removals and compact voice selectors remain enforced',()
  for(const label of ['Captions','Microphone Mode']){
   assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'),label);
  }
- assert.match(settings,/AksaraCompactSelector\(uiLabel\("Captions","Kapsyen"\),listOf\("On","Off"\),if\(captions\)"On" else "Off"\)/);
+ assert.match(settings,/AksaraCompactSelector\(uiLabel\("Captions","Kapsyen"\),listOf\("On","Off"\),if\(captions\)"On" else "Off",icon="captions"\)/);
  assert.match(settings,/preferences\.edit\(\)\.putBoolean\("captions_visible",captions\)\.apply\(\)/);
  assert.match(settings,/preferences\.edit\(\)\.putBoolean\("push_to_talk",pushToTalk\)\.apply\(\)/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("(Captions|Microphone Mode)"/);
- assert.match(settings,/"Audio Devices" -> \{\s*my\.aksara\.nativeapp\.feature\.voice\.VoiceAudioDeviceSettings\(\)/);
+ assert.match(settings,/"Audio Devices" -> \{\s*AksaraSettingsCluster \{ my\.aksara\.nativeapp\.feature\.voice\.VoiceAudioDeviceSettings\(\)/);
  assert.match(settings,/"Voice & Audio" -> \{\s*VoiceModelsContent\(state\.busy\)/);
 });
 
@@ -183,8 +183,8 @@ test('Quote continuation is visible for restored and newly selected quote messag
 test('Settings shares a single icon column and label baseline across account, Adaptive and regular entries',()=>{
  const settings=read(chat+'AksaraCustomize.kt'),account=read(chat+'AksaraLocalAccount.kt'),adaptive=read(chat+'ReactiveControls.kt');
  assert.match(settings,/fun AksaraSettingsAlignedRow/);
- assert.match(settings,/Box\(Modifier.size\(20.dp\),contentAlignment=Alignment.Center\)\{icon\(\)\}/);
- assert.match(account,/AksaraSettingsAlignedRow\(uiLabel\("Account","Akaun"\)/);
+ assert.match(settings,/Box\(Modifier.size\(22.dp\),contentAlignment=Alignment.Center\)\{icon\(\)\}/);
+ assert.match(account.slice(account.indexOf('fun AksaraAccountCard')),/LocalAccountAvatar\(Modifier\.size\(56\.dp\)\)[\s\S]*uiLabel\("Account","Akaun"\)/);
  const entry=adaptive.slice(adaptive.indexOf('fun AdaptiveEntryRow'));
  assert.match(entry,/AksaraSettingsAlignedRow\("AI Models"/);
  assert.match(entry,/AksaraIcon\("adapter",Modifier.size\(20.dp\)/);
@@ -243,11 +243,11 @@ test('approved glass refinement preserves reference sheets and wraps the island 
  assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=tab=="BYOK"\)/);
 });
 
-test('About dialogs share refined wallpaper optics without changing artwork or content surfaces',()=>{
+test('Settings and About are open pages: every group is a lens of its own over the blurred scene',()=>{
  const settings=read(chat+'AksaraSettings.kt');
- assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
+ assert.match(settings,/AksaraGlassModal\([\s\S]{0,160}open=true/);
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
- assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Tutorial Library","Smart Clipboard","About Cortex"\)/);
+ assert.match(cortex,/title in setOf\("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex"\)/);
 });
 
 test('Gutenberg is a page of its own with user initiated offline reading',()=>{
@@ -265,7 +265,7 @@ test('Gutenberg is a page of its own with user initiated offline reading',()=>{
 
 test('Speech diagnostics matches compact selector and Gutenberg uses compact title and action rows',()=>{
  const settings=read(chat+'AksaraSettings.kt'),g=read(chat+'GutenbergLibrary.kt');
- assert.ok(settings.includes('AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak"))'));
+ assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Diagnostics","Diagnostik"),"diagnostics",{expanded="Voice Diagnostics"})'));
  assert.ok(g.includes('if(tab=="Discover") AksaraGlobalSearchField'));
  const discover=g.slice(g.indexOf('AksaraGlobalSelector(listOf("Discover","Downloaded")'));
  assert.equal((discover.match(/AksaraGlobalSearchField\(/g)||[]).length,1);

@@ -21,6 +21,12 @@
     <!-- Cortex workspace: shared-storage access is asked for only from Cortex Storage. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Prayer times: the notification comes at the minute, also after a restart. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Aksara may bring in its own next version without Android's question. Android decides, and may still ask. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Update page only: Android asks for "install unknown apps" when a verified download is about to be installed. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
@@ -37,6 +43,11 @@
         <receiver android:name=".core.media.MediaButtonRouter" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>
         <receiver android:name="androidx.media.session.MediaButtonReceiver" android:process=":stream" android:exported="false" tools:node="replace" />
         <receiver android:name=".feature.update.UpdateReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
+        <receiver android:name=".feature.prayer.PrayerReceiver" android:exported="false"><intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        </intent-filter></receiver>
+        <service android:name=".feature.prayer.AzanService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
         <service android:name=".feature.library.BookListenService" android:exported="false" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false" />
