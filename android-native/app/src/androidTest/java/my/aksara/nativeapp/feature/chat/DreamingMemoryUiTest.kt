@@ -64,7 +64,7 @@ class DreamingMemoryUiTest {
         tap("Zeta kekal guna SQLite");keep("detail")
         tap("Keep the First")
         assertTrue(notes.contains("SQLite"));assertFalse(notes.contains("Room"))
-        compose.runOnIdle{compose.activity.onBackPressedDispatcher.onBackPressed()};compose.waitForIdle()
+        compose.onNodeWithContentDescription("Back").performClick();compose.waitForIdle()
         tap("Facts and Preferences")
         tap("Suka kopi")
         tap("Forget")

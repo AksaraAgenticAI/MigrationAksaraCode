@@ -129,11 +129,11 @@ if [[ "$part" != capture ]]; then
   suites=(VisualHostLifecycleTest NativeSessionPersistenceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
     CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
-    feature.backup.BackupRestoreTest feature.library.BookListenTest)
+    feature.backup.BackupRestoreTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest)
   # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
   # The water is drawn on the CPU here, so it goes after a short suite: right after boot Android itself is still busy.
   second=(MusicNotificationTest VisualEffectsTest)
-  third=(DashboardAppsOpenTest feature.chat.AdaptiveProvidersUiTest)
+  third=(DashboardAppsOpenTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest)
   case "$part" in
     suites-1)
       first=()

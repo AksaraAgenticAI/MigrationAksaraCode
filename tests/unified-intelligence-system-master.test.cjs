@@ -13,7 +13,7 @@ test('the full Forge audit and offline instrumentation gates stay available', ()
   const suites = emulator.match(/suites=\(([^)]+)\)/)[1].split(/\s+/);
   for (const suite of ['VisualHostLifecycleTest', 'NativeSessionPersistenceTest', 'UnifiedNotificationEngineTest', 'WorkspaceTouchRegressionTest',
     'PortalLayoutTest', 'ChatJourneyTest', 'feature.chat.AdaptiveProvidersUiTest', 'CameraPermissionJourneyTest',
-    'CortexComposerPositionTest', 'VisualEffectsTest', 'DashboardAppsOpenTest', 'MusicNotificationTest']) {
+    'CortexComposerPositionTest', 'VisualEffectsTest', 'DashboardAppsOpenTest', 'MusicNotificationTest', 'feature.chat.DreamingMemoryUiTest']) {
     assert.ok(suites.includes(suite), suite);
     assert.ok(fs.existsSync(`android-native/app/src/androidTest/java/my/aksara/nativeapp/${suite.replace(/\./g, '/')}.kt`), suite);
   }
