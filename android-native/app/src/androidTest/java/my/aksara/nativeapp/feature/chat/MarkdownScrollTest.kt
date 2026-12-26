@@ -79,6 +79,42 @@ class MarkdownScrollTest {
         assertTrue("replies seen: ${seen.keys}", seen.size >= 12)
     }
 
+    /** A reply is written in pieces. All of it is there at the end, as tall as the same reply opened later. */
+    @Test fun aReplyThatWasWatchedLooksLikeTheSameReplyOpenedLater() {
+        val text = "# Tajuk\n\nJawapan **pertama** yang agak panjang supaya ia mengambil lebih daripada satu baris.\n\n1. Satu\n2. Dua\n\n" +
+            "**Kedua** pula di sini.\n\n- titik\n- lagi\n\nPenutup *selesai*."
+        val asked = Message("u", "user", "Soalan", 1794117600000L)
+        fun reply(words: String, incomplete: Boolean, id: String = "a") = ChatState(loaded = true, busy = incomplete,
+            messages = listOf(asked, Message(id, "assistant", words, 1794117600000L, incomplete = incomplete)))
+        val live = mutableStateOf(reply("", true))
+        // As the app does it: the screen itself does not follow the words.
+        val screen = androidx.compose.runtime.derivedStateOf(SameButForWords) { live.value }
+        val grows = { id: String -> growingReply(live.value, id) }
+        compose.setContent { AksaraScreen(screen.value, growingReply = grows, fixedTimestamp = 1794117600000L) }
+        fun shown(): List<TextView> {
+            var views = emptyList<TextView>()
+            compose.runOnUiThread { views = texts(compose.activity.window.decorView).filter { it.isAttachedToWindow && it.text.isNotBlank() } }
+            return views
+        }
+        fun letters(value: String) = value.filter(Char::isLetterOrDigit)
+        fun height(id: String) = compose.onNodeWithTag("chat-message-$id").fetchSemanticsNode().size.height
+        for (n in 1..text.length step 9) {
+            compose.runOnUiThread { live.value = reply(text.take(n), true) }
+            compose.waitForIdle()
+        }
+        compose.runOnUiThread { live.value = reply(text, false) }
+        val all = letters(text.replace("1.", "").replace("2.", ""))
+        compose.waitUntil(5_000) { letters(shown().joinToString("") { it.text }) == all }
+        assertTrue("written in pieces", shown().size > 1)
+        compose.waitForIdle()
+        val watched = height("a")
+        // Another message: nothing of the watched one is used again.
+        compose.runOnUiThread { live.value = reply(text, false, "b") }
+        compose.waitUntil(5_000) { shown().let { it.size == 1 && letters(it[0].text.toString()) == all && it[0].text is Spanned } }
+        compose.waitForIdle()
+        assertTrue("$watched and ${height("b")}", kotlin.math.abs(watched - height("b")) <= 3)
+    }
+
     /** The light of a sung line covers what has been sung and no more, on one row, over two and from right to left. */
     @Test fun theLightOfASungLineEndsWhereTheVoiceIs() {
         val shown = mutableStateOf("mmmmmmmmmm" to 0L)

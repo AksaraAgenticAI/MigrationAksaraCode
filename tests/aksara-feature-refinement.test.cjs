@@ -73,7 +73,7 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  const ui=read("LocalConversationTranslation.kt");
  const runtime=fs.readFileSync(path.join(voiceDir,"BergamotRuntime.kt"),"utf8");
  assert.match(bundle,/BergamotRuntime\.translate\(context, source, target, text/);
- assert.match(runtime,/TranslateKit\.loadModel\(ModelSpec/);
+ assert.match(runtime,/val spec=ModelSpec\([\s\S]*TranslateKit\.loadModel\(spec\)/);
  assert.match(runtime,/loaded\.translate\(text,false\)/);
  assert.match(runtime,/finally\{loaded\.close\(\)\}/);
  assert.match(bundle,/digest\(file\) == entry\.sha/);

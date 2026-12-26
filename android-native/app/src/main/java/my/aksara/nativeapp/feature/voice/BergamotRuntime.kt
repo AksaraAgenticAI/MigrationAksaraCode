@@ -29,7 +29,7 @@ internal object BergamotRuntime {
         return try{
             val spec=ModelSpec(sourceLang=source,targetLang=target,modelPath=model.absolutePath,
                 vocabPaths=vocabs.map{it.absolutePath},shortlistPath=shortlist.absolutePath)
-            models.use(spec,{TranslateKit.loadModel(spec)}){it.translate(text,false).text}.also{check(it.isNotBlank())}
+            models.use(spec,{TranslateKit.loadModel(spec)}){loaded->loaded.translate(text,false).text}.also{check(it.isNotBlank())}
         }catch(e:LinkageError){throw IllegalStateException("Bergamot runtime unavailable",e)}
     }
 }
