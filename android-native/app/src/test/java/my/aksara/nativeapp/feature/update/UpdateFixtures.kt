@@ -46,7 +46,9 @@ internal class FixtureDevice(@Volatile var installed:PackageFacts=UpdateFixtures
     override fun mayInstall()=permitted
     /** The sessions Android still holds. */
     val held=java.util.concurrent.CopyOnWriteArrayList<Int>()
-    override fun waiting(session:Int)=session in held
+    /** Called while the engine asks, as a broadcast can arrive at that moment. */
+    @Volatile var asked:()->Unit={}
+    override fun waiting(session:Int):Boolean{asked();return session in held}
     override fun install(apk:File,release:UpdateRelease,check:()->Unit,handing:(Int)->Unit){
         if(tamper)apk.writeBytes(ByteArray(release.bytes.toInt()){1})
         written.reset()

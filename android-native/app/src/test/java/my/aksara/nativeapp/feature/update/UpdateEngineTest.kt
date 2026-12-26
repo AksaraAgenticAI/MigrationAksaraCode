@@ -267,7 +267,21 @@ class UpdateEngineTest {
         assertEquals(1,downloads.size)
         engine.cancel();engine.await<UpdateState.Available>();withTimeout(10_000){while(files.session!=null)delay(5)}
         // A session that Android has already dropped is not waited for.
-        device.committed=0;files.session=77;val later=engine();later.open();later.await<UpdateState.Available>();assertNull(files.session)
+        files.session=77;val later=engine();later.open();later.await<UpdateState.Available>()
+    }
+    @Test fun anAnswerThatIsStillOnItsWayWhenTheAppOpensIsKept()=run{
+        // Android has ended the session and its broadcast comes after the page has opened.
+        val (engine,session)=recreated();device.held.clear()
+        engine.open();engine.await<UpdateState.Available>()
+        assertTrue(engine.installResult(session,InstallOutcome.BLOCKED))
+        assertEquals(UpdateProblem.INSTALL_BLOCKED,(engine.state.value as UpdateState.Failed).problem);assertNull(files.session)
+        // The broadcast comes while the page is opening.
+        device.committed=0
+        val (second,answered)=recreated();device.held.clear()
+        device.asked={device.asked={};assertTrue(second.installResult(answered,InstallOutcome.STORAGE))}
+        val abandoned=device.abandoned
+        second.open();withTimeout(10_000){while(device.abandoned==abandoned)delay(5)};delay(50)
+        assertEquals("Opening does not cover the answer",UpdateProblem.STORAGE,(second.state.value as UpdateState.Failed).problem)
     }
     @Test fun aLateInstallResultChangesNothing()=run{
         val engine=engine();engine.offered()

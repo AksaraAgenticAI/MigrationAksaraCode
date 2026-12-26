@@ -79,7 +79,9 @@ internal class UpdateEngine(
             val pending=files.pending()?.takeIf{it.versionCode>installed.versionCode}
             // Android may still be asking. Dropping its session would take the question away under the person's finger.
             if(pending!=null&&unsupported(installed)==null&&files.session?.let(device::waiting)==true)return@start UpdateState.Installing(pending,awaitingUser=true)
-            abandon()
+            // A session that Android no longer holds may have been answered a moment ago, with the answer still on its way
+            // here. Its number stays until that answer, a new installation or a new release replaces it.
+            device.abandon()
             if(pending==null)files.clear()
             unsupported(installed)?:pending?.let{UpdateState.Available(it,files.downloaded)}?:UpdateState.Idle
         }

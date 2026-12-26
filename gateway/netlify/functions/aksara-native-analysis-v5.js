@@ -96,7 +96,8 @@ function table(input){
  if(!delimiter)return null;
  const data=[];let row=[],field="",quoted=false;
  function endField(){row.push(field);field="";}
- function endRow(){endField();if(row.some(x=>x.trim()))data.push(row);row=[];}
+ // A blank line is no record; one with separators is, except as spacing before the column names.
+ function endRow(){endField();if(row.some(x=>x.trim())||data.length&&row.length>1)data.push(row);row=[];}
  for(let i=0;i<s.length;i++){
   const c=s[i];
   if(c==='"'){if(quoted&&s[i+1]==='"'){field+='"';i++;}else if(quoted||field==="")quoted=!quoted;else field+=c;}

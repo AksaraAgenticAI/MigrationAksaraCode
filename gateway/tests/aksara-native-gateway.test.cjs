@@ -482,6 +482,8 @@ test("a table profile covers every supplied row and never calls a cut table comp
  const rows=n=>["id,amount",...Array.from({length:n},(_,i)=>(i+1)+",1")].join("\n");
  const small=A.table(rows(1200));
  assert.equal(small.rows,1200);assert.equal(small.stats[1].sum,1200);assert.equal(small.possiblyTruncated,false);
+ const empty=A.table("name,score\nA,2\n,\n\nB,4\n");
+ assert.equal(empty.rows,3);assert.deepEqual(empty.stats.map(s=>s.missing),[1,1]);
  // An earlier app cuts between two rows, below the limit, and loses the closing mark with them.
  const long=["id,note,amount",...Array.from({length:600},(_,i)=>(i+1)+","+"x".repeat(140)+",1")].join("\n").slice(0,40000);
  const cut=long.slice(0,long.lastIndexOf("\n"));

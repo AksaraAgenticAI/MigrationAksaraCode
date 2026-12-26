@@ -43,8 +43,23 @@ class DocumentTableTest {
         assertTrue(sent, sent.contains("\"v\": 7 filled, 0 empty, sum 140.7, mean 20.1,")); assertTrue(sent, sent.contains("sum 6,999,999,999,993, "))
         assertTrue(sent.contains("\"card\": 7 filled, 0 empty\n"))
         val calculated = figures("v,big\n" + listOf(1, 1, 5).joinToString("\n") { "$it,99999999999$it" }).substringBefore("\n\n")
-        assertTrue(calculated, calculated.contains("mean 2.333333,"))
+        assertTrue(calculated, calculated.contains("mean 2.333333333333 (rounded),"))
         assertFalse(calculated, my.aksara.nativeapp.core.network.NativeSensitiveInput.protectedMaterial(calculated))
+    }
+    @Test fun aRoundedFigureSaysSoAndAnExactOneIsNotTouched() {
+        val exact = figures("v\n1.123456789\n1.123456789\n")
+        assertTrue(exact, exact.contains("sum 2.246913578, mean 1.123456789, min 1.123456789, max 1.123456789\n")); assertFalse(exact.contains("rounded"))
+        val long = figures("v\n0.12345678901234567\n")
+        assertTrue(long, long.contains("sum 0.123456789012 (rounded), mean 0.123456789012 (rounded), min 0.123456789012 (rounded)"))
+        assertTrue(figures("v\n0.00000000000001\n").contains("sum 0 (rounded)")); assertTrue(figures("v\n1\n2\n").contains("mean 1.5,"))
+    }
+    @Test fun aRecordOfEmptyCellsIsARow() {
+        val sent = figures("name,score\nA,2\n,\n\nB,4\n")
+        assertTrue(sent, sent.contains(": 3 rows, 2 columns.")); assertTrue(sent, sent.contains(" 1 of the rows have only empty cells."))
+        assertTrue(sent.contains("\"name\": 2 filled, 1 empty")); assertTrue(sent.contains("\"score\": 2 filled, 1 empty, sum 6, mean 3,"))
+        assertTrue("Without a line break at the end", figures("a,b\n1,2\n,").contains(": 2 rows"))
+        assertTrue("One column: quotes make the record, a blank line does not", figures("a\n1\n\n\"\"\n").contains(": 2 rows"))
+        assertTrue("Spacing before the names is not data", figures(",\nname,score\nA,2\n").contains("\"score\": 1 filled, 0 empty, sum 2"))
     }
     @Test fun aFileWithoutColumnNamesLosesNoRow() {
         val sent = figures("1\t2\n3\t4\n", tabs = true)

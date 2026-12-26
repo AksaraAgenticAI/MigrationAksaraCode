@@ -12,7 +12,7 @@ import java.math.RoundingMode
 internal class DocumentTable private constructor(
     private val text: String, private val columns: List<Column>, private val headed: Boolean,
     /** Where each record ends, the header included. Rows inside quotes do not end a record. */
-    private val ends: IntArray, private val uneven: Int) {
+    private val ends: IntArray, private val uneven: Int, private val blank: Int) {
 
     val rows get() = ends.size - if (headed) 1 else 0
 
@@ -30,12 +30,19 @@ internal class DocumentTable private constructor(
         fun described(): String {
             val state = "\"$name\": $filled filled, $empty empty"
             if (!numeric || filled == 0) return state
-            val mean = sum.divide(BigDecimal(filled), MathContext.DECIMAL64)
-            return state + ", sum ${plain(sum)}, mean ${plain(mean)}, min ${plain(min!!)}, max ${plain(max!!)}"
+            val mean = sum.divide(BigDecimal(filled), MathContext.DECIMAL128)
+            val exact = mean.multiply(BigDecimal(filled)).compareTo(sum) == 0
+            return state + ", sum ${plain(sum)}, mean ${plain(mean, exact)}, min ${plain(min!!)}, max ${plain(max!!)}"
         }
-        /** Written so that a calculated figure cannot be taken for a card or account number, which would keep the file on the phone. */
-        private fun plain(value: BigDecimal): String {
-            val short = if (value.scale() > MAX_DECIMALS) value.setScale(6, RoundingMode.HALF_EVEN) else value
+        /**
+         * Written so that a calculated figure cannot be taken for a card or account number, which would keep the file on
+         * the phone. A figure that is not the exact one says so.
+         */
+        private fun plain(value: BigDecimal, exact: Boolean = true): String {
+            val short = if (value.scale() > MAX_DIGITS) value.setScale(MAX_DIGITS, RoundingMode.HALF_EVEN) else value
+            return digits(short) + if (exact && short.compareTo(value) == 0) "" else " (rounded)"
+        }
+        private fun digits(short: BigDecimal): String {
             if (short.signum() == 0) return "0"
             val text = short.stripTrailingZeros().toPlainString()
             return if (short.precision() - short.scale() <= MAX_DIGITS) text
@@ -49,6 +56,7 @@ internal class DocumentTable private constructor(
             .append(" rows are not included. The figures below cover all ").append(rows).append(" rows; a total of the rows that follow would be wrong.")
         else append("The figures below and the rows that follow are complete.")
         if (!headed) append(" The file has no line of column names.")
+        if (blank > 0) append(' ').append(blank).append(" of the rows have only empty cells.")
         if (uneven > 0) append(' ').append(uneven).append(" rows have a different number of cells and are not part of the figures.")
         append("]\n")
         columns.take(MAX_COLUMNS).forEach { append(it.described()).append('\n') }
@@ -76,7 +84,6 @@ internal class DocumentTable private constructor(
         private const val DIGITS = 40
         /** Longer than this it is the number of a card, an account or a record. Its smallest and largest are nobody's business. */
         private const val MAX_DIGITS = 12
-        private const val MAX_DECIMALS = 8
         private val NUMBER = Regex("[+-]?(?:\\d{1,$MAX_DIGITS}(?:\\.\\d{1,30})?|\\.\\d{1,30})")
         private val BREAKS = Regex("[\\p{Cntrl}\"]+")
 
@@ -88,9 +95,12 @@ internal class DocumentTable private constructor(
             val text = source.removePrefix("\uFEFF")
             val delimiter = if (tabs) '\t' else delimiter(text)
             val ends = ArrayList<Int>()
-            var columns: List<Column> = emptyList(); var headed = false; var uneven = 0
-            fun take(cells: List<String>, end: Int) {
-                if (cells.all(String::isEmpty)) return
+            var columns: List<Column> = emptyList(); var headed = false; var uneven = 0; var blank = 0
+            fun take(cells: List<String>, end: Int, quotes: Boolean) {
+                val empty = cells.all(String::isEmpty)
+                // A line with nothing on it is no record. One with separators or quotes is, however empty its cells are;
+                // only before the column names it is mere spacing.
+                if (empty && (ends.isEmpty() || cells.size == 1 && !quotes)) return
                 if (ends.isEmpty()) {
                     headed = cells.none { number(it) != null }
                     columns = cells.mapIndexed { i, cell -> Column(if (headed) cell.replace(BREAKS, " ").trim().take(80) else "column ${i + 1}") }
@@ -98,28 +108,29 @@ internal class DocumentTable private constructor(
                 val names = ends.isEmpty() && headed
                 ends += end
                 if (names) return
+                if (empty) blank++
                 if (cells.size != columns.size) uneven++ else cells.forEachIndexed { i, cell -> columns[i].add(cell) }
             }
-            var cells = ArrayList<String>(); val cell = StringBuilder(); var quoted = false; var i = 0
+            var cells = ArrayList<String>(); val cell = StringBuilder(); var quoted = false; var quotes = false; var i = 0
             while (i < text.length) {
                 val c = text[i]
                 when {
                     quoted -> if (c != '"') cell.append(c) else if (text.getOrNull(i + 1) == '"') { cell.append('"'); i++ } else quoted = false
-                    c == '"' && cell.isBlank() -> { cell.setLength(0); quoted = true }
+                    c == '"' && cell.isBlank() -> { cell.setLength(0); quoted = true; quotes = true }
                     c == delimiter -> { cells += cell.toString().trim(); cell.setLength(0) }
                     c == '\n' || c == '\r' -> {
                         if (c == '\r' && text.getOrNull(i + 1) == '\n') i++
                         cells += cell.toString().trim(); cell.setLength(0)
-                        take(cells, i + 1); cells = ArrayList()
+                        take(cells, i + 1, quotes); cells = ArrayList(); quotes = false
                     }
                     else -> cell.append(c)
                 }
                 i++
             }
             if (quoted) return null
-            if (cell.isNotEmpty() || cells.isNotEmpty()) { cells += cell.toString().trim(); take(cells, text.length) }
+            if (cell.isNotEmpty() || cells.isNotEmpty() || quotes) { cells += cell.toString().trim(); take(cells, text.length, quotes) }
             if (ends.isEmpty()) return null
-            return DocumentTable(text, columns, headed, ends.toIntArray(), uneven)
+            return DocumentTable(text, columns, headed, ends.toIntArray(), uneven, blank)
         }
 
         /** The sign that separates the most cells in the first record. */
