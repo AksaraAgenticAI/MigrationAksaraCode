@@ -65,20 +65,24 @@ internal class ChatContextRecall(private val host: ChatTurnHost) {
     }
 
     /**
-     * The attached document as the request carries it: whole when it fits, otherwise the parts that matter for the
-     * question. A table keeps its first rows in one piece, because totals over loose parts would be wrong.
+     * The attached documents as the request carries them: whole when they fit, otherwise the parts that matter for the
+     * question. A table is calculated from all of its rows and keeps its first ones; see [DocumentTable].
      */
     suspend fun documentText(turn: ChatTurn): String {
         val whole = turn.attachment?.documentText.orEmpty()
         val name = turn.attachment?.documentName.orEmpty()
-        if (whole.length <= DocumentTextChunker.WHOLE_CHARS) return whole
-        if (name.endsWith(".csv", true) || name.endsWith(".tsv", true))
-            return whole.take(DocumentTextChunker.WHOLE_CHARS).let { rows -> rows.substringBeforeLast('\n', rows) }
-        suspend fun byWords() = withContext(Dispatchers.Default) { DocumentTextChunker.lexical(turn.question, whole, name).text }
+        if (whole.isEmpty()) return whole
+        return withContext(Dispatchers.Default) {
+            AttachedDocuments.forRequest(whole, name, DocumentTextChunker.WHOLE_CHARS) { text, title, room -> excerpt(turn, text, title, room) }
+        }
+    }
+
+    private suspend fun excerpt(turn: ChatTurn, whole: String, name: String, maxChars: Int): String {
+        suspend fun byWords() = withContext(Dispatchers.Default) { DocumentTextChunker.lexical(turn.question, whole, name, maxChars).text }
         if (!NativeResourceGovernor.allowEmbeddingWork(host.app)) return byWords()
         return try {
             val engine = host.derivedContext.ensureUnifiedContextEngine() ?: return byWords()
-            val recall = engine.retrieveDocument(turn.question, whole, name)
+            val recall = engine.retrieveDocument(turn.question, whole, name, maxChars)
             state.update { it.copy(lastDocumentRetrievalMs = recall.elapsedMs, lastDocumentChunks = recall.totalChunks, lastDocumentSelectedChunks = recall.selectedChunks) }
             recall.text.ifBlank { byWords() }
         } catch (e: CancellationException) { throw e }

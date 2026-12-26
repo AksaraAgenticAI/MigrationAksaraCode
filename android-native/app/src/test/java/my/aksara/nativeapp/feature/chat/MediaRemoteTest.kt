@@ -60,6 +60,18 @@ class MediaRemoteTest {
         val none=MediaRemote.start(closed,said("Nothing found for *that*"),english,{0L}){}
         assertFalse(none.done);assertEquals("Nothing found for  that",none.text)
     }
+    @Test fun aPlayerThatStillLoadsHasNotStarted()=runTest {
+        var now:IslandMedia?=null
+        val mochy=RemotePlayer("Mochy",IslandMediaControls(null,{now=song.copy(loading=true)},{},{},{})){now}
+        assertFalse(MediaRemote.start(mochy,said(null),english,{0L}){now=song.copy(loading=true)}.done)
+        assertEquals("It gave up while loading","No network",MediaRemote.start(mochy,said("No network"),english,{0L}){now=song.copy(loading=true)}.text)
+        now=song.copy(playing=false)
+        val pressed=run("play",mochy);assertFalse(pressed.done);assertEquals("Mochy is still loading",pressed.text)
+        assertTrue(run("now",mochy).text.contains("Loading · Mochy"))
+        val moving=IslandMedia("Song",durationMs=200_000,positionMs=1_000,updatedAtMs=1_000)
+        assertEquals(6_000L,moving.position(6_000));assertEquals("Its time stands still",1_000L,moving.copy(loading=true).position(6_000))
+        assertNull(moving.copy(loading=true).millisUntil(9_000,6_000))
+    }
     @Test fun aSongIsAskedForByItsWords() {
         for(ok in listOf("Hotel California","Siti Nurhaliza Cindai"))assertTrue(NativeActionSchema.validPrompt("media.play",ok))
         for(no in listOf(""," ","a\nb","x".repeat(201)))assertFalse(NativeActionSchema.validPrompt("media.play",no))

@@ -93,6 +93,19 @@ class PublicInferenceEngineTest {
         run(failure=ApiFailure(500,"down",null))
         assertNotNull(health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds)
     }
+    @Test fun aRequestThatIsTooLargeDoesNotPauseTheModel(){
+        prove("kilo","ovhcloud");repeat(3){health.success("kilo","kilo-auto/free",100)}
+        answer={id,_->if(id=="kilo")status(413) else reply("ok")}
+        val reliable=health.reliability("kilo")
+        assertEquals("Another route takes this question","ok",run().reply)
+        assertEquals(1,calls.count{it.provider=="kilo"})
+        assertNull(health.opensIn("kilo",listOf("kilo-auto/free")));assertEquals(reliable,health.reliability("kilo"),0.001)
+        answer={_,_->reply("short")};calls.clear()
+        assertEquals("kilo",run().provider)
+        // The same status with a waiting time is a used-up allowance.
+        answer={id,_->if(id=="kilo")status(413).setHeader("Retry-After","60") else reply("ok")}
+        run();assertNotNull(health.opensIn("kilo",listOf("kilo-auto/free")))
+    }
     @Test fun provenFastEndpointAnswersWithoutAnyGatewayRoundTrip(){
         prove("kilo")
         val done=run()

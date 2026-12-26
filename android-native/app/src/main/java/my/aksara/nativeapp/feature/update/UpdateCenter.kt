@@ -63,27 +63,32 @@ internal object UpdateCenter {
     fun resumed(){engine?.resumed()}
     /** Shows Android's own confirmation again, for a dialog that was closed or arrived while Aksara was hidden. */
     fun confirm(context:Context){
-        val intent=device?.confirmation?:return
+        val intent=device?.confirmation
+        if(intent==null){engine(context).askAgain();return}
         runCatching{context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     }
     fun allowInstalls(context:Context){
         runCatching{context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+context.packageName)))}
             .recoverCatching{context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))}
     }
-    internal fun installResult(context:Context,session:Int,status:Int,confirmation:Intent?){
-        val current=device?:return
-        if(session!=current.session)return
-        val outcome=installOutcome(status)
-        current.confirmation=confirmation.takeIf{outcome==InstallOutcome.CONFIRM}
-        engine?.installResult(if(outcome==InstallOutcome.CONFIRM&&confirmation==null)InstallOutcome.FAILED else outcome)
-        if(outcome==InstallOutcome.CONFIRM)confirm(context)
+    internal fun installResult(context:Context,session:Int,status:Int,confirmation:Intent?,message:String?){
+        val outcome=installOutcome(status,message)
+        if(outcome!=InstallOutcome.CONFIRM&&outcome!=InstallOutcome.SUCCESS)android.util.Log.w("AksaraUpdate","Android ended the installation: $status $message")
+        // Android may answer to a new process, after the one that asked was closed.
+        if(!engine(context).installResult(session,if(outcome==InstallOutcome.CONFIRM&&confirmation==null)InstallOutcome.FAILED else outcome,installReason(message)))return
+        device?.confirmation=confirmation.takeIf{outcome==InstallOutcome.CONFIRM}
+        if(confirmation!=null&&outcome==InstallOutcome.CONFIRM)confirm(context)
     }
 }
 
-internal fun installOutcome(status:Int):InstallOutcome=when(status){
+/** Android's words for the page: one short line, without the numbers of its session. */
+internal fun installReason(message:String?):String? =message?.lineSequence()?.firstOrNull()?.trim()?.take(160)?.ifEmpty{null}
+
+/** Android reports a refusal of its package verifier, such as Play Protect, with the same status as a press on Cancel. */
+internal fun installOutcome(status:Int,message:String?=null):InstallOutcome=when(status){
     PackageInstaller.STATUS_PENDING_USER_ACTION->InstallOutcome.CONFIRM
     PackageInstaller.STATUS_SUCCESS->InstallOutcome.SUCCESS
-    PackageInstaller.STATUS_FAILURE_ABORTED->InstallOutcome.CANCELLED
+    PackageInstaller.STATUS_FAILURE_ABORTED->if(message?.contains("VERIFICATION")==true)InstallOutcome.BLOCKED else InstallOutcome.ABORTED
     PackageInstaller.STATUS_FAILURE_BLOCKED->InstallOutcome.BLOCKED
     PackageInstaller.STATUS_FAILURE_INVALID->InstallOutcome.DAMAGED
     PackageInstaller.STATUS_FAILURE_CONFLICT->InstallOutcome.CERTIFICATE
@@ -93,7 +98,6 @@ internal fun installOutcome(status:Int):InstallOutcome=when(status){
 }
 
 private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
-    @Volatile var session=0;private set
     @Volatile var confirmation:Intent?=null
     override val sdk get()=Build.VERSION.SDK_INT
     override val abis:List<String> get()=Build.SUPPORTED_ABIS.toList()
@@ -115,13 +119,14 @@ private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
     private fun android.content.pm.Signature.sha256()=MessageDigest.getInstance("SHA-256").digest(toByteArray()).hex()
 
     override fun abandon(){
-        confirmation=null;session=0
+        confirmation=null
         installer.mySessions.forEach{runCatching{installer.abandonSession(it.sessionId)}}
     }
 
+    override fun waiting(session:Int)=installer.getSessionInfo(session)!=null
     // Android fills in the result, so the intent has to be mutable; it names this app's own receiver.
     @SuppressLint("RequestInstallPackagesPolicy")
-    override fun install(apk:File,release:UpdateRelease,check:()->Unit){
+    override fun install(apk:File,release:UpdateRelease,ask:Boolean,check:()->Unit,handing:(Int)->Unit){
         abandon()
         val parameters=PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply{
             setAppPackageName(release.applicationId)
@@ -129,7 +134,7 @@ private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
             setInstallReason(PackageManager.INSTALL_REASON_USER)
             // The press on Download & Install is the consent. Android lets an app replace itself without asking again,
             // but the decision stays Android's: when it does ask, STATUS_PENDING_USER_ACTION shows its question.
-            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            setRequireUserAction(if(ask)PackageInstaller.SessionParams.USER_ACTION_REQUIRED else PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id=try{installer.createSession(parameters)}catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
         try{
@@ -142,7 +147,7 @@ private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
                     }
                 }catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
                 check()
-                session=id
+                handing(id)
                 val result=PendingIntent.getBroadcast(app,id,Intent(app,UpdateReceiver::class.java).setAction(UpdateReceiver.RESULT),
                     PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 opened.commit(result.intentSender)
@@ -162,7 +167,7 @@ class UpdateReceiver:BroadcastReceiver(){
                 @Suppress("DEPRECATION")
                 val confirmation=intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 UpdateCenter.installResult(context,intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,0),
-                    intent.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE),confirmation)
+                    intent.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE),confirmation,intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
             }
             // The installed version no longer needs its own download.
             Intent.ACTION_MY_PACKAGE_REPLACED->{

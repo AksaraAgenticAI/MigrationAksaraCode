@@ -119,6 +119,7 @@ private val UpdateState.running get()=this is UpdateState.Downloading||this is U
         is UpdateState.Installed->Message(uiLabel("Installed. Restart Aksara to use it.","Telah dipasang. Mulakan semula Aksara untuk menggunakannya."))
         is UpdateState.Failed->{
             Message(problemText(state.problem,state.retryAtMillis?.let{android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it))}))
+            state.reason?.let{Message("Android: $it")}
             if(release!=null)UpdateAction(uiLabel("Try Again","Cuba Lagi"),actions.downloadAndInstall) else UpdateAction(checkLabel,actions.check)
         }
         is UpdateState.Downloading,is UpdateState.Verifying,is UpdateState.Installing->Unit
@@ -203,6 +204,6 @@ private val UpdateState.running get()=this is UpdateState.Downloading||this is U
     UpdateProblem.DAMAGED->uiLabel("The download was damaged and has been removed.","Muat turun rosak dan telah dibuang.")
     UpdateProblem.WRONG_PACKAGE,UpdateProblem.WRONG_CERTIFICATE,UpdateProblem.VERSION_MISMATCH->uiLabel("The file is not a genuine Aksara release. It was removed and nothing was installed.","Fail ini bukan keluaran Aksara yang tulen. Ia telah dibuang dan tiada apa-apa dipasang.")
     UpdateProblem.NOT_NEWER->uiLabel("This release is not newer than the installed one. Nothing was installed.","Keluaran ini tidak lebih baharu daripada yang dipasang. Tiada apa-apa dipasang.")
-    UpdateProblem.INSTALL_BLOCKED->uiLabel("Android or a device policy blocked the installation.","Android atau polisi peranti menyekat pemasangan.")
+    UpdateProblem.INSTALL_BLOCKED->uiLabel("Android, Play Protect or a device policy blocked the installation. The installed version is unchanged.","Android, Play Protect atau polisi peranti menyekat pemasangan. Versi yang dipasang tidak berubah.")
     UpdateProblem.INSTALL_FAILED->uiLabel("Android could not install the release. The installed version is unchanged.","Android tidak dapat memasang keluaran ini. Versi yang dipasang tidak berubah.")
 }

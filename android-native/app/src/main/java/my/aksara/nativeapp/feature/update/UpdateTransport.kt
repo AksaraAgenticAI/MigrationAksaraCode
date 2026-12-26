@@ -48,6 +48,11 @@ internal class UpdateFiles(private val directory:File) {
             if(!next.renameTo(record))throw IOException("Record not saved")
         }catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
     }
+    /** The install session that Android was given and has not answered. It outlives this process, as Android's question does. */
+    private val handed=File(directory,"install-session")
+    var session:Int?
+        get()=runCatching{handed.readText().trim().toInt()}.getOrNull()
+        set(value){if(value==null)handed.delete() else handed.writeText(value.toString())}
     fun clear(){directory.listFiles()?.forEach{it.delete()}}
 }
 

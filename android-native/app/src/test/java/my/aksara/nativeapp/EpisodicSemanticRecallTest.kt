@@ -42,7 +42,7 @@ class EpisodicSemanticRecallTest {
         override fun search(query: FloatArray, modelVersion: String, limit: Int) =
             rows.map { (h, v) -> VectorMatch(h, VectorMath.cosineNormalized(VectorMath.normalized(query), v)) }.sortedByDescending { it.similarity }.take(limit)
         override fun deleteSource(sourceId: String) = if (rows.remove(VectorMath.sourceHash(sourceId)) != null) 1 else 0
-        override fun retainModelVersion(modelVersion: String) = 0
+        override fun retainModelVersions(modelVersions: Set<String>) = 0
         override fun clear(): Int { val n = rows.size; rows.clear(); return n }
     }
     private fun turn(i: Int, user: String, answer: String) =

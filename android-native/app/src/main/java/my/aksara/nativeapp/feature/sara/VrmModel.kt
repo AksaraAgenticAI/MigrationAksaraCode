@@ -48,9 +48,27 @@ internal class VrmModel private constructor(val title: String, val author: Strin
     companion object {
         const val MAX_BYTES = 128L shl 20
         private const val MAX_VERTICES = 400_000
+        /** Text that describes the file. The largest characters in use stay far below this. */
+        private const val MAX_JSON = 24 shl 20
+        /** What the textures of one character may take on the graphics processor, with their smaller copies. */
+        const val TEXTURE_BYTES = 512L shl 20
+        private const val LARGEST_SIDE = 2048
         private val refused = VrmRefused("This is not a VRM character.", "Fail ini bukan watak VRM.")
 
-        fun read(bytes: ByteArray): VrmModel = try { Reader(bytes).model() }
+        /** The longest side at which all pictures of these sizes fit in [TEXTURE_BYTES]; the usual one unless there are too many. */
+        fun textureSide(sizes: List<Pair<Int, Int>>): Int {
+            var side = LARGEST_SIDE
+            while (side > 256 && sizes.sumOf { (w, h) -> val s = sample(w, h, side).toLong(); (w / s) * (h / s) * 16 / 3 } > TEXTURE_BYTES) side /= 2
+            return side
+        }
+        fun sample(width: Int, height: Int, side: Int): Int { var by = 1; while (maxOf(width, height) / by > side) by *= 2; return by }
+
+        fun read(bytes: ByteArray): VrmModel = read(ByteBuffer.wrap(bytes))
+        /**
+         * [decoded] bounds what the numbers of the file take in memory, counted before they are read: a small file can
+         * ask for a very large body, because several shapes may point at the same numbers.
+         */
+        fun read(bytes: ByteBuffer, decoded: Long = Long.MAX_VALUE): VrmModel = try { Reader(bytes, decoded).model() }
             catch (e: VrmRefused) { throw e } catch (e: Exception) { throw VrmRefused("This VRM file is damaged.", "Fail VRM ini rosak.") }
 
         private fun JSONObject.numbers(key: String, size: Int, other: Float = 0f): FloatArray {
@@ -66,17 +84,21 @@ internal class VrmModel private constructor(val title: String, val author: Strin
         private fun linear(c: Float) = if (c <= .04045f) c / 12.92f else ((c + .055f) / 1.055f).pow(2.4f)
         private fun FloatArray.toLinear() = also { for (i in 0 until minOf(3, size)) it[i] = linear(it[i]) }
 
-        private class Reader(bytes: ByteArray) {
-            private val file: ByteBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        private class Reader(bytes: ByteBuffer, private var room: Long) {
+            private val file: ByteBuffer = bytes.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+            private fun take(count: Int, bytesEach: Int) { room -= count.toLong() * bytesEach; if (room < 0) throw heavy() }
+            private fun heavy() = VrmRefused("This character is too detailed for this phone.", "Watak ini terlalu terperinci untuk telefon ini.")
             private val json: JSONObject
             private val data: ByteBuffer
             init {
-                if (bytes.size < 28 || file.getInt(0) != 0x46546C67) throw refused
+                val all = file.limit()
+                if (all < 28 || file.getInt(0) != 0x46546C67) throw refused
                 val length = file.getInt(12)
-                if (length <= 0 || 20L + length + 8 > bytes.size) throw refused
-                json = JSONObject(String(bytes, 20, length, Charsets.UTF_8))
+                if (length <= 0 || 20L + length + 8 > all) throw refused
+                if (length > MAX_JSON) throw heavy()
+                json = JSONObject(String(ByteArray(length).also { file.duplicate().apply { position(20) }.get(it) }, Charsets.UTF_8))
                 val start = 20 + length + 8; val size = file.getInt(20 + length)
-                require(size >= 0 && start.toLong() + size <= bytes.size)
+                require(size >= 0 && start.toLong() + size <= all)
                 data = file.duplicate().apply { position(start); limit(start + size) }.slice().order(ByteOrder.LITTLE_ENDIAN)
             }
             private val views = json.objects("bufferViews"); private val accessors = json.objects("accessors")
@@ -84,7 +106,7 @@ internal class VrmModel private constructor(val title: String, val author: Strin
             private val old = extension.optJSONObject("VRM"); private val new = extension.optJSONObject("VRMC_vrm")
 
             private fun numbers(accessor: Int, width: Int): FloatArray {
-                val a = accessors[accessor]; val count = a.getInt("count"); require(count in 0..MAX_VERTICES)
+                val a = accessors[accessor]; val count = a.getInt("count"); require(count in 0..MAX_VERTICES); take(count, width * 4)
                 val out = FloatArray(count * width)
                 val type = a.getInt("componentType"); val scale = if (!a.optBoolean("normalized")) 1f else when (type) { 5121 -> 1 / 255f; 5123 -> 1 / 65535f; 5120 -> 1 / 127f; else -> 1 / 32767f }
                 val bytes = when (type) { 5120, 5121 -> 1; 5122, 5123 -> 2; else -> 4 }
@@ -134,6 +156,9 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                         val key = listOf("POSITION", "NORMAL", "TEXCOORD_0", "JOINTS_0", "WEIGHTS_0").joinToString { k -> a.optInt(k, -1).toString() } + targets.joinToString { t -> t.optInt("POSITION", -1).toString() }
                         val geometry = known.getOrPut(key) {
                             val position = numbers(a.getInt("POSITION"), 3); val count = position.size / 3
+                            // What the file leaves out is made here and takes as much room.
+                            listOf("NORMAL" to 12, "TEXCOORD_0" to 8, "JOINTS_0" to 16, "WEIGHTS_0" to 16).forEach { (k, size) -> if (!a.has(k)) take(count, size) }
+                            targets.forEach { t -> if (!t.has("POSITION")) take(count, 12) }
                             val joints = if (a.has("JOINTS_0")) numbers(a.getInt("JOINTS_0"), 4) else FloatArray(count * 4)
                             geometries += VrmGeometry(position, if (a.has("NORMAL")) numbers(a.getInt("NORMAL"), 3) else FloatArray(count * 3) { i -> if (i % 3 == 2) 1f else 0f },
                                 if (a.has("TEXCOORD_0")) numbers(a.getInt("TEXCOORD_0"), 2) else FloatArray(count * 2), ShortArray(joints.size) { i -> joints[i].toInt().toShort() },
@@ -168,7 +193,7 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                     (if (old != null) oldExpressions(old) else newExpressions(new!!, nodes)) + parts(), if (old != null) oldGaze(old) else newGaze(new!!), if (old != null) oldSprings(old, nodes) else newSprings(nodes))
             }
             private fun numbers32(accessor: Int): IntArray {
-                val a = accessors[accessor]; val v = views[a.getInt("bufferView")]; val start = v.optInt("byteOffset") + a.optInt("byteOffset"); val count = a.getInt("count"); require(count in 0..3_000_000)
+                val a = accessors[accessor]; val v = views[a.getInt("bufferView")]; val start = v.optInt("byteOffset") + a.optInt("byteOffset"); val count = a.getInt("count"); require(count in 0..3_000_000); take(count, 8)
                 return when (a.getInt("componentType")) { 5121 -> IntArray(count) { data.get(start + it).toInt() and 0xFF }; 5123 -> IntArray(count) { data.getShort(start + it * 2).toInt() and 0xFFFF }; else -> IntArray(count) { data.getInt(start + it * 4) } }
             }
             /** Meshes made for the wearer's own eyes only, such as a body without its head. */

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
 import android.app.Application
+import my.aksara.nativeapp.feature.sara.SaraCharacter
 import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SessionStore
@@ -58,6 +59,45 @@ class NativeSessionPersistenceTest {
         } finally { store.save(original) }
     }
 
+    @Test fun aVectorThatCannotBeDecryptedIsReported() {
+        val model="damage-test-v1";val index=VectorIndexStore(context)
+        try {
+            index.clear();index.upsert("one",model,floatArrayOf(1f,0f),"c1");index.upsert("two",model,floatArrayOf(0f,1f),"c2")
+            val one=VectorMath.sourceHash("one");val two=VectorMath.sourceHash("two")
+            android.database.sqlite.SQLiteDatabase.openDatabase(context.getDatabasePath("aksara-vector-index-v1.db").path,null,android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use{
+                it.execSQL("UPDATE vectors SET vector_ciphertext=zeroblob(80) WHERE source_id_hash=?",arrayOf(one))}
+            val reopened=VectorIndexStore(context)
+            assertEquals("Its digest alone looks fine","c1",reopened.contents(model)[one])
+            assertTrue(reopened.damaged(one,model));assertFalse(reopened.damaged(two,model))
+            reopened.upsert("one",model,floatArrayOf(1f,0f),"c1");assertFalse(VectorIndexStore(context).damaged(one,model))
+        } finally { index.clear() }
+    }
+
+    @Test fun aCharacterThatCannotBeSavedLeavesTheOldOne() = runBlocking {
+        val dir=context.filesDir;val sara=File(context.cacheDir,"own.vrm")
+        context.assets.open("sara/sara.vrm").use{input->sara.outputStream().use(input::copyTo)}
+        val before=withContext(Dispatchers.Main){SaraCharacter.load(context).choice}
+        val blocked=File(dir,"aksara_character.json.new")
+        try {
+            assertNull(SaraCharacter.import(context,android.net.Uri.fromFile(sara)))
+            val first=SaraCharacter.choice;val file=SaraCharacter.file(context)
+            assertTrue(first.imported);assertEquals(first,SaraCharacter.read(context))
+            // The settings cannot be written: neither the character nor the choice may move.
+            assertTrue(blocked.mkdir());assertTrue(File(blocked,"x").createNewFile())
+            assertNotNull(SaraCharacter.import(context,android.net.Uri.fromFile(sara)))
+            assertFalse(SaraCharacter.save(context,first.copy(imported=false)))
+            assertEquals(first,SaraCharacter.choice);assertEquals(file,SaraCharacter.file(context))
+            assertEquals(listOf(file.name),dir.list().orEmpty().filter{it.endsWith(".vrm")||it.startsWith("aksara_character.new")})
+            blocked.deleteRecursively()
+            assertNull(SaraCharacter.import(context,android.net.Uri.fromFile(sara)))
+            assertEquals(first.revision+1,SaraCharacter.choice.revision);assertFalse(file.exists());assertTrue(SaraCharacter.file(context).isFile)
+        } finally {
+            blocked.deleteRecursively();sara.delete()
+            withContext(Dispatchers.Main){SaraCharacter.save(context,before)}
+            dir.listFiles{f->f.name.endsWith(".vrm")}?.forEach{it.delete()}
+        }
+    }
+
     @Test fun theMeaningIndexIsUsableAfterARestartAndForgetsWhatWasRemoved() {
         val model="restart-test-v1"
         val index=VectorIndexStore(context)
@@ -71,13 +111,14 @@ class NativeSessionPersistenceTest {
             val reopened=VectorIndexStore(context)
             val one=VectorMath.sourceHash("one");val two=VectorMath.sourceHash("two")
             assertEquals(mapOf(one to "c1",two to "c2"),reopened.contents(model))
-            reopened.warm(model)
+            assertFalse(reopened.damaged(one,model));assertTrue(reopened.damaged(VectorMath.sourceHash("never stored"),model))
             repeat(2){assertEquals(listOf(one,two),reopened.search(floatArrayOf(1f,0f),model,5).map{it.sourceIdHash})}
             reopened.upsert("one",model,floatArrayOf(0f,1f),"c3")
             assertEquals("A changed turn is not answered from memory",listOf(two,one),reopened.search(floatArrayOf(1f,0f),model,5).map{it.sourceIdHash})
             assertEquals(1,reopened.deleteHashes(listOf(two)))
             assertEquals(listOf(one),reopened.search(floatArrayOf(1f,0f),model,5).map{it.sourceIdHash})
-            assertEquals(1,reopened.retainModelVersion(model))
+            assertEquals(0,reopened.retainModelVersions(setOf(model,"notes")))
+            assertEquals(1,reopened.retainModelVersions(setOf(model)))
             reopened.clear();assertTrue(reopened.search(floatArrayOf(1f,0f),model,5).isEmpty())
 
             fun turn(id:String,vararg concepts:String)=graph.batch {

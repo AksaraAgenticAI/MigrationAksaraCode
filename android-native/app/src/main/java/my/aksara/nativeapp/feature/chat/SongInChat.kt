@@ -88,7 +88,7 @@ internal object SongOnStage {
         val b=it.boundsInWindow();face[0]=Offset(b.center.x,b.top+b.height*.3f);if(now.playing)LiveSinger.at=face[0]}){her->
         her.cover=shine
         val at=now.position(AksaraMonotonicClock.nowMillis())
-        val sings=now.playing&&words.sings(at)
+        val sings=now.playing&&!now.loading&&words.sings(at)
         her.music=now.playing;her.singing=true
         her.speaking=sings;her.level=if(sings)words.mouth(at,her.mouth).coerceAtLeast(.3f) else 0f
         if(!sings)her.mouth.fill(0f)

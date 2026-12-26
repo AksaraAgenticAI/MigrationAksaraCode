@@ -116,7 +116,7 @@ class UpdateEngineTest {
         withTimeout(10_000){while(device.committed==0)delay(5)}
         assertArrayEquals(bytes,device.written.toByteArray())
         engine.installResult(InstallOutcome.CONFIRM);assertTrue(engine.await<UpdateState.Installing>().let{(engine.state.value as UpdateState.Installing).awaitingUser})
-        engine.installResult(InstallOutcome.CANCELLED)
+        engine.installResult(InstallOutcome.ABORTED)
         assertTrue(engine.await<UpdateState.Available>().cancelled)
         // The verified file is still there, so nothing is downloaded a second time.
         engine.downloadAndInstall();withTimeout(10_000){while(device.committed<2)delay(5)}
@@ -129,7 +129,7 @@ class UpdateEngineTest {
         val engine=engine();engine.offered();engine.downloadAndInstall()
         withTimeout(10_000){while(device.committed==0)delay(5)}
         files.clear();allowed={it.host==web.hostName&&!it.encodedPath.startsWith("/storage")}
-        engine.installResult(InstallOutcome.CANCELLED);engine.downloadAndInstall()
+        engine.installResult(InstallOutcome.ABORTED);engine.downloadAndInstall()
         assertEquals(UpdateProblem.UNSAFE_SOURCE,engine.await<UpdateState.Failed>().problem)
         assertEquals(1,device.committed)
     }
@@ -237,6 +237,72 @@ class UpdateEngineTest {
             engine.check();engine.await<UpdateState.Unsupported>()
         }
         assertEquals(0,web.requestCount)
+    }
+    @Test fun aQuietInstallationThatThePhoneRefusesIsAskedForInstead()=run{
+        for(refusal in listOf(InstallOutcome.ABORTED,InstallOutcome.BLOCKED,InstallOutcome.FAILED)){
+            device.committed=0;device.asks.clear();val downloaded=downloads.size
+            val engine=engine();engine.offered();engine.downloadAndInstall()
+            withTimeout(10_000){while(device.committed==0)delay(5)}
+            assertTrue(engine.installResult(files.session!!,refusal,"INSTALL_FAILED_ABORTED"))
+            assertFalse("Nobody was asked, so nothing was cancelled",engine.state.value is UpdateState.Available)
+            withTimeout(10_000){while(device.committed<2)delay(5)}
+            assertEquals(listOf(false,true),device.asks.toList());assertTrue("The APK is not downloaded again",downloads.size<=downloaded+1)
+            // Android now asks, and this time a cancellation is the person's own.
+            engine.installResult(files.session!!,InstallOutcome.CONFIRM);engine.installResult(files.session!!,InstallOutcome.ABORTED)
+            assertTrue((engine.state.value as UpdateState.Available).cancelled)
+            // It is remembered, and a refusal without a question is told with its reason instead of being repeated.
+            engine.downloadAndInstall();withTimeout(10_000){while(device.committed<3)delay(5)}
+            assertTrue(device.asks.last());engine.installResult(files.session!!,InstallOutcome.ABORTED,"Not allowed here")
+            val failed=engine.state.value as UpdateState.Failed
+            assertEquals(UpdateProblem.INSTALL_BLOCKED,failed.problem);assertEquals("Not allowed here",failed.reason);assertNotNull(failed.release)
+            delay(50);assertEquals(3,device.committed)
+        }
+    }
+
+    /** Everything up to Android's question, and then a new process that has only the files. */
+    private suspend fun recreated():Pair<UpdateEngine,Int> {
+        val first=engine();first.offered();first.downloadAndInstall()
+        withTimeout(10_000){while(device.committed==0)delay(5)}
+        val session=files.session!!;first.installResult(session,InstallOutcome.CONFIRM)
+        return engine() to session
+    }
+    @Test fun anAnswerThatArrivesInANewProcessIsKept()=run{
+        val expected=mapOf(InstallOutcome.ABORTED to null,InstallOutcome.BLOCKED to UpdateProblem.INSTALL_BLOCKED,
+            InstallOutcome.STORAGE to UpdateProblem.STORAGE,InstallOutcome.DAMAGED to UpdateProblem.DAMAGED)
+        for((outcome,problem) in expected){
+            device.committed=0
+            val (engine,session)=recreated()
+            assertFalse("Another session is not ours",engine.installResult(session+1,outcome));assertEquals(UpdateState.Idle,engine.state.value)
+            assertTrue(engine.installResult(session,outcome))
+            val now=engine.state.value
+            if(problem==null)assertTrue((now as UpdateState.Available).cancelled) else assertEquals(problem,(now as UpdateState.Failed).problem)
+            assertFalse("It is answered once",engine.installResult(session,outcome));assertNull(files.session)
+        }
+    }
+    @Test fun openingTheAppDoesNotTakeAndroidsQuestionAway()=run{
+        val (engine,session)=recreated();val abandoned=device.abandoned
+        engine.open();assertTrue(withTimeout(10_000){engine.state.first{it is UpdateState.Installing}}.let{(it as UpdateState.Installing).awaitingUser})
+        assertEquals(abandoned,device.abandoned);assertEquals(session,files.session)
+        // The first question went with its process, so it is asked anew without another download.
+        engine.askAgain();withTimeout(10_000){while(device.committed<2)delay(5)}
+        assertEquals(1,downloads.size)
+        engine.cancel();engine.await<UpdateState.Available>();withTimeout(10_000){while(files.session!=null)delay(5)}
+        // A session that Android has already dropped is not waited for.
+        files.session=77;val later=engine();later.open();later.await<UpdateState.Available>()
+    }
+    @Test fun anAnswerThatIsStillOnItsWayWhenTheAppOpensIsKept()=run{
+        // Android has ended the session and its broadcast comes after the page has opened.
+        val (engine,session)=recreated();device.held.clear()
+        engine.open();engine.await<UpdateState.Available>()
+        assertTrue(engine.installResult(session,InstallOutcome.BLOCKED))
+        assertEquals(UpdateProblem.INSTALL_BLOCKED,(engine.state.value as UpdateState.Failed).problem);assertNull(files.session)
+        // The broadcast comes while the page is opening.
+        device.committed=0
+        val (second,answered)=recreated();device.held.clear()
+        device.asked={device.asked={};assertTrue(second.installResult(answered,InstallOutcome.STORAGE))}
+        val abandoned=device.abandoned
+        second.open();withTimeout(10_000){while(device.abandoned==abandoned)delay(5)};delay(50)
+        assertEquals("Opening does not cover the answer",UpdateProblem.STORAGE,(second.state.value as UpdateState.Failed).problem)
     }
     @Test fun aLateInstallResultChangesNothing()=run{
         val engine=engine();engine.offered()

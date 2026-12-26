@@ -27,7 +27,8 @@ import my.aksara.nativeapp.feature.sara.*
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
         if(uri!=null&&!reading){reading=true;scope.launch{try{notice=SaraCharacter.import(context,uri)?.let{if(malay)it.malay else it.english}.orEmpty()}finally{reading=false}}}
     }
-    fun save(next:SaraChoice){notice="";AksaraFeedback.play(context,AksaraSound.TOGGLE);SaraCharacter.save(context,next)}
+    fun save(next:SaraChoice){notice="";AksaraFeedback.play(context,AksaraSound.TOGGLE)
+        if(!SaraCharacter.save(context,next))notice=if(malay)"Pilihan itu tidak dapat disimpan. Storan telefon mungkin penuh." else "The choice could not be saved. The phone may be out of storage."}
     val own=choice.name.isNotBlank()&&SaraCharacter.file(context).isFile
     // One character has the whole width; a second one stands beside her.
     if(own)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){

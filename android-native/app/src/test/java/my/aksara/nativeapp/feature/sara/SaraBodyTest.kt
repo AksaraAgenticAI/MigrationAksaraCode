@@ -82,6 +82,17 @@ class SaraBodyTest {
         }
     }
 
+    @Test fun `a character that would not fit in memory is refused before it is read`() {
+        assertEquals("Sara fits well within the smallest phone's share", sara.nodes, VrmModel.read(ByteBuffer.wrap(bytes), 96L shl 20).nodes)
+        val why = runCatching { VrmModel.read(ByteBuffer.wrap(bytes), 2L shl 20) }.exceptionOrNull()
+        assertTrue(why.toString(), why is VrmRefused && why.english.contains("too detailed"))
+    }
+    @Test fun `many large pictures are made smaller together`() {
+        assertEquals("Sara keeps every pixel", 2048, VrmModel.textureSide(List(28) { 1024 to 1024 }))
+        assertEquals(2048, VrmModel.textureSide(listOf(8192 to 8192))); assertEquals(1024, VrmModel.textureSide(List(28) { 2048 to 2048 }))
+        assertEquals(1, VrmModel.sample(2048, 512, 2048)); assertEquals(4, VrmModel.sample(8192, 512, 2048))
+    }
+
     @Test fun `the mood of a sentence comes from its words`() {
         assertEquals(Mood.HAPPY, SaraFeeling.of("Tahniah! Projek tu dah siap.")); assertEquals(Mood.SAD, SaraFeeling.of("Maaf, malangnya fail itu hilang."))
         assertEquals(Mood.SURPRISED, SaraFeeling.of("Wow, that is incredible")); assertEquals(Mood.CALM, SaraFeeling.of("Mesyuarat pukul tiga petang."))

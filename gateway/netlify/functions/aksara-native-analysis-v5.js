@@ -79,15 +79,26 @@ function prompt(parts){
 module.exports={document,decisionLedger,graph,prompt};
 
 /** Bounded CSV/TSV analysis: no formulas or execution; quoted fields/newlines supported. */
+const TABLE_CHARS=40000;
 function table(input){
- const s=String(input||"").slice(0,40000);
+ // The app has calculated the whole file; a second profile of the rows that were sent would contradict it.
+ if(String(input||"").includes("[Table calculated on the phone from the whole file"))return null;
+ // The app marks where each attached document begins and ends. Several documents are not one table.
+ const supplied=String(input||""),body=supplied.replace(/^\[DOKUMEN: [^\n]*\]\n/,""),marked=body!==supplied;
+ const ended=body.endsWith("\n[TAMAT DOKUMEN]"),full=ended?body.slice(0,body.lastIndexOf("\n[TAMAT DOKUMEN]")):body;
+ if(marked&&full.includes("[TAMAT DOKUMEN]"))return null;
+ const s=full.slice(0,TABLE_CHARS);
+ // An app that cuts between rows stops short of the limit by less than one row.
+ const longestRow=s.split("\n").reduce((n,row)=>Math.max(n,row.length+1),0);
+ const truncated=marked&&!ended||supplied.length+longestRow>=TABLE_CHARS;
  const first=s.split(/\r?\n/,1)[0]||"";
  const delimiter=first.includes("\t")?"\t":first.includes(",")?",":null;
  if(!delimiter)return null;
  const data=[];let row=[],field="",quoted=false;
  function endField(){row.push(field);field="";}
- function endRow(){endField();if(row.some(x=>x.trim()))data.push(row);row=[];}
- for(let i=0;i<s.length&&data.length<501;i++){
+ // A blank line is no record; one with separators is, except as spacing before the column names.
+ function endRow(){endField();if(row.some(x=>x.trim())||data.length&&row.length>1)data.push(row);row=[];}
+ for(let i=0;i<s.length;i++){
   const c=s[i];
   if(c==='"'){if(quoted&&s[i+1]==='"'){field+='"';i++;}else if(quoted||field==="")quoted=!quoted;else field+=c;}
   else if(!quoted&&c===delimiter)endField();
@@ -96,7 +107,7 @@ function table(input){
   if(row.length>30||field.length>8000)return null;
  }
  if(quoted)return null;
- if(data.length<501&&(field.length||row.length))endRow();
+ if(field.length||row.length)endRow();
  const header=data.shift();
  if(!header||header.length<2||data.length<1||header.length>30||data.some(r=>r.length!==header.length))return null;
  const stats=header.map((name,i)=>{
@@ -107,6 +118,6 @@ function table(input){
   return {name:name.slice(0,100),missing:cells.length-present.length,numeric,
     ...(numeric&&Number.isFinite(sum)?{count:nums.length,min:Math.min(...nums),max:Math.max(...nums),sum,mean:sum/nums.length}:{})};
  });
- return {rows:data.length,columns:header.length,stats,scope:"bounded_supplied_text_first_row_header",possiblyTruncated:s.length===40000||data.length===500};
+ return {rows:data.length,columns:header.length,stats,scope:"bounded_supplied_text_first_row_header",possiblyTruncated:truncated};
 }
 module.exports.table=table;

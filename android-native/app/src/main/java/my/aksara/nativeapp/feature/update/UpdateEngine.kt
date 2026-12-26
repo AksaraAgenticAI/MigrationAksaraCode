@@ -32,7 +32,8 @@ internal sealed interface UpdateState {
     data class Installing(override val release:UpdateRelease,val awaitingUser:Boolean=false):UpdateState
     data class Installed(override val release:UpdateRelease):UpdateState
     /** With a [release] the same download can be retried; without one only a new check helps. */
-    data class Failed(val problem:UpdateProblem,override val release:UpdateRelease?=null,val retryAtMillis:Long?=null):UpdateState
+    data class Failed(val problem:UpdateProblem,override val release:UpdateRelease?=null,val retryAtMillis:Long?=null,
+        /** Android's own words about a refused installation. */ val reason:String?=null):UpdateState
 
     /** Work is running or Android is waiting for an answer. */
     val active get()=this is Checking||transferring||this is Installing
@@ -40,7 +41,7 @@ internal sealed interface UpdateState {
     val transferring get()=this is Downloading||this is Verifying||this is Installing&&!awaitingUser
 }
 
-internal enum class InstallOutcome{CONFIRM,SUCCESS,CANCELLED,BLOCKED,DAMAGED,CERTIFICATE,INCOMPATIBLE,STORAGE,FAILED}
+internal enum class InstallOutcome{CONFIRM,SUCCESS,/** Ended without an installation: by the person, or by Android itself. */ABORTED,BLOCKED,DAMAGED,CERTIFICATE,INCOMPATIBLE,STORAGE,FAILED}
 
 /** The Android side of an update. Calls may block and run off the main thread. */
 internal interface UpdateDevice {
@@ -49,8 +50,11 @@ internal interface UpdateDevice {
     fun installed():PackageFacts
     fun inspect(apk:File):PackageFacts?
     fun mayInstall():Boolean
-    /** Streams the APK into an install session through [copyVerified] and commits only if that succeeded. */
-    fun install(apk:File,release:UpdateRelease,check:()->Unit)
+    /** Streams the APK into an install session through [copyVerified] and commits only if that succeeded. [handing] is told its number just before.
+     *  With [ask] Android always shows its own question; without it Android may replace Aksara at once. */
+    fun install(apk:File,release:UpdateRelease,ask:Boolean,check:()->Unit,handing:(Int)->Unit)
+    /** Whether Android still holds this session, given to it by an earlier process. */
+    fun waiting(session:Int):Boolean
     /** Drops every session of this app that Android has not finished. */
     fun abandon()
 }
@@ -67,18 +71,45 @@ internal class UpdateEngine(
     private var turn=0
     private var job:Job?=null
     private var opened=false
+    /** This phone refused an installation without its own question, so it is asked for one from now on. */
+    @Volatile private var ask=false
 
     /** Reads what an earlier process left behind. Contacts nobody. */
     @Synchronized fun open(){
         if(opened)return
         opened=true
         start(UpdateState.Idle){
-            device.abandon()
             val installed=device.installed()
             val pending=files.pending()?.takeIf{it.versionCode>installed.versionCode}
+            // Android may still be asking. Dropping its session would take the question away under the person's finger.
+            if(pending!=null&&unsupported(installed)==null&&files.session?.let(device::waiting)==true)return@start UpdateState.Installing(pending,awaitingUser=true)
+            // A session that Android no longer holds may have been answered a moment ago, with the answer still on its way
+            // here. Its number stays until that answer, a new installation or a new release replaces it.
+            device.abandon()
             if(pending==null)files.clear()
             unsupported(installed)?:pending?.let{UpdateState.Available(it,files.downloaded)}?:UpdateState.Idle
         }
+    }
+    private fun abandon(){files.session=null;device.abandon()}
+    /** Android answered about [session]. False when that is not the session this app is waiting for. */
+    @Synchronized fun installResult(session:Int,outcome:InstallOutcome,reason:String?=null):Boolean {
+        if(session!=files.session)return false
+        if(state.value !is UpdateState.Installing){
+            // The process that asked is gone. Its answer belongs to the release that it had verified.
+            if(state.value.active)return false
+            val release=files.pending()?:return false
+            opened=true;turn++;job?.cancel()
+            // It is unknown whether Android had asked. It is taken as asked, so nothing starts again by itself.
+            mutable.value=UpdateState.Installing(release,awaitingUser=true)
+        }
+        installResult(outcome,reason)
+        return true
+    }
+    /** Asks again after the first question was lost with its process: Android gives its question only once. */
+    @Synchronized fun askAgain(){
+        val release=(state.value as? UpdateState.Installing)?.takeIf{it.awaitingUser}?.release?:return
+        mutable.value=UpdateState.Available(release,files.downloaded)
+        downloadAndInstall()
     }
     @Synchronized fun check(){
         if(state.value.active)return
@@ -98,7 +129,10 @@ internal class UpdateEngine(
         val current=state.value
         val release=current.release?:return
         if(current !is UpdateState.Available&&current !is UpdateState.Failed&&current !is UpdateState.NeedsPermission)return
-        start(if(current is UpdateState.NeedsPermission)UpdateState.Verifying(release) else UpdateState.Downloading(release,files.downloaded)){
+        install(release,if(current is UpdateState.NeedsPermission)UpdateState.Verifying(release) else UpdateState.Downloading(release,files.downloaded))
+    }
+    private fun install(release:UpdateRelease,first:UpdateState)=
+        start(first){
             val installed=device.installed()
             unsupported(installed)?.let{return@start it}
             files.prepare(release)
@@ -114,7 +148,8 @@ internal class UpdateEngine(
                 UpdateTrust.rejection(device.inspect(files.apk),release,installed,certificate,device.sdk)?.let{throw UpdateException(it)}
                 if(!device.mayInstall())return@start UpdateState.NeedsPermission(release)
                 publish(turnOf(),UpdateState.Installing(release))
-                device.install(files.apk,release){alive.ensureActive()}
+                files.session=null
+                device.install(files.apk,release,ask,{alive.ensureActive()}){files.session=it}
             }catch(e:UpdateException){
                 // Whatever failed verification is never offered to the installer again.
                 if(e.problem in REJECTED)files.clear()
@@ -122,7 +157,6 @@ internal class UpdateEngine(
             }
             null
         }
-    }
     /** The user came back, perhaps from Android's permission screen. */
     fun resumed(){
         if(state.value !is UpdateState.NeedsPermission)return
@@ -134,21 +168,27 @@ internal class UpdateEngine(
         val release=current.release
         if(release==null||!current.transferring&&current !is UpdateState.Installing&&current !is UpdateState.NeedsPermission)return
         val stopped=job
-        start(UpdateState.Available(release,files.downloaded,cancelled=true)){device.abandon();UpdateState.Available(release,files.downloaded,cancelled=true)}
+        start(UpdateState.Available(release,files.downloaded,cancelled=true)){abandon();UpdateState.Available(release,files.downloaded,cancelled=true)}
         stopped?.cancel()
     }
-    @Synchronized fun installResult(outcome:InstallOutcome){
-        val release=(state.value as? UpdateState.Installing)?.release?:return
+    @Synchronized fun installResult(outcome:InstallOutcome,reason:String?=null){
+        val current=state.value as? UpdateState.Installing?:return
+        val release=current.release
+        if(outcome!=InstallOutcome.CONFIRM)files.session=null
+        // Nobody was asked, so nobody cancelled: Android, Play Protect or the maker of the phone does not accept a quiet
+        // replacement. Android's usual question is the way that is left, and it is tried once.
+        if(!current.awaitingUser&&!ask&&outcome in QUIETLY_REFUSED){ask=true;install(release,UpdateState.Verifying(release));return}
         mutable.value=when(outcome){
             InstallOutcome.CONFIRM->UpdateState.Installing(release,awaitingUser=true)
             InstallOutcome.SUCCESS->{files.clear();UpdateState.Installed(release)}
-            InstallOutcome.CANCELLED->UpdateState.Available(release,files.downloaded,cancelled=true)
+            InstallOutcome.ABORTED->if(current.awaitingUser)UpdateState.Available(release,files.downloaded,cancelled=true)
+                else UpdateState.Failed(UpdateProblem.INSTALL_BLOCKED,release,reason=reason)
             InstallOutcome.DAMAGED->{files.clear();UpdateState.Failed(UpdateProblem.DAMAGED,release)}
             InstallOutcome.CERTIFICATE->{files.clear();UpdateState.Failed(UpdateProblem.WRONG_CERTIFICATE)}
-            InstallOutcome.INCOMPATIBLE->UpdateState.Failed(UpdateProblem.INCOMPATIBLE)
-            InstallOutcome.BLOCKED->UpdateState.Failed(UpdateProblem.INSTALL_BLOCKED,release)
+            InstallOutcome.INCOMPATIBLE->UpdateState.Failed(UpdateProblem.INCOMPATIBLE,reason=reason)
+            InstallOutcome.BLOCKED->UpdateState.Failed(UpdateProblem.INSTALL_BLOCKED,release,reason=reason)
             InstallOutcome.STORAGE->UpdateState.Failed(UpdateProblem.STORAGE,release)
-            InstallOutcome.FAILED->UpdateState.Failed(UpdateProblem.INSTALL_FAILED,release)
+            InstallOutcome.FAILED->UpdateState.Failed(UpdateProblem.INSTALL_FAILED,release,reason=reason)
         }
     }
 
@@ -196,6 +236,7 @@ internal class UpdateEngine(
         fun requiredBytes(release:UpdateRelease,downloaded:Long)=release.bytes-downloaded+release.bytes+MARGIN
         /** A new download of the same release cannot change these. */
         private val FINAL=setOf(UpdateProblem.WRONG_PACKAGE,UpdateProblem.WRONG_CERTIFICATE,UpdateProblem.VERSION_MISMATCH,UpdateProblem.NOT_NEWER,UpdateProblem.INCOMPATIBLE)
+        private val QUIETLY_REFUSED=setOf(InstallOutcome.ABORTED,InstallOutcome.BLOCKED,InstallOutcome.FAILED)
         private val REJECTED=FINAL+UpdateProblem.DAMAGED
     }
 }

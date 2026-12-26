@@ -168,6 +168,21 @@ class SegmentedArchiveTest {
         assertEquals(10, archive().load().messages.size)
     }
 
+    @Test fun aFileThatIsThereButCannotBeOpenedIsNotDamage() {
+        val (all, starts) = history(3, 3)
+        archive().commit(all, starts)
+        val dir = File(temp.root, "s")
+        for (name in files()) {
+            // Android reports a file that it cannot open just like one that is missing; a directory in its place does the same here.
+            val file = File(dir, name); val away = File(temp.root, "away"); assertTrue(file.renameTo(away)); assertTrue(file.mkdir())
+            val a = archive()
+            assertThrows(java.io.IOException::class.java) { a.load() }
+            assertThrows(IllegalStateException::class.java) { a.commit(emptyList(), emptyList()) }
+            assertTrue(file.delete()); assertTrue(away.renameTo(file))
+            assertEquals(all, a.load().messages); assertEquals(0, a.load().damagedSessions)
+        }
+    }
+
     @Test fun messagesBeforeTheFirstBoundaryAreKeptAndDuplicateBoundariesDoNotSplitTwice() {
         val msgs = listOf(m("h", 1), m("a", 2), m("b", 3), m("a", 4))
         archive().commit(msgs, listOf("a", "a"))
