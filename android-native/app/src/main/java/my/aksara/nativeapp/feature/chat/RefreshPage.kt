@@ -1,0 +1,57 @@
+package my.aksara.nativeapp.feature.chat
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import java.util.concurrent.atomic.AtomicInteger
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.library.EditorialHeader
+
+/** A refresh that was asked for, on whichever page: the Dynamic Island says so while it runs, and briefly when it failed. */
+internal object PageRefresh {
+    const val MODULE="page.refresh"
+    private val running=AtomicInteger()
+    /** [read] says whether everything it asked for came back new. */
+    suspend fun run(read:suspend()->Boolean) {
+        if(running.incrementAndGet()==1)NativeRuntimeBus.publish(MODULE,"running")
+        val fresh=try { read() } finally { if(running.decrementAndGet()==0)NativeRuntimeBus.publish(MODULE,"ok") }
+        if(!fresh)NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.REFRESH_FAILED)
+    }
+}
+
+/** The scrolling part of a page under its header: it dissolves behind the header, and a pull at the top refreshes it. */
+@Composable internal fun ColumnScope.RefreshScroll(
+    scroll:ScrollState,enabled:Boolean,onRefresh:()->Unit,above:Dp,below:Dp,bottom:Dp,spacing:Dp,
+    padding:Dp=0.dp,bars:Boolean=true,content:@Composable ColumnScope.()->Unit
+) {
+    val room=remember{EdgeRoom()}
+    val inScreen=rememberScrollEdge(room,above,below,topSoft=14.dp,dissolve=DISSOLVE)
+    val density=androidx.compose.ui.platform.LocalDensity.current
+    // Inside a card the content ends at the card, not at the edge of the screen.
+    val edge=if(bars)inScreen else with(density){ScrollEdge(room.above.toDp()+above,room.below.toDp()+below,14.dp,26.dp,DISSOLVE)}
+    val beyond=remember(scroll){scroll.beyond()}
+    val pull=rememberPullRefresh(enabled,onRefresh)
+    Box(Modifier.weight(1f,fill=false).fillMaxWidth().edgeRoom(room)) {
+        Column(Modifier.reachOut(edge.top,edge.bottom).fillMaxWidth().pullToRefresh(pull,enabled,onRefresh).scrollEdge(edge,beyond)
+            .testTag("page-scroll").verticalScroll(scroll).then(pull.moved).padding(start=padding,end=padding,top=edge.top,bottom=edge.bottom+bottom),
+            verticalArrangement=Arrangement.spacedBy(spacing),content=content)
+    }
+}
+/** The title of a page has no glass of its own, so what passes behind it has to be gone soon. */
+private val DISSOLVE=58.dp
+
+/** One open page over the wallpaper, inside [AksaraGlassModal]: its header, and groups that scroll under it. */
+@Composable internal fun RefreshPage(title:String,onBack:()->Unit,scroll:ScrollState,enabled:Boolean,onRefresh:()->Unit,
+    closeModal:Boolean=true,content:@Composable ColumnScope.()->Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=6.dp)) {
+        EditorialHeader(title,onBack,closeModal=closeModal,ink=AksaraThemeState.foreground)
+        val island=LocalWorkspaceIslandHeight.current
+        RefreshScroll(scroll,enabled,onRefresh,above=if(island>0.dp)island+4.dp else 0.dp,below=AksaraOpenPageEnd,bottom=12.dp,
+            spacing=AksaraSpacing.pageGroupGap,content=content)
+    }
+}

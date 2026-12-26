@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.VisualTestActivity
+import my.aksara.nativeapp.core.design.ScrollEdge
 import my.aksara.nativeapp.core.design.liveWallpaperIds
 import my.aksara.nativeapp.core.storage.Message
 import org.junit.Assert.assertTrue
@@ -44,7 +45,7 @@ class ChatEdgeUiTest {
     /** The phone's own compiler and its uniform sizes, which no source check can judge. */
     @Test fun everyShaderCompilesAndTakesItsScene() {
         assumeTrue(Build.VERSION.SDK_INT >= 33)
-        RuntimeShader(ChatEdge.SHADER)
+        RuntimeShader(ScrollEdge.SHADER)
         for (id in liveWallpaperIds) {
             val scene = if (id == "live:rose_in_the_mist") MistScene() else KittenScene()
             scene.advance(12.0, null)

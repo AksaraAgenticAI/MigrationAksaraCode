@@ -83,8 +83,8 @@ import my.aksara.nativeapp.feature.chat.*
 }
 
 /** Results of [query] in the place of the cards. [meaning] returns the hashes of the nearest questions, best first. */
-@Composable internal fun ChatSearchResults(
-    query:String,sessions:List<ArchivedConversation>,marks:SessionMarks,enabled:Boolean,modifier:Modifier,
+@Composable internal fun ColumnScope.ChatSearchResults(
+    query:String,sessions:List<ArchivedConversation>,marks:SessionMarks,enabled:Boolean,
     meaning:suspend(String)->List<String>,onOpen:(ChatSearchHit)->Unit
 ) {
     var exact by remember{mutableStateOf<List<ChatSearchHit>?>(null)}
@@ -107,8 +107,9 @@ import my.aksara.nativeapp.feature.chat.*
     val scroll=rememberLazyListState()
     val focusManager=LocalFocusManager.current
     LaunchedEffect(scroll){snapshotFlow{scroll.isScrollInProgress}.collect{if(it)focusManager.clearFocus()}}
-    LazyColumn(modifier.fillMaxWidth().testTag("chat-search-results"),scroll,
-        contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=4.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+    val beyond=remember(scroll){scroll.beyond()}
+    DashboardScroll{edge->LazyColumn(Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("chat-search-results"),scroll,
+        contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+4.dp,bottom=edge.bottom+12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
         val hits=exact
         if(!hits.isNullOrEmpty()) {
             item("exact"){DashboardSection(uiLabel("Exact","Tepat"))}
@@ -121,7 +122,7 @@ import my.aksara.nativeapp.feature.chat.*
         if(finished&&hits.isNullOrEmpty()&&similar.isEmpty())item("none") {
             AksaraText(uiLabel("No chat matches.","Tiada chat yang sepadan."),Modifier.padding(horizontal=4.dp,vertical=12.dp),size=12f,color=AksaraUnifiedGlass.secondary)
         }
-    }
+    }}
 }
 
 @Composable private fun ChatSearchRow(hit:ChatSearchHit,enabled:Boolean,onOpen:()->Unit) {

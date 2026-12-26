@@ -154,7 +154,7 @@ Cortex's Apache-2.0 license applies to the Cortex project, not the entire Ubuntu
 
 Project Gutenberg book texts and cover images are requested from www.gutenberg.org by the user's device and kept in app-private storage; none is packaged in the APK. Project Gutenberg's own terms apply to them, and copyright status outside the United States depends on the reader's country. No clearance of individual cover images is claimed. The library hero, generated covers, weather scenes, typewriter artwork and typewriter sounds are drawn or synthesised by this repository's own code.
 
-The Crypto page requests prices from CoinGecko (named on the page) and headlines from the public RSS feed of Cointelegraph, directly from the user's device. Only the headline, its time and its link are shown, with the publisher named; articles open on the publisher's own site. Headlines are not stored and not sent to an AI provider: Cointelegraph's terms, read on 26 December 2026, keep its content for personal use and away from AI systems.
+The Crypto page requests prices from CoinGecko (credited with a link under About, Open source licences) and headlines from the public RSS feed of Cointelegraph, directly from the user's device. Only the headline, its time and its link are shown, with the publisher named; articles open on the publisher's own site. Headlines are not stored and not sent to an AI provider: Cointelegraph's terms, read on 26 December 2026, keep its content for personal use and away from AI systems.
 
 ## Maintainer release checklist
 

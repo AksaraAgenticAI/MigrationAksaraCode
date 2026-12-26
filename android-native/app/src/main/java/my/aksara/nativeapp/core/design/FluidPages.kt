@@ -24,6 +24,8 @@ internal object FluidMotion {
     /** The way in may settle; the way out never comes back by itself. */
     val enter: AnimationSpec<Float> = spring(dampingRatio = .9f, stiffness = 380f, visibilityThreshold = .002f)
     val leave: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = .01f)
+    /** A page that was pulled down goes back to its place, in pixels. */
+    val back: AnimationSpec<Float> = spring(dampingRatio = .9f, stiffness = 420f, visibilityThreshold = .5f)
     /** How far a whole back gesture takes the page before the finger lets go. */
     const val GESTURE = .14f
     /** The fastest finger that is still carried into the way out, in whole pages a second. */

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import my.aksara.nativeapp.core.design.uiLabel
 
 /** No raw prompt or credential data in ephemeral presentation state. */
-internal enum class WorkspaceNoticeKind { SESSION_RESTORED, RESPONSE_RECOVERED, RESPONSE_STOPPED, RESPONSE_INTERRUPTED, MESSAGE_REMOVED, UNDO_UNAVAILABLE, ARCHIVE_EXPORTED, ARCHIVE_IMPORTED, AUDIO_UNAVAILABLE, ATTACHMENTS_PENDING, DRAFT_SAVE_FAILED, SESSION_BUSY, SESSION_DELETED, SESSION_DELETE_FAILED, SESSION_MARK_FAILED, MCP_AUTH_REQUIRED, MCP_CONNECTION_FAILED, MCP_CONNECTED, DIAGNOSTIC_EXPIRED, BROWSER_UNAVAILABLE }
+internal enum class WorkspaceNoticeKind { SESSION_RESTORED, RESPONSE_RECOVERED, RESPONSE_STOPPED, RESPONSE_INTERRUPTED, MESSAGE_REMOVED, UNDO_UNAVAILABLE, ARCHIVE_EXPORTED, ARCHIVE_IMPORTED, AUDIO_UNAVAILABLE, ATTACHMENTS_PENDING, DRAFT_SAVE_FAILED, SESSION_BUSY, SESSION_DELETED, SESSION_DELETE_FAILED, SESSION_MARK_FAILED, MCP_AUTH_REQUIRED, MCP_CONNECTION_FAILED, MCP_CONNECTED, DIAGNOSTIC_EXPIRED, BROWSER_UNAVAILABLE, REFRESH_FAILED }
 internal data class WorkspaceNotice(val kind:WorkspaceNoticeKind,val expiresAt:Long){
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
 }
@@ -28,6 +28,7 @@ internal data class WorkspaceNotice(val kind:WorkspaceNoticeKind,val expiresAt:L
     WorkspaceNoticeKind.MCP_CONNECTION_FAILED->uiLabel("MCP connection failed","Sambungan MCP gagal")
     WorkspaceNoticeKind.MCP_CONNECTED->uiLabel("MCP connected","MCP disambungkan")
     WorkspaceNoticeKind.DIAGNOSTIC_EXPIRED->uiLabel("Diagnostic expired","Diagnostik tamat tempoh")
+    WorkspaceNoticeKind.REFRESH_FAILED->uiLabel("Refresh failed","Gagal memuat semula")
     WorkspaceNoticeKind.BROWSER_UNAVAILABLE->uiLabel("Browser unavailable","Pelayar tidak tersedia")
 }
 

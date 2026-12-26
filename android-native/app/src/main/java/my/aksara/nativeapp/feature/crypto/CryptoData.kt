@@ -56,6 +56,9 @@ internal object CryptoNews {
     private val client by lazy{SharedHttp.builder().connectTimeout(8,TimeUnit.SECONDS).readTimeout(12,TimeUnit.SECONDS).callTimeout(18,TimeUnit.SECONDS).build()}
     @Volatile private var held:Pair<Long,List<CryptoHeadline>>?=null
 
+    /** Whether the publisher has answered since [at]. */
+    fun readSince(at:Long)=held?.let{it.first>=at}==true
+
     /** The latest headlines, those read before when the source does not answer, or null when there are none. */
     suspend fun latest(force:Boolean=false):List<CryptoHeadline>? = withContext(Dispatchers.IO) {
         val now=System.currentTimeMillis()

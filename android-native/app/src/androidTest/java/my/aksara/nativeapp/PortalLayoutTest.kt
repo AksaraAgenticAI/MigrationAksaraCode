@@ -19,6 +19,7 @@ import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
 import my.aksara.nativeapp.feature.dashboard.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -73,6 +74,69 @@ class PortalLayoutTest {
             }
         }
         compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
+    }
+
+    /** The list goes on behind the composer to the end of the screen, but its last message rests above the composer. */
+    @Test fun messagesPassBehindTheComposerAndRestAboveIt() {
+        val history = (0 until 30).map { Message("m$it", if (it % 2 == 0) "user" else "assistant", "Mesej $it", 1794117600000L) }
+        compose.setContent { AksaraScreen(ChatState(messages = history, loaded = true), fixedTimestamp = 1794117600000L) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("messages").performScrollToIndex(30)
+        compose.waitForIdle()
+        shot("edge-chat-end")
+        val composer = compose.onNodeWithTag("composer-form").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val list = compose.onNodeWithTag("messages").getUnclippedBoundsInRoot()
+        val conversation = compose.onNodeWithTag("conversation").getUnclippedBoundsInRoot()
+        val last = compose.onNodeWithTag("chat-message-m29").getUnclippedBoundsInRoot()
+        assertTrue("the list ends at the end of the screen: $list $root", list.bottom >= root.bottom - 2.dp)
+        assertTrue("the conversation keeps its place: $conversation $composer", conversation.bottom <= composer.top)
+        assertTrue("the last message rests above the composer: $last $composer", last.bottom <= composer.top)
+        compose.onNodeWithTag("messages").performScrollToIndex(12)
+        compose.waitForIdle()
+        shot("edge-chat-middle")
+    }
+
+    /** Market is a page of Crypto: its card opens it, Back returns to Crypto, and a pull at the top asks for new prices. */
+    @Test fun marketOpensFromItsCardAndReturnsToCrypto() {
+        compose.setContent { AksaraScreen(ChatState(loaded = true), initialOverlay = "crypto") }
+        compose.onNodeWithTag("crypto-market-card").performScrollTo().performClick()
+        compose.waitUntil(5_000L) { compose.onAllNodesWithText("Worldcoin").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("GRT · Not verified").assertExists()
+        compose.onNodeWithTag("crypto-market-card").assertDoesNotExist()
+        compose.onNodeWithTag("page-scroll").performTouchInput { swipeUp(startY = height * .7f, endY = height * .45f, durationMillis = 600) }
+        compose.waitForIdle()
+        shot("edge-market")
+        NativeRuntimeBus.reset()
+        // The gesture that brings the page back to its top does not refresh it; the next one does.
+        compose.onNodeWithTag("page-scroll").performTouchInput { swipeDown(startY = height * .3f, endY = height * .8f, durationMillis = 600) }
+        compose.waitForIdle()
+        assertTrue(PageRefresh.MODULE !in NativeRuntimeBus.state.value.latest)
+        compose.onNodeWithTag("page-scroll").performTouchInput { swipeDown(startY = height * .3f, endY = height * .8f, durationMillis = 600) }
+        compose.waitUntil(5_000L) { PageRefresh.MODULE in NativeRuntimeBus.state.value.latest }
+        compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000L) { compose.onAllNodesWithTag("crypto-market-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Worldcoin").assertDoesNotExist()
+    }
+
+    /** The cards go on behind the search pill and New Chat, and rest clear of both. */
+    @Test fun dashboardCardsPassBehindSearchAndNewChat() {
+        compose.setContent { AksaraScreen(ChatState(loaded = true), initialOverlay = "dashboard") }
+        compose.waitForIdle()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val grid = compose.onNodeWithTag("dashboard-grid").getUnclippedBoundsInRoot()
+        val search = compose.onNodeWithTag("dashboard-search").getUnclippedBoundsInRoot()
+        assertTrue("$grid $root", grid.top <= 1.dp && grid.bottom >= root.bottom - 1.dp)
+        assertTrue(compose.onNodeWithText("Explore AKSARA").getUnclippedBoundsInRoot().top >= search.bottom)
+        compose.onNodeWithTag("dashboard-grid").performTouchInput { swipeUp(startY = height * .7f, endY = height * .5f, durationMillis = 600) }
+        compose.waitForIdle()
+        shot("edge-dashboard")
+        compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
+    }
+
+    private fun shot(name: String) {
+        val folder = java.io.File(compose.activity.getExternalFilesDir(null), "evidence").apply { mkdirs() }
+        androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).takeScreenshot(java.io.File(folder, "$name.png"))
     }
 
     /** Search Chats replaces the cards with the conversation, and a tap closes the Dashboard at that message. */

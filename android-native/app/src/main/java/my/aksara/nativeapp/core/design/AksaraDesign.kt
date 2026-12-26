@@ -135,6 +135,9 @@ object AksaraSemanticColour {
     /** Filled marks, which have to hold over any wallpaper without a shadow. */
     val done get()=Color(0xFF22B573)
     val failure get()=Color(0xFFEF4444)
+    /** Tags that carry white text: a rise and a fall, over any wallpaper and on every theme. */
+    val rise get()=Color(0xFF15803D)
+    val fall get()=Color(0xFFDC2626)
     val error get()=if(lightInk)Color(0xFFF1A5A1) else Color(0xFFA52D32)
     val warning get()=if(lightInk)Color(0xFFFFC5A8) else Color(0xFF9A461C)
     val information get()=if(lightInk)Color(0xFFB7D88D) else Color(0xFF456C28)

@@ -76,7 +76,7 @@ internal fun AksaraGlassModal(
     if(open&&!AksaraThemeState.isDefault)Box(Modifier.fillMaxSize().background(AksaraThemeState.background))
     BoxWithConstraints(Modifier.fillMaxSize().then(if(expanded||open)Modifier.safeDrawingPadding().padding(top=if(island>0.dp)island+4.dp else 0.dp) else if(imeAware)Modifier.imePadding() else Modifier)) {
         val availableHeight = maxHeight
-        val usableHeight=if(expanded||open)(availableHeight-12.dp).coerceAtLeast(0.dp) else (availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
+        val usableHeight=if(expanded||open)(availableHeight-AksaraOpenPageEnd).coerceAtLeast(0.dp) else (availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(
             Modifier.fillMaxSize()
                 .clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){if(!open)requestClose()}
@@ -114,6 +114,9 @@ internal fun AksaraGlassModal(
         }
     }
 }
+
+/** What an open page leaves free above the system bar. */
+internal val AksaraOpenPageEnd=12.dp
 
 /** Center the title independently of the back control; no redundant close X. */
 @Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=19f,closeModal:Boolean=true,onSettings:(()->Unit)?=null) {

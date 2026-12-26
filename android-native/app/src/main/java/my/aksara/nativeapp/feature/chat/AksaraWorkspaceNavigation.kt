@@ -204,6 +204,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Generate Video",when(phase){"queued","submitting"->"Submitting Video";"downloading"->"Downloading Video";"validating"->"Validating Video";else->"Generating Video"},
             progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)},startedAtElapsedMs=runtime.latest["video.generate"]?.startedAtElapsedMs?.takeIf{it>0},module="studio",page="studio-video"))
     }
+    if(runtime.latest[PageRefresh.MODULE]?.status=="running")add(WorkspaceActivity("Refresh","Refreshing"))
     if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Typewriter","Exporting document",module="writing"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt",module="studio"))
     if(runtime.latest["research.workspace"]?.status=="running"){
@@ -458,6 +459,7 @@ internal fun activityIcon(label:String):String=when(label){
     "Reading Mode","Listen",ReplyListener.LABEL->"headphones"
     "Voice","Voice Notes","Microphone","Live Translation"->"mic"
     "Generate Image","Studio Prompt"->"photos"
+    "Refresh"->"refresh"
     "Linux","Linux Storage","Ubuntu","Cortex","Python"->"terminal"
     else->"activity"
 }
