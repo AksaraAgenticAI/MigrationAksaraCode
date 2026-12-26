@@ -757,6 +757,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val fallbackNote="Fallback from" to "ChatGPT (Codex)"
         fun noteFallback()=mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{it.copy(audit=it.audit+fallbackNote)})}
         if(route.planFallback)noteFallback()
+        turnHost.noteMemoryUsed(turn,payload.optString("memoryNotes"))
         stream.startRendering()
         if(turn.isCurrent)mutable.update{it.copy(responsePhase=if(route.personalSession!=null)"provider_connecting" else "connecting")}
         stream.markInferenceStarted()

@@ -61,6 +61,13 @@ internal class ChatTurnHost(
     val storageReadable get() = storageReadableNow()
     val memoryAvailable get() = savedContext.memoryEnabled && contextReadable
 
+    /** Notes which saved notes go with this question. Only while memory is on; an answer without it says nothing about it. */
+    fun noteMemoryUsed(turn: ChatTurn, delivered: String) {
+        if (!memoryAvailable || !turn.isCurrent) return
+        val refs = MemoryBook.used(savedContext.memoryNotes, delivered)
+        state.update { value -> value.copy(messages = value.messages.map { if (it.id == turn.assistant.id) it.copy(memoryUsed = refs) else it }) }
+    }
+
     /** Reports one tool's progress, unless a newer request has taken over the screen. */
     fun toolProgress(turn: ChatTurn, phase: String? = null): (String, String) -> Unit = { tool, status ->
         if (turn.isCurrent) state.update { it.copy(responsePhase = phase ?: it.responsePhase, executionTools = it.executionTools + (tool to status)) }

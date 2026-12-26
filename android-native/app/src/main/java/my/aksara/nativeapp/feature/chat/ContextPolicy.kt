@@ -223,7 +223,7 @@ object ContextPolicy {
         if(!enabled||NativeSemanticRetrieval.blocksMemory(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
-        val lines=NativeMemoryIntegrity.consolidateForDelivery(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||localOnly&&AksaraMemoryProfile.isLocalWebsiteNote(it))}
+        val lines=OwnerBirth.asAge(NativeMemoryIntegrity.consolidateForDelivery(notes).trim().lines().map{it.trim()}).filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||localOnly&&AksaraMemoryProfile.isLocalWebsiteNote(it))}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
         // Notes remain the editable compatibility projection; never resurrect a
@@ -244,14 +244,15 @@ object ContextPolicy {
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
         val localFactHints=semanticFactTopics.map(NativeMemoryIntegrity::topicKey).toSet()
-        val facts=lines.filter{it.startsWith(factMarker)}
+        // Someone the owner knows is sent only with a question about that person, whatever else it shares with it.
+        val facts=lines.filter{it.startsWith(factMarker)&&MemoryPeople.of(it)?.let{person->MemoryPeople.isAbout(person,question)}!=false}
             .mapIndexed{index,line->
                 val body=line.removePrefix(factMarker)
                 val key=body.substringBefore(" => ").trim()
                 val topic=conceptTokens(key)
                 val value=conceptTokens(body.substringAfter(" => ",""))
                 val semantic=if(NativeMemoryIntegrity.topicKey(key) in localFactHints)3 else 0
-                Triple(index,line,topic.count{it in target}*4+value.count{it in target}+semantic)
+                Triple(index,line,topic.count{it in target}*4+value.count{it in target}+semantic+(if(MemoryPeople.of(line)!=null)8 else 0))
             }.filter{profileRecall||it.third>0}
             .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
             .map{it.second}

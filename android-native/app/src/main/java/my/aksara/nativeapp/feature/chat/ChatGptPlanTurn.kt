@@ -61,6 +61,7 @@ internal class ChatGptPlanTurn(private val host: ChatTurnHost) {
             (turn.previous.isEmpty() && context.notes.isBlank() || AdaptiveContextSharing.allowed(host.app))
         if (ChatGptTrialOwner.blocked.isNotBlank() && mayFallBack) return Outcome.FallBack
 
+        if (!admission.web && admission.native == null && admission.archive.isBlank()) host.noteMemoryUsed(turn, ChatGptPlanRouting.selectedNotes(context.notes))
         stream.begin()
         state.update { it.copy(responsePhase = "connecting", nativeTrace = NativeRequestTrace.forChatGptPlan(
             input, turn.requestId, turn.mode, plan.id, effort, admission.web, admission.attachments != null)) }

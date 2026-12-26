@@ -25,6 +25,7 @@ internal object MessageCodec {
                 .put("connectorWriteReceipts",JSONArray(if(it.role=="assistant")it.connectorWriteReceipts.filter(ConnectorWriteJournal::valid).take(32) else emptyList<String>()))
                 .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
                 .put("failureClass",it.failureClass?:JSONObject.NULL)
+                .put("memoryUsed",it.memoryUsed?.let{refs->JSONArray(refs.take(LearningLedger.MAX_REFS))}?:JSONObject.NULL)
 
     fun decode(it: JSONObject): Message =
         Message(it.getString("id"), it.getString("role"),
@@ -57,5 +58,6 @@ internal object MessageCodec {
                     v.matches(repositoryName)},
                 if(it.optString("role")=="assistant")it.optJSONArray("connectorWriteReceipts")?.let{receipts->
                     (0 until minOf(receipts.length(),32)).mapNotNull{i->receipts.optString(i).takeIf(ConnectorWriteJournal::valid)}
-                }.orEmpty() else emptyList())
+                }.orEmpty() else emptyList(),
+                if(it.optString("role")=="assistant")LearningLedger.refs(it.optJSONArray("memoryUsed")) else null)
 }

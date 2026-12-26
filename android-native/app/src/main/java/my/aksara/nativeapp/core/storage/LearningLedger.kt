@@ -13,8 +13,9 @@ data class FactRevision(val revision:Int,val recordedAt:Long,val sourceMessageId
 data class FactStamp(val topic:String,val revision:Int,val at:Long,val forgotten:Boolean=false,val sourceMessageId:String="",
     val previous:List<FactRevision> = emptyList())
 data class EvidenceLink(val at:Long,val title:String,val url:String,val level:String,val batch:String)
-/** One quiet stretch in which finished chats were read: how many, and what came of it. No text. */
-data class DreamRecord(val at:Long,val read:Int,val learned:Int,val changed:Int)
+/** One quiet stretch in which finished chats were read: how many, and what came of it. No text: [added] and [revised] only
+ * point at notes that still exist, so what is forgotten leaves nothing here. Null on dreams from before this was noted. */
+data class DreamRecord(val at:Long,val read:Int,val learned:Int,val changed:Int,val added:List<String>?=null,val revised:List<String>?=null)
 data class LearningSample(val at:Long,val latencyMs:Long,val retrieved:Int,val contextChars:Int,val gap:Boolean,val failed:Boolean=false,val reviewed:Boolean=false)
 
 data class LearningLedger(
@@ -37,7 +38,8 @@ data class LearningLedger(
         .put("pendingMemorySources",JSONArray(pendingMemorySources.distinct()))
         .put("pendingDreamingAnswers",JSONArray(pendingDreamingAnswers.distinct()))
         .put("forgottenDreamingKnowledge",JSONArray(forgottenDreamingKnowledge.distinct()))
-        .put("dreams",JSONArray().apply{dreams.takeLast(MAX_DREAMS).forEach{put(JSONObject().put("at",it.at).put("read",it.read).put("learned",it.learned).put("changed",it.changed))}})
+        .put("dreams",JSONArray().apply{dreams.takeLast(MAX_DREAMS).forEach{put(JSONObject().put("at",it.at).put("read",it.read).put("learned",it.learned).put("changed",it.changed)
+            .apply{it.added?.let{refs->put("added",JSONArray(refs.take(MAX_REFS)))};it.revised?.let{refs->put("revised",JSONArray(refs.take(MAX_REFS)))}})}})
         .put("factStamps",JSONArray().apply{factStamps.forEach{e->put(JSONObject().put("topic",e.topic).put("revision",e.revision).put("at",e.at).put("forgotten",e.forgotten).put("sourceMessageId",e.sourceMessageId)
             .put("previous",JSONArray().apply{if(!e.forgotten)e.previous.forEach{r->put(JSONObject()
                 .put("revision",r.revision).put("recordedAt",r.recordedAt)
@@ -53,6 +55,10 @@ data class LearningLedger(
         }})
     companion object{
         const val MAX_DREAMS=30
+        const val MAX_REFS=60
+        private val refFormat=Regex("[0-9a-f]{16}")
+        /** Pointers to notes; null when none were recorded. */
+        fun refs(a:JSONArray?):List<String>? = a?.let{rows->strings(rows,MAX_REFS,16).filter(refFormat::matches).distinct()}
         private fun strings(a:JSONArray?,max:Int,len:Int):List<String> =
             if(a==null)emptyList() else (0 until minOf(a.length(),max)).mapNotNull{i->(a.opt(i) as? String)?.take(len)}
         fun decode(o:JSONObject?):LearningLedger{
@@ -82,7 +88,7 @@ data class LearningLedger(
                     }.distinct()
                 }.orEmpty(),
                 dreams=(o.optJSONArray("dreams")?:JSONArray()).let{rows->(maxOf(0,rows.length()-MAX_DREAMS) until rows.length()).mapNotNull{i->
-                    rows.optJSONObject(i)?.let{DreamRecord(it.optLong("at"),it.optInt("read").coerceAtLeast(0),it.optInt("learned").coerceAtLeast(0),it.optInt("changed").coerceAtLeast(0))}}},
+                    rows.optJSONObject(i)?.let{DreamRecord(it.optLong("at"),it.optInt("read").coerceAtLeast(0),it.optInt("learned").coerceAtLeast(0),it.optInt("changed").coerceAtLeast(0),refs(it.optJSONArray("added")),refs(it.optJSONArray("revised")))}}},
                 factStamps=(o.optJSONArray("factStamps")?:JSONArray()).let{rows->(0 until rows.length()).mapNotNull{i->rows.optJSONObject(i)?.let{e->FactStamp(e.optString("topic"),e.optInt("revision",1).coerceAtLeast(1),e.optLong("at"),e.optBoolean("forgotten"),e.optString("sourceMessageId").take(120),
                     if(e.optBoolean("forgotten"))emptyList() else e.optJSONArray("previous")?.let{past->
                         (0 until past.length()).mapNotNull{j->past.optJSONObject(j)?.let{r->

@@ -15,6 +15,7 @@ internal object NativeMemoryIntegrity{
         "Identiti" to setOf("identiti","identity","nama","name","nama sendiri","own name","full name","nama penuh"),
         "Panggilan" to setOf("panggilan","nama panggilan","nickname","preferred name","form of address"),
         "Umur" to setOf("umur","age","usia"),
+        "Tarikh lahir" to setOf("tarikh lahir","birth date","date of birth","birthday","hari lahir"),
         "Lokasi" to setOf("lokasi","location","residence","place of residence","current residence","current location","tempat tinggal","kediaman","lokasi kediaman","lokasi semasa"),
         "Tempat kerja" to setOf("tempat kerja","lokasi kerja","lokasi tempat kerja","workplace","work location","place of work"),
         "Tempat asal" to setOf("tempat asal","kampung asal","origin","hometown","place of origin"),
@@ -96,7 +97,7 @@ internal object NativeMemoryIntegrity{
     /** Voice shares the same quarantine policy as Chat without receiving the full ledger. */
     fun voiceNotes(notes:String,learning:LearningSnapshot):String {
         val excluded=learning.detail.filter{it.retired||it.negative>=2&&it.negative>it.positive}.map{it.topic.trim().lowercase(Locale.ROOT)}.toSet()
-        return consolidate(notes).lines().filter{line->!AksaraMemoryProfile.isProviderEvidence(line)&&eligibleNote(line)&&!NativeSemanticRetrieval.blocksMemory(line)&&!(line.startsWith(markers[0])&&(line.removePrefix(markers[0]).substringBefore(" => ").trim().lowercase(Locale.ROOT) in excluded||!NativeLearningQuality.safeLesson(line.removePrefix(markers[0]).substringBefore(" => ").trim(),line.substringAfter(" => ",""))))}.joinToString("\n")
+        return OwnerBirth.asAge(consolidate(notes).lines()).filter{line->!AksaraMemoryProfile.isProviderEvidence(line)&&eligibleNote(line)&&!NativeSemanticRetrieval.blocksMemory(line)&&!(line.startsWith(markers[0])&&(line.removePrefix(markers[0]).substringBefore(" => ").trim().lowercase(Locale.ROOT) in excluded||!NativeLearningQuality.safeLesson(line.removePrefix(markers[0]).substringBefore(" => ").trim(),line.substringAfter(" => ",""))))}.joinToString("\n")
     }
     fun eligibleNote(line:String)=!injection.containsMatchIn(line)&&!line.any{it.isISOControl()}
     /** Characters of history and notes offered to a route. The same for every wording of a question. */

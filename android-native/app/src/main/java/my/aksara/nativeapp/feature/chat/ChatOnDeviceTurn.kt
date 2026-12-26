@@ -89,6 +89,7 @@ internal class ChatOnDeviceTurn(private val host: ChatTurnHost) {
                 lastProvider="aksara_local",lastModel=result.modelId?:LocalChatRoute.MODEL,
                 lastFirstTokenMs=firstTokenMs,lastRequestMs=durationMs,lastEvidenceLevel="no_external_evidence",completedRequests=v.completedRequests+1,responsePhase="finalizing")}
             if (answer.isNotBlank()) {
+                host.noteMemoryUsed(turn,admittedNotes)
                 host.maintenance.recordUsage(LocalChatRoute.selectedNotes(admittedNotes))
                 host.maintenance.reviewLocal(localQuestion, answer, previous, turn.user, turn.assistant)
             }
