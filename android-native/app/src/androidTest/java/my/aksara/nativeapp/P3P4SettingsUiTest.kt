@@ -3,6 +3,8 @@ package my.aksara.nativeapp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import my.aksara.nativeapp.feature.chat.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -34,5 +36,15 @@ class P3P4SettingsUiTest {
         compose.onAllNodesWithText("Developer",useUnmergedTree=true).assertCountEquals(1)
         compose.onNodeWithText("Audio").performScrollTo().performClick()
         compose.onNodeWithText("Microphone Mode").assertExists()
+    }
+    /** The names of AI Models once stood at the top of their rows, above the icons. */
+    @Test fun aiModelNamesStandInTheMiddleOfTheirRows(){
+        compose.setContent { AdaptiveMenuContent(ChatState(loaded=true),showThinking=true){} }
+        for(name in listOf("Alibaba","ChatGPT","Aksara","Askesis","Thinking Mode")){
+            val row=compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+            val text=compose.onNodeWithText(name,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            assertTrue("$name is a line inside its row",text.height<row.height)
+            assertEquals(name,row.center.y,text.center.y,3f)
+        }
     }
 }

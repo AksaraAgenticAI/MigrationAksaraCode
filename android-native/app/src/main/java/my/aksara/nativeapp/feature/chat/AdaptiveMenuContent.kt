@@ -111,9 +111,12 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     Row(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=onOpen).heightIn(min=50.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.size(24.dp),contentAlignment=Alignment.Center){AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)}
         Spacer(Modifier.width(13.dp))
-        AksaraText(name,Modifier.alignByBaseline(),size=15f,line=20f,weight=600,maxLines=1)
-        Spacer(Modifier.width(8.dp))
-        AksaraText(detail,Modifier.weight(1f).alignByBaseline().alpha(.68f),size=12f,line=17f,weight=500,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        // Compose puts texts on one baseline at the top of their row, so they have a row of their own, and that one is centred.
+        Row(Modifier.weight(1f)){
+            AksaraText(name,Modifier.alignByBaseline(),size=15f,line=20f,weight=600,maxLines=1)
+            Spacer(Modifier.width(8.dp))
+            AksaraText(detail,Modifier.weight(1f).alignByBaseline().alpha(.68f),size=12f,line=17f,weight=500,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
     }
 }
 /** The shared row of the AI Models pages: a provider's own mark, its name and one quiet line. */
