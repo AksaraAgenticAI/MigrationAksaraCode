@@ -30,7 +30,7 @@ internal object PageRefresh {
     padding:Dp=0.dp,bars:Boolean=true,content:@Composable ColumnScope.()->Unit
 ) {
     val room=remember{EdgeRoom()}
-    val inScreen=rememberScrollEdge(room,above,below,topSoft=14.dp,dissolve=DISSOLVE)
+    val inScreen=rememberScrollEdge(room,above,below,topSoft=14.dp,dissolve=DISSOLVE,bottomDissolve=58.dp)
     val density=androidx.compose.ui.platform.LocalDensity.current
     // Inside a card the content ends at the card, not at the edge of the screen.
     val edge=if(bars)inScreen else with(density){ScrollEdge(room.above.toDp()+above,room.below.toDp()+below,14.dp,26.dp,DISSOLVE)}
@@ -42,8 +42,8 @@ internal object PageRefresh {
             verticalArrangement=Arrangement.spacedBy(spacing),content=content)
     }
 }
-/** The title of a page has no glass of its own, so what passes behind it has to be gone soon. */
-private val DISSOLVE=58.dp
+/** The title of a page has no glass of its own, so what passes behind it is gone before it reaches the words and the arrow. */
+private val DISSOLVE=30.dp
 
 /** One open page over the wallpaper, inside [AksaraGlassModal]: its header, and groups that scroll under it. */
 @Composable internal fun RefreshPage(title:String,onBack:()->Unit,scroll:ScrollState,enabled:Boolean,onRefresh:()->Unit,

@@ -92,7 +92,8 @@ class PortalLayoutTest {
         assertTrue("the list ends at the end of the screen: $list $root", list.bottom >= root.bottom - 2.dp)
         assertTrue("the conversation keeps its place: $conversation $composer", conversation.bottom <= composer.top)
         assertTrue("the last message rests above the composer: $last $composer", last.bottom <= composer.top)
-        compose.onNodeWithTag("messages").performScrollToIndex(12)
+        // By a finger: a list moved by a program goes back to the newest message, which it follows.
+        compose.onNodeWithTag("messages").performTouchInput { swipeDown(startY = height * .4f, endY = height * .63f, durationMillis = 600) }
         compose.waitForIdle()
         shot("edge-chat-middle")
     }

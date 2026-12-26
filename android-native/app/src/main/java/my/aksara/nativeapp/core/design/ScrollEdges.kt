@@ -50,7 +50,7 @@ internal data class ScrollEdge(
     /** The effect starts this far inside the place, once there is that much to scroll to. */
     val topSoft: Dp = 10.dp, val bottomSoft: Dp = 26.dp,
     /** Dissolved within this distance; without it, at the edge of the screen. Short where bare text lies over the edge. */
-    val dissolve: Dp = Dp.Infinity
+    val dissolve: Dp = Dp.Infinity, val bottomDissolve: Dp = dissolve
 ) {
     companion object {
         val blur = 9.dp
@@ -85,7 +85,7 @@ half4 main(float2 p) {
     /** The height of a zone in pixels: none with nothing [beyond] it, and it opens with the first pixels of the scroll. */
     fun zone(beyond: Float, reach: Dp, soft: Dp, density: Density): Float =
         if (beyond <= 0f) 0f else with(density) { reach.toPx() + minOf(beyond, soft.toPx()) }
-    fun span(zone: Float, density: Density): Float = if (dissolve == Dp.Infinity) zone else minOf(zone, with(density) { dissolve.toPx() })
+    fun span(zone: Float, density: Density, within: Dp = dissolve): Float = if (within == Dp.Infinity) zone else minOf(zone, with(density) { within.toPx() })
 }
 
 /** How many pixels of content lie beyond each side; more than any zone when it is not known. */
@@ -128,10 +128,10 @@ internal fun Modifier.edgeRoom(room: EdgeRoom): Modifier = zIndex(-1f).onPlaced 
 }
 
 /** [room] and the system bars, with what else lies [above] and [below] the column. The keyboard is left out, which would be read every frame. */
-@Composable internal fun rememberScrollEdge(room: EdgeRoom, above: Dp = 0.dp, below: Dp = 0.dp, topSoft: Dp = 10.dp, bottomSoft: Dp = 26.dp, dissolve: Dp = Dp.Infinity): ScrollEdge {
+@Composable internal fun rememberScrollEdge(room: EdgeRoom, above: Dp = 0.dp, below: Dp = 0.dp, topSoft: Dp = 10.dp, bottomSoft: Dp = 26.dp, dissolve: Dp = Dp.Infinity, bottomDissolve: Dp = dissolve): ScrollEdge {
     val density = LocalDensity.current
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    return with(density) { ScrollEdge((room.above + bars.getTop(this)).toDp() + above, (room.below + bars.getBottom(this)).toDp() + below, topSoft, bottomSoft, dissolve) }
+    return with(density) { ScrollEdge((room.above + bars.getTop(this)).toDp() + above, (room.below + bars.getBottom(this)).toDp() + below, topSoft, bottomSoft, dissolve, bottomDissolve) }
 }
 
 /** Extends the content by [top] and [bottom], under what lies there, without moving anything else in the layout. */
@@ -158,7 +158,7 @@ private class EdgeEffect(private val blur: Float) {
         this.size = size; this.top = top; this.bottom = bottom; this.edge = edge
         shader.setFloatUniform("area", size.width, size.height)
         shader.setFloatUniform("zone", top, bottom)
-        shader.setFloatUniform("span", edge.span(top, density).coerceAtLeast(1f), edge.span(bottom, density).coerceAtLeast(1f))
+        shader.setFloatUniform("span", edge.span(top, density).coerceAtLeast(1f), edge.span(bottom, density, edge.bottomDissolve).coerceAtLeast(1f))
         shader.setFloatUniform("blur", blur)
         return RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect().also { effect = it }
     }
@@ -194,7 +194,7 @@ private class EdgeEffect(private val blur: Float) {
         if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), top - edge.span(top, this), top),
             Offset.Zero, Size(size.width, top), blendMode = BlendMode.DstIn)
         if (bottom > 0f) (size.height - bottom).let { from ->
-            drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), from, from + edge.span(bottom, this)),
+            drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), from, from + edge.span(bottom, this, edge.bottomDissolve)),
                 Offset(0f, from), Size(size.width, bottom), blendMode = BlendMode.DstIn)
         }
     }
