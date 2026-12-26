@@ -757,6 +757,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val fallbackNote="Fallback from" to "ChatGPT (Codex)"
         fun noteFallback()=mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{it.copy(audit=it.audit+fallbackNote)})}
         if(route.planFallback)noteFallback()
+        turnHost.noteMemoryUsed(turn,payload.optString("memoryNotes"))
         stream.startRendering()
         if(turn.isCurrent)mutable.update{it.copy(responsePhase=if(route.personalSession!=null)"provider_connecting" else "connecting")}
         stream.markInferenceStarted()
@@ -1062,7 +1063,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 persistContext()
                 mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}
             } catch (_: Exception) {
-                mutable.update { current -> current.copy(error = current.error
+                mutable.update { current -> ExecutionSteps.refused(current,false,AksaraMonotonicClock.nowMillis()).copy(responsePhase = "idle", error = current.error
                     ?: "The session was not saved yet. The message stays on screen.") }
             } finally {
                 if(activeRequestId==requestId){

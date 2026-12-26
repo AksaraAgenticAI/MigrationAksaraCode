@@ -16,7 +16,9 @@ internal object ChatTurnFailure {
         val text = error.message.orEmpty()
         val refusedContext = text.contains("protected context", true) || text.contains("Gemini sahaja", true)
         val retry = ChatFailurePolicy.retrySeconds(api?.retryAfter)
-        return (error.message ?: "The connection failed. Try again.") + " " + ChatFailurePolicy.recovery(api?.status) +
+        // The gateway already says what became of the text; the same thing is not said twice.
+        val advice = if (text.contains("partial text is kept", true)) "" else " " + ChatFailurePolicy.recovery(api?.status)
+        return (error.message ?: "The connection failed. Try again.") + advice +
             (if (mayAskPublicly && refusedContext) PUBLIC_HINT else "") +
             if (retry != null && retry > 0) " Retry after $retry seconds." else ""
     }

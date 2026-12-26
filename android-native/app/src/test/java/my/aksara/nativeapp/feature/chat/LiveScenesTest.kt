@@ -10,6 +10,21 @@ class LiveScenesTest {
     private fun KittenScene.gaze(i: Int) = look[i * 4]
     private fun KittenScene.lid(i: Int) = look[i * 4 + 2]
 
+    @Test fun aRestedSceneGoesOnFromItsLastPose() {
+        LiveClock.resume()
+        val start = LiveClock.step(1_000L)
+        assertEquals(start + 500, LiveClock.step(1_500L))
+        assertEquals("a second scene of the same frame adds nothing", start + 500, LiveClock.step(1_500L))
+        LiveClock.resume()
+        assertEquals(start + 500, LiveClock.step(9_000_000L))
+        assertEquals(start + 530, LiveClock.step(9_000_030L))
+    }
+
+    @Test fun onlyWholePagesCoverTheScene() {
+        for (page in listOf("dashboard", "settings", "settings:privacy", "weather", "studio", "connectors", "voice")) assertTrue(page, coversScene(page))
+        for (panel in listOf("connection", "thinking", "attachments", "message-actions", "voice-menu", "voice-permission")) assertTrue(panel, !coversScene(panel))
+    }
+
     @Test fun everyKittenLooksAtAFinger() {
         val scene = KittenScene()
         fun hold(from: Double, x: Float) { for (n in 0..60) scene.advance(from + n / 30.0, floatArrayOf(x, 1200f)) }

@@ -406,7 +406,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(!modelReported&&!boundUnifiedModel)throw Object.assign(new Error("Unified stream model unverified"),{status:502,reason:"unified_contract"});
      if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
      const calls=unified.finish("openai",localOutputLimit?"length":finish);
-     if(calls)return {...Intent.proposal(calls,provider.id,model),provider:provider.id,model,reply:full};
+     if(calls===Intent.UNUSABLE){full+=Intent.unusableNote();finish="stop";}
+     else if(calls)return {...Intent.proposal(calls,provider.id,model),provider:provider.id,model,reply:full};
     }
     if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw Object.assign(new Error("Empty response"),{status:502,reason:"empty_output"});}
     validateChatReply(full,model);

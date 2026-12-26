@@ -5,13 +5,18 @@ package my.aksara.look
 
 import android.app.Dialog
 import android.graphics.drawable.InsetDrawable
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -19,8 +24,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -98,6 +110,47 @@ fun AksaraAlertDialog(
     tonalElevation = 0.dp,
 )
 
+/** Material's short message at the bottom of a page, made of Aksara's glass. */
+@Composable
+fun AksaraSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+    flat: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+) = SnackbarHost(hostState, modifier) { data ->
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .widthIn(max = 560.dp)
+            .fillMaxWidth()
+            .aksaraGlass(24.dp, flat)
+            .heightIn(min = 52.dp)
+            .padding(start = 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            data.visuals.message,
+            Modifier.weight(1f).padding(vertical = 12.dp),
+            color = ink,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        data.visuals.actionLabel?.let { label ->
+            TextButton(onClick = data::performAction) { Text(label, color = ink) }
+        }
+    }
+}
+
+/** A switch without Material's grey: off is a clear track with a white thumb, on is a white track with a dark one. */
+@Composable
+fun aksaraSwitchColors(): SwitchColors = if (!AksaraLook.isGlass) SwitchDefaults.colors() else SwitchDefaults.colors(
+    checkedThumbColor = Color(0xFF17191C),
+    checkedTrackColor = Color.White,
+    checkedBorderColor = Color.Transparent,
+    uncheckedThumbColor = Color.White,
+    uncheckedTrackColor = Color(0x47FFFFFF),
+    uncheckedBorderColor = Color.Transparent,
+)
+
 /** The same glass for a dialog of Android's own views. Light and Dark keep the dialog of their theme. */
 fun Dialog.useAksaraGlass(radiusDp: Float = 26f, marginDp: Float = 0f) {
     if (!AksaraLook.isGlass) return
@@ -105,4 +158,11 @@ fun Dialog.useAksaraGlass(radiusDp: Float = 26f, marginDp: Float = 0f) {
     window?.setBackgroundDrawable(
         InsetDrawable(GlassSurface(radiusDp * density, density = density), (marginDp * density).roundToInt())
     )
+}
+
+/** The same glass for one of Android's own views, such as a Snackbar. Light and Dark keep the view's own ground. */
+fun View.useAksaraGlass(radiusDp: Float) {
+    if (!AksaraLook.isGlass) return
+    val density = resources.displayMetrics.density
+    background = GlassSurface(radiusDp * density, density = density)
 }

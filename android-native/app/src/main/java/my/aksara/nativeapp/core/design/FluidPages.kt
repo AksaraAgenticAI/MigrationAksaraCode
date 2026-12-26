@@ -1,0 +1,150 @@
+package my.aksara.nativeapp.core.design
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** How a page over the chat looks while [shown] goes from 0, away, to 1, here. */
+internal object FluidMotion {
+    /** The way in may settle; the way out never comes back by itself. */
+    val enter: AnimationSpec<Float> = spring(dampingRatio = .9f, stiffness = 380f, visibilityThreshold = .002f)
+    val leave: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = .01f)
+    /** How far a whole back gesture takes the page before the finger lets go. */
+    const val GESTURE = .14f
+    /** The fastest finger that is still carried into the way out, in whole pages a second. */
+    const val FASTEST = 7f
+    fun dragged(progress: Float) = 1f - GESTURE * progress.coerceIn(0f, 1f)
+    fun carried(gestureSpeed: Float) = if (gestureSpeed.isFinite()) -gestureSpeed.coerceIn(0f, FASTEST) else 0f
+    fun scale(shown: Float, fromButton: Boolean): Float { val small = if (fromButton) .34f else .92f; return small + (1f - small) * shown }
+    /** Solid for most of the way, so that a page is seen to travel and does not merely fade. */
+    fun alpha(shown: Float) = (shown / .5f).coerceIn(0f, 1f)
+    /** The blurred scene covers what lies under it early; from here on nothing under it has to be drawn. */
+    const val COVERED = .4f
+    fun cover(focus: Float) = (focus / COVERED).coerceIn(0f, 1f)
+}
+
+/** The speed of a gesture that reports how far it is, in whole gestures a second. */
+internal class GestureSpeed {
+    private var at = 0L
+    private var value = 0f
+    var speed = 0f; private set
+    fun add(progress: Float, millis: Long) {
+        if (at != 0L && millis > at) speed = speed * .4f + (progress - value) / (millis - at) * 1000f * .6f
+        at = millis; value = progress
+    }
+}
+
+/**
+ * The pages over the chat, each with a motion of its own, and the blur under them, which moves with them. A page that
+ * closes stays until it has gone, and opening it again meanwhile turns it round where it is.
+ */
+@Stable
+internal class FluidPages(private val scope: CoroutineScope) {
+    @Stable
+    class Page(val family: String, kind: String, val flows: Boolean) {
+        var kind by mutableStateOf(kind)
+        var live by mutableStateOf(true)
+        /** Where the button was that opened it; the page grows out of it and goes back into it. */
+        var origin by mutableStateOf<Offset?>(null)
+        /** The page that is on its way home lies above the one it uncovers. */
+        var above by mutableStateOf(false)
+        /** Opened by a page that closed over it, so it is already where it belongs. */
+        var uncovered by mutableStateOf(false)
+        val shown = Animatable(0f)
+    }
+
+    val pages = mutableStateListOf<Page>()
+    val focus = Animatable(0f)
+    private var speed = 0f
+    val live: Page? get() = pages.lastOrNull { it.live }
+
+    /** Puts [kind] in front, or nothing. Only the list changes here; [move] sets it in motion. */
+    fun present(kind: String?, family: String?, flows: Boolean, returning: Boolean, origin: Offset?) {
+        val before = live
+        if (kind != null && before?.family == family) { before?.kind = kind; return }
+        if (before != null) {
+            before.live = false; before.above = returning || kind == null
+            if (!before.flows) pages.remove(before)
+        }
+        if (kind == null || family == null) return
+        val again = pages.firstOrNull { it.family == family }
+        if (again != null) { again.kind = kind; again.live = true; again.above = false; pages.remove(again); pages.add(again); return }
+        pages.add(Page(family, kind, flows).also { it.origin = origin; it.uncovered = returning && before != null })
+    }
+
+    fun move(motion: Boolean) {
+        val carried = speed; speed = 0f
+        val target = if (live == null) 0f else 1f
+        scope.launch { if (motion) focus.animateTo(target, if (target == 1f) FluidMotion.enter else FluidMotion.leave,
+            if (target == 0f && carried != 0f) carried else focus.velocity) else focus.snapTo(target) }
+        pages.toList().forEach { page ->
+            scope.launch {
+                if (page.live) { if (motion) page.shown.animateTo(1f, FluidMotion.enter) else page.shown.snapTo(1f) }
+                else {
+                    if (motion) page.shown.animateTo(0f, FluidMotion.leave, if (carried != 0f) carried else page.shown.velocity)
+                    if (!page.live) pages.remove(page)
+                }
+            }
+        }
+    }
+
+    suspend fun drag(page: Page, progress: Float) {
+        val to = FluidMotion.dragged(progress)
+        page.shown.snapTo(to); focus.snapTo(to)
+    }
+    /** The finger let go. If the page is still in front a moment later, it comes back to rest. */
+    fun release(page: Page, gestureSpeed: Float) {
+        speed = FluidMotion.carried(gestureSpeed)
+        scope.launch {
+            withFrameNanos { }; withFrameNanos { }
+            speed = 0f
+            if (page.live && page.shown.targetValue != 0f) {
+                launch { page.shown.animateTo(1f, FluidMotion.enter) }
+                focus.animateTo(1f, FluidMotion.enter)
+            }
+        }
+    }
+}
+
+/** The page a composable belongs to, where the pages over the chat move it. */
+internal val LocalFluidPages = staticCompositionLocalOf<FluidPages?> { null }
+internal val LocalFluidPage = staticCompositionLocalOf<FluidPages.Page?> { null }
+
+/** One page in its motion. A page on its way out keeps its picture but takes no touch; its own button brings it back. */
+@Composable internal fun FluidPageFrame(pages: FluidPages, page: FluidPages.Page, still: Boolean, onReopen: () -> Unit, content: @Composable () -> Unit) {
+    val reopen by rememberUpdatedState(onReopen)
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val shown = page.shown.value
+        alpha = FluidMotion.alpha(shown)
+        if (still) return@graphicsLayer
+        val from = page.origin
+        val scale = FluidMotion.scale(shown, from != null)
+        scaleX = scale; scaleY = scale
+        if (from != null && size.width > 0f && size.height > 0f) transformOrigin = TransformOrigin((from.x / size.width).coerceIn(0f, 1f), (from.y / size.height).coerceIn(0f, 1f))
+    }.then(if (page.live) Modifier else Modifier.clearAndSetSemantics { })) {
+        CompositionLocalProvider(LocalFluidPages provides pages, LocalFluidPage provides page, content = content)
+    }
+    if (!page.live) Box(Modifier.fillMaxSize().pointerInput(page) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            down.consume()
+            val from = page.origin
+            if (from != null && (down.position - from).getDistance() < 40.dp.toPx()) reopen()
+        }
+    })
+}

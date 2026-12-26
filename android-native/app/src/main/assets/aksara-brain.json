@@ -126,7 +126,7 @@
    "domain": "intelligence",
    "title": "Panel AI Models",
    "gist": "panel AI Models, susunan menu model, tetapan Adaptive | AI Models panel, model menu order",
-   "text": "AI MODELS ialah panel untuk Adaptive dan BYOK. Tab Adaptive mempunyai lima baris mengikut susunan ini: Alibaba Cloud, ChatGPT Codex, Aksara Free Fallback, Askesis Dreaming Memory dan Thinking Mode Routing; BYOK ialah tab berasingan. Alibaba Cloud bertanda Incoming: ia belum boleh digunakan. Askesis Dreaming Memory menggabungkan pengurusan model Askesis dengan status Dreaming Memory dan E5-Small Retrieval, tetapi setiap satunya bebas. OpenCode diuruskan dalam Cortex. Lampiran imej atau teks dokumen dihantar ke laluan Adaptive yang layak selepas penerangan perkongsian. Dokumen sulit, media tidak disokong dan sekatan kos tidak dibuka secara senyap. Change API Key membolehkan credential peribadi bagi provider Free Fallback yang disokong; membuangnya memulihkan laluan terbina dalam."
+   "text": "AI MODELS ialah panel untuk Adaptive dan BYOK. Tab Adaptive mempunyai lima baris mengikut susunan ini: Alibaba Cloud, ChatGPT Codex, Aksara Free Fallback, Askesis Dreaming Memory dan Thinking Mode; status setiap satu ada dalam halamannya sendiri; BYOK ialah tab berasingan. Alibaba Cloud bertanda Incoming: ia belum boleh digunakan. Askesis Dreaming Memory menggabungkan pengurusan model Askesis dengan status Dreaming Memory dan E5-Small Retrieval, tetapi setiap satunya bebas. OpenCode diuruskan dalam Cortex. Lampiran imej atau teks dokumen dihantar ke laluan Adaptive yang layak selepas penerangan perkongsian. Dokumen sulit, media tidak disokong dan sekatan kos tidak dibuka secara senyap. Change API Key membolehkan credential peribadi bagi provider Free Fallback yang disokong; membuangnya memulihkan laluan terbina dalam."
   },
   {
    "id": "local-runtimes",
@@ -154,7 +154,7 @@
    "domain": "memory",
    "title": "Dreaming Memory",
    "gist": "apa itu Dreaming Memory, bagaimana ia berfungsi, pembelajaran latar belakang, bagaimana pengetahuan baru diperoleh | how Dreaming Memory works, background memory consolidation, knowledge acquisition",
-   "text": "DREAMING MEMORY meneliti perbualan lengkap ketika peranti senggang untuk mengekalkan nota yang berguna bersama bukti sumbernya. E5-Small ialah laluan lalai dan tidak memerlukan Askesis. Ia menunggu apabila mikrofon atau inferens sedang digunakan, dan menulis ke Unified Memory yang sama, bukan memori kedua. Hasilnya ialah projeksi setempat daripada perbualan, bukan bukti kajian, dan tidak melatih semula model provider. Halamannya: Settings > Chat > Dreaming Memory."
+   "text": "DREAMING MEMORY meneliti perbualan lengkap ketika peranti senggang untuk mengekalkan nota yang berguna bersama bukti sumbernya. E5-Small ialah laluan lalai dan tidak memerlukan Askesis. Ia menunggu apabila mikrofon atau inferens sedang digunakan, dan menulis ke Unified Memory yang sama, bukan memori kedua. Hasilnya ialah projeksi setempat daripada perbualan, bukan bukti kajian, dan tidak melatih semula model provider. Halamannya: Settings > Chat > Dreaming Memory. Dream History menyenaraikan setiap Dreaming; tekan satu untuk melihat apa yang dipelajari dan membetulkan atau melupakannya. People menyimpan orang yang pengguna perkenalkan dengan nama dan hubungan yang jelas, dan dihantar ke provider hanya bila soalan berkaitan orang itu. Memory Used dalam Details satu jawapan menunjukkan nota yang digunakan."
   },
   {
    "id": "askesis-memory",

@@ -88,7 +88,7 @@ test("V3 shares scene without recursively recording tinted glass and differentia
  assert.match(d,/enum class LiquidGlassRole/);
  assert.match(d,/if\(depth == 0\) LiquidGlassRole.Floating else LiquidGlassRole.Row/);
  assert.doesNotMatch(d,/hazeSource\(surfaceBackdrop\)/);
- assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\)\)/);
+ assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\),tilts=/);
  assert.ok(s.indexOf('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)')<s.indexOf('workspaceState.SaveableStateProvider(page)'));
  assert.match(s,/if\(rootBackdrop==null\) ChatWallpaper/);
  assert.match(m,/LocalBackdrop provides haze/);
@@ -101,10 +101,10 @@ test("Modal focus is separate from the foreground source and survives dismissal"
  const d=read(main+"core/design/AksaraDesign.kt"),m=read(main+"core/design/AksaraMotion.kt"),s=read(main+"feature/chat/AksaraScreen.kt");
  assert.match(d,/fun AksaraModalFocusLayer\(/);
  assert.match(m,/fun aksaraModalFocusProgress\(active:Boolean\)/);
- assert.match(s,/val focusVisible=overlay!=null \|\| modalFocus>\.001f/);
- assert.match(s,/AksaraModalFocusLayer\(scene,modalFocus,Modifier.fillMaxSize\(\)\)/);
- const focus=s.indexOf('AksaraModalFocusLayer(scene,modalFocus');
- const modal=s.indexOf('if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene',focus);
+ assert.match(s,/val focusVisible=overlay!=null \|\| pageFocusVisible/);
+ assert.match(s,/AksaraModalFocusLayer\(scene,\{pages\.focus\.value\},Modifier\.fillMaxSize\(\),takesTouch=overlay!=null\)/);
+ const focus=s.indexOf('AksaraModalFocusLayer(scene,{pages.focus.value}');
+ const modal=s.indexOf('fun Content()=CompositionLocalProvider(LocalBackdrop provides scene',focus);
  assert.ok(focus>=0 && modal>focus);
  // Attachment and Voice & Audio now share the same wallpaper-focus modal owner.
  const attachment=s.indexOf('if(overlay=="attachments") AttachmentsPopover',modal);

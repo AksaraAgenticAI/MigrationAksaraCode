@@ -45,11 +45,14 @@ test("model tap validates through existing owner and diagnostic does not activat
 });
 
 
-test("main AI Models shows five live rows and shares status typography",()=>{
+test("main AI Models shows five rows; their statuses are on their own pages and share one typography",()=>{
  const menu=read(chat+"AdaptiveMenuContent.kt"),health=read(chat+"ProviderHealthContent.kt"),gpt=read(chat+"ChatGptPlanContent.kt");
  assert.ok(menu.includes("val groups=listOf(ALIBABA,CHATGPT,FREE,DREAMING,THINKING)"));
  for(const source of [menu,health])assert.doesNotMatch(source,/Agentic|Cortex Engine/);
- assert.ok(menu.includes("ProviderStatusPalette.overview(state.providerHealth)"));
+ assert.doesNotMatch(menu.slice(menu.indexOf("fun AdaptiveMenuContent"),menu.indexOf("internal fun ProviderRow")),/uiStatusLabel|ProviderStatusPalette|chatGptSyncStatus|\| /);
+ assert.ok(health.includes("ProviderStatusPalette.overview(state.providerHealth)"));assert.ok(gpt.includes("AksaraText(uiStatusLabel(chatGptSyncStatus(trial.status)),size=12f,line=17f"));
+ const page=menu.slice(menu.indexOf("fun AskesisMemoryContent"));
+ assert.ok(page.indexOf('AskesisStateRow("askesis"')>page.indexOf('AskesisStateRow("memory"'),"Askesis comes last on its page");
  assert.ok(gpt.includes('modelStatus?.let{AksaraText(it,size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight'));
 });
 test("Cortex Material progress calls specify their tracks instead of inheriting purple defaults",()=>{

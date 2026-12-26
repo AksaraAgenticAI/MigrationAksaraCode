@@ -71,7 +71,7 @@ test('the physics is a real solver: contacts, friction, restitution, fixed steps
 
 test('liquid is a fluid solver above the one wallpaper and inside its Haze source', () => {
   for (const pass of ['CURL', 'VORTICITY', 'DIVERGENCE', 'PRESSURE', 'PROJECT', 'ADVECT']) assert.ok(code.LiquidShaders.includes(`const val ${pass} = HEAD`), pass);
-  assert.match(screen, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(workspaceBackdrop\)\)\s+LiquidTouchLayer\(liquidTouch,on=visualEffects\?\.liquidTouch!=false,active=chatExposed,backdrop=workspaceBackdrop/);
+  assert.match(screen, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(workspaceBackdrop\),tilts=!sceneCovered,moving=!sceneCovered\)\s+LiquidTouchLayer\(liquidTouch,on=visualEffects\?\.liquidTouch!=false,active=chatExposed,backdrop=workspaceBackdrop/);
   assert.match(code.LiquidTouch, /hazeSource\(backdrop, zIndex = \.5f\)/);
   assert.doesNotMatch(code.LiquidTouch + code.LiquidRenderer, /hazeEffect|RenderEffect|\.blur\(|ExoPlayer|ChatWallpaper\(/);
 });

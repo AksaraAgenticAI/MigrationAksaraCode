@@ -6,9 +6,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.sin
 import my.aksara.nativeapp.feature.today.TodayForecast
 import my.aksara.nativeapp.feature.today.TodayForecastHour
 
@@ -25,46 +23,6 @@ internal fun skyCondition(code:Int?):SkyCondition = when(code) {
     71,73,75,77,85,86->SkyCondition.SNOW
     95,96,99->SkyCondition.THUNDER
     else->SkyCondition.UNKNOWN
-}
-
-/**
- * What the scene draws, each value 0..1 except [drift] (-1 leftwards .. 1 rightwards) and [sunX].
- * Falling water or snow appears only for a condition that has it; a chance of rain alone never makes it rain.
- */
-internal data class WeatherScene(val condition:SkyCondition,val daylight:Float,val sunX:Float,val sunHeight:Float,
-    val cloud:Float,val rain:Float,val snow:Float,val fog:Float,val wind:Float,val drift:Float) {
-    val thunder get()=condition==SkyCondition.THUNDER
-}
-
-private fun minutes(time:String?):Int? {
-    val clock=time?.substringAfter('T',"")?.take(5)?:return null
-    val hour=clock.substringBefore(':').toIntOrNull()?:return null
-    return hour*60+(clock.substringAfter(':',"0").toIntOrNull()?:0)
-}
-
-internal fun weatherScene(code:Int?,minuteOfDay:Int,isDay:Boolean?,sunrise:String?,sunset:String?,
-    windKmh:Double?,windFrom:Int?,rainMm:Double?):WeatherScene {
-    val condition=skyCondition(code)
-    val rise=minutes(sunrise)?:420;val set=(minutes(sunset)?:1140).coerceAtLeast(rise+60)
-    val day=isDay?:(minuteOfDay in rise until set)
-    val travel=if(day)(minuteOfDay-rise).toFloat()/(set-rise)
-        else ((minuteOfDay-set+1440)%1440).toFloat()/(1440-(set-rise))
-    val along=travel.coerceIn(0f,1f)
-    val cloud=when(condition){
-        SkyCondition.CLEAR->0f;SkyCondition.PARTLY->.42f;SkyCondition.CLOUDY->.9f;SkyCondition.FOG->.55f
-        SkyCondition.DRIZZLE->.75f;SkyCondition.RAIN->.92f;SkyCondition.SNOW->.8f;SkyCondition.THUNDER->1f;SkyCondition.UNKNOWN->.3f
-    }
-    val coded=when(code){51,56->.15f;53->.25f;55,57->.35f;61,80->.4f;63,66,81->.65f;65,67,82->.95f;95->.7f;96,99->.95f
-        71,85->.35f;73,77->.6f;75,86->.95f;else->0f}
-    val measured=rainMm?.takeIf{it>0.0}?.let{(it/8.0).toFloat().coerceIn(.12f,1f)}
-    val falling=if(coded==0f)0f else (measured?:coded)
-    val snowing=condition==SkyCondition.SNOW
-    val strength=((windKmh?:0.0)/60.0).toFloat().coerceIn(0f,1f)
-    val across=if(windFrom==null)1f else -sin(windFrom*PI/180.0).toFloat()
-    // Wind straight towards or away from the viewer still moves things a little.
-    val drift=strength*(if(abs(across)<.25f)(if(across<0f)-.25f else .25f) else across)
-    return WeatherScene(condition,if(day)1f else 0f,along,sin(along*PI).toFloat(),cloud,
-        if(snowing)0f else falling,if(snowing)falling else 0f,if(condition==SkyCondition.FOG)1f else 0f,strength,drift)
 }
 
 /** Hours and days of one real forecast response, addressed by the place's own clock. */

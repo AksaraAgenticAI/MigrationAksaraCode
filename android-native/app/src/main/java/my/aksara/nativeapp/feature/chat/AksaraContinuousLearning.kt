@@ -71,12 +71,14 @@ internal object AksaraContinuousLearning {
         val known=NativeMemoryIntegrity.factKeys(before.memoryNotes)
         // A disputed mark rewrites an old answer; that is neither new nor a change of what it says.
         val old=before.memoryNotes.lineSequence().mapNotNull(DreamingKnowledge::decode).mapTo(mutableSetOf()){it.text to it.source}
-        val changed=added.count{line->NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it) in known}==true}
-        val learned=added.count{line->DreamingKnowledge.decode(line)?.let{(it.text to it.source) !in old}
+        val changed=added.filter{line->NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it) in known}==true}
+        val learned=added.filter{line->DreamingKnowledge.decode(line)?.let{(it.text to it.source) !in old}
             ?:(NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it) !in known}!=false)}
-        if(read==0&&learned==0&&changed==0)return after
+        if(read==0&&learned.isEmpty()&&changed.isEmpty())return after
         val last=after.learning.dreams.lastOrNull()?.takeIf{now-it.at in 0..ONE_DREAM_MS}
-        val record=DreamRecord(now,read+(last?.read?:0),learned+(last?.learned?:0),changed+(last?.changed?:0))
+        val new=((last?.added?:emptyList())+learned.map(MemoryBook::ref)).distinct().takeLast(LearningLedger.MAX_REFS)
+        val record=DreamRecord(now,read+(last?.read?:0),learned.size+(last?.learned?:0),changed.size+(last?.changed?:0),
+            new,((last?.revised?:emptyList())+changed.map(MemoryBook::ref)).distinct().filterNot{it in new}.takeLast(LearningLedger.MAX_REFS))
         val dreams=((if(last==null)after.learning.dreams else after.learning.dreams.dropLast(1))+record).takeLast(LearningLedger.MAX_DREAMS)
         return after.copy(learning=after.learning.copy(dreams=dreams))
     }

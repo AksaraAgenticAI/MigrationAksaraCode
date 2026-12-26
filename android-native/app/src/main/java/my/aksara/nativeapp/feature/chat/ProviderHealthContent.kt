@@ -38,7 +38,7 @@ import my.aksara.nativeapp.core.design.*
             val overall=ProviderConnectionStatus.label(state.providers)
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.SpaceBetween){
                 AksaraText(uiLabel("Overall status","Status keseluruhan"),size=13f,line=18f,weight=600)
-                AksaraText(uiStatusLabel(overall),size=13f,line=18f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(overall)))
+                AksaraText(uiStatusLabel(overall)+(if(state.providerHealth==null)"" else " · "+uiStatusLabel(ProviderStatusPalette.overview(state.providerHealth))),size=13f,line=18f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(overall)))
             }
             // One continuous list. Display order is independent of adaptive routing.
             AksaraSettingsCluster { ProviderConnectionStatus.expected.forEach { id ->

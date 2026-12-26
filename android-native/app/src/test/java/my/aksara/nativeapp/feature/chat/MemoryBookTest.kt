@@ -82,12 +82,43 @@ class MemoryBookTest {
         val before=SavedConversationContext(memoryNotes=fact+"Lokasi => Ipoh",learning=LearningLedger(pendingDreamingAnswers=listOf("a1","a2"),pendingMemorySources=listOf("u1")))
         val after=before.copy(memoryNotes=fact+"Lokasi => Johor\n"+dream("Zeta kekal guna SQLite","a1"),learning=LearningLedger(pendingDreamingAnswers=listOf("a2")))
         val once=AksaraContinuousLearning.dreamed(before,after,1_000_000L)
-        assertEquals(listOf(DreamRecord(1_000_000L,2,1,1)),once.learning.dreams)
+        val rows=after.memoryNotes.lines()
+        val noted=DreamRecord(1_000_000L,2,1,1,listOf(MemoryBook.ref(rows[1])),listOf(MemoryBook.ref(rows[0])))
+        assertEquals(listOf(noted),once.learning.dreams)
         val more=AksaraContinuousLearning.dreamed(once,once.copy(learning=once.learning.copy(pendingDreamingAnswers=emptyList())),1_060_000L)
-        assertEquals(listOf(DreamRecord(1_060_000L,3,1,1)),more.learning.dreams)
+        assertEquals(listOf(noted.copy(at=1_060_000L,read=3)),more.learning.dreams)
         assertEquals(more.learning.dreams,LearningLedger.decode(more.learning.encode()).dreams)
         assertEquals(before,AksaraContinuousLearning.dreamed(before,before,9L))
         assertEquals(more.learning.dreams,AksaraContinuousLearning.snapshot(more).dreams)
+    }
+
+    @Test fun aDreamPointsAtItsNotesAndKeepsNoWordOfThem() {
+        val before=SavedConversationContext(memoryNotes=fact+"Lokasi => Ipoh")
+        val after=before.copy(memoryNotes=fact+"Lokasi => Johor\n"+dream("Zeta kekal guna SQLite","a1"))
+        val saved=AksaraContinuousLearning.dreamed(before,after,5L).learning
+        val stored=saved.encode().toString()
+        for(word in listOf("Johor","Lokasi","SQLite"))assertFalse(word,stored.contains(word))
+        val record=LearningLedger.decode(saved.encode()).dreams.single()
+        val now=MemoryBook.entries(after.memoryNotes.replace("Johor","Melaka"))
+        assertEquals(listOf("Zeta kekal guna SQLite"),MemoryBook.find(now,record.added!!).map{it.text})
+        assertEquals("the note as it is now",listOf("Melaka"),MemoryBook.find(now,record.revised!!).map{it.text})
+        assertEquals(emptyList<MemoryBook.Entry>(),MemoryBook.find(MemoryBook.entries(MemoryBook.forget(after.memoryNotes,now.single{it.dream!=null})),record.added!!))
+        // A dream from an earlier build has its numbers only.
+        val old=LearningLedger.decode(org.json.JSONObject("""{"dreams":[{"at":1,"read":4,"learned":3,"changed":1}]}""")).dreams.single()
+        assertEquals(DreamRecord(1,4,3,1),old);assertNull(old.added)
+        assertNull(LearningLedger.decode(LearningLedger(dreams=listOf(old)).encode()).dreams.single().added)
+    }
+
+    @Test fun anAnswerRemembersWhichNotesItWasGiven() {
+        val notes=listOf(fact+"Tarikh lahir => 14/3/1995",fact+"Lokasi => Ipoh",dream("Zeta kekal guna SQLite","a1"),fact+"Individu Jenna => Kawan").joinToString("\n")
+        val sent=ContextPolicy.selectMemory(notes,"berapa umur aku dan apa keputusan projek Zeta SQLite",dreamingSources=setOf("a1"))
+        val refs=MemoryBook.used(notes,sent)
+        assertEquals(setOf("14/3/1995","Zeta kekal guna SQLite"),MemoryBook.find(MemoryBook.entries(notes),refs).map{it.text}.toSet())
+        assertEquals(emptyList<String>(),MemoryBook.used(notes,""))
+        val answer=Message("a","assistant","ya",memoryUsed=refs)
+        assertEquals(refs,MessageCodec.decode(MessageCodec.encode(answer)).memoryUsed)
+        assertEquals(emptyList<String>(),MessageCodec.decode(MessageCodec.encode(answer.copy(memoryUsed=emptyList()))).memoryUsed)
+        assertNull("an older answer says nothing about it",MessageCodec.decode(MessageCodec.encode(answer.copy(memoryUsed=null))).memoryUsed)
     }
 
     @Test fun backLeadsOneStepUp() {
@@ -96,6 +127,9 @@ class MemoryBookTest {
         val page=MemoryPages.entry(MemoryBook.Group.FACTS,line)
         assertEquals(line,MemoryPages.lineOf(page));assertEquals(MemoryBook.Group.FACTS,MemoryPages.groupOf(page))
         assertEquals(list,MemoryPages.parent(page));assertEquals(MemoryPages.HOME,MemoryPages.parent(list))
+        val fromDream=MemoryPages.entry(MemoryBook.Group.FACTS,line,7L)
+        assertEquals(line,MemoryPages.lineOf(fromDream));assertEquals(MemoryBook.Group.FACTS,MemoryPages.groupOf(fromDream))
+        assertEquals(MemoryPages.dream(7L),MemoryPages.parent(fromDream));assertEquals(MemoryPages.HISTORY,MemoryPages.parent(MemoryPages.dream(7L)))
         assertEquals(MemoryPages.HOME,MemoryPages.parent(MemoryPages.ABOUT));assertEquals("",MemoryPages.parent(MemoryPages.HOME))
     }
 }

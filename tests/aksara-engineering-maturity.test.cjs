@@ -213,7 +213,7 @@ test("one shared header and one parent route replace overlapping navigation chro
   const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
   assert.match(c,/fun dismissOverlay\(\)/);
   assert.match(c,/onBack=\{dismissOverlay\(\)\}/);
-  assert.match(c,/AksaraOverlay\(overlay!!, state, onClose=\{dismissOverlay\(\)\}/);
+  assert.match(c,/AksaraOverlay\(overlay, state, onClose=\{dismissOverlay\(\)\}/);
   assert.match(c,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
   assert.doesNotMatch(s,/val tabs=listOf/);
   assert.match(t,/detailWindow=null/);
@@ -289,7 +289,7 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
 
 test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"),c=read(main+"feature/chat/AdaptiveComposerLayout.kt");
-  const form=s.slice(s.indexOf('testTagCompat("composer-form")'),s.indexOf('AksaraModalFocusLayer(scene,modalFocus'));
+  const form=s.slice(s.indexOf('testTagCompat("composer-form")'),s.indexOf('AksaraModalFocusLayer(scene,{pages.focus.value}'));
   assert.match(s,/heightIn\(min=48.dp,max=164.dp\).testTagCompat\("composer-form"\)/);
   assert.match(form,/radius=composerRadius/);
   assert.match(s,/if\(composerExpanded\)20.dp else 24.dp/);
@@ -346,7 +346,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(layout,/AksaraTypography.style\(refinedSize,AksaraVisualPolicy.precisionLine\(fontSize,18f,refinedSize\)/);
  assert.match(chat,/AksaraComposerPlaceholder\(\s*uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
  assert.doesNotMatch(chat,/SaraAssistantToggle|saraMode|Ask Sara anything/);
- const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
+ const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,{pages.focus.value}"));
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
  assert.ok(composer.indexOf("ComposerThinkingLabel(")<composer.indexOf("editor={"));
  assert.ok(composer.indexOf("editor={")<composer.indexOf("ComposerVoiceButton("));

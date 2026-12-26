@@ -97,3 +97,13 @@ test('every integrated app wears the one shared Aksara look', () => {
     for (const line of starts) assert.match(line, /integratedLook\(/, `${app}: ${line.trim()}`);
   }
 });
+
+test('Browser starts empty with Google, and the glass of the Mochy mini player ends where its pill ends', () => {
+  const browser = read('android-native/integrations/browser/patches/0001-run-inside-aksara.patch');
+  assert.match(browser, /^-.*R\.raw\.default_bookmarks/m);
+  assert.doesNotMatch(browser, /^\+.*default_bookmarks/m);
+  assert.match(browser, /^\+.*SearchEngineChoice|^\+.*GOOGLE/mi);
+  const mochy = read('android-native/integrations/mochy/patches/0007-aksara-look.patch');
+  assert.match(mochy, /^\+\s+corner = if \(merged\) 100\.dp else [\w.]*PillCornerRadius/m);
+  assert.match(mochy, /^\+.*AksaraSnackbarHost\(/m);
+});

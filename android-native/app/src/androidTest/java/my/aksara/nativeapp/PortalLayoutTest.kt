@@ -36,6 +36,23 @@ class PortalLayoutTest {
         compose.waitUntil(5_000L){compose.onAllNodesWithText("Puisi Gaya Bebas").fetchSemanticsNodes().isEmpty()}
     }
 
+    /** A page that closes keeps its picture for a moment, but it is no longer there for a finger or a screen reader. */
+    @Test fun settingsLeaveWithTheirMotionAndLetGoOfTheChat(){
+        compose.setContent { AksaraScreen(ChatState(loaded=true)) }
+        repeat(2){
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.onNodeWithTag("aksara-glass-modal").assertIsDisplayed()
+            compose.mainClock.autoAdvance=false
+            compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeBy(64)
+            compose.onNodeWithTag("aksara-glass-modal").assertDoesNotExist()
+            compose.mainClock.autoAdvance=true
+            compose.waitForIdle()
+        }
+        compose.onNodeWithContentDescription("Dashboard").performClick()
+        compose.onNodeWithTag("dashboard-panel").assertIsDisplayed()
+    }
+
     @Test fun gutenbergHasDiscoverAndDownloadedWithoutNetwork(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="gutenberg") }
         compose.onNodeWithText("Discover").assertExists()

@@ -386,7 +386,8 @@ private fun ThoughtState.shape()=when(this){
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically) {
         AksaraGlassSurface(Modifier
             .then(if(widePresentation)Modifier.weight(1f,fill=false).widthIn(max=520.dp) else Modifier.weight(1f,fill=false))
-            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.86f,stiffness=420f),alignment=Alignment.TopCenter) else Modifier)
+            // While it grows or shrinks its edge is cut where it is now, in the same round corners as its glass.
+            .then(if(motion)Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(radius)).animateContentSize(spring(dampingRatio=.86f,stiffness=420f),alignment=Alignment.TopCenter) else Modifier)
             .then(if(widePresentation)Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
             .semantics{testTag="dynamic-island-surface"},radius=radius,role=LiquidGlassRole.Floating,border=Color.Transparent,
             // The island shares the glass but stays still: no tilt, touch or dispersion on it.

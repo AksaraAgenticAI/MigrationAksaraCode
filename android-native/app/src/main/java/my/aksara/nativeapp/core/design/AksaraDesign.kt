@@ -451,9 +451,14 @@ internal fun aksaraBackdropBlur(radius:Dp):HazeBlurStyle = HazeBlurStyle {
 
 /** A sibling of the wallpaper source and modal, never part of either optical layer. */
 @Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier) {
+    AksaraModalFocusLayer(scene,{progress},modifier)
+}
+/** Reads its progress here, so that the screen under it is not composed again for every step of the blur. */
+@Composable internal fun AksaraModalFocusLayer(scene:HazeState,motion:()->Float,modifier:Modifier=Modifier,takesTouch:Boolean=true) {
+    val progress=motion()
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
     val style=remember(strength){aksaraBackdropBlur(AksaraGlassTokens.modalWallpaperFocusBlur*strength)}
-    Box(modifier.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality))
-        .pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}})
+    Box(modifier.graphicsLayer{alpha=FluidMotion.cover(strength)}.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality))
+        .then(if(takesTouch)Modifier.pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}} else Modifier))
 }

@@ -223,6 +223,10 @@ internal fun aksaraMotionColor(target:Color,enabled:Boolean=true,springSelection
 /** GPU-only modal entrance. Retain legacy timing in the protected literary scope. */
 @Composable
 fun Modifier.aksaraModalEntrance():Modifier {
+    // A page over the chat arrives as a whole; what opens inside it later has an entrance of its own.
+    val page=LocalFluidPage.current
+    val arrives=remember{page!=null&&page.shown.value<.9f}
+    if(arrives)return this
     val locked=LocalAksaraMotionLocked.current
     val motion=if(locked)aksaraAnimationsEnabled() else aksaraMotionAllowed()
     var entered by remember { mutableStateOf(false) }
@@ -255,7 +259,7 @@ internal fun Modifier.aksaraMotionDismiss(closing:Boolean):Modifier {
 /** Shared modal backdrop intensity; transitions between non-empty modal routes keep focus. */
 @Composable internal fun aksaraModalFocusProgress(active:Boolean):State<Float> {
     val motion=aksaraMotionAllowed()
-    return animateFloatAsState(if(active)1f else 0f,animationSpec=if(motion) tween(if(active)300 else 220,easing=FastOutSlowInEasing) else snap(),label="modal background focus")
+    return animateFloatAsState(if(active)1f else 0f,animationSpec=if(motion) (if(active)FluidMotion.enter else FluidMotion.leave) else snap(),label="modal background focus")
 }
 
 @Composable internal fun Modifier.aksaraAttachmentEntrance(closing:Boolean=false,originX:Float=0f):Modifier {

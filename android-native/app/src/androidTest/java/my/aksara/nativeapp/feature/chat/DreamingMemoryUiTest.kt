@@ -22,7 +22,8 @@ class DreamingMemoryUiTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
     private val name="[Pengetahuan pengguna] Identiti => Zed"
     private fun dream(text:String,source:String)=DreamingKnowledge.Entry(DreamingKnowledge.Kind.DECISION,text,source,"groq",1_766_000_000_000L,"zeta",conflict=true).row()
-    private var notes by mutableStateOf(listOf(name,"[Pilihan pengguna] Minat: kopi => Suka kopi",
+    private val friend="[Pengetahuan pengguna] Individu Jenna => Umur 24 tahun; Kawan"
+    private var notes by mutableStateOf(listOf(name,friend,"[Pilihan pengguna] Minat: kopi => Suka kopi",
         dream("Zeta kekal guna SQLite","a1"),dream("Zeta bertukar kepada Room","a2")).joinToString("\n"))
 
     private fun open(){
@@ -30,7 +31,7 @@ class DreamingMemoryUiTest {
             val haze=remember{HazeState()}
             ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
             CompositionLocalProvider(LocalBackdrop provides haze){
-                AksaraSettings(ChatState(loaded=true,memoryEnabled=true,memoryNotes=notes,learning=LearningSnapshot(pendingSources=3,dreams=listOf(DreamRecord(1_766_000_000_000L,4,3,1)))),
+                AksaraSettings(ChatState(loaded=true,memoryEnabled=true,memoryNotes=notes,learning=LearningSnapshot(pendingSources=3,dreams=listOf(DreamRecord(1_766_000_000_000L,4,3,1,listOf(MemoryBook.ref(friend)),emptyList())))),
                     "",{},{_,next->notes=next},{},{},{false},{false},{},{false},{},initialSection="memory-summary")
             }
         }
@@ -46,6 +47,8 @@ class DreamingMemoryUiTest {
     @Test fun homeSaysWhatIsKnownAndAboutMeSavesOnlyWhatWasTyped(){
         open()
         for(text in listOf("Resting","About Me","What Aksara Remembers","Answers That Disagree","Dream History"))compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        // A row says its title only; what is known is read on its page.
+        for(text in listOf("Zed","4 read"))compose.onAllNodesWithText(text,substring=true).assertCountEquals(0)
         keep("home")
         tap("About Me")
         compose.onNodeWithContentDescription("What Aksara calls you").performScrollTo().performTextInput("Zee")
@@ -56,6 +59,19 @@ class DreamingMemoryUiTest {
         tap("Save")
         assertTrue(notes,notes.contains("Panggilan => Zee")&&notes.contains(name)&&notes.contains("30 tahun"))
         compose.onNodeWithText("What Aksara Remembers").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aDreamOpensToWhatItLearnedAndBackLeadsToIt(){
+        open()
+        tap("Dream History");keep("history")
+        compose.onAllNodesWithText("read",substring=true).assertCountEquals(0)
+        compose.onNodeWithText("Dec",substring=true).performClick();compose.waitForIdle();keep("dream")
+        tap("Jenna");keep("person")
+        compose.onNodeWithText("Kawan").assertIsDisplayed()
+        tap("Forget")
+        compose.onAllNodesWithText("Forget").onLast().performClick();compose.waitForIdle()
+        assertFalse(notes.contains("Jenna"))
+        compose.onNodeWithText("forgotten since",substring=true).assertIsDisplayed()
     }
 
     @Test fun aDisputedAnswerIsSettledAndAFactIsForgotten(){

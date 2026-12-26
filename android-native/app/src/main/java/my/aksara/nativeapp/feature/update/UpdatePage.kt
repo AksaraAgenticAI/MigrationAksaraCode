@@ -47,7 +47,7 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
 
 /** The same page for any [state]; it owns nothing. */
 @Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,latest:TodayCommit?=null,onClose:()->Unit){
-    val back=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack=onClose)
+    val back=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),closes={true},onBack=onClose)
     CompositionLocalProvider(LocalFluidityBackProgress provides back){
         AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){
             Column(Modifier.fillMaxWidth().padding(horizontal=10.dp)){

@@ -32,7 +32,9 @@ data class Message(
     val intentPreflightMs:Long?=null,
     val gatewayRoutingMs:Long?=null,
     val connectorRepository:String?=null,
-    val connectorWriteReceipts:List<String> = emptyList()
+    val connectorWriteReceipts:List<String> = emptyList(),
+    /** Pointers to the saved notes that went with the question, never their text. Null when it was not recorded. */
+    val memoryUsed:List<String>?=null
 )
 
 /** Local-only metadata; no connector arguments, remote content or credentials. */

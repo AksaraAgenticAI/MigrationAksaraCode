@@ -17,7 +17,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 ### Memory
 
 - **Unified Memory** keeps facts and preferences on the device, across sessions and providers.
-- **Dreaming Memory** turns finished conversations into notes while the app is open and quiet, and shows everything Aksara remembers: what you said, what came from AI answers, and where each came from. Correct or forget any of it, and settle answers that disagree.
+- **Dreaming Memory** turns finished conversations into notes while the app is open and quiet, and shows everything Aksara remembers: what you said, what came from AI answers, and where each came from. Correct or forget any of it, and settle answers that disagree. Open a dream to see what it learned. People you introduce by name and relation have their own page, and are sent to an AI provider only when a question is about them. A birth date stays on the phone; only the age is sent. An answer's Details show which notes it used.
 - **About Me** is an optional form for your name, language, answer style, work and interests.
 
 ### Voice
@@ -34,7 +34,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 | Stream | Watches videos and channels, with subscriptions, playlists, a popup player and background audio. Its screens follow Aksara's theme and wallpaper. |
 | Editor | Edits video on several tracks, with effects, transitions, captions and keyframes, and exports on the phone. An image or video from Studio opens in it as a new project. |
 | Studio | Generates images from a prompt. Generating video needs a compatible provider. |
-| Weather | Shows the forecast as an animated scene, hour by hour and day by day. |
+| Weather | Shows the weather now and the forecast hour by hour and day by day. |
 | Today | Prayer times on the line of the day, the date with its Hijri date, the next public holiday, crypto prices and home-screen widgets. |
 | Browser | Tabs, bookmarks, incognito and downloads, with ads blocked from the start. |
 | Warden | Blocks network access per app and filters domains. It starts only after you allow Android's VPN request. |

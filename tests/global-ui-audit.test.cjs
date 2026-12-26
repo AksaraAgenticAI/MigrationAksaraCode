@@ -44,7 +44,7 @@ test("Focus and spring motion remain global across Chat, Dashboard, Voice, Corte
   assert.match(motion,/fun Modifier\.aksaraAttachmentEntrance/);
   assert.match(motion,/ValueAnimator\.areAnimatorsEnabled/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(todayBackdrop,dashboardFocus/);
-  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(scene,modalFocus/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/AksaraModalFocusLayer\(scene,\{pages\.focus\.value\}/);
   assert.match(read(main+"feature/today/TodayScreen.kt"),/AksaraModalFocusLayer\(scene,detailFocus/);
   assert.match(read(main+"feature/voice/VoiceScreen.kt"),/AksaraModalFocusLayer\(voiceScene,voiceFocus/);
   assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/AksaraModalFocusLayer\(scene,modalFocus/);
@@ -78,8 +78,8 @@ test("In-app modal optics preserve wallpaper-only focus and restore flat theme s
   assert.match(chat,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
   assert.match(chat,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
   assert.match(chat,/aksaraModalForeground\(dashboardFocusVisible && !flatTheme\)/);
-  assert.match(chat,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
-  assert.match(chat,/AksaraModalFocusLayer\(scene,thinkingFocus/);
+  assert.match(chat,/aksaraModalForeground\(\(pageFocusCovers\|\|thinkingFocusCovers\) && !flatTheme\)/);
+  assert.match(chat,/AksaraModalFocusLayer\(scene,\{thinkingFocus\.value\}/);
   assert.match(dashboard,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
   assert.match(cortex,/val scene = if\(flatTheme\) rootScene \?: localScene else backdrop/);
   assert.match(voice,/val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
@@ -177,7 +177,7 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   assert.match(status,/"failed","error","offline"/);
   assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
   assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
-  assert.match(adaptive,/uiStatusLabel\(status\)\)\.joinToString\(" · "\)/);
+  assert.match(adaptive,/uiStatusLabel\(status\),aiModelStatusInk\(status\)/);
   assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=12f,color=AksaraSemanticColour.status\(label\)/);
   assert.match(cortex,/Text\(uiStatusLabel\(s.status\),color=aksaraMotionColor\(AksaraSemanticColour.status\(s.status\)\)/);
 });
@@ -295,7 +295,7 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(design.includes("val wallpaperOpticalBlur = 3.dp"));
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
-  assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode" to "Routing"'));
+  assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode" to ""'));
   assert.ok(!read(main+"feature/dashboard/DashboardModules.kt").includes('"Connectors"'));
 });
 

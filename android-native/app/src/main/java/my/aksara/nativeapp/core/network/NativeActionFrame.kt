@@ -60,7 +60,8 @@ internal object NativeActionSchema {
     /** Typed arguments; unknown keys, wrong types or out-of-range values reject the whole proposal. */
     fun args(action:String,json:JSONObject):JSONObject?{
         val known=setOf("action","prompt","provider","model","uncertain")
-        val extra=json.keys().asSequence().filter{it !in known}.toSet()
+        // A field left empty says nothing, also one of another action.
+        val extra=json.keys().asSequence().filter{it !in known&&!json.isNull(it)&&json.opt(it)!=""}.toSet()
         val out=JSONObject()
         val allowed:Set<String> = when(action){
             "live.weather","live.prayer"->setOf("when","prayer")

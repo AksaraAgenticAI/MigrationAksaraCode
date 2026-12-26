@@ -1933,6 +1933,12 @@ test("Gemini AUTO SSE streams visible text and dispatches only completed functio
    const prefaced=await run([frame([{text:"Visible"}]),frame([action],"STOP")]);
    assert.equal(prefaced.nativeAction.action,"studio.generate");assert.equal(prefaced.reply,"Visible");
    assert.deepEqual(deltas,["Visible"]);assert.equal(calls,3);
+   // It said it would act, but its proposal cannot be used: a finished answer that says nothing was run.
+   deltas.length=0;
+   const unusable=await run([frame([{text:"Visible"}]),frame([{functionCall:{name:tool.name,args:{action:"studio.generate",prompt:""}}}],"STOP")]);
+   assert.equal(unusable.nativeAction,undefined);assert.equal(unusable.partial,false);
+   assert.match(unusable.reply,/^Visible\n\n_.*(nothing was run|tiada apa yang dijalankan)/);assert.equal(deltas.join(""),unusable.reply);
+   await assert.rejects(run([frame([{text:"Visible"}]),frame([action])]),e=>e.code==="STREAM_INTERRUPTED");
    return {statusCode:200,body:"{}"};
   });
  }finally{if(old===undefined)delete process.env.GEMINI_MODEL_FAST;else process.env.GEMINI_MODEL_FAST=old;}

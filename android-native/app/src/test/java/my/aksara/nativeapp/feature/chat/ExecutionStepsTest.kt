@@ -60,6 +60,20 @@ class ExecutionStepsTest {
         assertTrue(steps.isEmpty())
     }
 
+    @Test fun anInterruptedAnswerThatWasSavedDoesNotSayThatSavingFailed() {
+        val answer=Message("a","assistant","half",incomplete=true,failureClass="transport")
+        fun fail(){begin();at(1_100){it.copy(responsePhase="streaming")};at(1_500){it.copy(error="cut off",messages=listOf(answer))}
+            at(1_600){it.copy(responsePhase="finalizing")}}
+        fail()
+        at(1_700){it.copy(busy=false,responsePhase="idle")}
+        assertEquals(Triple("finalizing",StepOutcome.DONE,100L),steps.last())
+        at(9_000){it.copy(error=null)}
+        fail()
+        at(1_650){ExecutionSteps.refused(it,false,now).copy(responsePhase="idle")}
+        at(1_700){it.copy(busy=false,responsePhase="idle")}
+        assertEquals("a save that did fail stays red",StepOutcome.FAILED,steps.last().second)
+    }
+
     @Test fun aNewTurnStartsWithAnEmptyList() {
         begin()
         at(1_500){it.copy(busy=false,responsePhase="idle",error="failed",messages=listOf(Message("a","assistant","",incomplete=true,failureClass="backend")))}
