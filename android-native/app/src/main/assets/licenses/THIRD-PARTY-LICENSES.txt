@@ -1371,7 +1371,7 @@ USED BY:
 - vectordrawable 1.1.0 | pkg:maven/androidx.vectordrawable/vectordrawable@1.1.0?type=aar
 - vectordrawable-animated 1.1.0 | pkg:maven/androidx.vectordrawable/vectordrawable-animated@1.1.0?type=aar
 - versionedparcelable 1.1.1 | pkg:maven/androidx.versionedparcelable/versionedparcelable@1.1.1?type=aar
-- viewbinding 9.5.2 | pkg:maven/androidx.databinding/viewbinding@9.5.2?type=aar
+- viewbinding 9.5.3 | pkg:maven/androidx.databinding/viewbinding@9.5.3?type=aar
 - viewfinder-core 1.5.1 | pkg:maven/androidx.camera.viewfinder/viewfinder-core@1.5.1?type=aar
 - viewpager 1.0.0 | pkg:maven/androidx.viewpager/viewpager@1.0.0?type=aar
 - viewpager2 1.0.0 | pkg:maven/androidx.viewpager2/viewpager2@1.0.0?type=aar
