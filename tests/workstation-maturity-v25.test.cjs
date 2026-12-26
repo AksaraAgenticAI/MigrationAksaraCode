@@ -43,14 +43,13 @@ test('Journey capsules and source assets retain intended scope',()=>{
  assert.ok(c.includes('LocalAccountAvatar(Modifier.size(13.dp))'));
 });
 
-test('new session invalidates an in-flight quote and keeps the continuation capsule',()=>{
+test('new session invalidates an in-flight quote and keeps the way to the latest message',()=>{
  const vm=read(main+'feature/chat/ChatViewModel.kt');
  const clear=vm.split('fun clearScreen():Boolean')[1].split('fun refreshProviders')[0];
  assert.match(clear,/journeyGeneration\+\+/);
  assert.match(vm,/generation!=journeyGeneration/);
  const s=read(main+'feature/chat/AksaraScreen.kt');
- assert.ok(s.includes('quoteContinuation || (!autoFollow && list.canScrollForward)'));
- assert.ok(s.includes('if(quoteContinuation) AksaraButton("Words of Wisdom",{open("quote-library")}'));
+ assert.ok(s.includes('!autoFollow && list.canScrollForward'));
  assert.ok(s.includes('chat-jump-latest'));
 });
 

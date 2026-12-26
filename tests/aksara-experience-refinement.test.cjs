@@ -175,10 +175,10 @@ test('Approved UI label removals and compact voice selectors remain enforced',()
  assert.match(settings,/"Voice & Audio" -> \{\s*VoiceModelsContent\(state\.busy\)/);
 });
 
-test('Quote continuation is visible for restored and newly selected quote messages without creating fake turns',()=>{
+test('A quote in the chat has no second entrance to its collection: Explore AKSARA opens it',()=>{
  const screen=read(chat+'AksaraScreen.kt');
- assert.match(screen,/val quoteContinuation=state\.messages\.lastOrNull\(\)\?\.model=="local-philosophy-quote"/);
- assert.match(screen,/if\(quoteContinuation\) AksaraButton\("Words of Wisdom",\{open\("quote-library"\)\}/);
+ assert.doesNotMatch(screen,/quoteContinuation|AksaraButton\("Words of Wisdom"/);
+ assert.match(read(chat.replace('feature/chat/','feature/dashboard/')+'DashboardModules.kt'),/PHILOSOPHY_ROUTE="quote-library"/);
 });
 test('Settings shares a single icon column and label baseline across account, Adaptive and regular entries',()=>{
  const settings=read(chat+'AksaraCustomize.kt'),account=read(chat+'AksaraLocalAccount.kt'),adaptive=read(chat+'ReactiveControls.kt');
