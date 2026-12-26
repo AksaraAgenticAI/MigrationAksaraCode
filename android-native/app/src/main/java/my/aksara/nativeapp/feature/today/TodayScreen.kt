@@ -7,9 +7,6 @@ import android.location.Location
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -35,6 +32,8 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
+import my.aksara.nativeapp.feature.chat.PageRefresh
+import my.aksara.nativeapp.feature.chat.RefreshScroll
 import my.aksara.nativeapp.feature.crypto.CoinLogo
 import my.aksara.nativeapp.feature.crypto.CryptoExperience
 import my.aksara.nativeapp.feature.weather.WeatherExperience
@@ -136,8 +135,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
 @Composable internal fun TodayScreen(
     active:Boolean,onBack:()->Unit,
     onDialogVisibilityChange:(Boolean)->Unit={},
-    modalBackdrop:HazeState?=null,
-    onRefreshActivity:(Boolean)->Unit={}
+    modalBackdrop:HazeState?=null
 ) {
     val context=LocalContext.current
     val repo=remember(context) { TodayRepository(context) }
@@ -162,9 +160,6 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         onDispose { lifecycle.removeObserver(observer) }
     }
     val feedActive=active && resumed
-    var gestureMessage by remember { mutableStateOf<String?>(null) }
-    val reportRefresh by rememberUpdatedState(onRefreshActivity)
-    DisposableEffect(Unit){onDispose{reportRefresh(false)}}
     val reportDialog by rememberUpdatedState(onDialogVisibilityChange)
     LaunchedEffect(active,detailWindow) {
         if(!active)detailWindow=null
@@ -211,8 +206,8 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         val forceReload=runEpoch>consumedRefreshEpoch
         if(dashboard.prayer?.value?.date?.let{it!=clock.toLocalDate()}==true)dashboard.prayer=null
         consumedRefreshEpoch=runEpoch
-        if(forceReload)reportRefresh(true)
-        try { kotlinx.coroutines.coroutineScope {
+        var placed=true
+        suspend fun read()=kotlinx.coroutines.coroutineScope {
         launch { dashboard.crypto=repo.crypto(force=forceReload) }
         if(permissionLocation) {
             val now=System.currentTimeMillis()
@@ -221,6 +216,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             val previous=dashboard.latestLocation
             val found=if(shouldLocate)withTimeoutOrNull(12_000L) { todayLocation(context) }
                 else dashboard.latestLocation
+            placed=found!=null
             if(shouldLocate)dashboard.lastLocationCheck=now
             if(found!=null) {
                 val moved=previous==null || previous.distanceTo(found)>1500f
@@ -245,9 +241,13 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         manualPrayerZone?.let { zone ->
             launch { dashboard.prayer=repo.prayerByZone(zone,force=forceReload) }
         }
-        } } finally {
-            if(forceReload&&epoch==runEpoch){gestureMessage=null;reportRefresh(false)}
         }
+        if(forceReload)PageRefresh.run {
+            read()
+            // Without permission or a zone there was nothing to ask for.
+            placed&&dashboard.crypto?.freshness==TodayFreshness.LIVE&&(!permissionLocation||weather.live)&&
+                (!permissionLocation&&manualPrayerZone==null||dashboard.prayer?.freshness==TodayFreshness.LIVE)
+        } else read()
     }
     // Revoke old coordinate-derived cache once, not on every 60-second poll.
     LaunchedEffect(permissionLocation) {
@@ -297,31 +297,11 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             // The detail modal samples wallpaper, not dashboard cards.
             if(modalBackdrop==null) ChatWallpaper(Modifier.fillMaxSize().hazeSource(wallpaperBackdrop))
             Box(Modifier.fillMaxSize().then(if(flatTheme && active && (detailWindow!=null || detailFocus>.001f)) Modifier.hazeSource(scene) else Modifier).aksaraModalForeground(!flatTheme && active && (detailWindow!=null || detailFocus>.001f))) {
-            val refreshModifier=Modifier.pointerInput(active,detailWindow) {
-                if(active && detailWindow==null) {
-                    var dragDown=0f
-                    val threshold=100.dp.toPx()
-                    detectVerticalDragGestures(
-                        onDragStart={dragDown=0f},
-                        onVerticalDrag={_,delta->dragDown=(dragDown+delta).coerceAtLeast(0f)},
-                        onDragEnd={
-                            if(dragDown>threshold) {
-                                epoch++
-                                gestureMessage="Refreshing Data"
-                            }
-                            dragDown=0f
-                        },
-                        onDragCancel={dragDown=0f}
-                    )
-                }
-            }
             AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,refinedWallpaperOptics=true) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // The cards keep their own height. A window too low for them scrolls; otherwise a pull down refreshes.
-            val scrolls=maxHeight<640.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
-            Column(Modifier.fillMaxWidth().then(if(scrolls)Modifier.verticalScroll(rememberScrollState()) else refreshModifier)
-                .padding(start=12.dp,end=12.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                AksaraDialogHeader(uiLabel("Today","Hari Ini"),onBack=onBack)
+            Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.padding(start=12.dp,end=12.dp,top=8.dp,bottom=8.dp)){AksaraDialogHeader(uiLabel("Today","Hari Ini"),onBack=onBack)}
+            // The cards keep their own height; a window too low for them scrolls them under the title.
+            RefreshScroll(rememberScrollState(),enabled=active&&detailWindow==null,onRefresh={epoch++},above=0.dp,below=0.dp,bottom=12.dp,spacing=8.dp,padding=12.dp,bars=false) {
                 TodayCard(Modifier.fillMaxWidth(),uiLabel("Weather","Cuaca"),onClick={detailWindow="weather"}) {
                     WeatherSummary(weather,dashboard.city,permissionLocation,clock.toInstant())
                 }
@@ -397,8 +377,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             } // Today modal
             if(active && detailWindow==null && !showLocationDialog && my.aksara.nativeapp.feature.chat.LocalWorkspaceInlineActivity.current) {
                 Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=8.dp)) {
-                    my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,extra=if(gestureMessage!=null)
-                        listOf(my.aksara.nativeapp.feature.chat.WorkspaceActivity("Dashboard","Refreshing Dashboard Data")) else emptyList(),forceVisible=true)
+                    my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,forceVisible=true)
                 }
             }
             } // Today scene ends before the overlay.

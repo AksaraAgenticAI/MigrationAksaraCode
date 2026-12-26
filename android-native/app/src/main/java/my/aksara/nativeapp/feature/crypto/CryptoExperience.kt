@@ -6,10 +6,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -22,8 +22,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,9 +49,10 @@ import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
+import my.aksara.nativeapp.feature.chat.LiveTouch
+import my.aksara.nativeapp.feature.chat.PageRefresh
+import my.aksara.nativeapp.feature.chat.RefreshPage
 import my.aksara.nativeapp.feature.dashboard.openInBrowser
-import my.aksara.nativeapp.feature.library.EditorialAction
-import my.aksara.nativeapp.feature.library.EditorialHeader
 import my.aksara.nativeapp.feature.today.*
 
 /** Keeps what was read across rotation. Prices, history and their limits stay with the Dashboard's repositories. */
@@ -58,23 +63,23 @@ internal class CryptoViewModel:ViewModel() {
     val history=mutableStateMapOf<CryptoRange,TodayFeed<List<CryptoPrice>>>()
     var news by mutableStateOf<List<CryptoHeadline>?>(null)
     var newsAsked by mutableStateOf(false)
-    var loading by mutableStateOf(false)
 
-    suspend fun load(context:Context,force:Boolean) {
-        loading=true
-        try {
-            coroutineScope {
-                launch {
-                    val market=TodayMarketQuotes(context).quotes(force)
-                    // CoinGecko is asked first; the three coins of Today have a second source.
-                    val spare=if("BTC" in market.quotes)emptyMap() else TodayRepository(context).crypto().value.orEmpty()
-                        .associate{it.symbol to TodayMarketQuote(it.symbol,it.usd,it.change24h,null)}
-                    quotes=spare+market.quotes
-                    staleSince=market.checkedAt.takeIf{market.quotes.isNotEmpty()&&System.currentTimeMillis()-it>STALE_MS}
-                }
-                launch{news=CryptoNews.latest(force);newsAsked=true}
+    /** Whether prices and news both came back new. */
+    suspend fun load(context:Context,force:Boolean):Boolean {
+        var priced=false;var read=false
+        coroutineScope {
+            launch {
+                val market=TodayMarketQuotes(context).quotes(force)
+                priced=market.quotes.isNotEmpty()&&!market.cached
+                // CoinGecko is asked first; the three coins of Today have a second source.
+                val spare=if("BTC" in market.quotes)emptyMap() else TodayRepository(context).crypto().value.orEmpty()
+                    .associate{it.symbol to TodayMarketQuote(it.symbol,it.usd,it.change24h,null)}
+                quotes=spare+market.quotes
+                staleSince=market.checkedAt.takeIf{market.quotes.isNotEmpty()&&System.currentTimeMillis()-it>STALE_MS}
             }
-        } finally { loading=false }
+            launch{val asked=System.currentTimeMillis();news=CryptoNews.latest(force);newsAsked=true;read=CryptoNews.readSince(asked)}
+        }
+        return priced&&read
     }
     suspend fun chart(context:Context,range:CryptoRange,force:Boolean) {
         history[range]=TodayDetailRepository(context).btcHistory(range,force)
@@ -85,8 +90,8 @@ internal class CryptoViewModel:ViewModel() {
 private val muted get()=AksaraUnifiedGlass.secondary
 private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
 
-@Composable private fun CryptoGroup(content:@Composable ColumnScope.()->Unit) =
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,border=Color.Transparent,refractionScale=.7f,readable=true) {
+@Composable private fun CryptoGroup(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) =
+    AksaraGlassSurface(Modifier.fillMaxWidth().then(modifier),radius=28.dp,border=Color.Transparent,refractionScale=.7f,readable=true) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
     }
 @Composable private fun GroupTitle(text:String) =
@@ -104,7 +109,7 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
     val model=viewModel<CryptoViewModel>()
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var range by rememberSaveable{mutableStateOf(CryptoRange.DAY)}
-    var all by rememberSaveable{mutableStateOf(false)}
+    var shown by rememberSaveable{mutableStateOf<String?>(null)}
     var refresh by remember{mutableIntStateOf(0)}
     var served by remember{mutableIntStateOf(0)}
     var charted by remember{mutableIntStateOf(0)}
@@ -115,7 +120,7 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
             while(true){
                 clock=Instant.now()
                 val force=refresh>served;served=refresh
-                model.load(context,force)
+                if(force)PageRefresh.run{model.load(context,true)} else model.load(context,false)
                 delay(TodayRefreshCoordinator.ACTIVE_TICK_MS)
             }
         }
@@ -129,22 +134,40 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
             }
         }
     }
+    // Market and News are pages of this page: each grows out of its card, follows the back gesture and goes back into it.
+    val scope=rememberCoroutineScope()
+    val pages=remember{FluidPages(scope)}
+    val motion=aksaraMotionAllowed()
+    val place=remember{arrayOf(Offset.Zero)}
+    remember(shown){pages.present(shown,shown,flows=true,returning=false,origin=LiveTouch.recent()?.minus(place[0]))}
+    // One that was open before a rotation is simply there.
+    val moves=remember{booleanArrayOf(shown==null)}
+    LaunchedEffect(shown){pages.move(motion&&moves[0]);moves[0]=true}
+    fluidityBackProgress(enabled=shown!=null,animated=motion,pages=pages,onBack={shown=null})
+    val scroll=rememberScrollState()
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){
-        Column(Modifier.fillMaxWidth().padding(horizontal=6.dp)){
-            EditorialHeader(uiLabel("Crypto","Kripto"),onClose,closeModal=true,ink=AksaraThemeState.foreground){
-                EditorialAction("refresh",if(model.loading)uiLabel("Refreshing","Sedang memuat semula") else uiLabel("Refresh","Muat semula"),{refresh++},enabled=!model.loading,ink=AksaraThemeState.foreground)
+        Box(Modifier.onPlaced{place[0]=it.positionInRoot()}) {
+            Box(Modifier.graphicsLayer{alpha=1f-FluidMotion.cover(pages.focus.value)}.then(if(shown!=null)Modifier.clearAndSetSemantics{} else Modifier)) {
+                RefreshPage(uiLabel("Crypto","Kripto"),onClose,scroll,enabled=shown==null,onRefresh={refresh++}) {
+                    BitcoinCard(model,range){range=it}
+                    MarketCard(model.quotes){shown=MARKET}
+                    NewsCard(model,clock){shown=NEWS}
+                }
             }
-            Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=12.dp),
-                verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
-                BitcoinCard(model,range){range=it}
-                MarketCard(model.quotes,all){all=!all}
-                NewsCard(model,clock)
-                AksaraText(uiLabel("Prices by CoinGecko. Not investment advice.","Harga daripada CoinGecko. Bukan nasihat pelaburan."),
-                    Modifier.padding(horizontal=16.dp),size=11f,line=15f,color=muted)
-            }
+            pages.pages.forEach{page->key(page.family){
+                FluidPageFrame(pages,page,still=false,onReopen={shown=page.kind}) {
+                    // The page under it takes no touch.
+                    Box(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures{}}) {
+                        if(page.kind==MARKET)RefreshPage(uiLabel("Market","Pasaran"),{shown=null},rememberScrollState(),enabled=page.live,onRefresh={refresh++},closeModal=false){AllCoins(model.quotes)}
+                        else RefreshPage(uiLabel("News","Berita"),{shown=null},rememberScrollState(),enabled=page.live,onRefresh={refresh++},closeModal=false){AllNews(model,clock)}
+                    }
+                }
+            }}
         }
     }
 }
+private const val MARKET="market"
+private const val NEWS="news"
 
 @Composable private fun BitcoinCard(model:CryptoViewModel,range:CryptoRange,onRange:(CryptoRange)->Unit)=CryptoGroup {
     val quote=model.quotes?.get("BTC")
@@ -211,54 +234,63 @@ private fun moment(at:Long,range:CryptoRange,locale:Locale):String=Instant.ofEpo
     }
 }
 
-@Composable private fun MarketCard(quotes:Map<String,TodayMarketQuote>?,all:Boolean,onAll:()->Unit)=CryptoGroup {
-    val listed=TodayShariahReference.listed
-    if(all) {
-        GroupTitle(uiLabel("Shariah-compliant · SC Malaysia","Patuh Syariah · SC Malaysia"))
-        listed.forEach{CoinRow(it,quotes)}
-        GroupTitle(uiLabel("Status not verified","Status belum disahkan"))
-        TodayShariahReference.unverified.forEach{CoinRow(it,quotes)}
-        AksaraText(uiLabel("From the SC list, checked ","Daripada senarai SC, disemak ")+TodayShariahReference.checkedOn.format(DateTimeFormatter.ofPattern("d MMMM yyyy",shownLocale()))+
-            uiLabel(". The ruling covers trading through SC-registered exchanges.",". Keputusan itu meliputi dagangan melalui bursa berdaftar SC."),size=11f,line=15f,color=muted)
-    } else {
-        GroupTitle(uiLabel("Market","Pasaran"))
-        listed.filter{it.symbol in FIRST}.sortedBy{FIRST.indexOf(it.symbol)}.forEach{CoinRow(it,quotes)}
+@Composable private fun MarketCard(quotes:Map<String,TodayMarketQuote>?,onOpen:()->Unit) {
+    val label=uiLabel("Market","Pasaran")
+    CryptoGroup(Modifier.aksaraBouncyClick(onClick=onOpen).semantics{contentDescription=label}.testTag("crypto-market-card")) {
+        GroupTitle(label)
+        TodayShariahReference.listed.filter{it.symbol in FIRST}.sortedBy{FIRST.indexOf(it.symbol)}.forEach{CoinRow(it,quotes,null)}
     }
-    AksaraText(if(all)uiLabel("Show less","Ringkaskan") else uiLabel("All ${listed.size} on the SC list, and more","Semua ${listed.size} dalam senarai SC, dan lagi"),
-        Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onAll).padding(vertical=8.dp),size=12.5f,line=17f,weight=600)
 }
 private val FIRST=listOf("ETH","SOL","XRP")
 
-@Composable private fun CoinRow(coin:TodayShariahCoin,quotes:Map<String,TodayMarketQuote>?) {
+/** Every coin, each with its own status: only one on the list of the Securities Commission is called compliant. */
+@Composable private fun AllCoins(quotes:Map<String,TodayMarketQuote>?)=CryptoGroup {
+    val compliant=uiLabel("Shariah-compliant","Patuh Syariah")
+    val unverified=uiLabel("Not verified","Belum disahkan")
+    TodayShariahReference.listed.forEach{CoinRow(it,quotes,compliant)}
+    TodayShariahReference.unverified.forEach{CoinRow(it,quotes,unverified)}
+}
+
+@Composable private fun CoinRow(coin:TodayShariahCoin,quotes:Map<String,TodayMarketQuote>?,status:String?) {
     val quote=quotes?.get(coin.symbol)
     Row(Modifier.fillMaxWidth().heightIn(min=40.dp).semantics(mergeDescendants=true){},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         CoinLogo(coin.symbol,26.dp)
         Column(Modifier.weight(1f)) {
             AksaraText(coin.name,size=14f,line=18f,weight=650,maxLines=1,overflow=TextOverflow.Ellipsis)
             // The old token has no market price; the price of POL is never shown under its name.
-            AksaraText(if(coin.symbol=="MATIC")uiLabel("MATIC, now POL","MATIC, kini POL") else coin.symbol,size=11f,line=14f,weight=600,color=muted)
+            val symbol=if(coin.symbol=="MATIC")uiLabel("MATIC, now POL","MATIC, kini POL") else coin.symbol
+            AksaraText(listOfNotNull(symbol,status).joinToString(" · "),size=11f,line=14f,weight=600,color=muted)
         }
-        Column(horizontalAlignment=Alignment.End) {
+        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)) {
             AksaraText(quote?.let{dollars(it.usd)}?:"—",size=14f,line=18f,weight=650,tabularNums=true)
             quote?.change24h?.let{CryptoChangeText(it)}
         }
     }
 }
 
-@Composable private fun NewsCard(model:CryptoViewModel,now:Instant)=CryptoGroup {
-    val context=LocalContext.current
-    var more by rememberSaveable{mutableStateOf(false)}
-    GroupTitle(uiLabel("News","Berita"))
+@Composable private fun NewsCard(model:CryptoViewModel,now:Instant,onOpen:()->Unit) {
+    val label=uiLabel("News","Berita")
     val news=model.news
-    if(news==null)AksaraText(if(model.newsAsked)uiLabel("News is unavailable right now.","Berita tidak tersedia sekarang.") else uiLabel("Loading news…","Memuatkan berita…"),size=11.5f,line=16f,color=muted)
-    else {
-        (if(more)news else news.take(4)).forEach{headline->
-            Column(Modifier.fillMaxWidth().aksaraBouncyClick{runCatching{openInBrowser(context,headline.link)}}.padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                AksaraText(headline.title,size=14f,line=19f,weight=650,maxLines=2,overflow=TextOverflow.Ellipsis)
-                AksaraText(CryptoNews.SOURCE+" · "+headlineAge(headline.at,now),size=11f,line=15f,weight=600,color=muted)
-            }
-        }
-        if(news.size>4)AksaraText(if(more)uiLabel("Show less","Ringkaskan") else uiLabel("More news","Lagi berita"),
-            Modifier.fillMaxWidth().aksaraBouncyClick{more=!more}.padding(vertical=8.dp),size=12.5f,line=17f,weight=600)
+    CryptoGroup((if(news==null)Modifier else Modifier.aksaraBouncyClick(onClick=onOpen).semantics{contentDescription=label}).testTag("crypto-news-card")) {
+        GroupTitle(label)
+        if(news==null)NoNews(model) else news.take(4).forEach{Headline(it,now)}
+    }
+}
+
+@Composable private fun AllNews(model:CryptoViewModel,now:Instant)=CryptoGroup {
+    val context=LocalContext.current
+    val news=model.news
+    if(news==null)NoNews(model) else news.forEach{headline->
+        Headline(headline,now,Modifier.aksaraBouncyClick{runCatching{openInBrowser(context,headline.link)}})
+    }
+}
+
+@Composable private fun NoNews(model:CryptoViewModel) =
+    AksaraText(if(model.newsAsked)uiLabel("News is unavailable right now.","Berita tidak tersedia sekarang.") else uiLabel("Loading news…","Memuatkan berita…"),size=11.5f,line=16f,color=muted)
+
+@Composable private fun Headline(headline:CryptoHeadline,now:Instant,modifier:Modifier=Modifier) {
+    Column(Modifier.fillMaxWidth().then(modifier).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        AksaraText(headline.title,size=14f,line=19f,weight=650,maxLines=2,overflow=TextOverflow.Ellipsis)
+        AksaraText(CryptoNews.SOURCE+" · "+headlineAge(headline.at,now),size=11f,line=15f,weight=600,color=muted)
     }
 }

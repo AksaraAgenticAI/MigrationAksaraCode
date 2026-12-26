@@ -301,7 +301,7 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "updating the voice style…"->"Menyelaraskan gaya suara…"
         "microphone disconnected."->"Mikrofon terputus."
         "speaking"->"Bercakap"
-        "refreshing dashboard data"->"Mengemas kini data Dashboard"
+        "refreshing"->"Memuat semula"
         "processing attachments"->"Memproses lampiran"
         "preparing upload"->"Menyediakan muat naik"
         "uploading attachment"->"Memuat naik lampiran"

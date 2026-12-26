@@ -50,8 +50,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
-import my.aksara.nativeapp.feature.library.EditorialAction
-import my.aksara.nativeapp.feature.library.EditorialHeader
+import my.aksara.nativeapp.feature.chat.PageRefresh
+import my.aksara.nativeapp.feature.chat.RefreshPage
 import my.aksara.nativeapp.feature.today.*
 import my.aksara.nativeapp.rememberAksaraPermission
 
@@ -65,9 +65,10 @@ internal class WeatherViewModel:ViewModel() {
     // Today and this page can ask at the same moment; the second then reads what the first has just stored.
     private val oneAtATime=Mutex()
 
-    suspend fun load(context:Context,dashboard:TodayDashboardViewModel,force:Boolean) {
+    /** Whether both readings came back new. */
+    suspend fun load(context:Context,dashboard:TodayDashboardViewModel,force:Boolean):Boolean {
         loading=true
-        try {
+        return try {
             val now=System.currentTimeMillis()
             val previous=dashboard.latestLocation
             val found=if(TodayRefreshCoordinator.needsLocation(previous,dashboard.lastLocationCheck,now,force)){
@@ -76,11 +77,13 @@ internal class WeatherViewModel:ViewModel() {
                 fresh?:previous
             } else previous
             located=found!=null
-            if(found==null){clear();return}
+            if(found==null){clear();return false}
             dashboard.latestLocation=found
             read(context,dashboard,found,force)
+            live
         } finally { loading=false }
     }
+    val live get()=current?.freshness==TodayFreshness.LIVE&&forecast?.freshness==TodayFreshness.LIVE
     /** The readings of a place already found, by this page or by Today. */
     suspend fun read(context:Context,dashboard:TodayDashboardViewModel,found:Location,force:Boolean)=oneAtATime.withLock{
         val now=System.currentTimeMillis()
@@ -151,7 +154,7 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
             while(true){
                 clock=Instant.now()
                 val force=refresh>served;served=refresh
-                model.load(context,dashboard,force)
+                if(force)PageRefresh.run{model.load(context,dashboard,true)} else model.load(context,dashboard,false)
                 delay(TodayRefreshCoordinator.ACTIVE_TICK_MS)
             }
         }
@@ -168,16 +171,10 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     val current=model.current?.value
     val condition=skyCondition(if(showingNow)current?.code?.takeIf{it>=0}?:hour?.code else hour?.code)
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){
-        Column(Modifier.fillMaxWidth().padding(horizontal=6.dp)){
-            EditorialHeader(uiLabel("Weather","Cuaca"),onClose,closeModal=true,ink=ink){
-                EditorialAction("refresh",if(model.loading)uiLabel("Refreshing","Sedang memuat semula") else uiLabel("Refresh","Muat semula"),{refresh++},enabled=allowed&&!model.loading,ink=ink)
-            }
-            Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=12.dp),
-                verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
+        RefreshPage(uiLabel("Weather","Cuaca"),onClose,rememberScrollState(),enabled=allowed,onRefresh={refresh++}){
                 CurrentReading(Modifier.fillMaxWidth().padding(horizontal=8.dp),dashboard.city,current,hour,showingNow,condition,index?.let{timeline?.time(it)},model,allowed,
                     onAllow={permission.request(true){}},onRetry={refresh++})
                 if(timeline!=null&&index!=null)ForecastPanel(Modifier.fillMaxWidth(),timeline,index,nowIndex,clock,metric,{metric=it}){next->chosen=if(next==nowIndex)null else timeline.hour(next)?.time}
-            }
         }
     }
 }

@@ -69,13 +69,12 @@ private val panelRadius=28.dp
         DashboardSearchPill(uiLabel("Search Chats","Cari Chat"),search,{search=it},"dashboard-search",
             Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
         val query=search.orEmpty()
-        if(query.isNotBlank())ChatSearchResults(query,sessions,state.sessionMarks,state.loaded&&!state.busy,Modifier.weight(1f),onSearchMeaning){hit->
+        if(query.isNotBlank())ChatSearchResults(query,sessions,state.sessionMarks,state.loaded&&!state.busy,onSearchMeaning){hit->
             onFound(hit,query);close()
-        } else DashboardContent(state,sessions,scroll,columns,Modifier.weight(1f),
+        } else DashboardContent(state,sessions,scroll,columns,
             onNavigate=onNavigate,
             onRestore={id->onRestoreSession(id);close()},
             onActions={actionsFor=it})
-        DashboardDivider(Modifier.padding(horizontal=DashboardLayout.PADDING.dp))
         AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewChat,
             Modifier.fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp,vertical=10.dp).testTag("dashboard-new-chat"),
             icon="new-message",height=46.dp,size=13f,radius=999.dp,enabled=state.loaded&&!state.busy,contentColor=AksaraUnifiedGlass.primary)
@@ -157,8 +156,18 @@ private val panelRadius=28.dp
     }
 }
 
-@Composable private fun DashboardContent(
-    state:ChatState,sessions:List<ArchivedConversation>,scroll:LazyGridState,columns:Int,modifier:Modifier,
+/**
+ * What scrolls between the search pill and the end of a Dashboard. It passes behind the pill and behind New Chat to the
+ * edges of the panel, and is gone before it could be read under their labels.
+ */
+@Composable internal fun ColumnScope.DashboardScroll(content:@Composable BoxWithConstraintsScope.(ScrollEdge)->Unit) {
+    val room=remember{EdgeRoom()}
+    val edge=rememberScrollEdge(room,above=LocalWorkspaceIslandHeight.current,topSoft=14.dp,bottomSoft=18.dp,dissolve=52.dp)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().edgeRoom(room)) { content(edge) }
+}
+
+@Composable private fun ColumnScope.DashboardContent(
+    state:ChatState,sessions:List<ArchivedConversation>,scroll:LazyGridState,columns:Int,
     onNavigate:(String)->Unit,onRestore:(String)->Unit,onActions:(String)->Unit
 ) {
     val context=LocalContext.current
@@ -170,11 +179,12 @@ private val panelRadius=28.dp
     val fullRow:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
     val enabled=state.loaded&&!state.busy
     val currentId=state.messages.firstOrNull()?.id
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val beyond=remember(scroll){scroll.beyond()}
+    DashboardScroll { edge->
     val fit=dashboardTitleFit(modules,maxWidth,columns)
     val heights=dashboardCardHeights(modules,maxWidth,columns,fit)
-    LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize().testTag("dashboard-grid"),state=scroll,
-        contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=14.dp,bottom=12.dp),
+    LazyVerticalGrid(GridCells.Fixed(columns),Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("dashboard-grid"),state=scroll,
+        contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+14.dp,bottom=edge.bottom+12.dp),
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
         item("heading",span=fullRow){DashboardHeading("Explore AKSARA")}
         itemsIndexed(modules,key={_,it->"module-"+it.id},contentType={_,_->"module"}){index,module->

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,13 +43,14 @@ internal fun isCortexHubPage(dialog:String)=
         DashboardSearchPill(uiLabel("Search Tutorials","Cari Tutorial"),search,onSearch,"cortex-dashboard-search",
             Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
         val query=search.orEmpty()
-        if(query.isNotBlank())TutorialResults(query,english,Modifier.weight(1f),onTutorials)
-        else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        if(query.isNotBlank())TutorialResults(query,english,onTutorials)
+        else DashboardScroll { edge->
+            val beyond=remember(scroll){scroll.beyond()}
             val fit=dashboardTitleFit(cortexHubModules,maxWidth,columns)
             val heights=dashboardCardHeights(cortexHubModules,maxWidth,columns,fit)
             val fullRow:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
-            LazyVerticalGrid(GridCells.Fixed(columns),Modifier.fillMaxSize().testTag("cortex-dashboard-grid"),state=scroll,
-                contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=14.dp,bottom=12.dp),
+            LazyVerticalGrid(GridCells.Fixed(columns),Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("cortex-dashboard-grid"),state=scroll,
+                contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+14.dp,bottom=edge.bottom+12.dp),
                 horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
                 item("heading",span=fullRow){DashboardHeading("Explore Cortex")}
                 itemsIndexed(cortexHubModules,key={_,it->it.id},contentType={_,_->"module"}){index,module->
@@ -70,11 +72,13 @@ internal fun isCortexHubPage(dialog:String)=
     }
 }
 
-@Composable private fun TutorialResults(query:String,english:Boolean,modifier:Modifier,onTutorials:(String)->Unit) {
+@Composable private fun ColumnScope.TutorialResults(query:String,english:Boolean,onTutorials:(String)->Unit) {
     val matches=remember(query,english){CortexTutorials.search(query,english)}
-    LazyColumn(modifier.fillMaxWidth().testTag("tutorial-search-results"),contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=8.dp,bottom=12.dp),
+    val list=rememberLazyListState()
+    val beyond=remember(list){list.beyond()}
+    DashboardScroll{edge->LazyColumn(Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("tutorial-search-results"),list,contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+8.dp,bottom=edge.bottom+12.dp),
         verticalArrangement=Arrangement.spacedBy(7.dp)) {
         items(matches,key={it.id}){CortexTutorialRow(it,english){onTutorials(it.id)}}
         if(matches.isEmpty())item("none"){AksaraText(uiLabel("No matching tutorials.","Tiada tutorial sepadan."),Modifier.padding(4.dp),size=12f,color=AksaraUnifiedGlass.secondary)}
-    }
+    }}
 }

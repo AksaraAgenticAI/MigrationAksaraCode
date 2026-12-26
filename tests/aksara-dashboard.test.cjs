@@ -47,7 +47,7 @@ test("panel content follows the approved order with Search Chats fixed above and
  assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
  assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
  assert.match(panel,/AksaraText\(secondary,size=12f,line=16f,weight=550/);
- assert.ok(panel.indexOf('testTag("dashboard-new-chat")')<panel.indexOf("fun DashboardContent("),"New Chat is outside the scrolling grid");
+ assert.ok(panel.indexOf('testTag("dashboard-new-chat")')<panel.indexOf("fun ColumnScope.DashboardContent("),"New Chat is outside the scrolling grid");
  assert.match(panel,/\.draggable\(/);
  assert.match(panel,/fluidityBackProgress\(/);
 });

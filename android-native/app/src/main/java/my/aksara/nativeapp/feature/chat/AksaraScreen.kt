@@ -33,9 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +159,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     var uploadJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val uploader = remember(context) { LargeUploadClient() }
-    var dashboardRefreshing by remember { mutableStateOf(false) }
     val cancellations=NativeRuntimeBus.cancellations
     val autonomousId=mediaActivity?.takeIf{it.state in setOf("queued","running")}?.id
     DisposableEffect(cancellations,context,autonomousId){
@@ -176,8 +173,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     }
     val activityEnglish=uiLabel("en","ms")=="en"
     val integratedActivity=my.aksara.nativeapp.feature.dashboard.rememberIntegratedActivities()
-    val liveActivity=remember(integratedActivity,activityEnglish,state.busy,state.responsePhase,state.executionTools,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
-        if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
+    val liveActivity=remember(integratedActivity,activityEnglish,state.busy,state.responsePhase,state.executionTools,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,attachmentLoading,uploadStatus,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
         addAll(integratedActivity)
@@ -624,7 +620,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       }
       AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
       if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
-          onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop,onRefreshActivity={dashboardRefreshing=it})
+          onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop)
       }
       AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
       BackHandler(enabled=islandOpen){islandOpen=false}
@@ -1166,15 +1162,19 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);open("settings")})
                 }
                 WorkspaceIslandSlot(false,state,onStop)
-                // Messages pass behind the header up to the top of the screen. Water and Gravity keep the area below it.
-                var chatTop by remember{mutableFloatStateOf(0f)}
-                val reach=chatReach(chatTop,margins.top)
-                Box(Modifier.zIndex(-1f).weight(1f).widthIn(max=WorkspaceContentMaxWidth).padding(top=viewportHeight*.011f)
-                    .onPlaced{chatTop=it.positionInParent().y}.testTagCompat("conversation").reachUp(reach)) {
+                // Messages pass behind the header up to the top of the screen and behind the composer down to its end.
+                // Water and Gravity keep the area between them.
+                val chatRoom=remember{EdgeRoom()}
+                val listRoom=remember{EdgeRoom()}
+                val outer=rememberScrollEdge(chatRoom,above=margins.top,below=margins.bottom)
+                val listEdge=with(imeDensity){outer.copy(bottom=outer.bottom+listRoom.below.toDp())}
+                val chatBeyond=remember(list){list.beyond()}
+                Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).padding(top=viewportHeight*.011f)
+                    .edgeRoom(chatRoom).testTagCompat("conversation").reachOut(outer.top,outer.bottom)) {
                     AksaraGlassSurface(Modifier.fillMaxSize(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
-                        Column(Modifier.fillMaxSize().padding(1.dp)) {
-                            Box(Modifier.weight(1f).fillMaxWidth().padding(top=reach).then(chatSurface)) {
-                            LazyColumn(Modifier.reachUp(reach).fillMaxSize().aksaraModalForeground(thinkingFocusCovers).chatEdges(list,reach){gravity.running}.testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=reach+if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.fillMaxSize().padding(1.dp).padding(top=outer.top,bottom=outer.bottom)) {
+                            Box(Modifier.weight(1f).fillMaxWidth().edgeRoom(listRoom).then(chatSurface)) {
+                            LazyColumn(Modifier.reachOut(listEdge.top,listEdge.bottom).fillMaxSize().aksaraModalForeground(thinkingFocusCovers).scrollEdge(listEdge,chatBeyond){gravity.running}.testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=listEdge.top+if(state.messages.isEmpty())14.dp else 13.dp,bottom=listEdge.bottom+13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
                                     Spacer(Modifier.height(0.dp))
@@ -1183,7 +1183,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
                                     Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
-                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) SpokenMessage(message.id,{followVoice&&!(state.busy&&autoFollow)},reach+24.dp,{followVoice=true}) { AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,onContinueTask=if(!state.busy)onContinueTask else null,
+                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) SpokenMessage(message.id,{followVoice&&!(state.busy&&autoFollow)},listEdge.top+24.dp,{followVoice=true}) { AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,onContinueTask=if(!state.busy)onContinueTask else null,
                                         listening=ReplyListener.messageId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
                                         onSelectText={selectionMessageId=message.id;open("message-select-text")},

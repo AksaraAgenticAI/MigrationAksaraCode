@@ -70,7 +70,9 @@ test("Today opens its calendar, prayer and market details and keeps wallpaper an
   assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\)\)/);
   assert.doesNotMatch(s,/AksaraText\("Kalendar Malaysia"|AksaraText\("Cuaca & Lokasi"|Seterusnya: /);
   assert.match(s,/val upcoming=name==countdown\?\.first/);
-  assert.match(s,/detectVerticalDragGestures/);
+  // One pull to refresh for every page and window size; it says so in the island and nowhere else.
+  assert.match(s,/RefreshScroll\([^\n]*onRefresh=\{epoch\+\+\}/);
+  assert.doesNotMatch(s,/detectVerticalDragGestures|WorkspaceActivity\("Dashboard"/);
   assert.match(s,/val coins=dashboard\.crypto\?\.value\.orEmpty\(\)\.associateBy\{it\.symbol\}/);
   assert.match(s,/listOf\("BTC","ETH","SOL"\)\.forEach \{ symbol ->\s*val coin=coins\[symbol\]/);
   assert.match(s,/AksaraText\(symbol,[\s\S]*?coin\?\.usd\?\.let\(::money\)\?:"—"[\s\S]*?if\(coin!=null\)CryptoChangeText\(coin\.change24h,[\s\S]*?else AksaraText\("—"/);
@@ -121,8 +123,7 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.match(s,/val feedActive=active && resumed/);
   assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate\(\)\)/);
   assert.match(s,/LaunchedEffect\(permissionLocation\)/);
-  assert.match(s,/var dragDown=0f/);
-  assert.doesNotMatch(s,/var dragDown by remember/);
+  assert.match(s,/if\(forceReload\)PageRefresh\.run/);
   assert.match(c,/TodayScreen\(active=true/);
   assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
   assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);

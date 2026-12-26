@@ -99,7 +99,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 
  const today=read("feature/today/TodayScreen.kt");
  assert.match(today,/listOf\("Subuh","Zohor","Asar","Maghrib","Isyak"\)/);
- assert.match(today,/gestureMessage="Refreshing Data"/);
+ assert.match(read("feature/chat/AksaraWorkspaceNavigation.kt"),/PageRefresh\.MODULE\]\?\.status=="running"\)add\(WorkspaceActivity\("Refresh","Refreshing"\)\)/);
 
  const about=read("feature/chat/AksaraAboutContent.kt");
  for(const text of ["AKSARA","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
