@@ -61,7 +61,7 @@ internal class ChatLocalEraseCoordinator(
             archiveMutex.withLock {
                 contextMutex.withLock {
                     pendingMutex.withLock {
-                        store.save(emptyList(),emptyList())
+                        store.eraseAll()
                         store.clearSessionMarks()
                         ambient.clearLocal()
                         my.aksara.nativeapp.core.design.MarkdownRenderers.forget()

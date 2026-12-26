@@ -1,6 +1,7 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.storage.AesGcmArchiveCipher
+import my.aksara.nativeapp.core.storage.ArchiveCipher
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SegmentedArchive
 import org.junit.Assert.*
@@ -123,14 +124,48 @@ class SegmentedArchiveTest {
         assertEquals(2, loaded.damagedSessions); assertTrue(loaded.messages.isEmpty())
     }
 
-    @Test fun indexAndSingleSessionReadDoNotNeedTheWholeHistory() {
-        val (all, starts) = history(5, 3)
+    @Test fun aSaveAfterDamageKeepsTheDamagedFileUntilTheOwnerErasesEverything() {
+        val (all, starts) = history(3, 3)
         archive().commit(all, starts)
-        val a = archive()
-        val index = a.index()
-        assertEquals(starts, index.map { it.startId }); assertTrue(index.all { it.messageCount == 3 })
-        assertEquals(all.filter { it.id.startsWith("s2") }, a.loadSession("s2m0"))
-        assertNull(a.loadSession("missing"))
+        val dir = File(temp.root, "s")
+        val victim = dir.listFiles()!!.first { it.name.startsWith("seg-") }
+        val bytes = victim.readBytes().also { it[it.size - 3] = (it[it.size - 3] + 1).toByte() }
+        victim.writeBytes(bytes)
+        val a = archive(); val loaded = a.load()
+        a.commit(loaded.messages + m("new", 99_999), loaded.starts)
+        assertArrayEquals(bytes, File(dir, "damaged-" + victim.name).readBytes())
+        val next = archive(); assertEquals("It is reported once, not after every start", 0, next.load().damagedSessions)
+        next.commit(emptyList(), emptyList())
+        assertTrue("Deleting the last visible conversation is not erasing everything", files().any { it.startsWith("damaged-") })
+        next.erase()
+        assertEquals(setOf("manifest-v2.enc"), files())
+    }
+
+    /** A key store that does not answer: the content is intact, it only cannot be opened now. */
+    private class Flaky(private val real: ArchiveCipher) : ArchiveCipher {
+        var failures = 0
+        override fun seal(plain: ByteArray, aad: ByteArray) = real.seal(plain, aad)
+        override fun open(blob: ByteArray, aad: ByteArray): ByteArray {
+            if (failures > 0) { failures--; throw java.security.ProviderException("Keystore operation failed") }
+            return real.open(blob, aad)
+        }
+    }
+
+    @Test fun aKeyStoreThatDoesNotAnswerNeverCostsAConversation() {
+        val (all, starts) = history(3, 3)
+        archive().commit(all, starts)
+        val before = files()
+        val cipher = Flaky(AesGcmArchiveCipher { key })
+        val a = SegmentedArchive(File(temp.root, "s"), cipher)
+        cipher.failures = 100
+        assertThrows(java.security.ProviderException::class.java) { a.load() }
+        assertThrows(IllegalStateException::class.java) { a.commit(listOf(m("x", 1)), listOf("x")) }
+        assertEquals("Nothing was replaced", before, files())
+        cipher.failures = 1
+        val loaded = a.load()
+        assertEquals("One hiccup is retried", all, loaded.messages); assertEquals(0, loaded.damagedSessions)
+        a.commit(all + m("x", 99_999), starts)
+        assertEquals(10, archive().load().messages.size)
     }
 
     @Test fun messagesBeforeTheFirstBoundaryAreKeptAndDuplicateBoundariesDoNotSplitTwice() {

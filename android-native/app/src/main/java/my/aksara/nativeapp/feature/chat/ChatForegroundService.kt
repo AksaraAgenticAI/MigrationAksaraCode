@@ -22,28 +22,34 @@ class ChatForegroundService:Service(){
         private const val STOP="my.aksara.nativeapp.CHAT_STOP"
         private const val START="my.aksara.nativeapp.CHAT_START"
         @Volatile private var active:String?=null
+        /** Android ends the whole app when a service that was started as foreground is stopped before it became one. */
+        @Volatile private var promoted=false
         internal fun start(context:Context,id:String){
             active=id
+            promoted=false
             try{context.startForegroundService(Intent(context,ChatForegroundService::class.java).setAction(START).putExtra("id",id))}
             catch(e:Exception){if(active==id)active=null}
         }
         internal fun finish(context:Context,id:String){
-            if(active==id){active=null;context.stopService(Intent(context,ChatForegroundService::class.java))}
+            if(active!=id)return
+            active=null
+            // A turn that ended before the service started is ended by onStartCommand, once it is in the foreground.
+            if(promoted)context.stopService(Intent(context,ChatForegroundService::class.java))
         }
     }
     private var lease:String?=null
     private var wake:android.os.PowerManager.WakeLock?=null
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
-        val id=intent?.getStringExtra("id")
+        val requested=intent?.getStringExtra("id")
         if(intent?.action==STOP){
-            if(id!=null&&active==id){
+            if(requested!=null&&active==requested){
                 ChatRuntimeOwner.model(application).stop()
                 stopSelf(startId)
             } else if(active==null)stopSelf(startId)
             return START_NOT_STICKY
         }
-        if(id==null||id!=active){if(active==null)stopSelf(startId);return START_NOT_STICKY}
+        val id=active?:requested?:run{stopSelf(startId);return START_NOT_STICKY}
         try{
             UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara · Chat",NotificationManager.IMPORTANCE_LOW)
             val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(my.aksara.look.AksaraHome.KEEP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -61,6 +67,8 @@ class ChatForegroundService:Service(){
                     UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Stop",stop)),immediate=true,
                 startedAtWallTimeMillis=startedAtWall)
             startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            promoted=true
+            if(active==null){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf(startId);return START_NOT_STICKY}
             lease=id
             if(wake?.isHeld==true)wake?.release()
             wake=(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Aksara:Chat").apply{setReferenceCounted(false);acquire(my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS)}

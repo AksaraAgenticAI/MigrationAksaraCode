@@ -181,11 +181,11 @@ internal class PublicInferenceEngine(
     }
     private fun speed(firstTokenMs:Double,needs:Needs)=Math.pow(LATENCY_SCALE_MS/(LATENCY_SCALE_MS+firstTokenMs),when(needs.effort){"high"->0.35;"medium"->0.7;else->1.0})
     /** Models of one endpoint differ by tens of seconds, so each is measured; an untried one is expected to be like its siblings, or slowish. */
-    private fun speed(route:Route.Direct,needs:Needs)=speed(health.firstTokenMs(route.provider.id,route.model.id)
-        ?:health.firstTokenMs(route.provider.id)?.let{it*SIBLING_MARGIN}?:UNTRIED_FIRST_TOKEN_MS,needs)
+    private fun speed(route:Route.Direct,needs:Needs)=speed(health.expectedFirstTokenMs(route.provider.id,route.model.id,UNTRIED_FIRST_TOKEN_MS)
+        ?:health.expectedFirstTokenMs(route.provider.id,null,UNTRIED_FIRST_TOKEN_MS)?.let{it*SIBLING_MARGIN}?:UNTRIED_FIRST_TOKEN_MS,needs)
     private fun measured(route:Route.Direct,needs:Needs)=health.reliability(route.provider.id)*speed(route,needs)
     private fun measuredGateway(needs:Needs)=health.reliability(PublicProviderHealth.GATEWAY)*quality(PublicProviderHealth.GATEWAY,"",needs)*
-        speed(health.firstTokenMs(PublicProviderHealth.GATEWAY)?:NEUTRAL_FIRST_TOKEN_MS,needs)
+        speed(health.expectedFirstTokenMs(PublicProviderHealth.GATEWAY,null,NEUTRAL_FIRST_TOKEN_MS)?:NEUTRAL_FIRST_TOKEN_MS,needs)
 
     /**
      * Best route first. A public endpoint leads only after it has answered from this device; until then it can
@@ -294,7 +294,8 @@ internal class PublicInferenceEngine(
             }
         }catch(e:IOException){
             currentCoroutineContext().ensureActive()
-            health.failure(PublicProviderHealth.GATEWAY,"",(e as? ApiFailure)?.status,if(e is ApiFailure)"http_"+e.status else "unreachable",ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter))
+            // A refused shape or size is about this one question, not about how well the gateway works.
+            if((e as? ApiFailure)?.status !in QUESTION_REFUSALS)health.failure(PublicProviderHealth.GATEWAY,"",(e as? ApiFailure)?.status,if(e is ApiFailure)"http_"+e.status else "unreachable",ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter))
             throw e
         }
     }
@@ -507,6 +508,7 @@ internal class PublicInferenceEngine(
         private const val FULL_PROMPT_CHARS=19_000
         private const val COMPACT_PROMPT_CHARS=10_500
         private const val LATENCY_SCALE_MS=4_000.0
+        private val QUESTION_REFUSALS=setOf(400,405,413,415,422)
         private const val NEUTRAL_FIRST_TOKEN_MS=2_500.0
         private const val UNTRIED_FIRST_TOKEN_MS=8_000.0
         private const val SIBLING_MARGIN=1.25

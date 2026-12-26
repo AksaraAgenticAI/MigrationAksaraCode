@@ -26,9 +26,30 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
     private val secretKey: SecretKey by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { key() }
     private val payloadCipher = VectorPayloadCipher { secretKey }
 
-    override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray) {
+    /** Decrypted vectors by model and source. Every Keystore decryption is a call into another process, so a
+     * search that repeated it for each row grew with the history until it never finished inside its time budget.
+     * Bounded: rows that do not fit are decrypted per search, as before. */
+    private val decrypted = HashMap<String, HashMap<String, FloatArray>>()
+    private var decryptedBytes = 0L
+    private val decryptedLimit = (Runtime.getRuntime().maxMemory() / 16).coerceIn(4L shl 20, 32L shl 20)
+    private fun remember(modelVersion: String, sourceHash: String, vector: FloatArray) = synchronized(decrypted) {
+        val rows = decrypted.getOrPut(modelVersion) { HashMap() }
+        val size = vector.size * 4L + ROW_OVERHEAD_BYTES
+        if (sourceHash !in rows && decryptedBytes + size <= decryptedLimit) { rows[sourceHash] = vector; decryptedBytes += size }
+    }
+    private fun remembered(modelVersion: String, sourceHash: String): FloatArray? =
+        synchronized(decrypted) { decrypted[modelVersion]?.get(sourceHash) }
+    /** Called before the row itself changes, so a search never scores a vector that is gone. */
+    private fun forget(sourceHashes: Collection<String>) = synchronized(decrypted) {
+        for (rows in decrypted.values) for (hash in sourceHashes) rows.remove(hash)?.let { decryptedBytes -= it.size * 4L + ROW_OVERHEAD_BYTES }
+    }
+    private fun forgetAll() = synchronized(decrypted) { decrypted.clear(); decryptedBytes = 0 }
+
+    override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray) = upsert(sourceId, modelVersion, vector, "")
+
+    override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray, content: String) {
         require(sourceId.isNotBlank() && sourceId.length <= 240)
-        require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
+        require(MODEL_VERSION.matches(modelVersion))
         val normalized = VectorMath.normalized(vector)
         val sourceHash = digest(sourceId)
         val encrypted = payloadCipher.encrypt(encode(normalized), aad(sourceHash, modelVersion))
@@ -37,37 +58,65 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             put("model_version", modelVersion)
             put("dimensions", normalized.size)
             put("vector_ciphertext", encrypted)
+            put("content_hash", content)
         }
+        forget(listOf(sourceHash))
         val inserted = helper.writableDatabase.insertWithOnConflict(
             "vectors", null, values, SQLiteDatabase.CONFLICT_REPLACE
         )
         check(inserted != -1L) { "Derived vector index write failed." }
     }
 
+    override fun contents(modelVersion: String): Map<String, String> = helper.readableDatabase.rawQuery(
+        "SELECT source_id_hash, content_hash FROM vectors WHERE model_version = ? AND content_hash != ''", arrayOf(modelVersion)
+    ).use { cursor -> buildMap(cursor.count) { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1)) } }
+
+    override fun deleteHashes(sourceHashes: Collection<String>): Int {
+        forget(sourceHashes)
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            val removed = sourceHashes.sumOf { db.delete("vectors", "source_id_hash = ?", arrayOf(it)) }
+            db.setTransactionSuccessful()
+            return removed
+        } finally { db.endTransaction() }
+    }
+
+    override fun warm(modelVersion: String) = eachRow(modelVersion) { _, _ -> }
+
+    /** Every readable vector of one model. A row that cannot be decrypted is skipped: the index is rebuildable. */
+    private inline fun eachRow(modelVersion: String, action: (String, FloatArray) -> Unit) {
+        val db = helper.readableDatabase
+        db.rawQuery("SELECT source_id_hash, dimensions FROM vectors WHERE model_version = ?", arrayOf(modelVersion)).use { cursor ->
+            while (cursor.moveToNext()) {
+                val sourceHash = cursor.getString(0)
+                val dimensions = cursor.getInt(1)
+                if (dimensions !in 1..MAX_DIMENSIONS) continue
+                val vector = remembered(modelVersion, sourceHash) ?: runCatching {
+                    val payload = db.rawQuery("SELECT vector_ciphertext FROM vectors WHERE source_id_hash = ? AND model_version = ?",
+                        arrayOf(sourceHash, modelVersion)).use { row -> if (row.moveToFirst()) row.getBlob(0) else null } ?: return@runCatching null
+                    VectorMath.decodeStored(decryptRow(payload, sourceHash, modelVersion), dimensions)
+                }.getOrNull()?.also { remember(modelVersion, sourceHash, it) } ?: continue
+                action(sourceHash, vector)
+            }
+        }
+    }
+
     override fun search(query: FloatArray, modelVersion: String, limit: Int): List<VectorMatch> {
-        require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
+        require(MODEL_VERSION.matches(modelVersion))
         val normalizedQuery = VectorMath.normalized(query)
         val boundedLimit = limit.coerceIn(1,(Runtime.getRuntime().maxMemory()/4096L).coerceIn(1,Int.MAX_VALUE.toLong()).toInt())
         // Keep only the best requested rows while scanning the full eligible index.
         // Decryption remains streaming, and result memory is independent of archive size.
         val matches = java.util.PriorityQueue<VectorMatch>(compareBy{it.similarity})
-        helper.readableDatabase.rawQuery(
-            "SELECT source_id_hash, dimensions, vector_ciphertext FROM vectors " +
-                "WHERE model_version = ?",
-            arrayOf(modelVersion)
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                val dimensions = cursor.getInt(1)
-                if (dimensions != normalizedQuery.size || dimensions !in 1..MAX_DIMENSIONS) continue
-                val sourceHash = cursor.getString(0)
-                val stored = runCatching { VectorMath.decodeStored(decryptRow(cursor.getBlob(2), sourceHash, modelVersion), dimensions) }.getOrNull()
-                    ?: continue
+        eachRow(modelVersion) { sourceHash, stored ->
+            if (stored.size == normalizedQuery.size) {
                 val score = VectorMath.cosineNormalized(normalizedQuery, stored)
                 if (score.isFinite()) {
-                    if(matches.size<boundedLimit)matches.add(VectorMatch(sourceHash,score))
-                    else if(score>matches.peek().similarity){
+                    if (matches.size < boundedLimit) matches.add(VectorMatch(sourceHash, score))
+                    else if (score > matches.peek().similarity) {
                         matches.poll()
-                        matches.add(VectorMatch(sourceHash,score))
+                        matches.add(VectorMatch(sourceHash, score))
                     }
                 }
             }
@@ -75,16 +124,16 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
         return matches.sortedByDescending{it.similarity}
     }
 
-    override fun deleteSource(sourceId: String): Int =
-        helper.writableDatabase.delete("vectors", "source_id_hash = ?", arrayOf(digest(sourceId)))
+    override fun deleteSource(sourceId: String): Int = deleteHashes(listOf(digest(sourceId)))
 
     /** Removes vectors generated by an obsolete model/tokenizer revision. */
     override fun retainModelVersion(modelVersion: String): Int {
-        require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
+        require(MODEL_VERSION.matches(modelVersion))
+        forgetAll()
         return helper.writableDatabase.delete("vectors", "model_version != ?", arrayOf(modelVersion))
     }
 
-    override fun clear(): Int = helper.writableDatabase.delete("vectors", null, null)
+    override fun clear(): Int = forgetAll().let { helper.writableDatabase.delete("vectors", null, null) }
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -123,7 +172,8 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
                     "source_id_hash TEXT PRIMARY KEY NOT NULL," +
                     "model_version TEXT NOT NULL," +
                     "dimensions INTEGER NOT NULL CHECK(dimensions BETWEEN 1 AND 4096)," +
-                    "vector_ciphertext BLOB NOT NULL)"
+                    "vector_ciphertext BLOB NOT NULL," +
+                    "content_hash TEXT NOT NULL DEFAULT '')"
             )
             db.execSQL("CREATE INDEX vectors_model_version ON vectors(model_version)")
         }
@@ -135,10 +185,14 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             onCreate(db)
         }
 
-        companion object { private const val DATABASE_VERSION = 1 }
+        companion object { private const val DATABASE_VERSION = 2 }
     }
 
-    companion object { private const val MAX_DIMENSIONS = 4096 }
+    companion object {
+        private const val MAX_DIMENSIONS = 4096
+        private const val ROW_OVERHEAD_BYTES = 200L
+        private val MODEL_VERSION = Regex("[A-Za-z0-9._:-]{1,100}")
+    }
 }
 
 /** Pure deterministic vector operations, shared by ONNX output and index search. */

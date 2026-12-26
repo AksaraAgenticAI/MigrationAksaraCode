@@ -85,6 +85,14 @@ class PublicInferenceEngineTest {
     private fun slowGateway()=repeat(12){health.success(PublicProviderHealth.GATEWAY,"m",60_000)}
     private fun prove(vararg ids:String,firstTokenMs:Long=300)=ids.forEach{health.success(it,(catalogues[it]?.first()?:PublicProviderCatalog.provider(it).seeds.firstOrNull())?.id?:"served",firstTokenMs)}
 
+    @Test fun aQuestionTheGatewayRefusesDoesNotDemoteTheGateway(){
+        only("kilo")
+        for(code in listOf(400,413,422))assertThrows(ApiFailure::class.java){run(failure=ApiFailure(code,"refused",null))}
+        assertNull(health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds)
+        assertEquals(0.8,health.reliability(PublicProviderHealth.GATEWAY),0.001)
+        run(failure=ApiFailure(500,"down",null))
+        assertNotNull(health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds)
+    }
     @Test fun provenFastEndpointAnswersWithoutAnyGatewayRoundTrip(){
         prove("kilo")
         val done=run()

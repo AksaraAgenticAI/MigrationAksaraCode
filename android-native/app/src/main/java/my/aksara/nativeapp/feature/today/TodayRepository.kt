@@ -1,7 +1,7 @@
 package my.aksara.nativeapp.feature.today
 
 import my.aksara.nativeapp.core.design.appText
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager

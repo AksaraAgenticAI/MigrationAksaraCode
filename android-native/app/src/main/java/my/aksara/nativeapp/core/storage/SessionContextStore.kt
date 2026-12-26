@@ -90,7 +90,10 @@ data class SavedConversationContext(
 }
 class SessionContextStore(context:Context) {
     private val file=AtomicFile(File(context.noBackupFilesDir,"context-v1.enc"))
-    private fun key():SecretKey {
+    // Resolving the handle is a Keystore round trip of its own; it does not change while the process lives.
+    private val secret by lazy(LazyThreadSafetyMode.SYNCHRONIZED){resolveKey()}
+    private fun key():SecretKey=secret
+    private fun resolveKey():SecretKey {
         val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         return (store.getKey("aksara.context.v1",null) as? SecretKey)
             ?:KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {

@@ -22,8 +22,11 @@ function createRuntime(){
   observations++;
   const x=get(id,now),decay=x.ok+x.fail>=40?0.5:1;
   const hint=Math.max(0,Math.min(3600000,(Number(retryAfterSeconds)||0)*1000));
-  const wait=ok?0:[402,429].includes(status)?Math.max(60000,hint):[400,401,403,404].includes(status)?Math.max(300000,hint):status>=500||[0,408].includes(status)?Math.max(15000,hint):hint;
-  rows.set(id,{ok:Math.floor(x.ok*decay)+(ok?1:0),fail:Math.floor(x.fail*decay)+(ok?0:1),ms:ok&&Number.isFinite(ms)?Math.round(x.ms?0.8*x.ms+0.2*ms:ms):x.ms,firstMs:ok&&Number.isFinite(meta?.firstTokenMs)&&meta.firstTokenMs>=0?Math.round(x.firstMs?0.8*x.firstMs+0.2*meta.firstTokenMs:meta.firstTokenMs):x.firstMs,at:now,until:ok?0:now+wait,status:ok?200:status});
+  // One 400 is usually one person's oversized or unsupported question, and this memory is shared by everybody the
+  // instance serves. Only a provider that says it twice in a row, with no answer in between, is set aside for longer.
+  const refused=status===400&&!ok;
+  const wait=ok?0:refused&&!x.refused?Math.max(15000,hint):[402,429].includes(status)?Math.max(60000,hint):[400,401,403,404].includes(status)?Math.max(300000,hint):status>=500||[0,408].includes(status)?Math.max(15000,hint):hint;
+  rows.set(id,{refused,ok:Math.floor(x.ok*decay)+(ok?1:0),fail:Math.floor(x.fail*decay)+(ok?0:1),ms:ok&&Number.isFinite(ms)?Math.round(x.ms?0.8*x.ms+0.2*ms:ms):x.ms,firstMs:ok&&Number.isFinite(meta?.firstTokenMs)&&meta.firstTokenMs>=0?Math.round(x.firstMs?0.8*x.firstMs+0.2*meta.firstTokenMs:meta.firstTokenMs):x.firstMs,at:now,until:ok?0:now+wait,status:ok?200:status});
   if(meta)observeProfile(id,ok,ms,now,meta);
  }
  // Rank only admitted routes; no vendor-name prior or session affinity.

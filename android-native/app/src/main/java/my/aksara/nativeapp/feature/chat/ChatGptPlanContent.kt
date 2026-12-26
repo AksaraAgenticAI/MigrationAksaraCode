@@ -1,7 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.design.appText
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.content.Context
 import android.content.Intent
 import android.net.Uri

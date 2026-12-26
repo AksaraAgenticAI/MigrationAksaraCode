@@ -3,7 +3,7 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.AksaraPermissions
 import my.aksara.nativeapp.rememberAksaraPermission
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler

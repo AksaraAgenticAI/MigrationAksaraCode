@@ -1,7 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.design.appText
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -213,6 +213,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     memoryEnabled = savedContext.memoryEnabled && contextReadable, memoryNotes = if(contextReadable)savedContext.memoryNotes else "",
                     learning=AksaraContinuousLearning.snapshot(savedContext),
                     pendingDrafts = drafts) }
+                if(snapshot.damagedSessions>0)mutable.update{it.copy(error=it.error?:my.aksara.nativeapp.core.design.appText(
+                    "${snapshot.damagedSessions} saved conversations are damaged and could not be opened. Their encrypted files are kept.",
+                    "${snapshot.damagedSessions} perbualan tersimpan rosak dan tidak dapat dibuka. Fail tersulitnya disimpan."))}
                 if(archive!=snapshot.messages)persistArchive()
                 scheduleDeferredMemory()
                 if(acceptedWorkspace!=null&&(restored.isNotEmpty()||acceptedWorkspace.draft.isNotBlank())){
@@ -419,7 +422,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
             summaryStatus = "not_requested", resumedFromHistory = false,error=null)) }
-        viewModelScope.launch { my.aksara.nativeapp.core.concurrency.runCatchingCancellable { persistContext() } }
+        viewModelScope.launch { runCatchingCancellable { persistContext() } }
         return true
     }
     fun refreshProviders(probe:Boolean=false): Job = providerRefresh.refreshProviders(probe)
@@ -793,7 +796,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             state.value.messages.filter{it.role=="assistant"&&it.id!=turn.assistant.id}.map{it.id}.takeLast(40)){GeneratedAssetRefs.kindOf(app,it)}
         // The reasoning model selects a registration structurally; the message wording is never matched against names.
         val connectors=if(!route.offersConnectors||isolated||!turn.nativeEligible||route.archiveRequest!=null)emptyList()
-            else my.aksara.nativeapp.core.concurrency.runCatchingCancellable{McpChatTools.chatCatalogue(app)}.getOrNull().orEmpty()
+            else runCatchingCancellable{McpChatTools.chatCatalogue(app)}.getOrNull().orEmpty()
         ChatTypedActions.Offer(route.api,route.personalRoute,route.personalSession,media,assets,connectors,route.memoryQuestion)
     }
 

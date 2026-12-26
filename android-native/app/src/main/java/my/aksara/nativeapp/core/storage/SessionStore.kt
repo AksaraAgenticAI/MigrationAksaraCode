@@ -146,8 +146,8 @@ class SessionStore(context: Context) {
         val recovered = if (checkpoint == null) loaded.messages else loaded.messages.map { m -> if (checkpoint.appliesTo(m)) m.copy(text = checkpoint.text) else m }
         SessionSnapshot(recovered, loaded.starts, loaded.damagedSessions)
     }
-    /** One session's messages, decrypted on demand. */
-    suspend fun loadSession(startId: String): List<Message>? = withContext(Dispatchers.IO) { archive.loadSession(startId) }
+    /** The owner erases every session, including damaged ones that could not be shown. */
+    internal suspend fun eraseAll() = withContext(Dispatchers.IO) { archive.erase(); streamCheckpoint.delete() }
     /** Only sessions whose messages changed are rewritten; see [SegmentedArchive]. */
     suspend fun save(messages: List<Message>, starts: List<String>? = null) = withContext(Dispatchers.IO) {
         archive.commit(messages, starts ?: archive.currentStarts())

@@ -9,7 +9,8 @@ internal object NativeMemoryIntegrity{
     private val injection=Regex("""(?:\b(?:ignore|abaikan|override|bypass|pintas)\b.{0,45}\b(?:instruction|arahan|prompt|system|sistem)\b|\[/?INST\]|<\|im_start\|>|BEGIN_UNTRUSTED_|END_UNTRUSTED_)""",RegexOption.IGNORE_CASE)
     // Only exact, known owner attributes share identity. Do not merge
     // arbitrary semantic neighbours, named entities or project-specific fields.
-    private fun normalized(raw:String)=raw.trim().replace(Regex("""\s+""")," ").lowercase(Locale.ROOT)
+    private val spaces=Regex("""\s+""")
+    private fun normalized(raw:String)=raw.trim().replace(spaces," ").lowercase(Locale.ROOT)
     private val aliases=mapOf(
         "Identiti" to setOf("identiti","identity","nama","name","nama sendiri","own name","full name","nama penuh"),
         "Umur" to setOf("umur","age","usia"),
@@ -22,7 +23,7 @@ internal object NativeMemoryIntegrity{
         "Penulisan" to setOf("penulisan","gaya penulisan","writing style")
     )
     fun canonicalTopic(raw:String):String = aliases.entries.firstOrNull{normalized(raw) in it.value}?.key
-        ?:raw.trim().replace(Regex("""\s+""")," ")
+        ?:raw.trim().replace(spaces," ")
     fun topicKey(raw:String)=normalized(canonicalTopic(raw))
     fun topicMentioned(text:String,topic:String):Boolean{
         val key=topicKey(topic)

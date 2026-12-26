@@ -23,7 +23,11 @@ import java.util.concurrent.ConcurrentHashMap
  * MCP Streamable HTTP client. Tool discovery is read-only; calls require an allow-list and
  * explicit per-call user approval. Redirects and private-network DNS targets are rejected.
  */
-internal class McpHttpFailure(val status: Int) : java.io.IOException("MCP HTTP status $status.")
+internal class McpHttpFailure(val status: Int) : java.io.IOException("MCP HTTP status $status.") {
+    /** 401: the token was refused. 404: the protocol's answer for a session the server has forgotten, for example
+     * after the app was idle; the client has to start a new one. Neither request reached a tool. */
+    val beforeExecution get() = status == 401 || status == 404
+}
 
 internal class StreamableMcpClient(
     private val endpoint: String,

@@ -62,6 +62,14 @@ object ContextPolicy {
     }
     private fun ordinalMention(text:String,index:Int):Boolean =
         ordinalPatterns.getOrNull(index-1)?.containsMatchIn(text) == true
+    private val urlScheme=Regex("""https?://""",RegexOption.IGNORE_CASE)
+    private val followUpUrl=Regex("(?:\\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\\b.{0,55}\\b(?:web|website|laman|link|pautan|url)\\b|\\b(?:web|website|laman|link|pautan|url)\\b.{0,35}\\b(?:tadi|itu|tu|tersebut)\\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\\s+(?:yang\\s+)?(?:tadi|tu|itu)\\b)",RegexOption.IGNORE_CASE)
+    private val refusal=Regex("\\b(?:jangan|tak\\s+(?:nak|perlu)|tidak\\s+(?:mahu|perlu)|don't|never)\\b",RegexOption.IGNORE_CASE)
+    private val urlText=Regex("https?://[^\\s<>\"']+",RegexOption.IGNORE_CASE)
+    private val whitespace=Regex("""\s+""")
+    private val continuation=Regex("^(lagi|teruskan|sambung|yang tadi|yang tu|itu|dia|kenapa|bukan tu|pastu|lepas tu|jadi|macam mana|okay|ya|buat semua|betulkan|laksanakan|implementasikan)\\b",RegexOption.IGNORE_CASE)
+    private val preferenceWords=Regex("""\b(?:suka|gemar|minat|kegemaran|pilihan|favourite|favorite|preferences|interests|like|enjoy)\b""",RegexOption.IGNORE_CASE)
+    private val requestBoundary=Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE)
     private val conceptTokenPattern = Regex("[\\p{L}\\p{N}]{3,}")
     private val malayLocale = Locale.forLanguageTag("ms-MY")
     private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.lowercase(malayLocale))
@@ -101,29 +109,24 @@ object ContextPolicy {
         val anchor=rows.indexOfFirst{it.role=="user"}
         // Do not reintroduce an unrelated old URL or a sensitive first turn
         // purely because it was first. Explicit recall still uses local history.
-        val oldUrl=Regex("""https?://""",RegexOption.IGNORE_CASE)
-        if(anchor>=0 && anchor<recentStart && !oldUrl.containsMatchIn(rows[anchor].text)&&
+        if(anchor>=0 && anchor<recentStart && !urlScheme.containsMatchIn(rows[anchor].text)&&
             !NativeSemanticRetrieval.blocksMemory(rows[anchor].text)){
             include(anchor,(budget/8).coerceAtLeast(256))
             val next=rows.getOrNull(anchor+1)
-            if(next?.role=="assistant"&&anchor+1<recentStart&&!oldUrl.containsMatchIn(next.text)&&
+            if(next?.role=="assistant"&&anchor+1<recentStart&&!urlScheme.containsMatchIn(next.text)&&
                 !NativeSemanticRetrieval.blocksMemory(next.text))include(anchor+1,(budget/8).coerceAtLeast(256))
         }
         // The backend resolves URL follow-ups from recent user turns. Preserve the
         // referenced turn when relevance scoring would otherwise drop it.
-        val followUpUrl=Regex("(?:\\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\\b.{0,55}\\b(?:web|website|laman|link|pautan|url)\\b|\\b(?:web|website|laman|link|pautan|url)\\b.{0,35}\\b(?:tadi|itu|tu|tersebut)\\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\\s+(?:yang\\s+)?(?:tadi|tu|itu)\\b)",RegexOption.IGNORE_CASE)
-        val denied=Regex("\\b(?:jangan|tak\\s+(?:nak|perlu)|tidak\\s+(?:mahu|perlu)|don't|never)\\b",RegexOption.IGNORE_CASE)
-        val url=Regex("https?://[^\\s<>\"']+",RegexOption.IGNORE_CASE)
         val q=question.trim()
-        if(q.length in 3..180 && !denied.containsMatchIn(q) && !url.containsMatchIn(q) && followUpUrl.containsMatchIn(q)) {
+        if(q.length in 3..180 && !refusal.containsMatchIn(q) && !urlText.containsMatchIn(q) && followUpUrl.containsMatchIn(q)) {
             val index=(rows.lastIndex downTo (rows.size-18).coerceAtLeast(0))
-                .firstOrNull { rows[it].role=="user" && url.containsMatchIn(rows[it].text) }
+                .firstOrNull { rows[it].role=="user" && urlText.containsMatchIn(rows[it].text) }
             if(index!=null) include(index)
         }
         val query=conceptTokens(question)
         val ordinal=requestedOrdinal(question)
-        val followUp=Regex("^(lagi|teruskan|sambung|yang tadi|yang tu|itu|dia|kenapa|bukan tu|pastu|lepas tu|jadi|macam mana|okay|ya|buat semua|betulkan|laksanakan|implementasikan)\\b",RegexOption.IGNORE_CASE)
-            .containsMatchIn(question.trim())
+        val followUp=continuation.containsMatchIn(question.trim())
         val candidates=(0 until recentStart).mapNotNull { i ->
             val row=rows[i]
             val overlap=if(query.isEmpty())0 else conceptTokens(row.text).count { it in query }
@@ -150,7 +153,7 @@ object ContextPolicy {
             if(chosen.size>=turnLimit || remaining<256)break
             if(i in chosen)continue
             val row=rows[i]
-            if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.blocksMemory(row.text))include(i)
+            if(!urlScheme.containsMatchIn(row.text)&&!NativeSemanticRetrieval.blocksMemory(row.text))include(i)
         }
         // Keep retrieved older assistant option lists even when the initiating user
         // turn falls outside the bounded history. Dropping everything before the
@@ -214,7 +217,6 @@ object ContextPolicy {
 
     internal fun transportIdentity(line:String):String {
         val topic=NativeMemoryIntegrity.revisionTopic(line)?:return line
-        val whitespace=Regex("""\s+""")
         // Preserve case and punctuation in values (e.g. code identifiers),
         // and preserve distinct subjects even when their values are identical.
         return line.substringBefore(']')+"] "+NativeMemoryIntegrity.topicKey(topic)+
@@ -257,7 +259,7 @@ object ContextPolicy {
             }.filter{profileRecall||it.third>0}
             .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
             .map{it.second}
-        val preferenceRecall=Regex("""\b(?:suka|gemar|minat|kegemaran|pilihan|favourite|favorite|preferences|interests|like|enjoy)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
+        val preferenceRecall=preferenceWords.containsMatchIn(question)
         val preferences=lines.filter{it.startsWith("[Pilihan pengguna] ")}
             .mapIndexed{index,line->Triple(index,line,conceptTokens(line).count{it in target}+
                 if(NativeMemoryIntegrity.revisionTopic(line)?.let(NativeMemoryIntegrity::topicKey) in localFactHints)3 else 0)}
@@ -285,7 +287,7 @@ object ContextPolicy {
         // consume all the context before owner facts/preferences.
         // Reserve a best-scoring canonical fact for each explicit question
         // before the general ranking spends the rest of the context budget.
-        val requests=question.split(Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE))
+        val requests=question.split(requestBoundary)
             .map{it.trim()}.filter{it.length>=3}
         if(requests.size>1){
             for(request in requests){

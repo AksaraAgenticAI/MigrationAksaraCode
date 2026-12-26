@@ -1,12 +1,15 @@
 package my.aksara.nativeapp.core.storage
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -33,8 +36,6 @@ internal class AesGcmArchiveCipher(private val key: () -> SecretKey) : ArchiveCi
     private companion object { const val FORMAT: Byte = 2 }
 }
 
-data class SessionInfo(val startId: String, val messageCount: Int, val firstAt: Long, val lastAt: Long)
-
 /**
  * The conversation archive as one encrypted file per session plus an encrypted manifest.
  *
@@ -46,8 +47,13 @@ data class SessionInfo(val startId: String, val messageCount: Int, val firstAt: 
  *   unreferenced files, which the next commit or load removes.
  * - Every blob is AES-GCM sealed with its role/file name as associated data, and the manifest
  *   records each segment's plaintext digest.
- * - A damaged segment drops only that session. A damaged manifest is rebuilt from the segments.
- * - Deleting a session removes its file, so deleted text does not remain on disk.
+ * - A damaged segment drops only that session, and its encrypted file is set aside as `damaged-…`
+ *   instead of being deleted by the next save. A damaged manifest is rebuilt from the segments.
+ * - Only content that fails authentication or parsing is damage. A key store or disk that does not
+ *   answer is not: [load] then throws, and [commit] refuses until a load succeeded, because a save
+ *   built on an archive nobody could read would delete it.
+ * - Deleting a session removes its file, and [erase] also removes set-aside files, so deleted text
+ *   does not remain on disk.
  */
 internal class SegmentedArchive(private val directory: File, private val cipher: ArchiveCipher) {
     data class Loaded(val messages: List<Message>, val starts: List<String>, val damagedSessions: Int = 0, val rebuilt: Boolean = false)
@@ -59,40 +65,53 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
     private var committed: Map<String, Pair<List<Message>, Entry>> = emptyMap()
     private var committedManifest: List<Entry>? = null
 
+    /** The last load could not reach the stored sessions, so nothing may replace them. */
+    private var unreadable = false
+
     fun exists(): Boolean = manifest.isFile
+
+    /** Null when the content itself is unusable. Every other failure is retried once, then thrown. */
+    private fun <T> undamaged(read: () -> T): T? {
+        repeat(2) { attempt ->
+            try { return read() }
+            catch (_: AEADBadTagException) { return null }
+            catch (_: JSONException) { return null }
+            catch (_: IllegalArgumentException) { return null }
+            catch (_: FileNotFoundException) { return null }
+            catch (e: Exception) { if (attempt == 1) throw e }
+        }
+        error("unreachable")
+    }
+    private fun storedManifest(): List<Entry>? = if (manifest.isFile) undamaged { readManifest() } else null
 
     /** Session boundaries as currently committed; used when a caller saves without naming them. */
     @Synchronized fun currentStarts(): List<String> =
-        (committedManifest ?: (if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null).orEmpty())
+        (committedManifest ?: storedManifest().orEmpty())
             .map { it.start }.filter { it.isNotEmpty() }
 
     @Synchronized fun load(): Loaded {
-        if (!directory.isDirectory) return Loaded(emptyList(), emptyList())
-        val entries = if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null
-        if (entries == null) return if (manifest.isFile || segmentFiles().isNotEmpty()) rebuild() else Loaded(emptyList(), emptyList())
-        val parts = ArrayList<Pair<Entry, List<Message>>>()
-        var damaged = 0
-        for (entry in entries) {
-            val messages = runCatching { readSegment(entry) }.getOrNull()
-            if (messages == null) damaged++ else parts += entry to messages
-        }
-        remember(parts, entries.takeIf { damaged == 0 })
-        removeUnreferenced(entries.mapTo(HashSet()) { it.file })
-        return Loaded(parts.flatMap { it.second }, parts.map { it.first.start }.filter { it.isNotEmpty() }, damaged)
+        unreadable = true
+        return read().also { unreadable = false }
     }
 
-    /** Index only: nothing but the manifest is read or decrypted. */
-    @Synchronized fun index(): List<SessionInfo> =
-        (if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null).orEmpty()
-            .filter { it.start.isNotEmpty() }.map { SessionInfo(it.start, it.count, it.firstAt, it.lastAt) }
-
-    /** Reads and decrypts a single session. Returns null when it is absent or damaged. */
-    @Synchronized fun loadSession(startId: String): List<Message>? {
-        val entry = (if (manifest.isFile) runCatching { readManifest() }.getOrNull() else null)?.firstOrNull { it.start == startId }
-        return entry?.let { runCatching { readSegment(it) }.getOrNull() }
+    private fun read(): Loaded {
+        if (!directory.isDirectory) return Loaded(emptyList(), emptyList())
+        val entries = storedManifest()
+        if (entries == null) return if (manifest.isFile || segmentFiles().isNotEmpty()) rebuild() else Loaded(emptyList(), emptyList())
+        val parts = ArrayList<Pair<Entry, List<Message>>>()
+        val damaged = ArrayList<String>()
+        for (entry in entries) {
+            val messages = undamaged { readSegment(entry) }
+            if (messages == null) damaged += entry.file else parts += entry to messages
+        }
+        damaged.forEach(::setAside)
+        remember(parts, entries.takeIf { damaged.isEmpty() })
+        removeUnreferenced(entries.mapTo(HashSet()) { it.file })
+        return Loaded(parts.flatMap { it.second }, parts.map { it.first.start }.filter { it.isNotEmpty() }, damaged.size)
     }
 
     @Synchronized fun commit(messages: List<Message>, starts: List<String>) {
+        check(!unreadable) { "The stored sessions could not be read, so they are not replaced." }
         directory.mkdirs()
         val boundaries = starts.toHashSet()
         val parts = ArrayList<Part>()
@@ -117,9 +136,16 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
         removeUnreferenced(entries.mapTo(HashSet()) { it.file })
     }
 
-    @Synchronized fun clear() {
-        directory.listFiles()?.forEach { it.delete() }
-        committed = emptyMap(); committedManifest = null
+    /** The owner erases everything, including sessions that were set aside because they are damaged. */
+    @Synchronized fun erase() {
+        unreadable = false
+        commit(emptyList(), emptyList())
+        directory.listFiles()?.filter { it.name.startsWith(DAMAGED) }?.forEach { check(it.delete() || !it.exists()) { "A damaged session file could not be deleted." } }
+    }
+
+    private fun setAside(name: String) {
+        val file = File(directory, name)
+        if (file.isFile) Files.move(file.toPath(), File(directory, DAMAGED + name).toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
     private fun remember(parts: List<Pair<Entry, List<Message>>>, entries: List<Entry>?) {
@@ -167,25 +193,26 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
      * present in several generations the most recently active, then largest, one wins. */
     private fun rebuild(): Loaded {
         val best = HashMap<String, Pair<Entry, List<Message>>>()
-        var damaged = 0
+        val damaged = ArrayList<String>()
         for (file in segmentFiles()) {
-            val decoded = runCatching {
+            val decoded = undamaged {
                 val plain = cipher.open(file.readBytes(), file.name.toByteArray())
                 decodeSegment(plain).let { (messages, start) -> Entry(start, file.name, sha256(plain), messages.size, messages.first().at, messages.last().at) to messages }
-            }.getOrNull()
-            if (decoded == null) { damaged++; continue }
+            }
+            if (decoded == null) { damaged += file.name; continue }
             val current = best[decoded.first.start]
             if (current == null || compareValuesBy(decoded.first, current.first, { it.lastAt }, { it.count }) > 0) best[decoded.first.start] = decoded
         }
         val ordered = best.values.sortedWith(compareBy({ it.first.firstAt }, { it.first.start }))
+        damaged.forEach(::setAside)
         remember(ordered, null)
-        return Loaded(ordered.flatMap { it.second }, ordered.map { it.first.start }.filter { it.isNotEmpty() }, damaged, rebuilt = true)
+        return Loaded(ordered.flatMap { it.second }, ordered.map { it.first.start }.filter { it.isNotEmpty() }, damaged.size, rebuilt = true)
     }
 
     private fun segmentFiles(): List<File> = directory.listFiles { f -> SEGMENT_NAME.matches(f.name) }.orEmpty().toList()
 
     private fun removeUnreferenced(keep: Set<String>) {
-        directory.listFiles()?.forEach { if (it.name != MANIFEST && it.name !in keep) it.delete() }
+        directory.listFiles()?.forEach { if (it.name != MANIFEST && it.name !in keep && !it.name.startsWith(DAMAGED)) it.delete() }
     }
 
     private fun atomicWrite(target: File, bytes: ByteArray) {
@@ -199,6 +226,7 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
 
     private companion object {
         const val MANIFEST = "manifest-v2.enc"
+        const val DAMAGED = "damaged-"
         val SEGMENT_NAME = Regex("seg-[a-f0-9]{32}-[a-f0-9]{16}\\.enc")
     }
 }

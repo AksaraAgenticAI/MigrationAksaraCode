@@ -34,7 +34,9 @@ object OfflineDraftPolicy {
 }
 class PendingDraftStore(context:Context) {
     private val encrypted=AtomicFile(File(context.noBackupFilesDir,"offline-drafts-v1.enc"))
-    private fun secret():SecretKey {
+    private val resolved by lazy(LazyThreadSafetyMode.SYNCHRONIZED){resolveKey()}
+    private fun secret():SecretKey=resolved
+    private fun resolveKey():SecretKey {
         val keys=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
         return (keys.getKey("aksara.offline.drafts.v1",null) as? SecretKey)
             ?:KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {

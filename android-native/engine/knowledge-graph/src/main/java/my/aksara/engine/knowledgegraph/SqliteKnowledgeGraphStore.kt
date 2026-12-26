@@ -96,6 +96,33 @@ class SqliteKnowledgeGraphStore(context: Context) : KnowledgeGraphStore {
         }
     }
 
+    override fun removeNodes(ids: Collection<String>): Int {
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            val neighbours = HashSet<String>()
+            var removed = 0
+            for (id in ids) {
+                db.rawQuery("SELECT source_node_id FROM graph_edges WHERE target_node_id = ? UNION SELECT target_node_id FROM graph_edges WHERE source_node_id = ?",
+                    arrayOf(id, id)).use { while (it.moveToNext()) neighbours += it.getString(0) }
+                // Its edges go with it: both ends are declared ON DELETE CASCADE.
+                removed += db.delete("graph_nodes", "node_id = ?", arrayOf(id))
+            }
+            for (id in neighbours) removed += db.delete("graph_nodes", "node_id = ? AND NOT EXISTS (SELECT 1 FROM graph_edges WHERE source_node_id = ?) " +
+                "AND NOT EXISTS (SELECT 1 FROM graph_edges WHERE target_node_id = ?)", arrayOf(id, id, id))
+            db.setTransactionSuccessful()
+            return removed
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    override fun batch(writes: () -> Unit) {
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try { writes(); db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
+
     override fun clear(): Int {
         val db = helper.writableDatabase
         db.beginTransaction()

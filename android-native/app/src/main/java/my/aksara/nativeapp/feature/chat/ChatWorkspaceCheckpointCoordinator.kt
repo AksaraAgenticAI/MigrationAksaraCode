@@ -14,7 +14,9 @@ internal class ChatWorkspaceCheckpointCoordinator(
 ) {
     private val workspaceCheckpointMutex=Mutex()
     private var workspaceCheckpointJob:Job?=null
+    /** False after a checkpoint that could not be read: it is kept, so nothing is written over it. */
     private var workspaceCheckpointReadable=true
+    private var failureShown=false
     fun checkpointWorkspace(current: ChatState, draft:String,index:Int,offset:Int,follow:Boolean,flush:Boolean=false) {
         if(!workspaceCheckpointReadable)return
         val justSent=current.busy && current.messages.lastOrNull{it.role=="user"}?.text?.substringBefore("\n\n[Lampiran: ")==draft
@@ -24,8 +26,12 @@ internal class ChatWorkspaceCheckpointCoordinator(
             try {
                 if(!flush)delay(220)
                 workspaceCheckpointMutex.withLock { withContext(NonCancellable){store.writeWorkspaceCheckpoint(checkpoint)} }
+                failureShown=false
             } catch(e:CancellationException){throw e}
-            catch(_:Exception){workspaceCheckpointReadable=false;onFailure()}
+            catch(_:Exception){
+                // The next change writes again; the notice is not repeated for every keystroke meanwhile.
+                if(!failureShown){failureShown=true;onFailure()}
+            }
         }
     }
 

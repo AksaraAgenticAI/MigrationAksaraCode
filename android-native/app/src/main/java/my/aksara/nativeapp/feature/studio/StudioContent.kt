@@ -1,6 +1,6 @@
 package my.aksara.nativeapp.feature.studio
 
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
