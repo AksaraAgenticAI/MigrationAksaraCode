@@ -176,33 +176,6 @@ internal class ChatDerivedContextCoordinator(
         }finally{derivedIndexMutex.unlock()}
     }
 
-    suspend fun retrieve(
-        engine: UnifiedContextEngine,
-        completed: List<Message>,
-        semanticCorpus: List<Message>,
-        question: String,
-        fingerprint: String,
-        maxHistoryChars: Int,
-        maxHistoryTurns: Int,
-        factStamps: List<FactStamp> = emptyList(),
-        memoryNotes:String="",
-        semanticSessionStarts:List<String> = emptyList()
-    ): UnifiedContextEngine.RetrievedContext {
-        awaitPendingClear()
-        return derivedIndexMutex.withLock {
-        if (indexedContextFingerprint != fingerprint) {
-            // A failed or cancelled rebuild can leave a partially replaced index.
-            indexedContextFingerprint = null
-            engine.rebuildIndex(semanticCorpus, memoryEnabled = true, factStamps = factStamps)
-            indexedContextFingerprint = fingerprint
-        }
-        engine.retrieve(completed, question, memoryNotes, memoryEnabled = true,
-            maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns,
-            semanticMessages = semanticCorpus, factStamps = factStamps,
-            semanticSessionStarts=semanticSessionStarts)
-        }
-    }
-
     suspend fun indexCompletedTurn(
         engine: UnifiedContextEngine?,
         indexedCorpus: List<Message>,

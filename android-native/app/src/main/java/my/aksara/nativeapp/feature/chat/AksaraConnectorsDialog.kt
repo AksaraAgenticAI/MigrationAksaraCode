@@ -1,6 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll

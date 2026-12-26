@@ -134,6 +134,39 @@ class PublicProviderHealthTest {
         assertNotNull(health(saved).available(p("kilo"),"sees:free",images=true))
         assertFalse(h.seesImages("kilo","sees:free"));h.success("kilo","sees:free",500,images=true);assertTrue(health(saved).seesImages("kilo","sees:free"))
     }
+    @Test fun aModelThatKeepsFailingWaitsLongerEachTimeUntilItAnswers(){
+        val h=health();h.success("kilo","good",500)
+        fun paused(x:PublicProviderHealth,model:String):Long{val from=clock;while(x.available(p("kilo"),model)==null)clock+=10_000;return (clock-from).also{clock=from}}
+        h.failure("kilo","dead",503,"http_503");val first=paused(h,"dead")
+        val waits=(1..12).map{clock+=paused(h,"dead");h.failure("kilo","dead",503,"http_503");paused(h,"dead")}
+        assertEquals("One outage is still a short pause",30_000L,first)
+        assertTrue(waits.toString(),waits.zipWithNext().all{(a,b)->b>=a}&&waits[1]>=2*first&&waits.last()==2*3_600_000L)
+        assertNotNull("Its siblings are not held back",h.available(p("kilo"),"good"))
+        assertEquals(waits.last(),paused(health(saved),"dead"))
+        clock+=waits.last();h.success("kilo","dead",500);h.failure("kilo","dead",503,"http_503")
+        assertEquals("An answer ends the series",30_000L,paused(h,"dead"))
+        h.failure("kilo","dead",503,"http_503",45);assertEquals("A stated wait wins",60_000L,paused(h,"dead").coerceAtLeast(60_000L))
+    }
+    @Test fun oldBadMeasurementsFadeAndGoodOnesDoNot(){
+        val h=health()
+        h.success("kilo","slow",40_000);h.success("blockrun","fast",400)
+        assertEquals(40_000.0,h.expectedFirstTokenMs("kilo","slow",8_000.0)!!,1.0)
+        repeat(4){h.failure("ovhcloud","a",503,"http_503")}
+        val down=h.reliability("ovhcloud")
+        clock+=3*86_400_000L
+        val later=health(saved)
+        assertEquals(12_000.0,later.expectedFirstTokenMs("kilo","slow",8_000.0)!!,1.0)
+        assertEquals("Shown as measured",40_000.0,later.firstTokenMs("kilo","slow")!!,1.0)
+        assertEquals(400.0,later.expectedFirstTokenMs("blockrun","fast",8_000.0)!!,1.0)
+        assertTrue(later.reliability("ovhcloud")>down+0.2)
+        assertNull(later.expectedFirstTokenMs("kilo","never",8_000.0))
+    }
+    @Test fun anAllowancePerModelIsStillSpentAfterARestart(){
+        val h=health();repeat(2){assertTrue(h.use("ovhcloud","a"))}
+        val next=health(saved)
+        assertFalse(next.use("ovhcloud","a"));assertTrue(next.use("ovhcloud","b"))
+        clock+=60_000;assertTrue(next.use("ovhcloud","a"))
+    }
     @Test fun qualityComesFromObservedAnswersOnly(){
         val h=health()
         assertEquals("Nobody checked it: neither praised nor blamed",PublicProviderHealth.UNCHECKED,h.quality("kilo","new"),0.0)

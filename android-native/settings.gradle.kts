@@ -11,7 +11,8 @@ pluginManagement {
 // Each integrated upstream is checked out at its pinned commit with the Aksara patches applied.
 // See integrations/README.md; an unchanged checkout is left as it is.
 val upstreams = rootDir.resolve("integrations")
-providers.exec { commandLine("python3", upstreams.resolve("prepare.py").path) }.result.get().assertNormalExitValue()
+val prepared = providers.exec { commandLine("python3", upstreams.resolve("prepare.py").path); isIgnoreExitValue = true }
+if (prepared.result.get().exitValue != 0) error("integrations/prepare.py failed:\n" + prepared.standardError.asText.get())
 
 dependencyResolutionManagement {
     versionCatalogs {

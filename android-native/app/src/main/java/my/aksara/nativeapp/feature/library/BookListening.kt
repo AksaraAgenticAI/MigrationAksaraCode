@@ -116,7 +116,10 @@ internal object BookListener:ReadAloud {
                 book=listening
                 follow(app,engine,listening)
                 BookListenService.start(app)
-            }finally{preparing=null}
+            }finally{
+                // Another book may have been asked for meanwhile; its mark is not this one's to clear.
+                if(opening===coroutineContext[Job])preparing=null
+            }
         }
     }
     /** Remembers each sentence, and lets go of a book that ended or was left waiting for long. */

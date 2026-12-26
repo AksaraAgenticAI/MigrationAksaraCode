@@ -1,11 +1,13 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.storage.hex
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
+import my.aksara.nativeapp.core.storage.FactStamp
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.VectorMath
 import org.json.JSONObject
@@ -205,8 +207,7 @@ internal object DreamingKnowledge {
         return normalized(label).takeIf{it.count{ch->ch==' '}>=2}.orEmpty()
     }
     private fun identity(entry:Entry):String = if(entry.slot.isNotBlank()) normalized(entry.slot) else normalized(entry.text)
-    private fun digest(value:String):String=MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-        .joinToString(""){"%02x".format(it)}
+    private fun digest(value:String):String=MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).hex()
 
     /** Tombstones contain identities only, no deleted prose or evidence. */
     fun deletedKeys(before:String,after:String):List<String> {
@@ -220,6 +221,35 @@ internal object DreamingKnowledge {
                 else->null
             }
         }.distinct().toList()
+    }
+
+    /** Marks a delivered note as an earlier AI answer, so the reader never takes it for something the owner said. */
+    const val DELIVERY="[Earlier AI answer, unverified] "
+    private const val MAX_DELIVERED=4
+
+    /** Answers whose notes may be used in a cloud chat: still in the archive, not private or on-device, and not about
+     * something the owner has since corrected or deleted. */
+    fun shareableSources(notes:String,archive:List<Message>,stamps:List<FactStamp>):Set<String> {
+        val wanted=notes.lineSequence().mapNotNull(::decode).mapTo(mutableSetOf()){it.source}
+        if(wanted.isEmpty())return emptySet()
+        val pairs=archive.zipWithNext().filter{(user,answer)->answer.id in wanted&&eligible(answer)&&user.role=="user"}
+            .flatMap{listOf(it.first,it.second)}
+        return ContextPolicy.withoutSupersededPairs(NativeEpisodicMemory.cloudHistory(LocalChatRoute.cloudSafeHistory(pairs)),stamps)
+            .mapTo(mutableSetOf()){it.id}.apply{retainAll(wanted)}
+    }
+
+    /** Notes about the question's own subject, or sharing at least two of its concepts. */
+    internal fun relevant(notes:String,question:String,sources:Set<String>):List<String> {
+        val asked=ContextPolicy.conceptTokens(question)
+        if(asked.isEmpty())return emptyList()
+        return notes.lineSequence().mapNotNull(::decode).filter{it.source in sources}.mapNotNull{entry->
+            val subject=ContextPolicy.conceptTokens(entry.slot)
+            val shared=ContextPolicy.conceptTokens(entry.text).count{it in asked}
+            if(shared<2&&(subject.isEmpty()||!asked.containsAll(subject))||!NativeMemoryIntegrity.eligibleNote(entry.text)||
+                NativeSemanticRetrieval.blocksMemory(entry.text))null else entry to shared
+        }.sortedWith(compareByDescending<Pair<Entry,Int>>{it.second}.thenByDescending{it.first.at}).take(MAX_DELIVERED).map{(entry,_)->
+            DELIVERY+(if(entry.kind==Kind.FICTION)"(fiction) " else "")+(if(entry.conflict)"(another answer disagrees) " else "")+entry.text
+        }.toList()
     }
 
     /** Exact duplicates collapse across providers. Different claims for the same

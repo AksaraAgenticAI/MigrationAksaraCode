@@ -1,6 +1,6 @@
 package my.aksara.nativeapp.core.network
 
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File

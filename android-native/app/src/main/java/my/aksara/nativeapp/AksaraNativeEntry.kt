@@ -17,7 +17,7 @@ internal data class NativeLaunch(val target:String="chat",val text:String="",val
 
 internal object NativeEntry {
     private const val TARGET="aksara_destination"
-    private val targets=setOf("chat","today","linux","voice","settings","dashboard","weather","prayer","qibla")
+    private val targets=setOf("chat","today","linux","voice","settings","dashboard","weather")
     fun intent(context:Context,target:String)=Intent(context,MainActivity::class.java)
         .setAction(Intent.ACTION_VIEW).putExtra(TARGET,target).addFlags(AksaraHome.KEEP)
     @Suppress("DEPRECATION")

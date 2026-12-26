@@ -22,8 +22,8 @@
    "ranked": [
     "aksara-overview",
     "feature-status",
-    "voice-audio",
-    "forge-product"
+    "dashboard-widgets",
+    "voice-audio"
    ]
   },
   {
@@ -923,8 +923,7 @@
    },
    "ranked": [
     "conversation-history",
-    "memory-control",
-    "customization"
+    "memory-control"
    ]
   },
   {

@@ -17,8 +17,8 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 ### Memory
 
 - **Unified Memory** keeps facts and preferences on the device, across sessions and providers.
-- **Memory Summary** shows what is remembered. Read, correct or delete it there.
-- **Dreaming Memory** turns finished conversations into notes while the device is idle, and keeps their source.
+- **Dreaming Memory** turns finished conversations into notes while the app is open and quiet, and shows everything Aksara remembers: what you said, what came from AI answers, and where each came from. Correct or forget any of it, and settle answers that disagree.
+- **About Me** is an optional form for your name, language, answer style, work and interests.
 
 ### Voice
 
@@ -102,7 +102,7 @@ Adaptive weighs observed speed against observed quality: finished answers, valid
 
 **Shared Brain** is the single source of Aksara’s identity and product knowledge for every route, including your own API keys, ChatGPT and voice. Each request carries a compact map of the whole app plus the few sections relevant to the question. It is separate from your personal memory.
 
-**Unified Memory** is local-first. On-device E5 retrieval finds related facts by meaning, and Dreaming Memory turns completed conversations into notes you can inspect while the device is idle. Context Sharing controls what saved context Adaptive AI can receive.
+**Unified Memory** is local-first. On-device E5 retrieval finds related facts by meaning, and Dreaming Memory turns completed conversations into notes you can inspect while the device is idle. Notes from earlier AI answers are used only when a question is about them, marked as unverified, and never from a private, on-device or deleted chat. Context Sharing controls what saved context Adaptive AI can receive.
 
 **Tool execution** stays under Android’s control. A model can propose an action in response to a natural-language request. Aksara checks the arguments, permissions and required approvals before running it. For example, if you ask how much RAM is available, Aksara can read System Monitor and send the measurement back to the same Adaptive provider when Context Sharing is on. Private connector responses and memory changes stay outside that automatic follow-up.
 

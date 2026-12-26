@@ -1,6 +1,6 @@
 package my.aksara.nativeapp.core.linux
 
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.getValue

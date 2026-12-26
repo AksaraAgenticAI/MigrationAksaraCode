@@ -47,3 +47,16 @@ test("a typed-action handoff earns ranking evidence for the provider that produc
   const src=fs.readFileSync(path.join(__dirname,"../netlify/functions/aksara-native-chat.js"),"utf8");
   assert.match(src,/if\(intentDecision&&!unifiedAnswer&&!control\.signal\.aborted&&r\.purpose==="chat"\)\s*Runtime\.observe\(provider,true/);
 });
+
+test("one refused question does not close a provider to everybody; a repeated refusal does",()=>{
+  const rt=createRuntime(),now=5_000_000;
+  rt.observe("p",false,100,400,now,15);
+  assert.equal(rt.get("p",now).until-now,15000);
+  rt.observe("p",true,500,200,now+20000);
+  rt.observe("p",false,100,400,now+30000,15);
+  assert.equal(rt.get("p",now+30000).until-now-30000,15000,"an answer in between clears the suspicion");
+  rt.observe("p",false,100,400,now+50000,15);
+  assert.equal(rt.get("p",now+50000).until-now-50000,300000);
+  rt.observe("key",false,100,401,now,0);
+  assert.equal(rt.get("key",now).until-now,300000);
+});

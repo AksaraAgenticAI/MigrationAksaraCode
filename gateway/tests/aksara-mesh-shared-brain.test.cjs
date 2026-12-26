@@ -9,6 +9,18 @@ test("Horde Studio square configuration never charges Cloudflare neurons",()=>{c
 test("gateway system prompt contains shared brain for each permitted text provider",()=>{const G=require("../netlify/functions/aksara-native-chat"),M=require("../netlify/functions/aksara-adaptive-mesh");for(const id of M.CHAT_PROVIDERS){const r=G.validate({nativeProtocol:1,question:"apa itu Aksara",history:[],knowledgeIds:["system-bridge","adaptive-providers"],nativePlan:{purpose:"chat",task:"general",effort:"low",providers:[id]}});const s=G.systemFor(r);assert.ok(s.includes(B.MARKER));assert.ok(s.includes("Native System Bridge"));assert.ok(s.includes("Adaptive AI:"));}});
 test("Horde Studio submits an explicit job and returns a signed receipt without waiting",async()=>{const {createHandler}=require("../netlify/functions/lib/studio-image-handler");const env={AIHORDE_API_KEY:"test-secret"};let calls=0;const handler=createHandler({env,reserve:async()=>async()=>{},fetchImpl:async(url,opts)=>{calls++;assert.match(url,/generate\/async$/);assert.equal(opts.headers.apikey,"test-secret");const body=JSON.parse(opts.body);assert.equal(body.shared,false);assert.equal(body.r2,false);return Response.json({id:"12345678-1234-1234-1234-123456789abc"});}});const result=await handler({httpMethod:"POST",headers:{origin:"https://example.org",host:"example.org","content-type":"application/json"},body:JSON.stringify({model:"horde",prompt:"golden landscape"})});assert.equal(result.statusCode,202);const b=JSON.parse(result.body);assert.ok(b.pending);assert.equal(H.verify(b.ticket,env),"12345678-1234-1234-1234-123456789abc");assert.equal(calls,1);assert.ok(!result.body.includes("test-secret"));});
 
+test("A busy or silent Horde queue does not end a job that is still in it",async()=>{
+ const {createHandler}=require("../netlify/functions/lib/studio-image-handler"),Horde=require("../netlify/functions/lib/aksara-horde-queue");
+ const env={AIHORDE_API_KEY:"test-secret"},ticket=Horde.issue("12345678-1234-4234-8234-123456789012",env);
+ const ask=async fetchImpl=>(await createHandler({env,fetchImpl})({httpMethod:"POST",headers:{origin:"https://example.org",host:"example.org","content-type":"application/json"},body:JSON.stringify({hordeAction:"status",ticket})})).statusCode;
+ assert.equal(await ask(async()=>new Response("{}",{status:429})),202);
+ assert.equal(await ask(async()=>new Response("{}",{status:503})),202);
+ assert.equal(await ask(async()=>{throw new TypeError("fetch failed");}),202);
+ // An unknown job or a job the queue gave up on is an answer, not a pause.
+ assert.notEqual(await ask(async()=>new Response("{}",{status:404})),202);
+ assert.equal(await ask(async()=>Response.json({faulted:true})),502);
+});
+
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{

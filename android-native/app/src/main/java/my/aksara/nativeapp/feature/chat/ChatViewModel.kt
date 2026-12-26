@@ -1,7 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.design.appText
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -116,21 +116,14 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
     private val sessionMarks = ChatSessionMarksCoordinator(store, mutable)
-    private val deviceLink = ChatDeviceLinkController(
-        app, viewModelScope, nativeBridge,
-        canPoll = { !state.value.busy && !archiveMutation },
-        memoryEnabled = { savedContext.memoryEnabled },
-        contextReadable = { contextReadable },
-        linkNotice = ::linkNotice
-    )
-    private val inferencePayload = ChatInferencePayloadBuilder(app, mutable, deviceLink) { savedContext }
+    private val inferencePayload = ChatInferencePayloadBuilder(app, mutable) { savedContext }
     private val localErase = ChatLocalEraseCoordinator(
         app, mutable, store, contextStore, pendingStore, archiveMutex, contextMutex, pendingMutex,
         storageReadable = { storageReadable }, contextReadable = { contextReadable },
         pendingReadable = { pendingReadable }, archiveMutation = { archiveMutation },
         setArchiveMutation = { archiveMutation = it }, incrementEraseEpoch = { eraseEpoch++ },
         readContext = { savedContext }, writeContext = { savedContext = it },
-        deviceLink = deviceLink, workspaceCheckpoint = workspaceCheckpoint, derivedContext = derivedContext,
+        workspaceCheckpoint = workspaceCheckpoint, derivedContext = derivedContext,
         ambient = ambient, clearAttachment = { activeAttachment = null },
         clearAnswerDiagnostics = ::clearAnswerDiagnostics
     )
@@ -213,6 +206,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     memoryEnabled = savedContext.memoryEnabled && contextReadable, memoryNotes = if(contextReadable)savedContext.memoryNotes else "",
                     learning=AksaraContinuousLearning.snapshot(savedContext),
                     pendingDrafts = drafts) }
+                if(snapshot.damagedSessions>0)mutable.update{it.copy(error=it.error?:my.aksara.nativeapp.core.design.appText(
+                    "${snapshot.damagedSessions} saved conversations are damaged and could not be opened. Their encrypted files are kept.",
+                    "${snapshot.damagedSessions} perbualan tersimpan rosak dan tidak dapat dibuka. Fail tersulitnya disimpan."))}
                 if(archive!=snapshot.messages)persistArchive()
                 scheduleDeferredMemory()
                 if(acceptedWorkspace!=null&&(restored.isNotEmpty()||acceptedWorkspace.draft.isNotBlank())){
@@ -224,7 +220,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 mutable.update { it.copy(error = "Saved sessions could not be read yet. The original file is kept.", loaded = true) }
             }
         }
-        deviceLink.observeForeground()
         viewModelScope.launch {
             state.first{it.loaded}
             AutonomousMediaService.updates.collect{snapshot->
@@ -334,7 +329,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         if(!enabled){
             ambient.clearLocal()
-            deviceLink.stopShared()
             NativeThinkingBenchmark(getApplication<Application>()).clear()
             NativeRuntimeBus.clearSkillMetrics()
             derivedContext.scheduleClear()
@@ -345,7 +339,11 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
             learning=if(!enabled&&notes.isBlank())LearningLedger() else if(!enabled||notes!=savedContext.memoryNotes)
-                savedContext.learning.copy(pendingMemorySources=emptyList(),pendingDreamingAnswers=emptyList(),
+                savedContext.learning.copy(
+                    // An edit does not cancel chats still waiting to be read: fact stamps and forgotten keys already
+                    // keep older messages from undoing it.
+                    pendingMemorySources=if(enabled)savedContext.learning.pendingMemorySources else emptyList(),
+                    pendingDreamingAnswers=if(enabled)savedContext.learning.pendingDreamingAnswers else emptyList(),
                     forgottenDreamingKnowledge=(savedContext.learning.forgottenDreamingKnowledge+
                         DreamingKnowledge.deletedKeys(beforeMemoryEdit.memoryNotes,notes)).distinct()) else savedContext.learning,
             skillLedgerRevision=if(!enabled&&notes!=savedContext.memoryNotes)0 else savedContext.skillLedgerRevision)
@@ -419,7 +417,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
             summaryStatus = "not_requested", resumedFromHistory = false,error=null)) }
-        viewModelScope.launch { my.aksara.nativeapp.core.concurrency.runCatchingCancellable { persistContext() } }
+        viewModelScope.launch { runCatchingCancellable { persistContext() } }
         return true
     }
     fun refreshProviders(probe:Boolean=false): Job = providerRefresh.refreshProviders(probe)
@@ -465,11 +463,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         TurnAdmission.rejection(TurnAdmission.Facts(
             hasAttachment=input.hasAttachment,hasUploads=input.hasUploads,nativeDeterministic=nativeDeterministic,localOnly=localOnly,
             localQuestionBlank=localOnly&&LocalChatRoute.question(question).isBlank()))?.let{return refuse(it)}
-        if (state.value.busy || deviceLink.commandActive) return false
+        if (state.value.busy) return false
         deferredMemoryJob?.cancel()
         deferredMemoryJob=null
         deferredTurnMaintenance=null
-        if(!localOnly && handleLinkCommand(question))return true
         val publicPrefix=Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).find(question.trim())
         val publicOnly=publicPrefix!=null
         val publicQuestion=if(publicPrefix!=null)question.trim().substring(publicPrefix.range.last+1).trim()else question
@@ -793,7 +790,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             state.value.messages.filter{it.role=="assistant"&&it.id!=turn.assistant.id}.map{it.id}.takeLast(40)){GeneratedAssetRefs.kindOf(app,it)}
         // The reasoning model selects a registration structurally; the message wording is never matched against names.
         val connectors=if(!route.offersConnectors||isolated||!turn.nativeEligible||route.archiveRequest!=null)emptyList()
-            else my.aksara.nativeapp.core.concurrency.runCatchingCancellable{McpChatTools.chatCatalogue(app)}.getOrNull().orEmpty()
+            else runCatchingCancellable{McpChatTools.chatCatalogue(app)}.getOrNull().orEmpty()
         ChatTypedActions.Offer(route.api,route.personalRoute,route.personalSession,media,assets,connectors,route.memoryQuestion)
     }
 
@@ -1144,7 +1141,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
                     archiveMutation=true
                     try{
-                        commitOwnerMemory(prepared.first,prepared.second)
+                        commitOwnerMemory(prepared.first,AksaraContinuousLearning.dreamed(prepared.first,prepared.second))
                         val beforeOwner=prepared.first.memoryNotes.lineSequence().filterNot(AksaraMemoryProfile::isProviderEvidence).joinToString("\n")
                         val afterOwner=prepared.second.memoryNotes.lineSequence().filterNot(AksaraMemoryProfile::isProviderEvidence).joinToString("\n")
                         if(beforeOwner!=afterOwner)derivedContext.ownerMemoryChanged(beforeOwner,afterOwner)
@@ -1333,11 +1330,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     suspend fun eraseLocalData():Boolean = localErase.eraseLocalData()
 
-    private fun linkNotice(text:String){
-        // The command itself (including pairing secrets) never enters the conversation archive.
-        mutable.update{it.copy(error=text.take(350))}
-    }
-    private fun handleLinkCommand(question: String): Boolean = deviceLink.handleLinkCommand(question)
     private fun finishedAnswer(messages:List<Message>,id:String)=messages.any{it.id==id&&!it.incomplete&&it.text.isNotBlank()}
     /** The embedding model holds hundreds of megabytes outside the Java heap until it is closed. */
     override fun onCleared() { derivedContext.resetEngine() }

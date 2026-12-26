@@ -17,7 +17,8 @@ function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,ti
     if(!Horde.configured(env))return response(503,{error:say('AI Horde is not set up.','AI Horde belum dikonfigurasi.')});
     const id=Horde.verify(data.ticket,env),signal=AbortSignal.timeout(10000),options={env,fetchFn:fetchImpl,signal};
     if(data.hordeAction==='cancel'){await Horde.cancel(id,options);return response(200,{ok:true,cancelled:true});}
-    const job=await Horde.check(id,options);
+    // A busy or silent queue says nothing about the job, which keeps its place there.
+    const job=await Horde.check(id,options).catch(e=>{if(e.status&&e.status!==429&&e.status<500)throw e;return {done:false};});
     if(job.faulted||job.is_possible===false)return response(502,{error:say('AI Horde could not finish the job.','AI Horde tidak dapat menyiapkan tugasan.')});
     if(!job.done)return response(202,{ok:true,pending:true,queuePosition:Number(job.queue_position)||0,waitSeconds:Number(job.wait_time)||0});
     const final=await Horde.status(id,options);

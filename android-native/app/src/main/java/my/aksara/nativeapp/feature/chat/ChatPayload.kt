@@ -53,7 +53,8 @@ internal object ChatPayload {
         historyAlreadySelected:Boolean = false,
         personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null,
         ambientReply:String="",
-        semanticFactTopics:List<String> = emptyList()
+        semanticFactTopics:List<String> = emptyList(),
+        dreamingSources:Set<String> = emptySet()
     ): JSONObject {
         // UnifiedContextEngine has already applied relevance, ordering and the
         // transport budget; never rerank its semantic/graph selections.
@@ -68,7 +69,7 @@ internal object ChatPayload {
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
         // Allocate selected memory before history, not only what history leaves.
         val memoryRoom=personalContextLimits?.chars
-        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom)
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom,dreamingSources=dreamingSources)
         val boundedHistory=personalContextLimits?.let{limit->
             val room=(limit.chars-notes.length).coerceAtLeast(0)
             if(transportHistory.sumOf{it.text.length}<=room)transportHistory else {

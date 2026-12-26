@@ -37,6 +37,10 @@ interface KnowledgeGraphStore : AutoCloseable {
     fun findNode(id: String): GraphNode?
     fun findNodeByNormalizedLabel(kind: String, normalizedLabel: String): GraphNode?
     fun neighbors(nodeId: String, limit: Int): List<GraphNeighbor>
+    /** Removes these nodes, their edges, and every neighbour that is left without any edge. */
+    fun removeNodes(ids: Collection<String>): Int
+    /** Writes that belong together. */
+    fun batch(writes: () -> Unit) = writes()
     /** Clear derived graph data when its canonical memory source is disabled or rebuilt. */
     fun clear(): Int
     override fun close() = Unit
@@ -68,6 +72,15 @@ class InMemoryKnowledgeGraphStore : KnowledgeGraphStore {
 
     override fun findNodeByNormalizedLabel(kind: String, normalizedLabel: String): GraphNode? =
         lock.read { nodes.values.firstOrNull { it.kind == kind && it.normalizedLabel == normalizedLabel } }
+
+    override fun removeNodes(ids: Collection<String>): Int = lock.write {
+        val gone = ids.toSet()
+        val cut = edges.values.filter { it.sourceNodeId in gone || it.targetNodeId in gone }
+        cut.forEach { edges.remove(it.id) }
+        val linked = edges.values.flatMapTo(HashSet()) { listOf(it.sourceNodeId, it.targetNodeId) }
+        val orphans = cut.flatMap { listOf(it.sourceNodeId, it.targetNodeId) }.toSet() - gone - linked
+        (gone + orphans).count { nodes.remove(it) != null }
+    }
 
     override fun clear(): Int = lock.write {
         val removed = nodes.size + edges.size

@@ -14,7 +14,6 @@ import my.aksara.engine.knowledgegraph.GraphNode
 import my.aksara.engine.knowledgegraph.GraphTraversalRequest
 import my.aksara.engine.knowledgegraph.KnowledgeGraphStore
 import my.aksara.engine.knowledgegraph.KnowledgeGraphTraversal
-import java.security.MessageDigest
 import kotlinx.coroutines.ensureActive
 
 /**
@@ -58,29 +57,14 @@ internal class UnifiedContextEngine(
                              factStamps: List<FactStamp> = emptyList()): Int =
         withContext(Dispatchers.IO) {
             invalidateCanonicalIndex()
-            if (!memoryEnabled) {
-                vectorIndex.clear()
-                graphStore?.clear()
-                return@withContext 0
-            }
             vectorIndex.clear()
             graphStore?.clear()
-            vectorIndex.retainModelVersion(modelVersion)
+            if (!memoryEnabled) return@withContext 0
             var indexed = 0
-            // Preserve the original adjacent user/assistant pair before any filtering.
-            // The encrypted archive is canonical. Rebuild from every eligible pair so
-            // semantic recall can cross session boundaries after restart.
-            val eligibleIds = ContextPolicy.withoutSupersededPairs(messages, factStamps)
-                .map { it.id }.toSet()
-            for ((user, row) in recallPairs(messages)) {
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                if (user.id !in eligibleIds || row.id !in eligibleIds) continue
-                val source = (user.text.take(1800) + "\n" + row.text.take(1800)).take(3600)
-                val vector = embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE)
-                vectorIndex.upsert(user.id, modelVersion, vector)
-                indexGraphTurn(user, row)
-                indexed++
-            }
+            do {
+                val slice = prepareArchiveDreaming(messages, factStamps, "rebuild")
+                indexed += slice.indexed
+            } while (slice.remaining > 0)
             indexed
         }
 
@@ -102,10 +86,7 @@ internal class UnifiedContextEngine(
                 NativeEpisodicMemory.cloudHistory(listOf(user, assistant)).size != 2) {
                 return@withContext false
             }
-            val source = (user.text.take(1800) + "\n" + assistant.text.take(1800)).take(3600)
-            vectorIndex.upsert(user.id, modelVersion,
-                embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE))
-            indexGraphTurn(user, assistant)
+            indexTurn(user, assistant)
             true
         }
 
@@ -133,11 +114,10 @@ internal class UnifiedContextEngine(
         if(!allowWork())return@withContext DreamingProgress(0,1)
         if(idleArchiveFingerprint!=fingerprint){
             invalidateCanonicalIndex()
-            vectorIndex.clear()
-            graphStore?.clear()
-            vectorIndex.retainModelVersion(modelVersion)
+            // The encrypted archive is canonical. Pairs are formed before any filtering, so semantic recall
+            // can cross session boundaries without joining a question to an unrelated answer.
             val eligible=ContextPolicy.withoutSupersededPairs(messages,stamps).map{it.id}.toSet()
-            idleArchivePairs=recallPairs(messages).filter{it.first.id in eligible&&it.second.id in eligible}
+            idleArchivePairs=missingFromIndex(recallPairs(messages).filter{it.first.id in eligible&&it.second.id in eligible})
             idleArchiveFingerprint=fingerprint
         }
         val started=System.nanoTime()
@@ -146,17 +126,47 @@ internal class UnifiedContextEngine(
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             if(!allowWork()||(indexed>0&&System.nanoTime()-started>1_200_000_000L))break
             val (user,answer)=idleArchivePairs[idleArchiveCursor]
-            val source=(user.text.take(1800)+"\n"+answer.text.take(1800)).take(3600)
-            val vector=embeddingRuntime.embed(source,EmbeddingPurpose.PASSAGE)
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            vectorIndex.upsert(user.id,modelVersion,vector)
-            indexGraphTurn(user,answer)
+            indexTurn(user,answer)
             idleArchiveCursor++
             indexed++
         }
         val remaining=idleArchivePairs.size-idleArchiveCursor
-        if(remaining==0)resetIdleArchive()
+        if(remaining==0){resetIdleArchive();vectorIndex.warm(modelVersion)}
         DreamingProgress(indexed,remaining)
+    }
+
+    /** Digest of exactly what the derived rows of a turn were made from. The random message id keeps it opaque. */
+    private fun contentHash(user:Message,answer:Message)=hash("1|"+user.id+"\u0000"+user.text+"\u0000"+answer.text)
+
+    /** The graph is written first: a stored vector therefore proves that the whole turn is indexed. */
+    private suspend fun indexTurn(user:Message,answer:Message){
+        val source=(user.text.take(1800)+"\n"+answer.text.take(1800)).take(3600)
+        val vector=embeddingRuntime.embed(source,EmbeddingPurpose.PASSAGE)
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        indexGraphTurn(user,answer)
+        vectorIndex.upsert(user.id,modelVersion,vector,contentHash(user,answer))
+    }
+
+    /**
+     * Keeps every stored turn that still says the same, removes the ones that changed or are gone, and returns
+     * what is left to embed. The index outlives the process, so an unchanged history costs no inference at all.
+     */
+    private fun missingFromIndex(pairs:List<Pair<Message,Message>>):List<Pair<Message,Message>>{
+        val stored=vectorIndex.contents(modelVersion)
+        if(stored.isEmpty()){
+            vectorIndex.clear()
+            graphStore?.clear()
+            return pairs
+        }
+        // Also drops the note vectors of the previous process, which are prepared again from the current notes.
+        vectorIndex.retainModelVersion(modelVersion)
+        val wanted=pairs.associate{(user,answer)->hash(user.id) to contentHash(user,answer)}
+        val stale=stored.keys.filter{wanted[it]!=stored[it]}
+        if(stale.isNotEmpty()){
+            graphStore?.removeNodes(stale.map{TURN_NODE+it})
+            vectorIndex.deleteHashes(stale)
+        }
+        return pairs.filter{(user,_)->hash(user.id).let{stored[it]!=wanted[it]}}
     }
     private val skillTopicPrefix="[Kemahiran Aksara] "
     private fun canonicalEntries(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
@@ -519,56 +529,41 @@ internal class UnifiedContextEngine(
         return result.distinct()
     }
 
-    /** On-demand local E5 ranking for an explicitly attached document. Content is not persisted. */
+    /**
+     * On-demand local E5 ranking for a document too long to be sent whole. Content is not persisted.
+     * As many of the best parts as fit are returned, in the order of the document.
+     */
     suspend fun retrieveDocument(
         question: String,
         documentText: String,
         documentName: String,
-        maxChars: Int = 12_000
+        maxChars: Int = DocumentTextChunker.WHOLE_CHARS
     ): DocumentRecall = withContext(Dispatchers.IO) {
         val started = System.nanoTime()
-        val safeName = documentName.filterNot { Character.isISOControl(it) }.take(120).ifBlank { "Document" }
-        val chunks = DocumentTextChunker.chunk(documentText)
-        if (chunks.isEmpty()) return@withContext DocumentRecall("", 0, 0, 0)
-        val budget = maxChars.coerceIn(1000, 20_000)
-        if (question.isBlank() || chunks.size == 1) {
-            val selected = chunks.take(1)
-            val text = selected.joinToString("\n\n") {
-                "[Document source: " + safeName + " · " + it.location + "]\n" + it.text
-            }.take(budget)
-            return@withContext DocumentRecall(text, chunks.size, selected.size,
-                (System.nanoTime() - started) / 1_000_000)
-        }
+        val all = DocumentTextChunker.chunk(documentText)
+        fun recall(ranked: List<DocumentTextChunk>) =
+            DocumentTextChunker.render(ranked, all.size, documentName, maxChars, (System.nanoTime() - started) / 1_000_000)
+        if (question.isBlank() || all.size <= 1) return@withContext recall(all)
         val queries=semanticQueryWindows(question).map{part->
             ensureActive()
             VectorMath.normalized(embeddingRuntime.embed(part,EmbeddingPurpose.QUERY))
         }
-        val ranked = chunks.map { chunk ->
+        val candidates = DocumentTextChunker.candidates(question, all)
+        val ranked = candidates.map { chunk ->
             ensureActive()
             val vector = VectorMath.normalized(embeddingRuntime.embed(chunk.text, EmbeddingPurpose.PASSAGE))
             chunk to queries.maxOf{query->VectorMath.cosineNormalized(query,vector)}
         }.sortedByDescending { it.second }
-        val relevant = ranked.filter { it.second >= MIN_DOCUMENT_SIMILARITY }
-        val selected = (if (relevant.isEmpty()) ranked.take(1) else relevant.take(MAX_DOCUMENT_RECALL_CHUNKS))
-            .sortedBy { it.first.index }.map { it.first }
-        val builder = StringBuilder()
-        var included = 0
-        for (chunk in selected) {
-            val section = "[Document source: " + safeName + " · " + chunk.location + " · local semantic match]\n"
-            val addition = section + chunk.text + "\n\n"
-            if (builder.length + addition.length > budget) continue
-            builder.append(addition)
-            included++
-        }
-        DocumentRecall(builder.toString().trim(), chunks.size, included,
-            (System.nanoTime() - started) / 1_000_000)
+        // Parts that were never compared fill the room that is left; they were not found irrelevant.
+        recall(ranked.filter { it.second >= MIN_DOCUMENT_SIMILARITY }.ifEmpty { ranked.take(1) }.map { it.first } + (all - candidates.toSet()))
     }
 
     private fun indexGraphTurn(user: Message, assistant: Message) {
         val store = graphStore ?: return
         val sourceHash = hash(user.id)
         val now = System.currentTimeMillis()
-        val turnId = "turn:$sourceHash"
+        val turnId = TURN_NODE + sourceHash
+        store.batch {
         store.upsertNode(GraphNode(
             id = turnId, kind = "turn", label = "Conversation",
             normalizedLabel = sourceHash, createdAtEpochMs = now
@@ -588,6 +583,7 @@ internal class UnifiedContextEngine(
                 relation = "mentioned_in", weight = 0.72f,
                 sourceRef = sourceHash, createdAtEpochMs = now
             ))
+        }
         }
     }
 
@@ -677,12 +673,10 @@ internal class UnifiedContextEngine(
         runCatching { embeddingRuntime.close() }
     }
 
-    private fun hash(value: String): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+    private fun hash(value: String): String = VectorMath.sourceHash(value)
 
     companion object {
+        private const val TURN_NODE = "turn:"
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
         // Product-knowledge selection thresholds. Uncalibrated on device; see PR validation notes.
         private const val BRAIN_MIN_SIMILARITY = 0.80f
@@ -723,7 +717,6 @@ internal class UnifiedContextEngine(
         private const val MAX_GRAPH_CONCEPTS = 8
         private const val MAX_GRAPH_QUERY_CONCEPTS = 6
         private const val MAX_GRAPH_RESULTS = 24
-        private const val MAX_DOCUMENT_RECALL_CHUNKS = 6
         private const val MIN_DOCUMENT_SIMILARITY = 0.28f
         private val CONCEPT_PATTERN = Regex("""[\p{L}]{5,}""")
         private val GRAPH_STOP_WORDS = setOf(
@@ -743,11 +736,49 @@ internal data class DocumentTextChunk(
     val text: String
 )
 
-/** Bounded structural chunking; preserves PDF page markers and Markdown headings. */
+/** Structural chunking of the whole document; preserves PDF page markers and Markdown headings. */
 internal object DocumentTextChunker {
+    /** The most document text one request carries, as the gateway accepts it. A document within it is sent as it is. */
+    const val WHOLE_CHARS = 40_000
     private const val CHUNK_CHARS = 1_200
     private const val OVERLAP_CHARS = 160
-    private const val MAX_CHUNKS = 80
+    /** Each candidate costs one embedding on the phone while the person waits. */
+    private const val MAX_CANDIDATES = 80
+    private val pageMarker = Regex("^Halaman\\s+(\\d+)\\s*:", RegexOption.IGNORE_CASE)
+    private val headingMarker = Regex("^#{1,3}\\s+(.+)$")
+    private val word = Regex("[\\p{L}\\p{N}]{3,}")
+
+    /** The parts worth ranking: those that share words with the question, then parts spread over the whole document. */
+    fun candidates(question: String, all: List<DocumentTextChunk>): List<DocumentTextChunk> {
+        if (all.size <= MAX_CANDIDATES) return all
+        val asked = words(question)
+        val matching = all.map { it to words(it.text).count(asked::contains) }.filter { it.second > 0 }
+            .sortedByDescending { it.second }.take(MAX_CANDIDATES / 2).map { it.first.index }
+        val chosen = matching.toMutableSet()
+        val spread = MAX_CANDIDATES - chosen.size
+        repeat(spread) { chosen += (it.toLong() * all.size / spread).toInt() }
+        return all.filter { it.index in chosen }
+    }
+    private fun words(text: String) = word.findAll(text.lowercase(java.util.Locale.ROOT)).map { it.value }.toSet()
+
+    /** The best parts first, when no embedding is available on this phone. */
+    fun lexical(question: String, documentText: String, documentName: String): UnifiedContextEngine.DocumentRecall {
+        val all = chunk(documentText)
+        val asked = words(question)
+        return render(all.sortedByDescending { words(it.text).count(asked::contains) }, all.size, documentName, WHOLE_CHARS, 0)
+    }
+
+    /** The first of [ranked] that fit in [maxChars], in the order of the document. Says so when parts are missing. */
+    fun render(ranked: List<DocumentTextChunk>, total: Int, documentName: String, maxChars: Int, elapsedMs: Long): UnifiedContextEngine.DocumentRecall {
+        if (ranked.isEmpty()) return UnifiedContextEngine.DocumentRecall("", 0, 0, 0)
+        val name = documentName.filterNot { Character.isISOControl(it) }.take(120).ifBlank { "Document" }
+        fun section(chunk: DocumentTextChunk) = "[Document source: " + name + " · " + chunk.location + "]\n" + chunk.text + "\n\n"
+        var room = maxChars - NOTE_CHARS
+        val chosen = ranked.filter { chunk -> (section(chunk).length <= room).also { if (it) room -= section(chunk).length } }.sortedBy { it.index }
+        val note = if (chosen.size < total) "[Excerpts: " + chosen.size + " of " + total + " parts of the document. The other parts are not included.]\n\n" else ""
+        return UnifiedContextEngine.DocumentRecall((note + chosen.joinToString("") { section(it) }).trim(), total, chosen.size, elapsedMs)
+    }
+    private const val NOTE_CHARS = 120
 
     fun chunk(input: String): List<DocumentTextChunk> {
         val source = input.replace("\u0000", "").trim()
@@ -761,8 +792,8 @@ internal object DocumentTextChunker {
             body.setLength(0)
         }
         for (line in source.lines()) {
-            val page = Regex("^Halaman\\s+(\\d+)\\s*:", RegexOption.IGNORE_CASE).find(line.trim())
-            val heading = Regex("^#{1,3}\\s+(.+)$").find(line.trim())
+            val page = pageMarker.find(line.trim())
+            val heading = headingMarker.find(line.trim())
             if (page != null || heading != null) {
                 flush()
                 location = if (page != null) "Page " + page.groupValues[1]
@@ -774,14 +805,13 @@ internal object DocumentTextChunker {
         val chunks = mutableListOf<DocumentTextChunk>()
         for ((section, text) in sections) {
             var start = 0
-            while (start < text.length && chunks.size < MAX_CHUNKS) {
+            while (start < text.length) {
                 val end = minOf(text.length, start + CHUNK_CHARS)
                 val value = text.substring(start, end).trim()
                 if (value.isNotBlank()) chunks += DocumentTextChunk(chunks.size, section, value)
                 if (end >= text.length) break
                 start = (end - OVERLAP_CHARS).coerceAtLeast(start + 1)
             }
-            if (chunks.size >= MAX_CHUNKS) break
         }
         return chunks
     }

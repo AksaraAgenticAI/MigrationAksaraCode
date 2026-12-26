@@ -40,8 +40,8 @@ class TodayV3ReliabilityTest {
           "commit":{"message":"feature update","committer":{"date":"2026-11-15T12:00:00Z"},
           "author":{"name":"Builder"}}}],
           "workflow_runs":[
-          {"head_sha":"123456789abcdef","name":"Web Audit","status":"completed","conclusion":"success"},
-          {"head_sha":"123456789abcdef","name":"AKSARA Android Full Linux (owner)","status":"completed",
+          {"head_sha":"123456789abcdef","path":".github/workflows/web-audit.yml","status":"completed","conclusion":"success"},
+          {"head_sha":"123456789abcdef","path":".github/workflows/aksara-cortex-preview.yml","status":"completed",
            "conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/123"}],
           "events":[]}"""
         assertEquals("Gagal",TodayParsers.commit(json).ci)

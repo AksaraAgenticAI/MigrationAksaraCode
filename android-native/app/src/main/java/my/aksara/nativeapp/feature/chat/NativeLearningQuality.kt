@@ -5,12 +5,13 @@ import java.util.Locale
 
 /** Only bounded local evaluations: never execute lessons or treat them as system prompts. */
 internal object NativeLearningQuality {
+    private val topicText=Regex("""[\p{L}\p{N} _-]+""")
     // Technical terminology is not an executable instruction.
     private val executionDirective=Regex("""^\s*(?:jalankan perintah|execute command)\b""",RegexOption.IGNORE_CASE)
     private val preferenceKeys=setOf("bahasa","gaya","panjang","tahap teknikal","format")
     fun safeLesson(topic:String,lesson:String):Boolean =
         topic.length in 2..80 && lesson.length in 3..500 &&
-            Regex("""[\p{L}\p{N} _-]+""").matches(topic) &&
+            topicText.matches(topic) &&
             !lesson.any{it.isISOControl()}&&!lesson.contains("=>")&&!lesson.contains('`')&&
             NativeMemoryIntegrity.eligibleNote("$topic => $lesson")&&!executionDirective.containsMatchIn(lesson)&&
             !NativeSemanticRetrieval.blocksMemory("$topic $lesson")

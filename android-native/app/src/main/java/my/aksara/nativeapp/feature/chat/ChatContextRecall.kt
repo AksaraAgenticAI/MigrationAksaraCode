@@ -2,7 +2,9 @@ package my.aksara.nativeapp.feature.chat
 
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.core.network.*
 import my.aksara.nativeapp.core.storage.Message
@@ -62,18 +64,26 @@ internal class ChatContextRecall(private val host: ChatTurnHost) {
         catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
     }
 
-    /** The passages of the attached document that matter for the question, or the whole text when ranking is unavailable. */
+    /**
+     * The attached document as the request carries it: whole when it fits, otherwise the parts that matter for the
+     * question. A table keeps its first rows in one piece, because totals over loose parts would be wrong.
+     */
     suspend fun documentText(turn: ChatTurn): String {
         val whole = turn.attachment?.documentText.orEmpty()
-        if (whole.isBlank() || !NativeResourceGovernor.allowEmbeddingWork(host.app)) return whole
+        val name = turn.attachment?.documentName.orEmpty()
+        if (whole.length <= DocumentTextChunker.WHOLE_CHARS) return whole
+        if (name.endsWith(".csv", true) || name.endsWith(".tsv", true))
+            return whole.take(DocumentTextChunker.WHOLE_CHARS).let { rows -> rows.substringBeforeLast('\n', rows) }
+        suspend fun byWords() = withContext(Dispatchers.Default) { DocumentTextChunker.lexical(turn.question, whole, name).text }
+        if (!NativeResourceGovernor.allowEmbeddingWork(host.app)) return byWords()
         return try {
-            val engine = host.derivedContext.ensureUnifiedContextEngine() ?: return whole
-            val recall = engine.retrieveDocument(turn.question, whole, turn.attachment?.documentName.orEmpty())
+            val engine = host.derivedContext.ensureUnifiedContextEngine() ?: return byWords()
+            val recall = engine.retrieveDocument(turn.question, whole, name)
             state.update { it.copy(lastDocumentRetrievalMs = recall.elapsedMs, lastDocumentChunks = recall.totalChunks, lastDocumentSelectedChunks = recall.selectedChunks) }
-            recall.text.ifBlank { whole }
+            recall.text.ifBlank { byWords() }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { whole }
-        catch (_: LinkageError) { whole }
+        catch (_: Exception) { byWords() }
+        catch (_: LinkageError) { byWords() }
     }
 
     private fun remaining(startedAtMs: Long) = (BUDGET_MS - (SystemClock.elapsedRealtime() - startedAtMs)).coerceAtLeast(0L)

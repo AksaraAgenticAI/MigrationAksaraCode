@@ -7,9 +7,9 @@ internal object OwnerMemoryReply {
     fun text(available: Boolean, failed: Boolean, saved: Boolean, management: Boolean, entries: List<String>,
         label: (english: String, malay: String) -> String): String = when {
         !available -> label("Memory is unavailable or off. Nothing was saved.", "Memori tidak tersedia atau dimatikan. Tiada maklumat disimpan.")
-        failed -> label("I could not confirm this memory change. Check Memory Summary or try again.",
-            "Aku belum dapat mengesahkan perubahan memori ini. Tiada pengesahan simpanan diberikan. Semak Memory Summary atau cuba semula.")
-        saved && management -> label("The memory change is confirmed in Memory Summary.", "Perubahan memori disahkan dalam Memory Summary.")
+        failed -> label("I could not confirm this memory change. Check Dreaming Memory or try again.",
+            "Aku belum dapat mengesahkan perubahan memori ini. Tiada pengesahan simpanan diberikan. Semak Dreaming Memory atau cuba semula.")
+        saved && management -> label("The memory change is confirmed in Dreaming Memory.", "Perubahan memori disahkan dalam Dreaming Memory.")
         saved -> label("Saved in Aksara's memory:\n", "Disimpan dalam memori Aksara:\n") + entries.joinToString("\n") { it.substringAfter("] ").replace(" => ", ": ") } +
             label("\nConfirmed in the memory on this device.", "\nButiran ini disahkan dalam memori setempat.")
         else -> label("This is not saved. Say clearly what to remember, and leave out sensitive details.",

@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.update
 
+import my.aksara.nativeapp.core.storage.hex
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -211,4 +212,3 @@ internal fun copyVerified(input:InputStream,release:UpdateRelease,check:()->Unit
     }
     if(total!=release.bytes||digest.digest().hex()!=release.sha256)throw UpdateException(UpdateProblem.DAMAGED)
 }
-internal fun ByteArray.hex()=joinToString(""){"%02x".format(it.toInt() and 255)}

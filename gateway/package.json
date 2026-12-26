@@ -5,9 +5,6 @@
   "dependencies": {
     "@netlify/blobs": "11.1.15"
   },
-  "devDependencies": {
-    "fake-indexeddb": "6.2.9"
-  },
   "scripts": {
     "test": "node --test tests/*.test.cjs"
   }

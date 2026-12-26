@@ -63,7 +63,7 @@ test("Audio and Chat are the names in both languages while stored section ids st
  assert.match(directory,/AksaraSettingsRow\("Audio","headphones",\{notice="";expanded="Voice & Audio"\}/);
  assert.match(directory,/AksaraSettingsRow\("Chat","chat-module",\{notice="";expanded="Chat & Lampiran"\}/);
  assert.match(settings,/"Voice & Audio"->"Audio"/);
- assert.match(settings,/else->"Chat"\}/);
+ assert.match(settings,/if\(memoryPage\.isBlank\(\)\)"Chat" else MemoryPages\.title\(memoryPage\)/);
  for(const old of ["Suara & Audio","Chat & Attachments"])assert.ok(!sources().some(s=>s.includes(old)),old);
  // Sessions returns to the Chat page through the unchanged id; a saved state restores the same page.
  assert.ok(read(chat+"AksaraScreen.kt").includes('"settings:Chat & Lampiran"'));

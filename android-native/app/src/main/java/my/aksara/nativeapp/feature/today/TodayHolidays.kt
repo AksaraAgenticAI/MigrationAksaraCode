@@ -78,7 +78,8 @@ internal class TodayHolidayRepository(context:Context) {
         fun cached():TodayHolidayFeed?=old?.let {
             runCatching { TodayHolidayFeed(TodayHolidayParser.parse(it),true) }.getOrNull()
         }
-        if(System.currentTimeMillis()-last<24*60*60_000L)cached()?.let { return@withContext it }
+        // A clock that was once set ahead must not keep this year's list for good.
+        if(System.currentTimeMillis()-last in 0 until 24*60*60_000L)cached()?.let { return@withContext it }
         runCatching {
             val url="https://malaysia-holiday.dydxsoft.my/api/v1/holidays?year="+year+
                 "&state="+state

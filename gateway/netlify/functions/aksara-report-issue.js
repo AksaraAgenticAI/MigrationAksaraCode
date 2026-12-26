@@ -38,6 +38,18 @@ function cleanText(value, max) {
   if (typeof value !== "string") return "";
   return redact(value).slice(0, max).trim();
 }
+// Every report becomes a public issue, so one address may send three in an hour. The entrypoint adds Netlify's own limit.
+const HOUR_MS = 3600000;
+const sent = new Map();
+function limited(event, now = Date.now()) {
+  const ip = String(event.headers?.["x-nf-client-connection-ip"] || "unknown").split(",")[0];
+  for (const [key, times] of sent) if (now - times.at(-1) >= HOUR_MS) sent.delete(key);
+  const times = (sent.get(ip) || []).filter(at => now - at < HOUR_MS);
+  if (times.length >= 3) return true;
+  sent.set(ip, [...times, now]);
+  if (sent.size > 2000) sent.delete(sent.keys().next().value);
+  return false;
+}
 async function github(path, token, options = {}) {
   const res = await fetch(API + path, {
     ...options,
@@ -109,6 +121,7 @@ exports.handler = async event => {
   if (report.error) return response(400, { error: report.error });
   const token = process.env.AKSARA_GITHUB_ISSUES_TOKEN;
   if (!token) return response(503, { error: say("Reporting is not set up on the gateway.","Pelaporan belum dikonfigurasi pada backend.") });
+  if (limited(event)) return response(429, { error: say("Three reports an hour is the limit. Try again later.","Had tiga laporan sejam. Cuba lagi kemudian.") });
   try {
     for (const label of report.labels) await ensureLabel(label, token);
     const issue = await github(`/repos/${OWNER}/${REPO}/issues`, token, {
@@ -123,8 +136,4 @@ exports.handler = async event => {
 };
 exports.validate = validate;
 exports.redact = redact;
-exports.config = {
-  path: "/.netlify/functions/aksara-report-issue",
-  rateLimit: { windowLimit: 3, windowSize: 3600, aggregateBy: ["ip"] }
-};
 exports.handler=follow(exports.handler);

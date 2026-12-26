@@ -42,6 +42,25 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+    @Test fun aRestartReusesTheStoredIndexAndEmbedsOnlyWhatChanged()=runBlocking{
+        val index=FakeIndex();val graph=InMemoryKnowledgeGraphStore()
+        val archive=(1..5).flatMap{listOf(Message("u$it","user","question number$it",at=it*2L),Message("a$it","assistant",listOf("kucing","gajah","harimau","rusa","ikan")[it-1],at=it*2L+1))}
+        UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1",graph).prepareArchiveDreaming(archive,emptyList(),"before")
+        // The app was closed: a new engine and nothing in memory but the same stored index.
+        val same=FakeEmbedding()
+        assertEquals(UnifiedContextEngine.DreamingProgress(0,0),UnifiedContextEngine(index,same,"e5-test-v1",graph).prepareArchiveDreaming(archive,emptyList(),"before"))
+        assertEquals(0,same.calls)
+        // One turn was edited, one is gone and one is new.
+        val changed=archive.filterNot{it.id=="u2"||it.id=="a2"}.map{if(it.id=="a4")it.copy(text="corrected") else it}+
+            Message("u6","user","question number6",at=20)+Message("a6","assistant","burung",at=21)
+        val embedding=FakeEmbedding()
+        val progress=UnifiedContextEngine(index,embedding,"e5-test-v1",graph).prepareArchiveDreaming(changed,emptyList(),"after")
+        assertEquals(2,progress.indexed);assertEquals(0,progress.remaining);assertEquals(2,embedding.calls)
+        assertEquals(setOf("u1","u3","u4","u5","u6").map{hash(it)}.toSet(),index.sourceHashes)
+        assertEquals("Only what an old answer said is forgotten with it",listOf(true,false,false,true,true),
+            listOf("kucing","gajah","rusa","corrected","burung").map{graph.findNodeByNormalizedLabel("concept",hash(it))!=null})
+    }
+
     @Test fun e5NeighborhoodsExtendRecallOnlyWithIndependentSubjectEvidence()=runBlocking{
         val index=FakeIndex()
         val embedding=object:TextEmbeddingRuntime{
@@ -380,6 +399,23 @@ class UnifiedContextEngineTest {
         assertTrue(selected.any{it.id=="assistant-50"})
         assertTrue(selected.size<=24)
     }
+    @Test fun theEndOfALongDocumentIsFoundAndTheAnswerIsToldWhatIsMissing() = runBlocking {
+        val document = (1..400).joinToString("\n") { "# Part $it\n" + (if (it == 399) "the zirconium clause " else "ordinary words ").repeat(30) }
+        val engine = UnifiedContextEngine(FakeIndex(), FakeEmbedding(), "e5-test-v1")
+        val chunker = my.aksara.nativeapp.feature.chat.DocumentTextChunker
+        val all = chunker.chunk(document)
+        assertEquals(400, all.size)
+        val candidates = chunker.candidates("what does the zirconium clause say", all)
+        assertTrue(candidates.size <= 80)
+        assertTrue(candidates.any { it.location == "Part 399" })
+        assertTrue(candidates.any { it.location == "Part 1" })
+        for (recall in listOf(chunker.lexical("zirconium clause", document, "long.txt"), engine.retrieveDocument("needle query", document, "long.txt"))) {
+            assertTrue(recall.text.length <= chunker.WHOLE_CHARS)
+            assertTrue(recall.text.startsWith("[Excerpts: ${recall.selectedChunks} of 400 parts"))
+        }
+        assertTrue(chunker.lexical("zirconium clause", document, "long.txt").text.contains("zirconium"))
+        engine.close()
+    }
     @Test fun documentChunkerKeepsMarkdownSectionNamesAndBoundsChunkCount() {
         val source = "# First section\n" + "alpha ".repeat(900) + "\n## Second section\nbeta"
         val chunks = my.aksara.nativeapp.feature.chat.DocumentTextChunker.chunk(source)
@@ -524,7 +560,7 @@ class UnifiedContextEngineTest {
     }
 
     private class FakeIndex : VectorIndex {
-        private data class Row(val version: String, val vector: FloatArray)
+        private data class Row(val version: String, val vector: FloatArray, val content: String = "")
         private val rows = linkedMapOf<String, Row>()
         var modelVersion: String? = null
         var clearCount = 0
@@ -534,6 +570,13 @@ class UnifiedContextEngineTest {
             this.modelVersion = modelVersion
             rows[hash(sourceId)] = Row(modelVersion, VectorMath.normalized(vector))
         }
+
+        override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray, content: String) {
+            upsert(sourceId, modelVersion, vector)
+            rows[hash(sourceId)] = rows.getValue(hash(sourceId)).copy(content = content)
+        }
+        override fun contents(modelVersion: String) = rows.filterValues { it.version == modelVersion && it.content.isNotEmpty() }.mapValues { it.value.content }
+        override fun deleteHashes(sourceHashes: Collection<String>) = sourceHashes.count { rows.remove(it) != null }
 
         override fun search(query: FloatArray, modelVersion: String, limit: Int): List<VectorMatch> =
             rows.mapNotNull { (id, row) ->

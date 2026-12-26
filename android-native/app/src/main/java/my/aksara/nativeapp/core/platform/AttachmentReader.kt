@@ -210,9 +210,9 @@ object AttachmentReader {
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
             BitmapFactory.decodeByteArray(raw,0,raw.size,bounds)
             require(bounds.outWidth in 1..16_000 && bounds.outHeight in 1..16_000){"Image is invalid or its dimensions are not supported."}
+            // Many apps save a WebP or PNG picture under a .jpg name. What the bytes are is what is sent.
             val detected=bounds.outMimeType.orEmpty()
-            require(detected==mime){"Image MIME type does not match its actual content."}
-            return mime to raw
+            if(detected in inlineMedia)return detected to raw
         }
         require(mime!="image/gif") { "Animated GIF is too large to send directly (3.6 MB)." }
         require(mime in supportedImages) { "Image format is not supported." }

@@ -45,7 +45,6 @@ internal object BackupSettings {
         "aksara_appearance_v1" to mapOf("theme" to S,"language" to S,"icon" to S,"custom_icon_ink" to B,"accent" to S,"wallpaper" to S,"color_tokens_v2" to B,
             "icon_default_white_v1" to B,"sound_effects" to B,"haptic_feedback" to B,"liquid_touch" to B,"gravity_chat" to B,"video_width" to I,"video_height" to I),
         "aksara_local_account_v1" to mapOf("display_name" to S),
-        "aksara_prayer_alarms" to mapOf("enabled" to B,"modes" to S,"early" to B),
         "aksara_voice" to mapOf("captions_visible" to B,"push_to_talk" to B,"personality" to S,"spoken_language" to S),
         "aksara_writing" to mapOf("sound" to B,"haptics" to B,"no-backspace" to B),
         "aksara_native_thinking" to mapOf("mode" to S),

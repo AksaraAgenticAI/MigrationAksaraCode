@@ -65,7 +65,7 @@ internal object SemanticNativeActions {
             "today.crypto"->NativeToolRouter.Request(NativeToolRouter.Tool.CRYPTO,
                 prompt.split(',').map{it.trim()}.filter{it.isNotEmpty()}.distinct().ifEmpty{NativeActionSchema.cryptoSymbols}.joinToString(","),true)
             "today.github"->NativeToolRouter.Request(NativeToolRouter.Tool.COMMIT,
-                if(prompt=="gateway")my.aksara.nativeapp.feature.today.TodayDevelopmentSource.GATEWAY_BRANCH else my.aksara.nativeapp.feature.today.TodayDevelopmentSource.ANDROID_BRANCH,true)
+                if(prompt=="gateway")my.aksara.nativeapp.feature.today.TodayDevelopmentSource.GATEWAY else my.aksara.nativeapp.feature.today.TodayDevelopmentSource.ANDROID_BRANCH,true)
             // Device-location live facts: only when no place was named. The tool itself checks the location
             // permission and reports honestly when it is not granted; coordinates never leave for inference.
             "live.weather"->if(prompt.isNotEmpty())null else when(action.args.optString("when")){

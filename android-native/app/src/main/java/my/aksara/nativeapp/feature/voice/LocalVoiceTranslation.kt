@@ -6,7 +6,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.nio.file.Files
@@ -49,7 +48,7 @@ internal object LocalVoiceTranslation {
     val languages=linkedMapOf("ms" to "Malay","en" to "English","ar" to "Arabic","zh" to "Chinese","ja" to "Japanese","ko" to "Korean","ta" to "Tamil","id" to "Indonesian","fr" to "French","de" to "German")
     private const val ROOT="translation-packs-v1"
     private val modelLock=Mutex()
-    private val http by lazy{OkHttpClient.Builder().followRedirects(false).connectTimeout(20,TimeUnit.SECONDS).readTimeout(60,TimeUnit.SECONDS).build()}
+    private val http by lazy{my.aksara.nativeapp.core.network.SharedHttp.builder().followRedirects(false).connectTimeout(20,TimeUnit.SECONDS).readTimeout(60,TimeUnit.SECONDS).build()}
     @Volatile private var manifest:Map<String,List<TranslationPackFile>>?=null
     private fun packs(context:Context)=manifest?:TranslationPackManifest.parse(
         context.assets.open("translation-packs/packs.tsv").bufferedReader().use{it.readText()}).also{manifest=it}

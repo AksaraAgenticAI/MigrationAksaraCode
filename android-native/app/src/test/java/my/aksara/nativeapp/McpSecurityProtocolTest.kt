@@ -241,6 +241,10 @@ class McpSecurityProtocolTest {
         }
     }
 
+    @Test fun onlyAnAnswerThatProvesNothingRanMayBeFollowedByASecondCall() {
+        assertEquals(listOf(401, 404), listOf(400, 401, 403, 404, 408, 409, 429, 500, 502, 503, 504)
+            .filter { my.aksara.nativeapp.core.mcp.McpHttpFailure(it).beforeExecution })
+    }
     @Test fun rejectsRedirectsAndOversizedHttpBodies(): Unit = runBlocking {
         val server = MockWebServer()
         server.start()

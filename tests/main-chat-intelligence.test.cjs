@@ -36,7 +36,10 @@ test("Provider status normalizes contradictory evidence",()=>{
 test("Stale foreground stop does not terminate current chat",()=>{
  const s=read("feature/chat/ChatForegroundService.kt");
  assert.ok(s.includes("else if(active==null)stopSelf(startId)"));
- assert.ok(s.includes("if(id==null||id!=active){if(active==null)"));
+ // A late start serves the turn that is running, and only stops the service when none is.
+ assert.ok(s.includes("val id=active?:requested?:run{stopSelf(startId);return START_NOT_STICKY}"));
+ assert.match(s,/startForeground\(ID[^\n]*\n\s*promoted=true\s*if\(active==null\)\{stopForeground\(STOP_FOREGROUND_REMOVE\);stopSelf\(startId\)/);
+ assert.match(s,/active=null\s*(?:\/\/[^\n]*\s*)?if\(promoted\)context\.stopService/);
 });
 test("Complete response is bounded explicitly and evidence deduplicated",()=>{
  const a=read("core/network/ChatApi.kt");
@@ -106,7 +109,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
 
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));
- const aboutCortex=cortex.slice(cortex.indexOf('private fun CortexAbout()'),cortex.indexOf('internal fun CortexStorageBrowser('));
+ const aboutCortex=cortex.slice(cortex.indexOf('private fun CortexAbout('),cortex.indexOf('internal fun CortexStorageBrowser('));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(aboutCortex,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
 });
@@ -212,7 +215,8 @@ test("PDF document intelligence stays local and bounded before semantic retrieva
  assert.match(ocr,/PdfRenderer/);
  assert.match(ocr,/minOf\(total,3\)/);
  assert.match(context,/retrieveDocument\(/);
- assert.match(context,/MAX_CHUNKS = 80/);
+ assert.match(context,/MAX_CANDIDATES = 80/);
+ assert.match(context,/WHOLE_CHARS = 40_000/);
 });
 
 

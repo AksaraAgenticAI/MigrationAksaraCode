@@ -32,10 +32,10 @@ class AksaraMemoryProfileTest{
         assertEquals(evidence,DreamingKnowledge.decode(stored.lines().last()))
         assertEquals(stored,DreamingKnowledge.merge(stored,listOf(evidence.copy(provider="gpt",source="answer-2")),emptySet()))
         assertEquals(AksaraMemoryProfile.sections(owner),AksaraMemoryProfile.ownerSummarySections(stored))
-        val view=memoryPresentationSections(stored,true)
-        assertEquals(listOf("Identity: Danish Hakimi"),view.first().entries)
-        assertEquals("Provider Knowledge",view.last().title)
-        assertTrue(view.last().entries.single().endsWith("Unverified"))
+        val view=MemoryBook.entries(stored)
+        assertEquals(listOf("Danish Hakimi"),view.filter{it.dream==null}.map{it.text})
+        assertEquals(listOf(MemoryBook.Group.KNOWLEDGE),view.filter{it.dream!=null}.map{it.group})
+        assertTrue(AksaraMemoryProfile.sections(stored).last().entries.single().endsWith("Belum disahkan"))
         assertFalse(AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",stored,true).orEmpty().contains("vector index"))
     }
 
@@ -57,7 +57,7 @@ class AksaraMemoryProfileTest{
         val restored=AksaraContinuousLearning.restore(stale)
         assertFalse(restored.memoryNotes.contains("Selangor"))
         assertTrue(restored.memoryNotes.contains("Tempat kerja => Penang"))
-        assertEquals(listOf("Workplace: Penang"),memoryPresentationSections(restored.memoryNotes,true).single().entries)
+        assertEquals(listOf("Tempat kerja" to "Penang"),MemoryBook.entries(restored.memoryNotes).map{it.topic to it.text})
     }
 
     @Test fun unverifiedProviderContentCannotEnterOrdinaryMemoryContext(){
@@ -393,6 +393,7 @@ class AksaraMemoryProfileTest{
 
     @Test fun generalMemoryManagementProposalsUseTheExistingNotesNotAFieldWhitelist(){
         val notes="[Pengetahuan pengguna] Projek utama => Cedar\n[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] lokasi => Selangor"
+        assertTrue(AksaraMemoryProfile.isManagementRequest("simpan dalam dreaming memory, ganti editor Helix dengan Vim"))
         val q="simpan dalam memory summary, ganti editor Helix dengan Vim"
         assertTrue(AksaraMemoryProfile.isExplicitSave(q))
         assertEquals(notes,AksaraMemoryProfile.learn(notes,q))

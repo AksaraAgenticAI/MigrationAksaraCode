@@ -30,7 +30,9 @@ internal class PublicProviderHealth(
         /** Images can be refused while text works, so that pause is separate. */
         var imagesUntil:Long=0,var imagesAt:Long=0,var evidence:Evidence=Evidence(),
         /** The current pause is a wait the endpoint confirmed, so it may outlast a day. */
-        var confirmed:Boolean=false)
+        var confirmed:Boolean=false,
+        /** Outages and silences in a row. Each doubles the next pause, so a dead model stops being the first one asked. */
+        var strikes:Int=0,var successAt:Long=0)
     private class State(
         var cooldownUntil:Long=0,var http:Int?=null,var reason:String="",var checkedAt:Long=0,
         var successes:Double=0.0,var failures:Double=0.0,var firstTokenMs:Double?=null,
@@ -97,7 +99,7 @@ internal class PublicProviderHealth(
         fun averaged(old:Double?)=old?.let{it*0.7+firstTokenMs*0.3}?:firstTokenMs.toDouble()
         s.firstTokenMs=averaged(s.firstTokenMs)
         s.successAt=at;s.checkedAt=at;s.model=model;s.http=200;s.reason="session_inference";s.cooldownUntil=0
-        if(model.isNotEmpty())s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=0;it.firstTokenMs=averaged(it.firstTokenMs);if(images){it.imagesUntil=0;it.imagesAt=at}}
+        if(model.isNotEmpty())s.models.getOrPut(model){ModelState()}.let{it.cooldownUntil=0;it.strikes=0;it.successAt=at;it.firstTokenMs=averaged(it.firstTokenMs);if(images){it.imagesUntil=0;it.imagesAt=at}}
         persist()
     }
     /** The endpoint answered but reported that this was the last request of its current allowance. */
@@ -120,9 +122,14 @@ internal class PublicProviderHealth(
         }
         val scope=if(modelOnly)Scope.MODEL else scope(id,model,http,reason,s)
         s.failedAt=at;s.checkedAt=at
-        val until=at+(retryAfterSeconds?.let{wait(it,confirmed)}?:pause(id,http,reason,s,at).coerceIn(1_000L,DAY_MS))
         val m=s.models.getOrPut(model){ModelState()}
-        m.cooldownUntil=maxOf(m.cooldownUntil,until);m.confirmed=confirmed;m.http=http;m.failedAt=at
+        val pause=pause(id,http,reason,s,at).coerceIn(1_000L,DAY_MS)
+        val until=at+(retryAfterSeconds?.let{wait(it,confirmed)}?:pause)
+        // The endpoint's own pause stays short; only the model that keeps failing waits longer each time.
+        val struck=id!=GATEWAY&&(http?:0)>=500||http==null&&reason!="unreachable"
+        if(struck)m.strikes=if(at-m.failedAt>DAY_MS)1 else m.strikes+1
+        val longer=if(struck&&retryAfterSeconds==null)at+minOf(pause shl (m.strikes-1).coerceIn(0,10),maxOf(pause,LONGEST_STRIKE_MS)) else until
+        m.cooldownUntil=maxOf(m.cooldownUntil,longer);m.confirmed=confirmed;m.http=http;m.failedAt=at
         if(scope==Scope.PROVIDER){
             s.failures=s.failures*DECAY+1;s.successes*=DECAY
             s.http=http;s.reason=reason;s.model=model;s.cooldownUntil=maxOf(s.cooldownUntil,until);s.confirmed=confirmed
@@ -171,7 +178,7 @@ internal class PublicProviderHealth(
         val at=now()
         states.values.forEach{s->
             if(s.http==null&&s.cooldownUntil>at)s.cooldownUntil=0
-            s.models.values.forEach{m->if(m.http==null&&m.cooldownUntil>at&&m.failedAt>0)m.cooldownUntil=0}
+            s.models.values.forEach{m->if(m.http==null&&m.failedAt>0){m.strikes=0;if(m.cooldownUntil>at)m.cooldownUntil=0}}
         }
         persist()
     }
@@ -207,7 +214,18 @@ internal class PublicProviderHealth(
         return value.coerceIn(0.02,1.0)
     }
 
-    fun reliability(id:String):Double=synchronized(lock){val s=state(id);(s.successes+2)/(s.successes+s.failures+2.5)}
+    /** Old failures fade: an endpoint that was down yesterday would otherwise never be chosen, and so never be seen to work again. */
+    fun reliability(id:String):Double=synchronized(lock){val s=state(id);(s.successes+2)/(s.successes+s.failures*fresh(s.failedAt,FAILURE_HALF_LIFE_MS)+2.5)}
+    private fun fresh(at:Long,halfLifeMs:Long)=Math.pow(0.5,(now()-at).coerceAtLeast(0)/halfLifeMs.toDouble())
+    /**
+     * [firstTokenMs] for choosing a route. A slow measurement drifts back to [neutral] with age so the route is measured
+     * again some day; a fast one is believed until the next answer corrects it.
+     */
+    fun expectedFirstTokenMs(id:String,model:String?,neutral:Double):Double?=synchronized(lock){
+        val s=state(id);val m=model?.let{s.models[it]}
+        val measured=(if(model==null)s.firstTokenMs else m?.firstTokenMs)?:return null
+        if(measured<=neutral)measured else neutral+(measured-neutral)*fresh(m?.successAt?.takeIf{it>0}?:s.successAt,LATENCY_HALF_LIFE_MS)
+    }
     fun firstTokenMs(id:String,model:String?=null):Double?=synchronized(lock){state(id).let{s->if(model==null)s.firstTokenMs else s.models[model]?.firstTokenMs}}
     fun lastUsed(id:String,model:String):Long=synchronized(lock){state(id).models[model]?.recent?.lastOrNull()?:0L}
     /** A completed answer on this installation is the only proof that a public route works from this network. */
@@ -237,15 +255,17 @@ internal class PublicProviderHealth(
 
     private fun persist(){
         val out=JSONObject()
+        val perModel=PublicProviderCatalog.providers.filter{p->p.limits.any{it.perModel}}.mapTo(HashSet()){it.id}
         states.forEach{(id,s)->out.put(id,JSONObject()
             .put("until",s.cooldownUntil).put("confirmed",s.confirmed).put("http",s.http?:JSONObject.NULL).put("reason",s.reason).put("checked",s.checkedAt)
             .put("ok",s.successes).put("fail",s.failures).put("ttft",s.firstTokenMs?:JSONObject.NULL)
             .put("okAt",s.successAt).put("model",s.model).put("failAt",s.failedAt).put("day",s.day).put("count",s.dayCount)
             .put("recent",JSONArray(s.recent.toList().takeLast(MAX_RECENT)))
             .put("models",JSONObject().also{rows->s.models.forEach{(model,m)->
-                if(maxOf(m.cooldownUntil,m.imagesUntil)>now()||m.firstTokenMs!=null||m.imagesAt>0||!m.evidence.empty)
+                if(maxOf(m.cooldownUntil,m.imagesUntil)>now()||m.firstTokenMs!=null||m.imagesAt>0||m.strikes>0||id in perModel&&m.recent.isNotEmpty()||!m.evidence.empty)
                 rows.put(model,JSONObject().put("until",m.cooldownUntil).put("confirmed",m.confirmed).put("http",m.http?:JSONObject.NULL).put("failAt",m.failedAt).put("ttft",m.firstTokenMs?:JSONObject.NULL)
-                    .put("imagesUntil",m.imagesUntil).put("imagesAt",m.imagesAt).put("evidence",m.evidence.json()))}}))}
+                    .put("imagesUntil",m.imagesUntil).put("imagesAt",m.imagesAt).put("evidence",m.evidence.json())
+                    .put("strikes",m.strikes).put("okAt",m.successAt).also{row->if(id in perModel)row.put("recent",JSONArray(m.recent.toList().takeLast(MAX_RECENT)))})}}))}
         runCatching{save(out.toString())}
     }
     private fun restore(data:JSONObject){
@@ -270,7 +290,10 @@ internal class PublicProviderHealth(
                 if(row!=null&&PersonalProviderCatalog.validModel(model))s.models[model]=ModelState(row.optLong("until").coerceAtMost(longest(row)),
                     (row.opt("http") as? Number)?.toInt(),(row.opt("ttft") as? Number)?.toDouble(),row.optLong("failAt").coerceAtMost(at),
                     imagesUntil=row.optLong("imagesUntil").coerceAtMost(at+DAY_MS),imagesAt=row.optLong("imagesAt").coerceAtMost(at),
-                    evidence=row.optJSONObject("evidence")?.let{Evidence.of(it,at)}?:Evidence(),confirmed=row.optBoolean("confirmed"))}}
+                    evidence=row.optJSONObject("evidence")?.let{Evidence.of(it,at)}?:Evidence(),confirmed=row.optBoolean("confirmed"),
+                    strikes=row.optInt("strikes").coerceIn(0,64),successAt=row.optLong("okAt").coerceAtMost(at)).also{m->
+                        // A published allowance per model is spent, whether or not the app was closed since.
+                        row.optJSONArray("recent")?.let{times->for(i in 0 until times.length())m.recent.addLast(times.optLong(i))};prune(m.recent,at)}}}
         }
     }
     companion object {
@@ -282,6 +305,9 @@ internal class PublicProviderHealth(
         private const val LONGEST_MS=QuotaReset.LONGEST_SECONDS*1000
         private val IMAGE_REFUSALS=setOf(400,415,422)
         private const val HISTORY_MS=HOUR_MS
+        private const val LONGEST_STRIKE_MS=2*HOUR_MS
+        private const val FAILURE_HALF_LIFE_MS=6*HOUR_MS
+        private const val LATENCY_HALF_LIFE_MS=DAY_MS
         private const val ONLINE_MS=15*MINUTE_MS
         private const val DECAY=0.85
         private const val FADE=0.95

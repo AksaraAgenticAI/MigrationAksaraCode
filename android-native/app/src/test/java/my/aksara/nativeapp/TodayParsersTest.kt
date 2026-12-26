@@ -13,7 +13,7 @@ class TodayParsersTest {
         val root=org.json.JSONObject()
         val check={my.aksara.nativeapp.feature.today.publishedApkStatus(root,sha,"Lulus")}
         assertEquals("Belum disahkan",check())
-        val release=org.json.JSONObject().put("tag_name","cortex-qa-$sha-123-1").put("target_commitish",sha)
+        val release=org.json.JSONObject().put("tag_name","aksara-$sha-123-1").put("target_commitish",sha)
             .put("published_at","2026-12-10T00:00:00Z").put("draft",true)
         val apk=org.json.JSONObject().put("name","Basic.apk").put("size",1024).put("state","uploaded")
         release.put("assets",org.json.JSONArray().put(apk))
@@ -25,8 +25,6 @@ class TodayParsersTest {
         apk.put("size",0)
         assertEquals("Belum disahkan",check())
         apk.put("size",1024)
-        assertEquals("Lulus",check())
-        release.put("tag_name","aksara-$sha-123-1")
         assertEquals("Lulus",check())
         release.put("tag_name","aksara-other-123-1")
         assertEquals("Belum disahkan",check())
@@ -129,7 +127,7 @@ class TodayParsersTest {
              "commit":{"message":"Fix Android\nextra details","committer":{"date":"2026-11-10T17:00:00Z"}}}],
             "workflow_runs":[
                 {"head_sha":"oldsha","status":"completed","conclusion":"failure"},
-                {"head_sha":"abcdef123456789","name":"AKSARA Android Full Linux (Owner APK)","status":"completed","conclusion":"success","html_url":"https://github.com/example/actions/runs/123"}
+                {"head_sha":"abcdef123456789","path":".github/workflows/android-source-check.yml@refs/heads/main","status":"completed","conclusion":"success","html_url":"https://github.com/example/actions/runs/123"}
             ]
         }""")
         assertEquals("abcdef1",result.sha.take(7))

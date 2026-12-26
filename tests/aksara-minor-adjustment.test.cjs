@@ -20,7 +20,7 @@ test("Minor adjustment menu positions are exact", () => {
 test("Aksara Linux Settings mirrors Report a Problem before About", () => {
   const linux = require("./lib/ui-source.cjs").cortexWorkspace();
   const settingsStart = linux.indexOf('CortexDialogState.SettingsMenu() {');
-  const settingsEnd = linux.indexOf('private fun CortexAbout()', settingsStart);
+  const settingsEnd = linux.indexOf('private fun CortexAbout(', settingsStart);
   assert.ok(settingsStart>0&&settingsEnd>settingsStart);
   const settings = linux.slice(settingsStart, settingsEnd);
   assert.ok(settings.indexOf('AksaraSettingsRow("Report a Problem"') < settings.indexOf('AksaraSettingsRow(uiLabel("About","Tentang"'));

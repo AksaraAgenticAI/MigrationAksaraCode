@@ -9,17 +9,25 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+private val previewBlocks=Regex("(?m)^\\s{0,3}(?:#{1,6}\\s+|>\\s?|[-+*]\\s+)")
+private val previewLinks=Regex("!?(?:\\[([^]\\n]*)\\])\\([^)]*\\)")
+private val previewMarks=Regex("\\*\\*([^*]+)\\*\\*|__([^_]+)__|~~([^~]+)~~")
+private val previewCode=Regex("`{1,3}([^`\\n]+)`{1,3}")
+private val previewEmphasis=Regex("\\*([^*\\n]+)\\*")
+private val previewFences=Regex("(?m)^\\s*(?:`{3,}|~{3,})[^\\n]*$")
+private val previewSpaces=Regex("\\s+")
+
 /** Display-only cleanup. Never rewrite the persisted message, search source, or copied text. */
 internal fun plainMessagePreview(source:String):String = source
-    .replace(Regex("(?m)^\\s{0,3}(?:#{1,6}\\s+|>\\s?|[-+*]\\s+)"),"")
-    .replace(Regex("!?(?:\\[([^]\\n]*)\\])\\([^)]*\\)"),"$1")
-    .replace(Regex("\\*\\*([^*]+)\\*\\*|__([^_]+)__|~~([^~]+)~~")) { m ->
+    .replace(previewBlocks,"")
+    .replace(previewLinks,"$1")
+    .replace(previewMarks) { m ->
         m.groupValues.drop(1).firstOrNull{it.isNotEmpty()}.orEmpty()
     }
-    .replace(Regex("`{1,3}([^`\\n]+)`{1,3}"),"$1")
-    .replace(Regex("\\*([^*\\n]+)\\*"),"$1")
-    .replace(Regex("(?m)^\\s*(?:`{3,}|~{3,})[^\\n]*$"),"")
-    .replace(Regex("\\s+")," ").trim()
+    .replace(previewCode,"$1")
+    .replace(previewEmphasis,"$1")
+    .replace(previewFences,"")
+    .replace(previewSpaces," ").trim()
 
 /** Tables, code fences and media need the available viewport, not a narrow text estimate. */
 internal fun messageNeedsWideLayout(value:String):Boolean =

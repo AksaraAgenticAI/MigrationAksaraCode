@@ -37,9 +37,6 @@ class MainActivity : ComponentActivity() {
     // Aksara asks for nothing at launch. Features request their own permission through this host.
     private var chatReady=false
     @Suppress("unused") private val permissionHost=AksaraPermissionHost(this){!vaultLocked.value}
-    private fun refreshForeground(){
-        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=!vaultLocked.value&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-    }
     private fun initializeStorage() {
         if (!android.os.Environment.isExternalStorageManager()) return
         lifecycleScope.launch {
@@ -88,7 +85,7 @@ class MainActivity : ComponentActivity() {
     }
     internal fun lockVault(){if(vaultEnabled.value){
         chatReady=false
-        my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;setVaultLocked(true);vaultStatus.value=""
+        setVaultLocked(true);vaultStatus.value=""
     }}
     private fun authenticateVault(success:()->Unit){
         if(authentication!=null)return
@@ -157,12 +154,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { NativeEntry.shortcuts(applicationContext) }
         }
-        refreshForeground()
         setContent {
             val request by launchRequest.collectAsStateWithLifecycle()
             val locked by vaultLocked.collectAsStateWithLifecycle()
             val notice by vaultStatus.collectAsStateWithLifecycle()
-            if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{setVaultLocked(false);refreshForeground()}}
+            if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{setVaultLocked(false)}}
             else {
                 AksaraApp(vm=my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application),nativeRequest=request,
                     onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null })
@@ -173,7 +169,6 @@ class MainActivity : ComponentActivity() {
                     delay(650L)
                     chatReady=true
                     my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this@MainActivity)
-                    refreshForeground()
                     // Chat has settled by now, and the person has not yet reached the Dashboard.
                     delay(1_500L)
                     AppWarmUp.start(applicationContext)
@@ -188,8 +183,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume(){super.onResume();leaveAppsBehind.isEnabled=!isTaskRoot;initializeStorage();refreshForeground();if(chatReady && !vaultLocked.value) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
-    override fun onPause(){my.aksara.nativeapp.feature.chat.DeviceLinkForeground.active.value=false;super.onPause()}
+    override fun onResume(){super.onResume();leaveAppsBehind.isEnabled=!isTaskRoot;initializeStorage();if(chatReady && !vaultLocked.value) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
     override fun onStop() {
         backgroundAt=android.os.SystemClock.elapsedRealtime()
         refreshCapturePolicy()

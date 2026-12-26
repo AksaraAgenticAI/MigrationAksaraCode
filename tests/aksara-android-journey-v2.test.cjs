@@ -73,7 +73,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.doesNotMatch(settings,/intelligencePage|intelligenceDetail|SettingsGroup\("Aksara Intelligence"/);
   assert.doesNotMatch(settings,/AksaraSettingsRow\(uiLabel\("Aksara Skills"|AksaraSettingsRow\(uiLabel\("Aksara Memory"|AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
   assert.doesNotMatch(settings,/AksaraSkillContent\(state\)/);
-  assert.match(settings,/AksaraMemoryContent\(state,onMemory\)/);
+  assert.match(settings,/AksaraMemoryContent\(state,memoryPage,\{memoryPage=it\},onMemory\)/);
   assert.match(settings,/AksaraSettingsLine\(uiLabel\("Session","Sesi"\),"history",null,Modifier\.aksaraBouncyClick\(enabled=canEdit,onClick=onSessions\),canEdit\)/);
   const search=readUi(chat+"AksaraSessionManager.kt");
   assert.doesNotMatch(search,/Aksara Skills|Aksara Memory|Aksara Engineering|Manage Memory & Session|Buka tetapan Memori dan Privasi/);
@@ -276,7 +276,7 @@ test("owner-only defaults enable context and memory without first-use dialog or 
 });
 
 
-test("context sharing governs cloud maintenance and device notes do not override neutral admission",()=>{
+test("context sharing governs cloud maintenance and no shared notes reach a request",()=>{
  const src=path.dirname(vmPath);
  const maintenance=fs.readFileSync(path.join(src,"ChatContextMaintenance.kt"),"utf8");
  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
@@ -284,6 +284,7 @@ test("context sharing governs cloud maintenance and device notes do not override
  assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptiveContextSharing\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
  assert.match(maintenance,/!hasPersonalSession&&AdaptiveContextSharing\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
- assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&\s*savedContext\.memoryEnabled/);
+ // Shared notes went with Device Link: nothing but this phone's own memory reaches a request.
+ assert.doesNotMatch(payload,/deviceLink|Nota bersama/);
  assert.match(recall,/turn\.question\.length !in 4\.\.1000 \|\| !savedContext\.memoryEnabled/);
 });

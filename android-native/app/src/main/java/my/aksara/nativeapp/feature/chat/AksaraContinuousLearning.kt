@@ -62,6 +62,26 @@ internal object AksaraContinuousLearning {
             learning = previous.learning.copy(factStamps = stamps))
     }
 
+    /** Notes what a background reading did. Readings close together are one dream. */
+    fun dreamed(before:SavedConversationContext,after:SavedConversationContext,now:Long=System.currentTimeMillis()):SavedConversationContext {
+        fun waiting(s:SavedConversationContext)=(s.learning.pendingMemorySources+s.learning.pendingDreamingAnswers).toSet()
+        fun rows(s:SavedConversationContext)=s.memoryNotes.lines().filter{it.isNotBlank()}.toSet()
+        val read=(waiting(before)-waiting(after)).size
+        val added=rows(after)-rows(before)
+        val known=NativeMemoryIntegrity.factKeys(before.memoryNotes)
+        // A disputed mark rewrites an old answer; that is neither new nor a change of what it says.
+        val old=before.memoryNotes.lineSequence().mapNotNull(DreamingKnowledge::decode).mapTo(mutableSetOf()){it.text to it.source}
+        val changed=added.count{line->NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it) in known}==true}
+        val learned=added.count{line->DreamingKnowledge.decode(line)?.let{(it.text to it.source) !in old}
+            ?:(NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it) !in known}!=false)}
+        if(read==0&&learned==0&&changed==0)return after
+        val last=after.learning.dreams.lastOrNull()?.takeIf{now-it.at in 0..ONE_DREAM_MS}
+        val record=DreamRecord(now,read+(last?.read?:0),learned+(last?.learned?:0),changed+(last?.changed?:0))
+        val dreams=((if(last==null)after.learning.dreams else after.learning.dreams.dropLast(1))+record).takeLast(LearningLedger.MAX_DREAMS)
+        return after.copy(learning=after.learning.copy(dreams=dreams))
+    }
+    private const val ONE_DREAM_MS=30L*60*1000
+
     /** Restore persisted data; only a legacy record or an explicit notes edit
      * may import skills from the editable projection. */
     fun restore(saved:SavedConversationContext):SavedConversationContext {
@@ -118,7 +138,7 @@ internal object AksaraContinuousLearning {
             l.skills.count{it.updatedAt>0&&now-it.updatedAt>staleMs},s.memoryNotes.length,l.events.takeLast(8).reversed(),
             l.skills.map{SkillMetric(it.topic,it.revision,it.uses,it.positive,it.negative,it.updatedAt>0&&now-it.updatedAt>staleMs,it.retired)},
             l.samples.filter{it.at in (now-86_400_000L)..now},l.skillChecks,l.skillPasses,if(l.reviewDay==now/86_400_000L)l.dailyReviews else 0, evidenceLinks=l.evidenceLinks.takeLast(48), factStamps=l.factStamps,
-            pendingSources=l.pendingMemorySources.size+l.pendingDreamingAnswers.size)
+            pendingSources=l.pendingMemorySources.size+l.pendingDreamingAnswers.size,dreams=l.dreams)
     }
     fun canReview(s:SavedConversationContext,now:Long=System.currentTimeMillis()):Boolean =
         s.memoryEnabled && s.adaptiveDrafts.size<12 && (s.learning.lastAttemptAt==0L||now-s.learning.lastAttemptAt>=60_000L) &&
@@ -260,5 +280,6 @@ data class LearningSnapshot(
     val evolutions:Int=0,val rollbacks:Int=0,val uses:Int=0,val positive:Int=0,val negative:Int=0,
     val stale:Int=0,val memoryChars:Int=0,val events:List<String> = emptyList(),val detail:List<SkillMetric> = emptyList(),
     val samples:List<LearningSample> = emptyList(),val skillChecks:Int=0,val skillPasses:Int=0,val dailyReviews:Int=0,
-    val evidenceLinks:List<EvidenceLink> = emptyList(),val factStamps:List<FactStamp> = emptyList(),val pendingSources:Int=0
+    val evidenceLinks:List<EvidenceLink> = emptyList(),val factStamps:List<FactStamp> = emptyList(),val pendingSources:Int=0,
+    val dreams:List<DreamRecord> = emptyList()
 )

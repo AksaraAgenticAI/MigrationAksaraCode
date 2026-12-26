@@ -11,6 +11,11 @@ import android.app.Application
 import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SessionStore
+import my.aksara.nativeapp.core.storage.VectorIndexStore
+import my.aksara.nativeapp.core.storage.VectorMath
+import my.aksara.engine.knowledgegraph.GraphEdge
+import my.aksara.engine.knowledgegraph.GraphNode
+import my.aksara.engine.knowledgegraph.SqliteKnowledgeGraphStore
 import my.aksara.nativeapp.core.storage.SavedConversationContext
 import my.aksara.nativeapp.core.storage.SessionContextStore
 import my.aksara.nativeapp.core.storage.ThoughtEntry
@@ -51,6 +56,40 @@ class NativeSessionPersistenceTest {
             val bytes=archiveBytes()
             assertFalse(String(bytes,Charsets.ISO_8859_1).contains(token))
         } finally { store.save(original) }
+    }
+
+    @Test fun theMeaningIndexIsUsableAfterARestartAndForgetsWhatWasRemoved() {
+        val model="restart-test-v1"
+        val index=VectorIndexStore(context)
+        val graph=SqliteKnowledgeGraphStore(context)
+        try {
+            index.clear();graph.clear()
+            index.upsert("one",model,floatArrayOf(1f,0f),"c1")
+            index.upsert("two",model,floatArrayOf(0.8f,0.6f),"c2")
+            index.upsert("note","notes",floatArrayOf(1f,0f))
+            // What a new process sees.
+            val reopened=VectorIndexStore(context)
+            val one=VectorMath.sourceHash("one");val two=VectorMath.sourceHash("two")
+            assertEquals(mapOf(one to "c1",two to "c2"),reopened.contents(model))
+            reopened.warm(model)
+            repeat(2){assertEquals(listOf(one,two),reopened.search(floatArrayOf(1f,0f),model,5).map{it.sourceIdHash})}
+            reopened.upsert("one",model,floatArrayOf(0f,1f),"c3")
+            assertEquals("A changed turn is not answered from memory",listOf(two,one),reopened.search(floatArrayOf(1f,0f),model,5).map{it.sourceIdHash})
+            assertEquals(1,reopened.deleteHashes(listOf(two)))
+            assertEquals(listOf(one),reopened.search(floatArrayOf(1f,0f),model,5).map{it.sourceIdHash})
+            assertEquals(1,reopened.retainModelVersion(model))
+            reopened.clear();assertTrue(reopened.search(floatArrayOf(1f,0f),model,5).isEmpty())
+
+            fun turn(id:String,vararg concepts:String)=graph.batch {
+                graph.upsertNode(GraphNode("turn:$id","turn","Conversation",id,1))
+                concepts.forEach{graph.upsertNode(GraphNode("concept:$it","concept",it,it,1))
+                    graph.upsertEdge(GraphEdge("$it:$id","concept:$it","turn:$id","mentioned_in",0.7f,id,1))}
+            }
+            turn("a","shared","only-a");turn("b","shared","only-b")
+            assertEquals(2,graph.removeNodes(listOf("turn:a","turn:missing")))
+            assertNull(graph.findNode("concept:only-a"));assertNotNull(graph.findNode("concept:shared"))
+            assertEquals(listOf("turn:b"),graph.neighbors("concept:shared",5).map{it.node.id})
+        } finally { index.clear();graph.clear() }
     }
 
     @Test fun naturalVoiceFactPersistsEncryptedAndRecallsAfterNewChatWithoutNetwork()=runBlocking {

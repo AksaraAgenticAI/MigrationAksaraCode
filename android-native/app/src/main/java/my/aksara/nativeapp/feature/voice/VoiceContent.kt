@@ -68,7 +68,7 @@ private fun voiceStyleInstruction():String=
     }
     val notes = remember(memoryEnabled, memoryNotes, openingQuestion) {
         if (!memoryEnabled || my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval.isPrivate(openingQuestion)) ""
-        else my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes, openingQuestion).take(700)
+        else my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes, openingQuestion, availableChars=700)
     }
     // Reasoning depth changes the amount of analysis, not voice personality.
     val modePrompt=when(mode){

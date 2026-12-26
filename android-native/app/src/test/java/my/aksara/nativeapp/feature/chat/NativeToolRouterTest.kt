@@ -25,5 +25,5 @@ class NativeToolRouterTest {
         assertNull(NativeToolRouter.explicit("/native system.monitor now"))
         assertNull(NativeToolRouter.explicit("/native"))
     }
-    private val TodayGateway=my.aksara.nativeapp.feature.today.TodayDevelopmentSource.GATEWAY_BRANCH
+    private val TodayGateway=my.aksara.nativeapp.feature.today.TodayDevelopmentSource.GATEWAY
 }

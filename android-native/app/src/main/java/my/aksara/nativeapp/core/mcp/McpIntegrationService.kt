@@ -221,6 +221,22 @@ internal class McpIntegrationService(context: Context) : Closeable {
         expectedServer: ServerSummary,
         expectedTool: StreamableMcpClient.Tool? = null,
         scopedRead:ConnectorSharingPolicy.Snapshot?=null
+    ): StreamableMcpClient.ToolResult = try {
+        callOnce(serverId, toolName, arguments, userApproved, expectedServer, expectedTool, scopedRead)
+    } catch (refused: McpHttpFailure) {
+        // Only an answer that proves the tool did not run is followed by a second attempt, with every check repeated.
+        if (!refused.beforeExecution || refused.status == 401 && registry.list().firstOrNull { it.id == serverId }?.oauth?.refreshToken == null) throw refused
+        callOnce(serverId, toolName, arguments, userApproved, expectedServer, expectedTool, scopedRead)
+    }
+
+    private suspend fun callOnce(
+        serverId: String,
+        toolName: String,
+        arguments: JSONObject,
+        userApproved: Boolean,
+        expectedServer: ServerSummary,
+        expectedTool: StreamableMcpClient.Tool?,
+        scopedRead:ConnectorSharingPolicy.Snapshot?
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
@@ -239,7 +255,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
             }
             clients[serverId] ?: error("MCP connection was revoked.")
         }
-        // Never retry a submitted tool call: it may already have executed remotely.
+        // Never retry a submitted tool call here: it may already have executed remotely.
         return try {
             client.callTool(toolName, approvedArguments, userApproved, expectedTool)
         } catch (failure: java.io.IOException) {

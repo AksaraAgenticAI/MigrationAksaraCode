@@ -32,14 +32,14 @@ internal fun AksaraSettings(
     var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"privacy","Privacy"->"";"Memori & Privasi","memory-summary"->"Chat & Lampiran";else->initialSection}) }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
-    var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")"summary" else "") }
+    var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")MemoryPages.HOME else "") }
     var confirmClearMemory by remember { mutableStateOf(false) }
     var confirmExport by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded=="Qibla"->expanded="Prayer Times";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
@@ -51,11 +51,9 @@ internal fun AksaraSettings(
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
                         privacyPage->uiLabel("Privacy","Privasi")
                         else->when(expanded){
-                            "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");else->"Chat"}
+                            "Chat & Lampiran"->if(memoryPage.isBlank())"Chat" else MemoryPages.title(memoryPage)
                             "Tentang Aksara"->uiLabel("About","Tentang")
                             "Licences"->uiLabel("Licences","Lesen")
-                            "Prayer Times"->uiLabel("Prayer Times","Waktu Solat")
-                            "Qibla"->uiLabel("Qibla","Kiblat")
                             "Notification"->uiLabel("Notification","Notifikasi")
                             "Voice & Audio"->"Audio"
                             "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
@@ -78,7 +76,6 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster {
                             AdaptiveEntryRow(onAdaptive)
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
-                            AksaraSettingsRow(uiLabel("Prayer Times","Waktu Solat"),"prayer-times",{notice="";expanded="Prayer Times"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"customize",{expanded="customize";customizePage=""})
@@ -99,12 +96,12 @@ internal fun AksaraSettings(
                                     val draftSaveFailed=uiLabel("Empty draft, active request, or save failed.","Teks kosong, request aktif, atau simpanan tidak berjaya.")
                                     val draftDeleteFailed=uiLabel("Could not delete draft.","Gagal memadam draf.")
                                     val canEdit=state.loaded&&!state.busy
-                                    if(memoryPage=="summary")AksaraSettingsCluster(readable=true){Column(Modifier.padding(vertical=8.dp)){AksaraMemoryContent(state,onMemory)}}
+                                    if(memoryPage.isNotBlank())AksaraMemoryContent(state,memoryPage,{memoryPage=it},onMemory)
                                     else {
                                         AksaraGroupLabel(uiLabel("Memory","Memori"))
                                         AksaraSettingsCluster {
                                             AksaraSettingsSwitch(uiLabel("Memory","Memori"),state.memoryEnabled,{onMemory(it,state.memoryNotes)},canEdit,"memory")
-                                            AksaraSettingsRow(uiLabel("Memory Summary","Ringkasan Memori"),"documents",{memoryPage="summary"})
+                                            AksaraSettingsRow("Dreaming Memory","dreaming-memory",{memoryPage=MemoryPages.HOME},value=uiLabel("About you, and what Aksara learned","Tentang kau, dan apa Aksara belajar"))
                                             AksaraSettingsLine(uiLabel("Session","Sesi"),"history",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onSessions),canEdit)
                                         }
                                         AksaraGroupLabel(uiLabel("Files","Fail"))
@@ -172,8 +169,6 @@ internal fun AksaraSettings(
                                     AksaraAboutContent{expanded="Licences"}
                                 }
                                 "Licences" -> AksaraSettingsCluster(readable=true) { Column(Modifier.padding(vertical=10.dp)) { OpenSourceNotices() } }
-                                "Prayer Times" -> my.aksara.nativeapp.feature.prayer.PrayerSettingsPage(onQibla={notice="";expanded="Qibla"})
-                                "Qibla" -> my.aksara.nativeapp.feature.prayer.QiblaPage()
                                 "Report a Problem" -> {
                                     AksaraReportIssuePage()
                                 }

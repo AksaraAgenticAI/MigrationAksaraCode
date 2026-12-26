@@ -185,7 +185,7 @@ test("derived context identity cannot survive a cleared, failed or incomplete in
  const code=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatDerivedContextCoordinator.kt"),"utf8");
  const clear=code.slice(code.indexOf("suspend fun clearDerivedContext()"),code.indexOf("suspend fun ensureUnifiedContextEngine()"));
  assert.match(clear,/derivedIndexMutex\.withLock\s*\{[\s\S]*?indexedContextFingerprint = null[\s\S]*?semanticVectorIndex\.clear\(\)/);
- assert.match(code,/indexedContextFingerprint = null\s*engine\.rebuildIndex\(semanticCorpus, memoryEnabled = true, factStamps = factStamps\)\s*indexedContextFingerprint = fingerprint/);
+ assert.match(code,/indexedContextFingerprint=null\s*val progress=engine\.prepareArchiveDreaming\(archive,stamps,fingerprint\)\{[^{}]*\}\s*if\(!isCurrent\(\)\)return@withLock null\s*if\(progress\.remaining>0\)return@withLock progress\s*indexedContextFingerprint=fingerprint/);
  assert.match(code,/val priorFingerprint = indexedContextFingerprint[\s\S]*?val baseMatches = engine != null && priorFingerprint != null[\s\S]*?ChatContextFingerprint\.compute\(indexedCorpus\)[\s\S]*?indexedContextFingerprint == priorFingerprint[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)[\s\S]*?ChatContextFingerprint\.compute\(/);
 });
 
@@ -194,7 +194,7 @@ test("performance work preserves canonical fingerprint and avoids idle ambient p
  const source=p=>fs.readFileSync(path.join(__dirname,"..",base+p),"utf8");
  const vm=source("ChatViewModel.kt"),screen=source("AksaraScreen.kt"),fp=source("ChatContextFingerprint.kt");
  const coordinator=source("ChatDerivedContextCoordinator.kt");
- const ready=coordinator.slice(coordinator.indexOf("suspend fun retrieveReady("),coordinator.indexOf("suspend fun retrieve("));
+ const ready=coordinator.slice(coordinator.indexOf("suspend fun retrieveReady("),coordinator.indexOf("suspend fun indexCompletedTurn("));
  assert.match(ready,/!derivedIndexMutex\.tryLock\(\)/);
  assert.match(ready,/withTimeoutOrNull\(budgetMs\)[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint\.compute\(semanticCorpus\)\s*\{\s*ensureActive\(\)\s*\}[\s\S]*?indexedContextFingerprint!=fingerprint[\s\S]*?engine\.retrieve\(/);
  const recall=source("ChatContextRecall.kt");

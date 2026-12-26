@@ -59,7 +59,7 @@ internal class ChatContextMaintenance(
         // A multi-slice source is a single transaction. A failed later slice
         // must not resolve the pending ID or report an explicit save as complete.
         val merged=AksaraMemoryProfile.completeSourceProposal(slices,proposals)?:return false
-        val next=applyDeferredProposal(before,question,sourceAt,sourceMessageId,merged)
+        val next=applyDeferredProposal(before,question,sourceAt,sourceMessageId,merged,asked=true)
         if(next==before||savedContext!=before||!isCurrentRequest())return false
         return try{
             commitOwnerMemory(before,next)
@@ -90,8 +90,7 @@ internal class ChatContextMaintenance(
         // facts may enter memory; tombstones and newer revisions always win.
         for(row in eligible){
             if(!isCurrent()||savedContext!=before)return null
-            val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at||it.at==row.at&&it.sourceMessageId!=row.id}
-                .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
+            val blocked=protectedTopics(next.learning,row.text,row.at,row.id)
             val known=NativeMemoryIntegrity.factKeys(next.memoryNotes)
             val additions=AksaraMemoryProfile.learn("",row.text).lines().filter{entry->
                 val topic=NativeMemoryIntegrity.revisionTopic(entry)?.let(NativeMemoryIntegrity::topicKey)
@@ -186,9 +185,8 @@ internal class ChatContextMaintenance(
         }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
 
-    private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
-        val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt||it.at==sourceAt&&it.sourceMessageId!=sourceId}
-            .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
+    private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String,asked:Boolean=false):SavedConversationContext {
+        val blocked=protectedTopics(before.learning,question,sourceAt,sourceId,asked)
         val sourceTopics=before.learning.factStamps.filter{!it.forgotten&&it.sourceMessageId==sourceId&&it.at<=sourceAt}
             .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
         val alreadyCaptured=sourceTopics.isNotEmpty()
@@ -307,4 +305,12 @@ internal class ChatContextMaintenance(
             try{commitOwnerMemory(old,next)}catch(e:CancellationException){throw e}catch(_:Exception){/* stale/failed review is optional */}
         }
     }
+}
+
+/** Topics a background reading of a message may not touch: deleted ones, ones changed after the message, and ones the
+ * owner typed into memory. Only an explicit request ([asked]) or a stated correction in the message changes the last. */
+internal fun protectedTopics(ledger:LearningLedger,text:String,at:Long,sourceId:String,asked:Boolean=false):Set<String> {
+    val corrects=asked||AksaraMemoryProfile.revisionKind(text)!="unspecified"
+    return ledger.factStamps.filter{it.forgotten||it.at>at||it.at==at&&it.sourceMessageId!=sourceId||!corrects&&it.sourceMessageId.isBlank()}
+        .mapTo(mutableSetOf()){NativeMemoryIntegrity.topicKey(it.topic)}
 }

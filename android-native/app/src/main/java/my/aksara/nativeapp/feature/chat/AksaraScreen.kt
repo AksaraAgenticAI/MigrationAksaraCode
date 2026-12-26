@@ -3,7 +3,7 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.AksaraPermissions
 import my.aksara.nativeapp.rememberAksaraPermission
-import my.aksara.nativeapp.core.runCatchingCancellable
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -1036,9 +1036,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             "dashboard"->open("dashboard")
             // The Weather widget.
             "weather"->open("weather")
-            // A prayer notification, and its Qibla button.
-            "prayer"->open("settings:Prayer Times")
-            "qibla"->open("settings:Qibla")
             "memory-summary"->open("settings:memory-summary")
             else->overlay=null
         }

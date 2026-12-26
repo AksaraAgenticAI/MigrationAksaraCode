@@ -84,6 +84,7 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
                 if(dialogOrigin==DASHBOARD) "Doctor" else "Settings:Doctor"
             dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
+            dialog=="Settings:Licences" -> "Settings:About Cortex"
             dialogOrigin==DASHBOARD && isCortexHubPage(dialog) -> {
                 dialogOrigin=""
                 DASHBOARD
@@ -241,7 +242,8 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                 }
                 "Privacy" -> my.aksara.nativeapp.feature.chat.AksaraPrivacyDataControl(onErase=onEraseLocal,enabled=privacyEnabled)
                 "Report a Problem" -> AksaraReportIssuePage()
-                "About Cortex" -> CortexAbout()
+                "About Cortex" -> CortexAbout{dialog="Settings:Licences"}
+                "Licences" -> AksaraSettingsCluster(readable=true){Column(Modifier.padding(vertical=10.dp)){my.aksara.nativeapp.feature.chat.OpenSourceNotices()}}
                 "Smart Clipboard" -> {
                     my.aksara.nativeapp.feature.chat.SmartClipboardContent(clipboardItems,selectedSlot.label,
                         onPaste={item->setInput(item);closeDialog()},
@@ -358,7 +360,7 @@ internal fun CortexDialogState.SettingsMenu() {
 }
 
 @Composable
-private fun CortexAbout() {
+private fun CortexAbout(onLicences:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=26.dp,border=Color.Transparent,refractionScale=.7f,readable=true){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=26.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
             Box(Modifier.size(84.dp),contentAlignment=Alignment.Center){
@@ -376,4 +378,5 @@ private fun CortexAbout() {
             AksaraText("Part of the Aksara ecosystem",size=13f,weight=550,color=AksaraUnifiedGlass.primary)
         }
     }
+    AksaraSettingsCluster { AksaraSettingsRow(uiLabel("Open source licences","Lesen sumber terbuka"),"documents",onLicences) }
 }

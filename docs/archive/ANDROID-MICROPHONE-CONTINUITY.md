@@ -21,4 +21,4 @@ Auto Conversation still ends each completed utterance before translation playbac
 3. Interrupt recognition (e.g. device microphone privacy toggle), verify a real error or clean exit and draft retention where captured, then re-enable and start a fresh session. Check Auto Conversation still alternates speech and playback without overlapping them.
 4. Compare to the last-good build on the same phone and speech service if a cue or missing word persists. Record the installed APK SHA, Android version, active speech service, surface, pause length and whether capture resumed without tapping. A tone that repeats after initial startup, missing first words, or a spontaneous stop is **FAIL**. Source/host/CI results alone leave the phone status **UNVERIFIED**.
 
-The callback fixture under `android-native/tools/speech-continuity-fixture` tests the real controller against simulated service events. API compilation, Android CI and the physical gate are separate.
+The callback fixture tested the real controller of that date against simulated service events; it was pinned to those commits and has since been removed. API compilation, Android CI and the physical gate are separate.

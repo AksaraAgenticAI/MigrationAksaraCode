@@ -18,4 +18,3 @@ async function handler(event,{now=Date.now(),env=process.env}={}){
  return json(200,{mode:Auth.config(env).mode,token:issued.token,issuedAt:issued.issuedAt});
 }
 module.exports={handler:follow(handler)};
-module.exports.config={path:"/.netlify/functions/aksara-installation",rateLimit:{windowLimit:10,windowSize:3600,aggregateBy:["ip","domain"]}};

@@ -247,7 +247,7 @@ test('Settings and About are open pages: every group is a lens of its own over t
  const settings=read(chat+'AksaraSettings.kt');
  assert.match(settings,/AksaraGlassModal\([\s\S]{0,160}open=true/);
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
- assert.match(cortex,/title in setOf\("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex"\)/);
+ assert.match(cortex,/title in setOf\("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex","Licences"\)/);
 });
 
 test('Gutenberg is a page of its own with user initiated offline reading',()=>{
