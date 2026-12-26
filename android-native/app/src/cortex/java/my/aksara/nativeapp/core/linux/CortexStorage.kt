@@ -94,7 +94,7 @@ internal fun CortexStorageBrowser(
         }
         val file = selected
         if(file!=null && !loading) {
-            Text("Selected: " + file.name,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp,maxLines=2)
+            Text(uiLabel("Selected: ","Dipilih: ") + file.name,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp,maxLines=2)
             if(file.bytes > 256L*1024*1024) Text(uiLabel("Export limit 256 MiB.","Had eksport 256 MiB."),color=uiAccent(),fontSize=12.sp)
             TextButton(onClick={previewPosition=null;preview=file}){Text(uiLabel("Open / Preview","Buka / Pratonton"),color=uiAccent())}
             if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text(uiLabel("Attach to Chat","Lampirkan ke Chat"),color=uiAccent())}
@@ -188,7 +188,7 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
                                             }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to import"}
                                             finally{staging=false}
                                         }
-                                    }){Text("Import to Linux",color=uiAccent())}
+                                    }){Text(uiLabel("Import to Linux","Import ke Linux"),color=uiAccent())}
                                 }
                             }
                         }

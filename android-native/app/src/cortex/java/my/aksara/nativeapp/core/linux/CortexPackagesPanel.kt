@@ -14,12 +14,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 
-private data class CortexPackageGroup(val name:String,val packages:List<String>,val command:String)
+private data class CortexPackageGroup(val name:String,val icon:String,val packages:List<String>)
 private val cortexPackageGroups=listOf(
-    CortexPackageGroup("Git & Essential",listOf("git","gh","openssh-client","curl","wget","nano"),"git gh openssh-client curl wget nano"),
-    CortexPackageGroup("Language Runtime",listOf("python3","python3-venv","python3-pip","nodejs","npm"),"python3 python3-venv python3-pip nodejs npm"),
-    CortexPackageGroup("Native Toolchain",listOf("gcc","g++","dpkg-dev","cmake","make","rustc","cargo"),"gcc g++ dpkg-dev cmake make rustc cargo"),
-    CortexPackageGroup("Media & Utilities",listOf("ffmpeg","vim","tmux","htop","dnsutils"),"ffmpeg vim tmux htop dnsutils")
+    CortexPackageGroup("Git & Essential","repo-branch",listOf("git","gh","openssh-client","curl","wget","nano")),
+    CortexPackageGroup("Language Runtime","code",listOf("python3","python3-venv","python3-pip","nodejs","npm")),
+    CortexPackageGroup("Native Toolchain","toolchain",listOf("gcc","g++","dpkg-dev","cmake","make","rustc","cargo")),
+    CortexPackageGroup("Media & Utilities","utilities",listOf("ffmpeg","vim","tmux","htop","dnsutils"))
 )
 
 @Composable
@@ -54,7 +54,7 @@ internal fun CortexPackagesPanel(runtime:String,command:(String)->Unit,onRuntime
             val count=inventory?.let{m->group.packages.count{it in m}}
             AksaraGlassSurface(Modifier.fillMaxWidth().clickable {selected=group;query=""},radius=13.dp,blur=4.dp,brush=GlassGradient,border=AksaraUnifiedGlass.edge) {
                 Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    AksaraIcon(when(group.name){"Git & Essentials"->"repo-branch";"Language Runtime"->"code";"Native Toolchain"->"toolchain";else->"utilities"},Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+                    AksaraIcon(group.icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                     Column(Modifier.weight(1f)) {
                         Text(group.name,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
                     }

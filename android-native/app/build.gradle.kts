@@ -174,7 +174,6 @@ android {
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
-        buildConfigField("String", "WEB_REFERENCE_COMMIT", "\"f482b8ed393fe0eb4277ae3eaf3938f1593489c4\"")
         // Only display a source commit when CI supplies a verified 40-hex PR head.
         // An ordinary local build leaves this unknown; never imply APK matches GitHub.
         val sourceSha = providers.environmentVariable("AKSARA_PREVIEW_HEAD_SHA").orNull

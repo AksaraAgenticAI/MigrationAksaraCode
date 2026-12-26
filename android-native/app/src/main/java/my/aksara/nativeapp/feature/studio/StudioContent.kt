@@ -52,7 +52,8 @@ internal object StudioGateway {
             try{
                 while(response.code==202&&android.os.SystemClock.elapsedRealtime()-started<240000){
                     kotlinx.coroutines.delay(5000)
-                    response=client.newCall(action("status")).awaitBoundedText(7_000_000)
+                    // The picture is still being made: one lost connection must not give up the place in the queue.
+                    response=try{client.newCall(action("status")).awaitBoundedText(7_000_000)}catch(e:IOException){continue}
                 }
                 if(response.code==202)throw IOException("The AI Horde queue is not ready after 4 minutes. Try again later.")
                 completed=response.isSuccessful

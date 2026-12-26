@@ -190,10 +190,12 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         }
     }
     private suspend fun commit(r:NativeToolRouter.Request):ChatEvent.Done {
-        val branch=if(r.argument==TodayDevelopmentSource.GATEWAY_BRANCH)TodayDevelopmentSource.GATEWAY_BRANCH else TodayDevelopmentSource.ANDROID_BRANCH
-        val f=today.github(r.refresh,branch);val v=f.value?:return unavailable(r,t("GitHub is unavailable for ","GitHub tidak tersedia untuk ")+branch)
+        val gateway=r.argument==TodayDevelopmentSource.GATEWAY
+        val f=today.github(r.refresh,if(gateway)TodayDevelopmentSource.GATEWAY else TodayDevelopmentSource.ANDROID_BRANCH)
+        val watched=TodayDevelopmentSource.ANDROID_BRANCH+if(gateway)" · "+TodayDevelopmentSource.GATEWAY+"/" else ""
+        val v=f.value?:return unavailable(r,t("GitHub is unavailable for ","GitHub tidak tersedia untuk ")+watched)
         val safe=v.message.replace(Regex("[\\r\\n]+")," ").take(400)
-        return answer(r,t("**Development activity · Dashboard**\n\nWatched branch: ","**Aktiviti pembangunan · Dashboard**\n\nBranch dipantau: ")+branch+"\nCommit: "+v.sha+t("\nMessage: ","\nMesej: ")+safe+t("\nDate: ","\nTarikh: ")+v.date+"\nCI: "+v.ci+"\n\n"+freshness(f)+t("\nSource: [GitHub](","\nSumber: [GitHub](")+v.url+")")
+        return answer(r,t("**Development activity · Dashboard**\n\nWatched branch: ","**Aktiviti pembangunan · Dashboard**\n\nBranch dipantau: ")+watched+"\nCommit: "+v.sha+t("\nMessage: ","\nMesej: ")+safe+t("\nDate: ","\nTarikh: ")+v.date+"\nCI: "+v.ci+"\n\n"+freshness(f)+t("\nSource: [GitHub](","\nSumber: [GitHub](")+v.url+")")
     }
     private suspend fun monitor(r:NativeToolRouter.Request)=withContext(Dispatchers.IO){
         val s=AksaraRuntimeSampler.sample(context)

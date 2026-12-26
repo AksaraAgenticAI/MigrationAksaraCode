@@ -31,8 +31,8 @@ import kotlin.coroutines.resume
 internal object TodayDevelopmentSource {
     const val ANDROID_BRANCH="main"
     const val ANDROID_REPO="https://api.github.com/repos/AksaraAgenticAI/MigrationAksaraCode"
-    const val WEB_REPO="https://api.github.com/repos/ShaifulRidhwan/shaifulridhwan-penulispuisigayabebas"
-    const val GATEWAY_BRANCH="native-gateway"
+    /** The gateway is a folder of the same repository, not a branch. */
+    const val GATEWAY="gateway"
 }
 internal enum class TodayFreshness { LIVE, CACHED, STALE, UNAVAILABLE }
 internal data class TodayFeed<T>(
@@ -97,7 +97,7 @@ internal fun publishedApkStatus(root:JSONObject,sha:String,ci:String):String {
         val release=releases.optJSONObject(i)?:continue
         val tag=release.optString("tag_name")
         if(release.optBoolean("draft")||release.optString("target_commitish")!=sha||
-            listOf("aksara-","cortex-qa-").none{tag.startsWith("$it$sha-")}||release.optString("published_at").isBlank()||release.isNull("published_at"))continue
+            !tag.startsWith("aksara-$sha-")||release.optString("published_at").isBlank()||release.isNull("published_at"))continue
         val assets=release.optJSONArray("assets")?:continue
         for(j in 0 until assets.length()){
             val asset=assets.optJSONObject(j)?:continue
@@ -237,19 +237,8 @@ internal object TodayParsers {
             val run=runs.optJSONObject(index) ?: continue
             if(run.optString("head_sha")!=sha)continue
             // Other checks (web audits, previews, game tests) must not masquerade as the Android build.
-            val workflowName=run.optString("name")
-            val workflowPath=run.optString("path")
-            val androidBuild=workflowName.contains("Android Full Linux",ignoreCase=true) ||
-                workflowName.contains("Android Native",ignoreCase=true) ||
-                workflowPath.contains("aksara-android-native.yml") ||
-                workflowPath.contains("aksara-today-chat-v2-linux-owner.yml") ||
-                workflowName.contains("AKSARA TODAY V3",ignoreCase=true) ||
-                workflowPath.contains("aksara-today-v3-full-linux-owner.yml") ||
-                workflowPath.substringBefore('@').endsWith("aksara-cortex-preview.yml") ||
-                // Since releases build only on request, this one builds and tests every commit of main.
-                workflowPath.substringBefore('@').endsWith("android-source-check.yml") ||
-                workflowName.contains("Cortex APK QA",ignoreCase=true) || workflowName=="Aksara Cortex Foundation QA"
-            if(!androidBuild)continue
+            // Releases build only on request; the source check builds and tests every commit of main.
+            if(run.optString("path").substringBefore('@').substringAfterLast('/') !in setOf("aksara-cortex-preview.yml","android-source-check.yml"))continue
             ci=when {
                 run.optString("status")!="completed" -> "Sedang berjalan"
                 run.optString("conclusion")=="success" -> "Lulus"
@@ -529,16 +518,19 @@ internal class TodayRepository(context:Context) {
 
     suspend fun github(force:Boolean=false):TodayFeed<TodayCommit> = github(force,TodayDevelopmentSource.ANDROID_BRANCH)
 
-    suspend fun github(force:Boolean,branch:String):TodayFeed<TodayCommit> {
-        require(branch in setOf(TodayDevelopmentSource.ANDROID_BRANCH,TodayDevelopmentSource.GATEWAY_BRANCH))
-        val encoded=java.net.URLEncoder.encode(branch,"UTF-8")
-        return cached(if(branch==TodayDevelopmentSource.ANDROID_BRANCH)"github-android-main-current" else "github-native-gateway-current",TodayRefreshCoordinator.GITHUB_TTL_MS,force,TodayParsers::commit) {
-            val base=if(branch==TodayDevelopmentSource.ANDROID_BRANCH) TodayDevelopmentSource.ANDROID_REPO else TodayDevelopmentSource.WEB_REPO
-            val commits=JSONArray(request(base+"/commits?sha="+encoded+"&per_page=1"))
+    /** [part]: the newest commit of the whole project, or of the gateway folder alone. */
+    suspend fun github(force:Boolean,part:String):TodayFeed<TodayCommit> {
+        require(part in setOf(TodayDevelopmentSource.ANDROID_BRANCH,TodayDevelopmentSource.GATEWAY))
+        val gateway=part==TodayDevelopmentSource.GATEWAY
+        val branch=TodayDevelopmentSource.ANDROID_BRANCH
+        return cached(if(gateway)"github-gateway-folder-current" else "github-android-main-current",TodayRefreshCoordinator.GITHUB_TTL_MS,force,TodayParsers::commit) {
+            val base=TodayDevelopmentSource.ANDROID_REPO
+            val commits=JSONArray(request(base+"/commits?sha="+branch+(if(gateway)"&path="+TodayDevelopmentSource.GATEWAY else "")+"&per_page=1"))
             require(commits.length()>0) { "No commits" }
+            // A commit of the gateway may have been checked on the branch it came from.
             // CI may be temporarily unavailable; preserve the real commit and mark CI unknown.
             val runs=runCatchingCancellable {
-                JSONObject(request(base+"/actions/runs?branch="+encoded+"&head_sha="+commits.getJSONObject(0).getString("sha")+"&per_page=30"))
+                JSONObject(request(base+"/actions/runs?"+(if(gateway)"" else "branch=$branch&")+"head_sha="+commits.getJSONObject(0).getString("sha")+"&per_page=30"))
                     .optJSONArray("workflow_runs") ?: JSONArray()
             }.getOrDefault(JSONArray())
             // Public events are optional: rate limits must not hide a confirmed commit.
@@ -547,7 +539,7 @@ internal class TodayRepository(context:Context) {
             }.getOrDefault(JSONArray())
             val payload=JSONObject().put("branch",branch).put("commits",commits).put("workflow_runs",runs).put("events",events)
             val head=commits.getJSONObject(0)
-            if(branch==TodayDevelopmentSource.ANDROID_BRANCH){
+            if(!gateway){
                 val releases=try { JSONArray(request(base+"/releases?per_page=30")) }
                     catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
                     catch(_:Exception){null}

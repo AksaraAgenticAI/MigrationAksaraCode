@@ -119,6 +119,16 @@ class AttributionAndLiteUiTest {
         org.junit.Assert.assertNotNull(android.graphics.BitmapFactory.decodeByteArray(compressed,0,compressed.size))
     }
 
+    @Test fun aPictureUnderAnotherTypesNameIsSentAsWhatItIs() {
+        val bitmap=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        val raw=ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG,100,raw)
+        bitmap.recycle()
+        val (mime,sent)=AttachmentReader.prepareImage(raw.toByteArray(),"image/jpeg")
+        assertEquals("image/png",mime)
+        org.junit.Assert.assertArrayEquals(raw.toByteArray(),sent)
+    }
+
     @Test fun attachmentProcessingDisablesComposerSend() {
         var submitted = false
         compose.setContent {

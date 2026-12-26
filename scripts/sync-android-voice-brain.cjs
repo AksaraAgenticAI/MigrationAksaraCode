@@ -11,7 +11,7 @@ const guidance=[
 ].join("\n")+"\n";
 const target=path.join(assets,"voice-adaptive-policy.txt");
 const check=process.argv.includes("--check");
-const legacy=["shared-brain.txt","voice-native-brain-cahaya.txt","voice-native-brain-gelap.txt","voice-web-brain-cahaya.txt","voice-web-brain-gelap.txt"];
+const legacy=["shared-brain.txt","voice-identity.txt","voice-native-brain-cahaya.txt","voice-native-brain-gelap.txt","voice-web-brain-cahaya.txt","voice-web-brain-gelap.txt"];
 if(check){
  if(!fs.existsSync(target)||fs.readFileSync(target,"utf8")!==guidance||
     legacy.some(name=>fs.existsSync(path.join(assets,name)))){
