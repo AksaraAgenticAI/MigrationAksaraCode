@@ -41,7 +41,7 @@ import my.aksara.nativeapp.feature.chat.*
     // The process-wide owner that the chat screen itself uses. Another instance would restore behind its back.
     fun owner():BackupActions=ChatRuntimeOwner.model(app).backup
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){chosen=it}
-    AksaraSettingsRow(uiLabel("Back up","Buat backup"),"archive",{if(enabled)making=true},uiLabel("One locked file. API keys and sign-ins are not included.","Satu fail berkunci. Kunci API dan log masuk tidak disertakan."))
+    AksaraSettingsRow(uiLabel("Back up","Buat backup"),"archive",{if(enabled)making=true})
     AksaraSettingsRow(uiLabel("Restore","Pulihkan"),"history",{if(enabled)runCatching{pick.launch(arrayOf("*/*"))}})
     if(making)BackupMakeDialog(owner()){making=false}
     chosen?.let{file->
