@@ -75,6 +75,9 @@ class MediaRemoteTest {
     @Test fun aSongIsAskedForByItsWords() {
         for(ok in listOf("Hotel California","Siti Nurhaliza Cindai"))assertTrue(NativeActionSchema.validPrompt("media.play",ok))
         for(no in listOf(""," ","a\nb","x".repeat(201)))assertFalse(NativeActionSchema.validPrompt("media.play",no))
+        fun proposed(vararg extra:Pair<String,Any>)=NativeActionSchema.args("media.play",org.json.JSONObject().put("prompt","Cindai").apply{extra.forEach{put(it.first,it.second)}})
+        assertNotNull("an empty field says nothing",proposed("prayer" to "","reference" to ""))
+        assertNull(proposed("voice" to "loud"))
         assertFalse("media.play" in SemanticNativeActions.allowedHandoffActions("mainkan Cindai"))
         assertTrue("media.play" in SemanticNativeActions.allowedHandoffActions("mainkan Cindai",SemanticNativeActions.Offer(songs=true)))
     }

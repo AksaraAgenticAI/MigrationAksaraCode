@@ -1,5 +1,6 @@
 "use strict";
 const {visibleContent}=require("./lib/aksara-transport");
+const {say}=require("./lib/app-language");
 // Model chooses a typed application action, never a shell command, URL or provider.
 const ACTIONS=new Set(["chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list","provider.health","deep_research","today.crypto","today.github","task.run","media.generate","connector.use","memory.manage","media.control","media.play","web.read","web.crawl","web.search","live.weather","live.prayer","code.execute","calculator.call"]);
 const TASK_MODES=["auto","pdf","docx","report","code","text","video","image","csv","json","html","xlsx","pptx","project"];
@@ -60,10 +61,20 @@ const SYSTEM=[
 function eligible(q){
  return typeof q==="string"&&q.trim().length>0&&q.length<=32000&&!/^\s*\//.test(q);
 }
+// One declaration serves every action, so a model often fills in fields of the others: empty ones, or for a song a
+// kind or a day. A field left empty says nothing. A song or a player button is its words alone; nothing else in the
+// call can change what it does. Anything else that does not belong to an action still refuses it.
+const OPTIONAL_FIELDS=["when","prayer","mode","kind","seconds","reference",...OWNER_FIELDS,...Object.keys(MEDIA_FIELDS)];
+const WORDS_ONLY=new Set(["media.play","media.control"]);
+function withoutUnused(data){
+ for(const key of OPTIONAL_FIELDS)if(data[key]===""||data[key]===null||WORDS_ONLY.has(data.action))delete data[key];
+ return data;
+}
 function parse(raw,q){
  if(!eligible(q)||typeof raw!=="string"||raw.length>4000)return null;
  let data;try{data=JSON.parse(raw.trim());}catch(_){return null;}
  if(!data||Array.isArray(data)||typeof data!=="object"||Object.keys(data).some(k=>!["action","prompt","uncertain","when","prayer","mode","kind","seconds","reference",...OWNER_FIELDS,...Object.keys(MEDIA_FIELDS)].includes(k))||!ACTIONS.has(data.action)||typeof data.prompt!=="string")return null;
+ withoutUnused(data);
  if(data.uncertain!==undefined&&(typeof data.uncertain!=="boolean"||data.uncertain&&data.action!=="chat"))return null;
  if(data.action==="memory.manage"||data.action==="connector.use")return ownerAction(data,q);
  if(OWNER_FIELDS.some(k=>Object.hasOwn(data,k)))return null;
@@ -207,8 +218,12 @@ function proposal(calls,provider,model){
  const {id:_,...nativeAction}=first;
  return {nativeAction,nativeCalls};
 }
+// The provider finished, and it had already said something, but the action it proposed cannot be used. That is an answer
+// with nothing run, not a broken connection.
+const UNUSABLE=Symbol("unusable proposal");
+const unusableNote=()=>"\n\n_"+say("That action could not be started, so nothing was run. Please ask again.","Tindakan itu tidak dapat dimulakan, jadi tiada apa yang dijalankan. Sila minta sekali lagi.")+"_";
 function createUnifiedStream(question){
- let mode="",finished=false;
+ let mode="",finished=false,said=false;
  const openAi=new Map(),geminiCalls=[];
  const invalid=()=>{throw Object.assign(new Error("Invalid unified stream contract"),{status:502,reason:"unified_contract"});};
  const append=(current,value,limit)=>{if(value===undefined)return current;if(typeof value!=="string"||current.length+value.length>limit)invalid();return current+value;};
@@ -217,7 +232,7 @@ function createUnifiedStream(question){
   if(value===undefined||value===null||value==="")return "";
   if(typeof value!=="string"||finished)invalid();
   if(mode==="tool")return "";
-  mode="text";return value;
+  mode="text";if(value.trim())said=true;return value;
  };
  const tool=()=>{if(finished)invalid();mode="tool";};
  return {
@@ -262,6 +277,7 @@ function createUnifiedStream(question){
    if(finished)invalid();finished=true;
    // Nothing at all, or private reasoning only: the provider gave no answer, which is not a protocol mismatch.
    if(!mode)throw Object.assign(new Error("Empty response"),{status:502,reason:"empty_output"});
+   if(wire==="gemini"&&said&&["MALFORMED_FUNCTION_CALL","UNEXPECTED_TOOL_CALL"].includes(reason))return UNUSABLE;
    if(mode==="tool"){
     let rows;
     if(wire==="gemini"){
@@ -279,7 +295,7 @@ function createUnifiedStream(question){
       return {id:row.id,name:row.name,args};
      });
     }
-    return parseUnifiedCalls(rows,question)||invalid();
+    return parseUnifiedCalls(rows,question)||(said?UNUSABLE:invalid());
    }
    if(!(wire==="gemini"?["STOP","MAX_TOKENS"]:["stop","length"]).includes(reason))invalid();
    return null;
@@ -406,4 +422,4 @@ function scopedDecision(scope,decision){
  if(!decision||scope==="ordinary")return decision;
  return {action:"chat",prompt:""};
 }
-module.exports={MAX_CALLS,parseUnifiedCalls,proposal,LIVE_GROUNDING,stripControl,safeConnectors,safeAssets,SYSTEM,ACTIONS,NATIVE_HANDOFF_ACTIONS,DEVICE_LOCATION_ACTIONS,TASK_MODES,MEDIA_KINDS,scopeHandoff,applyHandoffScope,eligible,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,createTextProposal,choose};
+module.exports={UNUSABLE,unusableNote,MAX_CALLS,parseUnifiedCalls,proposal,LIVE_GROUNDING,stripControl,safeConnectors,safeAssets,SYSTEM,ACTIONS,NATIVE_HANDOFF_ACTIONS,DEVICE_LOCATION_ACTIONS,TASK_MODES,MEDIA_KINDS,scopeHandoff,applyHandoffScope,eligible,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,createTextProposal,choose};

@@ -15,6 +15,7 @@ data class ExecutionStep internal constructor(internal val key:String,internal v
 /** Keeps the steps of the running answer from the state changes the owners already publish. Nothing is invented or stored. */
 internal object ExecutionSteps {
     private const val MAX=64
+    private const val SAVED="finalizing"
     /** Presentation of a turn that ended. They are not steps. */
     private val quiet=setOf("","idle")
 
@@ -24,7 +25,9 @@ internal object ExecutionSteps {
         if(!new.busy){
             // A finished answer keeps nothing. One that stopped or failed keeps its steps until its message is dismissed.
             if(steps.isEmpty())return new
-            return new.copy(executionSteps=if(new.error==null)emptyList() else close(steps,now,ended(new)){true})
+            return new.copy(executionSteps=if(new.error==null)emptyList() else
+                // The answer failed, but what there is of it was still saved. A save that fails closes its own step first.
+                close(close(steps,now,StepOutcome.DONE){it.key==SAVED&&!it.tool&&old.error!=null},now,ended(new)){true})
         }
         val phase=new.responsePhase
         if(phase in quiet||steps.none{!it.tool&&it.key==phase&&it.outcome.open}){

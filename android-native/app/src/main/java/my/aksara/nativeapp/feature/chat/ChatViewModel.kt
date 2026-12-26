@@ -1062,7 +1062,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 persistContext()
                 mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}
             } catch (_: Exception) {
-                mutable.update { current -> current.copy(error = current.error
+                mutable.update { current -> ExecutionSteps.refused(current,false,AksaraMonotonicClock.nowMillis()).copy(responsePhase = "idle", error = current.error
                     ?: "The session was not saved yet. The message stays on screen.") }
             } finally {
                 if(activeRequestId==requestId){

@@ -128,6 +128,8 @@ class ChatTurnStagesTest {
         val refused = ApiFailure(403, "Route cannot carry protected context.")
         assertTrue(ChatTurnFailure.message(refused, mayAskPublicly = true).contains("/umum"))
         assertFalse(ChatTurnFailure.message(refused, mayAskPublicly = false).contains("/umum"))
+        val cut = ChatTurnFailure.message(ApiFailure(502, "The provider's answer was interrupted. The partial text is kept."), mayAskPublicly = false)
+        assertEquals(1, Regex("partial text is kept").findAll(cut).count())
         assertTrue(ChatTurnFailure.message(RuntimeException(), mayAskPublicly = false).startsWith("The connection failed."))
     }
 

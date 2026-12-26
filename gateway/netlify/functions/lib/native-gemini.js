@@ -120,7 +120,8 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
    if(unified){
     if(signal?.aborted||control.signal.aborted)throw new DOMException("Stopped","AbortError");
     const calls=unified.finish("gemini",localOutputLimit?"MAX_TOKENS":candidate.finishReason);
-    if(calls)return {...Intent.proposal(calls,"gemini",model),provider:"gemini",model,reply};
+    if(calls===Intent.UNUSABLE){const note=Intent.unusableNote();reply+=note;onDelta(note);candidate.finishReason="STOP";}
+    else if(calls)return {...Intent.proposal(calls,"gemini",model),provider:"gemini",model,reply};
    }
    data={candidates:[candidate],usageMetadata};
   }else{
