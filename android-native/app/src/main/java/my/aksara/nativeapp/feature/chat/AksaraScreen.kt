@@ -85,6 +85,10 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 /** Overlay pages that rebuild completely from their route after process death. */
 internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather")
 
+/** Overlays that take the whole screen; everything else is a panel with the chat and its wallpaper still in view. */
+internal fun coversScene(kind:String):Boolean = overlayPage(kind)||kind.startsWith("settings")||
+    kind in setOf("dashboard","connectors","memory-session-manager","voice","voice-audio","voice-fixture")
+
 /** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
 internal fun overlayPage(kind:String):Boolean = kind in setOf(
     "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather",
@@ -487,6 +491,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     val page=currentPage
     val liquidTouch=remember { LiquidTouchController() }
     // Main Chat only, and only while nothing is presented over it.
+    // A page over the whole chat: the living wallpaper rests behind it and the tilt lets go. Small panels leave both alone.
+    val sceneCovered=page!=chatPage||todayOpen||workspaceChatOverlay.value?.let(::coversScene)==true
     val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
     val launchVeil=LaunchWelcome.veil()
@@ -497,7 +503,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         Box(Modifier.fillMaxSize().then(if(flatTheme && dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(flatTheme && (overlayVisible || linuxDialogVisible)) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
-                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop))
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),tilts=!sceneCovered,moving=!sceneCovered)
                     LiquidTouchLayer(liquidTouch,on=visualEffects?.liquidTouch!=false,active=chatExposed,backdrop=workspaceBackdrop,modifier=Modifier.fillMaxSize())
                 }
             }

@@ -177,7 +177,7 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   assert.match(status,/"failed","error","offline"/);
   assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
   assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
-  assert.match(adaptive,/uiStatusLabel\(status\)\)\.joinToString\(" · "\)/);
+  assert.match(adaptive,/uiStatusLabel\(status\),aiModelStatusInk\(status\)/);
   assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=12f,color=AksaraSemanticColour.status\(label\)/);
   assert.match(cortex,/Text\(uiStatusLabel\(s.status\),color=aksaraMotionColor\(AksaraSemanticColour.status\(s.status\)\)/);
 });
@@ -295,7 +295,7 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(design.includes("val wallpaperOpticalBlur = 3.dp"));
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
-  assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode" to "Routing"'));
+  assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode" to ""'));
   assert.ok(!read(main+"feature/dashboard/DashboardModules.kt").includes('"Connectors"'));
 });
 

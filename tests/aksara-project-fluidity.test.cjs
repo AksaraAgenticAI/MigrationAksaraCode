@@ -88,7 +88,7 @@ test("V3 shares scene without recursively recording tinted glass and differentia
  assert.match(d,/enum class LiquidGlassRole/);
  assert.match(d,/if\(depth == 0\) LiquidGlassRole.Floating else LiquidGlassRole.Row/);
  assert.doesNotMatch(d,/hazeSource\(surfaceBackdrop\)/);
- assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\)\)/);
+ assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\),tilts=/);
  assert.ok(s.indexOf('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)')<s.indexOf('workspaceState.SaveableStateProvider(page)'));
  assert.match(s,/if\(rootBackdrop==null\) ChatWallpaper/);
  assert.match(m,/LocalBackdrop provides haze/);

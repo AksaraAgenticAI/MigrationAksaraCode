@@ -222,3 +222,13 @@ Owner-approved 2026-12-26 (Liquid Glass 2.0 everywhere, Settings, prayer times, 
 - A Parliament of Kittens has the soft light of one window that wanders slowly from kitten to kitten, with a little dust on their side. The wall behind the words stays even, and bright fur takes less of the light. The kittens' own movements do not change.
 - Prayer times are shown in Today and on their widget. The owner removed the Prayer Times page, its notifications, the azan and the qibla on 2026-12-26.
 - Update installs inside its own page, in three steps that stay in sight. Android's confirmation comes only when the phone insists on it, from a button that says so.
+
+Owner-approved 2026-12-26 (Weather, Browser, Warden and Mochy follow Aksara). This supersedes earlier wording for the same surfaces:
+
+- Weather is an open page over the wallpaper, like Settings: readings and forecast are separate pieces of bright glass with the theme's ordinary ink. The animated sky, its dark panel and its fixed light ink are gone.
+- Browser starts without bookmarks. Until the user has saved or visited a page, the start page is the wallpaper alone. Google is the default for search and suggestions; the homepage setting stays.
+- Warden's DNS card and its sheet have no colours of their own: logos, tags and the chosen server are white in Glass. Only "Not encrypted" keeps the warning colour.
+- The Adaptive tab of AI Models has one line per row: the name, then what it is (Cloud, Codex, Free Fallback, Dreaming Memory, or the chosen Thinking Mode) smaller and fainter, with no separator. Statuses are on each row's own page only. Askesis comes last on the Askesis Dreaming Memory page.
+- Mochy's ordinary text and icons are white in Glass, never a grey. Its mini player is one rounded pill that ends where its glass ends.
+- The wallpaper follows the tilt of the phone in Main Chat only. A living wallpaper or a video rests on its last frame behind a page that covers the chat and goes on from there afterwards; behind small panels and the Dynamic Island it keeps moving. This is not the Battery Saver case: there it never becomes a still picture.
+- Short messages (snackbars) and switches in Browser and Mochy come from the shared look module.

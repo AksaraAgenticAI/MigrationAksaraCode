@@ -17,20 +17,23 @@ import dev.chrisbanes.haze.HazeState
 internal val LocalWorkspaceWallpaperBackdrop=staticCompositionLocalOf<HazeState?>{null}
 internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{null}
 
-/** The wallpaper the person chose, or the plain background of the Light and Dark themes. */
-@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier) {
+/**
+ * The wallpaper the person chose, or the plain background of the Light and Dark themes. It follows the tilt of the
+ * phone only where [tilts] says so (Main Chat), and a living one keeps its last frame while it is not [moving].
+ */
+@Composable internal fun ChatWallpaper(modifier: Modifier = Modifier,tilts:Boolean=false,moving:Boolean=true) {
     // Keep the source modifier on one layout node when the inner wallpaper changes kind.
     Box(modifier){
         // Gyroscope parallax: the scene moves a few dp behind the glass while foreground content stays still.
         // Liquid Glass only; flat themes, reduced motion and protected literary screens keep a fixed wallpaper.
         val parallax=AksaraThemeState.isDefault&&aksaraMotionAllowed()
-        if(parallax)AksaraTilt.Provide()
+        if(parallax)AksaraTilt.Provide(tilts)
         val depth=if(parallax)Modifier.graphicsLayer{
             val shift=10.dp.toPx()
             scaleX=1.06f;scaleY=1.06f
             translationX=AksaraTilt.x*shift;translationY=AksaraTilt.y*shift
         } else Modifier
-        ChatWallpaperContent(Modifier.fillMaxSize().then(depth))
+        ChatWallpaperContent(Modifier.fillMaxSize().then(depth),moving)
         if(AksaraThemeState.isDefault) {
             val optical=Color.Transparent
             Box(Modifier.matchParentSize().background(optical))
@@ -38,7 +41,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     }
 }
 
-@Composable private fun ChatWallpaperContent(modifier:Modifier){
+@Composable private fun ChatWallpaperContent(modifier:Modifier,moving:Boolean){
     val appearance=LocalAksaraAppearance.current
     val requestedWallpaper=appearance?.state?.wallpaper ?: fallbackWallpaperId
     val imported=requestedWallpaper=="custom"||requestedWallpaper=="video"
@@ -66,11 +69,11 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             // The stable parent continues to own the Haze source.
         }
         if(state?.wallpaper=="video" && appearance!=null && appearance.video.isFile) {
-            VideoWallpaper(appearance.video,appearance.videoPoster,appearance.videoSize,state.revision,modifier.fillMaxSize())
+            VideoWallpaper(appearance.video,appearance.videoPoster,appearance.videoSize,state.revision,modifier.fillMaxSize(),moving)
             return
         }
         if(requestedWallpaper in liveWallpaperIds) {
-            LiveShaderWallpaper(requestedWallpaper,modifier.fillMaxSize())
+            LiveShaderWallpaper(requestedWallpaper,modifier.fillMaxSize(),moving)
             return
         }
     }

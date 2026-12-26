@@ -22,7 +22,7 @@ internal object ProviderStatusPalette {
         else -> unknown
     }
 
-    /** One line for the menu: how many providers can answer now, from current evidence. */
+    /** For the Free Fallback page: how many providers can answer now, from current evidence. */
     fun overview(health: ProviderHealthSnapshot?): String {
         if (health == null) return "Unverified"
         val usable = health.providers.count { it.id in ProviderConnectionStatus.expected &&

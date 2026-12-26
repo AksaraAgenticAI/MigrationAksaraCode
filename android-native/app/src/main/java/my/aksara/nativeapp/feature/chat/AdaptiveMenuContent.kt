@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
@@ -36,12 +37,13 @@ internal object AdaptiveMenuRoutes {
     const val DREAMING="adaptive-dreaming"
     /** Visual order only. Routing precedence is decided per request, never by this list. */
     val groups=listOf(ALIBABA,CHATGPT,FREE,DREAMING,THINKING)
+    /** A row's name and what it is; Thinking Mode shows the chosen mode instead. */
     fun identity(id:String):Pair<String,String> = when(id){
         ALIBABA->"Alibaba" to "Cloud"
         CHATGPT->"ChatGPT" to "Codex"
         FREE->"Aksara" to "Free Fallback"
         DREAMING->ON_DEVICE_MODEL_NAME to "Dreaming Memory"
-        THINKING->"Thinking Mode" to "Routing"
+        THINKING->"Thinking Mode" to ""
         else->requireNotNull(title(id)) to ""
     }
     fun freeDetail(id:String)=DETAIL+id
@@ -88,27 +90,30 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     if(label.trim().lowercase(java.util.Locale.ROOT) in setOf("failed","error","auth error","offline","misconfigured","backend unreachable","runtime / dependency failure","timeout","rate limited","cooldown","install interrupted","interrupted","installed · degraded"))
         AksaraSemanticColour.status(label) else AksaraUnifiedGlass.secondary
 
-/** Five rows with one shared layout. Every value is a live runtime state. */
+/** Five rows with one shared layout: a name and, smaller and fainter, what it is. How each one stands is on its own page. */
 @Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
     AksaraSettingsCluster {
         AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
-            val (icon,status)=when(id){
-                AdaptiveMenuRoutes.ALIBABA->"alibaba-cloud-navigation" to "Incoming"
-                AdaptiveMenuRoutes.CHATGPT->"chatgpt" to chatGptSyncStatus(ChatGptTrialOwner.status)
-                AdaptiveMenuRoutes.FREE->"free-fallback" to ProviderStatusPalette.overview(state.providerHealth)
-                AdaptiveMenuRoutes.DREAMING->"dreaming-memory" to dreamingDisplayStatus(state.memoryEnabled)
-                else->"thinking-mode" to thinkingModeLabel(state.mode)
+            val icon=when(id){
+                AdaptiveMenuRoutes.ALIBABA->"alibaba-cloud-navigation"
+                AdaptiveMenuRoutes.CHATGPT->"chatgpt"
+                AdaptiveMenuRoutes.FREE->"free-fallback"
+                AdaptiveMenuRoutes.DREAMING->"dreaming-memory"
+                else->"thinking-mode"
             }
-            AdaptiveMenuRow(id,icon,status,enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}
+            val (name,detail)=AdaptiveMenuRoutes.identity(id)
+            AdaptiveMenuRow(icon,name,detail.ifEmpty{thinkingModeLabel(state.mode)},enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}
         }
     }
 }
 
-/** What a row is and how it stands are one line under its name. */
-@Composable private fun AdaptiveMenuRow(id:String,icon:String,status:String,enabled:Boolean,onOpen:()->Unit){
-    val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
-    ProviderRow(name,listOf(qualifier,uiStatusLabel(status)).joinToString(" · "),aiModelStatusInk(status),Modifier.aksaraBouncyClick(enabled=enabled,onClick=onOpen)){
-        AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+@Composable private fun AdaptiveMenuRow(icon:String,name:String,detail:String,enabled:Boolean,onOpen:()->Unit){
+    Row(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=onOpen).heightIn(min=50.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.size(24.dp),contentAlignment=Alignment.Center){AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)}
+        Spacer(Modifier.width(13.dp))
+        AksaraText(name,Modifier.alignByBaseline(),size=15f,line=20f,weight=600,maxLines=1)
+        Spacer(Modifier.width(8.dp))
+        AksaraText(detail,Modifier.weight(1f).alignByBaseline().alpha(.68f),size=12f,line=17f,weight=500,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 /** The shared row of the AI Models pages: a provider's own mark, its name and one quiet line. */
@@ -238,6 +243,8 @@ internal object LocalModelOperationOwner {
     var expanded by remember{mutableStateOf(false)}
     LaunchedEffect(idle){if(!idle)expanded=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        AskesisStateRow("dreaming-memory","Dreaming Memory",dreamingDisplayStatus(state.memoryEnabled))
+        AskesisStateRow("memory","E5-Small Retrieval",e5Status)
         AskesisStateRow("askesis",ON_DEVICE_MODEL_NAME,
             askesisRowStatus(askesisDisplayStatus(model,if(working)owner.operation else "",progress,owner.networkWaiting))){
             if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true){owner.cancel()}
@@ -266,8 +273,6 @@ internal object LocalModelOperationOwner {
                 owner.start(app,"legacy-local","Deactivating"){LocalChatRuntime.deactivate(app)}
             },Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
         }
-        AskesisStateRow("dreaming-memory","Dreaming Memory",if(state.memoryEnabled)"Active" else "Off")
-        AskesisStateRow("memory","E5-Small Retrieval",e5Status)
         if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
     }
 }

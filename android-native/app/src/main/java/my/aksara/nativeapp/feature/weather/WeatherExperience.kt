@@ -34,8 +34,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -98,13 +96,11 @@ internal class WeatherViewModel:ViewModel() {
     }
 }
 
-private val sceneInk=Color(0xFFF7F8F8)
-private val sceneMuted=Color(0xFFD9E0E3)
+private val ink get()=AksaraThemeState.foreground
 
-/** Glass over the live sky. Light and Dark keep a dark panel, because the sky's own light ink is written on it. */
-@Composable private fun SkyGlass(modifier:Modifier,radius:Dp,content:@Composable BoxScope.()->Unit) =
-    AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Floating,
-        surfaceTint=if(AksaraThemeState.isDefault)null else Color(0xFF0C1418).copy(alpha=.72f),content=content)
+/** One group of readings, made of the same glass as a group in Settings. */
+@Composable private fun WeatherGroup(modifier:Modifier,radius:Dp=28.dp,content:@Composable BoxScope.()->Unit) =
+    AksaraGlassSurface(modifier,radius=radius,border=Color.Transparent,refractionScale=.7f,readable=true,content=content)
 
 @Composable private fun conditionLabel(condition:SkyCondition)=when(condition){
     SkyCondition.CLEAR->uiLabel("Clear","Cerah")
@@ -120,7 +116,7 @@ private val sceneMuted=Color(0xFFD9E0E3)
 
 private fun degrees(value:Double)="${value.roundToInt()}°"
 
-/** Entry point: a full-size weather surface in the shared modal shell. */
+/** Entry point: an open page over the wallpaper, like Settings. */
 @Composable internal fun WeatherExperience(onClose:()->Unit) {
     val context=LocalContext.current.applicationContext
     val dashboard=viewModel<TodayDashboardViewModel>()
@@ -151,50 +147,21 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     var metric by rememberSaveable{mutableStateOf(WeatherMetric.TEMPERATURE)}
     val index=timeline?.let{line->line.forecast.hours.indexOfFirst{it.time==chosen}.takeIf{it>=0}?:nowIndex?:0}
     val hour=index?.let{timeline.hour(it)}
-    val day=index?.let{timeline.forecast.days.getOrNull(timeline.dayOf(it))}
     val showingNow=index==null||index==nowIndex
     val current=model.current?.value
-    val minute=if(showingNow)(timeline?.localNow(clock)?:java.time.LocalDateTime.ofInstant(clock,ZoneId.systemDefault())).let{it.hour*60+it.minute} else index?.let{timeline?.time(it)}?.let{it.hour*60}?:720
-    val code=if(showingNow)current?.code?.takeIf{it>=0}?:hour?.code else hour?.code
-    val scene=weatherScene(code,minute,hour?.isDay,day?.sunrise,day?.sunset,if(showingNow)current?.windKmh?:hour?.windKmh else hour?.windKmh,hour?.windFrom,hour?.rainMm)
-    AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,expanded=true){
-        val sky=rememberHazeState()
-        WeatherSceneView(scene,Modifier.matchParentSize().hazeSource(sky))
-        CompositionLocalProvider(LocalBackdrop provides sky){
-        BoxWithConstraints(Modifier.fillMaxSize()){
-            val body=maxHeight-56.dp
-            val wide=maxWidth>maxHeight&&maxWidth>=560.dp||maxWidth>=840.dp
-            val readings:@Composable (Modifier)->Unit={modifier->
-                CurrentReading(modifier,dashboard.city,current,hour,showingNow,scene.condition,index?.let{timeline?.time(it)},model,allowed,
+    val condition=skyCondition(if(showingNow)current?.code?.takeIf{it>=0}?:hour?.code else hour?.code)
+    AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){
+        Column(Modifier.fillMaxWidth().padding(horizontal=6.dp)){
+            EditorialHeader(uiLabel("Weather","Cuaca"),onClose,closeModal=true,ink=ink){
+                EditorialAction("refresh",if(model.loading)uiLabel("Refreshing","Sedang memuat semula") else uiLabel("Refresh","Muat semula"),{refresh++},enabled=allowed&&!model.loading,ink=ink)
+            }
+            Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=12.dp),
+                verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
+                CurrentReading(Modifier.fillMaxWidth().padding(horizontal=8.dp),dashboard.city,current,hour,showingNow,condition,index?.let{timeline?.time(it)},model,allowed,
                     onAllow={permission.request(true){}},onRetry={refresh++})
-            }
-            val panel:@Composable (Modifier)->Unit={modifier->
-                if(timeline!=null&&index!=null)ForecastPanel(modifier,timeline,index,nowIndex,clock,metric,{metric=it}){next->chosen=if(next==nowIndex)null else timeline.hour(next)?.time}
-            }
-            Column(Modifier.fillMaxSize()){
-                SceneHeader(onClose,model.loading,allowed){refresh++}
-                if(wide)Row(Modifier.fillMaxSize().padding(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(24.dp)){
-                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom=16.dp)){readings(Modifier.fillMaxWidth())}
-                    Column(Modifier.weight(1.15f).widthIn(max=620.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom=16.dp),verticalArrangement=Arrangement.Bottom){panel(Modifier.fillMaxWidth())}
-                }else{
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){
-                        // The scene stays open between the reading and the forecast; both scroll when the window or type is too large.
-                        Column(Modifier.fillMaxWidth().heightIn(min=body),verticalArrangement=Arrangement.SpaceBetween){
-                            readings(Modifier.fillMaxWidth().padding(horizontal=20.dp))
-                            Spacer(Modifier.height(24.dp))
-                            panel(Modifier.fillMaxWidth().padding(horizontal=12.dp).padding(bottom=12.dp))
-                        }
-                    }
-                }
+                if(timeline!=null&&index!=null)ForecastPanel(Modifier.fillMaxWidth(),timeline,index,nowIndex,clock,metric,{metric=it}){next->chosen=if(next==nowIndex)null else timeline.hour(next)?.time}
             }
         }
-        }
-    }
-}
-
-@Composable private fun SceneHeader(onClose:()->Unit,loading:Boolean,allowed:Boolean,onRefresh:()->Unit) {
-    EditorialHeader(uiLabel("Weather","Cuaca"),onClose,Modifier.padding(horizontal=8.dp),closeModal=true,ink=sceneInk){
-        EditorialAction("refresh",if(loading)uiLabel("Refreshing","Sedang memuat semula") else uiLabel("Refresh","Muat semula"),onRefresh,enabled=allowed&&!loading,ink=sceneInk)
     }
 }
 
@@ -204,15 +171,15 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     val celsius=if(now)current?.celsius?:hour?.celsius else hour?.celsius
     Column(modifier,verticalArrangement=Arrangement.spacedBy(2.dp)){
         if(celsius!=null){
-            AksaraText(city?:uiLabel("Current location","Lokasi semasa"),size=17f,line=23f,weight=600,color=sceneInk)
-            AksaraText(if(now)uiLabel("Now","Sekarang") else uiLabel("Forecast","Ramalan")+(time?.format(DateTimeFormatter.ofPattern(" · EEE HH:mm",locale)).orEmpty()),size=13f,line=18f,color=sceneMuted)
-            AksaraText(degrees(celsius),Modifier.semantics{liveRegion=LiveRegionMode.Polite},size=104f,line=112f,weight=700,color=sceneInk,tracking=-3f,tabularNums=true)
-            AksaraText(conditionLabel(condition),size=24f,line=30f,weight=600,color=sceneInk)
+            AksaraText(city?:uiLabel("Current location","Lokasi semasa"),size=17f,line=23f,weight=600,color=ink)
+            AksaraText(if(now)uiLabel("Now","Sekarang") else uiLabel("Forecast","Ramalan")+(time?.format(DateTimeFormatter.ofPattern(" · EEE HH:mm",locale)).orEmpty()),size=13f,line=18f,color=ink)
+            AksaraText(degrees(celsius),Modifier.semantics{liveRegion=LiveRegionMode.Polite},size=104f,line=112f,weight=700,color=ink,tracking=-3f,tabularNums=true)
+            AksaraText(conditionLabel(condition),size=24f,line=30f,weight=600,color=ink)
             val feels=if(now)current?.feelsLike?:hour?.feels else hour?.feels
-            feels?.let{AksaraText(uiLabel("Feels like ","Terasa seperti ")+degrees(it),size=14f,line=20f,color=sceneMuted)}
+            feels?.let{AksaraText(uiLabel("Feels like ","Terasa seperti ")+degrees(it),size=14f,line=20f,color=ink)}
             Spacer(Modifier.height(10.dp))
             @OptIn(ExperimentalLayoutApi::class)
-            SkyGlass(Modifier,22.dp){FlowRow(Modifier.padding(horizontal=14.dp,vertical=11.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+            WeatherGroup(Modifier.fillMaxWidth()){FlowRow(Modifier.padding(horizontal=16.dp,vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
                 hour?.rain?.let{Reading("rain-drops",uiLabel("Rain chance","Kebarangkalian hujan"),"$it%")}
                 hour?.rainMm?.takeIf{it>0.0}?.let{Reading("ink-drop",uiLabel("Rainfall","Jumlah hujan"),String.format(Locale.US,"%.1f mm",it))}
                 (if(now)current?.windKmh?:hour?.windKmh else hour?.windKmh)?.let{Reading("wind",uiLabel("Wind","Angin"),"${it.roundToInt()} "+uiLabel("km/h","km/j"))}
@@ -229,9 +196,9 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
 @Composable private fun Reading(icon:String,label:String,value:String) {
     Row(Modifier.semantics(mergeDescendants=true){},
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-        AksaraIcon(icon,Modifier.size(15.dp),sceneInk)
-        AksaraText(label,size=11f,line=15f,color=sceneMuted)
-        AksaraText(value,size=12f,line=16f,weight=650,color=sceneInk,tabularNums=true)
+        AksaraIcon(icon,Modifier.size(15.dp),ink)
+        AksaraText(label,size=11f,line=15f,color=ink)
+        AksaraText(value,size=12f,line=16f,weight=650,color=ink,tabularNums=true)
     }
 }
 
@@ -255,8 +222,8 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
         !model.loading&&(model.located==false||!hasReading&&model.located!=null||stale.isNotEmpty())->uiLabel("Try again","Cuba lagi") to onRetry
         else->null
     }
-    if(text.isNotBlank())AksaraText(text,Modifier.widthIn(max=420.dp),size=if(hasReading)12f else 16f,line=if(hasReading)17f else 23f,color=if(hasReading)sceneMuted else sceneInk)
-    if(action!=null){Spacer(Modifier.height(10.dp));SkyGlass(Modifier.aksaraBouncyClick(onClick=action.second),22.dp){AksaraText(action.first,Modifier.padding(horizontal=18.dp,vertical=13.dp),size=14f,line=18f,weight=600,color=sceneInk)}}
+    if(text.isNotBlank())AksaraText(text,Modifier.widthIn(max=420.dp),size=if(hasReading)12f else 16f,line=if(hasReading)17f else 23f,color=ink)
+    if(action!=null){Spacer(Modifier.height(10.dp));WeatherGroup(Modifier.aksaraBouncyClick(onClick=action.second),22.dp){AksaraText(action.first,Modifier.padding(horizontal=18.dp,vertical=13.dp),size=14f,line=18f,weight=600,color=ink)}}
 }
 
 @Composable private fun ForecastPanel(modifier:Modifier,timeline:ForecastTimeline,index:Int,nowIndex:Int?,clock:Instant,metric:WeatherMetric,
@@ -268,16 +235,16 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     val shown=if(metric in metrics)metric else metrics.firstOrNull()
     val locale=if(uiLabel("en","ms")=="en")Locale.ENGLISH else Locale.forLanguageTag("ms-MY")
     val todayText=uiLabel("Today","Hari ini")
-    SkyGlass(modifier,26.dp){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    WeatherGroup(modifier){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         if(shown!=null&&hours.size>=2){
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 metrics.forEach{option->
                     val active=option==shown
-                    Row(Modifier.clip(RoundedCornerShape(13.dp)).background(if(active)sceneInk.copy(alpha=.18f) else Color.Transparent)
+                    Row(Modifier.clip(RoundedCornerShape(13.dp)).background(if(active)ink.copy(alpha=.18f) else Color.Transparent)
                         .aksaraMotionClick(selected=active){onMetric(option)}.heightIn(min=44.dp).padding(horizontal=11.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        AksaraIcon(option.icon,Modifier.size(15.dp),sceneInk)
-                        AksaraText(uiLabel(option.english,option.malay),size=12f,line=16f,weight=if(active)650 else 500,color=sceneInk)
+                        AksaraIcon(option.icon,Modifier.size(15.dp),ink)
+                        AksaraText(uiLabel(option.english,option.malay),size=12f,line=16f,weight=if(active)650 else 500,color=ink)
                     }
                 }
             }
@@ -288,17 +255,17 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
                 val target=timeline.openDay(position,index,nowIndex)
                 val active=position==dayIndex
                 val label=dayLabel(day.date,timeline.localNow(clock).toLocalDate(),locale,todayText)
-                Column(Modifier.widthIn(min=68.dp).clip(RoundedCornerShape(17.dp)).background(if(active)sceneInk.copy(alpha=.18f) else Color.Transparent)
+                Column(Modifier.widthIn(min=68.dp).clip(RoundedCornerShape(17.dp)).background(if(active)ink.copy(alpha=.18f) else Color.Transparent)
                     .aksaraMotionClick(enabled=target!=null,selected=active){target?.let(onHour)}.semantics(mergeDescendants=true){}.padding(horizontal=11.dp,vertical=10.dp),
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    AksaraText(label,size=12f,line=16f,weight=if(active)650 else 500,color=sceneInk)
-                    AksaraText(degrees(day.high),size=17f,line=22f,weight=650,color=sceneInk,tabularNums=true)
-                    AksaraText(degrees(day.low),size=13f,line=17f,color=sceneMuted,tabularNums=true)
-                    AksaraText("${day.rain}%",Modifier.semantics{contentDescription="${day.rain}%"},size=11f,line=15f,color=sceneMuted,tabularNums=true)
+                    AksaraText(label,size=12f,line=16f,weight=if(active)650 else 500,color=ink)
+                    AksaraText(degrees(day.high),size=17f,line=22f,weight=650,color=ink,tabularNums=true)
+                    AksaraText(degrees(day.low),size=13f,line=17f,color=ink,tabularNums=true)
+                    AksaraText("${day.rain}%",Modifier.semantics{contentDescription="${day.rain}%"},size=11f,line=15f,color=ink,tabularNums=true)
                 }
             }
         }
-        AksaraText(uiLabel("Open-Meteo forecast. Not an official METMalaysia warning.","Ramalan Open-Meteo. Bukan amaran rasmi METMalaysia."),size=10f,line=14f,color=sceneMuted)
+        AksaraText(uiLabel("Open-Meteo forecast. Not an official METMalaysia warning.","Ramalan Open-Meteo. Bukan amaran rasmi METMalaysia."),size=10f,line=14f,color=ink)
     }}
 }
 
@@ -318,9 +285,9 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     fun choose(next:Int){if(next!=chosen){AksaraHaptics.play(view,AksaraHapticEvent.SLIDER_TICK);latest(next)}}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraText(text(timeline.hour(index)?.let(metric::value)),size=22f,line=28f,weight=650,color=sceneInk,tabularNums=true)
-            AksaraText(hourText,Modifier.weight(1f),size=13f,line=20f,color=sceneMuted,tabularNums=true)
-            AksaraText(text(present.minOrNull())+" – "+text(present.maxOrNull()),size=12f,line=20f,color=sceneMuted,tabularNums=true)
+            AksaraText(text(timeline.hour(index)?.let(metric::value)),size=22f,line=28f,weight=650,color=ink,tabularNums=true)
+            AksaraText(hourText,Modifier.weight(1f),size=13f,line=20f,color=ink,tabularNums=true)
+            AksaraText(text(present.minOrNull())+" – "+text(present.maxOrNull()),size=12f,line=20f,color=ink,tabularNums=true)
         }
         Canvas(Modifier.fillMaxWidth().height(96.dp)
             .semantics{
@@ -344,7 +311,7 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
             val step=if(values.size>1)(size.width-inset*2)/(values.size-1) else 0f
             fun y(value:Double)=(bottom-(bottom-top)*((value-low)/(high-low).coerceAtLeast(.001))).toFloat()
             if(metric==WeatherMetric.RAIN)values.forEachIndexed{i,value->
-                if(value!=null)drawLine(sceneInk.copy(alpha=if(i+range.first==index)1f else .46f),Offset(inset+step*i,bottom),Offset(inset+step*i,minOf(y(value),bottom-1f)),step*.52f,StrokeCap.Butt)
+                if(value!=null)drawLine(ink.copy(alpha=if(i+range.first==index)1f else .46f),Offset(inset+step*i,bottom),Offset(inset+step*i,minOf(y(value),bottom-1f)),step*.52f,StrokeCap.Butt)
             }else{
                 val line=Path();val fill=Path();var open=false;var last=0f
                 values.forEachIndexed{i,value->
@@ -356,18 +323,18 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
                     }
                 }
                 if(open){fill.lineTo(last,bottom);fill.close()}
-                drawPath(fill,Brush.verticalGradient(listOf(sceneInk.copy(alpha=.28f),sceneInk.copy(alpha=.02f)),top,bottom))
-                drawPath(line,sceneInk,style=Stroke(2.4.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
+                drawPath(fill,Brush.verticalGradient(listOf(ink.copy(alpha=.28f),ink.copy(alpha=.02f)),top,bottom))
+                drawPath(line,ink,style=Stroke(2.4.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
             }
-            if(nowIndex!=null&&nowIndex in range&&nowIndex!=index)drawCircle(sceneInk.copy(alpha=.6f),2.5.dp.toPx(),Offset(inset+step*(nowIndex-range.first),bottom+4.dp.toPx()))
+            if(nowIndex!=null&&nowIndex in range&&nowIndex!=index)drawCircle(ink.copy(alpha=.6f),2.5.dp.toPx(),Offset(inset+step*(nowIndex-range.first),bottom+4.dp.toPx()))
             val x=inset+step*(index-range.first)
-            drawLine(sceneInk.copy(alpha=.5f),Offset(x,top*.4f),Offset(x,bottom),1.dp.toPx())
-            values.getOrNull(index-range.first)?.let{if(metric!=WeatherMetric.RAIN){drawCircle(Color(0xFF0C1418),7.dp.toPx(),Offset(x,y(it)));drawCircle(sceneInk,4.6.dp.toPx(),Offset(x,y(it)))}}
+            drawLine(ink.copy(alpha=.5f),Offset(x,top*.4f),Offset(x,bottom),1.dp.toPx())
+            values.getOrNull(index-range.first)?.let{if(metric!=WeatherMetric.RAIN){drawCircle(ink,5.6.dp.toPx(),Offset(x,y(it)))}}
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=4.dp).clearAndSetSemantics{},horizontalArrangement=Arrangement.SpaceBetween){
             listOf(0f,.25f,.5f,.75f,1f).forEach{part->
                 val at=range.first+((range.last-range.first)*part).roundToInt()
-                AksaraText(timeline.time(at)?.format(DateTimeFormatter.ofPattern("HH")).orEmpty(),size=11f,line=15f,color=sceneMuted,tabularNums=true)
+                AksaraText(timeline.time(at)?.format(DateTimeFormatter.ofPattern("HH")).orEmpty(),size=11f,line=15f,color=ink,tabularNums=true)
             }
         }
     }

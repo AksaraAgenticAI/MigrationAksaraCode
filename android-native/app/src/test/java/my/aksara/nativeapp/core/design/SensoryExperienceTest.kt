@@ -28,6 +28,15 @@ class SensoryExperienceTest {
         assertTrue("parallax must not drift away when the pose is held", filter.x < .05f)
     }
 
+    @Test fun tiltTakesOverWhereTheSceneIsWithoutAJump() {
+        val filter = TiltFilter()
+        filter.reset(.5f, -.4f)
+        filter.update(0.4f, -0.2f)
+        assertTrue(filter.x in .4f..<.5f && filter.y > -.4f && filter.y < -.3f)
+        repeat(200) { filter.update(0.4f, -0.2f) }
+        assertTrue(kotlin.math.abs(filter.x) < .06f)
+    }
+
     @Test fun tiltIgnoresTremorBelowTheDeadZone() {
         val filter = TiltFilter()
         filter.update(0f, 0f)

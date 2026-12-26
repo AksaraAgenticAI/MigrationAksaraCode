@@ -403,18 +403,18 @@ index fdbf46b..0000000
 -
 -</html>
 diff --git a/app/src/main/java/acr/browser/lightning/BrowserApp.kt b/app/src/main/java/acr/browser/lightning/BrowserApp.kt
-index c99cece..dec4ded 100644
+index c99cece..9708465 100644
 --- a/app/src/main/java/acr/browser/lightning/BrowserApp.kt
 +++ b/app/src/main/java/acr/browser/lightning/BrowserApp.kt
-@@ -1,5 +1,7 @@
+@@ -1,139 +1,97 @@
  package acr.browser.lightning
  
+-import acr.browser.lightning.concurrency.AppCoroutineScope
+-import acr.browser.lightning.database.bookmark.BookmarkExporter
+-import acr.browser.lightning.database.bookmark.BookmarkRepository
 +import my.aksara.look.AksaraLook
 +import my.aksara.look.AksaraWindows
- import acr.browser.lightning.concurrency.AppCoroutineScope
- import acr.browser.lightning.database.bookmark.BookmarkExporter
- import acr.browser.lightning.database.bookmark.BookmarkRepository
-@@ -7,36 +9,35 @@ import acr.browser.lightning.device.BuildInfo
+ import acr.browser.lightning.device.BuildInfo
  import acr.browser.lightning.device.BuildType
  import acr.browser.lightning.di.AppComponent
  import acr.browser.lightning.di.DaggerAppComponent
@@ -427,11 +427,11 @@ index c99cece..dec4ded 100644
 -import android.os.StrictMode
 -import android.webkit.WebView
 -import kotlinx.coroutines.cancel
+-import kotlinx.coroutines.launch
 +import android.content.Context
 +import android.content.SharedPreferences
 +import android.database.DatabaseErrorHandler
 +import android.database.sqlite.SQLiteDatabase
- import kotlinx.coroutines.launch
  import java.io.File
 +import kotlinx.coroutines.flow.MutableStateFlow
  import javax.inject.Inject
@@ -457,20 +457,20 @@ index c99cece..dec4ded 100644
 -
 -    @Inject
 -    internal lateinit var buildInfo: BuildInfo
+-
+-    @Inject
+-    internal lateinit var cleanup: Cleanup
+-
+-    @Inject
+-    internal lateinit var appCoroutineScope: AppCoroutineScope
+-
+-    @Inject
+-    internal lateinit var bookmarkExporter: BookmarkExporter
 +    /** Read again when the browser comes to the front. A look that did not change keeps its decoded picture. */
 +    fun readLook() {
 +        AksaraLook.refresh()
 +        look.value = AksaraLook.current
 +    }
- 
-     @Inject
--    internal lateinit var cleanup: Cleanup
-+    internal lateinit var bookmarkModel: BookmarkRepository
- 
-     @Inject
-     internal lateinit var appCoroutineScope: AppCoroutineScope
-@@ -45,95 +46,71 @@ class BrowserApp : Application() {
-     internal lateinit var bookmarkExporter: BookmarkExporter
  
      lateinit var applicationComponent: AppComponent
 +        private set
@@ -557,38 +557,46 @@ index c99cece..dec4ded 100644
              .build()
 -        injector.inject(this)
 +        applicationComponent.inject(this)
++    }
  
 -        appCoroutineScope.launch {
 -            cleanup.cleanup()
 -        }
--
--        appCoroutineScope.launch {
-+        if (!incognito) appCoroutineScope.launch {
-             if (bookmarkModel.count() == 0L) {
--                val assetsBookmarks = bookmarkExporter.importBookmarksFromAssets()
--                bookmarkModel.addBookmarkList(assetsBookmarks)
-+                bookmarkModel.addBookmarkList(bookmarkExporter.importBookmarksFromAssets())
-             }
-         }
--
--        if (buildInfo.buildType == BuildType.DEBUG) {
--            leakCanaryUtils.setup()
--        }
--
--        if (buildInfo.buildType == BuildType.DEBUG) {
--            WebView.setWebContentsDebuggingEnabled(true)
--        }
-     }
- 
--    override fun onTerminate() {
--        super.onTerminate()
--        appCoroutineScope.cancel()
--    }
 +    companion object {
 +        const val PROCESS = ":browser"
 +        const val INCOGNITO_PROCESS = ":browser_incognito"
 +        private const val FOLDER = "browser"
  
+-        appCoroutineScope.launch {
+-            if (bookmarkModel.count() == 0L) {
+-                val assetsBookmarks = bookmarkExporter.importBookmarksFromAssets()
+-                bookmarkModel.addBookmarkList(assetsBookmarks)
+-            }
+-        }
++        internal lateinit var current: BrowserApp
++            private set
+ 
+-        if (buildInfo.buildType == BuildType.DEBUG) {
+-            leakCanaryUtils.setup()
++        /** What an incognito session left in its WebView profile. The host removes it before it opens that profile. */
++        fun forgetIncognito(host: Application) {
++            File(host.dataDir, "app_webview_${INCOGNITO_PROCESS.drop(1)}").deleteRecursively()
+         }
+ 
+-        if (buildInfo.buildType == BuildType.DEBUG) {
+-            WebView.setWebContentsDebuggingEnabled(true)
++        fun start(host: Application, incognito: Boolean, look: () -> AksaraLook) {
++            AksaraWindows().follow(host, look)
++            current = BrowserApp(host)
++            current.begin(incognito)
+         }
+     }
+-
+-    override fun onTerminate() {
+-        super.onTerminate()
+-        appCoroutineScope.cancel()
+-    }
+-
 -    /**
 -     * Create the [BuildType] from the [BuildConfig].
 -     */
@@ -601,22 +609,10 @@ index c99cece..dec4ded 100644
 -        versionCode = BuildConfig.VERSION_CODE,
 -        isPlus = BuildConfig.FULL_VERSION,
 -    )
-+        internal lateinit var current: BrowserApp
-+            private set
- 
+-
 -    companion object {
 -        private const val TAG = "BrowserApp"
-+        /** What an incognito session left in its WebView profile. The host removes it before it opens that profile. */
-+        fun forgetIncognito(host: Application) {
-+            File(host.dataDir, "app_webview_${INCOGNITO_PROCESS.drop(1)}").deleteRecursively()
-+        }
-+
-+        fun start(host: Application, incognito: Boolean, look: () -> AksaraLook) {
-+            AksaraWindows().follow(host, look)
-+            current = BrowserApp(host)
-+            current.begin(incognito)
-+        }
-     }
+-    }
  }
 diff --git a/app/src/main/java/acr/browser/lightning/BrowserFileProvider.kt b/app/src/main/java/acr/browser/lightning/BrowserFileProvider.kt
 new file mode 100644
@@ -1259,6 +1255,34 @@ index fab7402..fdaffc9 100644
 +) {
 +    Icon(icon, contentDescription = stringResource(description), modifier = Modifier.size(18.dp), tint = tint)
 +}
+diff --git a/app/src/main/java/acr/browser/lightning/browser/compose/CustomView.kt b/app/src/main/java/acr/browser/lightning/browser/compose/CustomView.kt
+index 3def524..bd2855d 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/compose/CustomView.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/compose/CustomView.kt
+@@ -1,5 +1,6 @@
+ package acr.browser.lightning.browser.compose
+ 
++import my.aksara.look.AksaraSnackbarHost
+ import acr.browser.lightning.browser.BrowserComposeState
+ import android.widget.FrameLayout
+ import androidx.compose.foundation.background
+@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+@@ -23,7 +23,7 @@ fun CustomView(
+     snackbarHostState: SnackbarHostState,
+ ) {
+     Scaffold(
+-        snackbarHost = { SnackbarHost(snackbarHostState) }
++        snackbarHost = { AksaraSnackbarHost(snackbarHostState) }
+     ) { innerPadding ->
+         BrowserStatusBar(
+             browserComposeState = browserViewState,
 diff --git a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt b/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt
 index 2869f06..7f98437 100644
 --- a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt
@@ -1909,6 +1933,113 @@ index 748dd15..5b9a77c 100644
          produceFile = {
              application.preferencesDataStoreFile(FILE_NAME)
          }
+diff --git a/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkDatabase.kt b/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkDatabase.kt
+index 8da4d2b..16397bf 100644
+--- a/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkDatabase.kt
++++ b/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkDatabase.kt
+@@ -50,10 +50,14 @@ class BookmarkDatabase @Inject constructor(
+ 
+     // Upgrading database
+     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+-        // Drop older table if it exists
+-        db.execSQL("DROP TABLE IF EXISTS ${DatabaseUtils.sqlEscapeString(TABLE_BOOKMARK)}")
+-        // Create tables again
+-        onCreate(db)
++        // Version 1 began with three bookmarks nobody had saved. Those go once; what the user saved stays.
++        if (oldVersion < 2) for ((url, title) in SEEDED) {
++            db.delete(
++                TABLE_BOOKMARK,
++                "$KEY_URL=? AND $KEY_TITLE=? AND IFNULL($KEY_FOLDER, '')=''",
++                arrayOf(url, title)
++            )
++        }
+     }
+ 
+     private suspend fun <T> databaseContext(block: suspend CoroutineScope.() -> T) =
+@@ -321,11 +325,17 @@ class BookmarkDatabase @Inject constructor(
+     companion object {
+ 
+         // Database version
+-        private const val DATABASE_VERSION = 1
++        private const val DATABASE_VERSION = 2
+ 
+         // Database name
+         private const val DATABASE_NAME = "bookmarkManager"
+ 
++        private val SEEDED = mapOf(
++            "https://www.wikipedia.org/" to "Wikipedia",
++            "https://github.com/" to "GitHub",
++            "https://duckduckgo.com/" to "DuckDuckGo",
++        )
++
+         // Bookmark table name
+         private const val TABLE_BOOKMARK = "bookmark"
+ 
+diff --git a/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkExporter.kt b/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkExporter.kt
+index 63bd1d7..5429bc5 100644
+--- a/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkExporter.kt
++++ b/app/src/main/java/acr/browser/lightning/database/bookmark/BookmarkExporter.kt
+@@ -1,18 +1,15 @@
+ package acr.browser.lightning.database.bookmark
+ 
+-import acr.browser.lightning.R
+ import acr.browser.lightning.bookmark.LegacyBookmarkImporter
+ import acr.browser.lightning.bookmark.NetscapeBookmarkFormatImporter
+ import acr.browser.lightning.concurrency.CoroutineDispatchers
+ import acr.browser.lightning.database.Bookmark
+-import acr.browser.lightning.database.asFolder
+ import acr.browser.lightning.extensions.fileName
+ import acr.browser.lightning.extensions.fileOutputStream
+ import acr.browser.lightning.log.Logger
+ import android.app.Application
+ import android.net.Uri
+ import kotlinx.coroutines.withContext
+-import org.json.JSONException
+ import org.json.JSONObject
+ import java.io.BufferedWriter
+ import java.io.IOException
+@@ -31,41 +28,6 @@ class BookmarkExporter @Inject constructor(
+     private val legacyBookmarkImporter: LegacyBookmarkImporter,
+ ) {
+ 
+-    /**
+-     * Retrieves all the default bookmarks stored
+-     * in the raw file within assets.
+-     *
+-     * @return a non null list of the bookmarks stored in assets.
+-     */
+-    suspend fun importBookmarksFromAssets(): List<Bookmark.Entry> =
+-        withContext(coroutineDispatchers.io) {
+-            val bookmarks: MutableList<Bookmark.Entry> = mutableListOf()
+-            try {
+-                application.resources.openRawResource(R.raw.default_bookmarks).use { inputStream ->
+-                    inputStream.bufferedReader().lines().forEach { line ->
+-                        try {
+-                            val jsonObject = JSONObject(line)
+-                            val folderTitle = jsonObject.getString(KEY_FOLDER)
+-                            bookmarks.add(
+-                                Bookmark.Entry(
+-                                    jsonObject.getString(KEY_URL),
+-                                    jsonObject.getString(KEY_TITLE),
+-                                    jsonObject.getInt(KEY_ORDER),
+-                                    folderTitle.asFolder()
+-                                )
+-                            )
+-                        } catch (e: JSONException) {
+-                            logger.log(TAG, "Can't parse line $line", e)
+-                        }
+-                    }
+-                }
+-            } catch (e: IOException) {
+-                logger.log(TAG, "Error reading the bookmarks file", e)
+-            }
+-
+-            bookmarks
+-        }
+-
+     /**
+      * Exports the list of bookmarks to a file URI.
+      */
 diff --git a/app/src/main/java/acr/browser/lightning/device/ScreenSize.kt b/app/src/main/java/acr/browser/lightning/device/ScreenSize.kt
 deleted file mode 100644
 index 4b93a17..0000000
@@ -2082,6 +2213,27 @@ index 064916c..dbd47fa 100644
          dialog.window?.setLayout(maxWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
      }
  
+diff --git a/app/src/main/java/acr/browser/lightning/extensions/ActivityExtensions.kt b/app/src/main/java/acr/browser/lightning/extensions/ActivityExtensions.kt
+index 941ae9b..d102632 100644
+--- a/app/src/main/java/acr/browser/lightning/extensions/ActivityExtensions.kt
++++ b/app/src/main/java/acr/browser/lightning/extensions/ActivityExtensions.kt
+@@ -1,5 +1,6 @@
+ package acr.browser.lightning.extensions
+ 
++import my.aksara.look.useAksaraGlass
+ import android.app.Activity
+ import android.view.View
+ import androidx.annotation.StringRes
+@@ -16,5 +17,8 @@ import com.google.android.material.snackbar.Snackbar
+  */
+ fun Activity.snackbar(@StringRes resource: Int) {
+     val view = findViewById<View>(android.R.id.content)
+-    Snackbar.make(view, resource, Snackbar.LENGTH_SHORT).show()
++    Snackbar.make(view, resource, Snackbar.LENGTH_SHORT).apply {
++        setBackgroundTintList(null)
++        this.view.useAksaraGlass(24f)
++    }.show()
+ }
 diff --git a/app/src/main/java/acr/browser/lightning/html/ListPageReader.kt b/app/src/main/java/acr/browser/lightning/html/ListPageReader.kt
 index 0102956..cc7264d 100644
 --- a/app/src/main/java/acr/browser/lightning/html/ListPageReader.kt
@@ -2432,7 +2584,7 @@ index dac0c46..57fe76e 100644
              application.preferencesDataStoreFile(FILE_NAME)
          }
 diff --git a/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt b/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt
-index b91e656..b6458b4 100644
+index b91e656..6a2cdce 100644
 --- a/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt
 +++ b/app/src/main/java/acr/browser/lightning/preference/UserPreferencesDataStore.kt
 @@ -1,35 +1,25 @@
@@ -2549,6 +2701,15 @@ index b91e656..b6458b4 100644
      )
  
      /**
+@@ -247,7 +188,7 @@ class UserPreferencesDataStore @Inject constructor(
+     val searchChoice: EnumPreferenceStore<SearchEngineChoice> = EnumPreferenceStore(
+         key = intPreferencesKey(SEARCH),
+         dataStore = dataStore,
+-        defaultValue = SearchEngineChoice.DUCK
++        defaultValue = SearchEngineChoice.GOOGLE
+     )
+ 
+     /**
 @@ -374,15 +315,6 @@ class UserPreferencesDataStore @Inject constructor(
          defaultValue = SearchBoxDisplayChoice.DOMAIN
      )
@@ -2585,6 +2746,15 @@ index b91e656..b6458b4 100644
      /**
       * True if the browser should send a do not track (DNT) header with every GET request, false
       * otherwise.
+@@ -461,7 +380,7 @@ class UserPreferencesDataStore @Inject constructor(
+     val searchSuggestionChoice: EnumPreferenceStore<Suggestions> = EnumPreferenceStore(
+         key = intPreferencesKey(SEARCH_SUGGESTIONS),
+         dataStore = dataStore,
+-        defaultValue = Suggestions.DUCK
++        defaultValue = Suggestions.GOOGLE
+     )
+ 
+     /**
 @@ -542,10 +461,8 @@ private const val RENDERING_MODE = "renderMode"
  private const val BLOCK_THIRD_PARTY = "thirdParty"
  private const val ENABLE_COLOR_MODE = "colorMode"
@@ -2743,12 +2913,13 @@ index 0fb9b1d..d261a5f 100644
      R.string.search_engine_yandex
  )
 diff --git a/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt b/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt
-index d9108dc..132d085 100644
+index d9108dc..d8689bf 100644
 --- a/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt
 +++ b/app/src/main/java/acr/browser/lightning/settings/framework/SettingsFrameworkScreen.kt
-@@ -1,5 +1,11 @@
+@@ -1,5 +1,12 @@
  package acr.browser.lightning.settings.framework
  
++import my.aksara.look.AksaraSnackbarHost
 +import my.aksara.look.DashboardButton
 +import androidx.compose.ui.res.stringResource
 +import androidx.compose.material3.IconButton
@@ -2758,7 +2929,7 @@ index d9108dc..132d085 100644
  import acr.browser.lightning.compose.StatusBar
  import acr.browser.lightning.settings.framework.compose.SettingsBottomSheetChooser
  import acr.browser.lightning.settings.framework.compose.SettingsBottomSheetInput
-@@ -12,6 +18,7 @@ import androidx.activity.compose.BackHandler
+@@ -12,6 +19,7 @@ import androidx.activity.compose.BackHandler
  import androidx.activity.compose.rememberLauncherForActivityResult
  import androidx.activity.result.contract.ActivityResultContracts
  import androidx.compose.foundation.layout.Arrangement
@@ -2766,8 +2937,11 @@ index d9108dc..132d085 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.Spacer
-@@ -31,10 +38,10 @@ import androidx.compose.material3.Scaffold
- import androidx.compose.material3.SnackbarHost
+@@ -28,13 +36,12 @@ import androidx.compose.material3.BasicAlertDialog
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+-import androidx.compose.material3.SnackbarHost
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.material3.SnackbarResult
 -import androidx.compose.material3.Surface
@@ -2793,7 +2967,7 @@ index d9108dc..132d085 100644
  
  @OptIn(ExperimentalMaterial3Api::class)
  @Composable
-@@ -92,6 +102,9 @@ fun SettingsFrameworkScreen(
+@@ -92,8 +102,11 @@ fun SettingsFrameworkScreen(
          }
      }
      Scaffold(
@@ -2801,8 +2975,11 @@ index d9108dc..132d085 100644
 +        containerColor = Color.Transparent,
 +        contentColor = MaterialTheme.colorScheme.onSurface,
          snackbarHost = {
-             SnackbarHost(hostState = snackbarHostState)
+-            SnackbarHost(hostState = snackbarHostState)
++            AksaraSnackbarHost(hostState = snackbarHostState)
          },
+         topBar = {
+             StatusBar(
 @@ -103,7 +116,14 @@ fun SettingsFrameworkScreen(
              TopAppBar(
                  title = {
@@ -2949,13 +3126,33 @@ index eade538..e3b3b21 100644
          modifier = Modifier.padding(innerPadding),
          sheetState = sheetState
      ) {
+diff --git a/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsToggle.kt b/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsToggle.kt
+index 4905616..83fc0c2 100644
+--- a/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsToggle.kt
++++ b/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsToggle.kt
+@@ -1,5 +1,6 @@
+ package acr.browser.lightning.settings.framework.compose
+ 
++import my.aksara.look.aksaraSwitchColors
+ import acr.browser.lightning.settings.framework.SettingsToggleState
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Column
+@@ -69,6 +70,7 @@ fun SettingsToggle(
+             horizontalAlignment = Alignment.End
+         ) {
+             Switch(
++                colors = aksaraSwitchColors(),
+                 enabled = state.enabled,
+                 checked = toggleState,
+                 onCheckedChange = {
 diff --git a/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt b/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt
-index 0fa5dad..2305688 100644
+index 0fa5dad..093d786 100644
 --- a/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt
 +++ b/app/src/main/java/acr/browser/lightning/settings/licenses/LicensesScreen.kt
-@@ -1,5 +1,9 @@
+@@ -1,5 +1,10 @@
  package acr.browser.lightning.settings.licenses
  
++import my.aksara.look.AksaraSnackbarHost
 +import my.aksara.look.DashboardButton
 +import androidx.compose.material3.IconButton
 +import androidx.compose.material3.Icon
@@ -2963,7 +3160,11 @@ index 0fa5dad..2305688 100644
  import acr.browser.lightning.R
  import acr.browser.lightning.compose.StatusBar
  import androidx.activity.compose.BackHandler
-@@ -24,6 +28,7 @@ import androidx.compose.material3.SnackbarHost
+@@ -20,10 +25,10 @@ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+-import androidx.compose.material3.SnackbarHost
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.material3.Text
  import androidx.compose.material3.TopAppBar
@@ -2984,7 +3185,7 @@ index 0fa5dad..2305688 100644
  
  /**
   * Renders all licenses on the screen in a nested hierarchy:
-@@ -59,6 +67,9 @@ fun LicensesScreen(
+@@ -59,8 +67,11 @@ fun LicensesScreen(
      BackHandler { onUp() }
      val snackbarHostState = remember { SnackbarHostState() }
      Scaffold(
@@ -2992,8 +3193,11 @@ index 0fa5dad..2305688 100644
 +        containerColor = Color.Transparent,
 +        contentColor = MaterialTheme.colorScheme.onSurface,
          snackbarHost = {
-             SnackbarHost(hostState = snackbarHostState)
+-            SnackbarHost(hostState = snackbarHostState)
++            AksaraSnackbarHost(hostState = snackbarHostState)
          },
+         topBar = {
+             StatusBar(
 @@ -70,7 +81,14 @@ fun LicensesScreen(
              TopAppBar(
                  title = {
@@ -3228,6 +3432,19 @@ index 75ef0f3..6633e24 100644
 -            TabConfiguration.DRAWER_BOTTOM -> R.string.tab_style_bottom_drawer
 -        }
 -    )
+diff --git a/app/src/main/java/acr/browser/lightning/settings/screens/GeneralSettingsScreen.kt b/app/src/main/java/acr/browser/lightning/settings/screens/GeneralSettingsScreen.kt
+index 3179ab2..49a5034 100644
+--- a/app/src/main/java/acr/browser/lightning/settings/screens/GeneralSettingsScreen.kt
++++ b/app/src/main/java/acr/browser/lightning/settings/screens/GeneralSettingsScreen.kt
+@@ -218,7 +218,7 @@ class GeneralSettingsScreen @Inject constructor(
+                                         currentValue = if (!URLUtil.isAboutUrl(homepage)) {
+                                             homepage
+                                         } else {
+-                                            "https://duckduckgo.com"
++                                            "https://www.google.com"
+                                         }
+                                     )
+                                 },
 diff --git a/app/src/main/java/acr/browser/lightning/settings/screens/RootSettingsScreen.kt b/app/src/main/java/acr/browser/lightning/settings/screens/RootSettingsScreen.kt
 index 6e5c135..d03a0af 100644
 --- a/app/src/main/java/acr/browser/lightning/settings/screens/RootSettingsScreen.kt
@@ -3345,19 +3562,17 @@ index 9e71e78..a13ec0b 100644
   * True if the URL is a file URL, false otherwise.
   */
 diff --git a/app/src/main/res/raw/default_bookmarks.dat b/app/src/main/res/raw/default_bookmarks.dat
-index 70c5b6a..63413eb 100644
+deleted file mode 100644
+index 70c5b6a..0000000
 --- a/app/src/main/res/raw/default_bookmarks.dat
-+++ b/app/src/main/res/raw/default_bookmarks.dat
-@@ -1,6 +1,3 @@
++++ /dev/null
+@@ -1,6 +0,0 @@
 -{"url": "https://github.com/anthonycr/Lightning-Browser/releases", "title": "Change Log", "folder": "", "order": 0}
 -{"url": "https://twitter.com/RestainoAnthony", "title": "Contact Me", "folder": "", "order": 1}
 -{"url": "https://www.wikipedia.org/", "title": "Wikipedia", "folder": "", "order": 2}
 -{"url": "https://twitter.com/", "title": "Twitter", "folder": "", "order": 3}
 -{"url": "https://www.google.com/", "title": "Google", "folder": "", "order": 4}
 -{"url": "https://duckduckgo.com/", "title": "DuckDuckGo", "folder": "", "order": 5}
-+{"url": "https://www.wikipedia.org/", "title": "Wikipedia", "folder": "", "order": 0}
-+{"url": "https://github.com/", "title": "GitHub", "folder": "", "order": 1}
-+{"url": "https://duckduckgo.com/", "title": "DuckDuckGo", "folder": "", "order": 2}
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
 index 147190a..dcd4239 100644
 --- a/app/src/main/res/values/strings.xml

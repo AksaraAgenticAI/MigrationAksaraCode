@@ -16,12 +16,11 @@ import java.util.concurrent.TimeUnit
 internal data class TodayForecastHour(
     val time:String,val celsius:Double,val feels:Double,val humidity:Int,val rain:Int,
     val code:Int?=null,val rainMm:Double?=null,val windKmh:Double?=null,val gustKmh:Double?=null,
-    val windFrom:Int?=null,val uv:Double?=null,val isDay:Boolean?=null
+    val uv:Double?=null
 )
 internal data class TodayForecastDay(
     val date:String,val high:Double,val low:Double,val rain:Int,
-    val code:Int?=null,val rainMm:Double?=null,val windKmh:Double?=null,val uv:Double?=null,
-    val sunrise:String?=null,val sunset:String?=null
+    val code:Int?=null,val rainMm:Double?=null,val windKmh:Double?=null,val uv:Double?=null
 )
 internal data class TodayForecast(
     val hours:List<TodayForecastHour>,val days:List<TodayForecastDay>,val utcOffsetSeconds:Int?=null
@@ -32,10 +31,6 @@ internal object TodayDetailParsers {
     private fun JSONObject?.numbers(key:String):(Int)->Double? {
         val values=this?.optJSONArray(key)
         return { i -> values?.optDouble(i,Double.NaN)?.takeIf { it.isFinite() } }
-    }
-    private fun JSONObject?.texts(key:String):(Int)->String? {
-        val values=this?.optJSONArray(key)
-        return { i -> values?.takeIf { !it.isNull(i) }?.optString(i)?.takeIf(String::isNotBlank) }
     }
     fun forecast(raw:String,maxHours:Int=72):TodayForecast {
         val root=JSONObject(raw)
@@ -50,14 +45,14 @@ internal object TodayDetailParsers {
         require(n>0) { "No hourly forecast" }
         val code=hourly.numbers("weather_code");val rainMm=hourly.numbers("precipitation")
         val wind=hourly.numbers("wind_speed_10m");val gust=hourly.numbers("wind_gusts_10m")
-        val from=hourly.numbers("wind_direction_10m");val uv=hourly.numbers("uv_index");val light=hourly.numbers("is_day")
+        val uv=hourly.numbers("uv_index")
         // Far hours can lose a core reading; the series ends there rather than inventing one.
         val hours=(0 until n.coerceAtMost(maxHours)).takeWhile { i ->
             i<72 || listOf(temps,apparent,humidities,rain).none { it.isNull(i) }
         }.map { i ->
             TodayForecastHour(times.getString(i),temps.getDouble(i),
                 apparent.getDouble(i),humidities.getInt(i),rain.getInt(i),
-                code(i)?.toInt(),rainMm(i),wind(i),gust(i),from(i)?.toInt(),uv(i),light(i)?.let { it>0.0 })
+                code(i)?.toInt(),rainMm(i),wind(i),gust(i),uv(i))
         }
         val daily=root.getJSONObject("daily")
         val dates=daily.getJSONArray("time")
@@ -68,10 +63,9 @@ internal object TodayDetailParsers {
         require(d>0) { "No daily forecast" }
         val dayCode=daily.numbers("weather_code");val dayRain=daily.numbers("precipitation_sum")
         val dayWind=daily.numbers("wind_speed_10m_max");val dayUv=daily.numbers("uv_index_max")
-        val sunrise=daily.texts("sunrise");val sunset=daily.texts("sunset")
         val days=(0 until d.coerceAtMost(7)).map { i ->
             TodayForecastDay(dates.getString(i),high.getDouble(i),low.getDouble(i),rainfall.getInt(i),
-                dayCode(i)?.toInt(),dayRain(i),dayWind(i),dayUv(i),sunrise(i),sunset(i))
+                dayCode(i)?.toInt(),dayRain(i),dayWind(i),dayUv(i))
         }
         return TodayForecast(hours,days,if(root.has("utc_offset_seconds"))root.optInt("utc_offset_seconds") else null)
     }
@@ -161,9 +155,9 @@ internal class TodayDetailRepository(context:Context) {
         return cached("forecast:$a:$b",30L*60_000L,{ TodayDetailParsers.forecast(it,maxHours) },force) {
             get("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b"+
                 "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability"+
-                ",weather_code,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index,is_day"+
+                ",weather_code,precipitation,wind_speed_10m,wind_gusts_10m,uv_index"+
                 "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"+
-                ",weather_code,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset"+
+                ",weather_code,precipitation_sum,wind_speed_10m_max,uv_index_max"+
                 "&timezone=auto&forecast_days=7")
         }
     }

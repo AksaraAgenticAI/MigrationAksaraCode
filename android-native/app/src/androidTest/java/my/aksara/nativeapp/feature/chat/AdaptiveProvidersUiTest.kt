@@ -97,11 +97,11 @@ class AdaptiveProvidersUiTest {
         scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
             ComposerThinkingPopover(ChatState(loaded = true, memoryEnabled = true), {}, {}, {}) } }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
-        assertEquals(listOf("Alibaba" to "Cloud", "ChatGPT" to "Codex", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to "Routing"), rows)
+        assertEquals(listOf("Alibaba" to "Cloud", "ChatGPT" to "Codex", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->
-                compose.onNodeWithText(detail, substring = true).assertIsDisplayed()
+                compose.onNodeWithText(detail.ifEmpty { "Autonomous" }).assertIsDisplayed()
                 compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
             }
             assertEquals("Owner order", tops.sorted(), tops)

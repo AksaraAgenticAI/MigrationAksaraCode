@@ -78,6 +78,21 @@ internal fun Modifier.liveWallpaperTouch(): Modifier = pointerInput(Unit) {
     }
 }
 
+/**
+ * The time of the living scenes in Aksara. It stands still while none of them moves, so a scene goes on from the pose
+ * it was left in, and one that opens over another continues it.
+ */
+internal object LiveClock {
+    var now = System.nanoTime(); private set
+    private var frame = 0L
+    fun resume() { frame = 0L }
+    fun step(at: Long): Long {
+        if (frame != 0L && at > frame) now += at - frame
+        frame = at
+        return now
+    }
+}
+
 /** Ambient motion is slow; 30 frames a second keeps it smooth and halves shader and glass-blur work. */
 private const val LIVE_FRAME_NANOS = 30_000_000L
 /** For the half second of a blink: every refresh of a 60 Hz display. */
@@ -97,7 +112,7 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
     else -> emptyList()
 }
 
-@Composable internal fun LiveShaderWallpaper(id: String, modifier: Modifier = Modifier) {
+@Composable internal fun LiveShaderWallpaper(id: String, modifier: Modifier = Modifier, moving: Boolean = true) {
     val source = LiveWallpaperShaders.source(id)
     val context = LocalContext.current
     val animate = aksaraAnimationsWanted(context) && !my.aksara.nativeapp.core.design.LocalAksaraMotionLocked.current
@@ -116,17 +131,19 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
     val images = art
     if (images == null) { if (bridge) StillWallpaper(id, modifier); return }
     val painter = remember(id, images) { LivePainter(id, images) }
-    val time = remember { mutableLongStateOf(System.nanoTime()) }
+    val time = remember { mutableLongStateOf(LiveClock.now) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(painter) {
-        // Frames run only while the screen is visible; the clock keeps going, so motion resumes in place.
+    LaunchedEffect(painter, moving) {
+        // Nothing is drawn again behind a page that covers the chat, nor while the app is hidden.
+        if (!moving) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            LiveClock.resume()
             var last = 0L
             // Declared endless, so a test that waits for the screen to settle does not wait for the wallpaper.
             while (true) {
                 var moved = false
                 withInfiniteAnimationFrameNanos { now ->
-                    if (now - last >= painter.pace) { last = now; time.longValue = now; moved = true }
+                    if (now - last >= painter.pace) { last = now; time.longValue = LiveClock.step(now); moved = true }
                 }
                 // Let the main thread sleep instead of waking for every refresh of the display in between.
                 if (moved && !painter.swift) kotlinx.coroutines.delay(LIVE_REST_MILLIS)
@@ -329,7 +346,7 @@ internal object VideoWallpaperPlayer {
  * record it and Liquid Glass samples the current video frame. A new import (another revision, file or size) builds a
  * new view, so the replacement shows at once with its own poster and crop.
  */
-@Composable internal fun VideoWallpaper(file: File, poster: File, videoSize: Pair<Int, Int>, revision: Long, modifier: Modifier = Modifier) {
+@Composable internal fun VideoWallpaper(file: File, poster: File, videoSize: Pair<Int, Int>, revision: Long, modifier: Modifier = Modifier, moving: Boolean = true) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val posterImage by produceState<ImageBitmap?>(null, poster.path, revision) {
         value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(poster.absolutePath)?.asImageBitmap() }.getOrNull() }
@@ -338,10 +355,12 @@ internal object VideoWallpaperPlayer {
         posterImage?.let { Image(BitmapPainter(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         key(file.path, revision, videoSize) {
             val host = remember { Any() }
+            val plays by rememberUpdatedState(moving)
+            fun shown() = plays && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            // A video that waits behind a page keeps its last frame.
+            LaunchedEffect(moving) { VideoWallpaperPlayer.visible(host, shown()) }
             DisposableEffect(lifecycle) {
-                val observer = LifecycleEventObserver { _, _ ->
-                    VideoWallpaperPlayer.visible(host, lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-                }
+                val observer = LifecycleEventObserver { _, _ -> VideoWallpaperPlayer.visible(host, shown()) }
                 lifecycle.addObserver(observer)
                 onDispose { lifecycle.removeObserver(observer); VideoWallpaperPlayer.detach(host) }
             }
@@ -351,8 +370,7 @@ internal object VideoWallpaperPlayer {
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                         override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
                             cropCenter(this@apply, width, height, videoSize)
-                            VideoWallpaperPlayer.attach(host, Surface(texture), file, revision,
-                                lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+                            VideoWallpaperPlayer.attach(host, Surface(texture), file, revision, shown())
                         }
                         override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) =
                             cropCenter(this@apply, width, height, videoSize)

@@ -5,8 +5,11 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -41,7 +44,8 @@ internal class TiltFilter(private val rangeRadians: Float = 0.35f, private val s
         return true
     }
 
-    fun reset() { basePitch = Float.NaN; x = 0f; y = 0f }
+    /** Forgets how the phone was held; the offset goes on from where the scene is now. */
+    fun reset(fromX: Float = 0f, fromY: Float = 0f) { basePitch = Float.NaN; x = fromX; y = fromY }
 }
 
 /**
@@ -50,6 +54,7 @@ internal class TiltFilter(private val rangeRadians: Float = 0.35f, private val s
  * State is read in draw/layer blocks, so tilt redraws layers without recomposing screens.
  */
 internal object AksaraTilt {
+    private const val SETTLE_MILLIS = 420
     private val xState = mutableFloatStateOf(0f)
     private val yState = mutableFloatStateOf(0f)
     val x: Float get() = xState.floatValue
@@ -80,6 +85,7 @@ internal object AksaraTilt {
 
     private fun start(context: Context) {
         if (users++ > 0) return
+        filter.reset(x, y)
         val sensors = context.getSystemService(SensorManager::class.java) ?: return
         val sensor = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
         manager = sensors
@@ -90,21 +96,33 @@ internal object AksaraTilt {
         if (users == 0 || --users > 0) return
         manager?.unregisterListener(listener)
         manager = null
-        filter.reset()
-        xState.floatValue = 0f; yState.floatValue = 0f
     }
 
-    /** Listens only while the host is resumed and system animations are enabled; otherwise the scene stays still. */
+    private fun centre() { if (users == 0) { xState.floatValue = 0f; yState.floatValue = 0f } }
+
+    /** Brings the scene back to its middle without a jump; a listener that starts meanwhile takes over from there. */
+    private suspend fun settle() {
+        val fromX = x; val fromY = y
+        if (fromX == 0f && fromY == 0f) return
+        animate(1f, 0f, animationSpec = tween(SETTLE_MILLIS)) { left, _ ->
+            if (users == 0) { xState.floatValue = fromX * left; yState.floatValue = fromY * left }
+        }
+    }
+
+    /** Listens only while [on], the host is resumed and system animations are enabled; otherwise the scene stays still. */
     @Composable
-    fun Provide() {
+    fun Provide(on: Boolean) {
         val context = LocalContext.current.applicationContext
         val lifecycle = LocalLifecycleOwner.current.lifecycle
+        // First, so that it is disposed last: a scene that leaves the screen leaves no tilt behind.
+        DisposableEffect(Unit) { onDispose { centre() } }
+        if (!on) { LaunchedEffect(Unit) { settle() }; return }
         DisposableEffect(lifecycle) {
             var active = false
             fun sync() {
                 val wanted = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && aksaraAnimationsWanted(context)
                 if (wanted && !active) { start(context); active = true }
-                else if (!wanted && active) { stop(); active = false }
+                else if (!wanted && active) { stop(); centre(); active = false }
             }
             val observer = LifecycleEventObserver { _, _ -> sync() }
             lifecycle.addObserver(observer)

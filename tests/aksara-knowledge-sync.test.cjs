@@ -134,7 +134,7 @@ test("knowledge matches the implemented product",()=>{
   assert.deepEqual(described,providers.filter(p=>p.access===label).map(p=>p.name),label);
  }
  const menu=read(app+"feature/chat/AdaptiveMenuContent.kt").replace("->ON_DEVICE_MODEL_NAME to",'->"'+read(app+"feature/chat/AdaptiveMenuContent.kt").match(/ON_DEVICE_MODEL_NAME="([^"]+)"/)[1]+'" to');
- const rows=[...menu.match(/fun identity\([\s\S]*?\n    \}/)[0].matchAll(/->"([^"]+)" to "([^"]+)"/g)].map(m=>m[1]+" "+m[2]);
+ const rows=[...menu.match(/fun identity\([\s\S]*?\n    \}/)[0].matchAll(/->"([^"]+)" to "([^"]*)"/g)].map(m=>(m[1]+" "+m[2]).trim());
  assert.equal(rows.length,5);
  assert.ok(section("ai-models").text.includes("lima baris mengikut susunan ini: "+rows.slice(0,-1).join(", ")+" dan "+rows.at(-1)),rows.join(", "));
  const modes=[...read(app+"feature/chat/NativeThinkingContent.kt").match(/fun thinkingModeLabel[^\n]*/)[0].matchAll(/"([A-Z][A-Za-z ]+)"/g)].map(m=>m[1]);

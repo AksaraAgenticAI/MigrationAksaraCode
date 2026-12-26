@@ -51,7 +51,12 @@ private fun dark(surface: Color, low: Color, container: Color, high: Color) = da
     surfaceContainerLowest = surface,
 )
 
-private val glassColors = dark(Color(0xFF141416), Color(0xFF1C1C1F), Color(0xFF232326), Color(0xFF2E2E33))
+private val glassColors = dark(Color(0xFF141416), Color(0xFF1C1C1F), Color(0xFF232326), Color(0xFF2E2E33)).copy(
+    // On the glass every ordinary text and icon is white.
+    onBackground = Color.White,
+    onSurface = Color.White,
+    onSurfaceVariant = Color.White,
+)
 private val darkColors = dark(Color.Black, Color(0xFF0B0B0B), Color(0xFF161616), Color(0xFF262626))
 private val lightColors = lightColorScheme(
     primary = Color(0xFF155D55),

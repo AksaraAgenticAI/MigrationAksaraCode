@@ -31,7 +31,7 @@ test('live wallpapers render in Compose (sampled by the Haze source) and pause w
   assert.match(l, /drawRect\(brush, /);
   assert.doesNotMatch(l, /purple|gold|neon/i);
   const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\)\)/);
+  assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\),moving\)/);
 });
 
 test('video wallpaper: one shared silent player, poster underneath, video-only import with size limit', () => {
@@ -162,4 +162,11 @@ test('liquid selection: two edge springs stretch the one selection glass between
   assert.match(s, /if\(!animated\)\{span\.lead\.snapTo\(index\);span\.tail\.snapTo\(index\+1f\)/);
   assert.match(s, /internal fun Modifier\.liquidSpan\(span:LiquidSpan,vertical:Boolean,slots:Int\):Modifier=layout\{/);
   assert.doesNotMatch(s, /animateDpAsState/);
+});
+
+test('only Main Chat tilts, and the living wallpaper rests behind whole pages', () => {
+  const s = read(main + 'feature/chat/AksaraScreen.kt'), w = read(main + 'feature/chat/ChatWallpaper.kt');
+  assert.match(s, /ChatWallpaper\([^\n]+tilts=!sceneCovered,moving=!sceneCovered\)/);
+  assert.match(w, /tilts:Boolean=false,moving:Boolean=true/);
+  assert.match(read(main + 'feature/chat/LiveWallpaper.kt'), /if \(!moving\) return@LaunchedEffect/);
 });

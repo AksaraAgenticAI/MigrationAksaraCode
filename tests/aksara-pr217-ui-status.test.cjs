@@ -16,8 +16,8 @@ test("scoped UI fixes preserve connector registrations and global typography",()
  const catalog=read(main+"core/mcp/McpConnectorCatalog.kt");
  for(const id of ["github","netlify","sentry","notion"])assert.match(catalog,new RegExp("connector-"+id));
  assert.match(read(main+"feature/chat/AksaraConnectorsDialog.kt"),/McpConnectorCatalog\.entries\.chunked/);
- assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/uiStatusLabel\(status\)\)\.joinToString\(" · "\),aiModelStatusInk\(status\)/);
- assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/"thinking-mode" to thinkingModeLabel\(state.mode\)/);
+ assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/uiStatusLabel\(status\),aiModelStatusInk\(status\)/);
+ assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/detail\.ifEmpty\{thinkingModeLabel\(state\.mode\)\}/);
 });
 
 test("physical verification hotfix preserves data/voice boundaries",()=>{

@@ -13,23 +13,10 @@ class WeatherModelTest {
     private val days=listOf("2026-12-23","2026-12-24","2026-12-25")
     private val timeline=ForecastTimeline(TodayForecast(days.take(2).flatMap{d->(0..23).map{hour("%sT%02d:00".format(d,it),20.0+it)}},
         days.map{TodayForecastDay(it,33.0,24.0,40)},28_800))
-    private fun scene(code:Int?,minute:Int=720,day:Boolean?=null,wind:Double?=null,from:Int?=null,rain:Double?=null)=
-        weatherScene(code,minute,day,"2026-12-23T07:00","2026-12-23T19:00",wind,from,rain)
 
-    @Test fun onlyReportedWaterFalls(){
-        listOf(0,1,3,45,null,-1).forEach{assertEquals(0f,scene(it,rain=4.0).rain,0f)}
-        assertTrue(scene(65).rain>scene(61).rain);assertTrue(scene(61,rain=8.0).rain>=1f)
-        assertEquals(0f,scene(73).rain,0f);assertTrue(scene(73).snow>0f);assertTrue(scene(95).thunder);assertEquals(1f,scene(45).fog,0f)
-        assertEquals(SkyCondition.UNKNOWN,scene(null).condition)
-    }
-    @Test fun sunFollowsTheReportedDay(){
-        val noon=scene(0,13*60);assertEquals(1f,noon.daylight,0f);assertEquals(1f,noon.sunHeight,.001f);assertEquals(.5f,noon.sunX,.001f)
-        assertEquals(0f,scene(0,2*60).daylight,0f);assertEquals(0f,scene(0,720,day=false).daylight,0f)
-        assertEquals(0f,scene(0,7*60).sunHeight,.001f)
-    }
-    @Test fun windLeansAwayFromWhereItComes(){
-        assertTrue(scene(0,wind=30.0,from=270).drift>.4f);assertTrue(scene(0,wind=30.0,from=90).drift< -.4f)
-        assertEquals(0f,scene(0).drift,0f);assertEquals(1f,scene(0,wind=200.0,from=270).wind,0f)
+    @Test fun conditionsComeOnlyFromKnownCodes(){
+        assertEquals(SkyCondition.CLEAR,skyCondition(0));assertEquals(SkyCondition.DRIZZLE,skyCondition(51));assertEquals(SkyCondition.SNOW,skyCondition(73))
+        listOf(null,-1,42).forEach{assertEquals(SkyCondition.UNKNOWN,skyCondition(it))}
     }
     @Test fun nowUsesThePlacesClockAndExpires(){
         assertEquals(14,timeline.nowIndex(Instant.parse("2026-12-23T06:59:00Z")))
@@ -59,9 +46,9 @@ class WeatherModelTest {
         val core=""""time":["2026-12-23T00:00","2026-12-23T01:00"],"temperature_2m":[27,28],"apparent_temperature":[30,31],"relative_humidity_2m":[80,81],"precipitation_probability":[10,20]"""
         val daily=""""time":["2026-12-23"],"temperature_2m_max":[33],"temperature_2m_min":[24],"precipitation_probability_max":[60]"""
         val old=TodayDetailParsers.forecast("""{"hourly":{$core},"daily":{$daily}}""")
-        assertNull(old.hours[0].uv);assertNull(old.hours[0].isDay);assertNull(old.days[0].sunrise);assertNull(old.utcOffsetSeconds)
-        val new=TodayDetailParsers.forecast("""{"utc_offset_seconds":28800,"hourly":{$core,"weather_code":[61,null],"is_day":[0,1],"uv_index":[0,1.5],"wind_speed_10m":[4,5]},"daily":{$daily,"sunrise":["2026-12-23T07:01"]}}""",168)
-        assertEquals(61,new.hours[0].code);assertNull(new.hours[1].code);assertEquals(false,new.hours[0].isDay);assertEquals(1.5,new.hours[1].uv!!,0.0)
-        assertEquals("2026-12-23T07:01",new.days[0].sunrise);assertEquals(28800,new.utcOffsetSeconds)
+        assertNull(old.hours[0].uv);assertNull(old.utcOffsetSeconds)
+        val new=TodayDetailParsers.forecast("""{"utc_offset_seconds":28800,"hourly":{$core,"weather_code":[61,null],"uv_index":[0,1.5],"wind_speed_10m":[4,5]},"daily":{$daily}}""",168)
+        assertEquals(61,new.hours[0].code);assertNull(new.hours[1].code);assertEquals(1.5,new.hours[1].uv!!,0.0)
+        assertEquals(28800,new.utcOffsetSeconds)
     }
 }

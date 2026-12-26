@@ -405,6 +405,7 @@ internal fun chatGptSyncStatus(status:String):String=when(status){
                 if(trial.routeSelected)AksaraButton(uiLabel("Deactivate","Nyahaktifkan"),{trial.deactivate()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
             }
         }else{
+            AksaraText(uiStatusLabel(chatGptSyncStatus(trial.status)),size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(chatGptSyncStatus(trial.status)))
             if(active==null||!active.hasCredentials()||!active.permitted){
                 AksaraButton(uiLabel("Synchronize","Segerakkan"),{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle)
             }else{

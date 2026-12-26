@@ -3,6 +3,8 @@
  */
 package acr.browser.lightning.aksara
 
+import my.aksara.look.AksaraSnackbarHost
+import my.aksara.look.aksaraSwitchColors
 import acr.browser.lightning.BrowserUiEvent
 import acr.browser.lightning.R
 import acr.browser.lightning.browser.BrowserComposeState
@@ -55,7 +57,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -129,7 +130,7 @@ fun AksaraBrowser(
     Scaffold(
         modifier = Modifier.aksaraWallpaper(plain),
         containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AksaraSnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         BrowserStatusBar(state, useBlackStatusBarStateFlow)
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
@@ -280,15 +281,8 @@ private fun StartPage(state: BrowserComposeState, presenter: BrowserPresenter) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Heading(stringResource(R.string.action_bookmarks))
-        if (state.startBookmarks.isEmpty()) {
-            Text(
-                stringResource(R.string.aksara_start_empty),
-                modifier = Modifier.padding(horizontal = 6.dp),
-                color = text,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        // Nothing but the wallpaper until the user has saved or visited a page.
+        if (state.startBookmarks.isNotEmpty()) Heading(stringResource(R.string.action_bookmarks))
         state.startBookmarks.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 row.forEach { site ->
@@ -637,5 +631,9 @@ private fun AdBlockingRow(state: BrowserComposeState, onClick: () -> Unit) = Row
         )
     }
     // The row is the control, so the switch itself takes no touches.
-    Switch(checked = state.adBlocking == BrowserViewState.AdBlocking.ON, onCheckedChange = null)
+    Switch(
+        checked = state.adBlocking == BrowserViewState.AdBlocking.ON,
+        onCheckedChange = null,
+        colors = aksaraSwitchColors(),
+    )
 }

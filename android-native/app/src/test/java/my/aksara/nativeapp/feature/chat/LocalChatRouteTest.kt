@@ -162,7 +162,7 @@ class LocalChatRouteTest {
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
         assertEquals(listOf(AdaptiveMenuRoutes.ALIBABA,AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.DREAMING,AdaptiveMenuRoutes.THINKING),
             AdaptiveMenuRoutes.groups)
-        assertEquals(listOf("Alibaba" to "Cloud","ChatGPT" to "Codex","Aksara" to "Free Fallback","Askesis" to "Dreaming Memory","Thinking Mode" to "Routing"),
+        assertEquals(listOf("Alibaba" to "Cloud","ChatGPT" to "Codex","Aksara" to "Free Fallback","Askesis" to "Dreaming Memory","Thinking Mode" to ""),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
         assertEquals(listOf("Alibaba Cloud","ChatGPT Codex","Aksara Free Fallback","Askesis Dreaming Memory","Thinking Mode"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})

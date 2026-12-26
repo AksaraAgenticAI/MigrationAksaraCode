@@ -624,7 +624,7 @@ index 0fac498..99e3623 100644
      val scheme = if (isDark) darkColorScheme() else lightColorScheme()
      return scheme.copy(
 diff --git a/core-design/src/main/java/dev/warden/design/Tokens.kt b/core-design/src/main/java/dev/warden/design/Tokens.kt
-index 22ff614..151d5ab 100644
+index 22ff614..71357a5 100644
 --- a/core-design/src/main/java/dev/warden/design/Tokens.kt
 +++ b/core-design/src/main/java/dev/warden/design/Tokens.kt
 @@ -6,10 +6,9 @@ import androidx.compose.animation.core.spring
@@ -710,7 +710,7 @@ index 22ff614..151d5ab 100644
      blocked = Color(0xFFFF6B4A),
      onBlocked = Color(0xFF0E0F0D),
      warning = Color(0xFFF2BC45),
-@@ -76,11 +73,19 @@ val DarkColors = WardenColors(
+@@ -76,11 +73,20 @@ val DarkColors = WardenColors(
      isDark = true,
  )
  
@@ -726,16 +726,17 @@ index 22ff614..151d5ab 100644
 +    primary = Color(0x57FFFFFF),
 +    onPrimary = Color(0xFFFFFFFF),
 +    surfaceVariant = Color(0x29FFFFFF),
++    text = Color.White,
 +    outline = Color(0x29FFFFFF),
-+    muted = Color(0xFFE3E9EE),
-+    accentInk = Color(0xFFF4F7FB),
++    muted = Color.White,
++    accentInk = Color.White,
 +    blocked = Color(0xFFFF8A6E),
 +    warning = Color(0xFFFFD27A),
 +    palette = listOf(Color(0xFF8DB8FF), Color(0xFFF59AC8), Color(0xFFF0B36E), Color(0xFFB9A8FF), Color(0xFF6FD6EA)),
  )
  
  @Immutable
-@@ -90,23 +95,24 @@ data class WardenType(
+@@ -90,23 +96,24 @@ data class WardenType(
      val title: TextStyle,
      val body: TextStyle,
      val label: TextStyle,
@@ -768,7 +769,7 @@ index 22ff614..151d5ab 100644
  )
  
  /** Tabular figures, so counters don't jitter as digits change. Use on every number. */
-@@ -123,7 +129,8 @@ object Spacing {
+@@ -123,7 +130,8 @@ object Spacing {
  
  object Radii {
      val small = 10.dp // chips, inputs
@@ -1258,7 +1259,7 @@ index 717b0de..f206fa0 100644
                  AppRules.setLockdown(!on)
                  // Lockdown only blocks while Warden filters traffic, so say so when protection is off.
 diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt
-index d636b61..1e07c8f 100644
+index d636b61..9415e12 100644
 --- a/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt
 +++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt
 @@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
@@ -1304,7 +1305,12 @@ index d636b61..1e07c8f 100644
  
  /**
   * Where lookups go, on Home: the provider as a badge and name, and a status pill that says whether
-@@ -65,8 +66,7 @@ internal fun DnsCard(active: Boolean, onOpenSettings: () -> Unit, modifier: Modi
+@@ -60,23 +61,21 @@ internal fun DnsCard(active: Boolean, onOpenSettings: () -> Unit, modifier: Modi
+     // What the engine actually managed, not just what's chosen: a server that failed to set up means plain DNS.
+     val engineEncrypted by Engine.dnsEncrypted.collectAsState()
+     val encrypted = active && engineEncrypted
+-    val hue = upstreamHue(config.upstream, config.dohUrl != null)
+     val shape = RoundedCornerShape(Radii.medium)
  
      Row(
          modifier
@@ -1314,24 +1320,127 @@ index d636b61..1e07c8f 100644
              .clickable(role = Role.Button) { picking = true }
              .padding(Spacing.m),
          verticalAlignment = Alignment.CenterVertically,
-@@ -108,7 +108,7 @@ internal fun DnsCard(active: Boolean, onOpenSettings: () -> Unit, modifier: Modi
+         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+     ) {
+-        ProviderBadge(config.upstream, if (active) hue else c.muted, 44.dp)
++        ProviderBadge(config.upstream, if (active) c.accentInk else c.muted, 44.dp)
+         // The status rides on the overline ("DNS · ENCRYPTED") so the name keeps the card's width.
+         val (status, statusColor) = when {
+             !active -> stringResource(R.string.dns_pill_off) to c.muted
+-            encrypted -> stringResource(R.string.dns_tag_encrypted) to hue
++            encrypted -> stringResource(R.string.dns_tag_encrypted) to c.accentInk
+             else -> stringResource(R.string.dns_tag_plain) to c.warning
+         }
+         Column(Modifier.weight(1f)) {
+@@ -108,9 +107,9 @@ internal fun DnsCard(active: Boolean, onOpenSettings: () -> Unit, modifier: Modi
  private fun DnsSheet(current: Upstream, onDismiss: () -> Unit, onPick: (Upstream) -> Unit) {
      val c = Warden.colors
      val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 -    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = c.background) {
 +    AksaraBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, flat = c.background) {
          Column(
-             Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl),
+-            Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl),
++            Modifier.padding(Spacing.xl),
              verticalArrangement = Arrangement.spacedBy(Spacing.s),
-@@ -130,7 +130,7 @@ private fun Option(option: Upstream, selected: Boolean, onClick: () -> Unit) {
+         ) {
+             Text(stringResource(R.string.dns_sheet_title), Modifier.padding(bottom = Spacing.s), style = Warden.type.headline)
+@@ -119,24 +118,24 @@ private fun DnsSheet(current: Upstream, onDismiss: () -> Unit, onPick: (Upstream
+     }
+ }
+ 
+-/** One provider: badge, name, a couple of short tags, and a radio mark in the provider's colour. */
++/** One provider: badge, name, a couple of short tags, and a radio mark. The chosen one is a brighter piece of the same glass. */
+ @Composable
+ private fun Option(option: Upstream, selected: Boolean, onClick: () -> Unit) {
+     val c = Warden.colors
+-    val hue = upstreamHue(option, option != Upstream.Phone)
+     val shape = RoundedCornerShape(Radii.medium)
+     Row(
+         Modifier
              .fillMaxWidth()
              .heightIn(min = 72.dp)
              .clip(shape)
 -            .background(if (selected) hue.copy(alpha = if (c.isDark) 0.18f else 0.10f) else c.surface)
-+            .background(if (selected) hue.copy(alpha = if (c.isDark) 0.18f else 0.10f) else c.surfaceVariant)
++            .background(c.surfaceVariant)
++            .then(if (selected) Modifier.background(c.accentInk.copy(alpha = 0.18f)) else Modifier)
              .clickable(role = Role.RadioButton, onClick = onClick)
              .padding(Spacing.m),
          verticalAlignment = Alignment.CenterVertically,
+         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+     ) {
+-        ProviderBadge(option, hue, 40.dp)
++        ProviderBadge(option, c.accentInk, 40.dp)
+         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+             Text(stringResource(optionTitle(option)), style = Warden.type.body.copy(fontWeight = FontWeight.Medium))
+             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+@@ -144,32 +143,28 @@ private fun Option(option: Upstream, selected: Boolean, onClick: () -> Unit) {
+             }
+         }
+         Box(
+-            Modifier.size(24.dp).border(2.dp, if (selected) hue else c.outline, CircleShape),
++            Modifier.size(24.dp).border(2.dp, if (selected) c.accentInk else c.accentInk.copy(alpha = 0.55f), CircleShape),
+             contentAlignment = Alignment.Center,
+         ) {
+-            if (selected) Box(Modifier.size(12.dp).background(hue, CircleShape))
++            if (selected) Box(Modifier.size(12.dp).background(c.accentInk, CircleShape))
+         }
+     }
+ }
+ 
+-/** Monogram for the public resolvers, an icon for the phone's own network and a custom server. */
++/** The resolver's logo (Simple Icons, CC0), or an icon for the phone's own network and a custom server. */
+ @Composable
+ private fun ProviderBadge(u: Upstream, hue: Color, size: Dp) {
+-    // Cloudflare and Quad9 show their own logo in their brand colour (Simple Icons, CC0); the rest use our icons.
+-    val (icon, tint) = when (u) {
+-        Upstream.Cloudflare -> DesignR.drawable.logo_cloudflare to CLOUDFLARE_ORANGE
+-        Upstream.Quad9 -> DesignR.drawable.logo_quad9 to QUAD9_PINK
+-        Upstream.Phone -> DesignR.drawable.ph_wifi_high to hue
+-        Upstream.Custom -> DesignR.drawable.ph_gear_six to hue
++    val icon = when (u) {
++        Upstream.Cloudflare -> DesignR.drawable.logo_cloudflare
++        Upstream.Quad9 -> DesignR.drawable.logo_quad9
++        Upstream.Phone -> DesignR.drawable.ph_wifi_high
++        Upstream.Custom -> DesignR.drawable.ph_gear_six
+     }
+-    Box(Modifier.size(size).background(tint.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+-        Icon(painterResource(icon), null, Modifier.size(size * 0.55f), tint = tint)
++    Box(Modifier.size(size).background(hue.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
++        Icon(painterResource(icon), null, Modifier.size(size * 0.55f), tint = hue)
+     }
+ }
+ 
+-private val CLOUDFLARE_ORANGE = Color(0xFFF38020)
+-private val QUAD9_PINK = Color(0xFFDC205E)
+-
+ @Composable
+ private fun Tag(text: String, hue: Color) {
+     Text(
+@@ -194,7 +189,7 @@ private fun optionTitle(u: Upstream) = when (u) {
+ @Composable
+ private fun optionTags(u: Upstream): List<Pair<Int, Color>> {
+     val c = Warden.colors
+-    val hue = upstreamHue(u, u != Upstream.Phone)
++    val hue = c.accentInk
+     return when (u) {
+         Upstream.Phone -> listOf(R.string.dns_tag_plain to c.warning)
+         Upstream.Cloudflare -> listOf(R.string.dns_tag_encrypted to hue, R.string.dns_tag_fast to c.muted)
+@@ -212,15 +207,3 @@ private fun upstreamName(u: Upstream) = stringResource(
+         Upstream.Custom -> R.string.dns_name_custom
+     },
+ )
+-
+-/** One colour per provider, so the card reads at a glance; the phone's own DNS is amber (not private). */
+-@Composable
+-private fun upstreamHue(u: Upstream, encrypted: Boolean): Color {
+-    val c = Warden.colors
+-    if (!encrypted) return c.warning
+-    return when (u) {
+-        Upstream.Cloudflare -> c.palette[2]
+-        Upstream.Quad9 -> c.palette[3]
+-        else -> c.palette[4]
+-    }
+-}
 diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
 index 18cdd7b..3d4801e 100644
 --- a/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
