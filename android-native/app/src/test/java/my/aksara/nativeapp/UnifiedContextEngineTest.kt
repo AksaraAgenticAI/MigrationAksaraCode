@@ -48,7 +48,7 @@ class UnifiedContextEngineTest {
         UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1",graph).prepareArchiveDreaming(archive,emptyList(),"before")
         // The app was closed: a new engine and nothing in memory but the same stored index.
         val same=FakeEmbedding()
-        assertEquals(UnifiedContextEngine.DreamingProgress(0,0),UnifiedContextEngine(index,same,"e5-test-v1",graph).prepareArchiveDreaming(archive,emptyList(),"before"))
+        assertEquals(UnifiedContextEngine.DreamingProgress(0,0,checked=5),UnifiedContextEngine(index,same,"e5-test-v1",graph).prepareArchiveDreaming(archive,emptyList(),"before"))
         assertEquals(0,same.calls)
         // One turn was edited, one is gone and one is new.
         val changed=archive.filterNot{it.id=="u2"||it.id=="a2"}.map{if(it.id=="a4")it.copy(text="corrected") else it}+
@@ -59,6 +59,41 @@ class UnifiedContextEngineTest {
         assertEquals(setOf("u1","u3","u4","u5","u6").map{hash(it)}.toSet(),index.sourceHashes)
         assertEquals("Only what an old answer said is forgotten with it",listOf(true,false,false,true,true),
             listOf("kucing","gajah","rusa","corrected","burung").map{graph.findNodeByNormalizedLabel("concept",hash(it))!=null})
+    }
+
+    @Test fun aStoredVectorThatCannotBeReadIsMadeAgain()=runBlocking{
+        val index=FakeIndex()
+        val notes="[Pengetahuan pengguna] project => alpha target"
+        val archive=(1..5).flatMap{listOf(Message("u$it","user","question number$it",at=it*2L),Message("a$it","assistant","answer number$it",at=it*2L+1))}
+        UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1").run{prepareArchiveDreaming(archive,emptyList(),"same");prepareSemanticDreaming(notes,true)}
+        index.broken+=hash("u3");index.broken+=index.sourceHashes-(1..5).map{hash("u$it")}.toSet()
+        val embedding=FakeEmbedding();val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        val progress=engine.prepareArchiveDreaming(archive,emptyList(),"same")
+        assertEquals("Only the unreadable turn",1,embedding.calls);assertEquals(1,progress.indexed);assertEquals(4,progress.checked)
+        assertEquals("The note and its neighbourhood",2,engine.prepareSemanticDreaming(notes,true).indexed)
+        assertTrue(index.broken.isEmpty())
+        assertEquals("Read back once a process, not at every change",0,engine.prepareArchiveDreaming(archive.take(8),emptyList(),"next").checked)
+    }
+
+    @Test fun aChangedHistoryKeepsTheVectorsOfTheNotes()=runBlocking{
+        val index=FakeIndex()
+        val rows=(1..40).map{"[Pengetahuan pengguna] subject$it => detail$it"}
+        val notes=rows.joinToString("\n")
+        val archive=(1..3).flatMap{listOf(Message("u$it","user","question number$it",at=it*2L),Message("a$it","assistant","answer number$it",at=it*2L+1))}
+        val first=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")
+        first.prepareArchiveDreaming(archive,emptyList(),"before");first.prepareSemanticDreaming(notes,true)
+        // The same process, after a private turn or an answer of another route changed the archive.
+        val stored=index.sourceHashes
+        first.prepareArchiveDreaming(archive.take(4),emptyList(),"after")
+        assertEquals(stored-hash("u3"),index.sourceHashes)
+        assertEquals(0,first.prepareSemanticDreaming(notes,true).indexed)
+        // A new process, for which one note was forgotten while the app was closed.
+        val embedding=FakeEmbedding();val second=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        second.prepareArchiveDreaming(archive.take(4),emptyList(),"after")
+        second.prepareSemanticDreaming(rows.drop(1).joinToString("\n"),true)
+        assertEquals("Neighbourhoods only, no note is embedded again",39,embedding.calls)
+        assertEquals("A forgotten note leaves no vector",stored.size-2,index.sourceHashes.size)
+        first.close();second.close()
     }
 
     @Test fun e5NeighborhoodsExtendRecallOnlyWithIndependentSubjectEvidence()=runBlocking{
@@ -568,27 +603,29 @@ class UnifiedContextEngineTest {
 
         override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray) {
             this.modelVersion = modelVersion
-            rows[hash(sourceId)] = Row(modelVersion, VectorMath.normalized(vector))
+            rows[hash(sourceId)] = Row(modelVersion, VectorMath.normalized(vector)); broken -= hash(sourceId)
         }
 
         override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray, content: String) {
             upsert(sourceId, modelVersion, vector)
             rows[hash(sourceId)] = rows.getValue(hash(sourceId)).copy(content = content)
         }
-        override fun contents(modelVersion: String) = rows.filterValues { it.version == modelVersion && it.content.isNotEmpty() }.mapValues { it.value.content }
+        override fun contents(modelVersion: String) = rows.filterValues { it.version == modelVersion }.mapValues { it.value.content }
+        /** Rows whose vector can no longer be decrypted; a search skips them, as the real index does. */
+        val broken = mutableSetOf<String>()
+        override fun damaged(sourceHash: String, modelVersion: String) = sourceHash in broken || rows[sourceHash]?.version != modelVersion
         override fun deleteHashes(sourceHashes: Collection<String>) = sourceHashes.count { rows.remove(it) != null }
 
         override fun search(query: FloatArray, modelVersion: String, limit: Int): List<VectorMatch> =
             rows.mapNotNull { (id, row) ->
-                if (row.version != modelVersion) null
+                if (row.version != modelVersion || id in broken) null
                 else VectorMatch(id, VectorMath.cosineNormalized(VectorMath.normalized(query), row.vector))
             }.sortedByDescending { it.similarity }.take(limit)
 
         override fun deleteSource(sourceId: String): Int = if (rows.remove(hash(sourceId)) != null) 1 else 0
-        override fun retainModelVersion(modelVersion: String): Int {
+        override fun retainModelVersions(modelVersions: Set<String>): Int {
             val before = rows.size
-            rows.entries.removeAll { it.value.version != modelVersion }
-            this.modelVersion = modelVersion
+            rows.entries.removeAll { it.value.version !in modelVersions }
             return before - rows.size
         }
         override fun clear(): Int {

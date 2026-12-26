@@ -522,7 +522,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       } else {
         AksaraScreen(workspaceChatState, onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
-        val text = textDocs.joinToString("\n\n") { "[DOKUMEN: " + it.name + "]\n" + it.text + "\n[TAMAT DOKUMEN]" }
+        val text = AttachedDocuments.join(textDocs.map { it.name to it.text })
         val name = textDocs.joinToString(", ") { it.name }.take(100)
         val media = JSONArray().apply { attachments.mapNotNull { it.media }.forEach { put(it) } }
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
@@ -1568,6 +1568,11 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     val removeLabel=uiLabel("Remove attachment","Buang lampiran")
     val thumbnail=attachment.previewBitmap?.asImageBitmap()?:image
     val duration=attachment.durationMs?.let{ms->val seconds=ms/1000;String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60)}
+    val rows by produceState<Int?>(null,attachment.text,attachment.name){
+        value=if(DocumentTable.named(attachment.name))kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){DocumentTable.read(attachment.text,attachment.name.endsWith(".tsv",true))?.rows}else null
+    }
+    val table=rows?.let{count->uiLabel("$count rows, all counted","$count baris, semua dikira")+
+        if(attachment.text.length>DocumentTextChunker.WHOLE_CHARS)uiLabel(". Only the first part is sent.",". Bahagian awal sahaja dihantar.") else ""}
     if(thumbnail!=null) Box(Modifier.size(width=96.dp,height=112.dp).clip(RoundedCornerShape(14.dp))){
         Image(thumbnail,contentDescription=attachment.name,modifier=Modifier.fillMaxSize(),contentScale=if(mime=="application/pdf")ContentScale.Fit else ContentScale.Crop)
         if(duration!=null)AksaraText(duration,Modifier.align(Alignment.BottomStart).background(Color.White.copy(alpha=.82f),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=3.dp),size=11f,weight=600,color=Color(0xFF2B2520))
@@ -1575,7 +1580,7 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     } else AksaraGlassSurface(Modifier.widthIn(max=220.dp),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
         Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraIcon(when{mime.startsWith("audio/")->"audio";mime.startsWith("video/")->"video";mime.startsWith("image/")->"attachment-gallery";else->"attachment-folder-open"},Modifier.size(23.dp),AksaraUnifiedGlass.primary)
-            Column(Modifier.widthIn(max=130.dp)){AksaraText(attachment.name,size=12f,maxLines=2);if(duration!=null)AksaraText(duration,size=10f,color=AksaraUnifiedGlass.secondary)}
+            Column(Modifier.widthIn(max=130.dp)){AksaraText(attachment.name,size=12f,maxLines=2);(duration?:table)?.let{AksaraText(it,size=10f,line=14f,color=AksaraUnifiedGlass.secondary)}}
             Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onRemove).semantics{contentDescription=removeLabel},contentAlignment=Alignment.Center){AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)}
         }
     }

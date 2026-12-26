@@ -238,6 +238,37 @@ class UpdateEngineTest {
         }
         assertEquals(0,web.requestCount)
     }
+    /** Everything up to Android's question, and then a new process that has only the files. */
+    private suspend fun recreated():Pair<UpdateEngine,Int> {
+        val first=engine();first.offered();first.downloadAndInstall()
+        withTimeout(10_000){while(device.committed==0)delay(5)}
+        val session=files.session!!;first.installResult(session,InstallOutcome.CONFIRM)
+        return engine() to session
+    }
+    @Test fun anAnswerThatArrivesInANewProcessIsKept()=run{
+        val expected=mapOf(InstallOutcome.CANCELLED to null,InstallOutcome.BLOCKED to UpdateProblem.INSTALL_BLOCKED,
+            InstallOutcome.STORAGE to UpdateProblem.STORAGE,InstallOutcome.DAMAGED to UpdateProblem.DAMAGED)
+        for((outcome,problem) in expected){
+            device.committed=0
+            val (engine,session)=recreated()
+            assertFalse("Another session is not ours",engine.installResult(session+1,outcome));assertEquals(UpdateState.Idle,engine.state.value)
+            assertTrue(engine.installResult(session,outcome))
+            val now=engine.state.value
+            if(problem==null)assertTrue((now as UpdateState.Available).cancelled) else assertEquals(problem,(now as UpdateState.Failed).problem)
+            assertFalse("It is answered once",engine.installResult(session,outcome));assertNull(files.session)
+        }
+    }
+    @Test fun openingTheAppDoesNotTakeAndroidsQuestionAway()=run{
+        val (engine,session)=recreated();val abandoned=device.abandoned
+        engine.open();assertTrue(withTimeout(10_000){engine.state.first{it is UpdateState.Installing}}.let{(it as UpdateState.Installing).awaitingUser})
+        assertEquals(abandoned,device.abandoned);assertEquals(session,files.session)
+        // The first question went with its process, so it is asked anew without another download.
+        engine.askAgain();withTimeout(10_000){while(device.committed<2)delay(5)}
+        assertEquals(1,downloads.size)
+        engine.cancel();engine.await<UpdateState.Available>();withTimeout(10_000){while(files.session!=null)delay(5)}
+        // A session that Android has already dropped is not waited for.
+        device.committed=0;files.session=77;val later=engine();later.open();later.await<UpdateState.Available>();assertNull(files.session)
+    }
     @Test fun aLateInstallResultChangesNothing()=run{
         val engine=engine();engine.offered()
         engine.installResult(InstallOutcome.FAILED);assertTrue(engine.state.value is UpdateState.Available)

@@ -1121,7 +1121,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                         catch(_:Exception){null}catch(_:LinkageError){null}
                     if(!current())return@launch
                     if(!DreamingAvailability.idle)continue
-                    if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
+                    if(semantic!=null&&semantic.indexed+semantic.checked>0&&semantic.remaining>0)continue
                     // Optional source-grounded generative enrichment remains additive.
                     if(snapshot.learning.pendingMemorySources.isNotEmpty())onWork()
                     val prepared=contextMaintenance.prepareDeferredMemory(archive,

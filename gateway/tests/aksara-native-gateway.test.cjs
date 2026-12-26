@@ -477,6 +477,22 @@ test("table profile preserves quoted CSV and missing cells",()=>{
  assert.equal(A.table("plain text"),null);
 });
 
+test("a table profile covers every supplied row and never calls a cut table complete",()=>{
+ const A=require("../netlify/functions/aksara-native-analysis-v5");
+ const rows=n=>["id,amount",...Array.from({length:n},(_,i)=>(i+1)+",1")].join("\n");
+ const small=A.table(rows(1200));
+ assert.equal(small.rows,1200);assert.equal(small.stats[1].sum,1200);assert.equal(small.possiblyTruncated,false);
+ // An earlier app cuts between two rows, below the limit, and loses the closing mark with them.
+ const long=["id,note,amount",...Array.from({length:600},(_,i)=>(i+1)+","+"x".repeat(140)+",1")].join("\n").slice(0,40000);
+ const cut=long.slice(0,long.lastIndexOf("\n"));
+ assert.equal(A.table(cut).possiblyTruncated,true);
+ assert.equal(A.table("[DOKUMEN: a.csv]\nid,amount\n1,1").possiblyTruncated,true);
+ const marked=A.table("[DOKUMEN: a.csv]\nid,amount\n1,1\n2,3\n[TAMAT DOKUMEN]");
+ assert.equal(marked.rows,2);assert.equal(marked.stats[1].sum,4);assert.equal(marked.possiblyTruncated,false);
+ assert.equal(A.table("[DOKUMEN: a.csv]\na,b\n1,1\n[TAMAT DOKUMEN]\n\n[DOKUMEN: b.csv]\na,b\n1,1\n[TAMAT DOKUMEN]"),null);
+ // The app has already calculated the whole file; the rows that follow are only its start.
+ assert.equal(A.table("[DOKUMEN: a.csv]\n[Table calculated on the phone from the whole file: 9 rows, 2 columns.]\nid,amount\n1,1\n[TAMAT DOKUMEN]"),null);
+});
 test("evidence graph preserves source excerpts, unsupported claims, quote checks and number provenance",()=>{
  const A=require("../netlify/functions/aksara-native-analysis-v5");
  const refs=[

@@ -1,15 +1,12 @@
 package my.aksara.nativeapp.core.storage
 
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -70,19 +67,9 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
 
     fun exists(): Boolean = manifest.isFile
 
-    /** Null when the content itself is unusable. Every other failure is retried once, then thrown. */
-    private fun <T> undamaged(read: () -> T): T? {
-        repeat(2) { attempt ->
-            try { return read() }
-            catch (_: AEADBadTagException) { return null }
-            catch (_: JSONException) { return null }
-            catch (_: IllegalArgumentException) { return null }
-            catch (_: FileNotFoundException) { return null }
-            catch (e: Exception) { if (attempt == 1) throw e }
-        }
-        error("unreachable")
-    }
-    private fun storedManifest(): List<Entry>? = if (manifest.isFile) undamaged { readManifest() } else null
+    /** Null when [file] is gone or its content is unusable. Every other failure is thrown; see [StoredRead]. */
+    private fun <T> undamaged(file: File, read: () -> T): T? = StoredRead.of({ file.exists() }, read).orNull()
+    private fun storedManifest(): List<Entry>? = undamaged(manifest) { readManifest() }
 
     /** Session boundaries as currently committed; used when a caller saves without naming them. */
     @Synchronized fun currentStarts(): List<String> =
@@ -101,7 +88,7 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
         val parts = ArrayList<Pair<Entry, List<Message>>>()
         val damaged = ArrayList<String>()
         for (entry in entries) {
-            val messages = undamaged { readSegment(entry) }
+            val messages = undamaged(File(directory, entry.file)) { readSegment(entry) }
             if (messages == null) damaged += entry.file else parts += entry to messages
         }
         damaged.forEach(::setAside)
@@ -195,7 +182,7 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
         val best = HashMap<String, Pair<Entry, List<Message>>>()
         val damaged = ArrayList<String>()
         for (file in segmentFiles()) {
-            val decoded = undamaged {
+            val decoded = undamaged(file) {
                 val plain = cipher.open(file.readBytes(), file.name.toByteArray())
                 decodeSegment(plain).let { (messages, start) -> Entry(start, file.name, sha256(plain), messages.size, messages.first().at, messages.last().at) to messages }
             }

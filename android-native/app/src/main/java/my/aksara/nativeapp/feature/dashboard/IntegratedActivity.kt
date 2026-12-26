@@ -86,7 +86,7 @@ internal fun integratedActivity(status:IntegratedStatus,held:Boolean=false):Work
     return WorkspaceActivity(
         // The label also keys the Stop control, so playing and downloading in one app stay apart.
         if(work==IntegratedWork.DOWNLOAD)"$name Downloads" else name,
-        listOfNotNull(if(work==IntegratedWork.MEDIA&&status.playing!=true)"Paused" else work.status,title).joinToString(" · "),UnifiedNotificationEngine.Identity.AKSARA,
+        listOfNotNull(if(work!=IntegratedWork.MEDIA)work.status else if(status.playing!=true)"Paused" else if(status.media?.loading==true)"Loading" else work.status,title).joinToString(" · "),UnifiedNotificationEngine.Identity.AKSARA,
         progress=if(measured)UnifiedNotificationEngine.Progress(status.progress.coerceIn(0,status.progressMax),status.progressMax) else null,
         module=channel.module,
         background=work==IntegratedWork.PROTECTION,
@@ -199,6 +199,7 @@ private fun answering(notification:Notification):IntegratedEntry {
         stop?.let{{runCatching{it.send()};Unit}})
 }
 
+/** Asked to play, also while it still loads: what the pause button is for. Whether it is heard is [IslandMedia.loading]. */
 private fun MediaController.isPlaying()=playbackState?.state in setOf(PlaybackState.STATE_PLAYING,PlaybackState.STATE_BUFFERING)
 private fun Notification.player(context:Context)=
     BundleCompat.getParcelable(extras,Notification.EXTRA_MEDIA_SESSION,MediaSession.Token::class.java)?.let{MediaController(context,it)}
@@ -223,7 +224,8 @@ private fun islandMedia(channel:String,player:MediaController,notification:Notif
         metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.ifBlank{null}?:extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
         player.isPlaying(),metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
         playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
-        can(PlaybackState.ACTION_SKIP_TO_PREVIOUS,false),can(PlaybackState.ACTION_SKIP_TO_NEXT,true),lyrics,canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L)
+        can(PlaybackState.ACTION_SKIP_TO_PREVIOUS,false),can(PlaybackState.ACTION_SKIP_TO_NEXT,true),lyrics,canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L,
+        loading=playback?.state==PlaybackState.STATE_BUFFERING)
 }
 
 /** The players that are open now, also paused ones: what Chat can control. */

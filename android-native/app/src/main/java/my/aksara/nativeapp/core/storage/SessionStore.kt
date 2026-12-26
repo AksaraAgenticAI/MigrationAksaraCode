@@ -129,22 +129,15 @@ class SessionStore(context: Context) {
         try { stream.write(encrypted); target.finishWrite(stream) }
         catch (e: Exception) { target.failWrite(stream); throw e }
     }
-    private fun readCheckpoint():StreamingCheckpoint? = if(exists(streamCheckpoint))
-        runCatching{StreamingCheckpoint.decode(readEncrypted(streamCheckpoint))}.getOrNull() else null
+    private val checkpoint=StreamCheckpoint({exists(streamCheckpoint)},{readEncrypted(streamCheckpoint)},{writeEncrypted(streamCheckpoint,it)},streamCheckpoint::delete)
     internal suspend fun saveStreamingCheckpoint(message:Message) = withContext(Dispatchers.IO) {
         require(archive.exists()&&message.role=="assistant"&&message.incomplete&&message.id.length in 1..200&&message.text.length in 1..SESSION_MESSAGE_MAX_CHARS)
-        val previous=readCheckpoint()
-        if(previous==null||previous.id!=message.id||previous.at!=message.at||
-            (message.text.length>previous.text.length&&message.text.startsWith(previous.text))) {
-            writeEncrypted(streamCheckpoint,StreamingCheckpoint(message.id,message.at,message.text).encode())
-        }
+        checkpoint.save(message)
     }
     suspend fun load(): List<Message> = loadSnapshot().messages
     suspend fun loadSnapshot(): SessionSnapshot = withContext(Dispatchers.IO) {
         val loaded = archive.load()
-        val checkpoint = readCheckpoint()
-        val recovered = if (checkpoint == null) loaded.messages else loaded.messages.map { m -> if (checkpoint.appliesTo(m)) m.copy(text = checkpoint.text) else m }
-        SessionSnapshot(recovered, loaded.starts, loaded.damagedSessions)
+        SessionSnapshot(checkpoint.recover(loaded.messages), loaded.starts, loaded.damagedSessions)
     }
     /** The owner erases every session, including damaged ones that could not be shown. */
     internal suspend fun eraseAll() = withContext(Dispatchers.IO) { archive.erase(); streamCheckpoint.delete() }
@@ -152,9 +145,6 @@ class SessionStore(context: Context) {
     suspend fun save(messages: List<Message>, starts: List<String>? = null) = withContext(Dispatchers.IO) {
         archive.commit(messages, starts ?: archive.currentStarts())
         // Only discard the sidecar after the canonical commit succeeds.
-        if (exists(streamCheckpoint)) {
-            val checkpoint = readCheckpoint()
-            if (checkpoint == null || messages.none { checkpoint.appliesTo(it) }) streamCheckpoint.delete()
-        }
+        checkpoint.settle(messages)
     }
 }

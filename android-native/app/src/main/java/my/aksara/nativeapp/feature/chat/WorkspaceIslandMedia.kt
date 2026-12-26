@@ -41,15 +41,17 @@ internal data class IslandMedia(val title:String,val artist:String="",val playin
     private val positionMs:Long=0,private val updatedAtMs:Long=0,private val speed:Float=1f,
     val canPrevious:Boolean=false,val canNext:Boolean=false,val lyrics:List<LyricLine> = emptyList(),
     /** Reading aloud can also be ended from here; a player of its own app is only paused. */
-    val canStop:Boolean=false,val canSeek:Boolean=false) {
+    val canStop:Boolean=false,val canSeek:Boolean=false,
+    /** Asked to play and still loading: nothing is heard yet and its time stands still. */
+    val loading:Boolean=false) {
     /** The same song, gone to [target]: shown at once, before the player has said so itself. */
     fun movedTo(target:Long,now:Long)=copy(positionMs=target,updatedAtMs=now)
-    val moves:Boolean get()=playing&&updatedAtMs>0
+    val moves:Boolean get()=playing&&!loading&&updatedAtMs>0
     /** Real time until the song reaches [target], or null when it does not get there by itself. */
     fun millisUntil(target:Long,now:Long):Long? = if(moves&&speed>0f)((target-position(now))/speed).toLong().coerceAtLeast(0L) else null
     /** A session reports its position when it changes; in between it moves at the reported speed. */
     fun position(now:Long):Long {
-        val moved=if(playing&&updatedAtMs>0)((now-updatedAtMs).coerceAtLeast(0L)*speed).toLong() else 0L
+        val moved=if(moves)((now-updatedAtMs).coerceAtLeast(0L)*speed).toLong() else 0L
         return (positionMs+moved).coerceIn(0L,if(durationMs>0)durationMs else Long.MAX_VALUE)
     }
 }

@@ -23,6 +23,8 @@ internal class VrmRenderer(private val model: VrmModel) {
     private val boneMaps = IntArray(model.skins.size)
     private val matrices = model.skins.map { FloatArray(it.joints.size * 16) }
     private val upload = model.skins.map { floats(it.joints.size * 16) }
+    /** The longest side a picture of this character may have. */
+    private val side: Int
     private val white: Int; private val black: Int
     private val order = model.draws.indices.sortedWith(compareBy({ model.materials[model.draws[it].material].order }, { it }))
     private val kept = HashMap<Int, FloatArray>()
@@ -35,6 +37,7 @@ internal class VrmRenderer(private val model: VrmModel) {
         val data = HashSet<Int>(); model.materials.forEach { data += it.normalMap; data += it.outlineMap }
         val drawn = model.draws.map { it.material }.toSet()
         val used = model.materials.filterIndexed { i, _ -> i in drawn }.flatMap { listOf(it.baseMap, it.shadeMap, it.glowMap, it.normalMap, it.matcap, it.outlineMap) }.toSet()
+        side = VrmModel.textureSide(textures.indices.filter { it in used }.mapNotNull { i -> model.image(model.textures[i])?.let(::measured) })
         for (i in textures.indices) if (i in used) textures[i] = texture(model.textures[i], i in data)
         shapes = model.geometries.map(::geometry)
         ranges = model.draws.map { d ->
@@ -57,11 +60,14 @@ internal class VrmRenderer(private val model: VrmModel) {
     private fun edges(how: Int) { GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, how); GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, how) }
     private fun flat(colour: Int): Int = name().also { GL.glBindTexture(GL.GL_TEXTURE_2D, it); val b = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); b.setPixel(0, 0, colour); GLUtils.texImage2D(GL.GL_TEXTURE_2D, 0, b, 0); b.recycle(); sharp() }
 
+    private fun measured(bytes: ByteArray): Pair<Int, Int>? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+        return if (size.outWidth <= 0 || size.outHeight <= 0) null else size.outWidth to size.outHeight
+    }
     private fun texture(image: Int, data: Boolean): Int {
         val bytes = model.image(image) ?: return 0
-        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
-        if (size.outWidth <= 0 || size.outHeight <= 0) return 0
-        var sample = 1; while (max(size.outWidth, size.outHeight) / sample > 2048) sample *= 2
+        val (width, height) = measured(bytes) ?: return 0
+        val sample = VrmModel.sample(width, height, side)
         val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample; inPremultiplied = false; inScaled = false; inPreferredConfig = Bitmap.Config.ARGB_8888 }) ?: return 0
         val made = name(); GL.glBindTexture(GL.GL_TEXTURE_2D, made)
         // A bitmap knows its size and hands its pixels over as they are, not multiplied.

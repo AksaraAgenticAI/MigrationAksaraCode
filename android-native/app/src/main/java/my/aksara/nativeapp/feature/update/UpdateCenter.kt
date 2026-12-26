@@ -63,7 +63,8 @@ internal object UpdateCenter {
     fun resumed(){engine?.resumed()}
     /** Shows Android's own confirmation again, for a dialog that was closed or arrived while Aksara was hidden. */
     fun confirm(context:Context){
-        val intent=device?.confirmation?:return
+        val intent=device?.confirmation
+        if(intent==null){engine(context).askAgain();return}
         runCatching{context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     }
     fun allowInstalls(context:Context){
@@ -71,12 +72,11 @@ internal object UpdateCenter {
             .recoverCatching{context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))}
     }
     internal fun installResult(context:Context,session:Int,status:Int,confirmation:Intent?){
-        val current=device?:return
-        if(session!=current.session)return
         val outcome=installOutcome(status)
-        current.confirmation=confirmation.takeIf{outcome==InstallOutcome.CONFIRM}
-        engine?.installResult(if(outcome==InstallOutcome.CONFIRM&&confirmation==null)InstallOutcome.FAILED else outcome)
-        if(outcome==InstallOutcome.CONFIRM)confirm(context)
+        // Android may answer to a new process, after the one that asked was closed.
+        if(!engine(context).installResult(session,if(outcome==InstallOutcome.CONFIRM&&confirmation==null)InstallOutcome.FAILED else outcome))return
+        device?.confirmation=confirmation.takeIf{outcome==InstallOutcome.CONFIRM}
+        if(confirmation!=null&&outcome==InstallOutcome.CONFIRM)confirm(context)
     }
 }
 
@@ -93,7 +93,6 @@ internal fun installOutcome(status:Int):InstallOutcome=when(status){
 }
 
 private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
-    @Volatile var session=0;private set
     @Volatile var confirmation:Intent?=null
     override val sdk get()=Build.VERSION.SDK_INT
     override val abis:List<String> get()=Build.SUPPORTED_ABIS.toList()
@@ -115,13 +114,14 @@ private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
     private fun android.content.pm.Signature.sha256()=MessageDigest.getInstance("SHA-256").digest(toByteArray()).hex()
 
     override fun abandon(){
-        confirmation=null;session=0
+        confirmation=null
         installer.mySessions.forEach{runCatching{installer.abandonSession(it.sessionId)}}
     }
 
+    override fun waiting(session:Int)=installer.getSessionInfo(session)!=null
     // Android fills in the result, so the intent has to be mutable; it names this app's own receiver.
     @SuppressLint("RequestInstallPackagesPolicy")
-    override fun install(apk:File,release:UpdateRelease,check:()->Unit){
+    override fun install(apk:File,release:UpdateRelease,check:()->Unit,handing:(Int)->Unit){
         abandon()
         val parameters=PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply{
             setAppPackageName(release.applicationId)
@@ -142,7 +142,7 @@ private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
                     }
                 }catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
                 check()
-                session=id
+                handing(id)
                 val result=PendingIntent.getBroadcast(app,id,Intent(app,UpdateReceiver::class.java).setAction(UpdateReceiver.RESULT),
                     PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 opened.commit(result.intentSender)

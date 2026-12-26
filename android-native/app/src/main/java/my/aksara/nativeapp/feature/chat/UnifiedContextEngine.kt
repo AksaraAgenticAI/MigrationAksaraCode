@@ -39,6 +39,11 @@ internal class UnifiedContextEngine(
     // note sources. A namespace prevents note matches crowding archive recall.
     private val canonicalNamespace="mem:"+hash(modelVersion)
     private val canonicalIndexed=mutableSetOf<String>()
+    /** Hashes of the note rows on disk, null until read. A note is stored under the digest of its own words, so a
+     * readable row of an earlier process is exactly the vector that would be made again. */
+    private var canonicalStored:MutableSet<String>?=null
+    /** Archive rows that this process wrote or has read back. */
+    private val readableRows=mutableSetOf<String>()
     private val dreamingKnowledge by lazy { DreamingKnowledge.Extractor(embeddingRuntime) }
     suspend fun extractDreamingKnowledge(source:DreamingKnowledge.Turn,allowWork:()->Boolean):List<DreamingKnowledge.Entry> =
         withContext(Dispatchers.IO){dreamingKnowledge.extract(source,allowWork)}
@@ -47,6 +52,8 @@ internal class UnifiedContextEngine(
     private val canonicalNeighbors=mutableMapOf<String,List<Neighbor>>()
     private var idleArchiveFingerprint:String?=null
     private var idleArchivePairs:List<Pair<Message,Message>> = emptyList()
+    /** Those of [idleArchivePairs] whose row is on disk and unchanged, but was not read back yet. */
+    private var idleArchiveStored:Set<String> = emptySet()
     private var idleArchiveCursor=0
     init {
         require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
@@ -99,11 +106,13 @@ internal class UnifiedContextEngine(
             vectorIndex.search(query, modelVersion, limit).map { NativeEpisodicMemory.SemanticMatch(it.sourceIdHash, it.similarity) }
         }
 
-    internal data class DreamingProgress(val indexed:Int,val remaining:Int)
+    /** [checked] counts stored rows that were read back instead of embedded: progress as well, but not new work. */
+    internal data class DreamingProgress(val indexed:Int,val remaining:Int,val checked:Int=0)
 
     private fun resetIdleArchive(){
         idleArchiveFingerprint=null
         idleArchivePairs=emptyList()
+        idleArchiveStored=emptySet()
         idleArchiveCursor=0
     }
 
@@ -113,7 +122,7 @@ internal class UnifiedContextEngine(
         fingerprint:String,allowWork:()->Boolean={true}):DreamingProgress=withContext(Dispatchers.IO){
         if(!allowWork())return@withContext DreamingProgress(0,1)
         if(idleArchiveFingerprint!=fingerprint){
-            invalidateCanonicalIndex()
+            resetIdleArchive()
             // The encrypted archive is canonical. Pairs are formed before any filtering, so semantic recall
             // can cross session boundaries without joining a question to an unrelated answer.
             val eligible=ContextPolicy.withoutSupersededPairs(messages,stamps).map{it.id}.toSet()
@@ -122,17 +131,23 @@ internal class UnifiedContextEngine(
         }
         val started=System.nanoTime()
         var indexed=0
+        var checked=0
         while(idleArchiveCursor<idleArchivePairs.size){
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            if(!allowWork()||(indexed>0&&System.nanoTime()-started>1_200_000_000L))break
+            if(indexed+checked>0&&System.nanoTime()-started>1_200_000_000L)break
             val (user,answer)=idleArchivePairs[idleArchiveCursor]
-            indexTurn(user,answer)
+            val source=hash(user.id)
+            val stored=source in idleArchiveStored
+            // Reading a row back is cheap beside an embedding, and beside asking Android whether there is time for it.
+            if((!stored||checked%16==0)&&!allowWork())break
+            if(stored&&!vectorIndex.damaged(source,modelVersion))checked++
+            else{indexTurn(user,answer);indexed++}
+            readableRows+=source
             idleArchiveCursor++
-            indexed++
         }
         val remaining=idleArchivePairs.size-idleArchiveCursor
-        if(remaining==0){resetIdleArchive();vectorIndex.warm(modelVersion)}
-        DreamingProgress(indexed,remaining)
+        if(remaining==0)resetIdleArchive()
+        DreamingProgress(indexed,remaining,checked)
     }
 
     /** Digest of exactly what the derived rows of a turn were made from. The random message id keeps it opaque. */
@@ -149,24 +164,27 @@ internal class UnifiedContextEngine(
 
     /**
      * Keeps every stored turn that still says the same, removes the ones that changed or are gone, and returns
-     * what is left to embed. The index outlives the process, so an unchanged history costs no inference at all.
+     * what is left to do. The index outlives the process, so an unchanged history costs no inference at all: its rows
+     * are only read back once, because a digest beside a vector does not prove that the vector itself is still usable.
      */
     private fun missingFromIndex(pairs:List<Pair<Message,Message>>):List<Pair<Message,Message>>{
         val stored=vectorIndex.contents(modelVersion)
+        vectorIndex.retainModelVersions(setOf(modelVersion,canonicalNamespace))
         if(stored.isEmpty()){
-            vectorIndex.clear()
+            readableRows.clear()
             graphStore?.clear()
             return pairs
         }
-        // Also drops the note vectors of the previous process, which are prepared again from the current notes.
-        vectorIndex.retainModelVersion(modelVersion)
         val wanted=pairs.associate{(user,answer)->hash(user.id) to contentHash(user,answer)}
         val stale=stored.keys.filter{wanted[it]!=stored[it]}
         if(stale.isNotEmpty()){
             graphStore?.removeNodes(stale.map{TURN_NODE+it})
             vectorIndex.deleteHashes(stale)
+            readableRows-=stale.toSet()
         }
-        return pairs.filter{(user,_)->hash(user.id).let{stored[it]!=wanted[it]}}
+        val kept=stored.keys-stale.toSet()
+        idleArchiveStored=kept-readableRows
+        return pairs.filter{(user,_)->hash(user.id).let{it !in kept||it in idleArchiveStored}}
     }
     private val skillTopicPrefix="[Kemahiran Aksara] "
     private fun canonicalEntries(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
@@ -196,6 +214,8 @@ internal class UnifiedContextEngine(
     // Must be called under the same derived-index mutex as a physical clear.
     internal fun invalidateCanonicalIndex(){
         canonicalIndexed.clear()
+        canonicalStored=null
+        readableRows.clear()
         canonicalAssociated.clear()
         canonicalNeighbors.clear()
         resetIdleArchive()
@@ -237,9 +257,14 @@ internal class UnifiedContextEngine(
     private suspend fun indexCanonicalEntries(entries:List<Triple<String,String,String>>,
         allowWork:()->Boolean):DreamingProgress{
         val live=entries.map{it.first}.toSet()
+        val liveRows=live.map(::hash).toSet()
+        val stored=canonicalStored?:vectorIndex.contents(canonicalNamespace).keys.toMutableSet().also{canonicalStored=it}
+        // A note that was changed or forgotten leaves no vector behind, also one that an earlier process had written.
+        val gone=stored-liveRows
+        if(gone.isNotEmpty()){vectorIndex.deleteHashes(gone);stored-=gone}
         val removed=canonicalIndexed-live
         if(removed.isNotEmpty()){
-            removed.forEach{id->vectorIndex.deleteSource(id);canonicalIndexed.remove(id)}
+            canonicalIndexed-=removed
             // Recompute neighborhoods after removal; no stale association survives.
             canonicalAssociated.clear()
             canonicalNeighbors.clear()
@@ -251,9 +276,12 @@ internal class UnifiedContextEngine(
             if(id in canonicalIndexed)continue
             // Bound work per slice, not storage. Idle slices resume only after progress.
             if(!allowWork()||System.nanoTime()-started>1_200_000_000L)break
+            val row=hash(id)
+            if(row in stored&&!vectorIndex.damaged(row,canonicalNamespace)){canonicalIndexed.add(id);continue}
             val vector=embeddingRuntime.embed(line,EmbeddingPurpose.PASSAGE)
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             vectorIndex.upsert(id,canonicalNamespace,vector)
+            stored+=row
             canonicalIndexed.add(id)
             indexed++
         }
@@ -762,10 +790,10 @@ internal object DocumentTextChunker {
     private fun words(text: String) = word.findAll(text.lowercase(java.util.Locale.ROOT)).map { it.value }.toSet()
 
     /** The best parts first, when no embedding is available on this phone. */
-    fun lexical(question: String, documentText: String, documentName: String): UnifiedContextEngine.DocumentRecall {
+    fun lexical(question: String, documentText: String, documentName: String, maxChars: Int = WHOLE_CHARS): UnifiedContextEngine.DocumentRecall {
         val all = chunk(documentText)
         val asked = words(question)
-        return render(all.sortedByDescending { words(it.text).count(asked::contains) }, all.size, documentName, WHOLE_CHARS, 0)
+        return render(all.sortedByDescending { words(it.text).count(asked::contains) }, all.size, documentName, maxChars, 0)
     }
 
     /** The first of [ranked] that fit in [maxChars], in the order of the document. Says so when parts are missing. */

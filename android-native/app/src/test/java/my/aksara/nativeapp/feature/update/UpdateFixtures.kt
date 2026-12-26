@@ -44,11 +44,15 @@ internal class FixtureDevice(@Volatile var installed:PackageFacts=UpdateFixtures
     override fun installed()=installed
     override fun inspect(apk:File)=candidate
     override fun mayInstall()=permitted
-    override fun install(apk:File,release:UpdateRelease,check:()->Unit){
+    /** The sessions Android still holds. */
+    val held=java.util.concurrent.CopyOnWriteArrayList<Int>()
+    override fun waiting(session:Int)=session in held
+    override fun install(apk:File,release:UpdateRelease,check:()->Unit,handing:(Int)->Unit){
         if(tamper)apk.writeBytes(ByteArray(release.bytes.toInt()){1})
         written.reset()
         apk.inputStream().use{copyVerified(it,release,check){buffer,count->written.write(buffer,0,count)}}
+        (committed+1).let{held+=it;handing(it)}
         committed++
     }
-    override fun abandon(){abandoned++}
+    override fun abandon(){abandoned++;held.clear()}
 }

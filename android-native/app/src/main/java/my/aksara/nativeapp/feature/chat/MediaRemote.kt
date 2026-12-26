@@ -13,6 +13,8 @@ internal object MediaRemote {
     data class Outcome(val done:Boolean,val text:String)
     /** Mochy found nothing or could not reach its source. It says so once, in its own words. */
     interface Refusal { fun words():String? }
+    /** Heard, not only asked for: a player that is still loading has not started yet and may still fail. */
+    private val IslandMedia.heard get()=playing&&!loading
     /**
      * [ask] hands the wanted song to Mochy, whose own search picks it, the same as when a person asks Android's assistant.
      * What plays afterwards is reported, not what was asked for: the two can differ.
@@ -25,7 +27,7 @@ internal object MediaRemote {
         repeat((waitMs/POLL_MS).toInt()){
             delay(POLL_MS)
             val now=player.media()
-            if(now!=null&&now.playing&&now.title.isNotBlank()&&(before==null||!before.playing||other(before,now)||now.position(clock())<from))
+            if(now!=null&&now.heard&&now.title.isNotBlank()&&(before==null||!before.playing||other(before,now)||now.position(clock())<from))
                 return Outcome(true,described(player.name,now,clock(),t))
             refusal.words()?.let{return Outcome(false,plain(it))}
         }
@@ -45,7 +47,8 @@ internal object MediaRemote {
         }
         val after=when(command){
             "now"->before
-            "play"->{if(!before.playing)player.controls.playPause();shows{it.playing}}
+            "play"->{if(!before.playing)player.controls.playPause();shows{it.heard}?:player.media()?.takeIf{it.playing}?.let{
+                return Outcome(false,t("${player.name} is still loading","${player.name} masih memuatkan"))}}
             "pause"->{if(before.playing)player.controls.playPause();shows{!it.playing}}
             "next"->if(!before.canNext)return Outcome(false,t("there is nothing after this one in the queue","tiada yang seterusnya dalam giliran"))
                 else{player.controls.next();shows{other(before,it)}}
@@ -66,7 +69,7 @@ internal object MediaRemote {
     private fun plain(text:String)=text.replace(Regex("""[\r\n*_`\[\]<>#]+""")," ").trim().take(160)
     fun described(name:String,media:IslandMedia,now:Long,t:(String,String)->String):String {
         fun time(ms:Long)=workspaceElapsedText(1L,ms+1L).orEmpty()
-        val state=if(media.playing)t("Playing","Sedang dimainkan") else t("Paused","Dijeda")
+        val state=if(media.playing&&media.loading)t("Loading","Sedang dimuatkan") else if(media.playing)t("Playing","Sedang dimainkan") else t("Paused","Dijeda")
         return "**"+plain(media.title).ifBlank{name}+"**"+plain(media.artist).let{if(it.isBlank())"" else "\n"+it}+
             "\n\n$state · $name"+if(media.durationMs>0)" · ${time(media.position(now))} / ${time(media.durationMs)}" else ""
     }

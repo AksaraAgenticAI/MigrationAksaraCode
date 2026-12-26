@@ -49,8 +49,10 @@ internal interface UpdateDevice {
     fun installed():PackageFacts
     fun inspect(apk:File):PackageFacts?
     fun mayInstall():Boolean
-    /** Streams the APK into an install session through [copyVerified] and commits only if that succeeded. */
-    fun install(apk:File,release:UpdateRelease,check:()->Unit)
+    /** Streams the APK into an install session through [copyVerified] and commits only if that succeeded. [handing] is told its number just before. */
+    fun install(apk:File,release:UpdateRelease,check:()->Unit,handing:(Int)->Unit)
+    /** Whether Android still holds this session, given to it by an earlier process. */
+    fun waiting(session:Int):Boolean
     /** Drops every session of this app that Android has not finished. */
     fun abandon()
 }
@@ -73,12 +75,34 @@ internal class UpdateEngine(
         if(opened)return
         opened=true
         start(UpdateState.Idle){
-            device.abandon()
             val installed=device.installed()
             val pending=files.pending()?.takeIf{it.versionCode>installed.versionCode}
+            // Android may still be asking. Dropping its session would take the question away under the person's finger.
+            if(pending!=null&&unsupported(installed)==null&&files.session?.let(device::waiting)==true)return@start UpdateState.Installing(pending,awaitingUser=true)
+            abandon()
             if(pending==null)files.clear()
             unsupported(installed)?:pending?.let{UpdateState.Available(it,files.downloaded)}?:UpdateState.Idle
         }
+    }
+    private fun abandon(){files.session=null;device.abandon()}
+    /** Android answered about [session]. False when that is not the session this app is waiting for. */
+    @Synchronized fun installResult(session:Int,outcome:InstallOutcome):Boolean {
+        if(session!=files.session)return false
+        if(state.value !is UpdateState.Installing){
+            // The process that asked is gone. Its answer belongs to the release that it had verified.
+            if(state.value.active)return false
+            val release=files.pending()?:return false
+            opened=true;turn++;job?.cancel()
+            mutable.value=UpdateState.Installing(release)
+        }
+        installResult(outcome)
+        return true
+    }
+    /** Asks again after the first question was lost with its process: Android gives its question only once. */
+    @Synchronized fun askAgain(){
+        val release=(state.value as? UpdateState.Installing)?.takeIf{it.awaitingUser}?.release?:return
+        mutable.value=UpdateState.Available(release,files.downloaded)
+        downloadAndInstall()
     }
     @Synchronized fun check(){
         if(state.value.active)return
@@ -114,7 +138,8 @@ internal class UpdateEngine(
                 UpdateTrust.rejection(device.inspect(files.apk),release,installed,certificate,device.sdk)?.let{throw UpdateException(it)}
                 if(!device.mayInstall())return@start UpdateState.NeedsPermission(release)
                 publish(turnOf(),UpdateState.Installing(release))
-                device.install(files.apk,release){alive.ensureActive()}
+                files.session=null
+                device.install(files.apk,release,{alive.ensureActive()}){files.session=it}
             }catch(e:UpdateException){
                 // Whatever failed verification is never offered to the installer again.
                 if(e.problem in REJECTED)files.clear()
@@ -134,11 +159,12 @@ internal class UpdateEngine(
         val release=current.release
         if(release==null||!current.transferring&&current !is UpdateState.Installing&&current !is UpdateState.NeedsPermission)return
         val stopped=job
-        start(UpdateState.Available(release,files.downloaded,cancelled=true)){device.abandon();UpdateState.Available(release,files.downloaded,cancelled=true)}
+        start(UpdateState.Available(release,files.downloaded,cancelled=true)){abandon();UpdateState.Available(release,files.downloaded,cancelled=true)}
         stopped?.cancel()
     }
     @Synchronized fun installResult(outcome:InstallOutcome){
         val release=(state.value as? UpdateState.Installing)?.release?:return
+        if(outcome!=InstallOutcome.CONFIRM)files.session=null
         mutable.value=when(outcome){
             InstallOutcome.CONFIRM->UpdateState.Installing(release,awaitingUser=true)
             InstallOutcome.SUCCESS->{files.clear();UpdateState.Installed(release)}

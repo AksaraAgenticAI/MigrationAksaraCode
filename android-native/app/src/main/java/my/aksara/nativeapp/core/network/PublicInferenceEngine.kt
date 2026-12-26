@@ -365,7 +365,10 @@ internal class PublicInferenceEngine(
         }catch(e:RouteRefused){
             if(e is SharingWithdrawn)throw e
             if(e.reason=="empty_answer"||e.reason=="malformed")health.completed(id,route.model.id,false)
-            if(!(tentative&&e.status==400))health.failure(id,route.model.id,e.status,e.reason,e.retryAfterSeconds,e.confirmedWait,e.modelOnly,images)
+            // Too large is about this one request: the model still answers a smaller one. Only a 413 with a waiting time
+            // is about an allowance, as endpoints that count tokens per minute send it.
+            val oversized=e.status==413&&e.retryAfterSeconds==null&&!e.modelOnly
+            if(!(tentative&&e.status==400)&&!oversized)health.failure(id,route.model.id,e.status,e.reason,e.retryAfterSeconds,e.confirmedWait,e.modelOnly,images)
             if(e.status in setOf(402,404,410))directory.refresh(route.provider,force=true)
             throw e
         }catch(e:IOException){
