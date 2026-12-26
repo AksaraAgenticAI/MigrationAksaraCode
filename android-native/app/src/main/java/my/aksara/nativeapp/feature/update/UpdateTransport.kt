@@ -77,7 +77,8 @@ internal class UpdateTransport(
         // GitHub's own "latest" skips drafts and prereleases, and answers 404 when nothing else exists.
         val newest=api("latest"){if(it.code==404)null else JSONArray().put(JSONObject(it.text(API_LIMIT)))}?:return null
         val recent=api(null){JSONArray(it.text(API_LIMIT))}
-        val releases=(UpdateMetadata.stable(recent)+UpdateMetadata.stable(newest)).distinctBy{it.id}
+        // The list is not in order of time: one day's releases are sorted by tag. The latest goes first, or the limit cuts it off.
+        val releases=(UpdateMetadata.stable(newest)+UpdateMetadata.stable(recent)).distinctBy{it.id}
         val results=releases.take(MAX_RELEASES).map{listed->
             try{
                 val asset=listed.assets[metadataAsset]?:throw UpdateException(UpdateProblem.MISSING_ASSET)

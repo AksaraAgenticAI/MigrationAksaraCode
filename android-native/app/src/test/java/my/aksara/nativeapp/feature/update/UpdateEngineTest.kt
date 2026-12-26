@@ -79,6 +79,18 @@ class UpdateEngineTest {
         val offer=engine.await<UpdateState.Available>()
         assertEquals(9L,offer.release.versionCode);assertEquals("$base/2/$APK",offer.release.url.toString())
     }
+    /** GitHub orders one day's releases by tag, not by time, so the sixth of a day can stand sixth in the list. */
+    @Test fun theLatestReleaseIsReadWhereverTheListPutsIt()=run{
+        val listed=listOf(6,5,4,3,2,7).map{listed(it,base,bytes)}
+        val answer=web.dispatcher
+        web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest)=
+            if(request.requestUrl!!.encodedPath=="/releases/latest")MockResponse().setBody(listed.last().toString()) else answer.dispatch(request)}
+        releases=listed
+        description={path->metadata(path.split("/").dropLast(1).last().toInt(),bytes).toString()}
+        device.installed=facts(6)
+        val engine=engine();engine.check()
+        assertEquals(7L,engine.await<UpdateState.Available>().release.versionCode)
+    }
     @Test fun theInstalledVersionIsUpToDateAndItsDownloadIsRemoved()=run{
         val engine=engine();val offer=engine.offered()
         files.remember(offer.release,"\"v1\"");files.apk.writeBytes(bytes)
