@@ -23,6 +23,17 @@ def git(*args, cwd=None):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def fetch(root, repository, commit):
+    """The commit ID decides what is accepted, so asking again after a failed connection is safe."""
+    for attempt in range(4):
+        try:
+            return git("fetch", "-q", "--depth", "1", repository, commit, cwd=root)
+        except subprocess.CalledProcessError:
+            if attempt == 3:
+                raise
+            time.sleep(2 ** attempt)
+
+
 def recipe(name, spec):
     digest = hashlib.sha256(json.dumps(spec, sort_keys=True).encode())
     digest.update(pathlib.Path(__file__).read_bytes())
@@ -187,7 +198,7 @@ def prepare(name, spec):
     try:
         git("cat-file", "-e", f"{commit}^{{tree}}", cwd=root)
     except subprocess.CalledProcessError:
-        git("fetch", "-q", "--depth", "1", spec["repository"], commit, cwd=root)
+        fetch(root, spec["repository"], commit)
     git("checkout", "-q", "--force", "--detach", commit, cwd=root)
     # Keep build output so that an unchanged native library is not built again.
     git("clean", "-qfd", "-e", "engine-cache", "-e", "build", cwd=root)
