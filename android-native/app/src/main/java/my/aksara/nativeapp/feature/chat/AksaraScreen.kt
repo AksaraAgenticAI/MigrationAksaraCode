@@ -1225,21 +1225,13 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                             if(ReplyListener.messageId!=null){ReplyReader();ReplyListenBar{followVoice=true}}
                             else if(state.messages.isNotEmpty()&&screenActive&&overlay?.startsWith("voice")!=true)SongInChat()
                             if(foundShown!=null)ChatFoundBar(foundShown,onMove={found=foundShown.copy(at=it)},onClose={found=null})
-                            if(state.messages.isNotEmpty() && !autoFollow && list.canScrollForward) Row(
-                                Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
-                                horizontalArrangement=Arrangement.End,
-                                verticalAlignment=Alignment.CenterVertically
-                            ) {
-                                AksaraButton(
-                                    uiLabel("Jump to latest message","Ke mesej terkini"),{
-                                        autoFollow=true
-                                        jumpScope.launch {
-                                            val last=(list.layoutInfo.totalItemsCount-1).coerceAtLeast(0)
-                                            list.scrollToItem(last)
-                                        }
-                                    },Modifier.testTagCompat("chat-jump-latest"),
-                                    size=10f,height=33.dp,radius=999.dp
-                                )
+                            if(state.messages.isNotEmpty() && !autoFollow && list.canScrollForward) JumpToLatest(
+                                Modifier.align(Alignment.CenterHorizontally).padding(vertical=4.dp).testTagCompat("chat-jump-latest")) {
+                                autoFollow=true
+                                jumpScope.launch {
+                                    val last=(list.layoutInfo.totalItemsCount-1).coerceAtLeast(0)
+                                    list.scrollToItem(last)
+                                }
                             }
 
                         }

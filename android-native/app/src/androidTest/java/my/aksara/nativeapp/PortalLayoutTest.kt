@@ -96,6 +96,11 @@ class PortalLayoutTest {
         compose.onNodeWithTag("messages").performTouchInput { swipeDown(startY = height * .4f, endY = height * .63f, durationMillis = 600) }
         compose.waitForIdle()
         shot("edge-chat-middle")
+        val jump = compose.onNodeWithTag("chat-jump-latest").getUnclippedBoundsInRoot()
+        val middle = compose.onRoot().getUnclippedBoundsInRoot().let { (it.left + it.right) / 2 }
+        assertTrue("in the middle: $jump", ((jump.left + jump.right) / 2 - middle).value in -1f..1f && jump.bottom <= composer.top)
+        compose.onNodeWithTag("chat-jump-latest").performClick()
+        compose.waitUntil(5_000L) { compose.onAllNodesWithTag("chat-jump-latest").fetchSemanticsNodes().isEmpty() }
     }
 
     /** Market is a page of Crypto: its card opens it, Back returns to Crypto, and a pull at the top asks for new prices. */
