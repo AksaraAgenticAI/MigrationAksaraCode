@@ -115,7 +115,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(mcp,/else\s*->\s*WorkspaceNoticeKind\.MCP_CONNECTION_FAILED/);
   assert.match(mcp,/NativeRuntimeBus\.publishNotice\(kind\)/);
   assert.doesNotMatch(mcp,/Toast\.makeText/);
-  assert.match(settings,/AksaraSettingsRow\("Dreaming Memory","dreaming-memory",\{memoryPage=MemoryPages\.HOME\}/);
+  assert.match(settings,/AksaraSettingsRow\("Dreaming Memory","dreaming-memory",\{notice="";memoryPage=MemoryPages\.HOME;expanded="Dreaming Memory"\}/);
   assert.match(settings,/AksaraSettingsLine\(uiLabel\("Clear Memory","Kosongkan Memori"\),"trash",null,Modifier\.aksaraBouncyClick\(enabled=canEdit\)\{confirmClearMemory=true\},canEdit,AksaraSemanticColour\.error\)/);
   assert.match(settings,/if\(confirmClearMemory\)AksaraConfirmDialog\("Clear Memory"[\s\S]*?\{confirmClearMemory=false\},onClearMemory,destructive=true\)/);
   const screen=read(main+"feature/chat/AksaraScreen.kt");
@@ -124,7 +124,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(screen,/onClearMemory=vm::clearMemory/);
   assert.match(overlay,/onClearMemory=onClearMemory/);
   assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,""\)/);
-  assert.match(settings,/AksaraSettingsSwitch\(uiLabel\("Memory","Memori"\),state\.memoryEnabled,\{onMemory\(it,state\.memoryNotes\)\},canEdit/);
+  assert.match(fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMemoryContent.kt"),"utf8"),/AksaraSettingsSwitch\(uiLabel\("Memory","Memori"\),state\.memoryEnabled,\{onMemory\(it,state\.memoryNotes\)\},state\.loaded&&!state\.busy/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
 });
 

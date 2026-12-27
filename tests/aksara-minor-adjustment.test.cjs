@@ -14,16 +14,18 @@ test("Minor adjustment menu positions are exact", () => {
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
   const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah")');
   const about = settings.indexOf('AksaraSettingsRow(uiLabel("About"');
-  assert.ok(report >= 0 && about > report);
+  assert.ok(about >= 0 && report > about);
 });
 
-test("Aksara Linux Settings mirrors Report a Problem before About", () => {
+test("Aksara Linux Settings mirrors Report a Problem after About", () => {
   const linux = require("./lib/ui-source.cjs").cortexWorkspace();
   const settingsStart = linux.indexOf('CortexDialogState.SettingsMenu() {');
   const settingsEnd = linux.indexOf('private fun CortexAbout(', settingsStart);
   assert.ok(settingsStart>0&&settingsEnd>settingsStart);
   const settings = linux.slice(settingsStart, settingsEnd);
-  assert.ok(settings.indexOf('AksaraSettingsRow("Report a Problem"') < settings.indexOf('AksaraSettingsRow(uiLabel("About","Tentang"'));
+  const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem"');
+  const about = settings.indexOf('AksaraSettingsRow(uiLabel("About","Tentang"');
+  assert.ok(about >= 0 && report > about);
   assert.match(linux, /"Report a Problem" -> AksaraReportIssuePage\(\)/);
 });
 

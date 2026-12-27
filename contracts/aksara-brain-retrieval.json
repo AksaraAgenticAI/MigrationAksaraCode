@@ -71,8 +71,8 @@
    },
    "ranked": [
     "dreaming-memory",
-    "askesis-memory",
     "memory-retrieval",
+    "askesis-memory",
     "ai-models"
    ]
   },
@@ -95,9 +95,9 @@
    },
    "ranked": [
     "voice-audio",
-    "privacy-data",
     "backup-restore",
-    "conversation-history"
+    "conversation-history",
+    "privacy-data"
    ]
   },
   {
@@ -620,9 +620,9 @@
    },
    "ranked": [
     "liquid-touch",
-    "voice-audio",
+    "memory-control",
     "dreaming-memory",
-    "askesis-memory"
+    "voice-audio"
    ]
   },
   {
@@ -760,7 +760,7 @@
     "dreaming-memory",
     "askesis-memory",
     "ai-models",
-    "local-runtimes"
+    "memory-control"
    ]
   },
   {
@@ -805,7 +805,8 @@
    "ranked": [
     "linux-agent",
     "liquid-touch",
-    "aksara-dashboard"
+    "aksara-dashboard",
+    "mcp-connectors"
    ]
   },
   {
