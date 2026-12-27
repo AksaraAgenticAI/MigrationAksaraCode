@@ -18,7 +18,7 @@ internal object NativeRequestPolicy {
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0
         val modernPoolRequested=out.optBoolean("equalProviderPool")&&(!out.optBoolean("nativeSynthesis")||taskInference)
-        val modelBlocked=if(modernPoolRequested)NativeSensitiveInput.blocksOrdinaryInference(q) else NativeSensitiveInput.protectedMaterial(q)
+        val modelBlocked=NativeSensitiveInput.protectedMaterial(q)
         val inferenceBlocked=if(modernPoolRequested)modelBlocked else NativeSensitiveInput.detected(q)
         val privateContext=NativeSensitiveInput.detected(q)||out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
             out.optString("summary").isNotBlank()||out.optString("documentText").isNotBlank()||

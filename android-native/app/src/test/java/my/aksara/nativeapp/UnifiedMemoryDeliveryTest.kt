@@ -27,8 +27,8 @@ class UnifiedMemoryDeliveryTest {
         val combined="Apakah warna kegemaran aku dan apakah nama projek peribadi aku?"
         assertFalse(NativeSemanticRetrieval.isPrivate(single))
         assertFalse(NativeSemanticRetrieval.isPrivate(combined))
-        for(secret in listOf("password","api key","nombor telefon","maklumat peribadi","secret","123456")){
-            assertTrue(NativeSemanticRetrieval.isPrivate("projek peribadi "+secret))
+        for(secret in listOf("password: kucing","api key abc123","nombor telefon: 012-3456789","secret=abcdef","4111111111111111")){
+            assertTrue(NativeSemanticRetrieval.isPrivate("projek peribadi, "+secret))
         }
         assertTrue(ContextPolicy.selectMemory(notes,single).contains("Project Nebula"))
         val selected=ContextPolicy.selectMemory(notes,combined)
@@ -103,7 +103,7 @@ class UnifiedMemoryDeliveryTest {
         assertTrue(selected.length <= 2800)
         assertTrue(LocalChatRoute.prompt("Project?", emptyList(), selected, true).contains("Orchid"))
         assertFalse(LocalChatRoute.prompt("Project?", emptyList(), selected, false).contains("Orchid"))
-        assertEquals("", ContextPolicy.selectMemory(corrected, "Orchid password"))
+        assertEquals("", ContextPolicy.selectMemory(corrected, "Orchid password: kucing"))
         assertEquals(corrected, AksaraMemoryProfile.learn(corrected, "Please remember: my password is hidden"))
     }
 

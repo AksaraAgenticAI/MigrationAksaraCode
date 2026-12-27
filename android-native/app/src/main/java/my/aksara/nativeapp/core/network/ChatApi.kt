@@ -258,6 +258,12 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         check(personalSession==null)
         return ChatApi(origin,client).also{it.adaptiveVault=adaptiveVault}.chat(publicEvidencePayload(query))
     }
+    /** Opens one public page through the gateway's own reader. Only the address travels, never the conversation. */
+    internal fun publicPage(address:String):Flow<ChatEvent>{
+        check(personalSession==null)
+        return ChatApi(origin,client).also{it.adaptiveVault=adaptiveVault}
+            .chat(publicEvidencePayload("Report what this public page says, with its key facts: $address").put("publicPage",address))
+    }
     internal fun withPersonal(session:PersonalInferenceSession):ChatApi =
         ChatApi(origin,client).also{it.personalSession=session}
     // Only a new, standalone public query can cross into the existing gateway.

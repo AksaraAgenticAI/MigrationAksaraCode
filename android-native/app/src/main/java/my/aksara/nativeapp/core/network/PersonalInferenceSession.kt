@@ -294,12 +294,12 @@ internal class PersonalInferenceSession(
      * While the owner's call allowance leaves room for another round, the model may propose one more action with
      * a fresh nonce, exactly like a function-calling model; otherwise any control token is metadata, never shown.
      */
-    private fun textContinued(previous:Request,visible:String,directive:NativeActionDirective,observations:List<NativeActionTurn.Observation>,frame:NativeActionFrame):Flow<ChatEvent> = flow{
+    private fun textContinued(previous:Request,visible:String,directive:NativeActionDirective?,observations:List<NativeActionTurn.Observation>,frame:NativeActionFrame):Flow<ChatEvent> = flow{
         val provider=credential.profile.provider
         // This continuation uses one call; proposing again needs one more after it.
         val next=if(remainingInferenceCalls()>=2)frame.next() else null
         val results=NativeTurnProtocol.resultsTurn(directive,observations,next)
-        val request=PersonalInferenceWire.textContinuation(previous,provider,visible.ifBlank{"Requesting Aksara action "+directive.action+"."},results)
+        val request=PersonalInferenceWire.textContinuation(previous,provider,visible.ifBlank{NativeTurnProtocol.requested(directive)},results)
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val filter=next?:NativeActionFrame(emptyList())
         fun finish(done:ChatEvent.Done)=if(next!=null)framedReply(next,request,done) else done.copy(reply=NativeActionFrame.stripControl(done.reply))

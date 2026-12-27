@@ -180,7 +180,7 @@ class ForgeProductConformanceTest {
             })
         }
         val privateRows=listOf(
-            Message("private-u","user","Kotlin token rahsia",100L),
+            Message("private-u","user","Kotlin api key: abcdef12",100L),
             Message("private-a","assistant","private reply",101L)
         )
         assertEquals(1,NativeEpisodicMemory.retrieve(privateRows,listOf("private-u"),emptySet(),"Kotlin").size)
@@ -206,7 +206,7 @@ class ForgeProductConformanceTest {
     }
 
     @Test fun sensitiveInputNeverWidensPublicRoutingOrReflection() {
-        for(question in listOf("cari sumber kad kredit","semak iban","cari di web 4111 1111 1111 1111","cari sumber tarikh lahir")){
+        for(question in listOf("cari sumber kad kredit 4111111111111111","semak iban MY12 3456 7890 1234","cari di web 4111 1111 1111 1111")){
             val payload=org.json.JSONObject().put("question",question).put("contextFallback",true)
             val plan=my.aksara.nativeapp.core.network.NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
             assertTrue(question,plan.getBoolean("private"))

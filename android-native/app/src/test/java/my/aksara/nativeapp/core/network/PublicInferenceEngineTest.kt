@@ -87,20 +87,21 @@ class PublicInferenceEngineTest {
 
     @Test fun aQuestionTheGatewayRefusesDoesNotDemoteTheGateway(){
         only("kilo")
-        for(code in listOf(400,413,422))assertThrows(ApiFailure::class.java){run(failure=ApiFailure(code,"refused",null))}
+        for(code in listOf(400,413,422))assertEquals("Another route answers it","kilo",run(failure=ApiFailure(code,"refused",null)).provider)
+        only();assertThrows(ApiFailure::class.java){run(failure=ApiFailure(400,"refused",null))}
         assertNull(health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds)
-        assertEquals(0.8,health.reliability(PublicProviderHealth.GATEWAY),0.001)
-        run(failure=ApiFailure(500,"down",null))
+        assertEquals(1.0,health.reliability(PublicProviderHealth.GATEWAY),0.001)
+        assertThrows(ApiFailure::class.java){run(failure=ApiFailure(500,"down",null))}
         assertNotNull(health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds)
     }
     @Test fun aRequestThatIsTooLargeDoesNotPauseTheModel(){
-        prove("kilo","ovhcloud");repeat(3){health.success("kilo","kilo-auto/free",100)}
+        slowGateway();prove("kilo");prove("ovhcloud",firstTokenMs=4_000);repeat(3){health.success("kilo","kilo-auto/free",100)}
         answer={id,_->if(id=="kilo")status(413) else reply("ok")}
         val reliable=health.reliability("kilo")
         assertEquals("Another route takes this question","ok",run().reply)
         assertEquals(1,calls.count{it.provider=="kilo"})
         assertNull(health.opensIn("kilo",listOf("kilo-auto/free")));assertEquals(reliable,health.reliability("kilo"),0.001)
-        answer={_,_->reply("short")};calls.clear()
+        answer={_,_->reply("short")};calls.clear();only("kilo");slowGateway()
         assertEquals("kilo",run().provider)
         // The same status with a waiting time is a used-up allowance.
         answer={id,_->if(id=="kilo")status(413).setHeader("Retry-After","60") else reply("ok")}
@@ -148,10 +149,33 @@ class PublicInferenceEngineTest {
         repeat(9){health.success("blockrun","open/free",20_000)}
         assertEquals("The gateway is the same kind of candidate","groq",run().provider)
     }
+    /** Which routes answer [n] questions a minute apart, each as fast as it was measured. */
+    private fun answered(n:Int,kiloMs:Long,gatewayMs:Long,effort:String="adaptive")=(1..n).map{
+        clock+=60_000;run(payload().put("thoughtMode",effort)).provider.also{health.success(if(it=="kilo")"kilo" else PublicProviderHealth.GATEWAY,if(it=="kilo")"kilo-auto/free" else "m",if(it=="kilo")kiloMs else gatewayMs)}}
+    @Test fun routesThatAreAboutAsGoodBothAnswer(){
+        only("kilo");prove("kilo",firstTokenMs=1_200);health.success(PublicProviderHealth.GATEWAY,"m",1_800)
+        repeat(30){health.success("kilo","kilo-auto/free",1_200)}
+        val seen=answered(10,1_200,1_800)
+        assertTrue(seen.toString(),seen.count{it=="kilo"} in 3..7)
+    }
+    @Test fun aClearlyBetterRouteAlwaysWinsAndNobodyTakesTurnsForItsOwnSake(){
+        only("kilo");prove("kilo",firstTokenMs=600);slowGateway()
+        assertEquals(setOf("kilo"),answered(10,600,60_000).toSet())
+    }
+    @Test fun oneSlowStartDoesNotShutTheGatewayOutForTheDay(){
+        only("kilo");prove("kilo",firstTokenMs=1_200);health.success(PublicProviderHealth.GATEWAY,"m",20_000)
+        assertEquals("kilo",run().provider)
+        clock+=8*3_600_000L
+        assertTrue(answered(3,1_200,1_500).contains("groq"))
+    }
+    @Test fun aRouteNobodyCanCheckIsNotRankedBelowACheckedOne(){
+        health.checked("kilo","kilo-auto/free",PublicModelCheck.Result(1.0,true,emptyList()))
+        assertEquals(health.quality("kilo","kilo-auto/free"),health.quality(PublicProviderHealth.GATEWAY,""),0.001)
+    }
     @Test fun aSlowModelDoesNotHideAFastSiblingAndSpentModelsAreSkipped(){
         only("ovhcloud")
         catalogues["ovhcloud"]=listOf("slow","fast").map{PublicProviderCatalog.Model(it)}
-        health.success("ovhcloud","slow",38_000);health.success("ovhcloud","fast",600)
+        slowGateway();health.success("ovhcloud","slow",38_000);health.success("ovhcloud","fast",600)
         run();run()
         val model=calls.last().body.getString("model")
         assertEquals("fast",model)
@@ -305,6 +329,54 @@ class PublicInferenceEngineTest {
         runBlocking{turn.resume!!(turn.calls.map{NativeActionTurn.Observation(it.id,it.name,text,false)}).collect{out+=it}}
         return out
     }
+    /** The whole turn as the chat runs it: this engine, the action loop and the state the owner sees. */
+    private fun converse(question:String,handler:suspend (NativeActionDirective)->ChatEvent.Done?):ChatEvent.Done=runBlocking{
+        val state=kotlinx.coroutines.flow.MutableStateFlow(my.aksara.nativeapp.feature.chat.ChatState())
+        val unsafe=Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").also{it.isAccessible=true}.get(null) as sun.misc.Unsafe
+        val bridge=unsafe.allocateInstance(my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge::class.java) as my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge
+        var context=my.aksara.nativeapp.core.storage.SavedConversationContext()
+        val transport=my.aksara.nativeapp.feature.chat.ChatInferenceTransport(state,{context},{context=it},{kotlinx.coroutines.Job().also{j->j.complete()}},{english,_->english})
+        val pending=my.aksara.nativeapp.feature.chat.ChatStreamCoordinator(state,"a",{0L},{true},{},{0L},Dispatchers.Unconfined)
+        withTimeout(15_000){transport.collect(ChatApi("http://127.0.0.1:9").withPublicInference(engine),bridge,
+            offering(question).put("webSearchEnabled",true),question,question,false,false,null,"",true,false,"a",pending,{true},{0L},
+            adaptiveSharingAllowed={true},actionHandler=handler)}.finished!!
+    }
+    private val link="https://github.com/AksaraAgenticAI/MigrationAksaraCode"
+    @Test fun aLinkIsReadAndAMistakenCallNeverEndsTheQuestion(){
+        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("llmfaucet");slowGateway()
+        fun page(d:NativeActionDirective)=ChatEvent.Done("A repository for Aksara.","aksara_local",listOf("GitHub" to link),toolsUsed=listOf(d.action),researchStatus="native_observation")
+        val asked=mutableListOf<Pair<String,String>>()
+        // The model first searches for the address, which a search refuses; it hears that, opens the page and answers.
+        answer={_,_->when(calls.size){1->toolCall("web.search",JSONObject().put("prompt",link).toString());2->toolCall("web.read",JSONObject().put("prompt",link).toString(),"call-2");else->reply("Ini repo Aksara.")}}
+        val done=converse("ni link repo github $link"){d->asked+=d.action to d.prompt;page(d)}
+        assertEquals("Ini repo Aksara.",done.reply);assertEquals(listOf("web.read" to link),asked);assertEquals(3,calls.size)
+        assertTrue(calls[0].raw.contains("aksara_web_read"));assertTrue(calls[1].raw.contains("Not executed"));assertTrue(calls[2].raw.contains("A repository for Aksara."))
+        assertTrue("web.read" in done.toolsUsed)
+        // Without anything that ran, its own words are the answer.
+        calls.clear();asked.clear();clock+=60_000
+        answer={_,_->if(calls.size==1)toolCall("web.search",JSONObject().put("prompt",link).toString()) else reply("Aku tak dapat buka.")}
+        assertEquals("Aku tak dapat buka.",converse("tengok $link"){null}.reply);assertTrue(asked.isEmpty())
+    }
+    @Test fun aMalformedProposalInTextIsAnsweredNotEnded(){
+        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=false));prove("llmfaucet");slowGateway()
+        answer={_,_->if(calls.size==1)reply(Regex("\\[\\[AKSARA_ACTION_[0-9a-f]{32}]]").find(prompts.last())!!.value+JSONObject().put("action","web.read").put("prompt","bukan alamat").toString()) else reply("Bagi aku link penuh.")}
+        val asked=mutableListOf<String>()
+        assertEquals("Bagi aku link penuh.",converse("tengok laman tu"){asked+=it.action;null}.reply)
+        assertTrue(asked.isEmpty());assertEquals(2,calls.size);assertTrue(calls[1].raw.contains("Not executed"))
+    }
+    @Test fun earlierTalkAboutPasswordsNeverNarrowsALaterQuestion(){
+        only("kilo");prove("kilo");slowGateway()
+        fun after(text:String)=run(payload("Terangkan graviti").put("memoryNotes","Aku kerja di bank")
+            .put("history",JSONArray().put(JSONObject().put("role","user").put("content",text)).put(JSONObject().put("role","assistant").put("content","Baik."))))
+        for(topic in listOf("Apa itu API key?","macam mana tukar password WiFi","aku lupa kata laluan","ubat demam apa","https://example.com/docs"))
+            assertEquals(topic,"kilo",after(topic).provider)
+        assertEquals("A real value stays off public endpoints","groq",after("password: Sintetik#12345").provider)
+    }
+    @Test fun aPictureOrDocumentKeepsTheWeb(){
+        only("kilo");catalogues["kilo"]=listOf(PublicProviderCatalog.Model("kilo-auto/free",contextTokens=128_000,tools=true));prove("kilo");slowGateway()
+        run(payload("Betul ke fakta ni?").put("documentText","Menara itu setinggi 452 meter.").put("documentFallbackConsent",true))
+        assertTrue(calls.single().raw.contains("aksara_web_search"))
+    }
     @Test fun aStandaloneOnlyProviderNeverLearnsAboutTheDeviceThroughAnAction(){
         only("ai_horde");catalogues["ai_horde"]=listOf(PublicProviderCatalog.Model("community",contextTokens=64_000,tools=true))
         // Its published input ceiling is small; the rule under test does not depend on it.
@@ -318,9 +390,12 @@ class PublicInferenceEngineTest {
         assertEquals("31°C",ActionDisclosure.result(true,NativeActionDirective("live.weather","Ipoh","p","m"),o).content)
         assertNotEquals("Without a named place it tells where the device is","31°C",ActionDisclosure.result(true,NativeActionDirective("live.weather","","p","m"),o).content)
         assertEquals("31°C",ActionDisclosure.result(true,NativeActionDirective("today.crypto","BTC","p","m"),o).content)
-        assertFalse(ActionDisclosure.result(false,NativeActionDirective("today.crypto","BTC","p","m"),NativeActionTurn.Observation("c","n","password: Sintetik#12345",false)).content.contains("Sintetik"))
+        val secret=NativeActionTurn.Observation("c","n","password: Sintetik#12345",false)
+        assertFalse(ActionDisclosure.result(false,NativeActionDirective("linux.probe","","p","m"),secret).content.contains("Sintetik"))
+        assertTrue("A published page is public, sample settings included",ActionDisclosure.result(false,NativeActionDirective("web.read","https://a.my","p","m"),secret).content.contains("Sintetik"))
     }
     @Test fun theFilterHoldsAtTheTransmissionItselfWhateverTheCallerPasses(){
+        slowGateway()
         only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("llmfaucet")
         answer={_,_->if(calls.size==1)toolCall("system.monitor") else reply("ok")}
         val done=run(offering());assertEquals("llmfaucet",done.provider)
@@ -394,7 +469,7 @@ class PublicInferenceEngineTest {
     @Test fun smallContextWindowsGetACompactPromptOrAreSkipped(){
         only("ai_horde")
         catalogues["ai_horde"]=listOf(PublicProviderCatalog.Model("small"))
-        prove("ai_horde");run()
+        slowGateway();prove("ai_horde");run()
         assertTrue(prompts.last().startsWith("AKSARA COMPACT"))
         calls.clear()
         assertEquals("groq",run(payload("perkataan ".repeat(2_000))).provider)
@@ -420,7 +495,7 @@ class PublicInferenceEngineTest {
         assertEquals(0,gatewayCalls)
     }
     @Test fun endpointRejectingFunctionsGetsTheSameTurnWithoutThem(){
-        only("ovhcloud");prove("ovhcloud")
+        slowGateway();only("ovhcloud");prove("ovhcloud")
         answer={_,body->if(body.has("tools"))status(400) else reply("biasa")}
         assertEquals("biasa",run(actionPayload()).reply)
         assertEquals(listOf(true,false),calls.map{it.body.has("tools")})

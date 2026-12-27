@@ -59,8 +59,8 @@ internal class ChatInferenceTransport(
         // Native code is the execution authority: only actions Android offered for this turn, through each
         // action's own consent path. A provider call or gateway handoff is never itself authorization.
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}.orEmpty()
-        // A direct model is offered the public search the gateway performs internally for its own providers.
-        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action=="web.search"&&offered.isNotEmpty())&&(nativeEligible||d.action=="media.generate")&&!hasEpisode&&
+        // A direct model is offered the public search and page reading the gateway performs internally for its own providers.
+        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action in AdaptiveReadback.web&&!publicOnly)&&(nativeEligible||d.action=="media.generate"||direct&&d.action in AdaptiveReadback.web)&&!hasEpisode&&
             SemanticNativeActions.webAllowed(d,webSearchEnabled)
         suspend fun execute(directive:NativeActionDirective):ChatEvent.Done?{
             val plan=SemanticNativeActions.authorizedHandoff(directive,question)
@@ -80,7 +80,8 @@ internal class ChatInferenceTransport(
                 refreshProviders(false).join()
                 val snapshot=mutable.value.providerHealth
                 progress(tool.id,if(snapshot==null)"unavailable" else "returned")
-                ChatEvent.Done(if(snapshot==null)label("Provider diagnostics are not available yet.","Diagnostik provider belum tersedia.") else label("**Adaptive AI diagnostics**\n\n","**Diagnostik Adaptive AI**\n\n")+mutable.value.providers.joinToString("\n"){(id,status)->"$id · $status"},
+                ChatEvent.Done(if(snapshot==null)label("Provider diagnostics are not available yet.","Diagnostik provider belum tersedia.") else label("**Adaptive AI diagnostics**\n\n","**Diagnostik Adaptive AI**\n\n")+mutable.value.providers.joinToString("\n"){(id,status)->"$id · $status"}+
+                        label("\n\nonline: answered in the last 15 minutes. ready: works and can be used now, only not used recently.","\n\nonline: menjawab dalam 15 minit lepas. ready: berfungsi dan boleh digunakan sekarang, cuma belum digunakan baru-baru ini."),
                     "aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(snapshot==null)"native_unavailable" else "native_observation",toolsUsed=listOf(tool.id),evidenceLevel=if(snapshot==null)"no_external_evidence" else "native_observation")
             }else nativeBridge.executePlan(plan,progress)
             return actual.copy(nativeAudit=actual.nativeAudit+audit)
@@ -203,7 +204,7 @@ internal class ChatInferenceTransport(
                 repeatedOnly->null
                 // A public endpoint receives what the shared pool would: public readings, or only that an action completed.
                 current.direct->PublicProviderCatalog.standaloneOnly(current.provider).let{standalone->
-                    turn.resume?.takeIf{adaptiveSharingAllowed()&&step.any{AdaptiveReadback.informs(it,standalone)}}?.let{resume->{_->resume(step.map{AdaptiveReadback.observation(it,standalone)})}}}
+                    turn.resume?.takeIf{adaptiveSharingAllowed()&&ActionTurnRun.tellsPublicly(step,standalone)}?.let{resume->{_->resume(step.map{AdaptiveReadback.observation(it,standalone)})}}}
                 !gateway->if(turnRun.needsProvider(step,false))turn.resume else null
                 readback!=null->{_->api.chat(readback)}
                 else->null
@@ -373,6 +374,12 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
         /** Actions whose receipt is the complete outcome (an asset, a task, a saved memory, a player's button or song). */
         val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage","media.control","media.play")
         fun join(a:String,b:String)=listOf(a.trim(),b.trim()).filter{it.isNotEmpty()}.joinToString("\n\n")
+        /**
+         * A public endpoint goes on when it gets a reading, and also when nothing it asked for ran: it hears that and
+         * answers in another way, so that a mistaken call never ends the owner's question.
+         */
+        fun tellsPublicly(step:List<Executed>,standalone:Boolean)=step.any{AdaptiveReadback.informs(it,standalone)}||
+            step.isNotEmpty()&&step.all{it.result==null}
         /** Every call in the step reused an earlier result: there is nothing new to send back. */
         fun onlyRepeats(step:List<Executed>)=step.isNotEmpty()&&step.all{it.repeated}
     }
@@ -382,6 +389,8 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
 internal object AdaptiveReadback {
     internal val reads=setOf("today.crypto","today.github","system.monitor","provider.health","system.registry",
         "linux.inventory","linux.probe","live.weather","live.prayer")
+    /** Public evidence a direct model asks for; the gateway fetches it for its own providers. */
+    val web=setOf("web.search","web.read")
     /** Mirrors the gateway NATIVE_RESULTS envelope (150000 characters at 8000 per result). */
     const val MAX_RESULTS=16
     /**
@@ -389,10 +398,10 @@ internal object AdaptiveReadback {
      * limited to [standalone] questions is told published facts only: a reading of this device, its workspace or
      * its connections would be the private context it was never approved for.
      */
-    fun informs(e:ActionTurnRun.Executed,standalone:Boolean=false)=e.result!=null&&e.call.directive?.action.let{it in reads||it=="web.search"}&&
+    fun informs(e:ActionTurnRun.Executed,standalone:Boolean=false)=e.result!=null&&e.call.directive?.action.let{it in reads||it in web}&&
         (!standalone||ActionDisclosure.published(e.call.directive))
     fun observation(e:ActionTurnRun.Executed,standalone:Boolean=false):NativeActionTurn.Observation{
-        val shared=informs(e,standalone)&&e.result?.let{!it.partial&&!NativeSensitiveInput.protectedMaterial(it.reply)}==true
+        val shared=informs(e,standalone)&&e.result?.let{!it.partial&&(ActionDisclosure.published(e.call.directive)||!NativeSensitiveInput.protectedMaterial(it.reply))}==true
         return if(shared||e.result==null)e.observation else ActionDisclosure.withheld(e.observation)
     }
     /** Generation prompts the provider itself wrote; returned so a stateless readback knows what completed. */

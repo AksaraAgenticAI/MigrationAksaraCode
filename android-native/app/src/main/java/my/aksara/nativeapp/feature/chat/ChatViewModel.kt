@@ -683,7 +683,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private suspend fun planAdmission(turn:ChatTurn,plan:ChatGptPlanModel,archiveRequest:NativeEpisodicMemory.Request?,archive:ChatArchiveRecall):ChatGptPlanTurn.Admission? {
         val question=turn.question
         if(turn.publicOnly)return null
-        val excerpt=if(archiveRequest?.cloud==true&&turnHost.memoryAvailable&&!NativeSemanticRetrieval.blocksMemory(question))
+        val excerpt=if(archiveRequest?.cloud==true&&turnHost.memoryAvailable&&!NativeSemanticRetrieval.isPrivate(question))
             archive.shareableExcerpt(archiveRequest) else ""
         if(archiveRequest!=null&&excerpt.isBlank())return null
         val attachments=ChatGptPlanRouting.attachmentParts(turn.attachment,plan.id,plan.inputs)

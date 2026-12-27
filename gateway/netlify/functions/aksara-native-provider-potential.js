@@ -34,7 +34,6 @@ function evidence(id,key,enabled,now=Date.now(),model=""){
  if(!enabled||!row||now-row.at<0||now-row.at>=1800000)return {verified:false};
  return {verified:true,verifiedAt:row.at,...(row.model?{verifiedModel:row.model}:{})};
 }
-const safePublicQuery=q=>typeof q==="string"&&q.length>=4&&q.length<=180&&!/https?:|@|\d{6,}|(?:api.?key|token|password|kata laluan|rahsia|peribadi|private|alamat rumah|credential|passport|pasport|otp)/i.test(q);
 function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}){
  const f=Security.flags(env),enabled=id=>providers.some(p=>p.id===id);
  const slots=["GEMINI_API_KEY","GEMINI_API_KEY_2","GEMINI_API_KEY_3","GEMINI_API_KEY_4"].filter(k=>configured(env,k)).length;
@@ -187,7 +186,7 @@ function executeFunction(name,args,expected){
  return value===null?null:{expression:expected.expression,value};
 }
 async function rerankPublic(q,sources,{ai,env=Credentials.env(),signal}={}){
- if(!yes(env,"AKSARA_WORKERS_RERANK_ENABLED")||env.AKSARA_DISABLE_TOOLS==="true"||!safePublicQuery(q)||!ai||typeof ai.rerankPublic!=="function"||signal?.aborted)return sources;
+ if(!yes(env,"AKSARA_WORKERS_RERANK_ENABLED")||env.AKSARA_DISABLE_TOOLS==="true"||!safeResearchQuery(q)||!ai||typeof ai.rerankPublic!=="function"||signal?.aborted)return sources;
  const list=sources.slice(0,6);
  if(list.length<2||list.some(x=>!["search-snippet","tavily-search"].includes(x.kind)||!x.extract))return sources;
  try{
@@ -268,7 +267,7 @@ async function embedPublic(q,sources,options={}){
  const ranked=sources;
  if(ranked.some(s=>Number.isFinite(s.rerankScore)))return ranked;
  const {env=Credentials.env(),signal,fetchFn=fetch}=options;
- if(!yes(env,"AKSARA_SEALION_EMBEDDINGS_ENABLED")||!yes(env,"AKSARA_FREE_FALLBACKS")||env.AKSARA_DISABLE_TOOLS==="true"||!configured(env,"SEALION_API_KEY")||!safePublicQuery(q)||signal?.aborted)return ranked;
+ if(!yes(env,"AKSARA_SEALION_EMBEDDINGS_ENABLED")||!yes(env,"AKSARA_FREE_FALLBACKS")||env.AKSARA_DISABLE_TOOLS==="true"||!configured(env,"SEALION_API_KEY")||!safeResearchQuery(q)||signal?.aborted)return ranked;
  const list=ranked.slice(0,6);
  if(list.length<2||list.some(x=>!["search-snippet","tavily-search"].includes(x.kind)||!x.extract))return ranked;
  try{
@@ -300,4 +299,4 @@ function groqSources(data){
  const seen=new Set();
  return rows.flatMap(x=>{const url=Evidence.safeUrl(x.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,title:String(x.title||new URL(url).hostname).slice(0,140)}];}).slice(0,6);
 }
-module.exports={mediaWire,mediaWireAdmission,selectedMediaModel,inlineMediaParts,inlineMediaProvider,inlineMediaModel,modelMetadata,modelOutputBudget,modelOutputDecision,evidence,nativeFunctionProvider,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};
+module.exports={mediaWire,mediaWireAdmission,selectedMediaModel,inlineMediaParts,inlineMediaProvider,inlineMediaModel,modelMetadata,modelOutputBudget,modelOutputDecision,evidence,nativeFunctionProvider,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,arithmetic,calculation,validJson};

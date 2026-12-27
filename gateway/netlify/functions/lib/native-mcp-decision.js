@@ -24,7 +24,9 @@ function pinnedMcpSensitive(text){
    .replace(/"(?:created_at|updated_at|published_at|closed_at|merged_at|started_at|completed_at)"\s*:\s*"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2})"(?=\s*[,}\]])/gi,"[technical timestamp]");
   const metadata=typed.replace(/"(?:sha|head_sha|base_sha|merge_commit_sha|commit_sha|tree_sha|blob_sha)"\s*:\s*"[0-9a-f]{40}"(?=\s*[,}\]])/gi,"[technical commit hash]").replace(/"(?:id|run_id|workflow_id|job_id|repository_id|pull_number|issue_number|total_count|databaseId|runId|workflowId|jobId|repositoryId|pullNumber|issueNumber|nodeId|installation_id|installationId|originalChars)"\s*:\s*"?[0-9]{1,20}"?(?=\s*[,}\]])/gi,"[technical identifier]")
   .replace(/\b(?:pagination|page|continuation|next page|previous page)\s+token\b|\btoken\s+count\b/gi,"[pagination metadata]");
- return PRIVATE.test(metadata.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[contact]"));
+ const redacted=metadata.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[contact]");
+ // A connector also returns records about other people, where an unlabelled long number can be an account.
+ return PRIVATE.test(redacted)||/\d{6,}/.test(redacted);
 }
 // Only replay the last approved proposal against the latest bounded observation.
 // No historical transcript, reasoning text, provider credentials or server-side session.

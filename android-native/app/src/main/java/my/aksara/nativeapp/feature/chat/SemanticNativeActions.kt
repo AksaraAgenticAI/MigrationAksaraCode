@@ -36,7 +36,7 @@ internal object SemanticNativeActions {
             if(offer.player)add("media.control")
             if(offer.songs)add("media.play")
             // Adaptive searches inside the gateway; a personal route needs the saved public-research grant.
-            if(offer.web&&offer.personal&&offer.publicSearch)add("web.search")
+            if(offer.web&&offer.personal&&offer.publicSearch){add("web.search");add("web.read")}
         }
     }
 

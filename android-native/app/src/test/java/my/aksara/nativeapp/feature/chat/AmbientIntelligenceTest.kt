@@ -97,7 +97,7 @@ class AmbientIntelligenceTest {
         assertEquals("Dah makan?",opening.replyContext("assistant-1","nasi lemak"))
         assertEquals("",opening.replyContext("assistant-1","Bagaimana nak bina aplikasi Android?"))
         assertEquals("",opening.replyContext("assistant-1","/umum berita"))
-        assertEquals("",opening.replyContext("assistant-1","kata laluan rahsia"))
+        assertEquals("",opening.replyContext("assistant-1","kata laluan: rahsia"))
         assertEquals("",opening.copy(consumed=true).replyContext("assistant-1","Belum"))
         assertEquals("",opening.copy(revealed=0).replyContext("assistant-1","Belum"))
     }

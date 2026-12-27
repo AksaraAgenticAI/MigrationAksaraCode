@@ -70,7 +70,7 @@ test("plan fields the client no longer sends change nothing, with or without pri
 test("real embedding cosine ranking and private input rejection",async()=>{
  assert.equal(G.cosine([1,0],[1,0]),1);
  assert.equal(G.cosine([1,0],[0,1]),0);
- await assert.rejects(G.semanticRank({semanticQuery:"kata laluan",semanticTopics:["Kotlin"]}),/tidak layak/);
+ await assert.rejects(G.semanticRank({semanticQuery:"kata laluan: Kucing#12",semanticTopics:["Kotlin"]}),/tidak layak/);
 });
 
 test("benchmark and semantic purposes cannot access arbitrary provider routing",()=>{
@@ -679,21 +679,24 @@ test("ordinary semantic references keep authorized multi-provider context; actua
   assert.deepEqual(r.providers,plan.providers,question);
   assert.equal(r.notes,"owner note");
   assert.deepEqual(G.validate(req({...input,contextFallback:false})).providers,["gemini"]);
-  assert.deepEqual(G.validate(req({...input,question:question+" password secret"})).providers,["gemini"]);
+  assert.deepEqual(G.validate(req({...input,question:question+" password: secret"})).providers,["gemini"]);
  }
 });
 test("standalone public question can use backup providers, private question cannot",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:false};
  const standalone=G.validate(req({question:"Terangkan konsep compiler",history:[],nativePlan:plan,contextFallback:true}));
  assert.deepEqual(standalone.providers,["gemini","groq"]);
- const privateQuery=G.validate(req({question:"kata laluan aku",history:[],nativePlan:plan,contextFallback:true}));
+ const privateQuery=G.validate(req({question:"kata laluan aku ialah kucing",history:[],nativePlan:plan,contextFallback:true}));
  assert.deepEqual(privateQuery.providers,["gemini"]);
 });
 
 
 test("Phase 4: sensitive language variants cannot enter contextual fallback or public search",()=>{
  const plan={purpose:"chat",task:"research",effort:"low",providers:["gemini","groq"],search:true,contextFallback:true};
- for(const question of ["semak gaji aku","ubat aku","seed phrase","recovery code","kata sandi","nombor akaun"]){
+ // The words alone keep every provider; only a value narrows the route.
+ for(const question of ["semak gaji aku","ubat aku","seed phrase","recovery code","kata sandi","nombor akaun"])
+  assert.deepEqual(G.validate(req({question,history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan})).providers,["gemini","groq"],question);
+ for(const question of ["gaji masuk nombor akaun 1234567890","seed phrase: apple river stone","recovery code: 8fk2-99ab","kata sandi aku ialah kucing"]){
   const r=G.validate(req({question,history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan}));
   assert.deepEqual(r.providers,["gemini"],question);
   assert.equal(r.search,false,question);
@@ -921,7 +924,7 @@ test("Google grounding only uses explicitly enabled public query and verified me
  let calls=0;
  const search=async args=>{calls++;assert.equal(args.question,"berita teknologi terkini");return {status:"success",reply:"Grounded answer",sources:[{title:"Test",url:"https://example.org/article"}]};};
  const options={env,search,deadline:Date.now()+10000};
- assert.equal(await Potential.googleFallback("kata laluan saya",options),null);
+ assert.equal(await Potential.googleFallback("kata laluan saya ialah kucing",options),null);
  assert.equal(await Potential.googleFallback("berita teknologi terkini",{...options,env:{...env,AKSARA_GOOGLE_SEARCH_GROUNDING:"false"}}),null);
  const result=await Potential.googleFallback("berita teknologi terkini",options);
  assert.equal(calls,1);assert.equal(result.tool,"google_search");assert.equal(result.sources[0].extract,"");
@@ -931,7 +934,7 @@ test("public reranker rejects private input and malformed scores",async()=>{
  const sources=[{kind:"search-snippet",extract:"A"},{kind:"search-snippet",extract:"B"}];
  const ai={rerankPublic:async()=>[{id:0,score:0.1},{id:1,score:0.9}]};
  const options={env:{AKSARA_WORKERS_RERANK_ENABLED:"true"},ai};
- assert.equal(await Potential.rerankPublic("kata laluan",sources,options),sources);
+ assert.equal(await Potential.rerankPublic("kata laluan: kucing",sources,options),sources);
  assert.equal((await Potential.rerankPublic("berita teknologi",sources,options))[0].extract,"B");
  assert.equal(await Potential.rerankPublic("berita teknologi",sources,{...options,ai:{rerankPublic:async()=>[{id:0,score:1},{id:0,score:2}]}}),sources);
 });
@@ -1129,7 +1132,7 @@ test("optional diagnostic failure preserves a completed response and independent
  assert.deepEqual(G.validate(req(base)).providers,["gemini"]);
  const allowed=G.validate(req({...base,documentFallbackConsent:true}));
  assert.equal(allowed.documentFallback,true);assert.deepEqual(allowed.providers,["gemini","groq"]);
- assert.equal(G.validate(req({documentText:"private key",documentFallbackConsent:true})).documentFallback,false);
+ assert.equal(G.validate(req({documentText:"private key: abc123xyz",documentFallbackConsent:true})).documentFallback,false);
  });
  test("image sharing consent admits allowed vision routes without mandatory prefix",()=>{
  const media=[{mimeType:"image/png",data:"AAAA"}];
@@ -1196,7 +1199,7 @@ test("health rejects arbitrary or unrequested targeted probe",async()=>{
 });
 
 test("gateway protects sensitive text categories already recognized by Android",()=>{
- for(const question of ["credit card details","tarikh lahir saya","iban transfer","nombor akaun saya","1234 5678 9012 3456"]){
+ for(const question of ["credit card 4111 1111 1111 1111","tarikh lahir saya: 1 Jan 1990","iban MY12 3456 7890 1234","nombor akaun saya 1234567890","1234 5678 9012 3456"]){
   assert.throws(()=>G.validate(req({question,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"]}})),/No authorized provider/);
  }
 });
@@ -1348,8 +1351,8 @@ test("protected MCP wire accepts only the approved pinned Gemini envelope",()=>{
  const r=G.validatePinnedMcp(request);
  assert.equal(r.mcpPinned,true);assert.deepEqual(r.history,[]);assert.deepEqual(r.files,[]);assert.deepEqual(r.media,[]);
  assert.equal(G.validatePinnedMcp({...request,question:"From alice@example.invalid"}).mcpPinned,true);
- assert.throws(()=>G.validatePinnedMcp({...request,question:"API key alice@example.invalid"}));
- for(const patch of [{recipient:"groq"},{disclosureApproved:false},{history:[]},{nativePlan:{}},{question:"password fixture"},{question:"x".repeat(32001)}])
+ assert.throws(()=>G.validatePinnedMcp({...request,question:"API key: alice@example.invalid"}));
+ for(const patch of [{recipient:"groq"},{disclosureApproved:false},{history:[]},{nativePlan:{}},{question:"password: fixture"},{question:"x".repeat(32001)}])
   assert.throws(()=>G.validatePinnedMcp({...request,...patch}));
 });
 test("protected MCP handler uses exactly the existing Gemini transport, no other tools or context",async()=>{
@@ -1404,7 +1407,7 @@ test("Adaptive MCP discovers a named recipient without sending a prompt or invok
   assert.equal((await protectedRequest({...request,...extra},options)).statusCode,400);
  }
  assert.equal(calls,1);
- for(const patch of [{recipient:"apisfreellm"},{recipient:"unknown"},{model:""},{history:[]},{disclosureApproved:false},{question:"password fixture"}])
+ for(const patch of [{recipient:"apisfreellm"},{recipient:"unknown"},{model:""},{history:[]},{disclosureApproved:false},{question:"password: fixture"}])
   assert.throws(()=>G.validatePinnedMcp({...isolated,...patch}));
 });
 
@@ -2126,8 +2129,8 @@ test("modern typed research preserves authorized continuation without keyword ad
 });
 test("public query boundary distinguishes documentation from actual private material",()=>{
  const P=require("../netlify/functions/aksara-public-query");
- for(const q of ["API key rotation documentation","medical research on migraines","public bank reports","GitHub workflow run 154818520192","Shaiful Ridhwan penulis"])assert.equal(P.safeResearchQuery(q),true,q);
- for(const q of ["kata laluan saya","api key = fixture","my password","person@example.org","https://example.org?token=fixture","4111 1111 1111 1111","github_pat_abcdefghijklmnopqrstuvwxyz"])assert.equal(P.safeResearchQuery(q),false,q);
+ for(const q of ["API key rotation documentation","medical research on migraines","public bank reports","GitHub workflow run 154818520192","Shaiful Ridhwan penulis","cara reset kata laluan saya","harga ubat demam","my password"])assert.equal(P.safeResearchQuery(q),true,q);
+ for(const q of ["kata laluan saya ialah kucing","api key = fixture","my password is kucing","person@example.org","https://example.org?token=fixture","4111 1111 1111 1111","github_pat_abcdefghijklmnopqrstuvwxyz"])assert.equal(P.safeResearchQuery(q),false,q);
 });
 
 test("semantic code and calculator actions select real execution rather than prompt keywords",()=>{
@@ -2601,4 +2604,61 @@ test("SSE framing follows the contract shared with the Android readers, whatever
   assert.equal(await readSSE(body,event=>{events.push(event);}),row.done,row.name+" / "+size);
   assert.deepEqual(events,row.events,row.name+" / "+size);
  }
+});
+test("a page the owner names is read with its query and across public sites, never a private address",async()=>{
+ const W=require("../netlify/functions/aksara-native-web-reader"),{EventEmitter}=require("node:events");
+ const text="Useful public page content that is long enough to be evidence.",asked=[];
+ const pages={"https://short.example.org/a":{to:"https://video.example.org/watch?v=42"},"https://video.example.org/watch?v=42":{text},"https://short.example.org/inside":{to:"https://inside.example.org/a"}};
+ const request=(u,_options,onResponse)=>{const req=new EventEmitter();asked.push(u.href);req.destroy=()=>{};
+  req.end=()=>{const page=pages[u.href],res=new EventEmitter();res.destroy=()=>{};res.statusCode=page.to?302:200;res.headers=page.to?{location:page.to}:{"content-type":"text/html"};
+   onResponse(res);if(page.text){res.emit("data",Buffer.from("<main>"+page.text+"</main>"));res.emit("end");}};return req;};
+ const lookup=async host=>[host==="inside.example.org"?"10.0.0.5":"93.184.216.34"];
+ const fetchImpl=(url,options)=>W.fetchPublic(url,{...options,request,lookup});
+ const read=await W.read("https://short.example.org/a",{fetchImpl});
+ assert.equal(read.sources.length,1);assert.equal(read.sources[0].url,"https://video.example.org/watch?v=42");assert.match(read.sources[0].extract,/Useful public page/);
+ assert.equal((await W.read("https://video.example.org/watch?v=42",{fetchImpl})).sources.length,1);
+ asked.length=0;
+ assert.equal((await W.read("https://short.example.org/inside",{fetchImpl})).sources.length,0);
+ assert.deepEqual(asked,["https://short.example.org/inside"],"A redirect to a private address is never requested");
+ // A crawl keeps to the site it was given, and an address that carries a key is not opened at all.
+ assert.equal((await W.fetchPublic("https://short.example.org/a",{request,lookup})).reason,"redirect_blocked");
+ assert.equal((await W.read("https://example.org/a?token=secret",{fetchImpl})).status,"unsafe-or-unsupported-url");
+});
+test("one public page is granted only for an address the question itself carries",()=>{
+ const url="https://github.com/AksaraAgenticAI/MigrationAksaraCode",base={question:"Baca "+url,publicEvidence:true,webSearchEnabled:true};
+ const r=G.validate(req({...base,publicPage:url}));
+ assert.equal(r.url,url);assert.equal(r.search,false);
+ for(const publicPage of ["https://other.example/a","https://127.0.0.1/a",7])assert.throws(()=>G.validate(req({...base,publicPage})),/public HTTPS address/);
+ assert.throws(()=>G.validate(req({...base,publicPage:url,publicEvidence:false})),/public HTTPS address/);
+});
+test("a search with no source and a page that cannot be read still let the provider answer",async()=>{
+ const dns=require("node:dns").promises,oldLookup=dns.resolve4,oldFetch=global.fetch,oldFree=process.env.AKSARA_FREE_FALLBACKS;
+ process.env.AKSARA_FREE_FALLBACKS="true";dns.resolve4=async()=>["10.0.0.5"];
+ try{
+  const cases=[
+   {name:"no-source",question:"Siapa menang semalam?",proposal:{action:"web.search",prompt:"keputusan perlawanan semalam"},note:/web search was needed/},
+   {name:"private-value",question:"cari pasal akaun tu",proposal:{action:"web.search",prompt:"password: Kucing#99"},note:/web search was needed/},
+   {name:"unread",question:"Tengok https://example.org/a?id=7",proposal:{action:"web.search",prompt:"https://example.org/a?id=7"},note:/could not read the page/,notice:/https:\/\/example\.org\/a\?id=7/}];
+  for(const c of cases){
+   const systems=[];
+   global.fetch=async(url,options)=>{
+    if(url!=="https://api.groq.com/openai/v1/chat/completions")return new Response("",{status:503});
+    const body=JSON.parse(options.body);
+    if(c.name!=="unread"&&body.tools?.[0]?.type==="browser_search")return new Response("",{status:503});
+    systems.push(body.messages[0].content);
+    if(systems.length===1)return unifiedSSE([{model:"openai/gpt-oss-120b",choices:[{index:0,delta:{tool_calls:[{index:0,id:"c1",type:"function",function:{name:require("../netlify/functions/aksara-native-intent").unifiedDeclaration().name,arguments:JSON.stringify(c.proposal)}}]},finish_reason:null}]},{model:"openai/gpt-oss-120b",choices:[{index:0,delta:{},finish_reason:"tool_calls"}]}]);
+    const content="Jawapan provider sendiri.";
+    if(!body.stream)return Response.json({model:"openai/gpt-oss-120b",choices:[{index:0,message:{role:"assistant",content},finish_reason:"stop"}]});
+    return unifiedSSE([{model:"openai/gpt-oss-120b",choices:[{index:0,delta:{content},finish_reason:null}]},{model:"openai/gpt-oss-120b",choices:[{index:0,delta:{},finish_reason:"stop"}]}]);
+   };
+   const payload=req({question:c.question,equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,webSearchEnabled:true,
+    nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true,search:false}});
+   const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("fixture-"+c.name)},payload),headers:{"x-nf-client-connection-ip":"answers-"+c.name},streamDeadline:Date.now()+45000,onDelta:()=>{}});
+   const result=JSON.parse(response.body);
+   assert.equal(response.statusCode,200,c.name+JSON.stringify(result));assert.equal(systems.length,2,c.name+JSON.stringify(result.reply));
+   assert.match(systems[1],c.note,c.name);assert.match(result.reply,/Jawapan provider sendiri\./,c.name);assert.equal(result.provider,"groq",c.name);
+   if(c.notice)assert.match(result.reply,c.notice);
+   assert.ok(!result.toolsUsed.some(t=>/web|search/.test(t)),"Nothing that did not run is claimed");
+  }
+ }finally{global.fetch=oldFetch;dns.resolve4=oldLookup;if(oldFree===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=oldFree;}
 });

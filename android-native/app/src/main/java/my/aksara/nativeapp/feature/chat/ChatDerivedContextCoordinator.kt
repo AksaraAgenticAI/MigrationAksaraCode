@@ -103,7 +103,7 @@ internal class ChatDerivedContextCoordinator(
 
     /** Read-only: hashes of the archived questions nearest to [topic], best first. Never installs a model or changes the index. */
     suspend fun searchMeaning(topic:String):List<String> = withContext(Dispatchers.Default) {
-        if(NativeSemanticRetrieval.blocksMemory(topic)||!NativeResourceGovernor.allowEmbeddingWork(app))return@withContext emptyList()
+        if(NativeSemanticRetrieval.isPrivate(topic)||!NativeResourceGovernor.allowEmbeddingWork(app))return@withContext emptyList()
         awaitPendingClear()
         withTimeoutOrNull(2500L) {
             val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull emptyList()

@@ -70,7 +70,7 @@ internal object PublicInferenceAdmission{
         // Consent to share a conversation is not consent to publish a credential that happens to be in it.
         val context=listOf("memoryNotes","summary","documentText","episodicContext").map{prepared.optString(it)}+
             prepared.optJSONArray("history")?.let{h->(0 until h.length()).map{h.optJSONObject(it)?.optString("content").orEmpty()}}.orEmpty()
-        if(NativeSensitiveInput.blocksOrdinaryInference(question)||context.any(NativeSensitiveInput::protectedMaterial))return GatewayOnly.PROTECTED_MATERIAL
+        if(NativeSensitiveInput.protectedMaterial(question)||context.any(NativeSensitiveInput::protectedMaterial))return GatewayOnly.PROTECTED_MATERIAL
         return null
     }
     /** Conversation the device kept: sharing it can be switched off at any moment. */
@@ -81,7 +81,7 @@ internal object PublicInferenceAdmission{
 /** What a public endpoint may be told about an action this device ran for it. */
 internal object ActionDisclosure{
     /** Published facts anyone could look up. Everything else describes this device, its owner or their work. */
-    private val published=setOf("today.crypto","web.search")
+    private val published=setOf("today.crypto","web.search","web.read")
     /** Published facts too, when the place was named in the question; otherwise the answer reveals where the device is. */
     private val placed=setOf("live.weather","live.prayer")
     fun published(directive:NativeActionDirective?)=directive!=null&&
@@ -93,7 +93,7 @@ internal object ActionDisclosure{
     fun result(standaloneOnly:Boolean,directive:NativeActionDirective?,o:NativeActionTurn.Observation):NativeActionTurn.Observation=when{
         // The device's own "not executed" note says nothing about the owner.
         directive==null->o
-        standaloneOnly&&!published(directive)||NativeSensitiveInput.protectedMaterial(o.content)->withheld(o)
+        !published(directive)&&(standaloneOnly||NativeSensitiveInput.protectedMaterial(o.content))->withheld(o)
         else->o
     }
     fun withheld(o:NativeActionTurn.Observation)=NativeActionTurn.Observation(o.id,o.name,if(o.error)"Not completed. Details stay on the device."

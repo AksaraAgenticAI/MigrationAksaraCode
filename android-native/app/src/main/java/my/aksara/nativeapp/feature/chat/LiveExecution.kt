@@ -127,7 +127,7 @@ internal fun liveToolPresentation(id:String,identity:Pair<String,String>?,englis
         "autonomous.verify"->label("Autonomous · verify MP4","Autonomous · sahkan MP4")
         "linux.inventory"->label("Linux · inventory","Linux · inventori")
         "linux.probe"->label("Linux · binary diagnostics","Linux · diagnostik binari")
-        "native_web_read"->label("Read web page","Baca laman web")
+        "native_web_read","web.read"->label("Read web page","Baca laman web")
         "native_web_crawl"->label("Crawl web pages","Teroka halaman web")
         "google_search"->"Google Search Grounding"
         "tavily_search"->"Tavily Search"

@@ -718,7 +718,7 @@ internal object AksaraMemoryProfile {
         // An ordinary question about the owner's named project has one canonical fact.
         // Do not require a historical phrase or a network model to retrieve it.
         if(ownerProjectRecall.matches(question.trim())){
-            if(!enabled||NativeSemanticRetrieval.blocksMemory(question))return null
+            if(!enabled||NativeSemanticRetrieval.isPrivate(question))return null
             val personal=Regex("""\b(?:peribadi|personal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
             val key=fact+(if(personal)"Projek peribadi" else "Projek utama")+" => "
             val saved=NativeMemoryIntegrity.consolidate(notes).lines().lastOrNull{
@@ -729,7 +729,7 @@ internal object AksaraMemoryProfile {
             return null
         }
         val personAge=Regex("""^(?:berapa(?:kah)? umur |umur )([\p{L}][\p{L} '-]{1,48})(?:\s+berapa(?:kah)?)?[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(question.trim())
-        if(personAge!=null&&!NativeSemanticRetrieval.blocksMemory(question)){
+        if(personAge!=null&&!NativeSemanticRetrieval.isPrivate(question)){
             val name=personAge.groupValues[1].trim().removeSuffix(" sekarang").trim()
             if(name.lowercase(Locale.ROOT) !in setOf("aku","saya","dia","beliau","kau","awak","anda")){
                 if(!enabled)return null
@@ -739,7 +739,7 @@ internal object AksaraMemoryProfile {
             }
         }
         val query=savedFactQuery(question)
-        if(query!=null&&!NativeSemanticRetrieval.blocksMemory(question)){
+        if(query!=null&&!NativeSemanticRetrieval.isPrivate(question)){
             if(!enabled)return null
             val target=ContextPolicy.conceptTokens(query)
             if(target.isNotEmpty()){

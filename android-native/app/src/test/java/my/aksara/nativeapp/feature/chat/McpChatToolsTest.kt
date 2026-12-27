@@ -30,9 +30,9 @@ class McpChatToolsTest {
         assertEquals(24000,b.observationChars(true,64000,18000,1000))
         assertEquals(10000,b.observationChars(false,0,18000,1000))
     }
-    @Test fun credentialTermsAndValuesAreBothDetected(){
+    @Test fun credentialValuesAreDetectedAndTheirNamesAreNot(){
         val detector=my.aksara.nativeapp.core.network.NativeSensitiveInput
-        assertTrue(detector.detected("Document how to rotate an API key and count tokens."))
+        assertFalse(detector.detected("Document how to rotate an API key and count tokens."))
         assertTrue(detector.detected("API key: fixture-secret-value"))
     }
     @Test fun directModelWaitIsNotLimitedByGatewaySelectionBudget(){
@@ -189,7 +189,7 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.documentFits("A small project design note"))
         assertTrue(McpChatTools.documentFits("x".repeat(8001)))
         assertFalse(McpChatTools.documentFits("x".repeat(40001)))
-        assertFalse(McpChatTools.documentFits("password"))
+        assertFalse(McpChatTools.documentFits("password: kucing"))
         val rows=org.json.JSONArray().put(JSONObject().put("data","x".repeat(300))).put(JSONObject().put("data","new"))
         assertEquals("new",McpChatTools.observationWindow(rows,80).getJSONObject(0).getString("data"))
         assertEquals(0,McpChatTools.observationWindow(rows,1).length())
@@ -295,8 +295,8 @@ class McpChatToolsTest {
 
     @Test fun protectedDataGuardStillDetectsCredentials(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
-        assertTrue(gate.detected("authorization"))
-        assertTrue(gate.detected("api key"))
+        assertTrue(gate.detected("authorization: abcdef12"))
+        assertTrue(gate.detected("api key: abcdef"))
     }
     @Test fun explicitMixedCatalogueRequiresAllNamedServicesAndKeepsRepositoryScope(){
         val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(

@@ -56,7 +56,7 @@ class ChatPayloadTest {
     }
 
     @Test fun privateQuestionNeverAddsCrossSessionLearnedNotes() {
-        val payload=ChatPayload.chatPayload("kata laluan peribadi",emptyList(),"cahaya","",
+        val payload=ChatPayload.chatPayload("kata laluan aku ialah kucing",emptyList(),"cahaya","",
             true,"Nota pengguna yang tidak berkaitan",emptyList())
         assertEquals("",payload.getString("memoryNotes"))
     }

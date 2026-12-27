@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.network.NativeActionDirective
+import my.aksara.nativeapp.core.network.NativeActionSchema
 import org.junit.Assert.*
 import org.junit.Test
 import my.aksara.nativeapp.core.network.ChatEvent
@@ -120,6 +121,24 @@ class SemanticNativeActionsTest {
         assertFalse(ActionTurnRun.onlyRepeats(emptyList()))
     }
 
+    @Test fun onlyALinkTheOwnerWroteIsOpened() {
+        val link="https://github.com/AksaraAgenticAI/MigrationAksaraCode"
+        for(text in listOf("ni link repo , $link","($link/).","github.com/AksaraAgenticAI/MigrationAksaraCode tengok jap","lama http://github.com/AksaraAgenticAI/MigrationAksaraCode"))
+            assertTrue(text,PublicSearchAction.written(link,listOf("hai",text)))
+        for(text in listOf("ni repo aku","https://github.com/AksaraAgenticAI","$link/issues",""))assertFalse(text,PublicSearchAction.written(link,listOf(text)))
+        // An address a page suggests, or one that carries something out, was never written by the owner.
+        assertFalse(PublicSearchAction.written("https://evil.example/kucing-comel",listOf(link)));assertFalse(PublicSearchAction.written("$link?q=kucing",listOf(link)))
+        assertTrue(NativeActionSchema.validPrompt("web.read",link))
+        for(bad in listOf("","github.com/a","http://a.example/b","$link dan lagi","$link\nhttps://b.example"))assertFalse(bad,NativeActionSchema.validPrompt("web.read",bad))
+    }
+    @Test fun aPublicModelHearsWhenNothingItAskedForRan() {
+        val run=ActionTurnRun();val none=run.record(call("x",null),null,false)
+        assertTrue(ActionTurnRun.tellsPublicly(listOf(none),true));assertFalse(ActionTurnRun.tellsPublicly(emptyList(),false))
+        // Beside something private that did run, the receipt is the answer, as before.
+        assertFalse(ActionTurnRun.tellsPublicly(listOf(none,run.record(call("t",read("task.run")),receipt("task.run"),false)),false))
+        assertTrue(ActionTurnRun.tellsPublicly(listOf(run.record(call("p",read("web.read")),receipt("web.read"),false)),true))
+    }
+
     @Test fun duplicateCallsAreNeverExecutedTwiceButDifferentArgumentsAre() {
         val run=ActionTurnRun()
         val btc=NativeActionDirective("today.crypto","BTC","groq","model")
@@ -163,7 +182,7 @@ class SemanticNativeActionsTest {
             AdaptiveReadback.observation(private).let{
                 assertFalse(it.content,it.content.contains("data for"));assertEquals(name,it.id);assertFalse(it.error)}
         }
-        val secret=run.record(call("s",read("web.search")),receipt("web.search").copy(reply="password: Sintetik#12345"),false)
+        val secret=run.record(call("s",read("linux.probe")),receipt("linux.probe").copy(reply="password: Sintetik#12345"),false)
         assertFalse(AdaptiveReadback.observation(secret).content.contains("Sintetik"))
         assertTrue(AdaptiveReadback.observation(run.record(call("r",null),null,false)).error)
         // A provider limited to standalone questions: readings of this device are private context to it.
