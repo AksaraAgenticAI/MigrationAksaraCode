@@ -520,7 +520,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||provider.id===Ilmu.ID&&!!body.reasoning_effort||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
    // An answer that came but could not be used in this form is not silence.
-   if(provider.id===Ilmu.ID&&!["unified_contract","invalid_json","output_limit","response_too_large"].includes(err.reason))Ilmu.gaveNothing();
+   if(provider.id===Ilmu.ID&&!["unified_contract","invalid_json","output_limit","response_too_large"].includes(err.reason)){
+    Ilmu.gaveNothing();
+    // No answer at all: a server error, a broken connection, an empty reply, or a long wait. A short time limit proves nothing.
+    const code=Number(err.status||0);
+    if(holds.length&&!emitted&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
+   }
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
    // broke or ran out of time is different, because the request may still be running there; it is not repeated.

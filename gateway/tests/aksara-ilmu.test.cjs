@@ -300,7 +300,8 @@ test("a used-up day stops ILMU until midnight in Malaysia and leaves the rest of
   const spend=async(millions,now)=>{const hold=await Ilmu.reserve(text,now);hold.model=Ilmu.FAST;hold.usage={...million,completion_tokens:millions*1e6};await Ilmu.settle(hold,now);};
   await spend(4,evening);assert.equal(only(store).today,4.8e6,"RM4.80 of RM5 by default");
   await spend(.5,evening);
-  await assert.rejects(Ilmu.reserve(text,evening),error=>refusal("daily_limit")(error)&&error.retryAfterSeconds===1800);
+  await assert.rejects(Ilmu.reserve(text,evening),error=>refusal("daily_limit")(error)&&error.retryAfterSeconds===900);
+  await assert.rejects(Ilmu.reserve(text,evening+25*60000),error=>error.retryAfterSeconds===300,"asked again at midnight, not later");
   const next=evening+30*60000;
   await spend(4,next);assert.equal(only(store).today,4.8e6,"a new day starts at zero");assert.equal(only(store).spent,10.2e6);
   for(const days of [1,2])await spend(4,next+days*86400000);
@@ -400,6 +401,60 @@ test("one question asks ILMU once, however it fails, and what follows is what Fr
  }
 });
 
+/** One phone that keeps what the gateway tells it between questions, as GatewayRouteMemory does. */
+function phone(number){
+ const key=revision(number);let memory=[],kept=0;
+ return async()=>{
+  const since=Date.now()-kept,aged=memory.map(({wait,...row})=>({...row,...(row.age>=0?{age:row.age+since}:{}),...(row.askedAge>=0?{askedAge:row.askedAge+since}:{}),...(wait>since?{wait:wait-since}:{})}));
+  const json=JSON.parse(body({adaptiveRouteMemory:aged}));json.adaptiveCredentials.groq.revision=key;
+  const out=await post(JSON.stringify(json));memory=out.routing.memory;kept=Date.now();return out.provider;
+ };
+}
+test("ILMU rests longer while it stays silent, never more than five minutes, and leads again by itself on every phone",async t=>{
+ t.mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,10,4)});
+ let working=false,asked=0;const minute=60000;
+ await using({fetch:async(url,options)=>{if(url===API){asked++;if(!working)throw new TypeError("fetch failed");}return reply(JSON.parse(options.body).model);}},async store=>{
+  const first=phone(910),second=phone(911);
+  const go=async(ask,expected,calls,label)=>{asked=0;assert.equal(await ask(),expected,label);assert.equal(asked,calls,label);};
+  await go(first,"groq",1,"first failure");t.mock.timers.tick(15000);
+  await go(first,"groq",1,"second failure");t.mock.timers.tick(15000);
+  await go(first,"groq",0,"rests a minute");await go(second,"groq",0,"another phone does not wait for it either");
+  t.mock.timers.tick(minute);
+  for(let round=0;round<4;round++){
+   await go(first,"groq",1,"asked again after the rest");
+   t.mock.timers.tick(5*minute-1000);await go(first,"groq",0,"rests five minutes");await go(second,"groq",0,"rests five minutes");
+   t.mock.timers.tick(15000);
+  }
+  // It works again: the very next question after the rest goes to ILMU, and so does every one after it.
+  await go(first,"groq",1,"last failure");working=true;t.mock.timers.tick(5*minute);
+  for(const ask of [first,second,first,second])await go(ask,"ilmu",1,"main again");
+  assert.equal(only(store).silent,undefined);assert.equal(only(store).rest,undefined);
+  // The count starts over: one new failure is a short rest again.
+  working=false;await go(first,"groq",1,"a new failure");working=true;t.mock.timers.tick(15000);await go(first,"ilmu",1,"back after 15 seconds");
+ });
+ t.mock.timers.reset();
+});
+test("requests that fail together count once, and Stop or a short time limit does not count",async()=>{
+ const silent=(url,{signal})=>new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError"))));
+ await using({fetch:async(url,options)=>{if(url===API){await new Promise(r=>setTimeout(r,30));throw new TypeError("fetch failed");}return reply(JSON.parse(options.body).model);}},async store=>{
+  await Promise.all([1,2,3].map(()=>post(body())));assert.equal(only(store).silent,1);
+ });
+ await using({fetch:silent},async store=>{
+  const stop=new AbortController();setTimeout(()=>stop.abort(),50);await post(body(),{signal:stop.signal});
+  assert.equal(only(store).silent,undefined,"Stop");
+  await Credentials.run({headers:{},body:body()},()=>Router.complete({system:"s",question:"q",history:[],maxTokens:100,only:["ilmu"],deadline:Date.now()+600,timeoutMs:600}).catch(()=>{}));
+  assert.equal(only(store).silent,undefined,"short time limit");
+ });
+});
+test("after a limit is raised ILMU leads again within fifteen minutes",async t=>{
+ t.mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,10,4)});
+ await using({env:{ILMU_DAILY_LIMIT_MYR:"0"},fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{
+  const ask=phone(912);assert.equal(await ask(),"groq");
+  process.env.ILMU_DAILY_LIMIT_MYR="5";t.mock.timers.tick(15*60000);assert.equal(await ask(),"ilmu");
+ });
+ t.mock.timers.reset();
+});
+
 /** Netlify's own library against a stand-in of its storage, reached the way each kind of function reaches it. */
 async function edge(block){
  const rows=new Map(),hosts=new Set();let tag=0;
@@ -456,6 +511,6 @@ test("a connector task, which stays with one provider, is never given to ILMU wh
  await using({fetch:async url=>url===API?refused(402,"billing.no_allocation"):reply("openai/gpt-oss-120b")},async store=>{
   assert.equal((await post(body())).provider,"groq");
   assert.ok(only(store).rest>Date.now()+800000);assert.equal(only(store).spent,0);
-  assert.equal(await Ilmu.resting(),"refused_by_ilmu");assert.equal(await Ilmu.resting(only(store).rest+1),null);
+  assert.equal(await Ilmu.resting(),"resting_after_failure");assert.equal(await Ilmu.resting(only(store).rest+1),null);
  });
 });

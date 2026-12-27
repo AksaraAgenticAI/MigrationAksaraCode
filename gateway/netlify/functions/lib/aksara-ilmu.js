@@ -29,6 +29,13 @@ const unanswered=new WeakSet();
 /** ILMU gave this request nothing: refused, broken, silent or empty. One question has several steps, and none of the later
  * ones waits for ILMU, or pays it, a second time. */
 const gaveNothing=()=>{const event=Credentials.event();if(event)unanswered.add(event);};
+/** The person stopped the question, which says nothing about ILMU. */
+const stopped=()=>Credentials.event()?.signal?.aborted===true;
+/** How long everybody leaves ILMU alone after it stayed silent once, twice, or more often in a row. The first time only the
+ * caller waits. Every rest ends by itself, the next question then goes to ILMU, and one answer clears the count. */
+const SILENT_REST_MS=[0,60000,300000],INCIDENT_MS=30*60000;
+/** The longest a phone waits before it asks again whether ILMU can answer, also when a limit was raised meanwhile. */
+const RECHECK_SECONDS=900;
 const failedHere=()=>unanswered.has(Credentials.event());
 const leading=routes=>({...routes,order(...args){
  const ids=routes.order(...args);
@@ -130,20 +137,21 @@ async function within(work){
 }
 /** Refuses when [amount] more would pass a limit. */
 function admit(row,amount,ip,now){
+ if(row.rest>now)throw refuse(503,"resting_after_failure",Math.ceil((row.rest-now)/1000));
  // A request whose end was never recorded may have been charged, so its hold counts as spent.
  for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
  const held=Object.values(row.held),today=row.day===day(now),micro=myr=>Math.round(myr*MICRO);
  if(held.length>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
  const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
- if(row.spent+more>micro(limitMyr()))throw refuse(402,"monthly_limit",3600);
- if((today?row.today:0)+more>micro(dailyMyr()))throw refuse(402,"daily_limit",Math.min(3600,untilTomorrow(now)));
+ if(row.spent+more>micro(limitMyr()))throw refuse(402,"monthly_limit",RECHECK_SECONDS);
+ if((today?row.today:0)+more>micro(dailyMyr()))throw refuse(402,"daily_limit",Math.min(RECHECK_SECONDS,untilTomorrow(now)));
  const own=held.reduce((sum,value)=>sum+(value.ip===ip?value.amount:0),0)+amount;
- if((today?row.ips[ip]||0:0)+own>micro(perIpMyr()))throw refuse(402,IP_LIMIT,Math.min(3600,untilTomorrow(now)));
+ if((today?row.ips[ip]||0:0)+own>micro(perIpMyr()))throw refuse(402,IP_LIMIT,Math.min(RECHECK_SECONDS,untilTomorrow(now)));
 }
 /** Holds the reservation of one request. Without a working ledger nothing is spent. */
 async function reserve(body,now=Date.now()){
  const id=randomUUID(),amount=reservation(body),ip=network(now),key=month(now);
- const hold={id,key,ip,amount,model:body.model,usage:null,charged:true};
+ const hold={id,key,ip,amount,model:body.model,at:now,usage:null,charged:true};
  let late=false;
  const work=(async()=>change(key,row=>{
   if(late)throw refuse(503,"spending_ledger_unavailable",60);
@@ -163,7 +171,6 @@ async function reserve(body,now=Date.now()){
 async function resting(now=Date.now()){
  try{
   const row=(await within((async()=>ledger.store().getWithMetadata(month(now),{type:"json",consistency:"strong"}))()))?.data||{spent:0,held:{}};
-  if((row.rest||0)>now)return "refused_by_ilmu";
   admit(row,TASK,network(now),now);return null;
  }catch(error){return error.reason||"spending_ledger_unavailable";}
 }
@@ -176,6 +183,13 @@ async function settle(hold,now=Date.now()){
  // [rest] is how long ILMU itself said, or implied, that it will refuse everybody.
  await within((async()=>change(hold.key,row=>{
   if(hold.rest)row.rest=now+hold.rest*1000;
+  else if(hold.silent){
+   // Requests that were already on their way when it was counted belong to the same failure.
+   if(hold.at>=(row.silentAt||0)){
+    row.silent=now-(row.silentAt||0)<INCIDENT_MS?(row.silent||0)+1:1;row.silentAt=now;
+    row.rest=Math.max(row.rest||0,now+SILENT_REST_MS[Math.min(row.silent,SILENT_REST_MS.length)-1]);
+   }
+  }else if(hold.usage){delete row.rest;delete row.silent;delete row.silentAt;}
   if(!row.held[hold.id])return;
   delete row.held[hold.id];spend(row,amount,now,hold.ip);
  }))()).catch(()=>{});
@@ -189,4 +203,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,gaveNothing,failedHere,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,gaveNothing,stopped,failedHere,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};

@@ -84,9 +84,11 @@ any other setup.
   One question has several steps; once ILMU gave it nothing, none of the later steps asks or pays ILMU again. After
   visible output or an uncertain tool action nothing is repeated.
 - ILMU is the main provider, not a dependency. After a refusal it rests, and questions go straight to Free Fallback without asking
-  it again: 15 minutes for an empty balance or a used-up quota, until midnight in Malaysia for
-  Aksara's daily limit, an hour at a time for its monthly limit, a minute (or the time ILMU
-  names) for a rate limit, five minutes for a rejected key, about 20 seconds for an outage. Afterwards the next question tries it first again; nobody has to do anything.
+  it again: 15 minutes for an empty balance or a used-up quota, at most 15 minutes at a time for
+  Aksara's daily and monthly limits, so a raised limit or a new day is noticed by itself, a minute (or the time ILMU
+  names) for a rate limit, five minutes for a rejected key, and for an outage 15 seconds, then one minute,
+  then five minutes while ILMU stays silent. That count is in the ledger, so no other phone waits for a silent ILMU; five minutes is the
+  most, and one answer clears it. Afterwards the next question tries it first again; nobody has to do anything.
   The phone keeps the remaining wait and returns it, so a restarted gateway respects it too, for Chat and for the Cortex composer. Verified with fixtures only
   (`gateway/tests/aksara-ilmu.test.cjs`, `PublicInferenceEngineTest`), not against the live service.
 - Chat, selected text and the Cortex composer's question use this route. The OpenCode agent inside Cortex keeps its own
