@@ -41,6 +41,7 @@ internal class SaraActor(seed: Int = 7) {
     private val fingerGoal = floatArrayOf(.25f, .25f); private val fingerAt = floatArrayOf(.25f, .25f)
     private val lips = FloatArray(5); private val feel = FloatArray(4)
     private var blinkAt = 1.8; private var blink = -1.0; private var twice = false
+    private val attention = Attention()
     private var glanceAt = 2.0; private var glanceX = 0f; private var glanceY = 0f; private var eyeX = 0f; private var eyeY = 0f
     private var gesture = 0; private var gestureUntil = 0.0; private var gestureAt = .3; private var lastGesture = 0
     private var side = 1f; private var sideAt = 0.0
@@ -103,14 +104,17 @@ internal class SaraActor(seed: Int = 7) {
         fun ease(now: Float, to: Float, rate: Float) = now + (to - now) * (1 - exp(-rate * dt))
         sway = ease(sway, if (music && (singing || !speaking) && !listening) 1f else 0f, 1.2f); heard = ease(heard, if (speaking) level else 0f, 5f)
         val shine = cover; for (i in 0..2) tint[i] = ease(tint[i], shine?.get(i) ?: 1f, .9f)
-        val touch = !fingerX.isNaN(); touched = ease(touched, if (touch) 1f else 0f, 4f)
+        // Read once: the finger moves on another thread.
+        val fx = fingerX; val fy = fingerY; val touch = fx.isFinite() && fy.isFinite()
+        val toX = if (touch) fx.coerceIn(-1f, 1f) else 0f; val toY = if (touch) fy.coerceIn(-1f, 1f) else 0f
+        attention.step(dt, touch, toX, toY); touched = ease(touched, if (touch) 1f else 0f, 4f)
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
         // The head: to one side when she listens, away and up when she thinks, a small nod with her own words.
         val nod = sin(time * 2.1).toFloat() * .035f * heard * (if (singing) .4f else 1f)
         val headX = when { thinking -> -.09f; listening -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod
-        val headY = if (thinking) side * .16f else if (touch) fingerX.coerceIn(-1f, 1f) * .22f else glanceX * .1f
+        val headY = if (thinking) side * .16f else attention.x * .22f + (if (touch) 0f else glanceX * .1f)
         val headZ = when { listening -> side * .12f; thinking -> side * .06f; mood == Mood.HAPPY -> side * .07f; else -> side * .02f }
         // Somebody who listens nods now and then, once and a little again.
         if (listening && nodding < 0 && time > nodAt) { nodding = time; nodAt = time + 4 + random.nextDouble() * 4.5 }
@@ -123,7 +127,7 @@ internal class SaraActor(seed: Int = 7) {
             Mood.HAPPY -> { val s = .5f + .5f * start; lean(Bone.CHEST, -.025f * s, 0f, 0f); lean(Bone.LEFT_SHOULDER, 0f, 0f, .035f * s); lean(Bone.RIGHT_SHOULDER, 0f, 0f, -.035f * s) }
             else -> Unit
         }
-        val tilt = headX + yes - (if (touch) fingerY.coerceIn(-1f, 1f) * .09f else 0f)
+        val tilt = headX + yes - attention.y * .09f
         // The whole back takes its share of that turn, most of it near the head.
         for (i in SHARE.indices) lean(SPINE[i], tilt * SHARE[i][0], headY * SHARE[i][1], headZ * SHARE[i][2])
         // Weight on one leg: that hip comes up, the back bends the other way and the shoulders level out.
@@ -162,7 +166,7 @@ internal class SaraActor(seed: Int = 7) {
         for (b in listOf(Bone.LEFT_THIGH, Bone.RIGHT_THIGH)) pose.add(b, 0f, -o[1], -o[2] - pose.shift / LEG)
         pose.rise = -lift * .006f + breath(0.0) * .0012f
         pose.leftFingers = fingerAt[0]; pose.rightFingers = fingerAt[1]
-        eyes(dt, touch); face(dt)
+        eyes(dt, touch, toX, toY); face(dt)
         return pose
     }
 
@@ -206,7 +210,7 @@ internal class SaraActor(seed: Int = 7) {
         while (left > 1e-5f) { val h = min(left, 1 / 120f); hangSpeed[i] += ((to - hang[i]) * 22f - hangSpeed[i] * 3.4f) * h; hang[i] += hangSpeed[i] * h; left -= h }
     }
 
-    private fun eyes(dt: Float, touch: Boolean) {
+    private fun eyes(dt: Float, touch: Boolean, toX: Float, toY: Float) {
         if (time > glanceAt) {
             val away = if (thinking) .9f else if (speaking) .32f else if (listening) .06f else .22f
             if (glanceX == 0f && random.nextFloat() < away) { glanceX = (if (random.nextBoolean()) 1 else -1) * (.35f + random.nextFloat() * .4f); glanceY = if (thinking) .55f else random.nextFloat() * .5f - .2f; glanceAt = time + .5 + random.nextDouble() * (if (thinking) 1.8 else .8) }
@@ -214,8 +218,9 @@ internal class SaraActor(seed: Int = 7) {
         }
         // Eyes are never quite still: tiny jumps over the face of whoever she looks at.
         if (time > dartAt) { dartX = (random.nextFloat() - .5f) * .11f; dartY = (random.nextFloat() - .5f) * .08f; dartAt = time + .35 + random.nextDouble() * 1.1 }
-        val x = (if (touch) fingerX.coerceIn(-1f, 1f) else glanceX) + dartX; val y = (if (touch) fingerY.coerceIn(-1f, 1f) else glanceY) + dartY
-        val k = 1 - exp(-16 * dt); eyeX += (x - eyeX) * k; eyeY += (y - eyeY) * k
+        val x = (if (touch) toX else glanceX) + dartX; val y = (if (touch) toY else glanceY) + dartY
+        // A far look is a quick jump, a near one a glide.
+        val k = 1 - exp(-(16 + 15 * hypot(x - eyeX, y - eyeY).coerceAtMost(1f)) * dt); eyeX += (x - eyeX) * k; eyeY += (y - eyeY) * k
         // The eyes stay on the person while the head turns.
         pose.lookLeft = eyeX - sum(1, Bone.HEAD); pose.lookUp = eyeY + sum(0, Bone.HEAD)
     }
@@ -269,5 +274,17 @@ internal class SaraActor(seed: Int = 7) {
         private val SHARE = arrayOf(floatArrayOf(0f, .1f, 0f), floatArrayOf(.05f, .12f, .05f), floatArrayOf(.1f, .15f, .15f), floatArrayOf(.15f, .18f, .2f), floatArrayOf(.5f, .4f, .4f), floatArrayOf(.6f, .45f, .55f))
         /** From hip to ankle on a figure of ordinary size, in metres. */
         private const val LEG = .8f
+    }
+}
+
+/** Her head turns to a finger a moment after her eyes, comes along gradually, and goes back slowly when the finger is gone. */
+internal class Attention {
+    var x = 0f; private set
+    var y = 0f; private set
+    private var held = 0f
+    fun step(seconds: Float, touch: Boolean, toX: Float, toY: Float) {
+        held = if (touch) held + seconds else 0f
+        val much = ((held - .055f) / .075f).coerceIn(0f, 1f); val k = 1 - exp(-(if (touch) 14f else 7f) * seconds)
+        x += (toX * much - x) * k; y += (toY * much - y) * k
     }
 }

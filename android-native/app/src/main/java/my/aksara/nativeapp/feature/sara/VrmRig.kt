@@ -92,6 +92,10 @@ internal class VrmRig(val model: VrmModel) {
     /** After a long pause the hair hangs again instead of swinging from where it was. */
     fun settle() { rested = false }
 
+    /** Where the eyes look, -1 to 1. */
+    var lookLeft = 0f; private set
+    var lookUp = 0f; private set
+
     private fun face(pose: VrmPose) {
         shapes.values.forEach { it.fill(0f) }
         // A smile that closes the eyes and a blink on top of it would push the lids through the face.
@@ -103,7 +107,7 @@ internal class VrmRig(val model: VrmModel) {
             val w = (weight * when (name) { "blink", "blinkLeft", "blinkRight" -> open.coerceIn(0f, 1f); "aa", "ih", "ou", "ee", "oh" -> free.coerceIn(0f, 1f); else -> 1f }).coerceIn(0f, 1f)
             if (w > .001f) show(name, w)
         }
-        val g = model.gaze; val left = pose.lookLeft.coerceIn(-1f, 1f); val up = pose.lookUp.coerceIn(-1f, 1f)
+        val g = model.gaze; val left = pose.lookLeft.coerceIn(-1f, 1f); val up = pose.lookUp.coerceIn(-1f, 1f); lookLeft = left; lookUp = up
         if (!g.bones) { if (left > 0) show("lookLeft", left) else show("lookRight", -left); if (up > 0) show("lookUp", up) else show("lookDown", -up); return }
         val radians = PI.toFloat() / 180; val pitch = -up * (if (up > 0) g.up else g.down) * radians
         val a = bones[Bone.LEFT_EYE.ordinal]; val b = bones[Bone.RIGHT_EYE.ordinal]

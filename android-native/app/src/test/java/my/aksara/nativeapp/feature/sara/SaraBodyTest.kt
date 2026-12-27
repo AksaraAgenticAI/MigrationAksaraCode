@@ -114,6 +114,24 @@ class SaraBodyTest {
         SaraWorld(SaraWorld.Scene.MIST, { now }) { noise }.apply { advance(true); assertEquals("not placed yet", 0f, gust, 0f) }
     }
 
+    @Test fun `her eyes go to a finger first and her head follows calmly`() {
+        val actor = SaraActor(3); val rig = VrmRig(sara); repeat(60) { rig.apply(actor.advance(1 / 30f), 1 / 30f) }
+        fun face() = rig.world.copyOfRange(sara.bones.getValue("head") * 16 + 8, sara.bones.getValue("head") * 16 + 11)
+        val start = face(); actor.fingerX = 1f; actor.fingerY = 0f; rig.apply(actor.advance(1 / 30f), 1 / 30f)
+        assertTrue("eyes at once ${actor.pose.lookLeft}", actor.pose.lookLeft > .4f); assertTrue(start.zip(face()) { a, b -> abs(a - b) }.max() < .01f)
+        var before = face(); var fastest = 0f
+        repeat(120) { n -> if (n == 60) { actor.fingerX = -1f }; rig.apply(actor.advance(1 / 30f), 1 / 30f); val now = face()
+            fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - before[it]) * 30.0).let { d -> d * d } }).toFloat()); before = now }
+        assertTrue("fastest $fastest", fastest < 1.2f); assertTrue(start.zip(before) { a, b -> abs(a - b) }.max() > .05f)
+        // Half a place is no place.
+        actor.fingerY = Float.NaN; rig.apply(actor.advance(1 / 30f), 1 / 30f); assertTrue(rig.world.all { it.isFinite() })
+    }
+    @Test fun `only she has the maps of her eyes and of her dress`() {
+        val details = sara.materials.filter { it.detail != null }
+        assertEquals(setOf(VrmDetail.EYE, VrmDetail.CLOTH), details.map { it.detail }.toSet()); assertEquals(2, details.size)
+        details.forEach { assertNotNull(sara.image(sara.textures[it.detailMap])) }
+    }
+
     @Test fun `a file that is not a character is refused and names a reason`() {
         for (bad in listOf(ByteArray(0), ByteArray(5000), bytes.copyOf(3_000_000), "glTF".toByteArray() + ByteArray(100))) {
             val why = runCatching { VrmModel.read(bad) }.exceptionOrNull()
