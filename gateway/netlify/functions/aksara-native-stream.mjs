@@ -1,5 +1,8 @@
 import main from "./aksara-native-chat.js";
 import language from "./lib/app-language.js";
+import Ilmu from "./lib/aksara-ilmu.js";
+import * as blobs from "@netlify/blobs";
+Ilmu.ledger.library=()=>blobs;
 const {say,inLanguage}=language;
 // Dedicated native transport; never imports the Web chat handler.
 // NDJSON separates partial text from a committed final answer.
