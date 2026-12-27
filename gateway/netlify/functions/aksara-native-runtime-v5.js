@@ -70,7 +70,8 @@ function createRuntime({ttl:TTL=30*60*1000}={}){
    const here=rows.get(id)?get(id,now):null,row=told.get(id),newer=row&&row.at>(here?.at||0)?row:here;
    return {id,row:newer,asked:Math.max(lastAsked.get(id)||0,row?.asked||0),quality:row?.quality};
   }),profiles);
-  return {...own,observe(...a){observe(...a);own.observe(...a);},asked(...a){asked(...a);own.asked(...a);}};
+  // [observeOwn] is for a refusal that concerns this caller alone.
+  return {...own,observeOwn:own.observe,observe(...a){observe(...a);own.observe(...a);},asked(...a){asked(...a);own.asked(...a);}};
  }
  function adopt(list,evidence){
   for(const {id,row,asked:at,quality} of list){

@@ -1,10 +1,10 @@
 "use strict";
 // ILMU AI (Malaysia): the paid main provider, asked first whenever it is available.
 // Its API key stays on the server. By the owner's decision nobody has to prove who they are, so anyone who reaches this
-// gateway can use it: the shared monthly ledger, which holds the spending limit and the number of requests at once, is
+// gateway can use it: the shared ledger, which holds the daily and monthly limits and the number of requests at once, is
 // what bounds the cost. Without the key, or once the limit is reached, Free Fallback answers alone.
 // Model facts and prices: https://docs.ilmu.ai (read 2026-12-27).
-const {randomUUID}=require("node:crypto");
+const {createHmac,randomUUID}=require("node:crypto");
 const Credentials=require("./adaptive-credentials");
 
 const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash";
@@ -17,6 +17,8 @@ const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://a
 const MAX_OUTPUT_TOKENS=32768,MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
 const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
+const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,5,0,10000);
+const perIpMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_PER_IP_MYR,5,0,10000);
 const maxConcurrent=(env=process.env)=>Math.floor(number(env.ILMU_MAX_CONCURRENT,6,1,50));
 
 const state=(env=process.env)=>String(env.ILMU_API_KEY||"").trim()?"ready":"server_not_configured";
@@ -68,6 +70,8 @@ function cost(model,usage){
  return Math.ceil((input-cached)*price.input+cached*price.cached+output*price.output);
 }
 
+/** Only this caller's share is used up: ILMU still answers everybody else. */
+const IP_LIMIT="ip_daily_limit";
 const refuse=(status,reason,retryAfterSeconds)=>Object.assign(Error("ILMU "+reason),{status,reason,retryAfterSeconds,preAdmissionHttp:true});
 const ledger={
  store(){
@@ -77,7 +81,24 @@ const ledger={
  }
 };
 // Months follow Malaysia time, like the provider's own billing.
-const month=now=>"month/"+new Date(now+8*3600000).toISOString().slice(0,7);
+const local=now=>new Date(now+8*3600000).toISOString(),day=now=>local(now).slice(0,10),month=now=>"month/"+local(now).slice(0,7);
+const untilTomorrow=now=>86400-Math.floor((now+8*3600000)/1000)%86400;
+/** Counts a cost in the month and in the day on which it became known. */
+function spend(row,amount,now,ip){
+ const today=day(now);
+ if(row.day!==today)Object.assign(row,{day:today,today:0,ips:{}});
+ row.today+=amount;row.spent+=amount;if(amount)row.ips[ip]=(row.ips[ip]||0)+amount;
+}
+/** The caller's network for one day, as a keyed hash: the address itself is never stored. IPv6 counts by its /64. */
+function network(now){
+ const ip=String(Credentials.event()?.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0].trim().toLowerCase();
+ let place=ip;
+ if(ip.includes(":")&&!ip.includes(".")){
+  const [head,tail]=ip.split("::"),left=head?head.split(":"):[],right=tail?tail.split(":"):[];
+  place=[...left,...(tail===undefined?[]:Array(Math.max(0,8-left.length-right.length)).fill("0")),...right].slice(0,4).map(part=>part.replace(/^0+(?=.)/,"")).join(":");
+ }
+ return createHmac("sha256",String(process.env.ILMU_API_KEY||"")).update(day(now)+" "+place).digest("base64url").slice(0,16);
+}
 async function change(key,action){
  const store=ledger.store();
  for(let attempt=0;attempt<8;attempt++){
@@ -89,31 +110,28 @@ async function change(key,action){
 }
 /** Holds the reservation of one request. Without a working ledger nothing is spent. */
 async function reserve(body,now=Date.now()){
- const id=randomUUID(),amount=reservation(body),key=month(now),limit=Math.round(limitMyr()*MICRO);
+ const id=randomUUID(),amount=reservation(body),ip=network(now),perIp=Math.round(perIpMyr()*MICRO),key=month(now),limit=Math.round(limitMyr()*MICRO),daily=Math.round(dailyMyr()*MICRO);
  try{
   await change(key,row=>{
    // A request whose end was never recorded may have been charged, so its hold counts as spent.
-   for(const [held,value] of Object.entries(row.held))if(value.until<=now){row.spent+=value.amount;delete row.held[held];}
+   for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
    const held=Object.values(row.held);
    if(held.length>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
-   if(row.spent+held.reduce((sum,value)=>sum+value.amount,0)+amount>limit)throw refuse(402,"monthly_limit",3600);
-   row.held[id]={amount,until:now+MAX_LEASE_MS};
+   const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
+   if(row.spent+more>limit)throw refuse(402,"monthly_limit",3600);
+   if((row.day===day(now)?row.today:0)+more>daily)throw refuse(402,"daily_limit",Math.min(3600,untilTomorrow(now)));
+   const own=held.reduce((sum,value)=>sum+(value.ip===ip?value.amount:0),0)+amount;
+   if((row.day===day(now)?row.ips[ip]||0:0)+own>perIp)throw refuse(402,IP_LIMIT,Math.min(3600,untilTomorrow(now)));
+   row.held[id]={amount,ip,until:now+MAX_LEASE_MS};
   });
  }catch(error){throw error.preAdmissionHttp?error:refuse(503,"spending_ledger_unavailable",60);}
- return {id,key,amount,model:body.model,usage:null,charged:true};
+ return {id,key,ip,amount,model:body.model,usage:null,charged:true};
 }
 /** Replaces the hold with the reported cost. A refused request costs nothing; an unknown one keeps its reservation. */
-async function settle(hold){
+async function settle(hold,now=Date.now()){
  const amount=hold.charged?cost(hold.model,hold.usage)??hold.amount:0;
  // An unrecorded end is safe: the hold itself counts once it expires.
- await change(hold.key,row=>{if(!row.held[hold.id])return;delete row.held[hold.id];row.spent+=amount;}).catch(()=>{});
-}
-/** For the status page. */
-async function budget(now=Date.now()){
- try{
-  const entry=await ledger.store().getWithMetadata(month(now),{type:"json",consistency:"strong"});
-  return {spentMyr:Math.round((entry?.data?.spent||0)/1e4)/100,limitMyr:limitMyr()};
- }catch(_){return {limitMyr:limitMyr()};}
+ await change(hold.key,row=>{if(!row.held[hold.id])return;delete row.held[hold.id];spend(row,amount,now,hold.ip);}).catch(()=>{});
 }
 /** Checks the key against the model list, which runs no model and costs nothing. */
 async function probe({signal,fetchFn=fetch}={}){
@@ -124,4 +142,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,budget,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,probe};

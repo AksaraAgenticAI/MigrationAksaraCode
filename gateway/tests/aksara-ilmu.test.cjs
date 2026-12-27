@@ -62,7 +62,9 @@ test("a request asks ILMU first with the documented private request, and the key
   assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,undefined);
   assert.ok(!sent[0].options.body.includes(OWN));assert.ok(!out.text.includes(KEY));
   // 600 new and 400 cached input tokens and 100 output tokens of the fast model.
-  assert.deepEqual(only(store),{spent:600*.2+400*.02+100*1.2,held:{}});
+  const {day,ips,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.deepEqual(Object.values(ips),[ledger.today]);
+  assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
+  assert.deepEqual(ledger,{spent:600*.2+400*.02+100*1.2,today:600*.2+400*.02+100*1.2,held:{}});
  });
 });
 
@@ -127,7 +129,7 @@ test("a refusal before the answer falls back once; an interrupted answer is neve
   await using({fetch:async(url,options)=>{urls.push(url);return url===API?response():reply(JSON.parse(options.body).model,"Jawapan percuma");}},async store=>{
    const out=await post(body());
    assert.equal(out.provider,"groq",label+": "+out.text);assert.deepEqual(urls,[API,GROQ],label);
-   assert.deepEqual(only(store),{spent:0,held:{}},label+": a refused request costs nothing");
+   assert.equal(only(store).spent+only(store).today,0,label+": a refused request costs nothing");assert.deepEqual(only(store).held,{});
   });
  }
  const urls=[],parts=[];
@@ -280,6 +282,44 @@ test("three phones work at the same time; the limit on requests at once and the 
  });
 });
 
+test("a used-up day stops ILMU until midnight in Malaysia and leaves the rest of the month",async()=>{
+ const text={model:Ilmu.FAST,messages:[{role:"user",content:"x"}],max_tokens:1000},million={prompt_tokens:0,completion_tokens:1e6};
+ const evening=Date.UTC(2026,11,10,15,30),refusal=reason=>error=>error.status===402&&error.reason===reason&&error.preAdmissionHttp===true;
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"19"},fetch:async()=>assert.fail()},async store=>{
+  const spend=async(millions,now)=>{const hold=await Ilmu.reserve(text,now);hold.model=Ilmu.FAST;hold.usage={...million,completion_tokens:millions*1e6};await Ilmu.settle(hold,now);};
+  await spend(4,evening);assert.equal(only(store).today,4.8e6,"RM4.80 of RM5 by default");
+  await spend(.5,evening);
+  await assert.rejects(Ilmu.reserve(text,evening),error=>refusal("daily_limit")(error)&&error.retryAfterSeconds===1800);
+  const next=evening+30*60000;
+  await spend(4,next);assert.equal(only(store).today,4.8e6,"a new day starts at zero");assert.equal(only(store).spent,10.2e6);
+  for(const days of [1,2])await spend(4,next+days*86400000);
+  await assert.rejects(Ilmu.reserve(text,next+3*86400000),refusal("monthly_limit"));
+ });
+ const urls=[];
+ await using({env:{ILMU_DAILY_LIMIT_MYR:"0"},fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model);}},async()=>{
+  assert.equal((await post(body())).provider,"groq");assert.deepEqual(urls,[GROQ]);
+ });
+});
+
+test("one network that used up its day does not take ILMU from the others",async()=>{
+ const urls=[],plain=JSON.parse(body());delete plain.adaptiveCredentials;
+ const dear={prompt_tokens:0,completion_tokens:4200000,total_tokens:4200000};
+ const from=(ip,more={})=>post(JSON.stringify({...plain,...more}),{headers:{"x-nf-client-connection-ip":ip}});
+ // The ordinary routing numbers are shared by everybody this instance serves, so this also proves that they stay untouched.
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"100",ILMU_DAILY_LIMIT_MYR:"100"},fetch:async(url,options)=>{
+  urls.push(url);return reply(JSON.parse(options.body).model,"Jawapan",url===API?{usage:dear}:{});
+ }},async()=>{
+  assert.equal((await from("203.0.113.7")).provider,"ilmu","RM5.04 is spent by this network");
+  const spent=await from("203.0.113.7");
+  assert.equal(spent.provider,"groq");assert.ok(spent.routing.memory.find(row=>row.provider==="ilmu").wait>0,"its phone is told to wait");
+  assert.equal((await from("203.0.113.8")).provider,"ilmu","another network goes on");
+  assert.equal((await from("2001:db8:1:2:aaaa::1")).provider,"ilmu");
+  assert.equal((await from("2001:db8:1:2::9")).provider,"groq","one IPv6 network is one caller");
+  assert.equal((await from("2001:db8:1:3::9")).provider,"ilmu");
+  assert.equal(urls.filter(url=>url===API).length,4);
+ });
+});
+
 test("without a working ledger nothing is spent",async()=>{
  const urls=[];
  await using({fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model);}},async()=>{
@@ -313,12 +353,12 @@ test("pictures and PDFs use the documented content part, and long conversations 
  });
 });
 
-test("a connection check costs nothing and shows what this month has cost",async()=>{
+test("a connection check costs nothing and tells nobody what was spent",async()=>{
  const urls=[];
  const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}));
  await using({fetch:async url=>{urls.push(url);return url.endsWith("/models")?Response.json({data:[{id:Ilmu.FAST}]}):assert.fail(url);}},async()=>{
   const out=await health();
-  assert.deepEqual(out.ilmu,{state:"ready",spentMyr:0,limitMyr:10});assert.ok(!out.text.includes(KEY));
+  assert.deepEqual(out.ilmu,{state:"ready"});assert.ok(!out.text.includes(KEY));
   assert.equal(out.providers.find(p=>p.id==="ilmu").status,"ready");
   assert.ok(urls.every(url=>url.endsWith("/models")));
  });

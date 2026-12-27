@@ -124,7 +124,7 @@ async function handler(event){
   }
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
-  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:{state:Ilmu.state(),...(Ilmu.ready()?await Ilmu.budget():{})},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:{state:Ilmu.state()},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
@@ -157,7 +157,7 @@ async function handler(event){
   const elapsed=Date.now()-started;
   if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000)return;
   recent.delete(provider);
-  routes.observe(provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
+  routes[error?.reason===Ilmu.IP_LIMIT?"observeOwn":"observe"](provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
  };
  if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline,ai));}catch(e){return response(e.status||503,{error:say("The benchmark is unavailable.","Benchmark tidak tersedia.")});}finally{control.close();}}
  if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,say("Semantic search is turned off by the owner.","Semantik dimatikan oleh pemilik."));return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:say("Semantic search is unavailable.","Semantik native tidak tersedia.")});}finally{control.close();}}

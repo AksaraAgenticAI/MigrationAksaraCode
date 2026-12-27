@@ -168,7 +168,7 @@ test("retired features are described as retired and planned ones as not active",
  assert.match(section("feature-status").text,/Dibuang: Radio, serta Music Player dan Video Editor versi lama yang kini digantikan oleh Mochy dan Editor/);
  // Every mention names either the retired version or the integrated application that replaced it.
  for(const s of B.SECTIONS)for(const m of s.text.matchAll(/[^.]*(?:Music Player|Video Editor)[^.]*\./g))assert.match(m[0],/versi lama|Mochy|Editor/,s.id);
- assert.match(section("feature-status").text,/ILMU AI, provider utama berbayar dengan had belanja bulanan/);
+ assert.match(section("feature-status").text,/ILMU AI, provider utama berbayar dengan had belanja/);
  // Askesis is a usable download, not an experiment; its status comes from the installed model.
  assert.doesNotMatch(JSON.stringify(B.SECTIONS)+B.CORE,/Evaluating/);
  const askesis=JSON.parse(read("android-native/app/src/main/assets/local-model-candidates.json")).models[0];

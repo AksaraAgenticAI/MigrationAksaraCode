@@ -542,7 +542,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=standardWait;
    if(!synthetic){
-    if(observeRuntime&&!modelScoped&&!formatOnly)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(observeRuntime&&!modelScoped&&!formatOnly&&err.reason!==Ilmu.IP_LIMIT)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }

@@ -73,8 +73,9 @@ ILMU AI is paid and answers first for everybody. The owner decided on 27 Decembe
 any other setup.
 
 - This is an open paid route, not a secured one. Whoever uses Aksara, or finds the gateway's address, can spend the credit. What
-  bounds the loss is the monthly limit below, the number of requests at once and the gateway's ordinary rate limits.
-- Netlify variables: `ILMU_API_KEY` (the key from the ILMU console). Optional: `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
+  bounds the loss are the daily and monthly limits below, the number of requests at once and the gateway's ordinary rate limits.
+- Netlify variables: `ILMU_API_KEY` (the key from the ILMU console). Optional: `ILMU_DAILY_LIMIT_MYR` (default 5), `ILMU_DAILY_LIMIT_PER_IP_MYR` (default 5),
+  `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
   `ILMU_MAX_CONCURRENT` (default 6). Set them for Production only. A deploy must follow a change.
 - The key stays on the gateway. A caller cannot send an ILMU key of its own, and the app holds none.
 - The app asks the gateway first while ILMU can answer. While it rests, or when the gateway has no key, the app chooses between
@@ -82,7 +83,8 @@ any other setup.
 - `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. ILMU is first in the route order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back once per route. After
   visible output or an uncertain tool action nothing is repeated.
 - ILMU is the main provider, not a dependency. After a refusal it rests, and questions go straight to Free Fallback without asking
-  it again: 15 minutes for an empty balance or a used-up quota, an hour for Aksara's own monthly limit, a minute (or the time ILMU
+  it again: 15 minutes for an empty balance or a used-up quota, until midnight in Malaysia for
+  Aksara's daily limit, an hour at a time for its monthly limit, a minute (or the time ILMU
   names) for a rate limit, five minutes for a rejected key, about 20 seconds for an outage. Afterwards the next question tries it first again; nobody has to do anything.
   The phone keeps the remaining wait and returns it, so a restarted gateway respects it too, for Chat and for the Cortex composer. Verified with fixtures only
   (`gateway/tests/aksara-ilmu.test.cjs`, `PublicInferenceEngineTest`), not against the live service.
@@ -92,10 +94,14 @@ any other setup.
   and replaced by the cost computed from the reported usage, even when that is higher. Text and output are reserved at an upper
   bound; pictures and PDFs at an estimate, so the last request before the limit can pass it. Nothing is sent after that. A request
   cut off without a usage report counts at its reservation. If the ledger cannot be read, nothing is sent.
-- The monthly limit is Aksara's own brake and knows nothing about the real balance. Reaching RM10 does not mean that ILMU is
+- The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
+  once the shared limit is set higher; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
+  blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.
+- The limits are Aksara's own brake and know nothing about the real balance. Reaching RM10 does not mean that ILMU is
   empty, and ILMU can be empty before the limit is reached; both lead to Free Fallback. To use up to RM20 a month, set
   `ILMU_MONTHLY_LIMIT_MYR` to `20` in Netlify and deploy. The amounts follow the published prices; the ILMU console is the bill.
 - Stop closes the connection. It is not proof that ILMU stops charging. There is no automatic top-up.
 - `X-ILMU-No-Capture: true` is sent with every request.
+- The app and the gateway's status answer show no amounts. The ledger is in Netlify Blobs, the bill in the ILMU console.
 - To stop it at once, set `ILMU_MONTHLY_LIMIT_MYR` to `0` or remove `ILMU_API_KEY`, and deploy.
 - The ILMU terms have not been read for use by other people. The owner reads them before a public release.
