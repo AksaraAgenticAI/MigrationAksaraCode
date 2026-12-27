@@ -5,7 +5,7 @@
 // what bounds the cost. Without the key, or once the limit is reached, Free Fallback answers alone.
 // Model facts and prices: https://docs.ilmu.ai (read 2026-12-27).
 const {createHmac,randomUUID}=require("node:crypto");
-const Credentials=require("./adaptive-credentials");
+const Credentials=require("./adaptive-credentials"),Search=require("./search-guide");
 
 const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash";
 /** RM for one million tokens. */
@@ -52,7 +52,7 @@ const leading=routes=>({...routes,order(ids,...how){
  * query goes to a search company. The model may use it for the owner's questions, by the owner's decision; an inner step that
  * must stay with the text it was given is told not to. ILMU reports neither the search nor its sources, so the answer names them. */
 const SEARCH_MYR=.04;
-const OWN_SEARCH="\nYour service gives you a web_search of its own, and you may use it in this turn whenever the answer depends on current or public facts that are not supplied above. What it returns counts as a result obtained in this turn, also where the rules above speak of offered actions. Weather and prayer times still come from their own actions, and the web.search action remains the better choice when the user wants sources to open, because Aksara lists them under the answer. Search for the public subject only: never put the user's name, saved memory, documents, private data or credentials in a query. After searching, name the sites you relied on, and write a link only if the search returned it. Do not say that you searched when you did not.";
+const OWN_SEARCH="\nYour service gives you a web_search of its own, and you may use it in this turn whenever the answer depends on current or public facts that are not supplied above. What it returns counts as a result obtained in this turn, also where the rules above speak of offered actions. Weather and prayer times still come from their own actions, and the web.search action remains the better choice when the user wants sources to open, because Aksara lists them under the answer. Search for the public subject only: never put the user's name, saved memory, documents, private data or credentials in a query. "+Search.QUERY+" "+Search.SOURCES+" After searching, name the sites you relied on, and write a link only if the search returned it. Do not say that you searched when you did not. "+Search.TELLING;
 const NO_SEARCH="\nWeb search is off for this step: do not use the web_search of your own service, and work with the text supplied here.";
 /** Turns the shared request body into what the chosen ILMU model documents. */
 function shape(body,effort,search=false){

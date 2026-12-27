@@ -1,5 +1,6 @@
 "use strict";
 const {say}=require("./app-language");
+const Search=require("./search-guide");
 // Public research: provider search, page reading and semantic ranking of topics.
 const Cap=require("../aksara-capabilities");
 const Credentials=require("./adaptive-credentials");
@@ -94,7 +95,7 @@ async function nativeResearch(r,signal,deadline,ai,authorized=r.providers||[]){
     const found=await Potential.googleFallback(query,{signal:rc.signal,deadline:Math.min(deadline,Date.now()+budget)});
     if(found?.sources?.length){result={...found,researchProvider:provider};attempts.push({provider,status:"evidence_returned"});break;}
    }else{
-    const found=await Router.complete({system:"Search the public web for the user query using only the supplied search tool. Return a concise source-grounded synthesis. Do not claim a search without tool evidence.",question:query,history:[],only:[provider],cloudflareAI:ai,observeRuntime:false,deadline:Math.min(deadline,Date.now()+budget),timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",task:"research",webIntent:{question:query,search:true,privateContext:false}});
+    const found=await Router.complete({system:"Search the public web for the user query using only the supplied search tool. Return a concise source-grounded synthesis. Do not claim a search without tool evidence. "+Search.SOURCES+" "+Search.TELLING,question:query,history:[],only:[provider],cloudflareAI:ai,observeRuntime:false,deadline:Math.min(deadline,Date.now()+budget),timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",task:"research",webIntent:{question:query,search:true,privateContext:false}});
     const sources=(found?.sources||[]).filter(s=>Evidence.safeUrl(s.url)).map(s=>({title:s.title,url:s.url,extract:"",kind:"provider-search",verifiedLive:false}));
     const tool=found?.toolsUsed?.find(t=>t==="browser_search"||t==="openrouter:web_search");
     if(found?.reply&&tool&&sources.length){result={sources,status:"provider-search",groundedSummary:found.reply,tool,researchProvider:provider};attempts.push({provider,status:"evidence_returned"});break;}

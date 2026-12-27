@@ -124,7 +124,7 @@ internal object NativeActionSchema {
     fun describe(actions:Collection<String>):String = actions.filter{it in all&&it!="chat"}.joinToString("; "){a->when(a){
         "studio.generate"->"studio.generate (prompt: faithful English visual prompt for a NEW Studio image; optional aspect: "+studioAspects.joinToString("|")+" only when the user stated a ratio or format)"
         "deep_research"->"deep_research (public web research; prompt: research topic from the user's request; not when the user asked you not to browse)"
-        "web.search"->"web.search (prompt: about the current message alone unless it points back to an earlier one; standalone public search query; never private data; not when the user asked you not to browse)"
+        "web.search"->"web.search (prompt: about the current message alone unless it points back to an earlier one; standalone public search query; Malay words mostly find Indonesian pages, so use English for world, science or technology topics and add Malaysia when the country matters; never private data; not when the user asked you not to browse)"
         "web.read"->"web.read (open one public web page and report what it says; prompt: the complete https address of a link the user wrote in this conversation, nothing else; use it instead of web.search whenever the user gives a link)"
         "live.weather"->"live.weather (Malaysian weather; prompt: place named by the user, empty for the owner's authorized device location; when: today|tomorrow|current)"
         "live.prayer"->"live.prayer (JAKIM prayer times; prompt: place or empty for the authorized device location; when: today|tomorrow; prayer: subuh|zohor|asar|maghrib|isyak or empty)"

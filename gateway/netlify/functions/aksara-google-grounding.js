@@ -1,5 +1,6 @@
 "use strict";
 const Credentials=require("./lib/adaptive-credentials");
+const Search=require("./lib/search-guide");
 const {safeResearchQuery}=require("./aksara-public-query");
 /* AKSARA verified public research. Gemini 2.5 Flash-Lite has a documented
  * free-tier Google Search allowance; do not silently route this tool to 3.x.
@@ -53,7 +54,7 @@ async function search({question,apiKey,signal,deadline=Date.now()+8000,fetchImpl
    method:"POST",signal:control.signal,redirect:"error",
    headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
    body:JSON.stringify({
-    systemInstruction:{parts:[{text:"Kau AKSARA. Jawab dalam bahasa soalan; untuk Melayu, gunakan Bahasa Melayu Malaysia santai. Jawab berdasarkan Google Search yang benar-benar digunakan. Ringkaskan dapatan yang boleh disahkan. Jangan cipta sumber, tarikh atau tajuk; gunakan URL sebenar dalam metadata grounding. Jika alat tidak mencari, akui hadnya."}]},
+    systemInstruction:{parts:[{text:"Kau AKSARA. Jawab dalam bahasa soalan; untuk Melayu, gunakan Bahasa Melayu Malaysia santai. Jawab berdasarkan Google Search yang benar-benar digunakan. Ringkaskan dapatan yang boleh disahkan. Jangan cipta sumber, tarikh atau tajuk; gunakan URL sebenar dalam metadata grounding. Jika alat tidak mencari, akui hadnya. "+Search.QUERY+" "+Search.SOURCES+" "+Search.TELLING}]},
     contents:[{role:"user",parts:[{text:String(question).slice(0,800)}]}],
     tools:[{google_search:{}}],
     generationConfig:{maxOutputTokens:1700,temperature:0.3}

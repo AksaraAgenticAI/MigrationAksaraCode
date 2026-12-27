@@ -27,7 +27,7 @@ internal object NativePromptAssembler {
         append("\nOnly Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
         append("\nReasoning effort controls depth only, never identity or personality.")
         if(nativeActions.isNotEmpty())append("\nApplication functions are available this turn. Call them only when the user's current request genuinely needs them, in any language or as a follow-up; independent calls (for example the same read for two places, to compare) may be made in parallel. Otherwise answer normally. A call is a proposal Aksara validates and may ask the owner to approve; never claim it ran before its result arrives.")
-        if(hostedSearch)append("\nYour own web search is enabled for this turn: use it for current or public facts and cite what you found.")
+        if(hostedSearch)append("\nYour own web search is enabled for this turn: use it for current or public facts and cite what you found. Prefer original, Malaysian and international sources; use Indonesian pages when the question concerns Indonesia. In Malay, tell the findings in Malaysian words.")
         frame?.let{append("\n").append(it.instruction())}
         // From here on the text depends on this question.
         if(knowledge)brain.knowledge(prepared.optJSONArray("knowledgeIds")?.let{array->(0 until array.length()).map{array.optString(it)}})
