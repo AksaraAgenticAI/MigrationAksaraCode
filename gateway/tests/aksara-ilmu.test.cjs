@@ -462,6 +462,24 @@ test("what Aksara does on its own never uses ILMU, even when a caller offers it,
   assert.equal((await ask({},{})).provider,"ilmu");
  });
 });
+test("a gateway whose ILMU key was removed no longer mentions it, whatever the phone remembers",async()=>{
+ const memory=[{provider:"ilmu",ok:3,fail:0,ms:900,age:1000}],named=out=>out.routing.memory.map(row=>row.provider);
+ const answer=async(url,options)=>reply(JSON.parse(options.body).model);
+ await using({fetch:answer},async()=>assert.ok(named(await post(body({adaptiveRouteMemory:memory}))).includes("ilmu")));
+ await using({env:{ILMU_API_KEY:undefined},fetch:answer},async()=>{
+  const out=await post(body({adaptiveRouteMemory:memory}));assert.equal(out.provider,"groq");assert.ok(!named(out).includes("ilmu"));
+ });
+});
+test("the free providers keep the exact order they have without ILMU",()=>{
+ const {createRuntime}=require("../netlify/functions/aksara-native-runtime-v5"),free=["groq","nararouter","gemini","openrouter","sealion"];
+ for(const measured of [0,3,5])for(let step=0;step<40;step++){
+  const plain=createRuntime(),now=1e6+step*7919;
+  free.slice(0,measured).forEach((id,i)=>plain.observe(id,i!==1,500+i*1500,i===1?500:200,now-60000-i));
+  assert.deepEqual(Ilmu.leading(plain).order([...free,"ilmu"],"low",now),["ilmu",...plain.order(free,"low",now)]);
+  plain.observe("ilmu",false,10,402,now,900);
+  assert.deepEqual(Ilmu.leading(plain).order([...free,"ilmu"],"low",now),plain.order(free,"low",now));
+ }
+});
 test("after a limit is raised ILMU leads again within fifteen minutes",async t=>{
  t.mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,10,4)});
  await using({env:{ILMU_DAILY_LIMIT_MYR:"0"},fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{

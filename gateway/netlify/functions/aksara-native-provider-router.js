@@ -640,7 +640,7 @@ function freeToolModel(row){
 async function mcpRoute(ai,signal,geminiModel,vision=false){
  const available=configured(ai).filter(p=>p.id!=="apisfreellm");
  if(geminiModel)available.push({id:"gemini",model:geminiModel});
- const Runtime=require("./aksara-native-runtime-v5").sharedRuntime,order=Ilmu.first(Runtime.order(available.map(p=>p.id),"low"));
+ const Runtime=Ilmu.leading(require("./aksara-native-runtime-v5").sharedRuntime),order=Runtime.order(available.map(p=>p.id),"low");
  for(const id of order){
   const p=available.find(row=>row.id===id);
   if(id==="gemini"){Runtime.asked(id);return {provider:id,model:p.model};}

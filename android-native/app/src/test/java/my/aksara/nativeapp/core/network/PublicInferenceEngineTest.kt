@@ -162,7 +162,10 @@ class PublicInferenceEngineTest {
         fun told(row:String)=gatewayRoutes.learn(JSONArray(row),emptyMap())
         told("""[{"provider":"groq","ok":1,"age":0}]""");assertFalse(gatewayRoutes.mainAvailable())
         clock+=10*60_000L;assertTrue("asked again in case it was set up since",gatewayRoutes.mainAvailable())
-        told("""[{"provider":"ilmu","ok":1,"age":0}]""");told("""[{"provider":"groq","ok":1,"age":0}]""");assertTrue(gatewayRoutes.mainAvailable())
+        told("""[{"provider":"ilmu","ok":1,"age":0}]""");assertTrue(gatewayRoutes.mainAvailable())
+        // Its key is removed after it worked: the measured choice returns at once, and ILMU when the key is back.
+        told("""[{"provider":"groq","ok":1,"age":0}]""");assertFalse(gatewayRoutes.mainAvailable())
+        told("""[{"provider":"ilmu","ok":1,"age":0},{"provider":"groq","ok":1,"age":0}]""");assertTrue(gatewayRoutes.mainAvailable())
         told("""[{"provider":"ilmu","fail":1,"age":0,"wait":60000}]""");assertFalse(gatewayRoutes.mainAvailable())
         clock+=60_000;assertTrue(gatewayRoutes.mainAvailable())
     }

@@ -52,8 +52,12 @@ internal class GatewayRouteMemory(
             if(revision!=revisions[id].orEmpty())continue
             rows[id]=Row(clean(row),at,revision)
         }
-        // Work that may not use the main provider never mentions it, which says nothing about whether it is there.
-        if(mainOffered&&(told?.length()?:0)>0)heard=at
+        // An answer that could have used the main provider and does not mention it comes from a gateway without its key.
+        // Work that may not use it never mentions it, which says nothing.
+        if(mainOffered&&(told?.length()?:0)>0){
+            heard=at
+            if((0 until told!!.length()).none{told.optJSONObject(it)?.optString("provider")==MAIN})rows.remove(MAIN)
+        }
         if((told?.length()?:0)>0)save(JSONObject().also{o->rows.forEach{(id,row)->o.put(id,JSONObject().put("n",row.numbers).put("at",row.at).put("rev",row.revision))}}.toString())
     }
     /** Whether the gateway should be asked first because its main provider can answer: not while that rests, and not while

@@ -23,8 +23,6 @@ const maxConcurrent=(env=process.env)=>Math.floor(number(env.ILMU_MAX_CONCURRENT
 
 const state=(env=process.env)=>String(env.ILMU_API_KEY||"").trim()?"ready":"server_not_configured";
 const ready=()=>state()==="ready";
-/** The main provider goes first when the ordinary order still contains it: configured, admitted and not cooling down. */
-const first=ids=>ids.includes(ID)?[ID,...ids.filter(id=>id!==ID)]:ids;
 const unanswered=new WeakSet();
 /** ILMU gave this request nothing: refused, broken, silent or empty. One question has several steps, and none of the later
  * ones waits for ILMU, or pays it, a second time. */
@@ -37,9 +35,10 @@ const SILENT_REST_MS=[0,60000,300000],INCIDENT_MS=30*60000;
 /** The longest a phone waits before it asks again whether ILMU can answer, also when a limit was raised meanwhile. */
 const RECHECK_SECONDS=900;
 const failedHere=()=>unanswered.has(Credentials.event());
-const leading=routes=>({...routes,order(...args){
- const ids=routes.order(...args);
- return failedHere()&&ids.length>1?ids.filter(id=>id!==ID):first(ids);
+/** The main provider goes first unless it cools down. The others are ordered without it, exactly as they are when it is absent. */
+const leading=routes=>({...routes,order(ids,...how){
+ const free=routes.order(ids.filter(id=>id!==ID),...how);
+ return !ids.includes(ID)||failedHere()&&free.length?free:[...routes.order([ID],...how),...free];
 }});
 const modelFor=effort=>effort==="medium"||effort==="high"?REASONING:FAST;
 
@@ -203,4 +202,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,gaveNothing,stopped,failedHere,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,leading,gaveNothing,stopped,failedHere,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};
