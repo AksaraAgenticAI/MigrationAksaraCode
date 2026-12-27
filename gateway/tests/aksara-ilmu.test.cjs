@@ -221,6 +221,17 @@ test("a streamed chat question of the app goes on with its history, identity and
  assert.deepEqual(second.sent.map(x=>x.url),[GROQ],"the Cortex question on a cold gateway");
 });
 
+test("ILMU and the free provider behind it receive one and the same Aksara identity",async()=>{
+ const Brain=require("../netlify/functions/aksara-shared-brain"),system={};
+ await using({fetch:async(url,options)=>{
+  const {messages,model}=JSON.parse(options.body);system[url]=messages.filter(x=>x.role==="system").map(x=>x.content).join("\n").replace(/\d{1,2}[:.]\d{2}(?:[:.]\d{2})?/g,"");
+  return url===API?refused(402,"billing.no_allocation"):reply(model);
+ }},async()=>{assert.equal((await post(body())).provider,"groq");});
+ assert.ok(system[API].startsWith(Brain.PRODUCT_IDENTITY+"\n"));
+ assert.ok(system[API].includes(Brain.MARKER));
+ assert.equal(system[API],system[GROQ]);
+});
+
 test("a request that costs more than was held is recorded in full, and nothing is sent after the limit",async()=>{
  const urls=[],dear={prompt_tokens:4000000,completion_tokens:1000,total_tokens:4001000};
  await using({env:{ILMU_MONTHLY_LIMIT_MYR:"0.5"},fetch:async(url,options)=>{

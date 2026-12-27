@@ -21,8 +21,8 @@
    },
    "ranked": [
     "aksara-overview",
-    "ilmu-ai",
     "cortex-workstation",
+    "ilmu-ai",
     "feature-status"
    ]
   },
@@ -657,7 +657,8 @@
     "first": "adaptive-providers"
    },
    "ranked": [
-    "adaptive-providers"
+    "adaptive-providers",
+    "ilmu-ai"
    ]
   },
   {

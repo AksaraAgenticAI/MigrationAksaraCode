@@ -95,11 +95,11 @@ any other setup.
   bound; pictures and PDFs at an estimate, so the last request before the limit can pass it. Nothing is sent after that. A request
   cut off without a usage report counts at its reservation. If the ledger cannot be read, nothing is sent.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
-  once the shared limit is set higher; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
+  when it is lower than the shared limit; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
   blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.
-- The limits are Aksara's own brake and know nothing about the real balance. Reaching RM10 does not mean that ILMU is
-  empty, and ILMU can be empty before the limit is reached; both lead to Free Fallback. To use up to RM20 a month, set
-  `ILMU_MONTHLY_LIMIT_MYR` to `20` in Netlify and deploy. The amounts follow the published prices; the ILMU console is the bill.
+- The limits are Aksara's own brake and know nothing about the real balance. Reaching one does not mean that ILMU is
+  empty, and ILMU can be empty before the limit is reached; both lead to Free Fallback. To change one, set its
+  variable in Netlify to a plain number, for example `15`, and deploy. The amounts follow the published prices; the ILMU console is the bill.
 - Stop closes the connection. It is not proof that ILMU stops charging. There is no automatic top-up.
 - `X-ILMU-No-Capture: true` is sent with every request.
 - The app and the gateway's status answer show no amounts. The ledger is in Netlify Blobs, the bill in the ILMU console.
