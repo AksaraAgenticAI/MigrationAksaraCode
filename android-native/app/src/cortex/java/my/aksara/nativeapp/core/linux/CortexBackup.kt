@@ -47,7 +47,7 @@ internal object CortexArchive {
     internal val caches=listOf(".cache",".npm",".bun/install/cache",".cargo/registry",".gradle/caches",".local/share/Trash",".local/share/pnpm/store","aksara-imports/.import-*")
 
     /** Anchored: ".ssh" is the one in the home folder, not a folder of a project with the same name. */
-    internal fun tar(home:String,vararg first:String)=listOf("tar",*first,"--ignore-failed-read","--warning=no-file-changed","--warning=no-file-ignored","--exclude-caches","--anchored")+
+    internal fun tar(home:String,vararg first:String)=listOf("tar",*first,"--ignore-failed-read","--warning=no-file-ignored","--exclude-caches","--anchored")+
         (secrets+caches).map{"--exclude=./$it"}+listOf("-C",home,".")
 
     /** Bytes that would be stored. GNU tar does not read the files when it writes to /dev/null. */
@@ -58,8 +58,9 @@ internal object CortexArchive {
         if(!process.waitFor(5,TimeUnit.SECONDS)){process.destroyForcibly();throw IOException("tar")}
         return Regex("Total bytes written: (\\d+)").findAll(said).lastOrNull()?.groupValues?.get(1)?.toLong()?:throw IOException("tar")
     }
-    /** Returns how many files could not be read and are therefore not in the backup. */
-    fun write(home:String,bytes:Long,key:BackupKey,target:OutputStream,start:(List<String>)->Process,progress:(Long)->Unit={}):Int {
+    /** [unread] files are not in the backup; [changed] ones were being written meanwhile and may be stored half done. */
+    data class Gaps(val unread:Int,val changed:Int)
+    fun write(home:String,bytes:Long,key:BackupKey,target:OutputStream,start:(List<String>)->Process,progress:(Long)->Unit={}):Gaps {
         val process=start(tar(home,"-czf","-"))
         try {
             process.outputStream.close()
@@ -70,7 +71,8 @@ internal object CortexArchive {
                 // A tar that stopped early must not leave a file that looks whole.
                 if(process.waitFor()>1){target.close();throw IOException("tar ${process.exitValue()}")}
             }
-            return said.lines().count{"Cannot " in it&&": Warning: " in it}
+            val lines=said.lines()
+            return Gaps(lines.count{"Cannot " in it&&": Warning: " in it},lines.count{it.endsWith(": file changed as we read it")||it.endsWith(": File removed before we read it")})
         } finally {process.destroy()}
     }
     /** Opens a backup far enough to know that it is one of these, and how large its content is. */
@@ -130,7 +132,7 @@ internal object CortexArchive {
 internal class CortexBackup(private val app:Application,private val scope:CoroutineScope) {
     enum class Work { NONE,SAVING,RESTORING }
     sealed interface Outcome {
-        data class Saved(val bytes:Long,val skipped:Int):Outcome
+        data class Saved(val bytes:Long,val gaps:CortexArchive.Gaps):Outcome
         data class Restored(val folder:String):Outcome
         data class Refused(val problem:BackupProblem):Outcome
         data class NoSpace(val needed:Long,val free:Long):Outcome
@@ -143,7 +145,9 @@ internal class CortexBackup(private val app:Application,private val scope:Corout
     private var job:Job?=null
     private val home get()=CortexPreviewRuntime.home(app)
     private fun guest(file:File)=CortexPreviewRuntime.agentPath(app,file.absolutePath)
-    private fun start(command:List<String>)=CortexAgentRuntime.builder(app,home,command).apply{environment()["LC_ALL"]="C"}.start()
+    private fun start(command:List<String>)=CortexAgentRuntime.builder(app,home,command).apply{environment()["LC_ALL"]="C"}.start().also{running=it}
+    /** A read from tar does not notice that it was cancelled; the end of tar ends it. */
+    @Volatile private var running:Process?=null
     private fun report(bytes:Long){moved=bytes}
 
     fun save(target:Uri,passphrase:String)=begin(Work.SAVING) {
@@ -153,14 +157,14 @@ internal class CortexBackup(private val app:Application,private val scope:Corout
             val bytes=CortexArchive.measure(folder,::start)
             val key=BackupKey.create(passphrase)
             val output=app.contentResolver.openOutputStream(target,"wt")?:throw IOException("target")
-            val skipped=output.use{CortexArchive.write(folder,bytes,key,it,::start,::report)}
+            val gaps=output.use{CortexArchive.write(folder,bytes,key,it,::start,::report)}
             // Read back from where it was saved, to the last sealed piece.
             app.contentResolver.openInputStream(target)!!.use{source->
                 val content=CortexArchive.open(key,source).second;val piece=ByteArray(64*1024)
                 while(content.read(piece)>=0)if(Thread.interrupted())throw InterruptedException()
             }
             whole=true
-            Outcome.Saved(bytes,skipped)
+            Outcome.Saved(bytes,gaps)
         } finally {if(!whole)runCatching{DocumentsContract.deleteDocument(app.contentResolver,target)}}
     }
     fun restore(source:Uri,passphrase:String)=begin(Work.RESTORING) {
@@ -176,16 +180,16 @@ internal class CortexBackup(private val app:Application,private val scope:Corout
             Outcome.Restored(folder.name)
         }
     }
-    fun stop(){job?.cancel()}
+    fun stop(){job?.cancel();running?.destroy()}
     private fun begin(kind:Work,block:()->Outcome) {
         if(work!=Work.NONE)return
         work=kind;moved=0;outcome=null
         job=scope.launch {
             outcome=try {withContext(Dispatchers.IO){runInterruptible{block()}}}
                 catch(e:CancellationException){Outcome.Stopped}
-                catch(e:BackupException){Outcome.Refused(e.problem)}
-                catch(_:Exception){Outcome.Failed(kind==Work.SAVING)}
-                finally{work=Work.NONE}
+                catch(e:BackupException){if(isActive)Outcome.Refused(e.problem) else Outcome.Stopped}
+                catch(_:Exception){if(isActive)Outcome.Failed(kind==Work.SAVING) else Outcome.Stopped}
+                finally{work=Work.NONE;running=null}
         }
     }
     private companion object { const val RESERVE=256L*1024*1024 }
@@ -215,7 +219,8 @@ private enum class BackupStep { START,SAVE,RESTORE }
         val error=done !is CortexBackup.Outcome.Saved&&done !is CortexBackup.Outcome.Restored&&done!=CortexBackup.Outcome.Stopped
         BackupText(when(done){
             is CortexBackup.Outcome.Saved->uiLabel("Saved and read back to its end. Keep the file and its passphrase in separate places.","Disimpan dan dibaca semula sampai habis. Simpan fail dan kata laluannya di tempat berasingan.")+
-                if(done.skipped>0)" "+uiLabel("${done.skipped} files could not be read and are not in it.","${done.skipped} fail tidak dapat dibaca dan tiada di dalamnya.") else ""
+                (if(done.gaps.unread>0)" "+uiLabel("${done.gaps.unread} files could not be read and are not in it.","${done.gaps.unread} fail tidak dapat dibaca dan tiada di dalamnya.") else "")+
+                (if(done.gaps.changed>0)" "+uiLabel("${done.gaps.changed} files were changing meanwhile and may be incomplete. Stop running tasks and back up again.","${done.gaps.changed} fail sedang berubah dan mungkin tidak lengkap. Hentikan tugasan dan buat backup semula.") else "")
             is CortexBackup.Outcome.Restored->uiLabel("Restored to ~/${done.folder}. Nothing else was changed; move what you need from there.","Dipulihkan ke ~/${done.folder}. Yang lain tidak berubah; pindahkan apa yang anda perlukan dari situ.")
             is CortexBackup.Outcome.Refused->backupProblemText(done.problem)
             is CortexBackup.Outcome.NoSpace->uiLabel("It needs ","Ia perlukan ")+Formatter.formatShortFileSize(context,done.needed)+uiLabel(" and this phone has "," dan telefon ini ada ")+Formatter.formatShortFileSize(context,done.free)+uiLabel(" free. Nothing was changed."," kosong. Tiada apa-apa yang berubah.")

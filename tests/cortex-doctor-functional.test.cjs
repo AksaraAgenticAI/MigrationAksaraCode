@@ -244,3 +244,18 @@ test('Installer cancellation at any stage never reports readiness and never repe
   const check=screen.slice(screen.indexOf('fun checkRuntime()'),screen.indexOf('fun submit(text: String)'));
   assert.match(check,/interruptedInstallNotice\(phase, cancelled = false\)/);
 });
+
+test('a check that cannot start is reported as failed instead of left out',()=>{
+  const {spawnSync}=require('node:child_process'),fs=require('node:fs'),path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'doctor-'));
+  try{
+    const source=fs.readFileSync(path.join(__dirname,'../android-native/app/src/cortex/assets/cortex-foundation/aksara-doctor-functional'),'utf8');
+    const broken=source.replace(/^probe_dir\(\) .*$/m,'probe_dir() { return 1; }');
+    assert.notEqual(broken,source);
+    const script=path.join(dir,'doctor');fs.writeFileSync(script,broken);
+    const r=spawnSync('bash',[script,'quick','bash','python'],{encoding:'utf8',env:{...process.env,CORTEX_ROOT:'',TMPDIR:dir}});
+    assert.equal(r.status,1);
+    assert.match(r.stdout,/\[FAIL\] Check bash \(required\)/);
+    if(spawnSync('python3',['-V']).status===0)assert.match(r.stdout,/\[FAIL\] Check python \(required\)/);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});

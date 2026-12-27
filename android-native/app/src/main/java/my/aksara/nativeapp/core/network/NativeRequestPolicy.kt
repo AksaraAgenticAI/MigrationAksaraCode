@@ -95,6 +95,20 @@ internal object NativeRequestPolicy {
             (privateContext&&!contextFallback&&!documentConsent)||purpose in setOf("summary","reflection")->listOf("gemini") // historical protected recipient only
             else->memoryProposalProviders.toList()
         }
+        // Permission to share a conversation is not permission to share a key or password that happens to be in it. A
+        // personal provider was chosen by name and keeps the conversation as it is.
+        var withheld=false
+        if(!personalTextTransport&&(equalPool||maintenancePool||contextFallback)){
+            fun clean(o:JSONObject,name:String){
+                val text=o.opt(name) as? String?:return
+                val kept=NativeSensitiveInput.redacted(text)
+                if(kept!=text){withheld=true;o.put(name,kept)}
+            }
+            clean(out,"memoryNotes");clean(out,"summary")
+            if(maintenancePool)clean(out,"question")
+            for((rows,name) in listOf("history" to "content","thoughtLedger" to "idea"))out.optJSONArray(rows)?.let{list->
+                (0 until list.length()).forEach{list.optJSONObject(it)?.let{row->clean(row,name)}}}
+        }
         // A selected reference guide does not revoke an explicit public search request.
         // Send only the current public question/URL to research; never forward the guide.
         val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("calculatorOnly")
@@ -103,6 +117,7 @@ internal object NativeRequestPolicy {
             .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")
             .put("format",if(pinnedMemoryProposal||memoryProposalPool||maintenancePool&&purpose=="reflection")"json" else "default").put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
             .put("equalProviderPool",equalPool).put("maintenancePool",maintenancePool).put("memoryProposalPool",memoryProposalPool).put("contextFallback",contextFallback).put("reasoning",NativeCognitivePlan.reasoningFor(effort,out.optString("thoughtMode"))).put("outputBudgetMode",if(providerManagedOutput)"provider" else "bounded").put("outputBudget",if(providerManagedOutput)JSONObject.NULL else NativeCognitivePlan.budgetFor(effort))
+            .apply{if(withheld)put("valuesWithheld",true)}
             .put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
             .put("providers",JSONArray(providers)))
     }

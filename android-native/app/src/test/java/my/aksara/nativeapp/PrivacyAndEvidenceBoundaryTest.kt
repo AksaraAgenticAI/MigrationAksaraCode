@@ -25,6 +25,23 @@ class PrivacyAndEvidenceBoundaryTest {
         of("protected").forEach{assertTrue(it,NativeSensitiveInput.protectedMaterial(it));assertTrue(it,NativeSensitiveInput.detected(it))}
         of("contact").forEach{assertFalse(it,NativeSensitiveInput.protectedMaterial(it));assertTrue(it,NativeSensitiveInput.detected(it))}
         of("ordinary").forEach{assertFalse(it,NativeSensitiveInput.detected(it))}
+        of("connector_ordinary").forEach{assertFalse(it,NativeSensitiveInput.connectorPayloadDetected(it))}
+        of("connector_sensitive").forEach{assertTrue(it,NativeSensitiveInput.connectorPayloadDetected(it))}
+        of("protected").forEach{assertFalse(it,NativeSensitiveInput.protectedMaterial(NativeSensitiveInput.redacted(it)))}
+        cases.getJSONArray("redacted").let{a->(0 until a.length()).map{a.getJSONArray(it)}}.forEach{
+            assertEquals(it.getString(1),NativeSensitiveInput.redacted(it.getString(0)))}
+    }
+    @Test fun aSharedConversationTravelsWithoutTheSecretsInIt(){
+        fun payload()=org.json.JSONObject().put("question","teruskan").put("equalProviderPool",true).put("contextFallback",true)
+            .put("memoryNotes","password: kucing hitam").put("summary","otp 482913")
+            .put("history",org.json.JSONArray().put(org.json.JSONObject().put("role","user").put("content","kunci\napi_key=abcdefgh")))
+            .put("thoughtLedger",org.json.JSONArray().put(org.json.JSONObject().put("idea","password: kucing hitam")))
+        val policy=my.aksara.nativeapp.core.network.NativeRequestPolicy
+        val shared=policy.prepare(payload())
+        assertTrue(shared.getJSONObject("nativePlan").getJSONArray("providers").length()>1)
+        for(value in listOf("kucing","482913","abcdefgh"))assertFalse(value,shared.toString().contains(value))
+        assertEquals("kunci\n[removed]",shared.getJSONArray("history").getJSONObject(0).getString("content"))
+        assertTrue("A provider chosen by name gets the conversation as it is",policy.prepare(payload(),personalTextTransport=true).toString().contains("abcdefgh"))
     }
     @Test fun externalEvidenceCannotBePromotedWithoutMatchingToolAndSources() {
         assertEquals("no_external_evidence", EvidenceIntegrity.normalizeLevel("page_text", listOf("native_web_read"), 0))

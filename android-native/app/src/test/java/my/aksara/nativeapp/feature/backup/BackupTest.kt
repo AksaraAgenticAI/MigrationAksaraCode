@@ -93,9 +93,16 @@ class BackupTest {
     @Test fun mergingAddsOnlyConversationsThisPhoneDoesNotHave() {
         val phone=listOf(listOf(message("b",20),message("b2",21)),listOf(message("d",40)))
         val backup=listOf(listOf(message("a",10)),listOf(message("b",20)),listOf(message("c",30)),listOf(message("x",35),message("d",40)),listOf(message("e",50)))
-        assertEquals(listOf("a","b","c","d","e"),BackupMerge.sessions(phone,backup).map{it.first().id})
+        assertEquals(listOf("a","b","c","x","d","e"),BackupMerge.sessions(phone,backup).map{it.first().id})
         assertEquals(phone[0],BackupMerge.sessions(phone,backup)[1])
         assertEquals(backup,BackupMerge.sessions(emptyList(),backup));assertEquals(phone,BackupMerge.sessions(phone,emptyList()))
+    }
+    @Test fun aConversationThatBothHaveIsCompletedInsteadOfSkipped() {
+        val phone=listOf(listOf(message("a",10),message("b",20),message("z",90)),listOf(message("k",95)))
+        val backup=listOf(listOf(message("a",10),message("b",20),message("c",30),message("d",40)),listOf(message("k",95),message("c",30)))
+        val merged=BackupMerge.sessions(phone,backup).map{session->session.map{it.id}}
+        assertEquals(listOf(listOf("a","b","c","d","z"),listOf("k")),merged)
+        assertEquals("Merging again adds nothing",merged,BackupMerge.sessions(BackupMerge.sessions(phone,backup),backup).map{session->session.map{it.id}})
     }
     @Test fun namesAndPinsOfThisPhoneStay() {
         val merged=BackupMerge.marks(SessionMarks(listOf("b"),mapOf("b" to "sini")),SessionMarks(listOf("a","b","z"),mapOf("a" to "sana","b" to "lain")),setOf("a"))

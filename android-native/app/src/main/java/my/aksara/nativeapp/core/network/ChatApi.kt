@@ -308,6 +308,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             if(inference) NativeRequestPolicy.prepare(payload) else JSONObject(payload.toString())
         }
         var adaptiveDispatch=false
+        var routeKeys:GatewayRouteKeys?=null
         // Added only at dispatch, after policy/context construction. Never written to a chat payload,
         // saved session, memory, diagnostics or telemetry. Only the configured HTTPS native gateway.
         if(personalSession==null&&(inference||path==BackendRoutes.MCP)&&
@@ -317,7 +318,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }catch(e:CancellationException){throw e}
             catch(_:Exception){throw IOException("Encrypted credential vault unavailable")}
             if(inference)gatewayRoutes()?.let{memory->
-                body.put("adaptiveRouteMemory",kotlinx.coroutines.withContext(Dispatchers.IO){memory.rows(credentials.associate{it.profile.provider to it.revision})})
+                val used=credentials.associate{it.profile.provider to it.revision};routeKeys=GatewayRouteKeys(used)
+                body.put("adaptiveRouteMemory",kotlinx.coroutines.withContext(Dispatchers.IO){memory.rows(used)})
             }
             if(credentials.isNotEmpty()) {
                 val rows=JSONObject()
@@ -331,7 +333,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         }
         return Request.Builder().url(origin.trimEnd('/') + path)
             .header("Origin", origin).header("Accept", "application/x-ndjson, application/json")
-            .apply{if(adaptiveDispatch)tag(AdaptiveCredentialDispatch::class.java,AdaptiveCredentialDispatch())}
+            .apply{if(adaptiveDispatch)tag(AdaptiveCredentialDispatch::class.java,AdaptiveCredentialDispatch());routeKeys?.let{tag(GatewayRouteKeys::class.java,it)}}
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
     }
     /** Not while a key is only being tried out: that says nothing about the saved one. */
@@ -342,7 +344,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             throw IOException("Adaptive credential gateway unavailable")
         if(inference(path) && data.optInt("nativeProtocol")!=1)
             throw IOException("The gateway answered with another protocol version.")
-        if(inference(path)&&personalSession==null)gatewayRoutes()?.learn(data.optJSONObject("routing")?.optJSONArray("memory"))
+        if(inference(path)&&personalSession==null)request?.tag(GatewayRouteKeys::class.java)?.let{
+            gatewayRoutes()?.learn(data.optJSONObject("routing")?.optJSONArray("memory"),it.revisions)}
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */

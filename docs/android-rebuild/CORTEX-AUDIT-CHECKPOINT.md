@@ -116,11 +116,32 @@ Codex reviewed `92d2685f`. Every finding was accepted. The first two bridge rows
 | CX06 An empty file could carry an export of damaged files; at most 200 left-out files were counted | Empty files are kept but do not count as a result; damaged files make it partial; the total is stored | TEST for the summary and the partial mark; READ for the export |
 | CX07 The service's two hours included approval time | `AutonomousWorkClock`: two hours of work, and at most four hours of approvals beside it, within Android's six-hour limit for the service. Memory pressure uses Android's own signal instead of 384 MB | TEST at the limits, with 55, 60 and 65 s of pressure and a break |
 
-Also read in full: Backup and the functional Doctor probes. No fault was found; neither was run on ARM64.
-
 Not done: `context_fingerprint` still compares size and time (item 6). Reading every byte of a project at the start and end of each turn costs more on a phone than the case it catches.
 
 Not run: Cortex QA on ARM64, and every phone check below.
+
+## Independent review 02 (GA01 to GA12)
+
+A second review covered the whole app. It was compared with `82e25ad6`, and the owner then asked for all of it to be repaired here. "TEST" has an automated test; "READ" follows from the source only.
+
+| ID | Verdict | Repair | Evidence |
+|---|---|---|---|
+| GA01 | Confirmed: a password in earlier turns, notes, the summary or ideas went to every pool provider | The phone and the gateway both take recognised values out before a shared request. Such a conversation still never reaches a public endpoint. A provider chosen by name gets the text as it is | TEST |
+| GA02 | Confirmed | A heading such as "password: reset workflow" and a named version such as "build 20261227" are ordinary. Unlabelled long numbers stay protected for connectors | TEST, shared cases |
+| GA03 | Confirmed | Each request keeps the key revisions it was sent with; an answer for a replaced key is ignored | TEST for the memory, READ for the request |
+| GA04 | Confirmed | Atomic updates of `networkActive` | TEST |
+| GA05 | Partial: the window exists, but a newer push cancels the older run | The license step writes nothing when the branch has moved on. The write token still stays in the checkout of this job | READ |
+| GA06 | Confirmed | A check gives way to Android's open question and to its answer | TEST |
+| GA07 | Confirmed | Files that changed while they were saved are counted and named in the result; Stop ends `tar` | TEST for the counts, READ for Stop |
+| GA08 | Confirmed | A conversation that both have is completed. Earlier messages that only the backup has become their own conversation, so names and pins stay. A replaced answer can come back beside the new one | TEST |
+| GA09 | Confirmed | `enforce` without a usable secret answers 503; an unknown mode counts as `enforce` | TEST |
+| GA10 | Confirmed | The upload function checks the installation token and the app sends it. An upload given up before its receipt is deleted with its own ticket | TEST for the gateway, READ for the app |
+| GA11 | Confirmed | A probe that ends without a line is reported as failed | TEST |
+| GA12 | Plausible | A recogniser that stops writing during 8 s of further speech, 10 s after its last words, hands over to the built-in engine | TEST for the rule only; needs a phone |
+
+Before the gateway is deployed: check that `AKSARA_AUTH_MODE` is empty, `off` or `observe`, or that `AKSARA_AUTH_SECRET` has at least 32 characters. An `enforce` that did nothing until now will start to refuse. With `enforce`, builds up to 800 cannot use large uploads, because they do not send the token there.
+
+Not changed: the provider ranking lets only slow measurements drift back to neutral. A fast one is used and so measured again, which corrects it.
 
 ## Checks to run
 

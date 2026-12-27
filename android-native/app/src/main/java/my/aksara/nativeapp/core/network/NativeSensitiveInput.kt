@@ -9,8 +9,9 @@ internal object NativeSensitiveInput {
     private fun grammar(pattern:String)=Regex(pattern,RegexOption.IGNORE_CASE)
     private const val SECRET="""(?:password|passcode|kata laluan|kata sandi|kata kunci rahsia|api[ _-]?key|access[ _-]?(?:key|token)|private[ _-]?key|client[ _-]?secret|secret(?:[ _-]?key)?|token(?: rahsia)?|credential|authorization|otp|pin number|seed phrase|recovery code|frasa pemulihan)"""
     private val credentialValue=grammar("""\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|AKIA[A-Z0-9]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|bearer\s+(?=[A-Za-z0-9_.-]*\d)[A-Za-z0-9_.-]{8,})|-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----""")
-    /** `password: value`. Code that only names the field (a type, a call, a placeholder) holds no value. */
-    private val labelled=grammar("""\b$SECRET(?:\s+(?:llm|model|api|oauth|http|wifi|aku|saya|kami|my))*["\']?\s*[:=]\s*(?!["']{2}|["']?\s*(?:[,;)}\]]|${"$"})|(?:string|str|char|text|bool|boolean|any|null|none|nil|undefined|true|false)\b|[A-Za-z_${"$"}.]+[(\[]|process\.env|os\.environ|buildconfig\.|[<{${"$"}])["\']?[^\s"\']+""")
+    /** `password: value`. Code that only names the field (a type, a call, a placeholder) holds no value, and
+     *  neither does a heading such as `password: reset workflow`. */
+    private val labelled=grammar("""\b$SECRET(?:\s+(?:llm|model|api|oauth|http|wifi|aku|saya|kami|my))*["\']?\s*[:=]\s*(?!["']{2}|["']?\s*(?:[,;)}\]]|${"$"})|(?:string|str|char|text|bool|boolean|any|null|none|nil|undefined|true|false)\b|(?:reset|resets|rotation|rotate|rotating|policy|policies|management|manager|strategy|strategies|workflow|storage|security|hashing|strength|validation|expiry|requirements?|best|how|what|why|when|where|who|guide|cara|macam|bagaimana|kenapa|apa)(?=[?.!,]*(?:\s|${"$"}))|[A-Za-z_${"$"}.]+[(\[]|process\.env|os\.environ|buildconfig\.|[<{${"$"}])["\']?[^\s"\']+""")
     /** `my password is value`, `kata laluan aku ialah value`. */
     private val stated=grammar("""(?:\b(?:my|our)\s+(?:\w+\s+)?$SECRET\s+is|\b$SECRET(?:\s+\w+)?\s+(?:aku|saya|kami)\s+(?:is|ialah|adalah))\s+(?!(?:not|no|wrong|incorrect|invalid|expired|required|too|being|never|always|still|the|an?|yang|tak|tidak|bukan|salah|lupa)\b)\S+""")
     /** `password value1`: a word that can hardly be anything else beside the field. */
@@ -31,6 +32,19 @@ internal object NativeSensitiveInput {
     fun protectedMaterial(text:String):Boolean=credentialValue.containsMatchIn(text)||labelled.containsMatchIn(text)||
         stated.containsMatchIn(text)||beside.containsMatchIn(text)||identity.containsMatchIn(text)||
         protectedShape.containsMatchIn(text)||cardShape.findAll(text).any{card(it.value)}
+    private const val MARK="[removed]"
+    private val keyBlock=Regex("""-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]{0,20}PRIVATE KEY-----|\z)""",RegexOption.IGNORE_CASE)
+    /** A labelled value can be several words, so the rest of its line goes with it. */
+    private val labelledLines=listOf(labelled,stated,beside,identity).map{grammar(it.pattern+"""[^\n]*""")}
+    /** The same text without its protected values, for providers that share a conversation. */
+    fun redacted(text:String):String{
+        if(!protectedMaterial(text))return text
+        var out=keyBlock.replace(text,MARK)
+        for(shape in listOf(credentialValue,protectedShape))out=shape.replace(out,MARK)
+        out=cardShape.replace(out){if(card(it.value))MARK else it.value}
+        for(line in labelledLines)out=line.replace(out,MARK)
+        return if(protectedMaterial(out))MARK else out
+    }
     /** Protected, or a way to reach or identify a person: stays out of public searches, memory and connectors. */
     fun detected(text:String):Boolean=protectedMaterial(text)||contact.containsMatchIn(text)
     private val secretName=grammar("""\b(?:password|kata laluan|kata sandi|api key|private key|access key|seed phrase|recovery code|frasa pemulihan|kata kunci rahsia|secret|credential|otp|pin number|token\s+rahsia|rahsia\s+token)\b""")
@@ -52,13 +66,15 @@ internal object NativeSensitiveInput {
     private val publicAvatar=Regex("""(?i)"avatar_url"\s*:\s*"https:(?:\\?/){2}avatars\.githubusercontent\.com(?:\\?/)u(?:\\?/)[0-9]{1,20}(?:\?v=[0-9]{1,3})?"(?=\s*[,}\]])""")
     private val technicalTime=Regex("""(?i)"(?:created_at|updated_at|published_at|closed_at|merged_at|started_at|completed_at)"\s*:\s*"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2})"(?=\s*[,}\]])""")
     private val technicalSha=Regex("""(?i)"(?:sha|head_sha|base_sha|merge_commit_sha|commit_sha|tree_sha|blob_sha)"\s*:\s*"[0-9a-f]{40}"(?=\s*[,}\]])""")
+    /** "build 20261227" and "tag v20261227" name a version of something, not a person's account. */
+    private val namedVersion=Regex("""(?i)\b(?:build|run|job|release|tag|version|versi|commit|issue|pull request|pr|workflow)(?:[ _-]?(?:id|number|no|tag|version))?\s*[:#]?\s*v?\d{1,20}\b(?![-\d])""")
     /** A connector also returns records about other people, where an unlabelled long number can be an account. */
     private val longNumber=Regex("""\d{6,}""")
     fun connectorPayloadDetected(text:String):Boolean {
         // An observation can contain JSON serialized inside a JSON string.
         val normalized=Regex("""\\+(?=["/])""").replace(text,"")
         val typed=technicalSha.replace(technicalTime.replace(publicAvatar.replace(normalized,"[public avatar metadata]"),"[technical timestamp]"),"[technical commit hash]")
-        val technical=paginationTerm.replace(technicalIdentifier.replace(typed,"[technical identifier]"),"[pagination metadata]")
+        val technical=namedVersion.replace(paginationTerm.replace(technicalIdentifier.replace(typed,"[technical identifier]"),"[pagination metadata]"),"[technical identifier]")
         return detected(technical)||longNumber.containsMatchIn(technical)
     }
 }

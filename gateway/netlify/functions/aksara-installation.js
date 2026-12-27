@@ -14,7 +14,7 @@ async function handler(event,{now=Date.now(),env=process.env}={}){
  const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
  if(limited(ip,now))return json(429,{error:"Too many installation requests.",retryAfterSeconds:3600});
  const issued=Auth.mint(env,now);
- if(!issued)return json(200,{mode:"off"});
+ if(!issued){const {mode,broken}=Auth.config(env);return broken?json(503,{mode,error:"Installation authentication is not set up correctly on the gateway."}):json(200,{mode:"off"});}
  return json(200,{mode:Auth.config(env).mode,token:issued.token,issuedAt:issued.issuedAt});
 }
 module.exports={handler:follow(handler)};

@@ -78,6 +78,29 @@
   "cari sumber kad kredit",
   "semak iban",
   "cari sumber tarikh lahir",
-  "tarikh lahir saya"
+  "tarikh lahir saya",
+  "Explain password: reset workflow",
+  "Explain API key: rotation strategy",
+  "password: how do I choose one?"
+ ],
+ "redacted": [
+  ["wifi rumah\npassword: kucing hitam 99\nterima kasih","wifi rumah\n[removed]\nterima kasih"],
+  ["guna sk-proj-abcdefghijklmnopqrst untuk ujian","guna [removed] untuk ujian"],
+  ["seed phrase: apple river stone","[removed]"],
+  ["-----BEGIN RSA PRIVATE KEY-----\nMIIfixture\n-----END RSA PRIVATE KEY-----\nitu fail tadi","[removed]\nitu fail tadi"],
+  ["-----BEGIN PRIVATE KEY-----\nMIIfixture cut","[removed]"],
+  ["kad 4111 1111 1111 1111 tamat bila","kad [removed] tamat bila"],
+  ["macam mana nak tukar password wifi rumah","macam mana nak tukar password wifi rumah"]
+ ],
+ "connector_ordinary": [
+  "Compare GitHub build 20261227 with yesterday",
+  "Read release tag v20261227",
+  "Show run #123456789"
+ ],
+ "connector_sensitive": [
+  "account 20261227",
+  "OTP 123456",
+  "customer 123456789",
+  "run 900101-14-5678"
  ]
 }

@@ -138,7 +138,7 @@ test("native reserve and quota cooldown are bounded",()=>{
 });
 test("explicit full text fallback preserves old turns without enabling public tools",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:true};
- for(const content of ["OTP 123456","private key","kad pengenalan","hello 123456789"]){const history=[{role:"assistant",content}];const r=G.validate(req({history,nativePlan:plan,contextFallback:true}));assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.history,history);assert.equal(r.search,false);}
+ for(const content of ["OTP 123456","private key","kad pengenalan","hello 123456789"]){const history=[{role:"assistant",content}];const r=G.validate(req({history,nativePlan:plan,contextFallback:true}));assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.history,content==="OTP 123456"?[{role:"assistant",content:"[removed]"}]:history);assert.equal(r.search,false);}
 });
 
 test("native plan only accepts a bounded format and eligible continuity preference",()=>{
@@ -610,6 +610,10 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
  assert.equal(r.notes,"owner memory");
  assert.deepEqual(r.history,input.history);
  assert.equal(r.equalPool,true);
+ const kept=G.validate(req({...input,memoryNotes:"password: kucing hitam",summary:"otp 482913",thoughtLedger:[{idea:"password: kucing hitam"}],history:[{role:"user",content:"kunci\napi_key=abcdefgh"}]}));
+ assert.deepEqual(kept.providers,ids);
+ assert.deepEqual(kept.history,[{role:"user",content:"kunci\n[removed]"}]);
+ assert.deepEqual([kept.notes,kept.summary,...kept.ideas],["[removed]","[removed]","[removed]"]);
  assert.throws(()=>G.validate(req({...input,contextFallback:false})),/not authorized/i);
  assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
  assert.throws(()=>G.validate(req({...input,nativePlan:{...nativePlan,equalProviderPool:false}})),/protocol mismatch/i);
@@ -2703,10 +2707,15 @@ test("a search with no source and a page that cannot be read still let the provi
 });
 
 const cases=require("../../tests/privacy-cases.json");
-const {PROTECTED,PRIVATE}=require("../netlify/functions/lib/native-privacy.js");
+const {PROTECTED,PRIVATE,redact}=require("../netlify/functions/lib/native-privacy.js");
+const {pinnedMcpSensitive}=require("../netlify/functions/lib/native-mcp-decision.js");
 // The same cases run against the Android detector in PrivacyAndEvidenceBoundaryTest.
 test("the gateway protects values and never the words of a topic",()=>{
  for(const q of cases.protected){assert.equal(PROTECTED.test(q),true,q);assert.equal(PRIVATE.test(q),true,q);}
  for(const q of cases.contact){assert.equal(PROTECTED.test(q),false,q);assert.equal(PRIVATE.test(q),true,q);}
  for(const q of cases.ordinary)assert.equal(PRIVATE.test(q),false,q);
+ for(const q of cases.connector_ordinary)assert.equal(pinnedMcpSensitive(q),false,q);
+ for(const q of cases.connector_sensitive)assert.equal(pinnedMcpSensitive(q),true,q);
+ for(const q of cases.protected)assert.equal(PROTECTED.test(redact(q)),false,q);
+ for(const [text,expected] of cases.redacted)assert.equal(redact(text),expected);
 });
