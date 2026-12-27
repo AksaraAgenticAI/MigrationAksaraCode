@@ -102,8 +102,8 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
 }
 
 /**
- * Every dialog of the Cortex workspace. Always composed, so a document picked for import or export still arrives after
- * the dialog that asked for it has closed.
+ * Every dialog of the Cortex workspace. Always composed, so a document picked for import or export still arrives when
+ * the dialog that asked for it was closed.
  */
 @Composable
 internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboardScroll:androidx.compose.foundation.lazy.grid.LazyGridState,setInput:(String)->Unit,onEraseLocal:suspend()->Boolean,privacyEnabled:Boolean) {
@@ -327,10 +327,9 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                     CortexStorageBrowser(
                         vm=vm,folder=storageFolder,
                         onFolder={storageFolder=it},
-                        onImport={dialog="";importer.launch(arrayOf("*/*"))},
+                        onImport={importer.launch(arrayOf("*/*"))},
                         onExport={entry->
                             exportPath=entry.relative
-                            dialog=""
                             exporter.launch(entry.name)
                         }
                     )

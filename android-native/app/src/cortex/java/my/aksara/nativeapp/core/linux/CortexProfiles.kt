@@ -56,7 +56,7 @@ import kotlinx.coroutines.*
                 AksaraSettingsAlignedRow(profile.name,{mutate({CortexProfileVault.activate(context,slot,profile.id)},true)},value=if(profile.id==data.active)uiStatusLabel("Active") else null){ProviderBrandIcon(profile.provider,Modifier.size(20.dp),AksaraUnifiedGlass.primary)}
                 if(profile.id==data.active){
                     AksaraText(profile.provider+" · "+profile.model,size=13f,color=AksaraUnifiedGlass.secondary)
-                    AksaraText(when(profile.provider){"anthropic"->"https://api.anthropic.com/v1";else->CortexProfileRoutes.endpoint(profile.provider)},size=12f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(CortexProfileRoutes.endpoint(profile.provider),size=12f,color=AksaraUnifiedGlass.secondary)
                 }
                 else AksaraSettingsRow("Remove "+profile.name,"trash",{mutate({CortexProfileVault.remove(context,slot,profile.id)})})
             }
@@ -91,7 +91,7 @@ import kotlinx.coroutines.*
             AksaraSettingsCluster{
                 AksaraText("Provider",size=12f,weight=600)
                 CortexProfileRoutes.providers(slot).forEach{choice->
-                    AksaraSettingsAlignedRow(when(choice){"openrouter"->"OpenRouter";"anthropic"->"Anthropic Claude";"openai"->"OpenAI";else->choice},{provider=choice;model="";key=""},value=if(choice==provider)uiStatusLabel("Selected") else null){ProviderBrandIcon(choice,Modifier.size(20.dp),AksaraUnifiedGlass.primary)}
+                    AksaraSettingsAlignedRow(CortexAgentProviders.of(choice)?.name?:choice,{provider=choice;model="";key=""},value=if(choice==provider)uiStatusLabel("Selected") else null){ProviderBrandIcon(choice,Modifier.size(20.dp),AksaraUnifiedGlass.primary)}
                 }
                 CortexProfileField("Profile name",name,{name=it.take(48)})
                 CortexProfileField("Model ID",model,{model=it.take(160)})

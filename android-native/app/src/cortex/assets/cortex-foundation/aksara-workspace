@@ -327,7 +327,7 @@ def turn(args, project):
     total = 0
     recorded = ""
     secrets_to_redact = tuple(
-        os.environ[name] for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY")
+        os.environ[name] for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "MISTRAL_API_KEY")
         if getattr(args, "vault_profile", None) and os.environ.get(name)
     )
 
@@ -367,7 +367,13 @@ def turn(args, project):
                         evidence.failed |= row["exit_code"]!=0
                         if row["exit_code"]==0:evidence.step="stop"
                 if row.get("type") in ("tool_use", "tool_result", "step_finish", "error"):
-                    emit(dict(type=row["type"], count=len(evidence.tools)))
+                    progress = dict(type=row["type"], count=len(evidence.tools))
+                    problem = row.get("error") if row["type"] == "error" and args.approval_job else None
+                    if isinstance(problem, dict):
+                        # The bridge's own bounded cause: an error kind and an HTTP status.
+                        progress["error"] = {k: v for k, v in problem.items()
+                            if k == "status" and type(v) is int or k == "type" and isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", v)}
+                    emit(progress)
             code = proc.wait()
         finally:
             if proc.poll() is None:

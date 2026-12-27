@@ -36,10 +36,7 @@ internal fun CortexPackagesPanel(runtime:String,command:(String)->Unit,onRuntime
         if(runtime=="Ready") {
             try {
                 val result=CortexPanelProbe.packages(context)
-                versions=CortexPanelProbe.packageAliases(result.lines.mapNotNull { line ->
-                    val columns=line.split('\t')
-                    if(columns.size==3 && columns[1].trim()=="ii") columns[0] to columns[2] else null
-                }.toMap())
+                versions=CortexPanelProbe.installedPackages(result.lines)
                 issue=result.exit !in setOf(0,1)
             } catch(e:CancellationException){throw e} catch(_:Exception){issue=true}
         }
@@ -62,7 +59,7 @@ internal fun CortexPackagesPanel(runtime:String,command:(String)->Unit,onRuntime
                 }
             }
         }
-        if(inventory==null || cortexPackageGroups.any{g->g.packages.any{inventory?.containsKey(it)!=true}}) CortexModalAction("Install All Developer Tools","package"){command(CortexPreviewRuntime.packageCommand)}
+        if(inventory!=null && cortexPackageGroups.any{g->g.packages.any{it !in inventory}}) CortexModalAction("Install All Developer Tools","package"){command(CortexPreviewRuntime.packageCommand)}
     } else {
         val group=selected!!
         TextButton(onClick={selected=null}){Text(uiLabel("Back to Packages","Kembali ke Pakej"),color=uiAccent())}

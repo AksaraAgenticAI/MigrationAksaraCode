@@ -133,6 +133,25 @@ class AutonomousOpenCodeProgressTest {
         }
     }
 
+    @Test fun aFailureTheEngineReportsIsKnownAndAnUnprovenOneIsNot(){
+        fun receipt(p:AutonomousOpenCodeProgress,code:Any=1)=p.accept(system("cortex_opencode_terminal").put("admission_id","admission-1").put("exit_code",code),emit)
+        val reported=JSONObject().put("type","error").put("sessionID","session-1").put("error",JSONObject().put("type","provider.auth").put("status",401))
+        val failed=AutonomousOpenCodeProgress(job);bind(failed);failed.accept(reported,emit);receipt(failed)
+        assertTrue(failed.settled());assertFalse(failed.complete());assertEquals(401,failed.failure?.optInt("status"))
+        val unbound=AutonomousOpenCodeProgress(job);unbound.accept(reported,emit);receipt(unbound);assertFalse(unbound.settled())
+        val foreign=AutonomousOpenCodeProgress(job);bind(foreign)
+        foreign.accept(JSONObject().put("type","text").put("sessionID","foreign").put("part",JSONObject().put("text","x")),emit)
+        receipt(foreign);assertFalse(foreign.settled())
+        val untyped=AutonomousOpenCodeProgress(job);bind(untyped);receipt(untyped,"1");assertFalse(untyped.settled())
+    }
+
+    @Test fun aLongAnswerIsShortenedAndItsTaskStillCompletes(){
+        val p=AutonomousOpenCodeProgress(job);bind(p)
+        repeat(5){p.accept(JSONObject().put("type","text").put("sessionID","session-1").put("part",JSONObject().put("text","x".repeat(30_000))),emit)}
+        settle(p)
+        assertTrue(p.complete());assertEquals(100_000,p.finalText().length)
+    }
+
     @Test fun rejectsForeignOrPostTerminalToolEvents(){
         for(mode in 0..3){
             val progress=AutonomousOpenCodeProgress(job)

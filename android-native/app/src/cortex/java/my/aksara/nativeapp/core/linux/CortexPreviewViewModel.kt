@@ -641,12 +641,22 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         else if(selectedSlot!=CortexSlot.MAIN&&!raw(selectedSlot))nativeAgents.cancel(selectedSlot) else session?.takeIf { it.isRunning }?.write("\u0003")
     }
     fun clipboard(): List<String> = CortexClipboardHistory.read(getApplication<Application>())
+    /** How the last import or export ended, for the Storage list; [storageRevision] moves when its files changed. */
+    var storageNotice by mutableStateOf("")
+        private set
+    var storageRevision by mutableIntStateOf(0)
+        private set
     fun importDocument(uri: Uri) {
-        viewModelScope.launch { detail = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { "Import failed: " + e.message.orEmpty().take(150) } }
+        storageNotice = "Importing…"
+        viewModelScope.launch {
+            storageNotice = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
+                catch (e: CancellationException) { throw e } catch (e: Exception) { "Import failed: " + e.message.orEmpty().take(150) }
+            storageRevision++
+        }
     }
     fun exportDocument(relative: String, uri: Uri) {
-        viewModelScope.launch { detail = try { CortexPreviewRuntime.exportFile(getApplication(), relative, uri); "Export completed." }
+        storageNotice = "Exporting…"
+        viewModelScope.launch { storageNotice = try { CortexPreviewRuntime.exportFile(getApplication(), relative, uri); "Export completed." }
             catch (e: CancellationException) { throw e } catch (e: Exception) { "Export failed: " + e.message.orEmpty().take(150) } }
     }
     override fun onCleared() { stopSession(); AksaraRuntimeService.stopTerminal=null; super.onCleared() }

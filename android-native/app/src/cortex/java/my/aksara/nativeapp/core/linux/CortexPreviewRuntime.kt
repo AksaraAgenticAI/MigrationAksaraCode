@@ -662,7 +662,7 @@ internal object CortexPreviewRuntime {
     // or expose hidden application state / Git credentials through this convenience UI.
     internal fun privateStorageName(name: String): Boolean {
         val n = name.lowercase(java.util.Locale.ROOT)
-        return n.startsWith(".") || n in setOf("credentials","credentials.json","hosts.yml","auth.json","id_rsa","id_ed25519","secrets","secrets.json","config.yaml","config.yml","backups") ||
+        return n.startsWith(".") || n in setOf("credentials","credentials.json","auth.json","id_rsa","id_ed25519","secrets","secrets.json") ||
             n.endsWith(".pem") || n.endsWith(".key") || n.endsWith(".p12") || n.endsWith(".pfx")
     }
 

@@ -244,13 +244,14 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")
-                            "start","step_finish","tool","tool_result","error","result","waiting","cancel"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
+                            "start","step_finish","tool","tool_result","error","result","waiting","retry","cancel"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
                             else->s.activity
                         }
                         // Only what the engine reported: an approval, a tool call it named, or text it is writing.
                         val live=when(event.type){
                             "approval"->CortexActivityKind.APPROVAL
                             "tool"->event.record?.kind?:s.liveActivity
+                            "retry"->CortexActivityKind.RETRY
                             "approval_closed","start","step_finish","text","result"->CortexActivityKind.THINKING
                             else->s.liveActivity
                         }

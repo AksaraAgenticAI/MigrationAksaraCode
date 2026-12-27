@@ -416,7 +416,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                         my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Provider",onBack={providerMenu=false},size=19f)
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
                             if(choices.isNotEmpty())my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(choices,selected,vertical=true){id->
-                                if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
+                                if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=model.isEmpty()}
                                 providerMenu=false
                             }
                         }

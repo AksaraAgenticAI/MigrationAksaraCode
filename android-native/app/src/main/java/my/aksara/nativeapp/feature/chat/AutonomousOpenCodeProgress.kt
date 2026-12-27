@@ -15,6 +15,12 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
     internal fun takeApproval():EngineeringApproval?=pendingApproval.takeUnless{fatal}.also{pendingApproval=null}
     internal fun ownsSession(session:String)=identity?.ownsSession(session)==true
     internal fun failedEvidence():Boolean=fatal
+    private var settled=false
+    /** The engine itself reported how this exact task ended, well or badly. */
+    internal fun settled():Boolean=settled
+    /** The engine's own reason for a failed end: kind and status, never a provider's message. */
+    internal var failure:JSONObject?=null
+        private set
     internal fun invalidate(){fatal=true}
     private var offset=0L
     private val pending=mutableMapOf<String,String>()
@@ -68,6 +74,7 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
                 "cortex_opencode_session"->if(identity?.bind(job,session)!=true)fatal=true
                 "cortex_opencode_admission"->if(identity?.admit(job,session,admission)!=true)fatal=true
                 "cortex_opencode_terminal"->{
+                    if(!terminal&&(!fatal||failure!=null)&&identity?.accepts(job,session,admission)==true&&j.opt("exit_code") is Int)settled=true
                     if(terminal||identity?.accepts(job,session,admission)!=true||
                         !EngineeringRoutePolicy.completedExit(j.opt("exit_code"))||answer.isBlank())fatal=true
                     else terminal=true
@@ -81,7 +88,8 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
                 when(j.optString("type")){
                     "text"->{
                         val text=part?.opt("text") as? String
-                        if(text==null||text.length+answer.length>100_000)fatal=true else answer.append(text)
+                        // A long answer is shortened; the task that wrote it is still done.
+                        if(text==null)fatal=true else answer.append(text.take(100_000-answer.length))
                         emit("autonomous.agent.response","running")
                     }
                     "tool_use"->{
@@ -92,7 +100,7 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
                     else->emit("autonomous.agent.response","running")
                 }
             }
-            "error"->{fatal=true;terminal=false}
+            "error"->{if(!fatal)failure=j.optJSONObject("error")?:JSONObject();fatal=true;terminal=false}
         }
     }
     internal fun accept(j:JSONObject,emit:(String,String)->Unit){

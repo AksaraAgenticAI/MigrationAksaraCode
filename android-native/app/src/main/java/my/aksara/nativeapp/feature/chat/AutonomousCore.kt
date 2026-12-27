@@ -9,6 +9,7 @@ import android.util.AtomicFile
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.core.linux.CortexNativeAgentEngine
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.PersonalMediaRequest
 import my.aksara.nativeapp.core.network.PersonalVideoReceipt
@@ -365,6 +366,7 @@ internal object AutonomousHeadlessAgent {
         val executionStart=SystemClock.elapsedRealtime()
         var outcome="failed"
         var receiptAccepted=false
+        var engineFailure:String?=null
         try{
             task.inlineInput?.let{
                 progress("autonomous.input","running")
@@ -402,6 +404,7 @@ internal object AutonomousHeadlessAgent {
                 delay(200)
             }
             if(stdout.length()<=512_000)events.drain(stdout,progress,final=true)
+            if(events.settled())events.failure?.let{engineFailure=CortexNativeAgentEngine.engineError(it)}
             require(running.exitValue()==0&&stdout.length()<=512_000&&stderr.length()<=512_000){
                 when(running.exitValue()){
                     69 -> "The agent is not executable; use repair in Cortex."
@@ -423,6 +426,8 @@ internal object AutonomousHeadlessAgent {
         }catch(e:CancellationException){outcome=if(process!=null&&!receiptAccepted)"unknown" else "cancelled";progress(step,if(outcome=="unknown")"partial" else "cancelled");throw e}
         catch(e:AgentOutcomeUnverified){outcome="unknown";progress(step,"partial");throw e}
         catch(e:Exception){
+            // The engine reported its own failure: that is a known end, with its reason.
+            engineFailure?.let{progress(step,"unavailable");throw IllegalStateException("The agent stopped. $it")}
             if(process!=null&&!receiptAccepted){
                 outcome="unknown";progress(step,"partial")
                 throw OpenCodeOutcomeUnverified()

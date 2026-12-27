@@ -12,6 +12,9 @@ class CortexPanelProbeTest {
         assertTrue(args.contains("bind9-dnsutils"))
         assertEquals(args.size, args.distinct().size)
     }
+    @Test fun aHeldPackageIsInstalledAndARemovedOneIsNot() {
+        assertEquals(mapOf("git" to "1","nodejs" to "2"),CortexPanelProbe.installedPackages(listOf("git\tii \t1","nodejs\thi \t2","npm\trc \t3","gh\tun \t","noise")))
+    }
     @Test fun installedProviderSatisfiesDnsutils() {
         assertEquals("1.2", CortexPanelProbe.packageAliases(mapOf("bind9-dnsutils" to "1.2"))["dnsutils"])
         assertEquals("2.0", CortexPanelProbe.packageAliases(mapOf("dnsutils" to "2.0", "bind9-dnsutils" to "1.2"))["dnsutils"])

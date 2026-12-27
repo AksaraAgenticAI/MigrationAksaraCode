@@ -9,6 +9,7 @@ import org.json.JSONObject
 internal enum class CortexActivityKind(val english:String,val malay:String) {
     WAITING("Starting agent","Memulakan agent"),
     THINKING("Working on the reply","Menyediakan jawapan"),
+    RETRY("Provider did not answer, trying again","Provider tidak menjawab, mencuba semula"),
     APPROVAL("Waiting for your approval","Menunggu kelulusan anda"),
     INSPECT("Inspecting project files","Memeriksa fail projek"),
     READ("Reading source code","Membaca kod sumber"),
@@ -69,7 +70,7 @@ internal enum class CortexActivityKind(val english:String,val malay:String) {
 }
 
 /** One tool call: raw command, output and exit code stay available as evidence. */
-internal data class CortexToolRecord(val tool:String,val state:String,val command:String="",val exit:Int?=null,val output:String="",val kind:CortexActivityKind=CortexActivityKind.TOOL) {
+internal data class CortexToolRecord(val tool:String,val state:String,val command:String="",val exit:Int?=null,val output:String="",val kind:CortexActivityKind=CortexActivityKind.TOOL,val id:String="") {
     val open get()=state !in setOf("completed","Returned","error","Error","Approval / Policy Block")
     /** The engine's own report. A non-zero exit is shown as evidence, not judged as task failure. */
     val failed get()=state in setOf("error","Error","Approval / Policy Block")||exit!=null&&exit!=0
@@ -78,9 +79,10 @@ internal data class CortexToolRecord(val tool:String,val state:String,val comman
 
 internal object CortexTaskActivity {
     const val MAX_RECORDS=40
-    /** Engines report one call several times (started, called, finished) without a call id: update the open record. */
+    /** An engine reports one call several times (started, called, finished): its call id, or else its name while open, joins them. */
     fun record(records:List<CortexToolRecord>,event:CortexToolRecord):List<CortexToolRecord> {
-        val index=records.indexOfLast{it.open&&(it.tool==event.tool||event.tool.isBlank()||event.tool=="tool")}
+        val index=if(event.id.isNotEmpty())records.indexOfLast{it.id==event.id&&it.open} else
+            records.indexOfLast{it.open&&(it.tool==event.tool||event.tool.isBlank()||event.tool=="tool")}
         if(index<0)return (records+event).takeLast(MAX_RECORDS)
         val old=records[index]
         val merged=old.copy(state=event.state.ifBlank{old.state},command=event.command.ifBlank{old.command},exit=event.exit?:old.exit,

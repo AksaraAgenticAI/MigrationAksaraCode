@@ -48,7 +48,7 @@ internal fun CortexStorageBrowser(
     preview?.let{entry->CortexArtifactPreview(entry.relative,vm,onClose={preview=null;previewPosition=null},onExport={preview=null;previewPosition=null;onExport(entry)},initialPosition=previewPosition,onRelated={related,position->previewPosition=position;preview=related})}
     var query by remember(folder) { mutableStateOf("") }
     val resume = CortexResumeTick()
-    LaunchedEffect(folder,resume) {
+    LaunchedEffect(folder,resume,vm.storageRevision) {
         loading=true
         error=null
         selected=null
@@ -67,16 +67,19 @@ internal fun CortexStorageBrowser(
         CortexSearchField(query,{query=it})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(onClick=onImport) { Text("Import",color=uiAccent()) }
-            TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected?.let{it.bytes<=256L*1024*1024}==true) { Text(uiLabel("Export","Eksport"),color=if(selected!=null)uiAccent() else AksaraUnifiedGlass.secondary) }
+            TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected!=null) { Text(uiLabel("Export","Eksport"),color=if(selected!=null)uiAccent() else AksaraUnifiedGlass.secondary) }
             TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { Text(uiLabel("Download","Muat Turun"),color=uiAccent()) }
         }
+        if(vm.storageNotice.isNotBlank())Text(vm.storageNotice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
+        val shown=listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
             error!=null -> Text(when(error){CortexPreviewRuntime.NOT_INSTALLED->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage unavailable."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
             listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
+            shown.isEmpty() -> Text(uiLabel("No matching files.","Tiada fail sepadan."),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    items(listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) },key={it.relative}) { entry ->
+                    items(shown,key={it.relative}) { entry ->
                         val active = selected?.relative == entry.relative
                         AksaraGlassSurface(Modifier.fillMaxWidth().aksaraGlobalSelectionRow(active) { if(entry.directory) onFolder(entry.relative) else selected=entry },radius=13.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
                         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -95,7 +98,6 @@ internal fun CortexStorageBrowser(
         val file = selected
         if(file!=null && !loading) {
             Text(uiLabel("Selected: ","Dipilih: ") + file.name,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp,maxLines=2)
-            if(file.bytes > 256L*1024*1024) Text(uiLabel("Export limit 256 MiB.","Had eksport 256 MiB."),color=uiAccent(),fontSize=12.sp)
             TextButton(onClick={previewPosition=null;preview=file}){Text(uiLabel("Open / Preview","Buka / Pratonton"),color=uiAccent())}
             if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text(uiLabel("Attach to Chat","Lampirkan ke Chat"),color=uiAccent())}
         }
@@ -146,7 +148,7 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
             }
         }
     }
-    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(vm::importDocument);revision++}
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(vm::importDocument)}
     val exporter=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->uri?.let{vm.exportDocument(exportPath,it)}}
     AksaraGlassModal(onClose=onClose,preferredHeight=650.dp) {
         Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

@@ -17,6 +17,7 @@ internal val humanisticProviderArtwork = AdaptiveProviders.all.associate { it.id
     "openai" to "chatgpt",
     "anthropic" to "claude",
     "claude" to "claude",
+    "google" to "gemini",
     "deepseek" to "deepseek",
     "mistral" to "mistral",
     "nvidia" to "nvidia",

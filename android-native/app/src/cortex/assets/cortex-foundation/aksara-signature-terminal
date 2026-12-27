@@ -53,6 +53,8 @@ else
 fi
 PS1='\[\e[7m\] CORTEX \[\e[0m\e[38;5;88m\] \w \[\e[0m\]$(if [[ -n $CORTEX_PROMPT_BRANCH ]]; then printf " git:%s" "$CORTEX_PROMPT_BRANCH"; fi)$(if (( CORTEX_PROMPT_EXIT != 0 )); then printf " exit:%s" "$CORTEX_PROMPT_EXIT"; fi)\n\[\e[38;5;88m\]❯ \[\e[0m\]'
 PS0='$(if [[ -n $_cortex_state && ! -L $_cortex_state ]]; then printf "busy\npid:%s\n" "$$" > "$_cortex_state"; fi 2>/dev/null)'"${PS0:-}"
+# A pasted command is not painted in inverse video: the terminal would keep that colour to the end of every line.
+bind 'set enable-active-region off' 2>/dev/null
 # Readline history completion for real shell input (Ctrl-R / Up).
 bind '"\e[A": history-search-backward' 2>/dev/null
 bind '"\e[B": history-search-forward' 2>/dev/null

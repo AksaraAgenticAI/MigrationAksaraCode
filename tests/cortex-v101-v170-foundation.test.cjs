@@ -60,7 +60,12 @@ test('elapsed duration comes from monotonic task clock; cards use observed artif
 
 test('OpenCode credentials stay independent',()=>{
  const catalog=read(kotlin+'CortexAgentCredential.kt');
- assert.match(catalog,/CortexSlot.OPENCODE->listOf\("openrouter","anthropic"\)/);
+ assert.match(catalog,/fun ids\(slot:CortexSlot\):List<String> = if\(slot==CortexSlot.OPENCODE\)all.map\{it.id\} else emptyList\(\)/);
+ // A key the app can hand to OpenCode is a key the project runner must keep out of its output.
+ const redacted=read(root+'assets/cortex-foundation/aksara-workspace').match(/os\.environ\[name\] for name in \(([^)]*)\)/)[1];
+ const variables=[...catalog.matchAll(/CortexKeyProvider\("[a-z]+","[^"]+","([A-Z_]+)"/g)].map(m=>m[1]);
+ assert.equal(variables.length,5);
+ for(const name of variables)assert.ok(redacted.includes('"'+name+'"'),name);
  assert.match(panel,/if\(providerSetup\)/);
  assert.match(panel,/AksaraGlassModal\(onClose=\{providerMenu=false\}/);
  assert.match(panel,/CortexAgentProviders.defaultModel\(slot,id\)/);
@@ -120,6 +125,8 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
  assert.match(screen,/"--rcfile", "\/usr\/local\/bin\/aksara-signature-terminal", "-i"/);
  for(const label of ['Aksara Linux • Cortex Engine Terminal','Native ELF Loader','Android Sandbox','uname -r','uname -m','git symbolic-ref','CORTEX_PROMPT_EXIT'])assert.ok(rc.includes(label));
  assert.doesNotMatch(rc,/Developer Workstation Environment|PTY Ready|Rootless|PRoot-free/);
+ // Bash paints a paste in inverse video unless told not to, and the terminal then fills the wrapped rows with it.
+ assert.match(rc,/^bind 'set enable-active-region off'/m);
  const result=require('node:child_process').spawnSync('bash',['-n',script],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);
 });
@@ -129,7 +136,7 @@ test('provider online requires successful inference; storage order and CPU are l
  assert.match(screen,/"cortex-github"[\s\S]*"cortex-packages"[\s\S]*"cortex-doctor"[\s\S]*"cortex-storage"/);
  const storage=section(screen,'internal fun CortexStorageBrowser','internal data class CortexStorageSnapshot');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
- assert.match(storage,/LaunchedEffect\(folder,resume\)/);
+ assert.match(storage,/LaunchedEffect\(folder,resume,vm\.storageRevision\)/);
  const labels=['Import','Export','Download'].map(label=>storage.search(new RegExp('Text\\((?:uiLabel\\()?"'+label+'"')));
  assert.ok(labels.every(i=>i>=0)&&labels[0]<labels[1]&&labels[1]<labels[2]);
  assert.match(screen,/Process.getElapsedCpuTime\(\)/);
@@ -188,7 +195,7 @@ test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves
   for(const token of ['textDocument/didOpen','textDocument/publishDiagnostics','missing_aksara_symbol','synthetic diagnostics verified'])assert.ok(inspection.includes(token),token);
   assert.match(engine,/val supervised=if\(kind=="engineering"\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py"\)\+command/);
   for(const token of ['"gopls", ["serve"]','"rust-analyzer", []','"typescript-language-server", ["--stdio"]','"pyright-langserver", ["--stdio"]','"--interpreter=mi2"','1-gdb-version','1^done','MI version response verified'])assert.ok(inspection.includes(token),token);
-  assert.match(engine,/kind=="engineering"\)45000/);
+  assert.match(engine,/kind in setOf\("engineering",[^)]*\)\)45000L/);
   assert.match(panel,/AksaraSemanticColour\.status\(s\.status\)/);
 });
 

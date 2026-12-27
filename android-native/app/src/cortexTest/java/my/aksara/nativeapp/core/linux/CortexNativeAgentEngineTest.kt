@@ -55,6 +55,31 @@ class CortexNativeAgentEngineTest {
         assertNull(CortexAgentProviders.variable(CortexSlot.OPENCODE,"gemini"))
         assertEquals("OPENROUTER_API_KEY",CortexAgentProviders.variable(CortexSlot.OPENCODE,"openrouter"))
     }
+    @Test fun everyKeyProviderHasOneVariableAndOneHttpsCatalog() {
+        val providers=CortexProfileRoutes.providers(CortexSlot.OPENCODE)
+        assertEquals(CortexAgentProviders.all.map{it.id},providers)
+        assertEquals(providers.size,providers.map{CortexProfileRoutes.variable(it)}.distinct().size)
+        providers.forEach{id->
+            assertTrue(CortexProfileRoutes.endpoint(id).startsWith("https://"))
+            assertTrue(CortexAgentProviders.isCredentialVariable(CortexProfileRoutes.variable(id)))
+            assertTrue(CortexProfileRoutes.validate(CortexSlot.OPENCODE,id,"$id/model"))
+            assertFalse(CortexProfileRoutes.validate(CortexSlot.OPENCODE,id,"other/model"))
+        }
+        assertFalse(CortexAgentProviders.isCredentialVariable("PATH"))
+    }
+    @Test fun aFailedEngineSaysWhatStoppedIt() {
+        fun detail(error:String)=CortexNativeAgentEngine.parse("opencode","""{"type":"error","sessionID":"ses_abc","error":$error}""")?.detail
+        assertEquals("Provider Authentication Failed",detail("""{"type":"provider.auth","status":401}"""))
+        assertEquals("Model / Provider Configuration (HTTP 404)",detail("""{"type":"provider.invalid-request","status":404}"""))
+        assertEquals("Model / Provider Configuration",detail("""{"type":"provider.no-route"}"""))
+        assertEquals("Stopped: You Declined a Command",detail("""{"type":"permission.declined"}"""))
+        assertEquals("Engine Error · compaction.failed",detail("""{"type":"compaction.failed"}"""))
+        assertEquals("Engine Error · provider.api · HTTP 500",detail("""{"type":"provider.api","status":500}"""))
+        fun step(error:String)=CortexNativeAgentEngine.parse("opencode","""{"type":"system","subtype":"cortex_opencode_step_failed","sessionID":"ses_abc","error":$error}""")
+        assertEquals("retry",step("""{"type":"provider.rate-limit","status":429}""")?.type)
+        assertEquals("Provider Quota / Rate Limit",step("""{"type":"provider.rate-limit","status":429}""")?.label)
+        assertNull(step("""{"type":"provider.auth","status":401}"""));assertNull(step("""{"type":"aborted"}"""))
+    }
     @Test fun invalidModelAndSessionAreRejected() {
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","--auto; echo","","")}
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","","","../bad/")}

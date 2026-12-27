@@ -39,9 +39,14 @@ class VerificationStream:
             inputs=state.get('input');inputs=inputs if isinstance(inputs,dict) else {}
             meta=state.get('metadata');meta=meta if isinstance(meta,dict) else {}
             code=meta.get('exitCode',meta.get('exit'))
-            self.tools.append({'tool':part.get('tool'),'engine_id':part.get('id'),
+            call=part.get('callID') or part.get('id')
+            row={'tool':part.get('tool'),'engine_id':call,
                 'status':state.get('status'),'command':inputs.get('command'),
-                'exit_code':code if type(code) is int else None})
+                'exit_code':code if type(code) is int else None}
+            # A call is reported when it starts and when it ends: one receipt, holding its latest state.
+            known=next((x for x in self.tools if call and x['engine_id']==call),None)
+            if known is None:self.tools.append(row)
+            else:known.update({k:v for k,v in row.items() if v is not None})
         if kind == 'error':
             self.failed = True
             self.events += 1

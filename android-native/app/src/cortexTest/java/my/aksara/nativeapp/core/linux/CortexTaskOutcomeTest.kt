@@ -80,7 +80,7 @@ class CortexTaskOutcomeTest {
     }
     @Test fun engineStateAndCredentialsAreHiddenButProjectDatabasesAreNot() {
         for(name in listOf(".local","auth.json","id_rsa",".git"))assertTrue(name,CortexPreviewRuntime.privateStorageName(name))
-        for(name in listOf("app.db","analytics.sqlite","server.log"))assertFalse(name,CortexPreviewRuntime.privateStorageName(name))
+        for(name in listOf("app.db","analytics.sqlite","server.log","config.yaml","config.yml","hosts.yml","backups"))assertFalse(name,CortexPreviewRuntime.privateStorageName(name))
     }
 
     @Test fun activityComesFromTheToolEventItself() {
@@ -104,6 +104,13 @@ class CortexTaskOutcomeTest {
         assertEquals("make",records[0].command);assertEquals(2,records[0].exit);assertTrue(records[0].failed);assertEquals(CortexActivityKind.COMPILE,records[0].kind)
         assertTrue(records[1].open);assertFalse(records[1].failed)
         assertEquals(listOf(CortexActivityKind.COMPILE to 1,CortexActivityKind.INSPECT to 1),CortexTaskActivity.steps(records))
+    }
+    @Test fun twoCallsOfOneToolStayApartByTheirIds() {
+        fun event(id:String,state:String,command:String="",output:String="")=requireNotNull(CortexNativeAgentEngine.parse("opencode",JSONObject().put("type","tool_use").put("sessionID","ses_a")
+            .put("part",JSONObject().put("tool","shell").put("callID",id).put("state",JSONObject().put("status",state).put("input",JSONObject().put("command",command)).put("output",output))).toString())?.record)
+        val records=listOf(event("a","running","make"),event("b","running","ls"),event("a","completed","make","built"),event("b","completed","ls","files"))
+            .fold(emptyList<CortexToolRecord>()){all,e->CortexTaskActivity.record(all,e)}
+        assertEquals(listOf("make" to "built","ls" to "files"),records.map{it.command to it.output})
     }
     @Test fun pathsComeFromStructuredInput() {
         val input=JSONObject().put("filePath","/home/app/a.py").put("command","cd /home/app && python3 a.py; cat /etc/passwd")
