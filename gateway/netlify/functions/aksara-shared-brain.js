@@ -33,22 +33,29 @@ function tokens(text){
  return String(text||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").split(/[^a-z0-9]+/)
   .map(t=>t.replace(/(?:nya|kan|lah|kah)$/,"").replace(/s$/,"")).filter(t=>t.length>=3&&!STOP.has(t));
 }
-const docs=SECTIONS.map(s=>{
+// The overview names every feature, so it is found by its title and description alone: a question about one feature
+// belongs to that feature's own section.
+const docs=SECTIONS.map((s,i)=>{
  const index=new Set(tokens(s.title+" "+s.gist));
  const list=tokens([s.title,s.title,s.gist,s.gist,s.text].join(" ")),tf=new Map();
- for(const t of list)tf.set(t,(tf.get(t)||0)+1);
+ for(const t of list)if(i||index.has(t))tf.set(t,(tf.get(t)||0)+1);
  return {tf,index,length:list.length};
 });
 const average=docs.reduce((n,d)=>n+d.length,0)/docs.length;
 const df=new Map();
 for(const d of docs)for(const t of d.tf.keys())df.set(t,(df.get(t)||0)+1);
 const idf=t=>Math.log(1+(docs.length-(df.get(t)||0)+0.5)/((df.get(t)||0)+0.5));
+// "Explain Aksara" names the product and nothing in it. Every section mentions Aksara, so ranking would pick whichever
+// repeats the name most; the answer is the overview.
+const WHOLE=new Set("aksara app application aplikasi fungsi feature ciri terang explain describe introduce cerita kenal semua all ringka penuh lengkap".split(" "));
+function wholeProduct(terms){return terms.includes("aksara")&&terms.every(t=>WHOLE.has(t));}
 // Ranked retrieval fallback. A section is returned only with real lexical evidence:
 // at least two distinct query terms, one term that is rare in the corpus, or a short
 // question whose every content word is in the section's own title and description.
 function rank(query,{limit=4,min=3.2}={}){
  const terms=[...new Set(tokens(query))];
  if(!terms.length)return [];
+ if(wholeProduct(terms))return [SECTIONS[0].id];
  const scored=[];
  docs.forEach((d,i)=>{
   let score=0,hits=0,rare=false,described=0;const parts=new Map();
@@ -105,7 +112,8 @@ function identityFor(r){
  let ids=Array.isArray(r?.knowledgeIds)?r.knowledgeIds:null;
  if(!ids&&r?.purpose==="chat"){
   const lastUser=[...(r.history||[])].reverse().find(m=>m.role==="user")?.content||"";
-  ids=rank(String(r.q||"")+" "+String(lastUser).slice(0,400));
+  const question=String(r.q||"");
+  ids=wholeProduct(tokens(question))?rank(question):rank(question+" "+String(lastUser).slice(0,400));
  }
  return [CORE,knowledgeText(ids)].filter(Boolean).join("\n\n");
 }

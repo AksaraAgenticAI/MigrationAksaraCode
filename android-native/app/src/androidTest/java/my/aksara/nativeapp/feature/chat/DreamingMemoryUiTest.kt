@@ -87,4 +87,18 @@ class DreamingMemoryUiTest {
         compose.onAllNodesWithText("Forget").onLast().performClick();compose.waitForIdle()
         assertFalse(notes.contains("kopi"));assertTrue(notes.contains(name))
     }
+
+    @Test fun dreamingMemoryHasARowOfItsOwnAndReportIsLast(){
+        compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
+        fun top(text:String)=compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Report a Problem")>top("About"))
+        compose.onNodeWithText("Dreaming Memory").performScrollTo().performClick()
+        for(text in listOf("Memory","About Me","Dream History","Clear Memory"))compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        keep("settings-page")
+        // Back leads to Settings, not to Chat.
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onAllNodesWithText("Chat").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("Session").assertExists()
+        listOf("Memory","Dreaming Memory","Clear Memory").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
 }

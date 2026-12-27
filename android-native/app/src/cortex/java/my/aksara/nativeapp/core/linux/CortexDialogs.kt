@@ -354,8 +354,8 @@ internal fun CortexDialogState.SettingsMenu() {
     AksaraSettingsCluster {
         AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
         AksaraSettingsRow("Update","download",{dialog="Settings:Update"},iconColor=AksaraUnifiedGlass.primary)
-        AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
         AksaraSettingsRow(uiLabel("About","Tentang"),"info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
+        AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
     }
 }
 

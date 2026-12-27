@@ -9,18 +9,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.library.EditorialHeader
 
 /** A refresh that was asked for, on whichever page: the Dynamic Island says so while it runs, and briefly when it failed. */
 internal object PageRefresh {
     const val MODULE="page.refresh"
+    private val refreshes=Refreshes({NativeRuntimeBus.publish(MODULE,it)}){NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.REFRESH_FAILED)}
+    /** Reads everything that was asked for at the same time; each says whether it came back new. */
+    suspend fun run(vararg reads:suspend()->Boolean)=refreshes.run(*reads)
+}
+/** Running until the last read of the last refresh is over, and failed when any part of one was not new. */
+internal class Refreshes(private val status:(String)->Unit,private val failed:()->Unit) {
     private val running=AtomicInteger()
-    /** [read] says whether everything it asked for came back new. */
-    suspend fun run(read:suspend()->Boolean) {
-        if(running.incrementAndGet()==1)NativeRuntimeBus.publish(MODULE,"running")
-        val fresh=try { read() } finally { if(running.decrementAndGet()==0)NativeRuntimeBus.publish(MODULE,"ok") }
-        if(!fresh)NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.REFRESH_FAILED)
+    suspend fun run(vararg reads:suspend()->Boolean) {
+        if(running.incrementAndGet()==1)status("running")
+        val fresh=try { coroutineScope{reads.map{read->async{read()}}.awaitAll()}.all{it} } finally { if(running.decrementAndGet()==0)status("ok") }
+        if(!fresh)failed()
     }
 }
 

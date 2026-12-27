@@ -70,7 +70,7 @@ test('quote selection creates assistant-only local receipt and retains session b
 test('existing Adaptive selector is shared with memory and voice',()=>{
  const selector=read(chat+'AksaraModeSegments.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.match(selector,/AksaraGlobalSelector\(labels,selected,enabled/);
- assert.match(settings,/AksaraSettingsSwitch\(uiLabel\("Memory","Memori"\),state\.memoryEnabled,\{onMemory\(it,state\.memoryNotes\)\},canEdit/);
+ assert.match(read(chat+'AksaraMemoryContent.kt'),/AksaraSettingsSwitch\(uiLabel\("Memory","Memori"\),state\.memoryEnabled,\{onMemory\(it,state\.memoryNotes\)\},state\.loaded&&!state\.busy/);
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
  assert.doesNotMatch(voice,/AksaraGlobalSelector\(VoicePersonalities/);

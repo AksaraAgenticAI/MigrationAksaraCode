@@ -110,12 +110,12 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
                 else LaunchedEffect(line,state.loaded){if(state.loaded)onPage(MemoryPages.parent(page))}
             }
             group!=null->MemoryList(state,group,MemoryBook.of(entries,group),onPage)
-            else->DreamingHome(state,entries,onPage)
+            else->DreamingHome(state,entries,onPage,onMemory)
         }
     }
 }
 
-@Composable private fun DreamingHome(state:ChatState,entries:List<MemoryBook.Entry>,onPage:(String)->Unit){
+@Composable private fun DreamingHome(state:ChatState,entries:List<MemoryBook.Entry>,onPage:(String)->Unit,onMemory:(Boolean,String)->Unit){
     val runtime by NativeRuntimeBus.state.collectAsState()
     val reading=runtime.latest["dreaming.memory"]?.status=="running"
     val last=state.learning.dreams.lastOrNull()
@@ -131,15 +131,13 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
                 DreamCount(entries.count{it.dream!=null},uiLabel("From answers","Dari jawapan"),Modifier.weight(1f))
                 DreamCount(state.learning.pendingSources,uiLabel("Waiting","Menunggu"),Modifier.weight(1f))
             }
-            AksaraText(if(state.memoryEnabled)uiLabel("When the app is open and quiet, Aksara reads finished chats and keeps what is useful. The memory is stored on this phone; relevant parts go to the AI provider you use.",
-                    "Masa app terbuka dan senyap, Aksara baca chat yang dah siap dan simpan yang berguna. Memori disimpan dalam telefon ini; bahagian berkaitan dihantar ke provider AI yang kau guna.")
-                else uiLabel("Turn Memory on under Chat to use it.","Hidupkan Memori di bawah Chat untuk guna."),size=13f,line=19f,textAlign=TextAlign.Center)
         }
     }
-    if(!state.loaded||!state.memoryEnabled)return
     AksaraSettingsCluster {
-        AksaraSettingsRow(uiLabel("About Me","Tentang Aku"),"account",{onPage(MemoryPages.ABOUT)})
+        AksaraSettingsSwitch(uiLabel("Memory","Memori"),state.memoryEnabled,{onMemory(it,state.memoryNotes)},state.loaded&&!state.busy,"memory")
+        if(state.loaded&&state.memoryEnabled)AksaraSettingsRow(uiLabel("About Me","Tentang Aku"),"account",{onPage(MemoryPages.ABOUT)})
     }
+    if(!state.loaded||!state.memoryEnabled)return
     val groups=MemoryBook.Group.entries.map{it to MemoryBook.of(entries,it)}.filter{it.second.isNotEmpty()}
     if(groups.isNotEmpty()){
         AksaraGroupLabelStart(uiLabel("What Aksara Remembers","Apa Aksara Ingat"))

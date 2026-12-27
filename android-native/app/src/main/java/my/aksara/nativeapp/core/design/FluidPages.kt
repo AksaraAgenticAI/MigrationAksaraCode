@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -127,18 +129,29 @@ internal class FluidPages(private val scope: CoroutineScope) {
 internal val LocalFluidPages = staticCompositionLocalOf<FluidPages?> { null }
 internal val LocalFluidPage = staticCompositionLocalOf<FluidPages.Page?> { null }
 
+/**
+ * A layer that is there only while something moves. Compose (1.12) keeps the inverse of the last scale of a layer that
+ * comes to rest at exactly 1 and hands it out from the second question on, so glass inside the page would go on showing
+ * the scene as large as when the page was small. Without the layer there is nothing old to hand out.
+ */
+internal fun Modifier.whileMoving(moving: () -> Boolean, layer: GraphicsLayerScope.() -> Unit) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { if (moving()) placeable.placeWithLayer(0, 0, layerBlock = layer) else placeable.place(0, 0) }
+}
+
 /** One page in its motion. A page on its way out keeps its picture but takes no touch; its own button brings it back. */
 @Composable internal fun FluidPageFrame(pages: FluidPages, page: FluidPages.Page, still: Boolean, onReopen: () -> Unit, content: @Composable () -> Unit) {
     val reopen by rememberUpdatedState(onReopen)
-    Box(Modifier.fillMaxSize().graphicsLayer {
+    val moving = remember(page) { derivedStateOf { page.shown.value != 1f } }
+    Box(Modifier.fillMaxSize().whileMoving({ moving.value }) {
         val shown = page.shown.value
         alpha = FluidMotion.alpha(shown)
-        if (still) return@graphicsLayer
+        if (still) return@whileMoving
         val from = page.origin
         val scale = FluidMotion.scale(shown, from != null)
         scaleX = scale; scaleY = scale
         if (from != null && size.width > 0f && size.height > 0f) transformOrigin = TransformOrigin((from.x / size.width).coerceIn(0f, 1f), (from.y / size.height).coerceIn(0f, 1f))
-    }.then(if (page.live) Modifier else Modifier.clearAndSetSemantics { })) {
+    }.graphicsLayer().then(if (page.live) Modifier else Modifier.clearAndSetSemantics { })) {
         CompositionLocalProvider(LocalFluidPages provides pages, LocalFluidPage provides page, content = content)
     }
     if (!page.live) Box(Modifier.fillMaxSize().pointerInput(page) {

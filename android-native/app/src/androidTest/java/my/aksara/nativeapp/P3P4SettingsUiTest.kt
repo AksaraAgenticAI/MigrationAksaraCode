@@ -30,7 +30,7 @@ class P3P4SettingsUiTest {
     }
     @Test fun directoryUsesTheCurrentNamesWithoutStatusLabels(){
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
-        listOf("AI Models","Notification","Customize","Audio","Privacy","Update","Report a Problem","About").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("AI Models","Notification","Dreaming Memory","Customize","Audio","Privacy","Update","Report a Problem","About").forEach { compose.onNodeWithText(it).assertExists() }
         listOf("Voice & Audio","Chat & Attachments","Unverified","Prayer Times").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         // The name of an account that nobody has named, at the top; never a status of a row.
         compose.onAllNodesWithText("Developer",useUnmergedTree=true).assertCountEquals(1)
