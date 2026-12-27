@@ -170,6 +170,21 @@ test("when ILMU says how long it is busy, everybody waits that long and not long
  });
 });
 
+test("an answer that is still being written when time runs out is closed as incomplete, not cut off",async()=>{
+ const frame=content=>new TextEncoder().encode("data: "+JSON.stringify(chunk(Ilmu.FAST,{content}))+"\n\n");
+ let stopped=false;
+ const endless=()=>{let timer;return new Response(new ReadableStream({start(c){timer=setInterval(()=>c.enqueue(frame("kata ")),50);},cancel(){stopped=true;clearInterval(timer);}}),{headers:{"content-type":"text/event-stream"}});};
+ await using({fetch:async()=>endless()},async store=>{
+  let shown="";const deadline=Date.now()+1700;
+  await Credentials.run({body:body(),headers:{}},async()=>{
+   const out=await Router.complete({system:"s",history:[],question:"q",maxTokens:null,only:["ilmu"],reasoningLevel:"low",attachIdentity:false,onDelta:t=>{shown+=t;},deadline,timeoutMs:1700});
+   assert.equal(out.partial,true);assert.match(shown,/^(kata )+/);assert.ok(out.reply.startsWith(shown.trim()));return {body:"{}"};
+  });
+  assert.ok(Date.now()<deadline);assert.ok(stopped,"nothing more is generated or paid for");
+  assert.deepEqual(only(store).held,{},"the ledger is settled");
+ });
+});
+
 test("spent credit rests ILMU without repeated requests, and it leads again by itself once the credit is back",async t=>{
  // One phone: the same credential revision each time, and the route memory the app keeps between requests.
  const phone=revision(900);

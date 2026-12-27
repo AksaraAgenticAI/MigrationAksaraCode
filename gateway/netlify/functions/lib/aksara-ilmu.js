@@ -14,7 +14,10 @@ const MODELS=Object.freeze({
  [REASONING]:Object.freeze({input:.55,cached:.10,output:1.85,reasoning:true,forcedTools:false,json:false})
 });
 const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://api.ilmu.ai/v1/chat/completions",model:FAST});
-const MAX_OUTPUT_TOKENS=32768,MAX_LEASE_MS=120000,MICRO=1e6;
+// More than ILMU can write before a function has to end (measured: up to some 230 tokens a second). It is not a limit
+// on answers, but an interrupted answer is booked at this size.
+const MAX_OUTPUT_TOKENS=16384;
+const MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
 const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
 const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,5,0,10000);

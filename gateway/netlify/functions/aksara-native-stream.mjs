@@ -12,6 +12,9 @@ const MAX_BODY=5400000;
 // connection observably alive so no intermediary closes an idle stream before the terminal frame. Clients
 // ignore unknown frame types; a heartbeat is never treated as answer text.
 export const HEARTBEAT_MS=8000;
+// Netlify documents 60 seconds for a streaming function, but ended this site's at 30 without a word (measured
+// 2026-12-27): no answer, no error, and nothing settled in ILMU's ledger. Raise the variable once Netlify allows more.
+const limitMs=()=>{const seconds=Number(process.env.AKSARA_STREAM_LIMIT_SECONDS);return 1000*(seconds>=20&&seconds<=60?seconds:30);};
 export async function readNativeBody(request,limit=MAX_BODY){
  if(!request.body)return "";
  const reader=request.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
@@ -69,9 +72,8 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     if(abort.signal.aborted)return;
     emit({type:"start",version:1});
     beat();
-    // Current Functions streaming limit is 60s. Reserve platform/serialization
-    // overhead and account for request upload time; never trust a client deadline.
-    const streamBudget=Math.max(1,Math.min(process.env.AKSARA_CLOUD_MIGRATION==="preview"?44000:50000,55000-(Date.now()-ingressStarted)));
+    // Reserve platform/serialization overhead and account for request upload time; never trust a client deadline.
+    const streamBudget=Math.max(1,Math.min(process.env.AKSARA_CLOUD_MIGRATION==="preview"?44000:50000,limitMs()-1500-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     let timeout;
     timeout=setTimeout(()=>{

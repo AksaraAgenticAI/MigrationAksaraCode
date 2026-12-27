@@ -6,7 +6,7 @@ const Credentials=require("./lib/adaptive-credentials");
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
-const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,visibleContent,replyPrefix}=require("./lib/aksara-transport");
+const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,visibleContent,replyPrefix,timeIsUp}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 // Attribution header only; deployments may override it without code changes.
 function openRouterReferer(){return String(Credentials.env().OPENROUTER_REFERER||"").trim()||String(Credentials.env().ALLOWED_ORIGIN||"").trim()||"https://aksara-native-gateway.netlify.app";}
@@ -406,6 +406,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       // Guard classifier prefixes, but do not hold 160 characters of an ordinary answer.
       if((!unified||modelReported||boundUnifiedModel)&&!blockedClassifierPrefix(full)&&full.length>sent){
        emitted=true;onDelta(full.slice(sent));sent=full.length;
+       if(format!=="json"&&timeIsUp(deadline))localOutputLimit=true;
       }
      }
      // Accept optional trailing usage within a single short terminal window.

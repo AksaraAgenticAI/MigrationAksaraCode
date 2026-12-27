@@ -354,8 +354,9 @@ test("native gateway wraps an active long answer as NDJSON without replay or a c
   let pending=[],pings=0;
   const next=async()=>{while(true){if(pending.length){const f=pending.shift();if(f.type==="ping"){pings++;continue;}return f;}const chunk=await reader.read();if(chunk.done)return null;pending.push(...decoder.decode(chunk.value).split("\n").filter(Boolean).map(line=>JSON.parse(line)));}};
   assert.equal((await next()).type,"start");
-  assert.ok(incoming.streamDeadline>Date.now()+31000);
-  for(let i=0;i<31;i++){t.mock.timers.tick(1000);await Promise.resolve();}
+  // The platform ended this site's streams at 30 seconds, so the answer has to be over before that.
+  assert.ok(incoming.streamDeadline>Date.now()+24000&&incoming.streamDeadline<=Date.now()+27000);
+  for(let i=0;i<25;i++){t.mock.timers.tick(1000);await Promise.resolve();}
   incoming.onDelta("sebahagian");assert.equal((await next()).type,"delta");
   assert.ok(pings>=3,"an idle buffered stream emits heartbeats before the first token");
   t.mock.timers.tick(1000);

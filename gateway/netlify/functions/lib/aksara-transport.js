@@ -146,7 +146,10 @@ function visibleContent(content){
 function finalizeReply(text,limit,partial=false,format="default"){
  if(format==="json"&&(partial||text.length>limit))throw Object.assign(new Error("Structured reply exceeds output envelope or is incomplete"),{status:502,reason:"output_limit"});
  if(text.length<=limit&&!partial)return {reply:text,partial:false};
- const marker=say("\n\n[The output or session limit was reached; the answer is incomplete.]","\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]");
+ const marker=say("\n\n[The time, output or session limit was reached; the answer is incomplete.]","\n\n[Had masa, output atau sesi dicapai; jawapan belum lengkap.]");
  return {reply:replyPrefix(text,limit-marker.length)+marker,partial:true};
 }
-module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
+/** An answer that is still being written this close to the end is closed properly, as an incomplete one that is kept. */
+const CLOSING_MS=1000;
+const timeIsUp=deadline=>deadline-Date.now()<CLOSING_MS;
+module.exports={timeIsUp,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};

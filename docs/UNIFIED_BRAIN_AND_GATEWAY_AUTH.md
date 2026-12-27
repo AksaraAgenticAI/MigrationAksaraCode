@@ -89,7 +89,7 @@ any other setup.
   bounds the loss are the daily and monthly limits below, the number of requests at once and the gateway's ordinary rate limits.
 - Netlify variables: `ILMU_API_KEY` (the key from the ILMU console). Optional: `ILMU_DAILY_LIMIT_MYR` (default 5), `ILMU_DAILY_LIMIT_PER_IP_MYR` (default 5),
   `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
-  `ILMU_MAX_CONCURRENT` (default 6). Set them for Production only. A deploy must follow a change.
+  `ILMU_MAX_CONCURRENT` (default 6), `AKSARA_STREAM_LIMIT_SECONDS` (default 30, at most 60: how long Netlify lets the streaming function run. Netlify documents 60, but on 2026-12-27 it ended this site's at 30; raise it only once a longer answer is seen to arrive). Set them for Production only. A deploy must follow a change.
 - The key stays on the gateway. A caller cannot send an ILMU key of its own, and the app holds none.
 - The app asks the gateway first while ILMU can answer. While it rests, or when the gateway has no key, the app chooses between
   the gateway and the public endpoints by measurement, exactly as it does without ILMU.

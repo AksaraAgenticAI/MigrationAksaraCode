@@ -1,4 +1,6 @@
 package my.aksara.nativeapp.feature.chat
+import my.aksara.nativeapp.core.network.NativeRequestPolicy
+import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.network.NativeCognitivePlan
 import org.junit.Assert.*
 import org.junit.Test
@@ -23,12 +25,16 @@ class NativeV5ContractTest{
   }
   assertNull(NativeIdentity.answer("Model apa kau guna sekarang?"))
  }
- @Test fun adaptiveModeSelectsExistingStrategyWithoutChangingExplicitModes(){
+ @Test fun theChosenThinkingModeReachesTheProviderWhateverTheLengthOfTheMessage(){
   assertEquals("adaptive",ChatState().mode)
-  assertEquals("cahaya",NativeCognitivePlan.resolveMode("adaptive","hai",null))
-  assertEquals("gelap",NativeCognitivePlan.resolveMode("adaptive","x".repeat(300),null))
-  assertEquals("cahaya",NativeCognitivePlan.resolveMode("cahaya","audit Kotlin",null))
-  assertEquals("gelap",NativeCognitivePlan.resolveMode("gelap","hai",null))
+  // Autonomous used to travel as Quick Thinking up to 220 characters and as Deep Reasoning above that.
+  val long=(1..30).map{Message("m$it",if(it%2==0)"assistant" else "user","mesej $it")}
+  for((mode,effort) in listOf("cahaya" to "low","adaptive" to "medium","gelap" to "high"))
+   for(question in listOf("hai","x".repeat(300)))for(history in listOf(emptyList(),long)){
+    val payload=ChatPayload.chatPayload(question,history,mode,"",false,"",emptyList())
+    assertEquals(mode,payload.getString("thoughtMode"))
+    assertEquals(effort,NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan").getString("effort"))
+   }
   assertTrue(my.aksara.nativeapp.core.design.isKnownAksaraIcon("person-outline"))
  }
  @Test fun latestMemoryWins(){
