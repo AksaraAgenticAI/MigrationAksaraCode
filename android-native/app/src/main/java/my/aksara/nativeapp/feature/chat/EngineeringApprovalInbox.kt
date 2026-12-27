@@ -43,17 +43,26 @@ internal object EngineeringApprovalInbox {
         }
         require(approval.agent=="opencode")
         val job=File(dir,approval.agent+"-"+approval.job+".json")
-        require(job.isFile&&!Files.isSymbolicLink(job.toPath())&&job.length() in 1..16384)
-        val record=JSONObject(Files.newInputStream(job.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS).use{String(it.readNBytes(16385),Charsets.UTF_8)})
-        require(record.optString("job_id")==approval.job&&record.optString("state")=="admitted"&&record.optString("session_id")==approval.session)
+        require(admitted(job,approval))
         val target=File(dir,approval.agent+"-"+approval.job+"-decision-"+approval.nonce+".json")
         if(target.exists()||Files.isSymbolicLink(target.toPath()))return@withContext false
         val temp=File.createTempFile(".native-decision-",".json",dir)
         try{
             temp.writeText(JSONObject().put("job",approval.job).put("nonce",approval.nonce).put("choice",choice).toString())
             // The first decision stands; a later one never replaces it.
-            LinuxPublishOnce.publish(temp,target)
+            LinuxPublishOnce.publish(temp,target)&&stillOpen(job,target,approval)
         }finally{temp.delete()}
     }
+    private fun admitted(job:File,approval:EngineeringApproval):Boolean {
+        if(!job.isFile||Files.isSymbolicLink(job.toPath())||job.length() !in 1..16384)return false
+        val record=JSONObject(Files.newInputStream(job.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS).use{String(it.readNBytes(16385),Charsets.UTF_8)})
+        return record.optString("job_id")==approval.job&&record.optString("state")=="admitted"&&record.optString("session_id")==approval.session
+    }
+    /**
+     * The Linux side ends a job under a lock Android cannot take, and removes the job before its decisions. A job that is
+     * gone after the decision was written can therefore no longer read it: the decision is taken back, not acknowledged.
+     */
+    internal fun stillOpen(job:File,decision:File,approval:EngineeringApproval):Boolean=
+        runCatching{admitted(job,approval)}.getOrDefault(false).also{open->if(!open)decision.delete()}
 
 }

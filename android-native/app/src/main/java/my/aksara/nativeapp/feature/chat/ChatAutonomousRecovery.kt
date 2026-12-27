@@ -18,7 +18,7 @@ internal object ChatAutonomousRecovery {
             val artifact=if(status!=null)AutonomousArtifacts.lookup(context,m.id)else null
             if(artifact!=null){
                 val detail=if(artifact.kind==AutonomousCore.Kind.ZIP)AutonomousWorkspace.bundleSummary(artifact.file)+"\n" else ""
-                m.copy(text=appText("**Aksara Autonomous · result ready**\n\n","**Aksara Autonomous · hasil tersedia**\n\n")+artifact.file.name+" · "+artifact.file.length()+" bytes\n"+detail+appText("Use Save or Share.","Gunakan Save atau Share."),incomplete=false,provider="aksara_local",model=AutonomousTaskMessage.RESTORED,toolsUsed=listOf("autonomous.artifact"))
+                m.copy(text=AutonomousWorkspace.resultTitle(artifact.file)+"\n\n"+artifact.file.name+" · "+artifact.file.length()+" bytes\n"+detail+appText("Use Save or Share.","Gunakan Save atau Share."),incomplete=false,provider="aksara_local",model=AutonomousTaskMessage.RESTORED,toolsUsed=listOf("autonomous.artifact"))
             }else if(status in setOf("failed","cancelled","interrupted","complete","recoverable","unknown","recovered")){
                 m.copy(text="Autonomous · "+status+"\nID: "+m.id,
                     incomplete=false,provider="aksara_local",model=AutonomousTaskMessage.RESTORED)

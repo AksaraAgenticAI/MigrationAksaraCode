@@ -282,6 +282,10 @@ fun StudioContent() {
         preview=StudioPreview(bitmap,if(record.engine=="LOCAL")StudioEngine.LOCAL else StudioEngine.CLOUD,record.model,record.prompt,record.durationMs,record.ratio,record.quality,record.seed,record.style)
         if(studioDialog==null)studioDialog="viewer"
     }catch(e:CancellationException){throw e}catch(_:Exception){message=localized("Could not read image.","Imej tidak dapat dibaca.")}}}
+    fun remove(work:suspend()->Unit){scope.launch{
+        try{work();message=""}catch(e:CancellationException){throw e}catch(_:Exception){message=localized("Not everything could be deleted. Try again.","Tidak semua dapat dipadam. Cuba lagi.")}
+        try{records=store.list()}catch(e:CancellationException){throw e}catch(_:Exception){}
+    }}
     fun usePrompt(record:StudioRecord){prompt=record.prompt;selectModel(cloudModelId(record.model)?:"klein");ratio=if(model=="klein"&&record.ratio in StudioRules.cloudRatios)record.ratio else "1:1";quality=record.quality.takeIf{it in StudioRules.cloudQualities}?:"balanced";style=record.style;seedDraft=if(model=="klein")record.seed?.toString().orEmpty() else "";prefs.edit().putString("ratio",ratio).putString("quality",quality).apply();page=StudioPage.GENERATE.name}
     val editorAvailable=remember(context){StudioEditor.available(context)}
     fun edit(item:StudioPreview){scope.launch{try{StudioEditor.open(context,item.bitmap)}catch(e:CancellationException){throw e}catch(_:Exception){message=localized("Editor could not be opened.","Editor tidak dapat dibuka.")}}}
@@ -427,8 +431,8 @@ fun StudioContent() {
             }
         }
         "ideas"->StudioIdeas({prompt=it;studioDialog=null;page=StudioPage.GENERATE.name},{studioDialog=null})
-        "delete"->confirmDelete?.let{id->StudioConfirm(uiLabel("Delete this Studio work?","Padam karya ini daripada Studio?"),{confirmDelete=null;studioDialog=null;scope.launch{store.delete(id);records=store.list()}},{confirmDelete=null;studioDialog=null})}
-        "clear"->StudioConfirm(uiLabel("Clear Studio history? Exported images are kept.","Kosongkan sejarah Studio? Imej eksport kekal."),{studioDialog=null;scope.launch{store.clear();records=emptyList()}},{studioDialog=null})
+        "delete"->confirmDelete?.let{id->StudioConfirm(uiLabel("Delete this Studio work?","Padam karya ini daripada Studio?"),{confirmDelete=null;studioDialog=null;remove{store.delete(id)}},{confirmDelete=null;studioDialog=null})}
+        "clear"->StudioConfirm(uiLabel("Clear Studio history? Exported images are kept.","Kosongkan sejarah Studio? Imej eksport kekal."),{studioDialog=null;remove{store.clear()}},{studioDialog=null})
         "viewer"->preview?.let{StudioViewer(it.bitmap,onEdit=if(editorAvailable)({studioDialog=null;edit(it)}) else null){studioDialog=null}}
     }
     Spacer(Modifier.height(12.dp))

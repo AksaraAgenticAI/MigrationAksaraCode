@@ -217,6 +217,11 @@ class AutonomousWorkspaceTest {
             assertFalse(AutonomousWorkspace.partial(bundle("b.zip","""{"state":"complete"}""")))
             assertFalse(AutonomousWorkspace.partial(bundle("c.zip",null)))
             assertFalse(AutonomousWorkspace.partial(File(dir,"missing.zip")))
+            fun title(name:String,manifest:String?)=AutonomousWorkspace.resultTitle(bundle(name,manifest))
+            assertTrue(title("d.zip","""{"state":"partial"}""").contains("partial result"))
+            assertTrue(title("e.zip","""{"state":"complete"}""").contains("result ready"))
+            for(unreadable in listOf(null,"{broken","{}"))assertTrue(title("f.zip",unreadable).contains("not verified"))
+            assertTrue(AutonomousWorkspace.resultTitle(File(dir,"g.mp4")).contains("result ready"))
         }finally{dir.deleteRecursively()}
     }
 

@@ -323,8 +323,8 @@ fun GenerateVideoContent() {
     when (dialog) {
         "fullscreen" -> jobs.firstOrNull { it.id == selectedId }?.outputPath?.takeIf { File(it).isFile }?.let { VideoFullscreen(it) { dialog = null } } ?: run { dialog = null }
         "reference" -> referenceBitmap?.let { bmp -> my.aksara.nativeapp.feature.studio.StudioViewer(bmp, uiLabel("Reference image", "Imej rujukan")) { dialog = null } } ?: run { dialog = null }
-        "delete" -> StudioConfirm(uiLabel("Delete this video? Saved copies in Movies are kept.", "Padam video ini? Salinan dalam Movies kekal."), { selectedId?.let(engine::delete); selectedId = null; dialog = null }, { dialog = null })
-        "clear" -> StudioConfirm(uiLabel("Clear finished history? Saved copies in Movies are kept.", "Kosongkan sejarah selesai? Salinan dalam Movies kekal."), { jobs.filter { !it.state.active }.forEach { engine.delete(it.id) }; dialog = null }, { dialog = null })
+        "delete" -> StudioConfirm(uiLabel("Delete this video? Saved copies in Movies are kept.", "Padam video ini? Salinan dalam Movies kekal."), { if (selectedId?.let(engine::delete) == false) message = "The video could not be deleted. Try again." else selectedId = null; dialog = null }, { dialog = null })
+        "clear" -> StudioConfirm(uiLabel("Clear finished history? Saved copies in Movies are kept.", "Kosongkan sejarah selesai? Salinan dalam Movies kekal."), { if (jobs.filter { !it.state.active }.count { !engine.delete(it.id) } > 0) message = "Not everything could be deleted. Try again."; dialog = null }, { dialog = null })
         "templates" -> AksaraNativeGlassDialog(onDismissRequest = { dialog = null }) {
             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp, role = LiquidGlassRole.Modal, border = Color.Transparent) {
                 Column(Modifier.heightIn(max = 580.dp).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

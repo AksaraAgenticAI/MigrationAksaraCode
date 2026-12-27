@@ -17,6 +17,22 @@ class CortexNativeAgentEngineTest {
         assertNull(CortexNativeAgentEngine.parse("opencode",event.put("nonce",nonce).put("command","x".repeat(8001)).toString()))
     }
 
+    @Test fun aDecisionWrittenAfterItsJobEndedIsTakenBack() {
+        val dir=java.nio.file.Files.createTempDirectory("approval").toFile()
+        try{
+            val approval=my.aksara.nativeapp.feature.chat.EngineeringApproval("a".repeat(32),"b".repeat(32),"s","p","ls","",false,"opencode")
+            val job=java.io.File(dir,"job.json");val decision=java.io.File(dir,"decision.json")
+            fun open(record:String?):Boolean{
+                if(record==null)job.delete() else job.writeText(record)
+                decision.writeText("{}")
+                return my.aksara.nativeapp.feature.chat.EngineeringApprovalInbox.stillOpen(job,decision,approval)
+            }
+            fun record(session:String)=JSONObject().put("job_id",approval.job).put("state","admitted").put("session_id",session).toString()
+            assertTrue(open(record("s")));assertTrue(decision.exists())
+            for(ended in listOf(null,record("other"),"{broken")){assertFalse(open(ended));assertFalse(decision.exists())}
+        }finally{dir.deleteRecursively()}
+    }
+
     @Test fun installEventsAreAllowlisted() {
         assertEquals("download",CortexNativeAgentEngine.parse("opencode","@AKSARA_STAGE\tdownload\tcompleted")?.label)
         assertNull(CortexNativeAgentEngine.parse("opencode","@AKSARA_STAGE\tfake\tcompleted"))

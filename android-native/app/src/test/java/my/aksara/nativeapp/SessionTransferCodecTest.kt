@@ -64,4 +64,10 @@ class SessionTransferCodecTest {
         assertTrue(my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(result).isEmpty())
         assertTrue(my.aksara.nativeapp.feature.chat.LocalChatRoute.cloudSafeHistory(result).isEmpty())
     }
+    @Test fun anExportSaysWhenItIsTooLargeToComeBack() {
+        fun rows(count:Int)=(0 until count).map{Message("m$it","user","t",it.toLong())}
+        assertTrue(SessionTransferCodec.importable(SessionTransferCodec.encode(rows(8000),listOf("m0"))))
+        assertFalse(SessionTransferCodec.importable(SessionTransferCodec.encode(rows(8001),listOf("m0"))))
+        assertFalse(SessionTransferCodec.importable(SessionTransferCodec.encode(listOf(Message("a","user","x".repeat(100_001),1)),listOf("a"))))
+    }
 }

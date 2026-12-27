@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +40,8 @@ internal class VideoGenerationEngine(
     private val publish: (String, String) -> Unit = { _, _ -> },
 ) {
     private val running = java.util.concurrent.ConcurrentHashMap<String, Job>()
+    /** Requests whose answer is still open. The provider may already have accepted, and charged for, any of them. */
+    private val submitting = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val mutable = MutableStateFlow(store.list())
     val jobs: StateFlow<List<VideoJob>> = mutable.asStateFlow()
 
@@ -78,7 +81,7 @@ internal class VideoGenerationEngine(
     /** Retries a failed or cancelled job with the same request; never duplicates an active one. */
     fun retry(id: String): Boolean {
         val job = store.get(id) ?: return false
-        if (job.state !in setOf(VideoJobState.FAILED, VideoJobState.CANCELLED)) return false
+        if (job.state !in setOf(VideoJobState.FAILED, VideoJobState.CANCELLED) || id in submitting) return false
         if (store.list().any { it.id != id && it.idempotencyKey == job.idempotencyKey && it.state.active }) return false
         store.update(id) { it.transition(VideoJobState.QUEUED, clock()) { copy(remoteId = null, progressPercent = null, error = null, retryable = false) } }
         refresh()
@@ -92,16 +95,17 @@ internal class VideoGenerationEngine(
         running.remove(id)?.cancel()
         scope.launch {
             withContext(NonCancellable) {
-                job.remoteId?.let { remote -> runCatching { providers(job.providerId)?.cancel(remote) } }
+                // Settled first: a handle that arrives from here on finds a cancelled job and is cancelled by its own request.
                 settle(id, VideoJobState.CANCELLED, null, retryable = true)
+                store.get(id)?.remoteId?.let { remote -> runCatching { providers(job.providerId)?.cancel(remote) } }
             }
         }
     }
 
-    fun delete(id: String) {
+    /** False when a file of the job could not be removed; the job then stays in the list. */
+    fun delete(id: String): Boolean {
         running.remove(id)?.cancel()
-        store.delete(id)
-        refresh()
+        return store.delete(id).also { refresh() }
     }
 
     /**
@@ -112,7 +116,9 @@ internal class VideoGenerationEngine(
         store.list().filter { it.state.active && running[it.id] == null }.forEach { job ->
             when {
                 providers(job.providerId) == null -> settle(job.id, VideoJobState.FAILED, "Provider is no longer configured", retryable = true)
-                job.remoteId == null -> settle(job.id, VideoJobState.FAILED, "Interrupted before the provider accepted the request", retryable = true)
+                job.remoteId == null -> settle(job.id, VideoJobState.FAILED,
+                    if (job.state == VideoJobState.QUEUED) "Interrupted before the request was sent"
+                    else "Interrupted while sending. The provider may have accepted it; check your provider account before a retry", retryable = true)
                 else -> {
                     // A killed download/validation restarts from the provider status; partial bytes are discarded.
                     if (job.state == VideoJobState.DOWNLOADING || job.state == VideoJobState.VALIDATING) {
@@ -128,13 +134,15 @@ internal class VideoGenerationEngine(
 
     private fun launch(id: String) {
         if (running[id]?.isActive == true) return
-        val job = scope.launch {
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try { execute(id) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { settle(id, VideoJobState.FAILED, e.message ?: "Video generation failed", retryable = true) }
-            finally { running.remove(id) }
         }
         running[id] = job
+        // Only this attempt leaves; a retry may already have taken its place.
+        job.invokeOnCompletion { running.remove(id, job) }
+        job.start()
     }
 
     private suspend fun execute(id: String) {
@@ -143,9 +151,19 @@ internal class VideoGenerationEngine(
         if (job.remoteId == null) {
             job = store.update(id) { it.transition(VideoJobState.SUBMITTING, clock()) } ?: return
             refresh()
-            val remote = provider.submit(job.toRequest(), job.idempotencyKey)
-            require(remote.isNotBlank() && remote.length <= 512) { "Provider returned an invalid job handle" }
-            job = store.update(id) { it.transition(VideoJobState.RUNNING, clock()) { copy(remoteId = remote, progressPercent = null) } } ?: return
+            val sent = job
+            submitting += id
+            // Once sent, the answer is always read: a handle nobody keeps is a job nobody can stop.
+            val accepted = try { withContext(NonCancellable) {
+                val remote = provider.submit(sent.toRequest(), sent.idempotencyKey)
+                require(remote.isNotBlank() && remote.length <= 512) { "Provider returned an invalid job handle" }
+                store.update(id) {
+                    if (it.state.terminal) it.copy(remoteId = remote)
+                    else it.transition(VideoJobState.RUNNING, clock()) { copy(remoteId = remote, progressPercent = null) }
+                }.also { if (it == null || it.state.terminal) runCatching { provider.cancel(remote) } }
+            } } finally { submitting -= id }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            job = accepted?.takeIf { it.state.active } ?: return
             refresh()
         }
         val remote = job.remoteId ?: return

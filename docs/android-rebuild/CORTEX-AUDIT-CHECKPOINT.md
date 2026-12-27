@@ -143,6 +143,23 @@ Before the gateway is deployed: check that `AKSARA_AUTH_MODE` is empty, `off` or
 
 Not changed: the provider ranking lets only slow measurements drift back to neutral. A fast one is used and so measured again, which corrects it.
 
+## Independent review 03 (GA13 to GA22)
+
+Compared with `efd14353`.
+
+| ID | Verdict | Repair | Evidence |
+|---|---|---|---|
+| GA13 | Confirmed | A session file that cannot be deleted is emptied; a rebuild takes the generation written last; erasing everything fails when text is left | TEST |
+| GA14 | Confirmed | The in-memory conversation and drafts are cleared before their files, so no later save can write them back | READ |
+| GA15 | Confirmed, dormant (no provider is registered) | A request that was sent is always read to its answer; one accepted after Cancel or Delete is cancelled at the provider. No retry while it is open. After a restart the text says that the provider may have accepted it | TEST with a fake provider |
+| GA16 | Confirmed, dormant | History this version cannot read is kept beside the new one; the index is replaced in one step | TEST |
+| GA17 | Confirmed, dormant | The 20 MB limit works while reading, and an unfinished file is removed | TEST |
+| GA18 | Confirmed | The picture is deleted before its entry. What stays is still listed and the page says so | TEST for video, READ for images |
+| GA19 | Confirmed | A result whose manifest cannot be read is "not verified"; after a restart a partial result is still called partial | TEST for the heading, READ for the restart |
+| GA20 | Rejected | `AutonomousDownload.requested` already cuts the text at "User-provided document data" before it looks, and the owner's words come first | READ, no change |
+| GA21 | Confirmed | After writing a decision Android checks the job again; if it has ended the decision is removed and not acknowledged | TEST for the check; the race itself needs ARM64 |
+| GA22 | Confirmed | An export that is too large to import is still whole, and the app says to use Backup | TEST for the limit |
+
 ## Checks to run
 
 ```sh

@@ -193,6 +193,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     } ?: error("Export file could not be opened.")
                 }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.ARCHIVE_EXPORTED)
+                if(!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){SessionTransferCodec.importable(plain)})
+                    attachmentError=appText("Exported in full, but too large to import again. Use Backup to restore chats.","Dieksport sepenuhnya, tetapi terlalu besar untuk diimport semula. Guna Backup untuk pulihkan chat.")
             } catch(e:Exception) { attachmentError="Export failed: "+(e.message?:"try again") }
         }
     }

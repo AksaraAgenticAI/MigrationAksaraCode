@@ -238,7 +238,7 @@ class AutonomousMediaService:Service(){
         internal fun receipt(context:Context,id:String):String? {
             val state=prefs(context).getString(id,null)?:return null
             return if(activeId()!=id&&state in setOf("queued","running","interrupted","failed","stop_requested","cancelled")&&AutonomousArtifacts.lookup(context,id)!=null)
-                if(partialBundle(AutonomousArtifacts.lookup(context,id)))"partial" else "complete"
+                if(AutonomousArtifacts.lookup(context,id).let{partialBundle(it)||it?.kind==AutonomousCore.Kind.ZIP&&AutonomousWorkspace.unverified(it.file)})"partial" else "complete"
             else if(activeId()!=id&&AutonomousJournal.publishedRecoveryId(context,id)!=null)"recovered"
             else if(activeId()!=id&&AutonomousJournal.hasUncertainDispatch(context,id))"unknown"
             else if(state=="stop_requested"&&activeId()!=id)"cancelled"
@@ -435,7 +435,7 @@ class AutonomousMediaService:Service(){
                         }
                     }
                 }}
-                outcome=if(file.extension=="zip"&&AutonomousWorkspace.partial(file))"partial" else "complete";work.result.complete(file)
+                outcome=if(file.extension=="zip"&&(AutonomousWorkspace.partial(file)||AutonomousWorkspace.unverified(file)))"partial" else "complete";work.result.complete(file)
             }catch(e:TimeoutCancellationException){outcome="failed";work.result.completeExceptionally(IllegalStateException(appText("The task reached its time limit. Check its checkpoint.","Had masa runtime dicapai; semak checkpoint."),e))}
             catch(e:CancellationException){outcome="cancelled";work.result.cancel(e);throw e}
             catch(e:Exception){work.result.completeExceptionally(e)}

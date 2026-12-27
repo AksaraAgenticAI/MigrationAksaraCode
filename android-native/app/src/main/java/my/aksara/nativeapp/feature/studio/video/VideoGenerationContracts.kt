@@ -114,7 +114,7 @@ internal enum class VideoJobState {
             SUBMITTING to setOf(RUNNING, DOWNLOADING, FAILED, CANCELLED),
             RUNNING to setOf(RUNNING, DOWNLOADING, FAILED, CANCELLED),
             DOWNLOADING to setOf(DOWNLOADING, VALIDATING, FAILED, CANCELLED),
-            VALIDATING to setOf(SUCCEEDED, FAILED),
+            VALIDATING to setOf(SUCCEEDED, FAILED, CANCELLED),
             SUCCEEDED to emptySet(),
             FAILED to setOf(QUEUED),
             CANCELLED to setOf(QUEUED),

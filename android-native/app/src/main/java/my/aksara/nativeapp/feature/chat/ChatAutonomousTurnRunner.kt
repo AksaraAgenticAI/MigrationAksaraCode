@@ -73,7 +73,7 @@ internal object ChatAutonomousTurnRunner {
             my.aksara.nativeapp.AksaraPermissions.offerNotifications(ctx)
             val file=AutonomousCore.execute(ctx,api,assistantId,task,progress,approve=approve)
             val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")appText("Source code only; it was not run.\n","Kod sumber sahaja, tidak dijalankan.\n") else ""
-            val partial=file.extension=="zip"&&withContext(Dispatchers.IO){AutonomousWorkspace.partial(file)}
+            val title=withContext(Dispatchers.IO){AutonomousWorkspace.resultTitle(file)}
             val download=if(AutonomousDownload.requested(task.objective)){
                 try{
                     progress("autonomous.download","running")
@@ -86,7 +86,7 @@ internal object ChatAutonomousTurnRunner {
                     appText("\nThe file is in the app, but it could not be saved automatically. Use Save.","\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save.")
                 }
             }else ""
-            (if(partial)appText("**Aksara Autonomous · partial result**","**Aksara Autonomous · hasil separa**") else appText("**Aksara Autonomous · result ready**","**Aksara Autonomous · hasil tersedia**"))+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))appText("Use Play, Save or Share.","Gunakan Play, Save atau Share.") else appText("Use Open, Save or Share.","Gunakan Open, Save atau Share."))+download to true
+            title+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))appText("Use Play, Save or Share.","Gunakan Play, Save atau Share.") else appText("Use Open, Save or Share.","Gunakan Open, Save atau Share."))+download to true
             }
         }catch(e:Exception){
             if(e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException)throw e

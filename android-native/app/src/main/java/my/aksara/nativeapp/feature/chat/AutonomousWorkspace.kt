@@ -354,6 +354,15 @@ internal object AutonomousWorkspace {
         JSONObject(z.getInputStream(e).bufferedReader().use{it.readText()})
     }
     fun partial(file:File):Boolean=runCatching{manifest(file).let{it.optString("state")=="partial"||it.optInt("failedChecks")>0}}.getOrDefault(false)
+    /** The bundle's own record cannot be read, so nothing says whether the work in it is whole. */
+    fun unverified(file:File):Boolean=runCatching{manifest(file).optString("state").isBlank()}.getOrDefault(true)
+    /** The heading of a delivered result, live or after a restart. */
+    fun resultTitle(file:File):String=when{
+        file.extension!="zip"->appText("**Aksara Autonomous · result ready**","**Aksara Autonomous · hasil tersedia**")
+        partial(file)->appText("**Aksara Autonomous · partial result**","**Aksara Autonomous · hasil separa**")
+        unverified(file)->appText("**Aksara Autonomous · result not verified**","**Aksara Autonomous · hasil belum disahkan**")
+        else->appText("**Aksara Autonomous · result ready**","**Aksara Autonomous · hasil tersedia**")
+    }
     fun bundleSummary(file:File):String=runCatching{
         val j=manifest(file)
         val state=j.optString("state")

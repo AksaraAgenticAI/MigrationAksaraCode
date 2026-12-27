@@ -59,19 +59,19 @@ internal class ChatLocalEraseCoordinator(
             archiveMutex.withLock {
                 contextMutex.withLock {
                     pendingMutex.withLock {
+                        // The screen forgets first. Whatever fails after this, a later save has no deleted
+                        // conversation left to write back, and the person is told that something remains.
+                        clearAttachment()
+                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),sessionMarks=SessionMarks(),resumedFromHistory=false,summaryStatus="not_requested"))}
                         store.eraseAll()
                         store.clearSessionMarks()
                         ambient.clearLocal()
                         my.aksara.nativeapp.core.design.MarkdownRenderers.forget()
-                        // Reflect each committed deletion immediately. A later storage failure
-                        // must not leave deleted conversations available to a subsequent save.
-                        clearAttachment()
-                        mutable.update{clearAnswerDiagnostics(it.copy(messages=emptyList(),archive=emptyList(),sessionStarts=emptyList(),sessionMarks=SessionMarks(),resumedFromHistory=false,summaryStatus="not_requested"))}
                         savedContext=SavedConversationContext(memoryEnabled=false)
                         mutable.update{it.copy(memoryEnabled=false,memoryNotes="",learning=LearningSnapshot())}
                         contextStore.save(savedContext)
-                        pendingStore.save(emptyList())
                         mutable.update{it.copy(pendingDrafts=emptyList())}
+                        pendingStore.save(emptyList())
                         PersonalProviderVault(app).clear()
                         NativeQualityFeedback(app).clear()
                         NativeThinkingBenchmark(app).clear()
