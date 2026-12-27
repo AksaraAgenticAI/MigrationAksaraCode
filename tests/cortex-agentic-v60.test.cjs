@@ -28,9 +28,7 @@ test('native install uses existing locking and fixed progress IDs',()=>{
 test('official structured streams and literal prompt transport',()=>{
  assert.match(engine,/"run","--format","json","--agent",mode/);
  assert.match(engine,/"--",prompt/);
- assert.match(engine,/terminal&&finalCode==0/);
- assert.match(engine,/step&&finalCode==null/);
- assert.match(engine,/answer.isNotBlank\(\)/);
+ assert.match(engine,/rc==0&&evidence\?\.complete\(\)==true&&\(!test\|\|verifiedReply\(answer\)\)/);
  assert.match(engine,/"test","run"->taskArgs/);
  assert.match(shell,/opencode run --standalone/);
  assert.match(engine,/No Engine Event \/ Startup Timeout/);
@@ -183,7 +181,10 @@ test('Code and Chat share owned process tracking without crossing cancellation s
  assert.match(engine,/AutonomousProcessSupervisor\.track\(builder\.start\(\),id,owner="code"\)/);
  assert.match(engine,/AutonomousProcessSupervisor\.releaseWithGrace\(running,10\)/);
  assert.match(ownership,/processes\.values\.filter\{it\.owner=="chat"\}/);
- assert.match(engine,/out\.length\(\)>8L\*1024\*1024/);
+ assert.match(engine,/MAX_EVENT_LOG=64L\*1024\*1024/);
+ // The last events after Stop are read up to the same limit.
+ assert.match(engine,/if\(out\.length\(\)<=MAX_EVENT_LOG\|\|install\)runCatchingCancellable\{drain\(true\)\}/);
+ assert.equal((engine.match(/out\.length\(\)>MAX_EVENT_LOG\|\|err\.length\(\)>8L\*1024\*1024/g)||[]).length,2);
 });
 
 test('Cortex installation and consent labels follow the active locale without changing evidence',()=>{

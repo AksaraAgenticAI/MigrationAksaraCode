@@ -182,7 +182,7 @@ internal object CortexArtifacts {
         try{
             temp.outputStream().use{it.write(raw);it.fd.sync()}
             check(CortexPreviewRuntime.exportSource(context,relative)==original)
-            Files.createLink(target.toPath(),temp.toPath()) // atomic publication, no replacement
+            check(LinuxPublishOnce.publish(temp,target)){"Revision name already exists"}
             target.name
         }finally{temp.delete()}
     }

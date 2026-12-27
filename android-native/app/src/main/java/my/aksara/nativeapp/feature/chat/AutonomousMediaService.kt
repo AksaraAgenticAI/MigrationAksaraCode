@@ -51,8 +51,8 @@ internal object AutonomousVideo {
         require(explicitRes.all{it.groupValues[1] in setOf("720","1080")}){"Video resolution: choose 720p or 1080p."}
         val explicitFps=frameRateWords.findAll(text)
         require(explicitFps.all{it.groupValues[1].toDoubleOrNull() in setOf(24.0,30.0)}){"Choose 24 or 30 FPS."}
-        require(!Regex("""\b(?:square|1:1|4:3|3:4|21:9|9:21)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)){"Nisbah video: pilih 16:9 atau 9:16."}
-        require(!(portraitWords.containsMatchIn(text)&&Regex("""\b(?:landscape|horizontal|16:9)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text))){"Pilih satu nisbah video."}
+        require(!Regex("""\b(?:square|1:1|4:3|3:4|21:9|9:21)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)){appText("Video ratio: choose 16:9 or 9:16.","Nisbah video: pilih 16:9 atau 9:16.")}
+        require(!(portraitWords.containsMatchIn(text)&&Regex("""\b(?:landscape|horizontal|16:9)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text))){appText("Choose one video ratio.","Pilih satu nisbah video.")}
     }
     data class MediaProfile(val seconds:Int?,val width:Int,val height:Int,val fps:Int)
     fun mediaProfile(text:String):MediaProfile {
@@ -60,7 +60,7 @@ internal object AutonomousVideo {
         val durations=durationWords.findAll(text).map{it.groupValues[1].toInt()}.distinct().toList()
         val heights=Regex("""\b(720|1080)p\b""",RegexOption.IGNORE_CASE).findAll(text).map{it.groupValues[1].toInt()}.distinct().toList()
         val rates=frameRateWords.findAll(text).map{it.groupValues[1].toDouble().toInt()}.distinct().toList()
-        require(durations.size<=1&&heights.size<=1&&rates.size<=1){"Parameter video bercanggah."}
+        require(durations.size<=1&&heights.size<=1&&rates.size<=1){appText("The request gives conflicting video settings.","Parameter video bercanggah.")}
         val seconds=durations.firstOrNull()
         require(seconds==null||seconds in 1..300){"Choose a duration from 1 to 300 seconds."}
         val short=heights.firstOrNull()?:720
@@ -72,9 +72,7 @@ internal object AutonomousVideo {
         require(matches(text)){"Describe the subject of the video or animation."}
         requireSupportedProfile(text)
         val duration=durationWords.find(text)?.groupValues?.get(1)?.toInt()?:20
-        require(duration in 1..300){"Developer renderer menyokong 1 hingga 300 saat."}
-        val audibleRequest=text.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice)\b""",RegexOption.IGNORE_CASE),"")
-        require(!Regex("""\b(?:audio|muzik|music|suara|voice|photorealistic|fotorealistik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(audibleRequest)){"Renderer ini menjana animasi senyap; untuk projek media bebas gunakan agent pelaksana."}
+        require(duration in 1..300){appText("The local renderer makes 1 to 300 seconds.","Renderer tempatan menyokong 1 hingga 300 saat.")}
         val scene=AutonomousScene.known(text)
         val hd=text.contains("1080p",true)||(scene?.style==AutonomousScene.Style.PROMO&&!text.contains("720p",true))
         val portrait=portraitWords.containsMatchIn(text)
@@ -240,7 +238,7 @@ class AutonomousMediaService:Service(){
         internal fun receipt(context:Context,id:String):String? {
             val state=prefs(context).getString(id,null)?:return null
             return if(activeId()!=id&&state in setOf("queued","running","interrupted","failed","stop_requested","cancelled")&&AutonomousArtifacts.lookup(context,id)!=null)
-                if(partialBundle(AutonomousArtifacts.lookup(context,id)))"partial" else "complete"
+                if(AutonomousArtifacts.lookup(context,id).let{partialBundle(it)||it?.kind==AutonomousCore.Kind.ZIP&&AutonomousWorkspace.unverified(it.file)})"partial" else "complete"
             else if(activeId()!=id&&AutonomousJournal.publishedRecoveryId(context,id)!=null)"recovered"
             else if(activeId()!=id&&AutonomousJournal.hasUncertainDispatch(context,id))"unknown"
             else if(state=="stop_requested"&&activeId()!=id)"cancelled"
@@ -321,22 +319,24 @@ class AutonomousMediaService:Service(){
             indeterminate=indeterminate,ongoing=!terminal,autoCancel=terminal,open=open,actions=actions,subText=subText,
             immediate=!terminal,startedAtWallTimeMillis=startedAtWall)
     }
+    private fun running()=appText("Working on the task","Menjalankan tugasan")
     private fun label(step:String)=when(step){
-        "autonomous.project.plan"->"Merancang projek"
-        "autonomous.project.bundle"->"Verifying and exporting the project"
+        "autonomous.project.plan"->appText("Planning the project","Merancang projek")
+        "autonomous.project.bundle"->appText("Verifying and exporting the project","Mengesahkan dan mengeksport projek")
         "autonomous.research"->"Deep Research"
-        "autonomous.scene"->"Merancang scene"
+        "autonomous.scene"->appText("Planning the scene","Merancang babak")
         "autonomous.render"->"Linux · FFmpeg"
-        "autonomous.verify"->"Mengesahkan artifak"
+        "autonomous.verify"->appText("Checking the result","Mengesahkan artifak")
         "autonomous.opencode"->"Cortex"
-        "autonomous.input"->"Menyediakan lampiran"
-        "autonomous.agent.response"->"Cortex · respons"
+        "autonomous.approval"->appText("Waiting for your approval","Menunggu kelulusan anda")
+        "autonomous.input"->appText("Preparing attachments","Menyediakan lampiran")
+        "autonomous.agent.response"->appText("Cortex · response","Cortex · respons")
         "autonomous.agent.shell"->"Cortex · command"
         "autonomous.agent.files"->"Cortex · files"
         "autonomous.agent.tool"->"Cortex · tool"
-        "autonomous.export"->"Creating files"
-        "studio.generate"->"Studio Antara · generating image"
-        else->if(step.startsWith("autonomous.project.step."))"Projek · "+step.substringAfterLast('.') else "Menjalankan tugasan"
+        "autonomous.export"->appText("Creating files","Menghasilkan fail")
+        "studio.generate"->appText("Studio Antara · generating image","Studio Antara · menjana imej")
+        else->if(step.startsWith("autonomous.project.step."))appText("Project · ","Projek · ")+step.substringAfterLast('.') else running()
     }
     /** Android may redeliver a started service intent after killing its process. Only resume a typed native checkpoint. */
     private fun recover(id:String):Work?{
@@ -405,9 +405,9 @@ class AutonomousMediaService:Service(){
         try{
             channels()
             val type=if(work.media&&Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            startForeground(NOTIFICATION,notification(work,"Menjalankan tugasan"),type)
+            startForeground(NOTIFICATION,notification(work,running()),type)
             wake=(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Aksara:Autonomous").apply{
-                setReferenceCounted(false);acquire(work.timeoutMs+30_000)
+                setReferenceCounted(false);acquire(work.timeoutMs+AutonomousWorkClock.APPROVAL_LIMIT_MS+30_000)
             }
         }catch(e:Exception){
             finish(work,"failed");work.result.completeExceptionally(e);return START_NOT_STICKY
@@ -421,7 +421,9 @@ class AutonomousMediaService:Service(){
                     error("Running task checkpoint could not be persisted.")
                 }
                 mutable.value=Snapshot(work.id,"running",startedAtElapsedMs=AksaraMonotonicClock.nowMillis())
-                val file=withTimeout(work.timeoutMs){work.execute{step,state->
+                val clock=AutonomousWorkClock(work.timeoutMs,SystemClock::elapsedRealtime)
+                val file=clock.limit(appText("The task reached its time limit. Check its checkpoint.","Had masa runtime dicapai; semak checkpoint.")){work.execute{step,state->
+                    clock.step(step,state)
                     val snapshot=mutable.value
                     if(snapshot?.id==work.id){
                         mutable.update{old->if(old?.id==work.id)old.copy(steps=old.steps+(step to state))else old}
@@ -433,8 +435,8 @@ class AutonomousMediaService:Service(){
                         }
                     }
                 }}
-                outcome=if(file.extension=="zip"&&AutonomousWorkspace.partial(file))"partial" else "complete";work.result.complete(file)
-            }catch(e:TimeoutCancellationException){outcome="failed";work.result.completeExceptionally(IllegalStateException("Had masa runtime dicapai; semak checkpoint.",e))}
+                outcome=if(file.extension=="zip"&&(AutonomousWorkspace.partial(file)||AutonomousWorkspace.unverified(file)))"partial" else "complete";work.result.complete(file)
+            }catch(e:TimeoutCancellationException){outcome="failed";work.result.completeExceptionally(IllegalStateException(appText("The task reached its time limit. Check its checkpoint.","Had masa runtime dicapai; semak checkpoint."),e))}
             catch(e:CancellationException){outcome="cancelled";work.result.cancel(e);throw e}
             catch(e:Exception){work.result.completeExceptionally(e)}
             finally{finish(work,outcome)}
@@ -452,7 +454,7 @@ class AutonomousMediaService:Service(){
         if(wake?.isHeld==true)wake?.release()
         wake=null
         stopForeground(STOP_FOREGROUND_REMOVE)
-        val message=when(state){"complete"->"Result ready. Open Aksara to view the files.";"partial"->"Partial result ready. Continue the project from its checkpoint.";"cancelled"->"Task stopped. Check the checkpoint." ;else->"Task failed or was interrupted. Check the project status."}
+        val message=when(state){"complete"->"Result ready. Open Aksara to view the files.";"partial"->"Partial result ready. Open Aksara to see what is missing.";"cancelled"->"Task stopped. Check the checkpoint." ;else->"Task failed or was interrupted. Check the project status."}
         runCatching{UnifiedNotificationEngine.notify(this,work.id.hashCode(),notification(work,message,true))}
         current=null
         stopSelf()

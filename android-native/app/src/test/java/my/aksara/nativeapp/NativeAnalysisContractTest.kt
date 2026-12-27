@@ -72,6 +72,10 @@ class NativeAnalysisContractTest{
         assertTrue(!NativeInferenceScheduler.busy)
     }
 
+    @Test fun manyCloudCallsEndingAtOnceLeaveTheCounterAtZero()=runBlocking{
+        (1..4000).map{launch(kotlinx.coroutines.Dispatchers.Default){NativeInferenceScheduler.runNetwork{}}}.joinAll()
+        assertTrue(!NativeInferenceScheduler.busy)
+    }
     @Test fun graphCannotIntroduceUnreportedOrAmbiguousSources(){
         val payload=JSONObject("""{"evidenceGraph":{"sources":[{"id":"s1","url":"https://example.org/a"},{"id":"s1","url":"https://example.org/b"},{"id":"s2","url":"https://other.test/unreported"},{"id":"s3","url":"https://example.org/a"}],"claims":[{"id":"c1","text":"claim","edges":[{"source":"s1","relation":"cited"},{"source":"s2","relation":"cited"},{"source":"s3","relation":"lexical_overlap"}]}]}}""")
         val link=NativeEvidenceLinks.parse(payload,setOf("https://example.org/a","https://example.org/b")).single()

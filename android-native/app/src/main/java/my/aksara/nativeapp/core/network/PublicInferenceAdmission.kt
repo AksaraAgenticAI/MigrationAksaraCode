@@ -70,7 +70,8 @@ internal object PublicInferenceAdmission{
         // Consent to share a conversation is not consent to publish a credential that happens to be in it.
         val context=listOf("memoryNotes","summary","documentText","episodicContext").map{prepared.optString(it)}+
             prepared.optJSONArray("history")?.let{h->(0 until h.length()).map{h.optJSONObject(it)?.optString("content").orEmpty()}}.orEmpty()
-        if(NativeSensitiveInput.protectedMaterial(question)||context.any(NativeSensitiveInput::protectedMaterial))return GatewayOnly.PROTECTED_MATERIAL
+        // The policy takes the values it recognises out; a conversation that had one still never reaches a public endpoint.
+        if(plan.optBoolean("valuesWithheld")||NativeSensitiveInput.protectedMaterial(question)||context.any(NativeSensitiveInput::protectedMaterial))return GatewayOnly.PROTECTED_MATERIAL
         return null
     }
     /** Conversation the device kept: sharing it can be switched off at any moment. */

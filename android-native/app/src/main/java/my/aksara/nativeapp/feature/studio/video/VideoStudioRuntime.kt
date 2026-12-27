@@ -96,16 +96,30 @@ internal object VideoStudioRuntime {
         runCatching { provider.capabilities() }.getOrNull()?.takeIf { it.compatible }
     }
 
+    /** Stops at the limit while it reads, and leaves no file behind unless the whole image arrived. */
+    suspend fun copyReference(input: java.io.InputStream, target: File, limit: Long = 20L * 1024 * 1024) {
+        var whole = false
+        try {
+            target.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024); var copied = 0L
+                while (true) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer); if (count < 0) break
+                    copied += count
+                    if (copied > limit) throw IOException("Reference image size is not accepted")
+                    output.write(buffer, 0, count)
+                }
+                if (copied == 0L) throw IOException("Reference image size is not accepted")
+            }
+            whole = true
+        } finally { if (!whole) target.delete() }
+    }
+
     /** Copies a picked reference image into app-private storage so the job can survive process recreation. */
     suspend fun importReference(context: Context, uri: Uri): File = withContext(Dispatchers.IO) {
         val dir = store(context).referenceDir
         val target = File(dir, "ref-" + System.currentTimeMillis() + ".img")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output ->
-                val copied = input.copyTo(output)
-                if (copied <= 0 || copied > 20L * 1024 * 1024) { target.delete(); throw IOException("Reference image size is not accepted") }
-            }
-        } ?: throw IOException("Could not read reference image")
+        context.contentResolver.openInputStream(uri)?.use { copyReference(it, target) } ?: throw IOException("Could not read reference image")
         target
     }
 

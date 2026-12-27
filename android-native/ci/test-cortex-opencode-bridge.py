@@ -5,12 +5,14 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app/src/cortex/assets/cortex-foundation'))
 import aksara_opencode_bridge as bridge
+import aksara_approval_decision as publisher
 
 class Process:
     def __init__(self):self.stdin=io.BytesIO()
@@ -21,9 +23,10 @@ class API:
     def __init__(self,save=None,auth=401):
         self.sid='ses_test';self.req=dict(sessionID=self.sid,id='per_test',action='shell',
             resources=['python3 -c "print(42)"'],save=['python3 -c *'] if save is None else save)
-        self.calls=[];self.events=None;self.auth=auth;self.pending=False
+        self.calls=[];self.events=None;self.auth=auth;self.pending=False;self.after=[]
     def stream(self,events):
         self.events=events;events.put({'type':'server.connected','data':{}})
+        threading.Event().wait(5) # The connection stays open while the task runs.
     def event(self,kind,**data):self.events.put({'type':kind,'data':dict(sessionID=self.sid,**data)})
     def call(self,method,path,body=None,authenticated=True):
         self.calls.append((method,path,body,authenticated))
@@ -34,7 +37,9 @@ class API:
         if path=='/api/session':return {'data':{'id':self.sid,'location':{'directory':os.path.realpath(os.getcwd())}}}
         if path==base+'/inbox':return {'data':[]}
         if path==base+'/permission':return {'data':[self.req] if self.pending else []}
-        if path==base+'/permission/per_test':return {'data':self.req}
+        if path==base+'/permission/per_test':
+            if not self.pending:raise bridge.Gone('OpenCode API HTTP 404')
+            return {'data':self.req}
         if path==base+'/prompt':
             self.pending=True
             self.event('session.inbox.delivered',inboxID=body['id'])
@@ -42,8 +47,10 @@ class API:
             return {'data':{}}
         if path==base+'/permission/per_test/reply':
             self.pending=False
-            self.event('session.text.ended',text='42')
-            self.event('session.execution.succeeded')
+            for kind,data in self.after:self.event(kind,**data)
+            if not self.after:
+                self.event('session.text.ended',text='42')
+                self.event('session.execution.succeeded')
             return {}
         if path.startswith(base+'/interrupt'):return {'interrupted':True}
         raise AssertionError((method,path))
@@ -54,13 +61,18 @@ class Test(unittest.TestCase):
         self.env=patch.dict(os.environ,HOME=self.tmp.name,AKSARA_NATIVE_JOB_ID='a'*32)
         self.env.start()
     def tearDown(self):self.env.stop();self.tmp.cleanup()
-    def scenario(self,api,choice):
+    def scenario(self,api,choice,wait=0):
         events=[]
         def emit(kind,**data):
             events.append((kind,data))
             if data.get('subtype')=='cortex_approval':
                 nonce=data['nonce'];job=data['job_id']
-                bridge.path_for(job,nonce).write_text(json.dumps(dict(job=job,nonce=nonce,choice=choice)))
+                path=bridge.path_for(job,nonce);temp=path.with_suffix('.temp')
+                def decide():
+                    temp.write_text(json.dumps(dict(job=job,nonce=nonce,choice=choice)));temp.replace(path)
+                if choice is None:pass
+                elif wait:threading.Timer(wait,decide).start()
+                else:decide()
         args=SimpleNamespace(agent='build',model='openrouter/openrouter/free',session='',prompt='test')
         with patch.object(bridge.subprocess,'Popen',return_value=Process()),patch.object(bridge,'get_ready',return_value='http://127.0.0.1:1234'),patch.object(bridge,'API',return_value=api),patch.object(bridge,'emit',side_effect=emit):
             rc=bridge.run(args)
@@ -83,6 +95,63 @@ class Test(unittest.TestCase):
             self.assertEqual(admitted[0]['job_id'],'a'*32)
             for key in ('job_id','sessionID','admission_id'):
                 self.assertEqual(admitted[0][key],terminal[0][key])
+    def test_a_person_may_take_longer_than_the_poll_to_decide(self):
+        api=API()
+        rc,events=self.scenario(api,'once',wait=1.4)
+        self.assertEqual(rc,0)
+        self.assertEqual(sum(e.get('subtype')=='cortex_approval' for _,e in events),1)
+    def test_one_tool_call_keeps_its_name_input_output_and_exit(self):
+        api=API()
+        api.after=[('session.tool.input.started',dict(id='c1',name='shell')),
+            ('session.tool.called',dict(id='c1',input={'command':'make','description':'d'})),
+            ('session.tool.input.started',dict(id='c2',name='write')),
+            ('session.tool.called',dict(id='c2',input={'filePath':'a.txt','content':'x'*400000})),
+            ('session.tool.success',dict(id='c1',content=[{'type':'text','text':'a'*5000+'END'}],metadata={'exit':2,'truncated':False,'status':'x'})),
+            ('session.tool.failed',dict(id='c2',error={'type':'t','message':'disk full'})),
+            ('session.text.ended',dict(text='one')),('session.text.ended',dict(text='two')),
+            ('session.execution.succeeded',{})]
+        rc,events=self.scenario(api,'once')
+        self.assertEqual(rc,0)
+        tools=[e['part'] for k,e in events if k=='tool_use']
+        self.assertEqual([(t['callID'],t['tool'],t['state']['status']) for t in tools],
+            [('c1','shell','running'),('c1','shell','running'),('c2','write','running'),('c2','write','running'),('c1','shell','completed'),('c2','write','error')])
+        self.assertEqual(tools[4]['state']['input'],{'command':'make'})
+        self.assertEqual(tools[4]['state']['metadata'],{'exit':2,'truncated':False})
+        self.assertTrue(tools[4]['state']['output'].endswith('END'))
+        self.assertIn('disk full',tools[5]['state']['output'])
+        self.assertLess(max(len(json.dumps(t)) for t in tools),4000)
+        self.assertEqual(''.join(e['part']['text'] for k,e in events if k=='text'),'one\n\ntwo')
+    def test_finished_tool_work_needs_no_closing_sentence_but_silence_is_no_outcome(self):
+        done=[('session.tool.called',dict(id='c1',name='write',input={})),('session.tool.success',dict(id='c1')),('session.execution.succeeded',{})]
+        for after,expected in ((done,0),(done[-1:],70)):
+            api=API();api.after=after
+            self.assertEqual(self.scenario(api,'once')[0],expected)
+    def test_a_missed_poll_does_not_end_the_task_and_a_dead_api_does(self):
+        class Slow(API):
+            def __init__(self,failures):super().__init__();self.failures=failures
+            def call(self,method,path,body=None,authenticated=True):
+                if path.endswith('/permission') and self.pending and self.failures:
+                    self.failures-=1;raise TimeoutError('timed out')
+                return super().call(method,path,body,authenticated)
+        self.assertEqual(self.scenario(Slow(2),'once',wait=2.5)[0],0)
+        with self.assertRaises(TimeoutError):self.scenario(Slow(99),None)
+    def test_a_provider_failure_is_settled_with_its_kind_and_no_message(self):
+        api=API()
+        problem=dict(type='provider.auth',status=401,message='Invalid key sk-secret',response='sk-secret')
+        api.after=[('session.step.failed',dict(error=problem)),('session.execution.failed',dict(error=problem))]
+        rc,events=self.scenario(api,'once')
+        self.assertEqual(rc,1)
+        self.assertEqual([e['error'] for k,e in events if k=='error'],[{'type':'provider.auth','status':401}])
+        self.assertNotIn('sk-secret',json.dumps(events))
+    def test_a_request_that_cannot_be_shown_is_refused_and_the_task_goes_on(self):
+        api=API();api.req=dict(api.req,resources=['echo \u202e hidden'])
+        rc,events=self.scenario(api,'always')
+        self.assertEqual(rc,0)
+        self.assertEqual([c[2]['decision'] for c in api.calls if c[1].endswith('/reply')],['reject'])
+        self.assertFalse(any(e.get('subtype')=='cortex_approval' for _,e in events))
+    def test_an_approval_nobody_can_answer_any_more_ends_the_task(self):
+        with patch.object(bridge,'client_gone',return_value=True):
+            with self.assertRaisesRegex(bridge.BridgeError,'Client disconnected'):self.scenario(API(),None)
     def test_finite_main_chat_never_approves_tools(self):
         api=API()
         with patch.dict(os.environ,AKSARA_NATIVE_FINITE='1'):
@@ -102,10 +171,34 @@ class Test(unittest.TestCase):
         with self.assertRaises(ValueError):bridge.API('http://example.com:1234','x')
         with self.assertRaises(ValueError):bridge.approval_fields(dict(API().req,resources=['x'*8001]))
         with self.assertRaises(ValueError):bridge.approval_fields(dict(API().req,id='../other'))
-    def test_one_use_receipt(self):
-        job='a'*32;nonce='b'*32
-        path=bridge.path_for(job,nonce);path.write_text(json.dumps(dict(job=job,nonce=nonce,choice='always')))
-        self.assertEqual(bridge.read_decision(job,nonce),'always')
-        self.assertIsNone(bridge.read_decision(job,nonce))
+    def test_length_is_counted_as_android_counts_it(self):
+        fields=lambda n,save=0:bridge.approval_fields(dict(API().req,action='bash',resources=['\U0001f600'*n],save=['\U0001f600'*save] if save else []))
+        # 'bash:' and a line break are six characters; an emoji is two UTF-16 units. Android shows at most 8000.
+        self.assertEqual(len(fields(3997)[-2].encode('utf-16-le'))//2,8000)
+        with self.assertRaises(ValueError):fields(3998)
+        with self.assertRaises(ValueError):fields(4500)
+        head=len('Saved permission patterns:\n')
+        fields(1,(2000-head)//2)
+        with self.assertRaises(ValueError):fields(1,(2000-head)//2+1)
+    def test_half_a_character_is_refused_instead_of_breaking_the_output(self):
+        with self.assertRaises(ValueError):bridge.approval_fields(dict(API().req,resources=['echo \ud800']))
+    def test_a_decision_stays_taken_until_the_task_ends(self):
+        def publish(job,nonce,choice):
+            row=dict(agent='opencode',job=job,nonce=nonce,session='ses_test',choice=choice)
+            with patch.object(sys,'stdin',SimpleNamespace(buffer=io.BytesIO(json.dumps(row).encode()))):
+                try:return publisher.main()
+                except OSError:return 65 # As its command line reports it.
+        job='a'*32;late=[]
+        original=bridge.read_decision
+        def read(j,n):
+            choice=original(j,n)
+            if choice is not None:late.append(publish(j,n,'deny'))
+            return choice
+        with patch.object(bridge,'read_decision',side_effect=read):rc,events=self.scenario(API(),'once')
+        self.assertEqual(rc,0)
+        self.assertEqual(late,[65])
+        nonce=next(e['nonce'] for _,e in events if e.get('subtype')=='cortex_approval')
+        self.assertEqual(publish(job,nonce,'deny'),65)
+        self.assertEqual(list(bridge.path_for(job).parent.iterdir()),[])
 
 if __name__=='__main__':unittest.main()

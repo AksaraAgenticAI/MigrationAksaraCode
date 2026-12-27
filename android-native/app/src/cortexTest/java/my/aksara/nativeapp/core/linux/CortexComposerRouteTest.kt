@@ -247,4 +247,28 @@ class CortexComposerRouteTest {
         assertNull(CortexComposerRoute.shellOwnsTerminal(proc,99,null))
         proc.deleteRecursively()
     }
+
+    @Test fun commandsTheUserInstalledForThemselvesAreCommands() {
+        val root=Files.createTempDirectory("cortex-root").toFile().canonicalFile
+        try {
+            val own=java.io.File(root,"home/cortex/.local/bin").apply{mkdirs()}
+            java.io.File(own,"ruff").apply{writeText("");setExecutable(true)}
+            java.io.File(own,"notes").writeText("")
+            java.io.File(own,"build").mkdirs()
+            val outside=Files.createTempDirectory("outside").toFile()
+            // Bash may name a directory from `/` or under the root's Android path; neither may leave the root.
+            val report=CortexComposerRoute.parseState("idle\npid:9\nexit:0\njobs:0\ncwd:/w\npath:/usr/bin:/home/cortex/.local/bin:$root/home/cortex/.local/bin::relative:/missing:$outside\nll\n")!!
+            assertEquals(setOf("ll"),report.names);assertEquals("/w",report.cwd)
+            val dirs=CortexComposerRoute.userPath(root,report.path)
+            assertEquals(setOf(own),dirs.toSet())
+            assertTrue(CortexComposerRoute.onGuestPath(root,"ruff"){dirs})
+            assertFalse(CortexComposerRoute.onGuestPath(root,"ruff"))
+            assertFalse(CortexComposerRoute.onGuestPath(root,"notes"){dirs})
+            assertFalse(CortexComposerRoute.onGuestPath(root,"build"){dirs})
+            assertEquals(CortexComposerRoute.Target.SHELL,CortexComposerRoute.route("ruff",report,true){CortexComposerRoute.onGuestPath(root,it){dirs}}.target)
+            // A report from an older script has no PATH and keeps working.
+            assertNull(CortexComposerRoute.parseState("idle\npid:9\ncwd:/w\nll\n")!!.path)
+            outside.deleteRecursively()
+        } finally { root.deleteRecursively() }
+    }
 }

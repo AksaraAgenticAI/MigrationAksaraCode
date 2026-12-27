@@ -7,16 +7,16 @@ import org.junit.Test
 import my.aksara.nativeapp.core.linux.CortexTaskOutcome.Deliverable
 
 class CortexTaskOutcomeTest {
-    private fun run(exit:Int=0,terminal:Boolean=true,answer:String="ok",engine:String="Completed",changes:Int=0,
+    private fun run(exit:Int=0,terminal:Boolean=true,answer:String="ok",engine:String="Completed",changes:Int=0,tools:Int=0,
         deliverable:Pair<Deliverable,Set<String>> =Deliverable.NONE_REQUESTED to emptySet())=
-        CortexTaskOutcome.run(exit,terminal,3,answer,engine,changes,deliverable)
+        CortexTaskOutcome.run(exit,terminal,3,answer,engine,changes,tools,deliverable)
 
     @Test fun aConversationSucceedsWithoutFilesEvenWhenTheScanWasIncomplete() {
         val d=CortexTaskOutcome.deliverable("hai, apa khabar?",emptyList(),emptyList(),0,scanComplete=false)
         val result=run(deliverable=d)
         assertEquals("Completed",result.status);assertEquals(Deliverable.NONE_REQUESTED,result.deliverable);assertTrue(result.settled)
     }
-    @Test fun exitZeroDoesNotProveARequestedFile() {
+    @Test fun aNamedFormatThatWasNotSeenIsReportedWithoutStoppingTheQueue() {
         val prompt="Generate a CSV report"
         fun state(changed:List<String>,existing:List<String> =emptyList(),tools:Int=2,complete:Boolean=true)=
             CortexTaskOutcome.deliverable(prompt,changed,existing,tools,complete)
@@ -25,15 +25,22 @@ class CortexTaskOutcomeTest {
         assertEquals(Deliverable.SCAN_INCOMPLETE,state(emptyList(),complete=false).first)
         assertEquals(Deliverable.EXISTING_UNCHANGED,state(emptyList(),listOf("app/old.csv")).first)
         assertEquals(Deliverable.NO_FILE_CREATED,state(emptyList(),tools=0).first)
-        assertEquals("Partial / Unverified",run(deliverable=state(listOf("app/main.py"))).status)
-        val unknown=run(deliverable=state(emptyList(),complete=false))
-        assertEquals("Completed",unknown.status);assertFalse(unknown.settled)
+        for(d in listOf(state(listOf("app/main.py")),state(emptyList(),complete=false),state(emptyList(),tools=0))){
+            val result=run(deliverable=d)
+            assertEquals("Completed",result.status);assertTrue(result.settled);assertEquals(setOf("csv"),result.unseen)
+        }
+        assertTrue(run(deliverable=state(listOf("app/report.csv"))).unseen.isEmpty())
+        // The format is only the input here, whatever language or negation says so.
+        for(p in listOf("Create a script that reads data.csv","Buat skrip Python yang baca fail CSV, jangan hasilkan CSV"))
+            assertTrue(p,run(deliverable=CortexTaskOutcome.deliverable(p,listOf("app/read.py"),emptyList(),2,true)).settled)
     }
     @Test fun failuresInterruptionsAndUnsettledRunsStayHonest() {
         assertEquals("Failed",run(exit=1,engine="Failed").status)
         assertEquals("Interrupted",run(exit=130,engine="Interrupted").status)
         assertEquals("Outcome Unknown",run(exit=70,terminal=false,engine="Unsupported or Incomplete Stream").status)
         assertEquals("Partial / Unverified",run(answer="").status)
+        // A read-only task may finish its tool calls without a closing sentence or a changed file.
+        assertTrue(run(answer="",tools=1).settled)
         assertFalse(run(exit=1,engine="Failed").settled)
     }
 
@@ -80,7 +87,7 @@ class CortexTaskOutcomeTest {
     }
     @Test fun engineStateAndCredentialsAreHiddenButProjectDatabasesAreNot() {
         for(name in listOf(".local","auth.json","id_rsa",".git"))assertTrue(name,CortexPreviewRuntime.privateStorageName(name))
-        for(name in listOf("app.db","analytics.sqlite","server.log"))assertFalse(name,CortexPreviewRuntime.privateStorageName(name))
+        for(name in listOf("app.db","analytics.sqlite","server.log","config.yaml","config.yml","hosts.yml","backups"))assertFalse(name,CortexPreviewRuntime.privateStorageName(name))
     }
 
     @Test fun activityComesFromTheToolEventItself() {
@@ -104,6 +111,13 @@ class CortexTaskOutcomeTest {
         assertEquals("make",records[0].command);assertEquals(2,records[0].exit);assertTrue(records[0].failed);assertEquals(CortexActivityKind.COMPILE,records[0].kind)
         assertTrue(records[1].open);assertFalse(records[1].failed)
         assertEquals(listOf(CortexActivityKind.COMPILE to 1,CortexActivityKind.INSPECT to 1),CortexTaskActivity.steps(records))
+    }
+    @Test fun twoCallsOfOneToolStayApartByTheirIds() {
+        fun event(id:String,state:String,command:String="",output:String="")=requireNotNull(CortexNativeAgentEngine.parse("opencode",JSONObject().put("type","tool_use").put("sessionID","ses_a")
+            .put("part",JSONObject().put("tool","shell").put("callID",id).put("state",JSONObject().put("status",state).put("input",JSONObject().put("command",command)).put("output",output))).toString())?.record)
+        val records=listOf(event("a","running","make"),event("b","running","ls"),event("a","completed","make","built"),event("b","completed","ls","files"))
+            .fold(emptyList<CortexToolRecord>()){all,e->CortexTaskActivity.record(all,e)}
+        assertEquals(listOf("make" to "built","ls" to "files"),records.map{it.command to it.output})
     }
     @Test fun pathsComeFromStructuredInput() {
         val input=JSONObject().put("filePath","/home/app/a.py").put("command","cd /home/app && python3 a.py; cat /etc/passwd")

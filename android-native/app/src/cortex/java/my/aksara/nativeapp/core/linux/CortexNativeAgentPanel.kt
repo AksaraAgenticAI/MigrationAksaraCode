@@ -416,7 +416,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                         my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Provider",onBack={providerMenu=false},size=19f)
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
                             if(choices.isNotEmpty())my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(choices,selected,vertical=true){id->
-                                if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=false}
+                                if(selected!=id){selected=id;model=CortexAgentProviders.defaultModel(slot,id);key="";error=false;editModel=model.isEmpty()}
                                 providerMenu=false
                             }
                         }
@@ -541,7 +541,10 @@ private fun CortexQueuePanel(queue:CortexNativeQueue?,available:Boolean,routeMat
         AgentButton(uiLabel("Start Queue","Mula Giliran"),input.isNotBlank()){if(onStart(input)){input="";error=false}else error=true}
     }else{
         Text(queue.workspace+" · "+queue.model.ifBlank{uiLabel("Engine Default","Lalai Engine")},color=uiAccent(),fontSize=11.sp)
-        queue.tasks.forEachIndexed{i,t->AgentLine((i+1).toString()+". "+t.prompt.take(70),uiStatusLabel(t.state),AksaraSemanticColour.status(t.state))}
+        queue.tasks.forEachIndexed{i,t->
+        val unseen=if(t.unseen.isEmpty())"" else " · "+t.unseen.joinToString{it.uppercase(java.util.Locale.ROOT)}+uiLabel(" not found"," tidak ditemui")
+        AgentLine((i+1).toString()+". "+t.prompt.take(70),uiStatusLabel(t.state)+unseen,AksaraSemanticColour.status(t.state))
+    }
         if(!routeMatches)Text(uiLabel("Restore the original workspace, mode and model before resuming.","Pilih semula workspace, mode dan model asal sebelum menyambung."),color=agentRed,fontSize=11.sp)
         if(queue.tasks.any{it.state in setOf("Interrupted","Stopped")})Text(uiLabel("Started tasks are not replayed. Review their results first.","Tugasan yang telah bermula tidak diulang. Semak hasilnya dahulu."),color=uiTextColor(agentMuted),fontSize=11.sp)
         AgentButton(uiLabel("Continue Remaining","Sambung Baki"),routeMatches&&queue.next()>=0){error=!onStart(null)}

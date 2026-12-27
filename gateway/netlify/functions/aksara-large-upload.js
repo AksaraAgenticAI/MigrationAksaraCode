@@ -1,6 +1,7 @@
 "use strict";
 const {say,follow}=require("./lib/app-language");
 const {spec,sign,verify,validatedFile,FILE_NAME} = require("./lib/aksara-large-upload");
+const Auth=require("./lib/aksara-auth");
 const HEADER=()=>({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
   "Access-Control-Allow-Origin":process.env.ALLOWED_ORIGIN||"https://aksara-native-gateway.netlify.app",
   "Vary":"Origin",
@@ -27,6 +28,8 @@ exports.handler=async event=>{
     return result(403,{error:say("This origin is not allowed.","Origin tidak dibenarkan.")});
   if(event.httpMethod==="OPTIONS")return {statusCode:204,headers:HEADER(),body:""};
   if(event.httpMethod!=="POST")return result(405,{error:say("Use POST.","POST sahaja.")});
+  const who=Auth.identify(event),denied=Auth.gate(who);
+  if(denied)return result(denied.status,{code:denied.code,error:denied.error});
   if(Buffer.byteLength(event.body||"","utf8")>5000)return result(413,{error:say("The upload request is not valid.","Permintaan upload tidak sah.")});
   let req;
   try{req=JSON.parse(event.body||"{}")}catch{return result(400,{error:say("The JSON is not valid.","JSON tidak sah.")})}
@@ -35,8 +38,7 @@ exports.handler=async event=>{
   try{
     if(req.action==="start"){
       const file=spec(req);
-      const ip=event.headers?.["x-nf-client-connection-ip"]||event.headers?.["x-forwarded-for"]||"unknown";
-      if(rateLimit(ip,file.sizeBytes))return result(429,{error:say("The upload limit is reached for now. Try again later.","Had sesi upload sementara dicapai. Cuba lagi kemudian.")});
+      if(rateLimit(who.key,file.sizeBytes))return result(429,{error:say("The upload limit is reached for now. Try again later.","Had sesi upload sementara dicapai. Cuba lagi kemudian.")});
       const res=await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files",{
         method:"POST",headers:{"x-goog-api-key":key,"X-Goog-Upload-Protocol":"resumable",
           "X-Goog-Upload-Command":"start",
@@ -72,7 +74,20 @@ exports.handler=async event=>{
         fileName:info.name,mimeType:info.mimeType,sizeBytes:info.sizeBytes});
     }
     if(req.action==="delete"){
-      const file=validatedFile(verify(req.receipt,"file"));
+      let file;
+      if(req.receipt!==undefined)file=validatedFile(verify(req.receipt,"file"));
+      else{
+        // An upload given up before its receipt: the ticket of the session proves whose it is, by its exact size and type.
+        const ticket=verify(req.ticket,"session");
+        if(!FILE_NAME.test(req.name||""))return result(400,{error:say("The Gemini file name is not valid.","Nama fail Gemini tidak sah.")});
+        const found=await fetch("https://generativelanguage.googleapis.com/v1beta/"+req.name,{
+          headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(15000)
+        });
+        if(!found.ok)return apiError(found,say("The temporary file could not be deleted.","Gagal memadam fail sementara."));
+        file=validatedFile(await found.json());
+        if(file.sizeBytes!==ticket.sizeBytes||file.mimeType!==ticket.mimeType)
+          return result(400,{error:say("The upload does not match the one that was started.","Metadata upload tidak sepadan dengan sesi asal.")});
+      }
       const res=await fetch("https://generativelanguage.googleapis.com/v1beta/"+file.name,{
         method:"DELETE",headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(15000)
       });

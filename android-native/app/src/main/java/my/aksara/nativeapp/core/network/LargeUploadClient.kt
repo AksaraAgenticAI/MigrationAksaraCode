@@ -3,6 +3,8 @@ package my.aksara.nativeapp.core.network
 import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,6 +35,7 @@ class LargeUploadClient(
         .readTimeout(5,TimeUnit.MINUTES)
         .writeTimeout(5,TimeUnit.MINUTES)
         .callTimeout(6,TimeUnit.MINUTES)
+        .addInterceptor(InstallationToken.interceptor)
         .build()
 ) {
     // No redirect or automatic retry on a POST carrying an upload capability.
@@ -102,21 +105,28 @@ class LargeUploadClient(
         require(Regex("^files/[A-Za-z0-9_-]{8,180}$").matches(fileName)){
             "Gemini did not return a valid file name."
         }
-        repeat(35){ attempt ->
-            currentCoroutineContext().ensureActive()
-            val result=broker(JSONObject().put("action","verify")
-                .put("ticket",ticket).put("name",fileName))
-            when(result.optString("status")){
-                "ready"->return@withContext Attachment(
-                    name=file.name,receipt=result.getString("receipt"),sizeBytes=file.sizeBytes)
-                "processing"-> {
-                    onProgress(100)
-                    delay(if(attempt<10)1500 else 2500)
+        var received=false
+        try{
+            repeat(35){ attempt ->
+                currentCoroutineContext().ensureActive()
+                val result=broker(JSONObject().put("action","verify")
+                    .put("ticket",ticket).put("name",fileName))
+                when(result.optString("status")){
+                    "ready"->return@withContext Attachment(
+                        name=file.name,receipt=result.getString("receipt"),sizeBytes=file.sizeBytes).also{received=true}
+                    "processing"-> {
+                        onProgress(100)
+                        delay(if(attempt<10)1500 else 2500)
+                    }
+                    else->throw IOException("Gemini processing status is unknown.")
                 }
-                else->throw IOException("Gemini processing status is unknown.")
             }
+            throw IOException("Gemini is still processing the attachment. Try a shorter file or upload it again.")
+        }finally{
+            // Without its receipt nothing on this phone can name the file again, so it is removed now.
+            if(!received)withContext(NonCancellable){withTimeoutOrNull(20_000){
+                runCatching{broker(JSONObject().put("action","delete").put("ticket",ticket).put("name",fileName))}}}
         }
-        throw IOException("Gemini is still processing the attachment. Try a shorter file or upload it again.")
     }
 
     suspend fun delete(receipt:String)=withContext(Dispatchers.IO){

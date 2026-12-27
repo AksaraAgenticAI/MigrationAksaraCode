@@ -62,6 +62,8 @@ internal object SpeechPatience {
     const val WATCH_MS=400L
     /** Speech was heard for this long and not one word came back. */
     fun mute(voicedMs:Long,ranMs:Long)=voicedMs>=2_500L&&ranMs>=3_500L
+    /** Words came, then none for this much further speech. A service that writes sentence by sentence pauses for less. */
+    fun stalled(voicedMs:Long,sinceTextMs:Long)=voicedMs>=8_000L&&sinceTextMs>=10_000L
     /** Something was said, so "no speech" would be wrong. */
     fun spoken(voicedMs:Long)=voicedMs>=300L
     /** After Done: keep waiting only while words still arrive. */

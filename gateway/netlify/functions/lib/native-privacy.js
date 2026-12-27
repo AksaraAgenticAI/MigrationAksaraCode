@@ -6,8 +6,9 @@ const grammar=pattern=>new RegExp(pattern,"i");
 const VALUES=[
  // Keys and tokens recognisable by their own shape.
  grammar(String.raw`\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|AKIA[A-Z0-9]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|bearer\s+(?=[A-Za-z0-9_.-]*\d)[A-Za-z0-9_.-]{8,})|-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----`),
- // "password: value". Code that only names the field (a type, a call, a placeholder) holds no value.
- grammar("\\b"+SECRET+"(?:\\s+(?:llm|model|api|oauth|http|wifi|aku|saya|kami|my))*[\"\\']?\\s*[:=]\\s*(?![\"']{2}|[\"']?\\s*(?:[,;)}\\]]|$)|(?:string|str|char|text|bool|boolean|any|null|none|nil|undefined|true|false)\\b|[A-Za-z_$.]+[(\\[]|process\\.env|os\\.environ|buildconfig\\.|[<{$])[\"\\']?[^\\s\"\\']+"),
+ // "password: value". Code that only names the field (a type, a call, a placeholder) holds no value, and neither
+ // does a heading such as "password: reset workflow".
+ grammar("\\b"+SECRET+"(?:\\s+(?:llm|model|api|oauth|http|wifi|aku|saya|kami|my))*[\"\\']?\\s*[:=]\\s*(?![\"']{2}|[\"']?\\s*(?:[,;)}\\]]|$)|(?:string|str|char|text|bool|boolean|any|null|none|nil|undefined|true|false)\\b|(?:reset|resets|rotation|rotate|rotating|policy|policies|management|manager|strategy|strategies|workflow|storage|security|hashing|strength|validation|expiry|requirements?|best|how|what|why|when|where|who|guide|cara|macam|bagaimana|kenapa|apa)(?=[?.!,]*(?:\\s|$))|[A-Za-z_$.]+[(\\[]|process\\.env|os\\.environ|buildconfig\\.|[<{$])[\"\\']?[^\\s\"\\']+"),
  // "my password is value", "kata laluan aku ialah value".
  grammar("(?:\\b(?:my|our)\\s+(?:\\w+\\s+)?"+SECRET+"\\s+is|\\b"+SECRET+"(?:\\s+\\w+)?\\s+(?:aku|saya|kami)\\s+(?:is|ialah|adalah))\\s+(?!(?:not|no|wrong|incorrect|invalid|expired|required|too|being|never|always|still|the|an?|yang|tak|tidak|bukan|salah|lupa)\\b)\\S+"),
  // "password value1".
@@ -28,4 +29,19 @@ function card(value){
 const PROTECTED={test:text=>{const t=String(text??"");return VALUES.some(p=>p.test(t))||(t.match(CARD)||[]).some(card);}};
 /** Protected, or a way to reach or identify a person: stays out of public searches and shared caches. */
 const PRIVATE={test:text=>PROTECTED.test(text)||CONTACT.test(String(text??""))};
-module.exports={PROTECTED,PRIVATE};
+const MARK="[removed]";
+const anywhere=(pattern,tail="")=>new RegExp(pattern.source+tail,"gi");
+const KEY_BLOCK=/-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]{0,20}PRIVATE KEY-----|$)/gi;
+const SHAPED=[anywhere(VALUES[0]),anywhere(VALUES[5])];
+// A labelled value can be several words, so the rest of its line goes with it.
+const LABELLED=VALUES.slice(1,5).map(p=>anywhere(p,"[^\\n]*"));
+/** The same text without its protected values, for providers that share a conversation. */
+function redact(text){
+ if(!PROTECTED.test(text))return text;
+ let t=String(text).replace(KEY_BLOCK,MARK);
+ for(const p of SHAPED)t=t.replace(p,MARK);
+ t=t.replace(CARD,v=>card(v)?MARK:v);
+ for(const p of LABELLED)t=t.replace(p,MARK);
+ return PROTECTED.test(t)?MARK:t;
+}
+module.exports={PROTECTED,PRIVATE,redact};

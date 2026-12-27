@@ -317,7 +317,7 @@ class UpdateEngineTest {
         assertTrue(opened.installResult(session,InstallOutcome.ABORTED));assertFalse(opened.state.value is UpdateState.Available)
         withTimeout(10_000){while(device.committed<2)delay(5)};assertEquals(listOf(false,true),device.asks.toList())
         // Android's question can also reach the new process first.
-        device.committed=0
+        device.committed=0;device.held.clear() // Android has ended the earlier session.
         val (late,asked)=recreatedUnasked()
         assertTrue(late.installResult(asked,InstallOutcome.CONFIRM));assertTrue((late.state.value as UpdateState.Installing).awaitingUser)
         assertTrue(late.installResult(asked,InstallOutcome.ABORTED));assertTrue((late.state.value as UpdateState.Available).cancelled)
@@ -367,6 +367,22 @@ class UpdateEngineTest {
         val abandoned=device.abandoned
         second.open();withTimeout(10_000){while(device.abandoned==abandoned)delay(5)};delay(50)
         assertEquals("Opening does not cover the answer",UpdateProblem.STORAGE,(second.state.value as UpdateState.Failed).problem)
+    }
+    @Test fun aCheckNeverTakesAndroidsQuestionOrAnswerAway()=run{
+        // Pressed before the restoration has finished.
+        val (engine,session)=recreated();val abandoned=device.abandoned
+        engine.open();engine.check()
+        assertTrue(withTimeout(10_000){engine.state.first{it is UpdateState.Installing}}.let{(it as UpdateState.Installing).awaitingUser})
+        assertEquals(session,files.session);assertEquals(abandoned,device.abandoned)
+        engine.cancel();withTimeout(10_000){while(files.session!=null)delay(5)}
+        // The answer arrives while GitHub is being asked.
+        device.committed=0
+        val (second,answered)=recreated();device.held.clear()
+        val reached=CompletableDeferred<Unit>()
+        web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse{reached.complete(Unit);return MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)}}
+        second.check();withTimeout(10_000){reached.await()};assertEquals(UpdateState.Checking,second.state.value)
+        assertTrue(second.installResult(answered,InstallOutcome.STORAGE))
+        delay(50);assertEquals(UpdateProblem.STORAGE,(second.state.value as UpdateState.Failed).problem)
     }
     @Test fun aLateInstallResultChangesNothing()=run{
         val engine=engine();engine.offered()

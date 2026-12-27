@@ -13,7 +13,7 @@ case "$main" in
     gh auth status --hostname github.com
     ;;
   disconnect)
-    gh auth logout --hostname github.com --yes
+    gh auth logout --hostname github.com
     ;;
   repo)
     repo="${2:-}"
@@ -34,11 +34,11 @@ case "$main" in
     gh repo clone "$repo"
     ;;
   push-check)
-    if [[ "${3:-}" == "" ]]; then
+    if [[ "${2:-}" == "" ]]; then
       echo "Usage: aksara-github push-check owner/repository"
       exit 2
     fi
-    repo="$3"
+    repo="$2"
     [[ "$repo" =~ ^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$ ]] || {
       echo "Use owner/repository" >&2
       exit 2

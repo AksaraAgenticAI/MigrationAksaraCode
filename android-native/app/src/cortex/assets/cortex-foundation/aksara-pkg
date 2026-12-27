@@ -3,6 +3,12 @@ set -euo pipefail
 command_name="${1:-help}"
 shift || true
 need_args() { [ "$#" -gt 0 ] || { printf 'Usage: pkg %s PACKAGE...\n' "$command_name" >&2; exit 2; }; }
+# Ubuntu is delivered without a package index; until there is one, every name is "Unable to locate package".
+ensure_index() {
+  compgen -G "${AKSARA_APT_LISTS:-/var/lib/apt/lists}/*_Packages*" >/dev/null || sudo apt-get -o DPkg::Lock::Timeout=30 update
+}
+# A question about packages is still answered from what is installed when the index cannot be fetched.
+query_index() { ensure_index >&2 || true; }
 case "$command_name" in
   help|-h|--help)
     cat <<'HELP'
@@ -27,12 +33,12 @@ HELP
     ;;
   update) exec sudo apt-get -o DPkg::Lock::Timeout=30 update ;;
   upgrade) exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y upgrade ;;
-  install) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install "$@" ;;
-  reinstall) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install --reinstall "$@" ;;
+  install) need_args "$@"; ensure_index; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install "$@" ;;
+  reinstall) need_args "$@"; ensure_index; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install --reinstall "$@" ;;
   remove|uninstall) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-auto-remove -y remove "$@" ;;
-  search) need_args "$@"; exec apt-cache search "$@" ;;
-  show) need_args "$@"; exec apt-cache show "$@" ;;
-  list-all) exec apt-cache pkgnames ;;
+  search) need_args "$@"; query_index; exec apt-cache search "$@" ;;
+  show) need_args "$@"; query_index; exec apt-cache show "$@" ;;
+  list-all) query_index; exec apt-cache pkgnames ;;
   list-installed) exec dpkg-query -W -f='${binary:Package}\t${Version}\t${Architecture}\n' | sort ;;
   files) need_args "$@"; exec dpkg -L "$@" ;;
   clean) exec sudo apt-get clean ;;

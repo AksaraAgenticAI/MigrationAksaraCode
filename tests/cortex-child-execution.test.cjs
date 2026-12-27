@@ -21,8 +21,10 @@ test('child probe classifies denial without printing arbitrary output',()=>{
   assert.equal(r.status,1); assert.match(r.stdout,/EACCES/); assert.doesNotMatch(r.stdout,/private-details/);
 });
 test('execution matrix includes absolute and physical Bash plus Node Python and agent boundary',()=>{
-  for(const label of ['Bash guest path','Bash rootfs path','Bash nested child and pipeline','Python subprocess -> Bash','Node child_process -> Bash','Python subprocess -> Git','Python subprocess -> FFmpeg','Antigravity CLI launcher (version only)'])assert.ok(script.includes(label));
-  assert.match(script,/launcher success is not tool success/);
+  for(const label of ['Bash guest path','Bash rootfs path','Bash nested child and pipeline','Python subprocess -> Bash','Node child_process -> Bash','Python subprocess -> Git','Python subprocess -> FFmpeg'])assert.ok(script.includes(label));
+  // OpenCode is the only agent; one that was retired is not probed, and a launcher is never called proof of a tool.
+  assert.doesNotMatch(script,/Antigravity|\bagy\b/);
+  assert.match(script,/OpenCode inference\/tool execution requires a separate authorized agent test/);
 });
 
 test('Cortex keeps Go child execution in Ubuntu guest paths without widening rootfs permissions',()=>{

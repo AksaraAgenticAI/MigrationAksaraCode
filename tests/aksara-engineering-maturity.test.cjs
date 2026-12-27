@@ -285,7 +285,10 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(vault,/AndroidKeyStore/);
   assert.match(vault,/AES\/GCM\/NoPadding/);
   assert.match(vault,/CortexProfileRoutes.validate/);
-  assert.match(controller,/result.exit==0&&result.answer.isNotBlank\(\)/);
+  assert.match(controller,/inferenceOnline\[slot\]=result\.exit==0/);
+  // Exit 0 is given only to a settled turn with an answer or finished tool work, and to a test only for its exact reply.
+  assert.match(read(base+"CortexNativeAgentEngine.kt"),/rc==0&&evidence\?\.complete\(\)==true&&\(!test\|\|verifiedReply\(answer\)\)/);
+  assert.match(read(main+"feature/chat/AutonomousOpenCodeProgress.kt"),/answer\.isBlank\(\)&&!worked\)fatal=true/);
   assert.match(controller,/profile\?\.info\?\.id.orEmpty\(\)!=old.profileId/);
   assert.match(checkpoint,/put\("profileId",s.profileId\)/);
   assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);

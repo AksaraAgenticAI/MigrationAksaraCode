@@ -23,4 +23,11 @@ class CortexNativeCommandBridgeTest {
         assertFalse(CortexNativeCommandBridge.validWebUrl("https://user:pass@example.com"))
         assertFalse(CortexNativeCommandBridge.validWebUrl("https://example.com\nmalicious"))
     }
+
+    @Test fun refusedRequestsHaveAReasonAndFullLengthTextIsAccepted() {
+        assertNull(CortexNativeCommandBridge.refusal("clipboard-set", "界".repeat(4096)))
+        assertNotNull(CortexNativeCommandBridge.refusal("clipboard-set", "a".repeat(4097)))
+        assertNotNull(CortexNativeCommandBridge.refusal("notify", "a\u0000b"))
+        assertNotNull(CortexNativeCommandBridge.refusal("shell", "id"))
+    }
 }

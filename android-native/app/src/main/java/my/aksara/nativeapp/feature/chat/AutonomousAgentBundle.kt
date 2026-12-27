@@ -5,7 +5,10 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import my.aksara.nativeapp.core.design.appText
+import my.aksara.nativeapp.core.linux.CortexPreviewRuntime
+import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -20,20 +23,52 @@ import java.util.zip.ZipOutputStream
 
 /** Import only explicit deliverables, never execute imported files. */
 internal object AutonomousAgentBundle {
-    private val textExtensions=setOf("txt","md","csv","html","htm","css","js","ts","tsx","jsx","py","kt","java","c","cpp","h","hpp","rs","go","sh","yaml","yml","toml","xml","svg","sql","obj","stl","ini","gradle","kts","r","ipynb")
     private val mediaExtensions=setOf("mp4","webm","mov","mp3","wav","flac","aac","m4a","ogg")
     private val imageExtensions=setOf("png","jpg","jpeg","webp","gif")
     private val officeParts=mapOf("xlsx" to "xl/workbook.xml","pptx" to "ppt/presentation.xml","docx" to "word/document.xml","ods" to "content.xml")
-    private val forbidden=setOf(".env","node_modules","__pycache__","credentials","secrets","id_rsa","id_ed25519","keystore","local.properties","gradle.properties")
+    /** Build leftovers and files that hold keys by definition. Any other name says nothing about what is inside. */
+    private val forbidden=setOf("node_modules","__pycache__","keystore","local.properties","gradle.properties")
+    private val keyStores=setOf("jks","keystore","ppk","kdbx")
     fun accepted(name:String):Boolean {
         val lower=name.lowercase()
-        if(lower in forbidden||lower.startsWith(".")||lower.contains("credential")||lower.contains("secret")||lower.contains("token")||lower.contains("private_key"))return false
-        val ext=lower.substringAfterLast('.',"")
-        return ext in textExtensions||ext in mediaExtensions||ext in imageExtensions||ext in officeParts||ext in setOf("pdf","json","glb","sqlite","db")||lower in setOf("readme","license","makefile","dockerfile")
+        return lower !in forbidden&&lower.substringAfterLast('.',"") !in keyStores&&!CortexPreviewRuntime.privateStorageName(name)
     }
+    internal data class Inventory(val files:List<File>,val withheld:List<File>)
+    /** Every regular file below [root]. A file or folder that cannot be delivered is listed, never dropped without a word. */
+    internal fun inventory(root:File):Inventory {
+        val files=mutableListOf<File>();val withheld=mutableListOf<File>()
+        fun walk(dir:File,depth:Int){
+            require(depth<=16){"Project structure is nested too deeply."}
+            for(f in dir.listFiles().orEmpty().sortedBy{it.name}){
+                if(Files.isSymbolicLink(f.toPath())){withheld+=f;continue}
+                require(f.canonicalFile.toPath().startsWith(root.canonicalFile.toPath()))
+                if(!accepted(f.name))withheld+=f
+                else if(f.isDirectory)walk(f,depth+1)
+                else if(f.isFile)files+=f
+                require(files.size<=4096){"Too many files."}
+            }
+        }
+        walk(root,0)
+        return Inventory(files,withheld)
+    }
+    /** An actual key or token inside the file, whatever it is called. */
+    internal fun holdsCredential(file:File):Boolean = file.inputStream().reader(Charsets.UTF_8).buffered().use{reader->
+        val buffer=CharArray(65536);var tail="";var found=false
+        while(!found){
+            val n=reader.read(buffer);if(n<0)break
+            val text=tail+String(buffer,0,n)
+            found=NativeSensitiveInput.credential(text)
+            tail=text.takeLast(512)
+        }
+        found
+    }
+    /** What the file check found, and whether the file passed it. A damaged file is described, not thrown. */
+    internal fun finding(file:File):Pair<Boolean,String> = runCatchingCancellable{verify(file)}
+        .fold({true to it},{false to "check failed: "+(it.message?:"unreadable").take(160)})
     private fun verify(file:File):String {
         val ext=file.extension.lowercase()
         when {
+            file.length()==0L->return "empty file"
             ext in officeParts->{
                 ZipFile(file).use{z->require(z.getEntry(officeParts.getValue(ext))!=null){"Office package is incomplete."}}
                 return "package structure"
@@ -58,16 +93,13 @@ internal object AutonomousAgentBundle {
             }
             ext=="pdf"->{require(file.inputStream().use{val b=ByteArray(5);it.read(b)==5&&String(b)=="%PDF-"});return "PDF signature"}
             ext=="json"||ext=="ipynb"->{
-                require(file.length()<=16*1024*1024)
+                if(file.length()>16*1024*1024)return "present; too large to parse here"
                 val p=JSONTokener(file.readText());val v=p.nextValue();require(v is JSONObject||v is JSONArray);require(p.nextClean()==0.toChar())
                 return "JSON parsed"
             }
             ext=="glb"->{require(file.inputStream().use{val b=ByteArray(4);it.read(b)==4&&String(b)=="glTF"});return "GLB signature"}
             ext in setOf("sqlite","db")->{require(file.inputStream().use{val b=ByteArray(16);it.read(b)==16&&String(b)=="SQLite format 3\u0000"});return "SQLite signature"}
-            else->{
-                require(file.length()<=64L*1024*1024)
-                return "source/text present; not executed by importer"
-            }
+            else->return "present; not executed by importer"
         }
     }
     internal fun requiredFormats(objective:String):Set<String> {
@@ -89,7 +121,7 @@ internal object AutonomousAgentBundle {
         var current=boundary.toPath()
         for(part in lexicalRoot.relativize(lexicalSource)){
             current=current.resolve(part)
-            require(!Files.isSymbolicLink(current)){"Deliverable symlink ditolak."}
+            require(!Files.isSymbolicLink(current)){"A linked file cannot be delivered."}
         }
         require(Files.isRegularFile(current,NOFOLLOW_LINKS)){"Deliverable is not a regular file."}
         return current.toFile()
@@ -98,20 +130,11 @@ internal object AutonomousAgentBundle {
         require(UUID.fromString(id).toString()==id)
         val root=File(workspace,"deliverables")
         require(root.isDirectory&&!Files.isSymbolicLink(root.toPath())&&root.canonicalFile.parentFile==workspace.canonicalFile){"The agent has not produced a deliverables folder yet."}
-        val files=mutableListOf<File>()
-        fun walk(dir:File,depth:Int){
-            require(depth<=16){"Project structure is nested too deeply."}
-            for(f in dir.listFiles().orEmpty().sortedBy{it.name}){
-                if(Files.isSymbolicLink(f.toPath())||f.name.startsWith(".")||f.name.lowercase() in forbidden)continue
-                require(f.canonicalFile.toPath().startsWith(root.canonicalFile.toPath()))
-                if(f.isDirectory)walk(f,depth+1)
-                else if(f.isFile&&accepted(f.name)&&f.length()>0){files+=f;require(files.size<=4096){"Too many files."}}
-            }
-        }
-        walk(root,0)
-        require(files.isNotEmpty()){"No deliverable can be imported."}
-        val missing=requiredFormats(objective)-files.map{it.extension.lowercase()}.toSet()
-        require(missing.isEmpty()){"Requested deliverables were not produced: "+missing.joinToString(", ")}
+        val (files,leftOut)=inventory(root)
+        val withheld=JSONArray();var withheldTotal=0
+        fun withhold(file:File,reason:String){withheldTotal++;if(withheld.length()<200)withheld.put(JSONObject().put("path",file.relativeTo(root).invariantSeparatorsPath).put("reason",reason))}
+        leftOut.forEach{withhold(it,"private, hidden, linked or build file")}
+        require(files.any{it.length()>0}){"No deliverable can be imported."}
         val total=files.sumOf{it.length()}
         require(total in 1..AutonomousVideo.MAX_BYTES-4_000_000){appText("The project is too large to export.","Saiz projek melebihi kapasiti eksport.")}
         val base=File(context.filesDir,"autonomous-artifacts")
@@ -122,6 +145,7 @@ internal object AutonomousAgentBundle {
         try{
             val records=JSONArray()
             var copiedTotal=0L
+            var failed=0;var usable=0;val soundFormats=mutableSetOf<String>()
             ZipOutputStream(output.outputStream().buffered()).use{z->
                 for(f in files){
                     currentCoroutineContext().ensureActive()
@@ -129,7 +153,7 @@ internal object AutonomousAgentBundle {
                     require(!relative.contains('\\')&&!relative.contains(':')&&relative.split('/').all{it.isNotBlank()&&it!=".."&&it!="."})
                     val source=checkedSource(root,f)
                     val expected=source.length();val modified=source.lastModified()
-                    require(expected>0&&copiedTotal+expected<=total){"Saiz deliverable berubah."}
+                    require(copiedTotal+expected<=total){"The deliverables changed while they were being copied."}
                     // Verify the exact staged bytes, not a mutable agent workspace path.
                     val staged=Files.createTempFile(dir.toPath(),".snapshot-","."+source.extension).toFile()
                     try{
@@ -142,7 +166,10 @@ internal object AutonomousAgentBundle {
                             }
                         }
                         require(count==expected&&checkedSource(root,f).length()==expected&&source.lastModified()==modified){appText("A file changed while it was being copied.","Deliverable berubah semasa disalin.")}
-                        val validation=verify(staged)
+                        if(f.extension.lowercase() !in mediaExtensions+imageExtensions+officeParts.keys&&holdsCredential(staged)){withhold(f,"contains a key or token");continue}
+                        // One damaged file is delivered under its own finding; it does not take the rest of the project with it.
+                        val (sound,validation)=finding(staged)
+                        if(!sound)failed++ else if(expected>0){usable++;soundFormats+=f.extension.lowercase()}
                         val md=MessageDigest.getInstance("SHA-256")
                         z.putNextEntry(ZipEntry("deliverables/"+relative))
                         var written=0L
@@ -156,11 +183,15 @@ internal object AutonomousAgentBundle {
                         records.put(JSONObject().put("path",relative).put("bytes",count).put("sha256",digest).put("validation",validation))
                     }finally{staged.delete()}
                 }
+                // An empty marker file is legitimate, but it does not make a set of damaged files a result.
+                require(usable>0){"No deliverable passed its file check."}
+                // Read from the wording, so it is reported and never decides: the task may only have mentioned the format.
+                val unseen=requiredFormats(objective)-soundFormats
                 z.putNextEntry(ZipEntry("manifest.json"))
-                z.write(JSONObject().put("projectId",id).put("state","imported").put("agentReview","not_requested").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).toString(2).toByteArray())
+                z.write(JSONObject().put("projectId",id).put("state","imported").put("agentReview","not_requested").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).put("failedChecks",failed).put("formatsNotFound",JSONArray(unseen.toList())).put("withheldTotal",withheldTotal).put("withheld",withheld).toString(2).toByteArray())
                 z.closeEntry()
             }
-            ZipFile(output).use{z->require(z.size()==files.size+1&&z.getEntry("manifest.json")!=null)}
+            ZipFile(output).use{z->require(z.size()==records.length()+1&&z.getEntry("manifest.json")!=null)}
             AutonomousArtifacts.mark(context,id,AutonomousCore.Kind.ZIP,output)
             success=true;return output
         }finally{if(!success){output.delete();File(dir,"ready.json").delete();dir.delete()}}

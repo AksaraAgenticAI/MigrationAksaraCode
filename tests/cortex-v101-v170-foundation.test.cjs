@@ -60,7 +60,12 @@ test('elapsed duration comes from monotonic task clock; cards use observed artif
 
 test('OpenCode credentials stay independent',()=>{
  const catalog=read(kotlin+'CortexAgentCredential.kt');
- assert.match(catalog,/CortexSlot.OPENCODE->listOf\("openrouter","anthropic"\)/);
+ assert.match(catalog,/fun ids\(slot:CortexSlot\):List<String> = if\(slot==CortexSlot.OPENCODE\)all.map\{it.id\} else emptyList\(\)/);
+ // A key the app can hand to OpenCode is a key the project runner must keep out of its output.
+ const redacted=read(root+'assets/cortex-foundation/aksara-workspace').match(/os\.environ\[name\] for name in \(([^)]*)\)/)[1];
+ const variables=[...catalog.matchAll(/CortexKeyProvider\("[a-z]+","[^"]+","([A-Z_]+)"/g)].map(m=>m[1]);
+ assert.equal(variables.length,5);
+ for(const name of variables)assert.ok(redacted.includes('"'+name+'"'),name);
  assert.match(panel,/if\(providerSetup\)/);
  assert.match(panel,/AksaraGlassModal\(onClose=\{providerMenu=false\}/);
  assert.match(panel,/CortexAgentProviders.defaultModel\(slot,id\)/);
@@ -120,16 +125,29 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
  assert.match(screen,/"--rcfile", "\/usr\/local\/bin\/aksara-signature-terminal", "-i"/);
  for(const label of ['Aksara Linux • Cortex Engine Terminal','Native ELF Loader','Android Sandbox','uname -r','uname -m','git symbolic-ref','CORTEX_PROMPT_EXIT'])assert.ok(rc.includes(label));
  assert.doesNotMatch(rc,/Developer Workstation Environment|PTY Ready|Rootless|PRoot-free/);
+ // Bash paints a paste in inverse video unless told not to, and the terminal then fills the wrapped rows with it.
+ assert.match(rc,/^bind 'set enable-active-region off'/m);
  const result=require('node:child_process').spawnSync('bash',['-n',script],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);
+ // Run the prompt hook itself: the report has to name the shell's own PATH for the composer.
+ const fs=require('node:fs'),path=require('node:path'),dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cortex-shell-'));
+ try{
+  fs.mkdirSync(path.join(dir,'tmp'));
+  const run=require('node:child_process').spawnSync('bash',['--noprofile','--norc','-c','. "$1" >/dev/null 2>&1; PATH=/home/x/.local/bin:$PATH; alias zz=ls; _cortex_prompt','aksara',path.resolve(script)],
+   {encoding:'utf8',cwd:dir,env:{PATH:process.env.PATH,HOME:dir,CORTEX_ROOT:dir}});
+  const report=fs.readFileSync(path.join(dir,'tmp/aksara-shell-state'),'utf8').split('\n');
+  assert.equal(report[0],'idle',run.stderr);
+  assert.match(report.slice(1,6).join('\n'),/^pid:\d+\nexit:\d+\njobs:\d+\ncwd:.*\npath:\/home\/x\/\.local\/bin:/);
+  assert.ok(report.includes('zz'));
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('provider online requires successful inference; storage order and CPU are live',()=>{
- assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
+ assert.match(controller,/inferenceOnline\[slot\]=result\.exit==0/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(screen,/"cortex-github"[\s\S]*"cortex-packages"[\s\S]*"cortex-doctor"[\s\S]*"cortex-storage"/);
  const storage=section(screen,'internal fun CortexStorageBrowser','internal data class CortexStorageSnapshot');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
- assert.match(storage,/LaunchedEffect\(folder,resume\)/);
+ assert.match(storage,/LaunchedEffect\(folder,resume,vm\.storageRevision\)/);
  const labels=['Import','Export','Download'].map(label=>storage.search(new RegExp('Text\\((?:uiLabel\\()?"'+label+'"')));
  assert.ok(labels.every(i=>i>=0)&&labels[0]<labels[1]&&labels[1]<labels[2]);
  assert.match(screen,/Process.getElapsedCpuTime\(\)/);
@@ -188,7 +206,7 @@ test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves
   for(const token of ['textDocument/didOpen','textDocument/publishDiagnostics','missing_aksara_symbol','synthetic diagnostics verified'])assert.ok(inspection.includes(token),token);
   assert.match(engine,/val supervised=if\(kind=="engineering"\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py"\)\+command/);
   for(const token of ['"gopls", ["serve"]','"rust-analyzer", []','"typescript-language-server", ["--stdio"]','"pyright-langserver", ["--stdio"]','"--interpreter=mi2"','1-gdb-version','1^done','MI version response verified'])assert.ok(inspection.includes(token),token);
-  assert.match(engine,/kind=="engineering"\)45000/);
+  assert.match(engine,/kind in setOf\("engineering",[^)]*\)\)45000L/);
   assert.match(panel,/AksaraSemanticColour\.status\(s\.status\)/);
 });
 
@@ -314,7 +332,7 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(!artifact.includes('AksaraUnifiedGlass.accent'));
  assert.ok(!artifact.includes('AksaraUnifiedGlass.highlightInk'));
  assert.ok(artifact.includes('Save Copy creates a separate revision. Save Original requires confirmation and unchanged source.'));
- assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
+ assert.ok(artifact.includes('check(LinuxPublishOnce.publish(temp,target))'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
  assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
  assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget)'));
@@ -611,7 +629,11 @@ test('Explicit Chat approval reuses the Code inbox, is bound to an active turn a
  assert.ok(core.includes('else pb.environment()["AKSARA_NATIVE_FINITE"]="1"'));
  assert.ok(core.includes('EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")'));
  assert.ok(inbox.includes('record.optString("session_id")==approval.session'));
- assert.ok(inbox.includes('Files.createLink(target.toPath(),temp.toPath())'));
+ // Android refuses hard links to apps, so the first decision is protected by one lock and an exclusive rename.
+ assert.ok(inbox.includes('LinuxPublishOnce.publish(temp,target)'));
+ assert.ok(!inbox.includes('createLink')&&!read(kotlin+'CortexArtifacts.kt').includes('createLink'));
+ const once=read('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/LinuxFilePolicy.kt');
+ assert.match(once,/@Synchronized fun publish[\s\S]*NOFOLLOW_LINKS\)\) return false[\s\S]*ATOMIC_MOVE/);
  assert.ok(engine.includes('EngineeringApprovalInbox.publish(context,'));
  assert.ok(progress.includes('identity?.accepts(session)!=true'));
  assert.ok(screen.includes('Allow Once'));

@@ -10,7 +10,7 @@ const Potential=require("../aksara-native-provider-potential");
 const Upload=require("./aksara-large-upload");
 const {boundedText,nativeReplyLimit}=require("./aksara-transport");
 const PublicUrl=require("../aksara-public-url");
-const {PROTECTED,PRIVATE}=require("./native-privacy");
+const {PROTECTED,PRIVATE,redact}=require("./native-privacy");
 
 const ORIGIN="https://aksara-native-gateway.netlify.app";
 // The operator names the Gemini models through GEMINI_MODEL*; any well-formed Gemini model ID is usable,
@@ -75,22 +75,23 @@ function validate(p){
  if(n.purpose!==purpose||purpose!=="chat"&&n.task!==purpose)throw fail(400,say("The request purpose does not match.","Native purpose tidak sepadan."));
  const benchmarkProvider=purpose==="benchmark"?(p.benchmarkProvider===undefined?"gemini":p.benchmarkProvider):null;
  if(purpose==="benchmark"&&!Mesh.CHAT_PROVIDERS.includes(benchmarkProvider))throw fail(400,say("This provider is not supported for the text benchmark.","Provider benchmark teks tidak disokong."));
- const q=typeof p.question==="string"?p.question.trim():"";
+ let q=typeof p.question==="string"?p.question.trim():"";
  if(q.length>32000||!["health","summary","semantic","benchmark"].includes(purpose)&&!q)throw fail(400,say("The question is not valid.","Soalan tidak sah."));
  if(p.history!=null&&!Array.isArray(p.history))throw fail(400,say("The history is not valid.","Sejarah tidak sah."));
  const raw=Array.isArray(p.history)?p.history:[];
  if(raw.length>24||raw.some(m=>!m||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||m.content.length>32000)||raw.reduce((a,m)=>a+m.content.length,0)>120000)throw fail(400,say("The conversation is too long to send.","Had konteks native dilanggar."));
  // Preserve the exact native-selected order. Never call Web Context.selectHistory.
- const history=raw.map(m=>({role:m.role,content:m.content}));
+ let history=raw.map(m=>({role:m.role,content:m.content}));
  if(p.media!=null&&!Array.isArray(p.media))throw fail(400,say("The media is not valid.","Media tidak sah."));
  const media=p.media||[];
  if(media.length>4||media.some(m=>!m||!MIME.has(m.mimeType)||typeof m.data!=="string"||m.data.length<4||m.data.length>5200000||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.data))||media.reduce((a,m)=>a+m.data.length,0)>5133332)throw fail(400,say("The attached media is over the limit.","Had media native dilanggar."));
  let files;try{files=Upload.parseReceipts(p.fileUploads);}catch(_){throw fail(400,say("The large attachment's receipt is not valid.","Resit lampiran besar tidak sah."));}
- const notes=boundedText(p.memoryNotes,8000),summary=boundedText(p.summary,4000),doc=boundedText(p.documentText,40000);
+ let notes=boundedText(p.memoryNotes,8000),summary=boundedText(p.summary,4000);
+ const doc=boundedText(p.documentText,40000);
  const episode=boundedText(p.episodicContext,4500);
  const documentName=boundedText(p.documentName,200);
  if(episode&&(purpose!=="chat"||!/^rujuk sesi lama:/i.test(q)))throw fail(400,say("Past conversations are only used when asked for.","Rujukan episodik memerlukan permintaan eksplisit."));
- const ideas=Array.isArray(p.thoughtLedger)?p.thoughtLedger.slice(-8).map(x=>boundedText(x?.idea,170)).filter(Boolean):[];
+ let ideas=Array.isArray(p.thoughtLedger)?p.thoughtLedger.slice(-8).map(x=>boundedText(x?.idea,170)).filter(Boolean):[];
  const taskInference=p.adaptiveTaskInference===true;
  const modernPoolRequested=p.equalProviderPool===true&&purpose==="chat"&&(p.nativeSynthesis!==true||taskInference);
  const equalPool=modernPoolRequested&&n.equalProviderPool===true;
@@ -107,6 +108,12 @@ function validate(p){
  const maintenancePool=p.maintenancePool===true&&n.maintenancePool===true&&["summary","reflection"].includes(purpose)&&
     !doc&&!media.length&&!files.length&&!episode;
  if(p.maintenancePool===true&&!maintenancePool)throw fail(400,"Invalid maintenance pool scope.");
+ // Permission to share a conversation is not permission to share a key or password that happens to be in it.
+ if(equalPool||maintenancePool||textContextGrant){
+  history=history.map(m=>({...m,content:redact(m.content)}));
+  notes=redact(notes);summary=redact(summary);ideas=ideas.map(redact);
+  if(maintenancePool)q=redact(q);
+ }
  // Independent input grants compose; none grants authority for another scope.
  // A modern admitted request is delivered intact to its compatible provider.
  const extraContext=!!(history.length||episode||notes||summary||ideas.length);

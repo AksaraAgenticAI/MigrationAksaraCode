@@ -20,4 +20,14 @@ class VoiceCaptureLeaseTest {
         lease.release(notes)
         assertTrue(lease.acquire(live))
     }
+    @Test fun aFailedAcquireLeavesTheMicrophoneFree(){
+        var fail=true
+        val lease=VoiceCaptureLease{if(fail)error("pause failed")}
+        assertThrows(IllegalStateException::class.java){lease.acquire(Any())}
+        assertFalse(lease.active)
+        fail=false;val notes=Any();assertTrue(lease.acquire(notes))
+        // Asking again while holding it does not lose it.
+        fail=true;assertThrows(IllegalStateException::class.java){lease.acquire(notes)}
+        assertTrue(lease.active);fail=false;assertFalse(lease.acquire(Any()))
+    }
 }

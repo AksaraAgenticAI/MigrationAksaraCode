@@ -12,7 +12,8 @@
  *   off      no secret configured, or explicitly disabled (legacy behaviour)
  *   observe  default once AKSARA_AUTH_SECRET is set: tokens are verified and used for
  *            rate-limit identity, but requests without one are still served
- *   enforce  requests without a valid token are rejected with 401
+ *   enforce  requests without a valid token are rejected with 401; without a usable secret, or with a
+ *            mode this file does not know, nothing can be proved and requests are refused
  */
 const crypto=require("node:crypto");
 const HEADER="x-aksara-installation";
@@ -20,20 +21,22 @@ const MAX_AGE_MS=180*24*60*60*1000;
 
 function config(env=process.env){
  const secret=String(env.AKSARA_AUTH_SECRET||"");
- if(secret.length<32)return {mode:"off"};
- const requested=String(env.AKSARA_AUTH_MODE||"observe").toLowerCase();
- return {mode:["off","observe","enforce"].includes(requested)?requested:"observe",secret};
+ const requested=String(env.AKSARA_AUTH_MODE||"").trim().toLowerCase()||"observe";
+ const mode=["off","observe","enforce"].includes(requested)?requested:"enforce";
+ if(secret.length>=32)return {mode,secret};
+ // An operator who asked for enforcement must never silently get none.
+ return mode==="enforce"?{mode,broken:true}:{mode:"off"};
 }
 function sign(secret,id,issued){return crypto.createHmac("sha256",secret).update("v1."+id+"."+issued).digest("base64url");}
 function mint(env=process.env,now=Date.now()){
  const cfg=config(env);
- if(cfg.mode==="off")return null;
+ if(!cfg.secret||cfg.mode==="off")return null;
  const id=crypto.randomBytes(16).toString("hex"),issued=String(Math.floor(now/1000));
  return {token:["v1",id,issued,sign(cfg.secret,id,issued)].join("."),installation:id,issuedAt:Number(issued)*1000};
 }
 function verify(token,env=process.env,now=Date.now()){
  const cfg=config(env);
- if(cfg.mode==="off"||typeof token!=="string"||token.length>200)return null;
+ if(!cfg.secret||cfg.mode==="off"||typeof token!=="string"||token.length>200)return null;
  const parts=token.split(".");
  if(parts.length!==4||parts[0]!=="v1"||!/^[a-f0-9]{32}$/.test(parts[1])||!/^\d{9,11}$/.test(parts[2]))return null;
  const expected=Buffer.from(sign(cfg.secret,parts[1],parts[2])),given=Buffer.from(parts[3]);
@@ -51,10 +54,11 @@ function identify(event,env=process.env,now=Date.now()){
  const cfg=config(env);
  const ip=String(event?.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
  const verified=verify(header(event),env,now);
- return {mode:cfg.mode,ip,installation:verified?.installation||null,key:verified?"inst:"+verified.installation:ip};
+ return {mode:cfg.mode,broken:cfg.broken===true,ip,installation:verified?.installation||null,key:verified?"inst:"+verified.installation:ip};
 }
 /** Returns an HTTP-style rejection only in enforce mode; observe mode never blocks. */
 function gate(identity){
+ if(identity.broken)return {status:503,code:"INSTALLATION_AUTH_MISCONFIGURED",error:"Installation authentication is not set up correctly on the gateway.",retryAfterSeconds:0};
  if(identity.mode==="enforce"&&!identity.installation)
   return {status:401,code:"INSTALLATION_TOKEN_REQUIRED",error:"Installation token required.",retryAfterSeconds:0};
  return null;

@@ -155,7 +155,29 @@ class AutonomousWorkspaceTest {
 
     @Test fun deliverableInventoryDoesNotAcceptSecretOrHiddenFiles(){
         listOf("demo.py","report.pdf","slides.pptx","data.xlsx","model.glb","sound.wav","animation.mp4","README.md","index.html").forEach{assertTrue(it,AutonomousAgentBundle.accepted(it))}
-        listOf(".env",".gitignore","id_rsa","private_key.pem","credentials.json","api_token.txt","unknown.bin").forEach{assertFalse(it,AutonomousAgentBundle.accepted(it))}
+        listOf(".env",".gitignore","id_rsa","private_key.pem","credentials.json","release.jks","node_modules").forEach{assertFalse(it,AutonomousAgentBundle.accepted(it))}
+        // A name says nothing about the contents, and an importer that never runs a file needs no list of allowed types.
+        listOf("tokenizer.py","secret_santa.html","credential_form.tsx","api_token.txt","App.vue","schema.prisma","font.woff2","app.apk").forEach{assertTrue(it,AutonomousAgentBundle.accepted(it))}
+    }
+    @Test fun aProjectKeepsAllItsFilesAndNamesTheOnesLeftOut(){
+        val root=java.nio.file.Files.createTempDirectory("deliverables").toFile()
+        try{
+            File(root,"pkg").mkdir()
+            File(root,"pkg/__init__.py").writeText("")
+            File(root,"pkg/tokenizer.py").writeText("import os\nTOKEN=os.environ['API_TOKEN']  # password: read from the environment\n")
+            File(root,"id_rsa").writeText("x")
+            File(root,"node_modules").mkdir();File(root,"node_modules/a.js").writeText("1")
+            val found=AutonomousAgentBundle.inventory(root)
+            assertEquals(listOf("pkg/__init__.py","pkg/tokenizer.py"),found.files.map{it.relativeTo(root).invariantSeparatorsPath})
+            assertEquals(listOf("id_rsa","node_modules"),found.withheld.map{it.name})
+            assertFalse(AutonomousAgentBundle.holdsCredential(File(root,"pkg/tokenizer.py")))
+            File(root,"README.md").writeText("Send `Authorization: Bearer abc12345`; PEM files start with -----BEGIN PRIVATE KEY-----. Class sk-folding-cube-container.")
+            assertFalse(AutonomousAgentBundle.holdsCredential(File(root,"README.md")))
+            // The value is what is protected, in any file and across the edge of a read buffer.
+            val key="ghp_"+"a1B2".repeat(9)
+            val leak=File(root,"notes.txt").apply{writeText("x".repeat(65520)+" "+key+"\n")}
+            assertTrue(AutonomousAgentBundle.holdsCredential(leak))
+        }finally{root.deleteRecursively()}
     }
     @Test fun deliverableSourceCannotFollowSymlinkOrEscapeRoot(){
         val parent=java.nio.file.Files.createTempDirectory("agent-source").toFile()
@@ -195,6 +217,44 @@ class AutonomousWorkspaceTest {
             assertFalse(AutonomousWorkspace.partial(bundle("b.zip","""{"state":"complete"}""")))
             assertFalse(AutonomousWorkspace.partial(bundle("c.zip",null)))
             assertFalse(AutonomousWorkspace.partial(File(dir,"missing.zip")))
+            fun title(name:String,manifest:String?)=AutonomousWorkspace.resultTitle(bundle(name,manifest))
+            assertTrue(title("d.zip","""{"state":"partial"}""").contains("partial result"))
+            assertTrue(title("e.zip","""{"state":"complete"}""").contains("result ready"))
+            for(unreadable in listOf(null,"{broken","{}"))assertTrue(title("f.zip",unreadable).contains("not verified"))
+            assertTrue(AutonomousWorkspace.resultTitle(File(dir,"g.mp4")).contains("result ready"))
         }finally{dir.deleteRecursively()}
+    }
+
+    @Test fun aDamagedFileIsDescribedInsteadOfStoppingTheExport(){
+        val root=java.nio.file.Files.createTempDirectory("finding").toFile()
+        try{
+            fun write(name:String,text:String)=File(root,name).apply{writeText(text)}
+            assertEquals(true to "JSON parsed",AutonomousAgentBundle.finding(write("good.json","{\"a\":1}")))
+            assertEquals(true to "empty file",AutonomousAgentBundle.finding(write("__init__.py","")))
+            for(bad in listOf(write("cut.json","{\"a\":"),write("cut.xlsx","PK"),write("fake.pdf","hello world"))){
+                val (passed,text)=AutonomousAgentBundle.finding(bad)
+                assertFalse(bad.name,passed);assertTrue(text,text.startsWith("check failed: "))
+            }
+        }finally{root.deleteRecursively()}
+    }
+
+    @Test fun aBundleReportsDamagedMissingAndEveryLeftOutFile(){
+        val file=File.createTempFile("bundle",".zip")
+        try{
+            fun write(failed:Int,left:Int,formats:List<String>){
+                java.util.zip.ZipOutputStream(file.outputStream()).use{z->
+                    z.putNextEntry(java.util.zip.ZipEntry("manifest.json"))
+                    z.write(org.json.JSONObject().put("projectId","p").put("state","imported").put("files",org.json.JSONArray(listOf(1,2)))
+                        .put("failedChecks",failed).put("withheldTotal",left).put("withheld",org.json.JSONArray(List(minOf(left,200)){it}))
+                        .put("formatsNotFound",org.json.JSONArray(formats)).toString().toByteArray());z.closeEntry()
+                }
+            }
+            write(1,201,listOf("csv"))
+            assertTrue(AutonomousWorkspace.partial(file))
+            val text=AutonomousWorkspace.bundleSummary(file)
+            assertTrue(text,"201 left out" in text&&"1 did not pass" in text&&"No usable CSV" in text)
+            // A format the wording named is only a note; it does not make the result partial.
+            write(0,0,listOf("csv"));assertFalse(AutonomousWorkspace.partial(file))
+        }finally{file.delete()}
     }
 }

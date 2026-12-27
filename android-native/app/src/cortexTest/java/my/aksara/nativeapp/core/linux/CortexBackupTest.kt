@@ -79,6 +79,12 @@ class CortexBackupTest {
         put("a")
         assertThrows(IOException::class.java){CortexArchive.write(home.path,1,key,ByteArrayOutputStream(),{ProcessBuilder("sh","-c","printf half; exit 2").start()})}
     }
+    @Test fun filesThatWereMissedOrStillChangingAreCounted(){
+        val said="tar: ./a: Warning: Cannot open: Permission denied\ntar: ./b: file changed as we read it\ntar: ./c: File removed before we read it\n"
+        val gaps=CortexArchive.write(home.path,1,key,ByteArrayOutputStream(),{ProcessBuilder("sh","-c","printf data; printf '$said' >&2; exit 1").start()})
+        assertEquals(CortexArchive.Gaps(1,2),gaps)
+        assertFalse("--warning=no-file-changed" in CortexArchive.tar(home.path,"-cf","-"))
+    }
     @Test fun aRestoreNeverUsesAFolderThatIsThere(){
         val day=LocalDate.of(2026,12,25)
         assertEquals(listOf("restored-2026-12-25","restored-2026-12-25-2"),listOf(CortexArchive.newFolder(home,day).name,CortexArchive.newFolder(home,day).name))

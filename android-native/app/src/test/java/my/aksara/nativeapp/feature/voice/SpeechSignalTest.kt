@@ -57,6 +57,12 @@ class SpeechSignalTest {
         assertFalse(SpeechPatience.spoken(100L))
         assertTrue(SpeechPatience.spoken(400L))
     }
+    @Test fun aServiceThatStopsWritingIsReplacedOnlyAfterMuchMoreSpeech(){
+        assertFalse(SpeechPatience.stalled(0L,60_000L))
+        assertFalse(SpeechPatience.stalled(5_000L,20_000L))
+        assertFalse(SpeechPatience.stalled(9_000L,9_000L))
+        assertTrue(SpeechPatience.stalled(8_000L,10_000L))
+    }
     @Test fun doneWaitsForWordsThatStillArriveButNotForever(){
         assertFalse(SpeechPatience.settled(900L,900L))
         assertTrue(SpeechPatience.settled(1_800L,1_800L))

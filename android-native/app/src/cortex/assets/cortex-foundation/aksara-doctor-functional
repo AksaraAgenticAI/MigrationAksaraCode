@@ -525,7 +525,11 @@ probes=$quick_probes
 [ "$mode" = quick ] || probes=$full_probes
 ran=
 for probe in $probes; do
-  if wanted "$probe"; then "probe_$probe"; ran=1; fi
+  wanted "$probe" || continue
+  before=$((pass + fail + degraded + limited + missing)); ran=1
+  "probe_$probe"
+  # A check that ended without a word is not a check that passed.
+  [ $((pass + fail + degraded + limited + missing)) -gt "$before" ] || report FAIL required "Check $probe" 'could not start (temporary workspace unavailable)'
 done
 if [ -z "$ran" ]; then printf 'No %s probe matches:%s\nProbes: %s\n' "$mode" "$selected" "$probes" >&2; exit 2; fi
 [ "$mode" = full ] || [ "$selected" != '  ' ] ||

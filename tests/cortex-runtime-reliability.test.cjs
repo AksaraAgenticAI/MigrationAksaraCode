@@ -246,7 +246,7 @@ test('Doctor screen: one scroll, health overview without icons or chevrons, main
 test('composer input of several lines reaches the shell as a bracketed paste',()=>{
   const screen=require("./lib/ui-source.cjs").cortexWorkspace();
   const submit=screen.slice(screen.indexOf('    fun submit(text: String) {'),screen.indexOf('private fun startInstall()'));
-  assert.match(submit,/\|\| text\.contains\('\\n'\)\) \{/);
+  assert.match(submit,/\|\| text\.contains\('\\n'\) \|\| text\.contains\('\\t'\)\) \{/);
   assert.match(submit,/current\.emulator\?\.paste\(text\.trimEnd\('\\n','\\r'\)\) \?: current\.write\(text\)\n\s+current\.write\("\\r"\)/);
 });
 

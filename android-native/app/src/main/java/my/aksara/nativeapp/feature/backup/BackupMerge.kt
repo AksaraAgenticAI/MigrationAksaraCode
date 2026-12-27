@@ -7,16 +7,30 @@ import my.aksara.nativeapp.core.storage.SavedConversationContext
 import my.aksara.nativeapp.core.storage.SessionMarks
 import my.aksara.nativeapp.feature.chat.NativeMemoryIntegrity
 
-/** "Merge" keeps everything this phone has as it is and adds only what it lacks. */
+/** "Merge" keeps everything this phone has and adds only what it lacks. */
 internal object BackupMerge {
-    /** Both lists keep their own order; a conversation from the backup takes its place by the time it began. */
+    /**
+     * Both lists keep their own order; a conversation from the backup takes its place by the time it began. One that
+     * both have is completed: what follows a shared message goes behind it, and what came before the first shared
+     * message stays a conversation of its own, because names and pins belong to the first message on this phone.
+     */
     fun sessions(phone:List<List<Message>>,backup:List<List<Message>>):List<List<Message>> {
-        val here=phone.flatMapTo(HashSet()){session->session.map{it.id}}
-        val added=backup.filter{session->session.isNotEmpty()&&session.none{it.id in here}}.distinctBy{it.first().id}
+        val here=phone.flatMapTo(HashSet()){session->session.map{it.id}};val seen=here.toHashSet()
+        val added=ArrayList<List<Message>>();val behind=HashMap<String,ArrayList<Message>>()
+        for(session in backup){
+            var anchor:String?=null;val own=ArrayList<Message>()
+            for(message in session)when{
+                message.id in here->anchor=message.id
+                !seen.add(message.id)->Unit
+                anchor!=null->behind.getOrPut(anchor){ArrayList()}.add(message)
+                else->own+=message
+            }
+            if(own.isNotEmpty())added+=own
+        }
         val result=ArrayList<List<Message>>(phone.size+added.size);var next=0
         for(session in phone){
             while(next<added.size&&added[next].first().at<(session.firstOrNull()?.at?:Long.MIN_VALUE))result+=added[next++]
-            result+=session
+            result+=if(session.none{it.id in behind})session else session.flatMap{listOf(it)+behind[it.id].orEmpty()}
         }
         while(next<added.size)result+=added[next++]
         return result

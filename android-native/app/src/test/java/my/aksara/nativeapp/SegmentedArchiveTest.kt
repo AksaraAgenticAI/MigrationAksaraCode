@@ -114,6 +114,31 @@ class SegmentedArchiveTest {
         assertFalse(archive().load().rebuilt)
     }
 
+    @Test fun aFileThatCannotBeDeletedNeverBringsItsTextBack() {
+        val dir = File(temp.root, "s")
+        fun stuck() = SegmentedArchive(dir, AesGcmArchiveCipher { key }) { false }
+        val full = listOf(m("a", 1), m("b", 2), m("c", 3)); val short = full.take(1)
+        val a = stuck(); a.commit(full, listOf("a")); a.commit(short, listOf("a"))
+        assertEquals("The old generation is emptied", 1, dir.listFiles()!!.count { it.length() == 0L })
+        File(dir, "manifest-v2.enc").writeBytes(ByteArray(40))
+        assertEquals(short, stuck().load().messages)
+        // The emptied name can be needed again.
+        val again = stuck(); again.load(); again.commit(full, listOf("a"))
+        assertEquals(full, archive().load().messages)
+        stuck().run { load(); erase() }
+        assertTrue(archive().load().messages.isEmpty())
+    }
+    @Test fun aRebuildTakesTheGenerationWrittenLastNotTheLongest() {
+        val dir = File(temp.root, "s")
+        val full = listOf(m("a", 1), m("b", 2)); val short = full.take(1)
+        val a = archive(); a.commit(full, listOf("a"))
+        val old = dir.listFiles()!!.single { it.name.startsWith("seg-") }; val bytes = old.readBytes()
+        a.commit(short, listOf("a"))
+        old.writeBytes(bytes); old.setLastModified(System.currentTimeMillis() - 60_000)
+        File(dir, "manifest-v2.enc").delete()
+        assertEquals(short, archive().load().messages)
+    }
+
     @Test fun blobsCannotBeSwappedBetweenFiles() {
         val (all, starts) = history(2, 2)
         archive().commit(all, starts)

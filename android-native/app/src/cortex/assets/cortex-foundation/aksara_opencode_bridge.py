@@ -5,6 +5,7 @@ No global permission overrides, no shared server attach, no automatic replay.
 """
 import argparse
 import base64
+import fcntl
 import http.client
 import json
 import os
@@ -12,20 +13,27 @@ from pathlib import Path
 import queue
 import re
 import secrets
+import select
 import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import unicodedata
 from urllib.parse import urlsplit
 
 JOB=re.compile(r'[a-f0-9]{32}')
 SID=re.compile(r'ses[A-Za-z0-9_.-]{1,156}')
 PID=re.compile(r'per[A-Za-z0-9_.-]{1,156}')
 LIMIT=2*1024*1024
+# One event can hold a whole written file. It is read here in full and passed on only as bounded evidence.
+EVENT_LIMIT=32*1024*1024
+TEXT_CHUNK=30000
+UNSHOWN='Refused: this request is too long or has invisible characters, so it cannot be shown to the user in full. Use a shorter request with visible characters only.'
 
 class BridgeError(RuntimeError):pass
+class Gone(BridgeError):pass
 
 def emit(kind,**data):
     print(json.dumps({'type':kind,**data},ensure_ascii=False),flush=True)
@@ -46,7 +54,18 @@ def write_job(job,sid):
     try:os.replace(tmp,path)
     finally:tmp.unlink(missing_ok=True)
 
+def close_job(job):
+    """End the job: no decision is accepted for it any more, and none of its decisions stay behind."""
+    path=path_for(job)
+    folder=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY)
+    try:
+        fcntl.flock(folder,fcntl.LOCK_EX)
+        path.unlink(missing_ok=True)
+        for old in path.parent.glob(path.stem+'-decision-*.json'):old.unlink(missing_ok=True)
+    finally:os.close(folder)
+
 def read_decision(job,nonce):
+    """The decision file stays until the job ends, so a late second answer finds its place taken."""
     import stat
     path=path_for(job,nonce)
     try:fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -59,7 +78,53 @@ def read_decision(job,nonce):
             raise ValueError('Invalid decision')
         return row['choice']
     finally:
-        os.close(fd);path.unlink(missing_ok=True)
+        os.close(fd)
+
+def clipped(value,head,tail):
+    return value if len(value)<=head+tail else value[:head]+'\n…\n'+value[-tail:]
+
+def tool_state(kind,call,data):
+    """One tool call as bounded evidence: what it was asked, what it printed, how it ended."""
+    state={'status':{'session.tool.success':'completed','session.tool.failed':'error'}.get(kind,'running')}
+    shown={}
+    for key in ('command','filePath','file_path','path','workdir','cwd'):
+        value=call['input'].get(key)
+        if isinstance(value,str):shown[key]=value[:8000 if key=='command' else 1000]
+    if shown:state['input']=shown
+    output='\n'.join(part['text'] for part in data.get('content') or []
+        if isinstance(part,dict) and isinstance(part.get('text'),str))
+    problem=data.get('error')
+    if kind=='session.tool.failed' and isinstance(problem,dict) and isinstance(problem.get('message'),str):
+        output='\n'.join(filter(None,(output,problem['message'])))
+    if output:state['output']=clipped(output,500,1500)
+    metadata=data.get('metadata')
+    if isinstance(metadata,dict):
+        metadata={k:metadata[k] for k in ('exit','truncated') if isinstance(metadata.get(k),(int,bool))}
+        if metadata:state['metadata']=metadata
+    return state
+
+def provider_error(value):
+    """Kind and HTTP status only: a provider's message or body can repeat the key it refused."""
+    value=value if isinstance(value,dict) else {}
+    kind=value.get('type');status=value.get('status')
+    return {'type':kind if isinstance(kind,str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,80}',kind) else 'unknown',
+        **({'status':status} if type(status) is int else {})}
+
+def client_gone(watch):
+    """The reader of a pipe closed it, such as a dropped SSH connection. A file has no reader to lose."""
+    return watch is not None and any(flags&(select.POLLERR|select.POLLHUP) for _,flags in watch.poll(0))
+
+def output_watch():
+    import stat
+    try:
+        fd=sys.stdout.fileno();mode=os.fstat(fd).st_mode
+        if not (stat.S_ISFIFO(mode) or stat.S_ISSOCK(mode)):return None
+        watch=select.poll();watch.register(fd,0);return watch
+    except (OSError,ValueError):return None
+
+def shown_length(value):
+    """Android counts UTF-16 units; its limits are the ones a request has to fit."""
+    return len(value.encode('utf-16-le','surrogatepass'))//2
 
 def approval_fields(req):
     sid=req.get('sessionID');rid=req.get('id');action=req.get('action')
@@ -70,7 +135,7 @@ def approval_fields(req):
         raise ValueError('Unsupported permission request')
     command=action+':\n'+'\n'.join(resources)
     description=('Saved permission patterns:\n'+'\n'.join(save)) if save else 'One-time permission only'
-    if len(command)>8000 or len(description)>2000 or any(ord(c)<32 and c not in '\n\t' for c in command+description):
+    if shown_length(command)>8000 or shown_length(description)>2000 or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\t' for c in command+description):
         raise ValueError('Permission cannot be displayed completely')
     return sid,rid,action,tuple(resources),tuple(save),command,description
 
@@ -93,6 +158,7 @@ class API:
             raw=response.read(LIMIT+1)
             if len(raw)>LIMIT:raise BridgeError('API response exceeds limit')
             if not authenticated:return response.status
+            if response.status==404:raise Gone('OpenCode API HTTP 404')
             if response.status not in (200,201,202,204):raise BridgeError('OpenCode API HTTP '+str(response.status))
             return json.loads(raw) if raw else {}
         finally:conn.close()
@@ -104,13 +170,13 @@ class API:
             if response.status!=200:raise BridgeError('Event subscription refused')
             data=[]
             while True:
-                line=response.readline(262145)
-                if not line or len(line)>262144:raise BridgeError('Event stream disconnected or oversized')
+                line=response.readline(EVENT_LIMIT+1)
+                if not line or len(line)>EVENT_LIMIT:raise BridgeError('Event stream disconnected or oversized')
                 if line.startswith(b'data:'):
                     data.append(line[5:].lstrip())
-                    if sum(map(len,data))>262144:raise BridgeError('Event exceeds limit')
+                    if sum(map(len,data))>EVENT_LIMIT:raise BridgeError('Event exceeds limit')
                 elif not line.strip() and data:
-                    events.put(json.loads(b''.join(data)),timeout=5);data=[]
+                    events.put(json.loads(b''.join(data)));data=[]
         except Exception:
             try:events.put(None,timeout=1)
             except queue.Full:pass
@@ -149,7 +215,7 @@ def run(args):
     env.pop('OPENCODE_SERVER_PASSWORD',None)
     proc=subprocess.Popen(['opencode','serve','--stdio','--hostname','127.0.0.1','--port','0'],
         env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
-    api=None;sid=None;admitted=False;settled=False;nonce=None
+    api=None;sid=None;admitted=False;settled=False
     stop=[False]
     def cancel(sig,frame):stop[0]=True
     previous={s:signal.signal(s,cancel) for s in (signal.SIGINT,signal.SIGTERM)}
@@ -186,8 +252,14 @@ def run(args):
         # Subscribe first; a turn is attributable only after its exact inbox delivery event.
         admitted=True
         api.call('POST',base+'/prompt',{'id':mid,'text':args.prompt,'delivery':'steer'})
-        delivered=False;requests=[];handled=set();active=None;answer=[]
-        deadline=time.monotonic()+1800
+        delivered=False;requests=[];seen=set();active=None;answered=False;worked=False;declined=False;calls={};problem=None;missed=0
+        # An attended task lasts until it settles, its owner stops it or its reader is gone.
+        unattended=finite or os.environ.get('AKSARA_NATIVE_TEST')=='1'
+        deadline=time.monotonic()+(6600 if finite else 1800) if unattended else float('inf')
+        def ask(req):
+            # The event and the poll both report a request, also while it is being decided or already was.
+            if req.get('id') not in seen:seen.add(req.get('id'));requests.append(req)
+        watch=output_watch()
         next_poll=0
         while time.monotonic()<deadline and not stop[0]:
             if proc.poll() is not None:raise BridgeError('Private server exited')
@@ -198,57 +270,82 @@ def run(args):
             if event is None:raise BridgeError('Event stream lost; no automatic replay')
             kind=event.get('type');data=event.get('data') or {};owner=data.get('sessionID')
             if kind=='permission.asked' and delivered and isinstance(owner,str) and owned_session(api,sid,owner,workspace):
-                if data.get('id') not in handled and not any(x.get('id')==data.get('id') for x in requests):
-                    requests.append(data)
+                ask(data)
             if owner==sid:
                 if kind=='session.inbox.delivered' and data.get('inboxID')==mid and not delivered:
                     delivered=True
                     emit('system',subtype='cortex_opencode_admission',job_id=job,sessionID=sid,admission_id=mid)
-                if delivered and kind=='session.text.ended' and isinstance(data.get('text'),str):
-                    answer.append(data['text']);emit('text',sessionID=sid,part={'text':data['text']})
+                if delivered and kind=='session.text.ended' and isinstance(data.get('text'),str) and data['text']:
+                    text=('\n\n' if answered else '')+data['text'];answered=True
+                    for start in range(0,len(text),TEXT_CHUNK):emit('text',sessionID=sid,part={'text':text[start:start+TEXT_CHUNK]})
                 if delivered and kind=='session.step.started':emit('step_start',sessionID=sid)
                 if delivered and kind in ('session.tool.input.started','session.tool.called','session.tool.success','session.tool.failed'):
-                    state={'status':{'session.tool.success':'completed','session.tool.failed':'error'}.get(kind,'running')}
-                    if isinstance(data.get('input'),dict):state['input']=data['input']
-                    if isinstance(data.get('metadata'),dict):state['metadata']=data['metadata']
-                    emit('tool_use',sessionID=sid,part={'tool':data.get('name','tool'),'state':state})
+                    # Only the first event names the tool and only the second has its input; the call id joins them.
+                    call=calls.setdefault(str(data.get('id'))[:160],{'tool':'tool','input':{}})
+                    if isinstance(data.get('name'),str) and data['name']:call['tool']=data['name'][:100]
+                    if isinstance(data.get('input'),dict):call['input']=data['input']
+                    emit('tool_use',sessionID=sid,part={'tool':call['tool'],'callID':str(data.get('id'))[:160],'state':tool_state(kind,call,data)})
+                    worked=worked or kind=='session.tool.success'
+                    if kind in ('session.tool.success','session.tool.failed'):calls.pop(str(data.get('id'))[:160],None)
+                if delivered and kind=='session.step.failed':
+                    problem=data.get('error')
+                    # The engine tries a busy provider again by itself; say so instead of looking idle.
+                    emit('system',subtype='cortex_opencode_step_failed',job_id=job,sessionID=sid,error=provider_error(problem))
                 if delivered and kind in ('session.execution.succeeded','session.execution.failed','session.execution.interrupted'):
                     settled=True
                     success=kind=='session.execution.succeeded' and active is None and not requests
+                    if declined and not success:emit('error',sessionID=sid,error={'type':'permission.declined'})
+                    elif kind=='session.execution.failed':emit('error',sessionID=sid,error=provider_error(data.get('error') or problem))
                     emit('system',subtype='cortex_opencode_terminal',job_id=job,sessionID=sid,admission_id=mid,exit_code=0 if success else 1)
-                    return 0 if success and answer else 70
+                    # 1: the engine itself reported how it ended. 70: it did nothing and said nothing.
+                    # A model may finish its tool calls without a closing sentence; that work is done.
+                    return 1 if not success else 0 if answered or worked else 70
             if not delivered:continue
             # Poll authoritative root requests as a second path for missed ephemeral notifications.
             if time.monotonic()>=next_poll:
                 next_poll=time.monotonic()+1
-                for req in api.call('GET',base+'/permission')['data']:
-                    if req.get('id') not in handled and not any(x.get('id')==req.get('id') for x in requests):
-                        requests.append(req)
+                if client_gone(watch):raise BridgeError('Client disconnected')
+                # A phone under load can miss one read; this one only looks, so the next second asks again.
+                try:waiting=api.call('GET',base+'/permission')['data'];missed=0
+                except (OSError,http.client.HTTPException):
+                    missed+=1;waiting=[]
+                    if missed>=5:raise
+                for req in waiting:ask(req)
             if active is None and requests:
-                if finite or os.environ.get('AKSARA_NATIVE_TEST')=='1':
+                if unattended:
                     emit('system',subtype='cortex_opencode_permission_required',job_id=job,sessionID=sid,admission_id=mid)
                     raise BridgeError('Tool permission requires interactive Code; no approval granted')
-                req=requests.pop(0);fields=approval_fields(req);owner,rid,*_=fields
+                req=requests.pop(0)
+                try:fields=approval_fields(req)
+                except ValueError:
+                    # What cannot be shown in full is refused with the reason, and the task goes on without it.
+                    owner,rid=req.get('sessionID'),req.get('id')
+                    if not (isinstance(owner,str) and isinstance(rid,str) and PID.fullmatch(rid) and owned_session(api,sid,owner,workspace)):raise
+                    api.call('POST','/api/session/'+owner+'/permission/'+rid+'/reply',{'decision':'reject','message':UNSHOWN})
+                    print('A permission request that could not be shown in full was refused',file=sys.stderr,flush=True)
+                    continue
+                owner,rid,*_=fields
                 if not owned_session(api,sid,owner,workspace):raise BridgeError('Unowned approval')
-                current=api.call('GET','/api/session/'+owner+'/permission/'+rid)['data']
+                try:current=api.call('GET','/api/session/'+owner+'/permission/'+rid)['data']
+                except Gone:continue # An 'always' given to another request settled this one too.
                 if approval_fields(current)!=fields:raise BridgeError('Permission identity changed')
-                nonce=secrets.token_hex(16);active=(fields,nonce,time.monotonic()+90)
+                nonce=secrets.token_hex(16);active=(fields,nonce)
                 emit('system',subtype='cortex_approval',job_id=job,nonce=nonce,sessionID=sid,prompt_id=rid,
                     command=fields[-2],description=fields[-1],always_allowed=bool(fields[4]))
             if active:
-                fields,n,expires=active;owner,rid,*_=fields
-                if time.monotonic()>=expires:raise TimeoutError('Approval expired')
+                fields,n=active;owner,rid,*_=fields
                 choice=read_decision(job,n)
                 if choice is not None:
                     if choice=='always' and not fields[4]:raise ValueError('Persistent approval not offered')
                     endpoint='/api/session/'+owner+'/permission/'+rid
-                    if approval_fields(api.call('GET',endpoint)['data'])!=fields:raise BridgeError('Permission changed')
-                    api.call('POST',endpoint+'/reply',{'decision':'reject' if choice=='deny' else choice})
-                    handled.add(rid);active=None
-                    emit('system',subtype='cortex_approval_closed',job_id=job,nonce=n,sessionID=sid);nonce=None
+                    try:
+                        if approval_fields(api.call('GET',endpoint)['data'])!=fields:raise BridgeError('Permission changed')
+                        api.call('POST',endpoint+'/reply',{'decision':'reject' if choice=='deny' else choice})
+                    except Gone:pass # Already settled; the session's own events say how it went on.
+                    active=None;declined=declined or choice=='deny'
+                    emit('system',subtype='cortex_approval_closed',job_id=job,nonce=n,sessionID=sid)
         return 130 if stop[0] else 124
     finally:
-        if nonce:path_for(job,nonce).unlink(missing_ok=True)
         if api and sid and admitted and not settled:
             try:api.call('POST','/api/session/'+sid+'/interrupt?resume=false')
             except Exception:pass
@@ -258,7 +355,7 @@ def run(args):
             proc.terminate()
             try:proc.wait(timeout=3)
             except subprocess.TimeoutExpired:proc.kill();proc.wait()
-        if sid:path_for(job).unlink(missing_ok=True)
+        if sid:close_job(job)
         for sig,handler in previous.items():signal.signal(sig,handler)
 
 def main():

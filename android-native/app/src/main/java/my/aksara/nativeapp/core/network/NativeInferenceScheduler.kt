@@ -3,6 +3,7 @@ package my.aksara.nativeapp.core.network
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
@@ -33,8 +34,8 @@ internal object NativeInferenceScheduler {
     suspend fun <T> run(block:suspend ()->T):T = admit(block)
     /** Cloud I/O lane: bounded, never consumes a compute slot. */
     suspend fun <T> runNetwork(block:suspend ()->T):T = networkSlots.withPermit{
-        networkActive.value=networkActive.value+1
-        try{block()}finally{networkActive.value=(networkActive.value-1).coerceAtLeast(0)}
+        networkActive.update{it+1}
+        try{block()}finally{networkActive.update{it-1}}
     }
     /** Background cloud work (summaries, reflections, embeddings) never holds more than two network slots. */
     suspend fun <T> runNetworkMaintenance(block:suspend ()->T):T = maintenanceSlots.withPermit{runNetwork(block)}

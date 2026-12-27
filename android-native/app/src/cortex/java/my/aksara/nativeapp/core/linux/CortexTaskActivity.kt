@@ -9,6 +9,7 @@ import org.json.JSONObject
 internal enum class CortexActivityKind(val english:String,val malay:String) {
     WAITING("Starting agent","Memulakan agent"),
     THINKING("Working on the reply","Menyediakan jawapan"),
+    RETRY("Provider did not answer, trying again","Provider tidak menjawab, mencuba semula"),
     APPROVAL("Waiting for your approval","Menunggu kelulusan anda"),
     INSPECT("Inspecting project files","Memeriksa fail projek"),
     READ("Reading source code","Membaca kod sumber"),
@@ -69,7 +70,7 @@ internal enum class CortexActivityKind(val english:String,val malay:String) {
 }
 
 /** One tool call: raw command, output and exit code stay available as evidence. */
-internal data class CortexToolRecord(val tool:String,val state:String,val command:String="",val exit:Int?=null,val output:String="",val kind:CortexActivityKind=CortexActivityKind.TOOL) {
+internal data class CortexToolRecord(val tool:String,val state:String,val command:String="",val exit:Int?=null,val output:String="",val kind:CortexActivityKind=CortexActivityKind.TOOL,val id:String="") {
     val open get()=state !in setOf("completed","Returned","error","Error","Approval / Policy Block")
     /** The engine's own report. A non-zero exit is shown as evidence, not judged as task failure. */
     val failed get()=state in setOf("error","Error","Approval / Policy Block")||exit!=null&&exit!=0
@@ -78,9 +79,10 @@ internal data class CortexToolRecord(val tool:String,val state:String,val comman
 
 internal object CortexTaskActivity {
     const val MAX_RECORDS=40
-    /** Engines report one call several times (started, called, finished) without a call id: update the open record. */
+    /** An engine reports one call several times (started, called, finished): its call id, or else its name while open, joins them. */
     fun record(records:List<CortexToolRecord>,event:CortexToolRecord):List<CortexToolRecord> {
-        val index=records.indexOfLast{it.open&&(it.tool==event.tool||event.tool.isBlank()||event.tool=="tool")}
+        val index=if(event.id.isNotEmpty())records.indexOfLast{it.id==event.id&&it.open} else
+            records.indexOfLast{it.open&&(it.tool==event.tool||event.tool.isBlank()||event.tool=="tool")}
         if(index<0)return (records+event).takeLast(MAX_RECORDS)
         val old=records[index]
         val merged=old.copy(state=event.state.ifBlank{old.state},command=event.command.ifBlank{old.command},exit=event.exit?:old.exit,
@@ -111,8 +113,10 @@ internal object CortexTaskActivity {
 internal object CortexTaskOutcome {
     enum class Deliverable { NONE_REQUESTED, OBSERVED, EXISTING_UNCHANGED, NOT_OBSERVED, SCAN_INCOMPLETE, NO_FILE_CREATED }
     data class Result(val status:String,val deliverable:Deliverable,val formats:Set<String> = emptySet()) {
-        /** A queue may start its next task only when this one finished and nothing requested is unaccounted for. */
-        val settled get()=status=="Completed"&&deliverable in setOf(Deliverable.NONE_REQUESTED,Deliverable.OBSERVED,Deliverable.EXISTING_UNCHANGED)
+        /** A queue starts its next task when this one finished. What was seen of its files is shown, not judged. */
+        val settled get()=status=="Completed"
+        /** File formats the task named that were not seen afterwards. The task may only have read or mentioned them. */
+        val unseen get()=if(deliverable in setOf(Deliverable.NOT_OBSERVED,Deliverable.SCAN_INCOMPLETE,Deliverable.NO_FILE_CREATED))formats else emptySet()
     }
 
     fun deliverable(prompt:String,changed:List<String>,existing:List<String>,toolCalls:Int,scanComplete:Boolean):Pair<Deliverable,Set<String>> {
@@ -129,12 +133,12 @@ internal object CortexTaskOutcome {
         }
     }
 
-    fun run(exit:Int,terminal:Boolean,events:Int,answer:String,engineStatus:String,changes:Int,deliverable:Pair<Deliverable,Set<String>>):Result {
+    fun run(exit:Int,terminal:Boolean,events:Int,answer:String,engineStatus:String,changes:Int,toolsDone:Int,deliverable:Pair<Deliverable,Set<String>>):Result {
         val status=when {
             !terminal&&!(events==0&&exit in setOf(69,75,126,127))->"Outcome Unknown"
             exit!=0->engineStatus
-            // The engine settled but said and changed nothing, or a requested file is demonstrably absent.
-            answer.isBlank()&&changes==0||deliverable.first==Deliverable.NOT_OBSERVED->"Partial / Unverified"
+            // The engine settled but said nothing, changed nothing and completed no tool call.
+            answer.isBlank()&&changes==0&&toolsDone==0->"Partial / Unverified"
             else->engineStatus
         }
         return Result(status,deliverable.first,deliverable.second)

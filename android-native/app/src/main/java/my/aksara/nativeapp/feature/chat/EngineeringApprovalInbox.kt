@@ -5,12 +5,15 @@ import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.core.linux.LinuxPublishOnce
 import org.json.JSONObject
 
 /** In-memory request-bound approval, never stored in history. */
 internal data class EngineeringApproval(val job:String,val nonce:String,val session:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean,val agent:String){
     override fun toString()="[Private engineering approval]"
     companion object{
+        /** Invisible formatting and half characters, also beyond the first 65,536 code points; the bridge refuses the same. */
+        private val unshowable=setOf(Character.FORMAT.toInt(),Character.SURROGATE.toInt())
         fun parse(event:JSONObject,agent:String,session:String):EngineeringApproval?{
             val job=event.opt("job_id") as? String?:return null
             val nonce=event.opt("nonce") as? String?:return null
@@ -22,7 +25,7 @@ internal data class EngineeringApproval(val job:String,val nonce:String,val sess
                 !Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||
                 !Regex("[A-Za-z0-9_.:-]{1,160}").matches(session)||!Regex("[A-Za-z0-9_.:-]{1,160}").matches(prompt)||
                 command.isBlank()||command.length>8000||description.length>2000||
-                (command+description).any{Character.isISOControl(it)&&it!='\n'&&it!='\r'&&it!='\t'||Character.getType(it)==Character.FORMAT.toInt()})return null
+                (command+description).codePoints().anyMatch{Character.isISOControl(it)&&it!='\n'.code&&it!='\r'.code&&it!='\t'.code||Character.getType(it) in unshowable})return null
             return EngineeringApproval(job,nonce,session,prompt,command,description,event.opt("always_allowed")==true,agent)
         }
     }
@@ -40,21 +43,26 @@ internal object EngineeringApprovalInbox {
         }
         require(approval.agent=="opencode")
         val job=File(dir,approval.agent+"-"+approval.job+".json")
-        require(job.isFile&&!Files.isSymbolicLink(job.toPath())&&job.length() in 1..16384)
-        val record=JSONObject(Files.newInputStream(job.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS).use{String(it.readNBytes(16385),Charsets.UTF_8)})
-        require(record.optString("job_id")==approval.job&&record.optString("state")=="admitted"&&record.optString("session_id")==approval.session)
+        require(admitted(job,approval))
         val target=File(dir,approval.agent+"-"+approval.job+"-decision-"+approval.nonce+".json")
         if(target.exists()||Files.isSymbolicLink(target.toPath()))return@withContext false
         val temp=File.createTempFile(".native-decision-",".json",dir)
         try{
             temp.writeText(JSONObject().put("job",approval.job).put("nonce",approval.nonce).put("choice",choice).toString())
-            // ATOMIC_MOVE may replace an existing destination on Unix, even
-            // without REPLACE_EXISTING. Publish a fully written inode exactly once.
-            try {
-                Files.createLink(target.toPath(),temp.toPath())
-                true
-            }catch(_:java.nio.file.FileAlreadyExistsException){false}
+            // The first decision stands; a later one never replaces it.
+            LinuxPublishOnce.publish(temp,target)&&stillOpen(job,target,approval)
         }finally{temp.delete()}
     }
+    private fun admitted(job:File,approval:EngineeringApproval):Boolean {
+        if(!job.isFile||Files.isSymbolicLink(job.toPath())||job.length() !in 1..16384)return false
+        val record=JSONObject(Files.newInputStream(job.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS).use{String(it.readNBytes(16385),Charsets.UTF_8)})
+        return record.optString("job_id")==approval.job&&record.optString("state")=="admitted"&&record.optString("session_id")==approval.session
+    }
+    /**
+     * The Linux side ends a job under a lock Android cannot take, and removes the job before its decisions. A job that is
+     * gone after the decision was written can therefore no longer read it: the decision is taken back, not acknowledged.
+     */
+    internal fun stillOpen(job:File,decision:File,approval:EngineeringApproval):Boolean=
+        runCatching{admitted(job,approval)}.getOrDefault(false).also{open->if(!open)decision.delete()}
 
 }

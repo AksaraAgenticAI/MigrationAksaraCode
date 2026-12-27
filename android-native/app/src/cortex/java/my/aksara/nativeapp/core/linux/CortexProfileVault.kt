@@ -23,12 +23,12 @@ internal class CortexSavedProfile(val info:CortexProfileInfo,private val key:Str
 }
 internal data class CortexProfileSnapshot(val active:String?,val profiles:List<CortexProfileInfo>)
 internal object CortexProfileRoutes {
-    fun providers(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)listOf("openrouter","anthropic") else listOf("openrouter","openai")
-    fun variable(provider:String)=when(provider){"openrouter"->"OPENROUTER_API_KEY";"anthropic"->"ANTHROPIC_API_KEY";"openai"->"OPENAI_API_KEY";else->error("Unsupported provider")}
+    fun providers(slot:CortexSlot)=if(slot==CortexSlot.OPENCODE)CortexAgentProviders.ids(slot) else listOf("openrouter","openai")
+    fun variable(provider:String)=requireNotNull(CortexAgentProviders.of(provider)){"Unsupported provider"}.variable
     fun validate(slot:CortexSlot,provider:String,model:String):Boolean =
         provider in providers(slot) && Regex("[A-Za-z0-9._:/@+-]{1,160}").matches(model) &&
         (slot!=CortexSlot.OPENCODE||model.startsWith(provider+"/"))
-    fun endpoint(provider:String)=when(provider){"openrouter"->"https://openrouter.ai/api/v1";"openai"->"https://api.openai.com/v1";else->error("Unsupported endpoint")}
+    fun endpoint(provider:String)=requireNotNull(CortexAgentProviders.of(provider)){"Unsupported provider"}.endpoint
 }
 internal object CortexProfileVault {
     private const val alias="aksara.cortex.provider.vault.v1"

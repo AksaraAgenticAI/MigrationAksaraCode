@@ -15,9 +15,9 @@ internal class VideoJobStore(private val root: File) {
     private val index get() = File(root, "jobs.json")
     private val lock = Any()
 
-    fun list(): List<VideoJob> = synchronized(lock) { read() }.sortedByDescending { it.createdAt }
+    fun list(): List<VideoJob> = synchronized(lock) { shown() }.sortedByDescending { it.createdAt }
 
-    fun get(id: String): VideoJob? = synchronized(lock) { read().firstOrNull { it.id == id } }
+    fun get(id: String): VideoJob? = synchronized(lock) { shown().firstOrNull { it.id == id } }
 
     fun upsert(job: VideoJob) = synchronized(lock) {
         write(read().filterNot { it.id == job.id } + job)
@@ -32,13 +32,17 @@ internal class VideoJobStore(private val root: File) {
         next
     }
 
-    /** Deletes a job and the app-private files it owns. Exported copies in shared storage are never touched. */
+    /**
+     * Deletes a job and the app-private files it owns. Exported copies in shared storage are never touched.
+     * False when the job is unknown or one of its files is still there; it then keeps its place in the list.
+     */
     fun delete(id: String): Boolean = synchronized(lock) {
         val jobs = read()
         val job = jobs.firstOrNull { it.id == id } ?: return@synchronized false
-        listOfNotNull(job.outputPath, job.thumbnailPath, job.referencePath).map(::File)
+        val left = listOfNotNull(job.outputPath, job.thumbnailPath, job.referencePath).map(::File)
             .filter { owned(it) && jobs.none { other -> other.id != id && other.referencePath == it.path } }
-            .forEach { it.delete() }
+            .filterNot { it.delete() || !it.exists() }
+        if (left.isNotEmpty()) return@synchronized false
         write(jobs.filterNot { it.id == id })
         true
     }
@@ -48,17 +52,24 @@ internal class VideoJobStore(private val root: File) {
     private fun read(): List<VideoJob> {
         val file = index
         if (!file.isFile) return emptyList()
-        return runCatching { VideoJobCodec.decode(file.readText()) }.getOrDefault(emptyList())
+        val raw = file.readText()
+        val rows = runCatching { VideoJobCodec.read(raw) }.getOrNull()
+        // The next save replaces the index, so a record this version cannot read is kept beside it first.
+        if (rows == null || rows.unread > 0) {
+            val kept = File(root, "jobs-unreadable-" + raw.hashCode().toUInt().toString(16) + ".json")
+            if (!kept.isFile) file.copyTo(kept)
+        }
+        return rows?.jobs.orEmpty()
     }
+
+    /** A disk that does not answer shows no history; only a save must not go on without it. */
+    private fun shown(): List<VideoJob> = try { read() } catch (_: java.io.IOException) { emptyList() }
 
     private fun write(jobs: List<VideoJob>) {
         root.mkdirs()
         val temp = File(root, "jobs.json.tmp")
         temp.writeText(VideoJobCodec.encode(jobs))
-        if (!temp.renameTo(index)) {
-            index.delete()
-            check(temp.renameTo(index)) { "Could not persist Generate Video history" }
-        }
+        java.nio.file.Files.move(temp.toPath(), index.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
 
@@ -78,11 +89,16 @@ internal object VideoJobCodec {
         }
     }).toString()
 
-    fun decode(raw: String): List<VideoJob> {
+    class Rows(val jobs: List<VideoJob>, val unread: Int)
+
+    fun decode(raw: String): List<VideoJob> = read(raw).jobs
+
+    /** Throws for a document of another shape or version; counts the single jobs that cannot be read. */
+    fun read(raw: String): Rows {
         val root = JSONObject(raw)
-        if (root.optInt("version") != VERSION) return emptyList()
-        val rows = root.optJSONArray("jobs") ?: return emptyList()
-        return (0 until rows.length()).mapNotNull { i ->
+        require(root.optInt("version") == VERSION) { "Unknown Generate Video history version" }
+        val rows = root.getJSONArray("jobs")
+        val jobs = (0 until rows.length()).mapNotNull { i ->
             val o = rows.optJSONObject(i) ?: return@mapNotNull null
             runCatching {
                 VideoJob(
@@ -99,6 +115,7 @@ internal object VideoJobCodec {
                 )
             }.getOrNull()
         }
+        return Rows(jobs, rows.length() - jobs.size)
     }
 
     private fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }

@@ -15,6 +15,16 @@ test("authentication is off without a sufficiently long secret",()=>{
  assert.equal(Auth.gate(Auth.identify(event(),{})),null);
 });
 
+test("enforcement without a usable secret refuses instead of switching itself off",async()=>{
+ for(const e of [{AKSARA_AUTH_MODE:"enforce"},{AKSARA_AUTH_MODE:"enforce",AKSARA_AUTH_SECRET:"short"},{AKSARA_AUTH_MODE:"enforced"}]){
+  assert.equal(Auth.gate(Auth.identify(event(),e)).status,503);assert.equal(Auth.mint(e),null);
+  assert.equal((await Installation.handler({httpMethod:"POST",headers:{"x-nf-client-connection-ip":"198.51.100.9"}},{env:e})).statusCode,503);
+ }
+ assert.equal(Auth.gate(Auth.identify(event(),{AKSARA_AUTH_MODE:"observe"})),null);
+ assert.equal(Auth.gate(Auth.identify(event(),env({AKSARA_AUTH_MODE:" "}))),null);
+ assert.equal(Auth.gate(Auth.identify(event(),env({AKSARA_AUTH_MODE:"enforced"}))).status,401);
+});
+
 test("tokens verify, expire and reject tampering",()=>{
  const now=Date.now(),{token,installation}=Auth.mint(env(),now);
  assert.equal(Auth.verify(token,env(),now).installation,installation);

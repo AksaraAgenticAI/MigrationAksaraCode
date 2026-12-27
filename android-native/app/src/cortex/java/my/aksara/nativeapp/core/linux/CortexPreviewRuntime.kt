@@ -252,11 +252,15 @@ internal object CortexPreviewRuntime {
         }
     }
 
+    /** Logs of probes and checks. Each is deleted when its check ends, so one from an earlier process was cut off. */
+    private val LEFTOVERS = listOf("cortex-probe-", "cortex-doctor-", "cortex-workstation-", "cortex-health-", "cortex-evidence-", "cortex-panel-", "cortex-inspect-")
     /** Remove the installer's leftover download and temporary files; the installed rootfs is untouched. */
     fun cleanInstallerCache(context: Context): Long {
         if (transaction(context).phase == CortexInstallTransaction.Phase.EXTRACT) return 0L
+        // A check or project task of this process may still be writing its own.
+        val started = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime())
         val targets = listOf(File(context.noBackupFilesDir, "cortex-download")) +
-            context.cacheDir.listFiles { f -> f.name.startsWith("cortex-probe-") || f.name.startsWith("cortex-doctor-") }.orEmpty()
+            context.cacheDir.listFiles { f -> f.lastModified() < started && LEFTOVERS.any { f.name.startsWith(it) } }.orEmpty()
         var freed = 0L
         for (target in targets) {
             val size = runCatching { Files.walk(target.toPath()).use { s -> s.filter { Files.isRegularFile(it, java.nio.file.LinkOption.NOFOLLOW_LINKS) }.mapToLong { Files.size(it) }.sum() } }.getOrDefault(0L)
@@ -662,7 +666,7 @@ internal object CortexPreviewRuntime {
     // or expose hidden application state / Git credentials through this convenience UI.
     internal fun privateStorageName(name: String): Boolean {
         val n = name.lowercase(java.util.Locale.ROOT)
-        return n.startsWith(".") || n in setOf("credentials","credentials.json","hosts.yml","auth.json","id_rsa","id_ed25519","secrets","secrets.json","config.yaml","config.yml","backups") ||
+        return n.startsWith(".") || n in setOf("credentials","credentials.json","auth.json","id_rsa","id_ed25519","secrets","secrets.json") ||
             n.endsWith(".pem") || n.endsWith(".key") || n.endsWith(".p12") || n.endsWith(".pfx")
     }
 

@@ -19,6 +19,18 @@ class ChatMcpApprovalCoordinatorTest {
         assertFalse(second.await())
         assertNull(owner.approval.value)
     }
+    @Test fun anAgentsQuestionWaitsForItsOwnerAndForTheCardBeforeIt()=runBlocking {
+        val owner=ChatMcpApprovalCoordinator(1)
+        val question=proposal("agent").copy(engineering=true)
+        val first=async(start=CoroutineStart.UNDISPATCHED){owner.await(question)}
+        delay(50);assertEquals("agent",owner.approval.value?.id)
+        val second=async(start=CoroutineStart.UNDISPATCHED){owner.await(question.copy(id="next"))}
+        assertTrue(owner.resolve("agent",true));assertTrue(first.await())
+        withTimeout(5_000){while(owner.approval.value?.id!="next")delay(10)}
+        assertTrue(owner.resolve("next",false));assertFalse(second.await())
+        val stopped=async(start=CoroutineStart.UNDISPATCHED){owner.await(question)}
+        stopped.cancelAndJoin();assertNull(owner.approval.value)
+    }
     @Test fun timeoutClearsThePrompt()=runBlocking {
         val owner=ChatMcpApprovalCoordinator(1)
         assertFalse(owner.await(proposal("expired")))

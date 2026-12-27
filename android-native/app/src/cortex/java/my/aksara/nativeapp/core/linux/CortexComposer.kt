@@ -39,7 +39,8 @@ internal class CortexComposer(private val vm:CortexPreviewViewModel,private val 
         dropInterpretation()
         val view=shellView(vm.composerTerminal()?:return false)
         val root=view.root;val state=view.state
-        val decision=CortexComposerRoute.route(line,state,true,exists(view)){CortexComposerRoute.onGuestPath(root,it)}
+        val own by lazy(LazyThreadSafetyMode.NONE){CortexComposerRoute.userPath(root,state?.path,CortexAgentRuntime.rootAliases(app))}
+        val decision=CortexComposerRoute.route(line,state,true,exists(view)){CortexComposerRoute.onGuestPath(root,it){own}}
         if(decision.target==CortexComposerRoute.Target.SHELL&&!(asTask&&state?.idle==true))return false
         if(decision.target==CortexComposerRoute.Target.ASK&&!asTask){
             if(line.trim() !in confirmedCommands)interpret(line,state?.cwd,decision)

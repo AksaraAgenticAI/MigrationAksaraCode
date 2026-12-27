@@ -50,9 +50,9 @@ internal class AesGcmArchiveCipher(private val key: () -> SecretKey) : ArchiveCi
  *   answer is not: [load] then throws, and [commit] refuses until a load succeeded, because a save
  *   built on an archive nobody could read would delete it.
  * - Deleting a session removes its file, and [erase] also removes set-aside files, so deleted text
- *   does not remain on disk.
+ *   does not remain on disk. A file that cannot be removed is emptied; [erase] fails when text is left.
  */
-internal class SegmentedArchive(private val directory: File, private val cipher: ArchiveCipher) {
+internal class SegmentedArchive(private val directory: File, private val cipher: ArchiveCipher, private val unlink: (File) -> Boolean = File::delete) {
     data class Loaded(val messages: List<Message>, val starts: List<String>, val damagedSessions: Int = 0, val rebuilt: Boolean = false)
     private data class Entry(val start: String, val file: String, val digest: String, val count: Int, val firstAt: Long, val lastAt: Long)
     private class Part(val start: String, val messages: MutableList<Message> = ArrayList())
@@ -127,7 +127,8 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
     @Synchronized fun erase() {
         unreadable = false
         commit(emptyList(), emptyList())
-        directory.listFiles()?.filter { it.name.startsWith(DAMAGED) }?.forEach { check(it.delete() || !it.exists()) { "A damaged session file could not be deleted." } }
+        directory.listFiles()?.filter { it.name.startsWith(DAMAGED) }?.forEach(::discard)
+        check(directory.listFiles().orEmpty().all { it.name == MANIFEST || it.length() == 0L }) { "A session file could not be deleted." }
     }
 
     private fun setAside(name: String) {
@@ -146,7 +147,9 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
         val digest = sha256(plain)
         val name = "seg-" + sha256(part.start.toByteArray(Charsets.UTF_8)).take(32) + "-" + digest.take(16) + ".enc"
         val target = File(directory, name)
-        if (!target.isFile) atomicWrite(target, cipher.seal(plain, name.toByteArray()))
+        // A generation that comes back is the newest again; an emptied one has to be written anew.
+        if (!target.isFile || target.length() == 0L) atomicWrite(target, cipher.seal(plain, name.toByteArray()))
+        else target.setLastModified(System.currentTimeMillis())
         return Entry(part.start, name, digest, part.messages.size, part.messages.first().at, part.messages.last().at)
     }
 
@@ -177,7 +180,8 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
     }).toString()
 
     /** The manifest is unreadable: rebuild the order from the sessions themselves. For a session
-     * present in several generations the most recently active, then largest, one wins. */
+     * present in several generations the one written last wins: an older one can be longer because the
+     * owner has shortened the conversation since. */
     private fun rebuild(): Loaded {
         val best = HashMap<String, Pair<Entry, List<Message>>>()
         val damaged = ArrayList<String>()
@@ -188,7 +192,7 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
             }
             if (decoded == null) { damaged += file.name; continue }
             val current = best[decoded.first.start]
-            if (current == null || compareValuesBy(decoded.first, current.first, { it.lastAt }, { it.count }) > 0) best[decoded.first.start] = decoded
+            if (current == null || compareValuesBy(decoded.first, current.first, { File(directory, it.file).lastModified() }, { it.lastAt }, { it.count }) > 0) best[decoded.first.start] = decoded
         }
         val ordered = best.values.sortedWith(compareBy({ it.first.firstAt }, { it.first.start }))
         damaged.forEach(::setAside)
@@ -199,7 +203,12 @@ internal class SegmentedArchive(private val directory: File, private val cipher:
     private fun segmentFiles(): List<File> = directory.listFiles { f -> SEGMENT_NAME.matches(f.name) }.orEmpty().toList()
 
     private fun removeUnreferenced(keep: Set<String>) {
-        directory.listFiles()?.forEach { if (it.name != MANIFEST && it.name !in keep && !it.name.startsWith(DAMAGED)) it.delete() }
+        directory.listFiles()?.forEach { if (it.name != MANIFEST && it.name !in keep && !it.name.startsWith(DAMAGED)) discard(it) }
+    }
+
+    /** Text that was deleted must not come back, also when the file system keeps the name. */
+    private fun discard(file: File) {
+        if (!unlink(file) && file.isFile) runCatching { FileOutputStream(file).use { } }
     }
 
     private fun atomicWrite(target: File, bytes: ByteArray) {

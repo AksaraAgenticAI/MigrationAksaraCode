@@ -290,6 +290,9 @@ if secret:
 if os.environ.get("CORTEX_FIXTURE_INTERRUPTED")=="1":
     print(json.dumps(dict(session_id=session,type="started")),flush=True)
     sys.exit(71)
+if os.environ.get("CORTEX_FIXTURE_REFUSED")=="1":
+    print(json.dumps(dict(sessionID=session,type="error",error=dict(type="provider.auth",status=401,message="private provider text"))),flush=True)
+    sys.exit(1)
 store=pathlib.Path.home()/".local/state/aksara-agents/jobs"
 store.mkdir(parents=True, exist_ok=True)
 stem=agent+"-"+job
@@ -303,7 +306,8 @@ for i in range(250):
     if decision.is_file(): break
     time.sleep(.02)
 assert json.loads(decision.read_text())["choice"]=="once"
-emit(type="tool_use",part=dict(tool="mcp_fixture",id="call",state=dict(status="completed",input=dict(command="sensitive fixture argument"),metadata=dict(exitCode=0))))
+emit(type="tool_use",part=dict(tool="mcp_fixture",callID="call",state=dict(status="running")))
+emit(type="tool_use",part=dict(tool="mcp_fixture",callID="call",state=dict(status="completed",input=dict(command="sensitive fixture argument"),metadata=dict(exitCode=0))))
 emit(type="text",part=dict(text="fixture response"+(" "+secret if secret else "")))
 emit(type="step_finish",part=dict(reason="stop"))
 `,{mode:0o700});
@@ -335,6 +339,7 @@ emit(type="step_finish",part=dict(reason="stop"))
   assert.equal(await done,0,errors);
   const receipt=JSON.parse(output.trim().split('\n').at(-1));
   assert.equal(receipt.session,decision.session);
+  assert.equal(receipt.tools,1);
   assert.equal(receipt.answer,'fixture response'+(vault?' <redacted>':''));
   assert.deepEqual(receipt.tool_receipts,[{tool:'mcp_fixture',status:'completed',exit_code:0}]);
   assert.doesNotMatch(output,/sensitive fixture argument/);
@@ -350,6 +355,11 @@ emit(type="step_finish",part=dict(reason="stop"))
  assert.equal(interrupted.status,71,interrupted.stderr);
  assert.deepEqual(JSON.parse(invoke(['recover','named',revision,'opencode']).stdout),
   {session:'fixture-opencode',outcome:'unknown',mode:'build'});
+ const refused=spawnSync('python3',['-I',entry,'turn','named',revision,'opencode','--approval-job','7'.repeat(32)],{
+  env:{...env,CORTEX_FIXTURE_REFUSED:'1'},input:'a literal objective',encoding:'utf8',timeout:10000,
+ });
+ assert.equal(refused.status,1,refused.stderr);
+ assert.deepEqual(JSON.parse(refused.stdout.trim().split('\n').at(-1)),{type:'error',count:0,error:{type:'provider.auth',status:401}});
  const hostKey=path.join(home,'unused-host-key');
  assert.equal(spawnSync('ssh-keygen',['-q','-t','ed25519','-N','','-f',hostKey]).status,0);
  assert.equal(invoke(['ssh','remote','/project','developer','127.0.0.1',hostKey+'.pub','--port','1']).status,0);

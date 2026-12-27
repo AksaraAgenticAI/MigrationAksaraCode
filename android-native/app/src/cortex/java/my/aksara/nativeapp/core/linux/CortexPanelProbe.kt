@@ -17,6 +17,11 @@ internal object CortexPanelProbe {
         return versions + ("dnsutils" to dns)
     }
     internal fun packageQuery():List<String> = listOf("dpkg-query","-W",PACKAGE_FORMAT)+packageNames+"bind9-dnsutils"
+    /** Package and version of each installed row. A held package (hi) is installed too; "rc" is only its leftover settings. */
+    internal fun installedPackages(lines:List<String>):Map<String,String> = packageAliases(lines.mapNotNull { line ->
+        val columns=line.split('\t')
+        if(columns.size==3 && columns[1].trim().getOrNull(1)=='i') columns[0] to columns[2] else null
+    }.toMap())
     suspend fun packages(context:Context):Result = run(context,packageQuery(),20_000)
     suspend fun github(context:Context,verify:Boolean):Result = run(context,listOf("bash","-c",if(verify) GITHUB_REMOTE else GITHUB_LOCAL),35_000)
     /** Doctor's health overview: four categories of functional evidence, each check bounded in the guest. */

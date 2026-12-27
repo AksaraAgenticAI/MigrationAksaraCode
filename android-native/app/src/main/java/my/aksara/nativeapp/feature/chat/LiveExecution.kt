@@ -117,6 +117,7 @@ internal fun liveToolPresentation(id:String,identity:Pair<String,String>?,englis
         "autonomous.research"->"Workspace · research evidence"
         "autonomous.plan"->label("Autonomous · planning","Autonomous · perancangan")
         "autonomous.content"->label("Autonomous · content","Autonomous · kandungan")
+        "autonomous.approval"->"Your approval"
         "autonomous.opencode"->"Cortex · headless"
         "autonomous.export"->label("Artifact · build and verify","Artifact · bina dan sahkan fail")
         "autonomous.recover"->label("Autonomous · render recovery","Autonomous · pemulihan render")

@@ -128,6 +128,8 @@ internal class CortexSshManager(
     fun invalidate(revision:String){verified=verified-revision}
     fun invalidateAll(){verified=emptySet();profileOperation?.cancel()}
     fun report(message:String){notice=message}
+    /** Ubuntu was removed, and every registered project and connection with it. */
+    fun forget(){invalidateAll();pending=null;selected=null;profiles=emptyList();notice=""}
     fun canSubmit(slot:CortexSlot):Boolean{
         val target=selected?:return false
         val backend=owner(slot)

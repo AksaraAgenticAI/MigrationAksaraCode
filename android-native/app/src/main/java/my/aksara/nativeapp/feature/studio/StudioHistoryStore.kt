@@ -118,19 +118,22 @@ internal class StudioHistoryStore(context: Context) {
         }
         BitmapFactory.decodeFile(path,opts)
     }
+    private fun gone(id: String): Boolean = file(id).let { it.delete() || !it.exists() }
+    /** The picture goes first: an entry that disappears while its picture stays can never be deleted again. */
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (!validId(id)) return@withLock
+            if (!gone(id)) throw java.io.IOException("The picture could not be deleted.")
             persist(parse().filterNot { it.id == id })
-            file(id).delete()
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.history","deleted")
         }
     }
     suspend fun clear() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val entries = parse()
-            persist(emptyList())
-            entries.forEach { file(it.id).delete() }
+            val left = entries.filterNot { gone(it.id) }
+            persist(left)
+            if (left.isNotEmpty()) throw java.io.IOException("${left.size} pictures could not be deleted.")
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.history","cleared")
         }
     }

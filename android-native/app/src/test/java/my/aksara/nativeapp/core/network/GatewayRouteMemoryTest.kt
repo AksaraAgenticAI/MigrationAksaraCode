@@ -15,7 +15,7 @@ class GatewayRouteMemoryTest {
     private val groq="""{"provider":"groq","ok":5,"fail":1,"ms":900,"firstMs":400,"age":1000,"askedAge":2000,"wait":60000,"refused":false,"secret":"never kept"}"""
 
     @Test fun numbersComeBackOlderAfterARestartAndPausesRunOut(){
-        memory().run{rows(emptyMap());learn(told(groq,"""{"provider":"stranger","ok":1}"""))}
+        memory().run{rows(emptyMap());learn(told(groq,"""{"provider":"stranger","ok":1}"""),emptyMap())}
         clock+=20_000
         val row=memory().rows(emptyMap()).of("groq")!!
         assertEquals(5,row.getInt("ok"));assertEquals(400,row.getInt("firstMs"));assertEquals(21_000,row.getInt("age"));assertEquals(22_000,row.getInt("askedAge"));assertEquals(40_000,row.getInt("wait"))
@@ -26,9 +26,17 @@ class GatewayRouteMemoryTest {
         assertNull("Yesterday's numbers are measured again",memory().rows(emptyMap()).of("groq"))
     }
     @Test fun anotherKeyStartsWithoutThePauseOfTheOldOne(){
-        memory().run{rows(mapOf("groq" to "first"));learn(told(groq))}
+        memory().run{rows(mapOf("groq" to "first"));learn(told(groq),mapOf("groq" to "first"))}
         assertNotNull(memory().rows(mapOf("groq" to "first")).of("groq"))
         assertNull(memory().rows(mapOf("groq" to "second")).of("groq"))
+    }
+    @Test fun anAnswerForAReplacedKeyTeachesNothingAboutTheNewOne(){
+        val memory=memory()
+        memory.rows(mapOf("groq" to "first"));memory.rows(mapOf("groq" to "second"))
+        memory.learn(told(groq),mapOf("groq" to "first"))
+        assertNull(memory.rows(mapOf("groq" to "second")).of("groq"))
+        memory.learn(told(groq),mapOf("groq" to "second"))
+        assertEquals(5,memory.rows(mapOf("groq" to "second")).of("groq")!!.getInt("ok"))
     }
     @Test fun theOwnersRatingsTravelAsOneNumber(){
         rated["gemini"]=1 to 4;rated["groq"]=9 to 0

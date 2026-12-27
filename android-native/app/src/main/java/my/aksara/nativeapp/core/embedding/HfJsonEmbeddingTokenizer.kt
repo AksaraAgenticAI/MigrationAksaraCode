@@ -2,7 +2,6 @@ package my.aksara.nativeapp.core.embedding
 
 import java.io.Closeable
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * Local Hugging Face tokenizer.json adapter backed by a project-built Android ARM64 JNI library.
@@ -17,9 +16,7 @@ internal class HfJsonEmbeddingTokenizer(
             "Embedding tokenizer is missing or outside the allowed size."
         }
         require(expectedSha256.matches(Regex("[a-fA-F0-9]{64}")))
-        require(sha256(tokenizerFile).equals(expectedSha256, ignoreCase = true)) {
-            "Tokenizer checksum does not match its pinned manifest."
-        }
+        PinnedAsset.require(tokenizerFile, expectedSha256, "Tokenizer checksum does not match its pinned manifest.")
         nativeCreate(tokenizerFile.readBytes()).also {
             check(it != 0L) { "Hugging Face tokenizer could not be initialized." }
         }
@@ -58,19 +55,6 @@ internal class HfJsonEmbeddingTokenizer(
                 runCatching { nativeDestroy(handle) }
             }
         }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered().use { input ->
-            val buffer = ByteArray(32 * 1024)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     companion object {

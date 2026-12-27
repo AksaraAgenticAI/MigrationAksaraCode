@@ -58,3 +58,23 @@ test("Gemini resumable start, ACTIVE verification and signed receipt work withou
   if(oldSecret===undefined)delete process.env.AKSARA_UPLOAD_SIGNING_SECRET;else process.env.AKSARA_UPLOAD_SIGNING_SECRET=oldSecret;
  }
 });
+test("an upload given up before its receipt is deleted only by its own ticket, and enforcement covers uploads",async()=>{
+ const names=["GEMINI_API_KEY","AKSARA_UPLOAD_SIGNING_SECRET","ALLOWED_ORIGIN","AKSARA_AUTH_SECRET","AKSARA_AUTH_MODE"];
+ const old=names.map(n=>process.env[n]),oldFetch=global.fetch,methods=[];
+ try{
+  names.forEach(n=>delete process.env[n]);process.env.GEMINI_API_KEY=env.GEMINI_API_KEY;
+  global.fetch=async(url,opts={})=>{methods.push(opts.method||"GET");return new Response(JSON.stringify({name:"files/aksaraabc001",uri,mimeType:"application/pdf",sizeBytes:"5000000",state:"PROCESSING"}),{status:200});};
+  const send=(body,headers={})=>handler({httpMethod:"POST",headers,body:JSON.stringify(body)});
+  const ticket=size=>Large.sign("session",{mimeType:"application/pdf",sizeBytes:size,exp:Date.now()+60000});
+  assert.equal((await send({action:"delete",ticket:ticket(4000000),name:"files/aksaraabc001"})).statusCode,400);
+  assert.deepEqual(methods,["GET"]);
+  assert.equal((await send({action:"delete",ticket:ticket(5000000),name:"files/aksaraabc001"})).statusCode,200);
+  assert.deepEqual(methods,["GET","GET","DELETE"]);
+  assert.equal((await send({action:"delete",name:"files/aksaraabc001"})).statusCode,400);
+  process.env.AKSARA_AUTH_SECRET="s".repeat(40);process.env.AKSARA_AUTH_MODE="enforce";
+  const start={action:"start",mimeType:"application/pdf",name:"book.pdf",sizeBytes:5000000};
+  assert.equal((await send(start)).statusCode,401);assert.equal(methods.length,3);
+  const {token}=require("../netlify/functions/lib/aksara-auth").mint();
+  assert.notEqual((await send(start,{"x-aksara-installation":token})).statusCode,401);
+ }finally{global.fetch=oldFetch;names.forEach((n,i)=>{if(old[i]===undefined)delete process.env[n];else process.env[n]=old[i];});}
+});

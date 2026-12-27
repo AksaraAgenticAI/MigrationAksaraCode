@@ -28,6 +28,10 @@ import java.util.UUID
 internal object CortexNativeCommandBridge {
     private const val REQUEST = "tmp/aksara-native-request.json"
     private const val RESPONSE = "tmp/aksara-native-response.json"
+    /** 4096 characters as JSON: up to six bytes each when escaped, plus the envelope. */
+    private const val MAX_REQUEST = 32L * 1024
+    private const val MAX_VALUE = 4096
+    private val requestId = Regex("[a-f0-9-]{36}")
     private const val CHANNEL = "aksara_native_terminal"
 
     internal fun validWebUrl(value: String): Boolean = runCatching {
@@ -42,6 +46,14 @@ internal object CortexNativeCommandBridge {
         "notify", "open", "share", "notification-settings", "storage-settings"
     )
 
+    /** Why a request is not carried out, or null when it is allowed. */
+    internal fun refusal(action: String, value: String): String? = when {
+        action !in supportedActions() -> "Unsupported native operation"
+        value.length > MAX_VALUE -> "Text is longer than $MAX_VALUE characters"
+        value.any { it == '\u0000' } -> "Text contains a null character"
+        else -> null
+    }
+
     /** Called only while the terminal UI is resumed and the guest process is active. */
     fun process(context: Context): Boolean {
         val root = Environment.getCortexRoot(context).canonicalFile
@@ -50,25 +62,19 @@ internal object CortexNativeCommandBridge {
             tmp.canonicalFile.parentFile != root) return false
         val request = File(root, REQUEST)
         if (!request.isFile || Files.isSymbolicLink(request.toPath()) ||
-            !request.canonicalPath.startsWith(root.path + File.separator) ||
-            request.length() !in 1L..8192L) return false
-
-        val payload = runCatching { JSONObject(request.readText()) }.getOrNull() ?: run {
-            request.delete()
-            return false
-        }
-        val id = payload.optString("id")
+            !request.canonicalPath.startsWith(root.path + File.separator)) return false
+        val payload = if (request.length() !in 1L..MAX_REQUEST) null
+            else runCatching { JSONObject(request.readText()) }.getOrNull()
+        // Consume before dispatch to prevent replay after activity recreation. An unusable request goes too, so it
+        // is not read again every half second.
+        if (!request.delete()) return false
+        val id = payload?.optString("id").orEmpty()
+        if (payload == null || !id.matches(requestId)) return false
         val action = payload.optString("action")
         val value = payload.optString("value")
-        if (!id.matches(Regex("[a-f0-9-]{36}")) || action !in supportedActions() ||
-            value.length > 4096 || value.any { it == '\u0000' }) {
-            request.delete()
-            return false
-        }
-        // Consume before dispatch to prevent replay after activity recreation.
-        if (!request.delete()) return false
 
-        val result = runCatching { execute(context, action, value) }
+        // A refused request is answered with its reason; the guest would otherwise wait for its timeout.
+        val result = runCatching { refusal(action, value)?.let { error(it) }; execute(context, action, value) }
             .fold(
                 onSuccess = { JSONObject().put("id", id).put("ok", true).put("result", it) },
                 onFailure = { JSONObject().put("id", id).put("ok", false)

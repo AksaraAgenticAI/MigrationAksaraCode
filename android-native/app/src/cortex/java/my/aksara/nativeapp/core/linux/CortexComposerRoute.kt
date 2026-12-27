@@ -55,7 +55,9 @@ internal object CortexComposerRoute {
     /** [pid] is the reporting shell's `$$`, so a report left behind by a shell that is gone can be recognised. */
     class ShellState(val idle:Boolean,val names:Set<String>,val cwd:String?=null,val pid:Int?=null,
         /** The last command's exit status and the shell's running background jobs (metadata only). */
-        val lastExit:Int?=null,val jobs:Int?=null)
+        val lastExit:Int?=null,val jobs:Int?=null,
+        /** The shell's own PATH: it holds what the user installed for themselves (`~/.local/bin`, `~/.cargo/bin`). */
+        val path:String?=null)
 
     /** The shell's own report, or null when it has not reported (older rootfs, shell not started). */
     fun parseState(text:String):ShellState?{
@@ -72,7 +74,9 @@ internal object CortexComposerRoute {
         val jobs=number("jobs:")
         val cwd=lines.firstOrNull()?.takeIf{it.startsWith("cwd:/")}?.removePrefix("cwd:")
         if(cwd!=null)lines.removeAt(0)
-        return if(idle)ShellState(true,lines.take(4096).toSet(),cwd,pid,lastExit,jobs) else ShellState(false,emptySet(),pid=pid)
+        val path=lines.firstOrNull()?.takeIf{it.startsWith("path:")}?.removePrefix("path:")
+        if(path!=null)lines.removeAt(0)
+        return if(idle)ShellState(true,lines.take(4096).toSet(),cwd,pid,lastExit,jobs,path) else ShellState(false,emptySet(),pid=pid)
     }
 
     /**
@@ -205,13 +209,16 @@ internal object CortexComposerRoute {
         return cwd==base||cwd.startsWith("$base/")
     }
 
-    /** Executable lookup in the guest root, without following a symlink out of it. */
-    fun onGuestPath(root:File,word:String):Boolean{
+    /** The directories of the shell's [path] that exist inside the guest root. */
+    fun userPath(root:File,path:String?,aliases:List<File> = emptyList()):List<File> =
+        path.orEmpty().split(':').filter{it.startsWith("/")}.distinct().take(64)
+            .mapNotNull{(CortexWorkingDirectory.fromPath(root,it,aliases) as? CortexWorkingDirectory.Result.Ready)?.host}
+
+    /** Executable lookup in the guest root and the shell's [own] directories, without following a symlink out of it. */
+    fun onGuestPath(root:File,word:String,own:()->List<File> = {emptyList()}):Boolean{
         if(word=="."||word==".."||word.any{it.isISOControl()})return true
-        return pathDirs.any{dir->
-            val file=File(File(root,dir),word)
-            Files.exists(file.toPath(),LinkOption.NOFOLLOW_LINKS)||Files.isSymbolicLink(file.toPath())
-        }
+        return pathDirs.any{dir->Files.exists(File(File(root,dir),word).toPath(),LinkOption.NOFOLLOW_LINKS)}||
+            own().any{dir->File(dir,word).let{Files.isSymbolicLink(it.toPath())||it.isFile&&it.canExecute()}}
     }
 
     fun readState(root:File):ShellState?=runCatching{

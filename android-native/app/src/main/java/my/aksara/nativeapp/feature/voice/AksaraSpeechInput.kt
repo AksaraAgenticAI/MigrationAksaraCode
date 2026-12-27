@@ -46,6 +46,9 @@ internal class AksaraSpeechInput(private val context:Context){
     private var sessionOpen=false
     private var heardService=false
     private var captureStartedAt=0L
+    /** Speech heard, and audio handed over, when the last words arrived. */
+    private var voicedAtText=0L
+    private var audioAtText:Long?=null
     private var lastTextAt=0L
     private var pendingFallbackReason=""
     private var strikes=0
@@ -180,7 +183,7 @@ internal class AksaraSpeechInput(private val context:Context){
         pcm=capture
         RuntimeTelemetry.speechSession(requestedEngine(),if(system)"android-system" else "android-on-device",capture.source)
         strikes=0;purposeCallback=onResult
-        captureStartedAt=SystemClock.elapsedRealtime();lastTextAt=0L
+        captureStartedAt=SystemClock.elapsedRealtime();lastTextAt=0L;voicedAtText=0L;audioAtText=null
         attemptLanguage=language;attemptSystem=system;failures=0;languageRetried=false;lastSpeechEnd=null;pendingText=""
         owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
         // The capture already buffers audio, so the UI can be ready before the recogniser connects.
@@ -293,6 +296,7 @@ internal class AksaraSpeechInput(private val context:Context){
         private fun current()=generation==token&&recognitionSession==session
         private fun update(raw:String){
             pendingText=transcript.preview(raw);lastTextAt=SystemClock.elapsedRealtime()
+            voicedAtText=pcm?.voicedMs?:0L;audioAtText=sink?.position
             if(!stopping)partial=sessionSegments.preview(pendingText)
         }
         override fun onReadyForSpeech(params:Bundle?){if(current())heardService=true}
@@ -329,7 +333,8 @@ internal class AksaraSpeechInput(private val context:Context){
         if(generation!=token||recognitionSession!=session||owner==null||!sessionOpen)return
         sessionOpen=false
         val ran=SystemClock.elapsedRealtime()-sessionStartedAt
-        val unread=(pcm?.ring?.written?:0L)-(sink?.position?:0L)
+        val handed=sink?.position
+        val unread=(pcm?.ring?.written?:0L)-(handed?:0L)
         sink?.abort();sink=null
         val clean=text.trim()
         if(!stopping&&clean.isBlank()&&SpeechAudioSourceProbe.refused(ran,unread,heardService,code)){
@@ -339,6 +344,7 @@ internal class AksaraSpeechInput(private val context:Context){
         }else if(clean.isNotBlank()){strikes=0;muteSessions=0}
         if(clean.isNotBlank()){
             sessionSegments.add(clean)
+            lastTextAt=SystemClock.elapsedRealtime();voicedAtText=pcm?.voicedMs?:0L;audioAtText=handed
             failures=0
             if(owner=="dictation"&&!stopping)result?.invoke(sessionSegments.text())
             if(!stopping)partial=sessionSegments.text()
@@ -377,11 +383,15 @@ internal class AksaraSpeechInput(private val context:Context){
     /**
      * A service can hold a session open and return nothing, or keep every word for the end. Neither ever ends the
      * session, so it is watched while the person speaks: the built-in engine takes over the same recording and shows
-     * the words, including those already spoken.
+     * the words, including those already spoken. A service that wrote some words and then stopped is watched the same
+     * way, with more patience, and its words are kept.
      */
     private fun watch(token:Long){
         handler.postDelayed({
-            if(generation==token&&owner!=null&&!stopping&&wordless()){
+            if(generation==token&&owner!=null&&!stopping&&!wordless()){
+                val unheard=(pcm?.voicedMs?:0L)-voicedAtText
+                if(!SpeechPatience.stalled(unheard,SystemClock.elapsedRealtime()-lastTextAt)||!resumeBundled("recogniser stopped writing for ${unheard}ms of speech"))watch(token)
+            }else if(generation==token&&owner!=null&&!stopping){
                 val voiced=pcm?.voicedMs?:0L
                 if(!SpeechPatience.mute(voiced,SystemClock.elapsedRealtime()-captureStartedAt))watch(token)
                 else{
@@ -390,6 +400,14 @@ internal class AksaraSpeechInput(private val context:Context){
                 }
             }
         },SpeechPatience.WATCH_MS)
+    }
+
+    /** Keeps the words written so far and lets the built-in engine read on from the audio that followed them. */
+    private fun resumeBundled(reason:String):Boolean{
+        if(!BundledSpeech.isAvailable(context))return false
+        sessionSegments.add(pendingText);pendingText=""
+        audioAtText?.let{lastSpeechEnd=it-300L*SpeechReplay.BYTES_PER_MS}
+        return handOffToBundled(reason)
     }
 
     /** The recognition service demonstrably does not read app-owned audio; continue on the built-in engine. */

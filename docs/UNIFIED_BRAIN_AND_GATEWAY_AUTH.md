@@ -44,7 +44,8 @@ notice a new feature inside an existing package that nobody adds to the inventor
 - `POST /.netlify/functions/aksara-installation` returns a signed, anonymous token. Android attaches it as `X-Aksara-Installation`.
 - Environment: `AKSARA_AUTH_SECRET` (>= 32 characters) enables it; `AKSARA_AUTH_MODE` is `observe` (default once a secret exists:
   per-installation limits, nothing rejected) or `enforce` (requests without a valid token get 401). Move to `enforce` only after
-  the first release carrying the token is the dominant client.
+  the first release carrying the token is the dominant client. `enforce` without a usable secret answers 503, and an unknown mode
+  counts as `enforce`. Large uploads are covered too; builds up to 800 do not send the token there.
 - This is not device attestation. Anyone can mint a token (rate limited per IP), so it narrows abuse from per-IP to per-installation.
   Hardware-backed attestation (Play Integrity) needs a Google Cloud project and is not configured here.
 - Shared guard: active automatically when `AKSARA_V5_REDIS_REST_URL` is set (`AKSARA_V5_GLOBAL_GUARD=false` opts out).

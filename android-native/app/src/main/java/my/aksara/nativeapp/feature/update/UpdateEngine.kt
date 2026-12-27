@@ -83,9 +83,8 @@ internal class UpdateEngine(
         opened=true
         start(UpdateState.Idle){
             val installed=device.installed()
+            asking(installed)?.let{return@start it}
             val pending=files.pending()?.takeIf{it.versionCode>installed.versionCode}
-            // Android may still be asking. Dropping its session would take the question away under the person's finger.
-            if(pending!=null&&unsupported(installed)==null&&files.session?.let(device::waiting)==true)return@start UpdateState.Installing(pending,awaitingUser=true)
             // A session that Android no longer holds may have been answered a moment ago, with the answer still on its way
             // here. Its number stays until that answer, a new installation or a new release replaces it.
             device.abandon()
@@ -94,13 +93,19 @@ internal class UpdateEngine(
             unsupported(installed)?:pending?.let{UpdateState.Available(it,files.downloaded)}?:UpdateState.Idle
         }
     }
+    /** Android may still be asking. Dropping its session would take the question away under the person's finger. */
+    private fun asking(installed:PackageFacts):UpdateState? {
+        val pending=files.pending()?.takeIf{it.versionCode>installed.versionCode}?:return null
+        return if(unsupported(installed)==null&&files.session?.let(device::waiting)==true)UpdateState.Installing(pending,awaitingUser=true) else null
+    }
     private fun abandon(){files.session=null;device.abandon()}
     /** Android answered about [session]. False when that is not the session this app is waiting for. */
     @Synchronized fun installResult(session:Int,outcome:InstallOutcome,reason:String?=null):Boolean {
         if(session!=files.session)return false
         if(state.value !is UpdateState.Installing){
-            // The process that asked is gone. Its answer belongs to the release that it had verified.
-            if(state.value.active)return false
+            // The process that asked is gone. Its answer belongs to the release that it had verified. A check only looks
+            // for news and gives way; a download is a newer request of the person.
+            if(state.value.active&&state.value !is UpdateState.Checking)return false
             val release=files.pending()?:return false
             opened=true;turn++;job?.cancel()
             mutable.value=UpdateState.Installing(release)
@@ -123,6 +128,7 @@ internal class UpdateEngine(
         start(UpdateState.Checking){
             val installed=device.installed()
             unsupported(installed)?.let{return@start it}
+            asking(installed)?.let{return@start it}
             val release=transport.latest(installed.versionCode,device.sdk,device.abis)
             when{
                 release==null->{files.clear();UpdateState.NoRelease}

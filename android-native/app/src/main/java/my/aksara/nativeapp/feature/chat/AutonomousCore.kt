@@ -9,6 +9,7 @@ import android.util.AtomicFile
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.core.linux.CortexNativeAgentEngine
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.PersonalMediaRequest
 import my.aksara.nativeapp.core.network.PersonalVideoReceipt
@@ -70,7 +71,8 @@ internal object AutonomousCore {
         require(kind !in setOf(Kind.ZIP,Kind.IMAGE,Kind.AUDIO,Kind.SPEECH,Kind.WAV_AUDIO)){"Ask for a project or an image explicitly."}
         // Model cannot authorize external agents, change the user's objective or execute code.
         require(json.keys().asSequence().all{it=="kind"})
-        return Task(kind,if(kind==Kind.VIDEO)Agent.LOCAL else Agent.GATEWAY,objective)
+        // The same choice as a typed video task: sound, people and general 3D are refused by the local silent renderer.
+        return Task(kind,when{kind!=Kind.VIDEO->Agent.GATEWAY;AutonomousVideo.needsMediaAgent(objective)->Agent.MEDIA_AGENT;else->Agent.LOCAL},objective)
     }
     // Semantic fallback is a typed routing decision, not a source of executable commands.
     internal fun semanticPlan(raw:String,objective:String):Task {
@@ -79,6 +81,7 @@ internal object AutonomousCore {
         val json=JSONObject(clean)
         require(json.keys().asSequence().all{it=="kind"})
         return when(json.getString("kind").uppercase()){
+            "MEDIA"->Task(Kind.VIDEO,Agent.MEDIA_AGENT,objective)
             "WORKSPACE"->Task(Kind.ZIP,Agent.PROJECT,objective)
             "EXECUTION"->Task(Kind.ZIP,Agent.PROJECT_AGENT,objective)
             // The model understood the request in any language ("poster", "logo", "wallpaper"); a word list does not veto it.
@@ -89,8 +92,8 @@ internal object AutonomousCore {
     internal suspend fun resolveAuto(api:ChatApi,task:Task,emit:(String,String)->Unit):Task {
         if(task.agent!=Agent.AUTO)return task
         emit("autonomous.plan","running")
-        val prompt="Understand the user's actual task in any language, not keywords. Return exactly JSON {\"kind\":\"VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE|WORKSPACE|EXECUTION|UNSUPPORTED\"}. "+
-            "WORKSPACE for multiple artifacts or source-backed research with a report. EXECUTION for explicit real computation, software build/test, file conversion, analysis with code, or local tools. CODE only for source without execution. VIDEO for silent procedural animation; IMAGE only if requested. Do not turn informational questions into execution. Never infer permission for unrelated files, credentials, paid services, package installation or external writes. No shell or extra keys. Request: "+task.objective
+        val prompt="Understand the user's actual task in any language, not keywords. Return exactly JSON {\"kind\":\"VIDEO|MEDIA|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE|WORKSPACE|EXECUTION|UNSUPPORTED\"}. "+
+            "WORKSPACE for multiple artifacts or source-backed research with a report. EXECUTION for explicit real computation, software build/test, file conversion, analysis with code, or local tools. CODE only for source without execution. VIDEO for silent procedural animation; MEDIA for a video with sound, speech, real people, footage or general 3D; IMAGE only if requested. Do not turn informational questions into execution. Never infer permission for unrelated files, credentials, paid services, package installation or external writes. No shell or extra keys. Request: "+task.objective
         var failure:Exception?=null
         val automaticRetry=withContext(Dispatchers.IO){AutonomousWorkspace.automaticRoute(api.autonomousRouteBinding())}
         repeat(if(automaticRetry)2 else 1){
@@ -111,7 +114,9 @@ internal object AutonomousCore {
         val projectContext=task.objective.substringAfter("\n\n[PROJECT_CONTEXT]\n","")
         val request=if(AutonomousVideo.matches(objective))objective else "Buat video "+objective
         val base=AutonomousVideo.spec(request)
-        val known=AutonomousScene.known(request)
+        // A preset is silent. Words such as "voice" may ask for sound or only name the subject, so the planner reads
+        // them: it answers UNSUPPORTED for what cannot be drawn, and nothing silent is passed off as the request.
+        val known=AutonomousScene.known(request).takeUnless{AutonomousVideo.needsMediaAgent(request)}
         progress("autonomous.scene","running")
         val customDetails=Regex("""\b(?:dengan|warna|label|teks|tambah|gabung|with|color|colour|custom)\b""",RegexOption.IGNORE_CASE).containsMatchIn(request)
         val scene=if(known!=null && projectContext.isBlank() && (!customDetails || known.style==AutonomousScene.Style.PROMO || known.style==AutonomousScene.Style.BARS))known else withTimeout(60_000){
@@ -152,7 +157,7 @@ internal object AutonomousCore {
             }}
         }else null
 
-        AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent==Agent.AUTO,progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent==Agent.AUTO)7_200_000L else if(api.usesPersonalInference())2_160_000L else 2_100_000L,
+        AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent==Agent.AUTO,progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent==Agent.AUTO||task.agent==Agent.MEDIA_AGENT)7_200_000L else if(api.usesPersonalInference())2_160_000L else 2_100_000L,
             resumeProjectId=when(task.agent){Agent.PROJECT->id;Agent.PROJECT_RESUME->task.objective.trim();else->null}){emit->
             dispatch(context,api,id,task,emit,scopedApproval)
         }
@@ -172,8 +177,8 @@ internal object AutonomousCore {
         val numbers=mapOf("satu" to 1,"dua" to 2,"tiga" to 3,"empat" to 4,"lima" to 5,"one" to 1,"two" to 2,"three" to 3,"four" to 4,"five" to 5)
         val matches=Regex("""\b(\d{1,3}|satu|dua|tiga|empat|lima|one|two|three|four|five)\s*(?:halaman|muka\s+surat|pages?)\b""",RegexOption.IGNORE_CASE)
             .findAll(objective.substringBefore("\n\n[PROJECT_CONTEXT]\n")).mapNotNull{it.groupValues[1].toIntOrNull()?:numbers[it.groupValues[1].lowercase()]}.distinct().toList()
-        require(matches.size<=1){"Bilangan halaman PDF bercanggah."}
-        return matches.firstOrNull()?.also{require(it in 1..20){"PDF tempatan menyokong 1 hingga 20 halaman eksplisit."}}
+        require(matches.size<=1){appText("The request names more than one PDF page count.","Bilangan halaman PDF bercanggah.")}
+        return matches.firstOrNull()?.also{require(it in 1..20){appText("A local PDF can have 1 to 20 requested pages.","PDF tempatan menyokong 1 hingga 20 halaman eksplisit.")}}
     }
 
     internal suspend fun executeInline(context:Context,api:ChatApi,id:String,planned:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
@@ -333,6 +338,10 @@ internal object AutonomousCore {
  * permission policy. No generated shell, and Cortex is NOT isolation: a permission the policy asks for reaches the
  * owner while the chat turn is live and is refused otherwise. */
 internal object AutonomousHeadlessAgent {
+    /** Working time, below the service's two hours. Time spent on the owner's decision is not the agent's. */
+    private const val MAX_WORK_MS=6_600_000L
+    /** Android may be short of memory for a moment; a started task is stopped only when that lasts. */
+    private const val PRESSURE_LIMIT_MS=60_000L
     suspend fun runMedia(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
         run(context,id,task,progress,approve)
         return requireNotNull(AutonomousVideo.file(context,id)){"The agent has not produced a verified MP4."}
@@ -343,6 +352,7 @@ internal object AutonomousHeadlessAgent {
         return requireNotNull(AutonomousArtifacts.lookup(context,id)){"Project bundle is not available yet."}.file
     }
 
+    private class AskedApproval(val approval:EngineeringApproval,val sinceMs:Long,val decision:Deferred<Boolean>)
     private suspend fun run(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?)=withContext(Dispatchers.IO){
         require(task.agent in setOf(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT))
         require(UUID.fromString(id).toString()==id)
@@ -365,6 +375,7 @@ internal object AutonomousHeadlessAgent {
         val executionStart=SystemClock.elapsedRealtime()
         var outcome="failed"
         var receiptAccepted=false
+        var engineFailure:String?=null
         try{
             task.inlineInput?.let{
                 progress("autonomous.input","running")
@@ -386,29 +397,46 @@ internal object AutonomousHeadlessAgent {
             NativeRuntimeBus.publishHeadlessState("opencode","running")
             val start=SystemClock.elapsedRealtime()
             var resourceChecked=start
+            val pressure=SustainedCondition(PRESSURE_LIMIT_MS)
+            var waitedMs=0L
+            var asked:AskedApproval?=null
             val events=AutonomousOpenCodeProgress(openCodeJob,interactive=approve!=null)
-            while(running.isAlive){
+            try{while(running.isAlive){
                 ensureActive()
-                require(SystemClock.elapsedRealtime()-start<1_800_000&&stdout.length()<512_000&&stderr.length()<512_000){"The agent timed out or its output is too large."}
+                val waiting=asked?.let{SystemClock.elapsedRealtime()-it.sinceMs}?:0L
+                require(SystemClock.elapsedRealtime()-start-waitedMs-waiting<MAX_WORK_MS&&stdout.length()<=AutonomousOpenCodeProgress.MAX_STREAM&&stderr.length()<512_000){"The agent timed out or its output is too large."}
                 events.drain(stdout,progress)
+                require(!events.unshownApproval){"The agent asked for a permission that could not be shown."}
                 events.takeApproval()?.let{approval->
-                    require(!events.failedEvidence()&&running.isAlive)
-                    val decision=withTimeoutOrNull(70_000){approve?.invoke(McpChatTools.Approval(approval.nonce,approval.agent,"Local Cortex · "+approval.session,approval.description.ifBlank{"Command"},approval.command,engineering=true))}==true
+                    // The agent is paused on this question; the loop goes on watching the process meanwhile.
+                    asked=AskedApproval(approval,SystemClock.elapsedRealtime(),async{approve?.invoke(McpChatTools.Approval(approval.nonce,approval.agent,"Local Cortex · "+approval.session,approval.description.ifBlank{"Command"},approval.command,engineering=true))==true})
+                    progress("autonomous.approval","running")
+                }
+                asked?.takeIf{it.decision.isCompleted}?.let{answered->
+                    val approval=answered.approval;val decision=answered.decision.await()
                     ensureActive()
                     require(running.isAlive&&EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")){"Approval delivery unverified"}
+                    waitedMs+=SystemClock.elapsedRealtime()-answered.sinceMs
+                    asked=null
+                    progress("autonomous.approval","returned")
                 }
                 val now=SystemClock.elapsedRealtime()
-                if(now-resourceChecked>=5000){resourceChecked=now;require(NativeResourceGovernor.allowExtraWork(context)){"Process stopped because device resources are low."}}
+                if(now-resourceChecked>=5000){
+                    resourceChecked=now
+                    // Battery decides whether a task starts. One that is running keeps its work unless memory or heat stays critical.
+                    require(!pressure.held(NativeResourceGovernor.critical(context),now)){"Process stopped because device memory or temperature stayed critical."}
+                }
                 delay(200)
-            }
-            if(stdout.length()<=512_000)events.drain(stdout,progress,final=true)
-            require(running.exitValue()==0&&stdout.length()<=512_000&&stderr.length()<=512_000){
+            }}finally{asked?.decision?.cancel()}
+            if(stdout.length()<=AutonomousOpenCodeProgress.MAX_STREAM)events.drain(stdout,progress,final=true)
+            if(events.settled())events.failure?.let{engineFailure=CortexNativeAgentEngine.engineError(it)}
+            require(running.exitValue()==0&&stdout.length()<=AutonomousOpenCodeProgress.MAX_STREAM&&stderr.length()<=512_000){
                 when(running.exitValue()){
                     69 -> "The agent is not executable; use repair in Cortex."
                     75 -> "Another session is using this agent; close that session first."
                     124 -> "Agent timeout."
                     126,127 -> "Runtime or dependency could not be run (exit "+running.exitValue()+")."
-                    else -> "Process failed (exit "+running.exitValue()+"). Semak terminal."
+                    else -> "Process failed (exit "+running.exitValue()+"). Check the terminal."
                 }
             }
             events.finish(progress)
@@ -423,6 +451,8 @@ internal object AutonomousHeadlessAgent {
         }catch(e:CancellationException){outcome=if(process!=null&&!receiptAccepted)"unknown" else "cancelled";progress(step,if(outcome=="unknown")"partial" else "cancelled");throw e}
         catch(e:AgentOutcomeUnverified){outcome="unknown";progress(step,"partial");throw e}
         catch(e:Exception){
+            // The engine reported its own failure: that is a known end, with its reason.
+            engineFailure?.let{progress(step,"unavailable");throw IllegalStateException("The agent stopped. $it")}
             if(process!=null&&!receiptAccepted){
                 outcome="unknown";progress(step,"partial")
                 throw OpenCodeOutcomeUnverified()

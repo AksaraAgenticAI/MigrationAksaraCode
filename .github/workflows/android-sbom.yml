@@ -88,11 +88,17 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/aksara-license-bundles"
           cp android-native/build/reports/THIRD-PARTY-LICENSES.txt "$RUNNER_TEMP/aksara-license-bundles/"
           cp android-native/build/reports/cyclonedx/rust-third-party-licenses.html "$RUNNER_TEMP/aksara-license-bundles/"
           git fetch origin "$PR_BRANCH"
+          # These bundles describe the commit this run started from. A newer push has its own run.
+          if [ "$(git rev-parse "origin/$PR_BRANCH")" != "$PR_HEAD" ]; then
+            echo "::notice::The branch has moved on; its newest run writes the license bundles."
+            exit 0
+          fi
           git checkout -B "$PR_BRANCH" "origin/$PR_BRANCH"
           mkdir -p android-native/app/src/main/assets/licenses
           cp "$RUNNER_TEMP/aksara-license-bundles/THIRD-PARTY-LICENSES.txt" android-native/app/src/main/assets/licenses/

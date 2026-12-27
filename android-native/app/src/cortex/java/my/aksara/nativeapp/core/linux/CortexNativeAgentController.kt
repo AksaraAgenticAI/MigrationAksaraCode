@@ -244,13 +244,14 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     update(slot){s->
                         val activity=when(event.type){
                             "stage"->s.activity+("${event.label}: ${event.text}")
-                            "start","step_finish","tool","tool_result","error","result","waiting","cancel"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
+                            "start","step_finish","tool","tool_result","error","result","waiting","retry","cancel"->s.activity+(event.type.replace('_',' ')+": "+event.label+if(event.type in setOf("tool","tool_result"))" "+event.text else "")
                             else->s.activity
                         }
                         // Only what the engine reported: an approval, a tool call it named, or text it is writing.
                         val live=when(event.type){
                             "approval"->CortexActivityKind.APPROVAL
                             "tool"->event.record?.kind?:s.liveActivity
+                            "retry"->CortexActivityKind.RETRY
                             "approval_closed","start","step_finish","text","result"->CortexActivityKind.THINKING
                             else->s.liveActivity
                         }
@@ -265,7 +266,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 timeline.mark("engine_exit")
                 timedExit=result.exit
                 if(req.operation in setOf("test","run")){
-                    inferenceOnline[slot]=result.exit==0&&result.answer.isNotBlank()
+                    inferenceOnline[slot]=result.exit==0
                     providerReceipts[slot]=CortexProviderEvidence(req.operation,inferenceOnline[slot]==true,result.exit,(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),result.events,textEvents,toolEvents,result.diagnostic.takeIf{it in setOf("Provider Authentication Failed","Provider Quota / Rate Limit","Provider Billing / Credits","Network / TLS Failure","Model / Provider Configuration","Model / Provider Configuration (HTTP 404)")}.orEmpty())
                 }
                 val engineStatus=when(result.exit){0->if(req.operation=="install")"Installed" else if(req.operation=="test")"Verified" else "Completed";69->"Repair Required";75->"Agent Busy";76->"Resource Restricted";124->"Timeout or Output Limit";70->if(result.diagnostic=="Native Runtime / Dependency Failure")"Runtime / Dependency Failure" else "Unsupported or Incomplete Stream";130,143->"Interrupted";else->"Failed"}
@@ -275,7 +276,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 timeline.mark("artifacts")
                 // How much of the directory was seen is its own fact; it never decides whether the engine succeeded.
                 val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30)
-                val outcome=if(req.operation=="run")CortexTaskOutcome.run(result.exit,result.terminal,result.events,result.answer,engineStatus,artifacts.size,
+                val outcome=if(req.operation=="run")CortexTaskOutcome.run(result.exit,result.terminal,result.events,result.answer,engineStatus,artifacts.size,state(slot).toolEvidence.count{it.state in setOf("completed","Returned")},
                     if(result.exit==0)CortexTaskOutcome.deliverable(req.prompt,artifacts.filter{it.entry.bytes>0}.map{it.entry.relative},
                         after?.let{CortexArtifacts.within(it,project)}.orEmpty(),state(slot).toolEvidence.size,after!=null&&!after.partial)
                     else CortexTaskOutcome.Deliverable.NONE_REQUESTED to emptySet()) else null
@@ -285,8 +286,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),result.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){
-                update(slot){s->s.copy(status=when(s.cancelOutcome){"cancelled"->"Cancelled";"completed"->"Completed Before Stop";"failed"->"Failed Before Stop";else->"Outcome Unknown"},
-                    diagnostic=if(s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
+                update(slot){s->s.copy(status=when(s.cancelOutcome){"cancelled"->"Cancelled";"completed"->"Completed Before Stop";"failed"->"Failed Before Stop";else->if(req.operation=="run")"Outcome Unknown" else "Cancelled"},
+                    diagnostic=if(req.operation!="run"||s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
                 if(req.operation=="run"){
                     update(slot){s->s.copy(turns=(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,s.status,s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12))}
                     withContext(NonCancellable){persistHistory(slot)}
@@ -478,7 +479,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     receipt.await()
                     val done=state(slot)
                     val success=done.exit==0&&done.outcome?.settled==true&&done.diagnostic.isBlank()
-                    q=q.mark(current,if(success)"Completed" else "Stopped").copy(model=done.model)
+                    q=q.mark(current,if(success)"Completed" else "Stopped",done.outcome?.unseen.orEmpty()).copy(model=done.model)
                     persistQueue(slot,q);current=-1
                     if(!success)break
                 }

@@ -9,24 +9,39 @@ internal open class AgentOutcomeUnverified(message:String):IllegalStateException
 internal class OpenCodeOutcomeUnverified:AgentOutcomeUnverified("OpenCode outcome unverified: terminal step or tool completion missing. Inspect the workspace before retrying.")
 
 internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,private val interactive:Boolean=false,expectedSession:String="") {
+    companion object {
+        /** Each tool call adds a few kilobytes, so a long project build needs room; this only stops a runaway engine. */
+        const val MAX_STREAM=8L*1024*1024
+    }
     private val identity=openCodeJob?.let{EngineeringReceiptIdentity(it,expectedSession)}
     private var approvalNonce=""
     private var pendingApproval:EngineeringApproval?=null
     internal fun takeApproval():EngineeringApproval?=pendingApproval.takeUnless{fatal}.also{pendingApproval=null}
     internal fun ownsSession(session:String)=identity?.ownsSession(session)==true
     internal fun failedEvidence():Boolean=fatal
+    /** The agent is paused on a question nobody will ever see. */
+    internal var unshownApproval=false
+        private set
+    private var settled=false
+    /** The engine itself reported how this exact task ended, well or badly. */
+    internal fun settled():Boolean=settled
+    /** The engine's own reason for a failed end: kind and status, never a provider's message. */
+    internal var failure:JSONObject?=null
+        private set
     internal fun invalidate(){fatal=true}
     private var offset=0L
     private val pending=mutableMapOf<String,String>()
     private var terminal=false
     private var fatal=false
     private val answer=StringBuilder()
+    /** A tool call the engine itself reported as completed: some models end their work without a closing sentence. */
+    private var worked=false
     internal fun finalText():String=answer.toString().trim()
     internal fun complete():Boolean=terminal&&!fatal&&pending.isEmpty()&&approvalNonce.isEmpty()
     fun drain(file:File,emit:(String,String)->Unit,final:Boolean=false){
         if(!file.isFile)return
         val limit=file.length()
-        if(limit>512_000||limit<offset){fatal=true;return}
+        if(limit>MAX_STREAM||limit<offset){fatal=true;return}
         RandomAccessFile(file,"r").use{reader->
             reader.seek(offset)
             val base=offset
@@ -49,12 +64,12 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
     }
     private fun approval(j:JSONObject,session:String,job:String,closing:Boolean){
         val nonce=j.opt("nonce") as? String
-        if(fatal||!interactive||terminal||identity?.accepts(session)!=true||j.opt("job_id")!=job||nonce==null||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;pendingApproval=null;return}
+        if(fatal||!interactive||terminal||identity?.accepts(session)!=true||j.opt("job_id")!=job||nonce==null||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;pendingApproval=null;unshownApproval=unshownApproval||!closing;return}
         if(closing){
             if(approvalNonce!=nonce)fatal=true else {approvalNonce="";pendingApproval=null}
-        }else if(approvalNonce.isNotEmpty())fatal=true else{
+        }else if(approvalNonce.isNotEmpty()){fatal=true;unshownApproval=true} else{
             val parsed=EngineeringApproval.parse(j,"opencode",session)
-            if(parsed==null){fatal=true;return}
+            if(parsed==null){fatal=true;unshownApproval=true;return}
             approvalNonce=nonce
             pendingApproval=parsed
         }
@@ -68,8 +83,9 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
                 "cortex_opencode_session"->if(identity?.bind(job,session)!=true)fatal=true
                 "cortex_opencode_admission"->if(identity?.admit(job,session,admission)!=true)fatal=true
                 "cortex_opencode_terminal"->{
+                    if(!terminal&&(!fatal||failure!=null)&&identity?.accepts(job,session,admission)==true&&j.opt("exit_code") is Int)settled=true
                     if(terminal||identity?.accepts(job,session,admission)!=true||
-                        !EngineeringRoutePolicy.completedExit(j.opt("exit_code"))||answer.isBlank())fatal=true
+                        !EngineeringRoutePolicy.completedExit(j.opt("exit_code"))||answer.isBlank()&&!worked)fatal=true
                     else terminal=true
                 }
                 "cortex_approval","cortex_approval_closed"->approval(j,session,requireNotNull(openCodeJob),j.optString("subtype")=="cortex_approval_closed")
@@ -81,18 +97,20 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
                 when(j.optString("type")){
                     "text"->{
                         val text=part?.opt("text") as? String
-                        if(text==null||text.length+answer.length>100_000)fatal=true else answer.append(text)
+                        // A long answer is shortened; the task that wrote it is still done.
+                        if(text==null)fatal=true else answer.append(text.take(100_000-answer.length))
                         emit("autonomous.agent.response","running")
                     }
                     "tool_use"->{
                         // Private API settlement is authoritative; tool names are not unique call IDs.
                         val state=part?.optJSONObject("state")?.optString("status")
+                        if(state=="completed")worked=true
                         emit("autonomous.agent.tool",when(state){"completed"->"returned";"error"->"unavailable";else->"running"})
                     }
                     else->emit("autonomous.agent.response","running")
                 }
             }
-            "error"->{fatal=true;terminal=false}
+            "error"->{if(!fatal)failure=j.optJSONObject("error")?:JSONObject();fatal=true;terminal=false}
         }
     }
     internal fun accept(j:JSONObject,emit:(String,String)->Unit){

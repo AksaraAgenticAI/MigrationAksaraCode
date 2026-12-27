@@ -37,6 +37,9 @@ internal object SessionTransferCodec {
             }).toString()
     }
 
+    /** An export is always whole, also when it is larger than an import may be. */
+    fun importable(text: String): Boolean = text.length <= MAX_BYTES && runCatching { decode(text) }.isSuccess
+
     fun decode(text: String): SessionSnapshot {
         require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) {
             "Import file exceeds 12 MB."

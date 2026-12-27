@@ -218,7 +218,7 @@ internal object CortexTutorials {
                 s("In Storage tap “Import” and choose a file.","Dalam Storage tekan “Import” dan pilih fail."),
                 s("Choose a file in the list and tap “Open / Preview” to see it.","Pilih fail dalam senarai dan tekan “Buka / Pratonton” untuk melihatnya."),
                 s("Tap “Export” to save it on the phone.","Tekan “Eksport” untuk simpan ke telefon.")),
-            b("One file may be up to 256 MiB. For more, use the phone's files in the terminal.","Satu fail boleh sampai 256 MiB. Untuk lebih besar, guna fail telefon dalam terminal."),CortexTutorialPlace.STORAGE),
+            b("If it fails, check the free space, then try again.","Kalau gagal, semak ruang kosong, kemudian cuba semula."),CortexTutorialPlace.STORAGE),
         CortexTutorial("free-space",storage,b("Free some space","Kosongkan ruang"),
             b("Find what is big before you delete anything.","Cari yang besar dulu sebelum padam apa-apa."),listOf(
                 s("In Storage tap “Clean Installer Cache”.","Dalam Storage tekan “Bersihkan Cache Pemasang”."),

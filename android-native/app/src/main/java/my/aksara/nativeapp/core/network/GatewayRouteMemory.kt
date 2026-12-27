@@ -41,13 +41,15 @@ internal class GatewayRouteMemory(
             out.put(sent)
         }}
     }
-    /** The gateway's newest measurements, returned with an answer. */
-    @Synchronized fun learn(told:JSONArray?){
+    /** The gateway's newest measurements, returned with an answer to a request that carried the keys [used]. What an older key experienced says nothing about the one that replaced it. */
+    @Synchronized fun learn(told:JSONArray?,used:Map<String,String>){
         val at=now()
         for(i in 0 until minOf(told?.length()?:0,32)){
             val row=told?.optJSONObject(i)?:continue
             val id=row.optString("provider").takeIf{it in NativeRequestPolicy.memoryProposalProviders}?:continue
-            rows[id]=Row(clean(row),at,revisions[id].orEmpty())
+            val revision=used[id].orEmpty()
+            if(revision!=revisions[id].orEmpty())continue
+            rows[id]=Row(clean(row),at,revision)
         }
         if((told?.length()?:0)>0)save(JSONObject().also{o->rows.forEach{(id,row)->o.put(id,JSONObject().put("n",row.numbers).put("at",row.at).put("rev",row.revision))}}.toString())
     }
@@ -63,3 +65,6 @@ internal class GatewayRouteMemory(
         const val LASTS_MS=24*3_600_000L
     }
 }
+
+/** The key revisions that one request carried, kept with that request until its answer. */
+internal class GatewayRouteKeys(val revisions:Map<String,String>)
