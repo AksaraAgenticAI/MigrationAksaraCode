@@ -6,7 +6,7 @@
 // Names of server settings stay on the gateway; Android receives identities only.
 const fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,"..");
-const ACCESS={"Owner Token":"OWNER_TOKEN","API Key":"API_KEY","IP Based":"IP_BASED","Anonymous":"ANONYMOUS"};
+const ACCESS={"Aksara Gateway":"GATEWAY","API Key":"API_KEY","IP Based":"IP_BASED","Anonymous":"ANONYMOUS"};
 const {providers}=JSON.parse(fs.readFileSync(path.join(root,"contracts/aksara-providers.json"),"utf8"));
 const fail=m=>{throw Error("aksara-providers contract: "+m);};
 const orders=providers.map(p=>p.gatewayOrder).filter(n=>n!==undefined).sort((a,b)=>a-b);
@@ -14,7 +14,7 @@ for(const field of ["id","name"])if(new Set(providers.map(p=>p[field])).size!==p
 if(orders.some((n,i)=>n!==i+1))fail("gatewayOrder must count from 1 without gaps");
 for(const p of providers){
  if(!/^[a-z0-9_]{2,35}$/.test(p.id)||!/^[A-Za-z][A-Za-z ]{1,23}$/.test(p.name)||!ACCESS[p.access])fail("invalid row "+p.id);
- if(["API Key","Owner Token"].includes(p.access)!==/^[A-Z0-9_]+$/.test(p.credential||""))fail("a credential belongs to API Key and Owner Token providers only: "+p.id);
+ if((p.access==="API Key")!==/^[A-Z0-9_]+$/.test(p.credential||""))fail("a credential belongs to API Key providers only: "+p.id);
  if(p.credential&&!p.gatewayOrder)fail("only the gateway uses a credential: "+p.id);
 }
 const kotlin=`package my.aksara.nativeapp.core.network
@@ -24,7 +24,7 @@ const kotlin=`package my.aksara.nativeapp.core.network
 /** The main provider and the Aksara Free Fallback providers in the owner's display order, which never influences routing. */
 internal object AdaptiveProviders {
     /** What a provider asks of a caller. */
-    enum class Access(val label:String){OWNER_TOKEN("Owner Token"),API_KEY("API Key"),IP_BASED("IP Based"),ANONYMOUS("Anonymous")}
+    enum class Access(val label:String){GATEWAY("Aksara Gateway"),API_KEY("API Key"),IP_BASED("IP Based"),ANONYMOUS("Anonymous")}
     /** [gatewayOrder] is set when the Native Gateway serves the provider, and is its compatibility order there. */
     data class Identity(val id:String,val name:String,val access:Access,val gatewayOrder:Int?=null){
         val artwork:String get()=id.replace('_','-')
@@ -34,7 +34,7 @@ ${providers.map(p=>`        Identity("${p.id}","${p.name}",Access.${ACCESS[p.acc
     )
     val ids:List<String> = all.map{it.id}
     /** Every provider except the paid one, which has a page of its own. */
-    val free:List<Identity> = all.filter{it.access!=Access.OWNER_TOKEN}
+    val free:List<Identity> = all.filter{it.access!=Access.GATEWAY}
     fun of(id:String):Identity?=all.firstOrNull{it.id==id}
 }
 `;

@@ -1,7 +1,7 @@
 "use strict";
 // Credentials and ordinary state remain request-local. Explicitly opted-in numeric routing observations may survive in an isolated, process-local cache.
 const {AsyncLocalStorage}=require("node:async_hooks");
-const context=new AsyncLocalStorage();
+const context=new AsyncLocalStorage(),ingress=new AsyncLocalStorage();
 const {createHmac,randomBytes}=require("node:crypto");
 // Never persist, return or log this keyed partition. A revision alone is not authentication.
 const partitionKey=randomBytes(32), retained=new Map(), RETENTION_MS=30*60*1000, MAX_PARTITIONS=128;
@@ -26,8 +26,6 @@ function parse(rows){
      Object.keys(row).some(k=>!["key","accountId","revision"].includes(k))||!validKey(row.key)||typeof row.revision!=="string"||!/^[a-f0-9-]{36}$/.test(row.revision))throw Error("Invalid credentials");
   const account=row.accountId??"";
   if(typeof account!=="string"||(id==="workers_ai"?!/^[a-f0-9]{32}$/i.test(account):account!==""))throw Error("Invalid account");
-  // The owner token only identifies the owner; it never replaces a server setting.
-  if(id==="ilmu")continue;
   overrides[names[id]]=row.key;
   if(id==="gemini")for(const slot of [2,3,4])overrides["GEMINI_API_KEY_"+slot]="";
   if(id==="workers_ai")overrides.CLOUDFLARE_ACCOUNT_ID=account;
@@ -37,9 +35,8 @@ function parse(rows){
  return overrides;
 }
 function revision(id){return context.getStore()?.revisions[id]||"default";}
-/** The owner token this request carries, and the request itself; both live only as long as the request. */
-function ownerToken(){return context.getStore()?.ownerToken||"";}
-function event(){return context.getStore()?.event;}
+/** The request itself, for as long as it is answered. */
+function event(){return ingress.getStore();}
 function env(){return context.getStore()?.env||process.env;}
 // Same existing adapters and state factories, with isolated ephemeral observations for personal requests.
 // Requests without personal credentials retain their original warm-instance state.
@@ -56,7 +53,8 @@ function scoped(factory,{observations=false}={}){
   set(_,key,value){target()[key]=value;return true;}
  });
 }
-async function run(event,handler){
+const run=(event,handler)=>ingress.run(event,()=>scope(event,handler));
+async function scope(event,handler){
  // Keep the ingress size limit before parsing; invalid ordinary payloads use existing error handling.
  if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return handler(event);
  let payload;try{payload=JSON.parse(event.body);}catch(_){return handler(event);}
@@ -69,8 +67,8 @@ async function run(event,handler){
  const continuity=payload.adaptiveRuntimeContinuity===true;
  delete payload.adaptiveRuntimeContinuity;
  if(!Object.keys(rows).length)return handler({...event,body:JSON.stringify(payload)});
- return context.run({event,ownerToken:rows.ilmu?.key||"",env:Object.assign(Object.create(process.env),overrides),revisions:Object.fromEntries(Object.entries(rows).map(([id,row])=>[id,row.revision])),states:new Map(),observations:continuity?observationPartition(rows):null},async()=>{
-  const secrets=[...Object.values(rows).map(row=>row.key),...(rows.ilmu&&process.env.ILMU_API_KEY?[process.env.ILMU_API_KEY.trim()]:[])].sort((a,b)=>b.length-a.length);
+ return context.run({env:Object.assign(Object.create(process.env),overrides),revisions:Object.fromEntries(Object.entries(rows).map(([id,row])=>[id,row.revision])),states:new Map(),observations:continuity?observationPartition(rows):null},async()=>{
+  const secrets=Object.values(rows).map(row=>row.key).sort((a,b)=>b.length-a.length);
   const redact=text=>secrets.reduce((value,key)=>value.split(key).join("[redacted]"),text);
   const scrub=value=>typeof value==="string"?redact(value):Array.isArray(value)?value.map(scrub):value&&typeof value==="object"?
     Object.fromEntries(Object.entries(value).map(([key,row])=>[redact(key),scrub(row)])):value;
@@ -91,4 +89,4 @@ async function run(event,handler){
   return {...result,body:JSON.stringify(scrub(data))};
  });
 }
-module.exports={env,event,ownerToken,scoped,run,parse,revision};
+module.exports={env,event,scoped,run,parse,revision};

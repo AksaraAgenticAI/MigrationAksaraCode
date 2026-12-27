@@ -11,7 +11,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 - **Web Search** for questions that need current information, and **Deep Research**, which studies a topic from three angles and writes a report with its sources.
 - **Thinking modes**: Quick Thinking, Autonomous and Deep Reasoning change the effort, not the personality.
 - **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI.
-- **ILMU AI**: the paid main provider from Malaysia, in a personal trial. It answers first on a device that holds the owner token; everyone else keeps the free providers.
+- **ILMU AI**: the paid main provider from Malaysia, on trial. It answers first without any setup, within a monthly spending limit shared by everyone; otherwise the free providers answer.
 - **Askesis**, a small language model of about 105 MB that you can download to chat without internet.
 - **Connectors** for GitHub, Netlify, Sentry and Notion. Actions that change data ask for approval.
 
@@ -75,7 +75,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 | Depends on the device | Living wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
 | Depends on a provider or account | Cloud models, Voice Chat, image and video generation, quotas |
 | Experimental | OCR of scanned documents |
-| Personal trial | ILMU AI (needs the owner token of the gateway) |
+| Trial | ILMU AI (needs its key on the gateway) |
 
 A provider or model appearing in a list does not mean it is online.
 
@@ -93,7 +93,7 @@ A provider or model appearing in a list does not mean it is online.
 
 **Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from AI Models, Aksara Free Fallback, BYOK. Available tools depend on the selected model and account.
 
-**ILMU AI** is the main provider on a device with the owner token. The gateway holds its API key, asks it first, keeps a monthly spending limit and sends nothing once the limit is reached. A refusal before the answer begins goes on to the free providers; an answer that has begun is never repeated elsewhere. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-ai-personal-trial).
+**ILMU AI** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a monthly spending limit and sends nothing once the limit is reached. A refusal before the answer begins goes on to the free providers; an answer that has begun is never repeated elsewhere. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-ai-trial).
 
 **Aksara Free Fallback** has 13 providers. Nara Router, Open Router, Groq, Gemini, SEA Lion, Cloud Flare and Crow LLM are served by the Aksara Native Gateway. ApisFree LLM, Faucet LLM, Kilo, Horde, OVH Cloud and Block Run are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
 

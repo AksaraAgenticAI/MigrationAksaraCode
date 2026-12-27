@@ -411,49 +411,18 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     }
 }
 
-/** The paid main provider. Aksara's gateway holds its API key; this device keeps only the owner token that may spend it. */
+/** The paid main provider. Aksara's gateway holds its API key, so this device has nothing to set up. */
 @Composable private fun IlmuContent(chatBusy:Boolean){
-    val context=LocalContext.current.applicationContext
-    val vault=remember(context){PersonalProviderVault(context)}
     val origin=my.aksara.nativeapp.BuildConfig.API_ORIGIN
-    val scope=rememberCoroutineScope()
-    var saved by remember{mutableStateOf<Boolean?>(null)}
-    var token by remember{mutableStateOf("")}
+    var checks by remember{mutableIntStateOf(0)}
     var connection by remember{mutableStateOf<IlmuConnection?>(null)}
-    var working by remember{mutableStateOf(false)}
-    val busy=chatBusy||working
-    fun run(block:suspend ()->IlmuConnection?){
-        working=true
-        scope.launch{
-            try{connection=block()}
+    LaunchedEffect(checks){
+        connection=null
+        // Lists models, which costs nothing.
+        connection=try{IlmuConnection.check(my.aksara.nativeapp.core.network.ChatApi(origin))}
             catch(e:CancellationException){throw e}
-            catch(_:Exception){connection=IlmuConnection.UNREACHABLE}
-            finally{working=false}
-        }
+            catch(_:Exception){IlmuConnection.UNREACHABLE}
     }
-    LaunchedEffect(vault){
-        try{
-            saved=withContext(Dispatchers.IO){IlmuConnection.PROVIDER in vault.adaptiveRevisions()}
-            if(saved==true)connection=IlmuConnection.check(my.aksara.nativeapp.core.network.ChatApi(origin).withAdaptiveVault(context))
-        }catch(e:CancellationException){throw e}
-        catch(_:Exception){connection=if(saved==null)IlmuConnection.VAULT else IlmuConnection.UNREACHABLE}
-    }
-    if(saved==true)AksaraText(connection?.label()?:uiLabel("Checking","Menyemak"),size=15f,line=20f,weight=600)
-    else{
-        PersonalProviderField("Owner Token",token,{token=it;connection=null},password=true,enabled=!busy,hint=uiLabel("Owner token","Token pemilik"))
-        AksaraButton(uiLabel("Connect","Sambung"),{
-            val draft=token.trim()
-            run{
-                // The check lists models, which costs nothing. Only a token the gateway accepts is kept.
-                IlmuConnection.check(my.aksara.nativeapp.core.network.ChatApi(origin).withAdaptiveDraft(IlmuConnection.PROVIDER,draft)).also{
-                    if(it.connected){withContext(Dispatchers.IO){vault.saveAdaptive(IlmuConnection.PROVIDER,draft)};saved=true;token=""}
-                }
-            }
-        },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&saved==false&&my.aksara.nativeapp.core.network.AdaptiveCredentialProviders.valid(IlmuConnection.PROVIDER,token.trim()))
-        connection?.let{AksaraText(it.label(),size=13f,line=18f,color=AksaraUnifiedGlass.secondary)}
-    }
-    if(saved==true)Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton(uiLabel("Check","Semak"),{run{IlmuConnection.check(my.aksara.nativeapp.core.network.ChatApi(origin).withAdaptiveVault(context))}},Modifier.weight(1f),height=36.dp,enabled=!busy)
-        AksaraButton(uiLabel("Remove","Buang"),{run{withContext(Dispatchers.IO){vault.removeAdaptive(IlmuConnection.PROVIDER)};saved=false;null}},Modifier.weight(1f),height=36.dp,enabled=!busy)
-    }
+    AksaraText(connection?.label()?:uiLabel("Checking","Menyemak"),size=15f,line=20f,weight=600)
+    AksaraButton(uiLabel("Check","Semak"),{checks++},Modifier.fillMaxWidth(),height=36.dp,enabled=!chatBusy&&connection!=null)
 }

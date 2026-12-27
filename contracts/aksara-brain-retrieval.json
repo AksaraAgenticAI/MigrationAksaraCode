@@ -21,9 +21,9 @@
    },
    "ranked": [
     "aksara-overview",
+    "ilmu-ai",
     "cortex-workstation",
-    "feature-status",
-    "voice-audio"
+    "feature-status"
    ]
   },
   {
@@ -210,8 +210,7 @@
     "first": "connectors-catalogue"
    },
    "ranked": [
-    "connectors-catalogue",
-    "ilmu-ai"
+    "connectors-catalogue"
    ]
   },
   {
@@ -670,6 +669,7 @@
    "ranked": [
     "adaptive-providers",
     "thinking-context",
+    "ilmu-ai",
     "android-ownership"
    ]
   },
@@ -696,7 +696,7 @@
     "provider-access",
     "byok-adaptive",
     "execution-paid-media",
-    "ai-models"
+    "ilmu-ai"
    ]
   },
   {
@@ -709,7 +709,7 @@
     "provider-access",
     "byok-adaptive",
     "execution-paid-media",
-    "ilmu-ai"
+    "ai-models"
    ]
   },
   {
@@ -921,7 +921,8 @@
    },
    "ranked": [
     "conversation-history",
-    "memory-control"
+    "memory-control",
+    "customization"
    ]
   },
   {
@@ -980,7 +981,7 @@
   },
   {
    "id": "ilmu-ms",
-   "question": "Macam mana nak sambung ILMU AI guna token pemilik?",
+   "question": "Apa jadi kalau kredit ILMU AI habis?",
    "expect": {
     "first": "ilmu-ai"
    },
@@ -988,7 +989,7 @@
     "ilmu-ai",
     "feature-status",
     "adaptive-providers",
-    "evaluation-benchmark"
+    "byok-adaptive"
    ]
   },
   {
@@ -1319,8 +1320,8 @@
    "ranked": [
     "reverse-gravity",
     "integrated-apps",
-    "ilmu-ai",
-    "product-history"
+    "product-history",
+    "camera-media"
    ]
   },
   {

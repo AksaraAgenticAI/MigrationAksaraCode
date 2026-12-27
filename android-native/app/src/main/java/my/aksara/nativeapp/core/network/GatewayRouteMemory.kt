@@ -18,6 +18,7 @@ internal class GatewayRouteMemory(
     private class Row(val numbers:JSONObject,val at:Long,val revision:String)
     private val rows=HashMap<String,Row>()
     private var revisions=emptyMap<String,String>()
+    private var heard=0L
     init{restored?.let{runCatching{val saved=JSONObject(it);saved.keys().forEach{id->
         saved.getJSONObject(id).let{row->if(id in NativeRequestPolicy.memoryProposalProviders)rows[id]=Row(clean(row.getJSONObject("n")),row.getLong("at"),row.optString("rev"))}}}}}
 
@@ -51,7 +52,15 @@ internal class GatewayRouteMemory(
             if(revision!=revisions[id].orEmpty())continue
             rows[id]=Row(clean(row),at,revision)
         }
+        if((told?.length()?:0)>0)heard=at
         if((told?.length()?:0)>0)save(JSONObject().also{o->rows.forEach{(id,row)->o.put(id,JSONObject().put("n",row.numbers).put("at",row.at).put("rev",row.revision))}}.toString())
+    }
+    /** Whether the gateway should be asked first because its main provider can answer: not while that rests, and not while
+     * the gateway's recent answers never mention it, which means that it is not set up there. */
+    @Synchronized fun mainAvailable():Boolean{
+        val at=now()
+        val row=rows[MAIN]?.takeIf{at-it.at in 0 until LASTS_MS}?:return at-heard !in 0 until UNMENTIONED_MS
+        return row.numbers.optLong("wait")<=at-row.at
     }
     private fun clean(row:JSONObject)=JSONObject().also{o->
         NUMBERS.forEach{o.put(it,row.optLong(it).coerceIn(0,600_000))}
@@ -61,6 +70,8 @@ internal class GatewayRouteMemory(
     companion object{
         private val NUMBERS=listOf("ok","fail","ms","firstMs")
         private val AGES=listOf("age","askedAge")
+        val MAIN=AdaptiveProviders.all.single{it.access==AdaptiveProviders.Access.GATEWAY}.id
+        private const val UNMENTIONED_MS=10*60_000L
         /** Older numbers say little about today, and a provider without any is asked once again. */
         const val LASTS_MS=24*3_600_000L
     }

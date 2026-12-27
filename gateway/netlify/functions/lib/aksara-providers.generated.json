@@ -2,9 +2,8 @@
  {
   "id": "ilmu",
   "name": "ILMU AI",
-  "access": "Owner Token",
-  "gatewayOrder": 9,
-  "credential": "ILMU_OWNER_TOKEN"
+  "access": "Aksara Gateway",
+  "gatewayOrder": 9
  },
  {
   "id": "nararouter",

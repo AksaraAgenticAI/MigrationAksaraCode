@@ -34,7 +34,7 @@ Later versions install from **Settings**, **Update**. Aksara checks only when yo
 
 ## Features
 
-- **Chat**: attachments, web search, Deep Research, connectors and three levels of thinking. Use the free providers, your own API key or, with an owner token, ILMU AI from Malaysia.
+- **Chat**: attachments, web search, Deep Research, connectors and three levels of thinking. ILMU AI from Malaysia answers first, with free providers behind it, or use your own API key.
 - **Memory**: facts and preferences stay on the device, across sessions and providers. Read, correct or delete them at any time.
 - **Voice**: dictation, live voice chat, voice notes and translation.
 - **Offline**: Askesis, a small language model of about 105 MB, answers without internet.

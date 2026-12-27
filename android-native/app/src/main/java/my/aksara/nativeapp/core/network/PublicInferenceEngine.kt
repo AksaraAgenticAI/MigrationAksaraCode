@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -91,7 +90,7 @@ internal class PublicInferenceEngine(
     private val clock:()->Long={System.currentTimeMillis()},
     internal val gatewayRoutes:GatewayRouteMemory?=null,
     /** Whether the owner connected the paid main provider, which only the gateway can ask. Reads encrypted storage. */
-    private val ownerProvider:()->Boolean={false}
+    private val mainProvider:()->Boolean={gatewayRoutes?.mainAvailable()==true}
 ){
     /** What one request needs from a model, derived from its structure and never from its wording. */
     private class Needs(
@@ -236,7 +235,7 @@ internal class PublicInferenceEngine(
             emitAll(gateway());return@flow
         }
         providers.forEach{directory.refresh(it)}
-        val gatewayFirst=withContext(Dispatchers.IO){ownerProvider()}
+        val gatewayFirst=mainProvider()
         val skip=HashSet<String>()
         val tried=HashSet<String>()
         var refusals=0
@@ -559,9 +558,9 @@ internal class PublicInferenceEngine(
 
         @Volatile private var shared:PublicInferenceEngine?=null
         /** One accounting of allowances per process: two instances would each believe a quota is unspent. */
-        fun shared(context:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>,ownerProvider:()->Boolean):PublicInferenceEngine=
-            shared?:synchronized(this){shared?:create(context.applicationContext,sharing,ratings,ownerProvider).also{shared=it}}
-        private fun create(app:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>,ownerProvider:()->Boolean):PublicInferenceEngine{
+        fun shared(context:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine=
+            shared?:synchronized(this){shared?:create(context.applicationContext,sharing,ratings).also{shared=it}}
+        private fun create(app:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine{
             val prefs=app.getSharedPreferences("aksara_public_inference_v1",Context.MODE_PRIVATE)
             val brain by lazy{AksaraBrain.load(app)}
             ProviderCompatibility.init(app)
@@ -571,7 +570,7 @@ internal class PublicInferenceEngine(
                 health=PublicProviderHealth(save={prefs.edit().putString("health",it).apply()},restored=prefs.getString("health",null)),
                 directory=PublicModelDirectory(wire::models,CoroutineScope(SupervisorJob()+Dispatchers.IO),
                     save={id,row->prefs.edit().putString("models."+id,row).apply()},restored={prefs.getString("models."+it,null)}),
-                wire=wire,sharing=sharing,ratings=ratings,ownerProvider=ownerProvider,
+                wire=wire,sharing=sharing,ratings=ratings,
                 gatewayRoutes=GatewayRouteMemory(save={prefs.edit().putString("gatewayRoutes",it).apply()},restored=prefs.getString("gatewayRoutes",null),ratings={ratings(it,"")}))
         }
     }

@@ -1,9 +1,10 @@
 "use strict";
-// ILMU AI (Malaysia): a paid provider for the owner's personal trial, and the first one asked when it is available.
-// Its API key stays on the server. A request may use it only when it carries the owner token; every other request keeps
-// the ordinary Free Fallback providers. A shared monthly ledger holds the spending limit and the number of requests at once.
+// ILMU AI (Malaysia): the paid main provider, asked first whenever it is available.
+// Its API key stays on the server. By the owner's decision nobody has to prove who they are, so anyone who reaches this
+// gateway can use it: the shared monthly ledger, which holds the spending limit and the number of requests at once, is
+// what bounds the cost. Without the key, or once the limit is reached, Free Fallback answers alone.
 // Model facts and prices: https://docs.ilmu.ai (read 2026-12-27).
-const {createHash,randomUUID,timingSafeEqual}=require("node:crypto");
+const {randomUUID}=require("node:crypto");
 const Credentials=require("./adaptive-credentials");
 
 const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash";
@@ -14,21 +15,11 @@ const MODELS=Object.freeze({
 });
 const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://api.ilmu.ai/v1/chat/completions",model:FAST});
 const MAX_OUTPUT_TOKENS=32768,MAX_LEASE_MS=120000,MICRO=1e6;
-const digest=value=>createHash("sha256").update(value).digest();
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
 const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
 const maxConcurrent=(env=process.env)=>Math.floor(number(env.ILMU_MAX_CONCURRENT,6,1,50));
 
-/** One shared secret for the owner's devices. A missing or short server value never admits anybody. */
-function ownerToken(token,env=process.env){
- const expected=String(env.ILMU_OWNER_TOKEN||"").trim();
- return expected.length>=32&&typeof token==="string"&&timingSafeEqual(digest(token),digest(expected));
-}
-function state(env=process.env){
- if(!String(env.ILMU_API_KEY||"").trim()||String(env.ILMU_OWNER_TOKEN||"").trim().length<32)return "server_not_configured";
- const token=Credentials.ownerToken();
- return !token?"owner_token_required":ownerToken(token,env)?"ready":"owner_token_rejected";
-}
+const state=(env=process.env)=>String(env.ILMU_API_KEY||"").trim()?"ready":"server_not_configured";
 const ready=()=>state()==="ready";
 /** The main provider goes first when the ordinary order still contains it: configured, admitted and not cooling down. */
 const first=ids=>ids.includes(ID)?[ID,...ids.filter(id=>id!==ID)]:ids;
@@ -117,7 +108,7 @@ async function settle(hold){
  // An unrecorded end is safe: the hold itself counts once it expires.
  await change(hold.key,row=>{if(!row.held[hold.id])return;delete row.held[hold.id];row.spent+=amount;}).catch(()=>{});
 }
-/** For the owner's own status page only. */
+/** For the status page. */
 async function budget(now=Date.now()){
  try{
   const entry=await ledger.store().getWithMetadata(month(now),{type:"json",consistency:"strong"});
@@ -133,4 +124,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,MODELS,PROVIDER,FAST,REASONING,ownerToken,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,budget,probe};
+module.exports={ID,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,budget,probe};

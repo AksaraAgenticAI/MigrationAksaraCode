@@ -112,7 +112,7 @@ class AdaptiveProvidersUiTest {
             assertEquals("Owner order", tops.sorted(), tops)
             keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
             for (retired in listOf("Alibaba", "ChatGPT", "Adaptive", "BYOK", "Incoming")) compose.onAllNodesWithText(retired).assertCountEquals(0)
-            for ((page, expected) in listOf("ILMU AI" to "Connect", "Aksara Free Fallback" to "Nara Router", "Askesis Dreaming Memory" to "E5-Small Retrieval", "Thinking Mode" to "Thinking Mode")) {
+            for ((page, expected) in listOf("ILMU AI" to "Check", "Aksara Free Fallback" to "Nara Router", "Askesis Dreaming Memory" to "E5-Small Retrieval", "Thinking Mode" to "Thinking Mode")) {
                 compose.onNodeWithText(page).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected).assertExists()
                 keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())

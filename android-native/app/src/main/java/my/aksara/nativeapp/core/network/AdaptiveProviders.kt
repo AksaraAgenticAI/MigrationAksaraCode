@@ -5,13 +5,13 @@ package my.aksara.nativeapp.core.network
 /** The main provider and the Aksara Free Fallback providers in the owner's display order, which never influences routing. */
 internal object AdaptiveProviders {
     /** What a provider asks of a caller. */
-    enum class Access(val label:String){OWNER_TOKEN("Owner Token"),API_KEY("API Key"),IP_BASED("IP Based"),ANONYMOUS("Anonymous")}
+    enum class Access(val label:String){GATEWAY("Aksara Gateway"),API_KEY("API Key"),IP_BASED("IP Based"),ANONYMOUS("Anonymous")}
     /** [gatewayOrder] is set when the Native Gateway serves the provider, and is its compatibility order there. */
     data class Identity(val id:String,val name:String,val access:Access,val gatewayOrder:Int?=null){
         val artwork:String get()=id.replace('_','-')
     }
     val all:List<Identity> = listOf(
-        Identity("ilmu","ILMU AI",Access.OWNER_TOKEN,9),
+        Identity("ilmu","ILMU AI",Access.GATEWAY,9),
         Identity("nararouter","Nara Router",Access.API_KEY,8),
         Identity("openrouter","Open Router",Access.API_KEY,4),
         Identity("groq","Groq",Access.API_KEY,2),
@@ -28,6 +28,6 @@ internal object AdaptiveProviders {
     )
     val ids:List<String> = all.map{it.id}
     /** Every provider except the paid one, which has a page of its own. */
-    val free:List<Identity> = all.filter{it.access!=Access.OWNER_TOKEN}
+    val free:List<Identity> = all.filter{it.access!=Access.GATEWAY}
     fun of(id:String):Identity?=all.firstOrNull{it.id==id}
 }

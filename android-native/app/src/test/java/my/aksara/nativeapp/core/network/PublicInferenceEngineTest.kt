@@ -42,8 +42,8 @@ class PublicInferenceEngineTest {
     /** Narrow the catalogue so a test observes one endpoint. */
     private fun only(vararg ids:String){engine=create(ids.map(PublicProviderCatalog::provider))}
 
-    /** Whether the paid main provider is connected on this device. */
-    private var ownerProvider=false
+    /** Whether the gateway's main provider can answer; null leaves it to what the gateway told this device. */
+    private var mainProvider:Boolean?=false
     @Before fun start(){
         ProviderCompatibility.resetForTest()
         web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse{
@@ -62,7 +62,7 @@ class PublicInferenceEngineTest {
             val directory=PublicModelDirectory({p->catalogues[p.id]?:throw IOException("offline")},CoroutineScope(Dispatchers.Unconfined),{clock})
             PublicInferenceEngine({prepared,notice,frame,actions,full->
                 ("AKSARA"+(if(full)"" else " COMPACT")+" "+prepared.optString("memoryNotes")+notice+frame?.instruction().orEmpty()+actions.joinToString()).also{prompts+=it}
-            },health,directory,PublicInferenceWire(client),providers,{tick},{sharing},{id,model->ratings[id+" "+model]?:(0 to 0)},{clock},gatewayRoutes,{ownerProvider})
+            },health,directory,PublicInferenceWire(client),providers,{tick},{sharing},{id,model->ratings[id+" "+model]?:(0 to 0)},{clock},gatewayRoutes,{mainProvider?:gatewayRoutes.mainAvailable()})
         }
         engine=create(PublicProviderCatalog.providers)
     }
@@ -118,7 +118,7 @@ class PublicInferenceEngineTest {
         assertEquals("Direct public endpoint",done.nativeAudit["Transport"])
     }
     @Test fun aConnectedMainProviderIsAskedFirstAndRescuedOnlyBeforeItAnswers(){
-        ownerProvider=true;slowGateway();prove("kilo")
+        mainProvider=true;slowGateway();prove("kilo")
         assertEquals("dari gateway",run().reply);assertTrue("no public endpoint was asked",calls.isEmpty())
         // A refusal before the answer goes on to the next route; an answer that has begun is never asked again.
         assertEquals("kilo",run(failure=ApiFailure(503,"down",null)).provider)
@@ -126,7 +126,7 @@ class PublicInferenceEngineTest {
         assertThrows(IOException::class.java){run(failure=IOException("cut"),partial="Separuh")}
         assertTrue(calls.isEmpty())
         // Without it the measured choice is unchanged.
-        ownerProvider=false;slowGateway();assertEquals("kilo",run().provider)
+        mainProvider=false;slowGateway();assertEquals("kilo",run().provider)
     }
     /** A gateway that is restarted before every question: it knows only the wait the phone sends. Returns what it was told. */
     private fun restartedGateway(waits:MutableList<Long>,reply:String):ChatApi{
@@ -146,18 +146,27 @@ class PublicInferenceEngineTest {
         return ChatApi(BackendRoutes.configuredOrigin,client).withPublicInference(engine)
     }
     @Test fun aSpentMainProviderRestsAndLeadsAgainWithoutAnyAction()=runBlocking{
-        ownerProvider=true;prove("kilo")
+        mainProvider=null;only("kilo");prove("kilo");slowGateway()
         val waits=CopyOnWriteArrayList<Long>();val api=restartedGateway(waits,"Baik.")
         suspend fun ask():String{val seen=mutableListOf<ChatEvent>();withTimeout(15_000){api.chat(payload()).collect{seen+=it}};return seen.filterIsInstance<ChatEvent.Done>().single().provider}
-        assertEquals("groq",ask());clock+=60_000
-        assertEquals("groq",ask());clock+=840_000
+        assertEquals("a new device asks the gateway first","groq",ask());clock+=60_000
+        // While it rests the measured choice is exactly the one of Free Fallback alone.
+        assertEquals("kilo",ask());clock+=840_000
         assertEquals("ilmu",ask())
-        assertEquals(listOf(0L,840_000L,0L),waits.toList())
-        assertTrue("the gateway answered every question",calls.isEmpty())
+        assertEquals(listOf(0L,0L),waits.toList());assertEquals(1,calls.size)
+    }
+    @Test fun aGatewayWithoutTheMainProviderKeepsTheMeasuredChoice(){
+        assertTrue("nothing is known yet",gatewayRoutes.mainAvailable())
+        fun told(row:String)=gatewayRoutes.learn(JSONArray(row),emptyMap())
+        told("""[{"provider":"groq","ok":1,"age":0}]""");assertFalse(gatewayRoutes.mainAvailable())
+        clock+=10*60_000L;assertTrue("asked again in case it was set up since",gatewayRoutes.mainAvailable())
+        told("""[{"provider":"ilmu","ok":1,"age":0}]""");told("""[{"provider":"groq","ok":1,"age":0}]""");assertTrue(gatewayRoutes.mainAvailable())
+        told("""[{"provider":"ilmu","fail":1,"age":0,"wait":60000}]""");assertFalse(gatewayRoutes.mainAvailable())
+        clock+=60_000;assertTrue(gatewayRoutes.mainAvailable())
     }
     /** The question of the Cortex composer, through the same call it makes. */
     @Test fun aSingleQuestionKeepsTheRestOfASpentProviderAcrossGatewayRestarts()=runBlocking{
-        ownerProvider=true;prove("kilo")
+        mainProvider=true;prove("kilo")
         val waits=CopyOnWriteArrayList<Long>();val verdict="{\"input\":\"task\"}";val api=restartedGateway(waits,verdict)
         suspend fun ask()=withTimeout(15_000){my.aksara.nativeapp.feature.chat.OneQuestion.ask(api,"make the button blue")}
         assertEquals(verdict,ask());clock+=60_000
@@ -168,7 +177,7 @@ class PublicInferenceEngineTest {
     }
     /** An action that ran stays done: when no provider can phrase its result, the receipt is the answer. */
     @Test fun anActionRunsOnceWhateverHappensToTheAnswerAfterIt(){
-        ownerProvider=true;only("kilo");prove("kilo")
+        mainProvider=true;only("kilo");prove("kilo")
         for(failure in listOf(MockResponse().setResponseCode(402),MockResponse().setResponseCode(503),MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST))){
             val asked=CopyOnWriteArrayList<JSONObject>();var ran=0;calls.clear()
             MockWebServer().use{server->
@@ -189,7 +198,7 @@ class PublicInferenceEngineTest {
         }
     }
     @Test fun stoppingTheMainProviderAsksNobodyElse()=runBlocking{
-        ownerProvider=true;prove("kilo")
+        mainProvider=true;prove("kilo")
         val started=kotlinx.coroutines.CompletableDeferred<Unit>()
         val job=launch(Dispatchers.IO){engine.chat(payload()){flow{started.complete(Unit);kotlinx.coroutines.awaitCancellation()}}.collect{}}
         withTimeout(5_000){started.await();job.cancelAndJoin()}

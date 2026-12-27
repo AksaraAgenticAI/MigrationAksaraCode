@@ -14,7 +14,7 @@ class IlmuConnectionTest {
         assertTrue(read("ready").connected);assertTrue(read("ready","ready").connected)
         assertTrue(read("ready").label().endsWith("RM1.50 / RM10.00"))
         assertFalse("the provider refused the gateway's key",read("ready","offline").connected)
-        for(state in listOf("owner_token_rejected","owner_token_required","server_not_configured",""))assertFalse(state,read(state).connected)
+        for(state in listOf("server_not_configured",""))assertFalse(state,read(state).connected)
     }
     /** A gateway from before ILMU, or an unreadable amount, never looks like a connection or a price. */
     @Test fun missingEvidenceIsNeverAConnection(){

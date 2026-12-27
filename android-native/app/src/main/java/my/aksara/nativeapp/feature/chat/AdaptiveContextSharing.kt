@@ -17,7 +17,6 @@ internal object AdaptiveContextSharing {
     fun engine(context:Context):PublicInferenceEngine{
         val app=context.applicationContext
         val feedback=NativeQualityFeedback(app)
-        return PublicInferenceEngine.shared(app,sharing={allowed(app)},ratings=feedback::ratings,
-            ownerProvider={runCatching{IlmuConnection.PROVIDER in my.aksara.nativeapp.core.network.PersonalProviderVault(app).adaptiveRevisions()}.getOrDefault(false)})
+        return PublicInferenceEngine.shared(app,sharing={allowed(app)},ratings=feedback::ratings)
     }
 }

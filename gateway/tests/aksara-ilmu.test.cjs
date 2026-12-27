@@ -1,5 +1,5 @@
 "use strict";
-// ILMU AI: the paid main provider of the owner's trial. Every response here is a fixture; nothing reaches the network.
+// ILMU AI: the paid main provider. Every response here is a fixture; nothing reaches the network.
 const test=require("node:test"),assert=require("node:assert/strict");
 const Ilmu=require("../netlify/functions/lib/aksara-ilmu");
 const Credentials=require("../netlify/functions/lib/adaptive-credentials");
@@ -7,9 +7,9 @@ const Router=require("../netlify/functions/aksara-native-provider-router");
 const Intent=require("../netlify/functions/aksara-native-intent");
 const Main=require("../netlify/functions/aksara-native-chat");
 
-const KEY="fixture-ilmu-api-key-0001",TOKEN="fixture-owner-token-shared-by-three-phones";
+const KEY="fixture-ilmu-api-key-0001",OWN="fixture-groq-of-this-device";
 const API="https://api.ilmu.ai/v1/chat/completions",GROQ="https://api.groq.com/openai/v1/chat/completions";
-const ENV={ILMU_API_KEY:KEY,ILMU_OWNER_TOKEN:TOKEN,AKSARA_FREE_FALLBACKS:"true",GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
+const ENV={ILMU_API_KEY:KEY,AKSARA_FREE_FALLBACKS:"true",GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
  ILMU_MONTHLY_LIMIT_MYR:undefined,ILMU_MAX_CONCURRENT:undefined,AKSARA_UNIFIED_INTENT_ENABLED:undefined,AKSARA_DISABLE_AI:undefined,
  AKSARA_DISABLE_TOOLS:undefined,AKSARA_V5_GLOBAL_GUARD:undefined,AKSARA_IMAGE_FALLBACK_ENABLED:undefined,GEMINI_API_KEY:undefined};
 /** The compare-and-swap store that Netlify provides, in memory. */
@@ -33,10 +33,11 @@ async function using({env={},fetch:fetchFn},block){
 }
 const revision=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 let device=0;
-function body(more={},token=TOKEN,plan={}){
+/** A key of the device's own for another provider gives each request routing numbers of its own, like a cold gateway. */
+function body(more={},plan={}){
  const n=++device;
  return JSON.stringify({nativeProtocol:1,question:"Terangkan lubang hitam",history:[],...more,
-  ...(token?{adaptiveCredentials:{ilmu:{key:token,revision:revision(n)}}}:{}),
+  adaptiveCredentials:{groq:{key:OWN,revision:revision(n)}},
   nativePlan:{purpose:"chat",task:"general",effort:"low",format:"default",providers:["groq","ilmu"],...plan}});
 }
 const post=(json,more={})=>Main.handler({httpMethod:"POST",headers:{"x-nf-client-connection-ip":"10.9."+(device>>8)+"."+(device&255)},body:json,...more})
@@ -47,18 +48,11 @@ const sse=(frames,done=true)=>new Response(frames.map(f=>"data: "+JSON.stringify
 const chunk=(model,delta,finish_reason=null)=>({model,choices:[{index:0,delta,finish_reason}],...(finish_reason?{usage}:{})});
 const refused=(status,code,headers={})=>Response.json({error:{message:"refused",code}},{status,headers:{"x-ilmu-error-code":code,...headers}});
 
-test("only the shared owner token admits ILMU, and a weak or missing server token admits nobody",()=>{
- assert.equal(Ilmu.ownerToken(TOKEN,{ILMU_OWNER_TOKEN:TOKEN}),true);
- for(const [token,expected] of [[TOKEN+"x",TOKEN],["",TOKEN],[undefined,TOKEN],["short","short"],["",""],[TOKEN,undefined]])
-  assert.equal(Ilmu.ownerToken(token,{ILMU_OWNER_TOKEN:expected}),false);
-});
-
-test("an owner request asks ILMU first with the documented private request, and the key never comes back",async()=>{
+test("a request asks ILMU first with the documented private request, and the key never comes back",async()=>{
  const sent=[];
  await using({fetch:async(url,options)=>{
   sent.push({url,options});const model=JSON.parse(options.body).model;
-  // Even a provider that echoes the key cannot pass it on.
-  return reply(model,"Jawapan "+KEY+" "+TOKEN);
+  return reply(model);
  }},async store=>{
   const out=await post(body());
   assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu");assert.equal(out.model,Ilmu.FAST);
@@ -66,21 +60,20 @@ test("an owner request asks ILMU first with the documented private request, and 
   const {headers}=sent[0].options,request=JSON.parse(sent[0].options.body);
   assert.equal(headers.Authorization,"Bearer "+KEY);assert.equal(headers["X-ILMU-No-Capture"],"true");
   assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,undefined);
-  assert.ok(!sent[0].options.body.includes(TOKEN),"the owner token stays on Aksara's own gateway");
-  assert.ok(!out.text.includes(KEY)&&!out.text.includes(TOKEN));
+  assert.ok(!sent[0].options.body.includes(OWN));assert.ok(!out.text.includes(KEY));
   // 600 new and 400 cached input tokens and 100 output tokens of the fast model.
   assert.deepEqual(only(store),{spent:600*.2+400*.02+100*1.2,held:{}});
  });
 });
 
-test("a request without the token, or with a wrong one, keeps the free providers and cannot spend",async()=>{
- const urls=[];
- await using({fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model,"Jawapan percuma");}},async store=>{
-  for(const token of ["","another-token-that-is-long-enough-000000"]){
-   const out=await post(body({},token));
-   assert.equal(out.status,200,out.text);assert.equal(out.provider,"groq");
-  }
-  assert.ok(urls.length===2&&urls.every(url=>url===GROQ));assert.equal(store.rows.size,0);
+test("an ordinary request needs nothing from the device, and no caller can bring an ILMU key of its own",async()=>{
+ const plain=JSON.parse(body());delete plain.adaptiveCredentials;let seen;
+ await using({fetch:async(url,options)=>{assert.equal(url,API);return reply(JSON.parse(options.body).model);}},async store=>{
+  Ilmu.ledger.store=()=>{seen=Credentials.event();return store;};
+  assert.equal((await post(JSON.stringify(plain),{blobs:"fixture-blobs"})).provider,"ilmu");
+  assert.equal(seen.blobs,"fixture-blobs","the ledger is reached through the request's own storage access");
+  const own=await post(JSON.stringify({...plain,adaptiveCredentials:{ilmu:{key:"somebody-elses-key",revision:revision(1)}}}));
+  assert.equal(own.status,400);
  });
 });
 
@@ -116,7 +109,7 @@ test("structured tool calls keep their ids, and unusable arguments run nothing",
   return sse([chunk(request.model,{tool_calls:[{index:0,id:"call-ilmu-1",type:"function",function:{name,arguments:args.slice(0,half)}}]}),
    chunk(request.model,{tool_calls:[{index:0,function:{arguments:args.slice(half)}}]}),chunk(request.model,{},"tool_calls")]);
  }},async()=>{
-  const ask=()=>post(body(chatting,TOKEN,{equalProviderPool:true,contextFallback:true}),{onDelta(){},streamDeadline:Date.now()+45000});
+  const ask=()=>post(body(chatting,{equalProviderPool:true,contextFallback:true}),{onDelta(){},streamDeadline:Date.now()+45000});
   const good=await ask();
   assert.equal(good.status,200,good.text);assert.equal(good.nativeAction?.action,"studio.generate",good.text);
   assert.ok(good.text.includes("call-ilmu-1"));assert.deepEqual(urls,[API]);
@@ -159,7 +152,7 @@ test("spent credit rests ILMU without repeated requests, and it leads again by i
    const ask=async()=>{
     // The app sends how long ago each number was observed and what is left of a wait, as GatewayRouteMemory does.
     const since=Date.now()-kept,aged=memory.map(({wait,...row})=>({...row,...(row.age>=0?{age:row.age+since}:{}),...(row.askedAge>=0?{askedAge:row.askedAge+since}:{}),...(wait>since?{wait:wait-since}:{})}));
-    urls=[];const json=JSON.parse(body({adaptiveRouteMemory:aged}));json.adaptiveCredentials.ilmu.revision=phone;
+    urls=[];const json=JSON.parse(body({adaptiveRouteMemory:aged}));json.adaptiveCredentials.groq.revision=phone;
     const out=await post(JSON.stringify(json));assert.ok(out.routing.memory.length,label);memory=out.routing.memory;kept=Date.now();return out.provider;
    };
    assert.equal(await ask(),"groq",label);assert.deepEqual(urls,[API,GROQ],label);
@@ -189,7 +182,7 @@ const app={...chatting,webSearchEnabled:false,memoryNotes:"Nama kucing aku Tompo
  history:[{role:"user",content:"Kucing aku sakit"},{role:"assistant",content:"Semoga cepat sembuh"}],question:"Apa patut aku buat?"};
 const wide={equalProviderPool:true,contextFallback:true};
 /** The cold start of another gateway instance: it knows nothing except what the phone tells it. */
-const cold=more=>body({...more},TOKEN,wide);
+const cold=more=>body({...more},wide);
 test("a streamed chat question of the app goes on with its history, identity and tools, and shows one answer",async()=>{
  const ask=async(json,answer,env={})=>{
   const sent=[],parts=[];let out,store;
@@ -201,7 +194,7 @@ test("a streamed chat question of the app goes on with its history, identity and
  };
  const never=()=>{throw Error("ILMU must not be asked");};
  // The experience before ILMU: the same question where ILMU does not exist at all.
- const before=await ask(body(app,"",wide),never,{ILMU_API_KEY:undefined,ILMU_OWNER_TOKEN:undefined});
+ const before=await ask(body(app,wide),never,{ILMU_API_KEY:undefined});
  const same=(run,label,asked)=>{
   assert.deepEqual(run.sent.map(x=>x.url),[...Array(asked).fill(API),GROQ],label);
   assert.equal(run.out.provider,"groq",label);assert.equal(run.out.reply,"Bawa ke klinik.",label);assert.equal(run.parts.join(""),"Bawa ke klinik.",label);
@@ -212,12 +205,10 @@ test("a streamed chat question of the app goes on with its history, identity and
  const request=JSON.stringify(before.sent[0].request);
  for(const part of ["Tompok","Kucing aku sakit","Semoga cepat sembuh","Aksara"])assert.ok(request.includes(part),part);
  assert.ok(before.sent[0].request.tools?.length);
- same(await ask(body(app,"",wide),never),"no token",0);
- same(await ask(body(app,"another-token-that-is-long-enough-000000",wide),never),"wrong token",0);
- same(await ask(body(app,TOKEN,wide),never,{ledger:"offline"}),"no ledger",0);
- same(await ask(body(app,TOKEN,wide),never,{ILMU_MONTHLY_LIMIT_MYR:"0"}),"own monthly limit reached",0);
+ same(await ask(body(app,wide),never,{ledger:"offline"}),"no ledger",0);
+ same(await ask(body(app,wide),never,{ILMU_MONTHLY_LIMIT_MYR:"0"}),"own monthly limit reached",0);
  for(const [response,label] of [[()=>refused(402,"billing.no_allocation"),"no credit"],[()=>refused(429,"billing.token_quota_exhausted"),"used-up quota"],[()=>refused(429,"rate_limit.exceeded"),"rate limit"]]){
-  const run=await ask(body(app,TOKEN,wide),response);same(run,label,1);
+  const run=await ask(body(app,wide),response);same(run,label,1);
   // Another instance of the gateway, told by the phone that ILMU rests, does not ask it.
   same(await ask(cold({...app,adaptiveRouteMemory:run.out.routing.memory}),never),label+", cold gateway",0);
  }
@@ -270,7 +261,7 @@ test("Stop ends the request, asks nobody else and keeps the possible cost",async
  });
 });
 
-test("three phones with one token work at the same time; the limit on requests at once and the budget hold",async()=>{
+test("three phones work at the same time; the limit on requests at once and the budget hold",async()=>{
  let live=0,peak=0;const urls=[];
  const slow=async(url,options)=>{urls.push(url);live++;peak=Math.max(peak,live);await new Promise(r=>setTimeout(r,60));live--;return reply(JSON.parse(options.body).model);};
  await using({fetch:slow},async store=>{
@@ -322,17 +313,15 @@ test("pictures and PDFs use the documented content part, and long conversations 
  });
 });
 
-test("a connection check costs nothing and only the owner sees the budget",async()=>{
+test("a connection check costs nothing and shows what this month has cost",async()=>{
  const urls=[];
- const health=token=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},token,{purpose:"health",task:"health"}));
+ const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}));
  await using({fetch:async url=>{urls.push(url);return url.endsWith("/models")?Response.json({data:[{id:Ilmu.FAST}]}):assert.fail(url);}},async()=>{
-  const owner=await health(TOKEN);
-  assert.deepEqual(owner.ilmu,{state:"ready",spentMyr:0,limitMyr:10});assert.ok(!owner.text.includes(KEY)&&!owner.text.includes(TOKEN));
-  assert.equal(owner.providers.find(p=>p.id==="ilmu").status,"ready");
+  const out=await health();
+  assert.deepEqual(out.ilmu,{state:"ready",spentMyr:0,limitMyr:10});assert.ok(!out.text.includes(KEY));
+  assert.equal(out.providers.find(p=>p.id==="ilmu").status,"ready");
   assert.ok(urls.every(url=>url.endsWith("/models")));
-  assert.deepEqual((await health("")).ilmu,{state:"owner_token_required"});
-  assert.deepEqual((await health("another-token-that-is-long-enough-000000")).ilmu,{state:"owner_token_rejected"});
  });
  await using({env:{ILMU_API_KEY:undefined},fetch:async()=>Response.json({data:[]})},async()=>
-  assert.deepEqual((await health(TOKEN)).ilmu,{state:"server_not_configured"}));
+  assert.deepEqual((await health()).ilmu,{state:"server_not_configured"}));
 });
