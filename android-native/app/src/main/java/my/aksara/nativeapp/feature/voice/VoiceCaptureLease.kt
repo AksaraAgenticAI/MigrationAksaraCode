@@ -11,7 +11,11 @@ internal class VoiceCaptureLease(private val onAcquire:()->Unit={}){
     private var owner:Any?=null
     @Synchronized fun acquire(candidate:Any):Boolean{
         if(owner!=null&&owner!==candidate)return false
-        owner=candidate;busy.value=true;onAcquire();return true
+        val held=owner
+        owner=candidate;busy.value=true
+        // The caller never learns that it holds a capture that failed here, so it could not release it either.
+        try{onAcquire()}catch(e:Throwable){owner=held;busy.value=held!=null;throw e}
+        return true
     }
     @Synchronized fun release(candidate:Any){if(owner===candidate){owner=null;busy.value=false}}
 }

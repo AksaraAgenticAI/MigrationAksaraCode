@@ -160,6 +160,19 @@ Compared with `efd14353`.
 | GA21 | Confirmed | After writing a decision Android checks the job again; if it has ended the decision is removed and not acknowledged | TEST for the check; the race itself needs ARM64 |
 | GA22 | Confirmed | An export that is too large to import is still whole, and the app says to use Backup | TEST for the limit |
 
+## Independent review 04 (TD01 to TD06)
+
+Compared with `fb54d76c`. GA01 to GA12 were repaired in `efd14353`, GA13 to GA22 in `fb54d76c`; GA20 is withdrawn by both sides.
+
+| ID | Verdict | Repair | Evidence |
+|---|---|---|---|
+| TD01 | Partly confirmed | None yet, the owner decides. `MusicNotificationTest` and `StreamSavedStateDeviceTest` do exercise the `mochy` and `newpipe` integrations, and a change there does not start them. No device test covers `browser`, `look` or `concat`, so an emulator run for those would prove nothing | READ |
+| TD02 | Confirmed | A model or tokenizer that differs from its SHA-256 is removed, its runtime is closed, and the next preparation copies it from the APK again. The hash is still required | TEST for the check and the copy, READ for the runtime change |
+| TD03 | Confirmed | Search by meaning never installs. The installation is one job outside the callers' time limits, stops with its owner, and hashes each file once instead of up to three times | TEST for stopping, READ for the job. Hashing and inference inside the first embedding still cannot be interrupted |
+| TD04 | Confirmed as an invariant; no failing pause is known | A capture whose start fails is given back | TEST |
+| TD05 | Rejected | ART's `GetStringUTFChars` sets `kUtfUse4ByteSequence = true` in `runtime/jni/jni_internal.cc`, so an emoji reaches `execvp` as standard UTF-8 | Upstream source, not run on ARM64 |
+| TD06 | Not a defect | The EGL display is shared, so not terminating it is right. Long GPU runs need a phone | READ |
+
 ## Checks to run
 
 ```sh

@@ -20,6 +20,7 @@ internal class ChatDerivedContextCoordinator(
     private val knowledgeGraphStore = my.aksara.engine.knowledgegraph.SqliteKnowledgeGraphStore(app)
     private val embeddingInstallMutex = Mutex()
     private var unifiedContextEngine: UnifiedContextEngine? = null
+    private var installJob: Deferred<Unit>? = null
     private var indexedContextFingerprint: String? = null
     private var indexClearJob: Job? = null
     private val derivedIndexMutex = Mutex()
@@ -39,17 +40,32 @@ internal class ChatDerivedContextCoordinator(
         }
     }
 
-    suspend fun ensureUnifiedContextEngine(notifyPreparation:Boolean=true): UnifiedContextEngine? =
+    /** One copy for everyone who waits. A caller that runs out of time leaves; the copy goes on and serves the next one. */
+    private suspend fun install() {
+        val job = installJob?.takeIf { it.isActive } ?: scope.async(Dispatchers.IO) {
+            my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded(); Unit
+        }.also { installJob = it }
+        job.await()
+    }
+
+    /** With [install] false only what is already on the phone is used. */
+    suspend fun ensureUnifiedContextEngine(notifyPreparation:Boolean=true,install:Boolean=true): UnifiedContextEngine? =
         embeddingInstallMutex.withLock {
-            unifiedContextEngine?.let { return@withLock it }
+            unifiedContextEngine?.let {
+                // A runtime that found its file damaged has removed it; that runtime can never work again.
+                if (my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app)) return@withLock it
+                unifiedContextEngine = null
+                withContext(Dispatchers.IO) { it.close() }
+            }
             if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
             if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
             var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
                 .createIfInstalled(app)
             if (runtime == null) {
+                if (!install) return@withLock null
                 // Assets are already packaged in the APK; this only copies them locally.
                 if(notifyPreparation)onEmbeddingPrepare()
-                my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded()
+                install()
                 if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
                 runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
                     .createIfInstalled(app)
@@ -106,7 +122,7 @@ internal class ChatDerivedContextCoordinator(
         if(NativeSemanticRetrieval.isPrivate(topic)||!NativeResourceGovernor.allowEmbeddingWork(app))return@withContext emptyList()
         awaitPendingClear()
         withTimeoutOrNull(2500L) {
-            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull emptyList()
+            val engine=ensureUnifiedContextEngine(install=false)?:return@withTimeoutOrNull emptyList()
             derivedIndexMutex.withLock{engine.searchArchive(topic,NativeEpisodicMemory.SEMANTIC_CANDIDATES)}
                 .filter{it.similarity.isFinite()&&it.similarity>=NativeEpisodicMemory.MIN_SEMANTIC_SIMILARITY}
                 .sortedByDescending{it.similarity}.map{it.sourceIdHash}
