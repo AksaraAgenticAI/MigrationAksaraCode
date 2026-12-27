@@ -23,14 +23,20 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** The one downloaded APK and what it belongs to. A file is only ever a candidate: it is verified before each install. */
-internal class UpdateFiles(private val directory:File) {
+internal class UpdateFiles(private val directory:File,/** The version code of this very process. */ val running:Long) {
     val apk=File(directory,"update.apk")
     private val record=File(directory,"update.json")
     val downloaded get()=apk.length()
     val free:Long get()=(directory.takeIf{it.isDirectory}?:directory.parentFile?:directory).usableSpace
 
-    fun pending():UpdateRelease? = runCatching{
-        val saved=JSONObject(record.readText())
+    /** What the version in use was published with. It outlives its download, so What's New can be read again. */
+    private val own=File(directory,"current.json")
+    val current:UpdateRelease? get()=read(own)?.takeIf{it.versionCode==running}
+    fun keepCurrent(release:UpdateRelease){if(release.versionCode==running)write(own,release,null)}
+
+    fun pending():UpdateRelease? =read(record)
+    private fun read(file:File):UpdateRelease? = runCatching{
+        val saved=JSONObject(file.readText())
         UpdateMetadata.parse(saved.getString("metadata"),saved.getString("url").toHttpUrl())
     }.getOrNull()
     val etag:String? get()=runCatching{JSONObject(record.readText()).getString("etag")}.getOrNull()
@@ -40,12 +46,13 @@ internal class UpdateFiles(private val directory:File) {
         val saved=pending()
         if(saved==null||saved.sha256!=release.sha256||saved.versionCode!=release.versionCode||apk.length()>release.bytes)clear()
     }
-    fun remember(release:UpdateRelease,etag:String?){
+    fun remember(release:UpdateRelease,etag:String?)=write(record,release,etag)
+    private fun write(file:File,release:UpdateRelease,etag:String?){
         if(!directory.isDirectory&&!directory.mkdirs())throw UpdateException(UpdateProblem.STORAGE)
-        val next=File(directory,"update.json.new")
+        val next=File(directory,file.name+".new")
         try{
             next.writeText(JSONObject().put("metadata",release.metadata).put("url",release.url.toString()).put("etag",etag).toString())
-            if(!next.renameTo(record))throw IOException("Record not saved")
+            if(!next.renameTo(file))throw IOException("Record not saved")
         }catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
     }
     /** The install session that Android was given and has not answered. It outlives this process, as Android's question does. */
@@ -57,7 +64,11 @@ internal class UpdateFiles(private val directory:File) {
     val asked get()=runCatching{handed.readText().endsWith(ASKED)}.getOrDefault(false)
     fun questioned(){session?.let{handed.writeText("$it$ASKED")}}
     private companion object{const val ASKED=" asked"}
-    fun clear(){directory.listFiles()?.forEach{it.delete()}}
+    /** Removes the download. A record that describes the version now running becomes its own. */
+    fun clear(){
+        if(pending()?.versionCode==running)record.renameTo(own)
+        directory.listFiles()?.forEach{if(it!=own)it.delete()}
+    }
 }
 
 /** Reads the official releases and downloads one APK. Redirects are followed by hand so that every hop is checked. */

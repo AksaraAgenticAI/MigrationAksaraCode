@@ -62,12 +62,15 @@ internal interface UpdateDevice {
 /** Owns the only update operation of the process. Screens observe [state]; leaving or rotating them changes nothing. */
 internal class UpdateEngine(
     private val transport:UpdateTransport,private val files:UpdateFiles,private val device:UpdateDevice,
-    private val applicationId:String,private val certificate:String,/** The version code of this very process. */ private val running:Long,
+    private val applicationId:String,private val certificate:String,
     private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val clock:()->Long=System::nanoTime,
     private val report:(Exception)->Unit={}
 ) {
     private val mutable=MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state:StateFlow<UpdateState> =mutable.asStateFlow()
+    private val own=MutableStateFlow<UpdateRelease?>(null)
+    /** The release in use, once its notes are known on this phone. */
+    val current:StateFlow<UpdateRelease?> =own.asStateFlow()
     private var turn=0
     private var job:Job?=null
     private var opened=false
@@ -87,6 +90,7 @@ internal class UpdateEngine(
             // here. Its number stays until that answer, a new installation or a new release replaces it.
             device.abandon()
             if(pending==null)files.clear()
+            own.value=files.current
             unsupported(installed)?:pending?.let{UpdateState.Available(it,files.downloaded)}?:UpdateState.Idle
         }
     }
@@ -122,7 +126,10 @@ internal class UpdateEngine(
             val release=transport.latest(installed.versionCode,device.sdk,device.abis)
             when{
                 release==null->{files.clear();UpdateState.NoRelease}
-                release.versionCode<=installed.versionCode->{files.clear();UpdateState.UpToDate(release)}
+                release.versionCode<=installed.versionCode->{
+                    files.clear();files.keepCurrent(release);own.value=files.current
+                    UpdateState.UpToDate(release)
+                }
                 else->{files.prepare(release);UpdateState.Available(release,files.downloaded)}
             }
         }
@@ -184,7 +191,7 @@ internal class UpdateEngine(
         mutable.value=when(outcome){
             InstallOutcome.CONFIRM->UpdateState.Installing(release,awaitingUser=true)
             // Android closes the app it replaces, so its answer usually reaches the new version, which has nothing left to do.
-            InstallOutcome.SUCCESS->{files.clear();if(release.versionCode<=running)UpdateState.Idle else UpdateState.Installed(release)}
+            InstallOutcome.SUCCESS->{files.clear();own.value=files.current;if(release.versionCode<=files.running)UpdateState.Idle else UpdateState.Installed(release)}
             InstallOutcome.ABORTED->if(asked)UpdateState.Available(release,files.downloaded,cancelled=true)
                 else UpdateState.Failed(UpdateProblem.INSTALL_BLOCKED,release,reason=reason)
             InstallOutcome.DAMAGED->{files.clear();UpdateState.Failed(UpdateProblem.DAMAGED,release)}
