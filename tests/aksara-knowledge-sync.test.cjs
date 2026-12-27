@@ -51,7 +51,7 @@ test("a question about several features carries each of them",()=>{
 test("a route that sends only the core can still tell the experience features apart",()=>{
  const core=systemFor("Apa itu Liquid Touch dan Reverse Gravity?",{knowledgeIds:[]});
  assert.ok(!core.includes("PENGETAHUAN PRODUK RELEVAN"));
- assert.match(core,/Liquid Glass ialah bahan kaca antara muka; Liquid Touch ialah simulasi air pada wallpaper Main Chat apabila disentuh; Gravity menjatuhkan bubble Main Chat apabila telefon digoncang, dan Reverse Gravity menariknya balik/);
+ assert.match(core,/Liquid Glass ialah bahan kaca antara muka; Liquid Touch ialah air pada wallpaper Main Chat apabila disentuh; Gravity menjatuhkan bubble apabila telefon digoncang, Reverse Gravity menariknya balik/);
  // Not knowing a feature is not evidence that it does not exist.
  assert.match(core,/kata belum pasti; jangan nafikan kewujudannya atau gantikan dengan fungsi lain/);
 });

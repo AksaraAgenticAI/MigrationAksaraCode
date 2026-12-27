@@ -148,7 +148,7 @@ internal class AksaraBrain private constructor(
         private fun stem(word:String)=word.replace(suffix,"").removeSuffix("s")
         // Compared after stemming, so the list is stemmed as well: "jelaskan" arrives here as "jela".
         private val stop=("yang dan atau dengan untuk dalam pada dari ini itu ada adalah apa siapa mana bila macam bagaimana kenapa boleh tidak tak saya aku kau kita kami anda "+
-            "sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+
+            "hari berapa fungsi guna kena kalau dah lagi sini situ sekarang daripada oleh jadi punya use using get sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+
             "the and for with that this what who how why can are was were you your about from into have has not there does did tell give please explain when which any some").split(" ").map(::stem).toSet()
         private val whole="aksara app application aplikasi fungsi feature ciri terang explain describe introduce cerita kenal semua all ringka penuh lengkap".split(" ").toSet()
         private val marks=Regex("[\\u0300-\\u036f]")

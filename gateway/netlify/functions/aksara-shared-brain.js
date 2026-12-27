@@ -29,7 +29,7 @@ function validIds(value){
 const stem=word=>word.replace(/(?:nya|kan|lah|kah)$/,"").replace(/s$/,"");
 // Compared after stemming, so the list is stemmed as well: "jelaskan" arrives here as "jela".
 const STOP=new Set(("yang dan atau dengan untuk dalam pada dari ini itu ada adalah apa siapa mana bila macam bagaimana kenapa boleh tidak tak saya aku kau kita kami anda "+
- "sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+
+ "hari berapa fungsi guna kena kalau dah lagi sini situ sekarang daripada oleh jadi punya use using get sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+
  "the and for with that this what who how why can are was were you your about from into have has not there does did tell give please explain when which any some").split(" ").map(stem));
 function tokens(text){
  return String(text||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").split(/[^a-z0-9]+/)

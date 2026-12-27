@@ -44,7 +44,7 @@
     "aksara-overview",
     "product-history",
     "linux-agent",
-    "aksara-dashboard"
+    "feature-status"
    ]
   },
   {
@@ -67,9 +67,9 @@
    },
    "ranked": [
     "dreaming-memory",
-    "memory-retrieval",
+    "memory-control",
     "askesis-memory",
-    "memory-control"
+    "memory-retrieval"
    ]
   },
   {
@@ -128,9 +128,9 @@
    },
    "ranked": [
     "customization",
+    "execution-local-media",
     "sara-character",
-    "offline-use",
-    "execution-local-media"
+    "integrated-apps"
    ]
   },
   {
@@ -153,9 +153,9 @@
    },
    "ranked": [
     "byok-adaptive",
+    "privacy-data",
     "provider-access",
-    "execution-paid-media",
-    "customization"
+    "execution-paid-media"
    ]
   },
   {
@@ -167,8 +167,8 @@
     ]
    },
    "ranked": [
-    "byok-adaptive",
     "adaptive-providers",
+    "byok-adaptive",
     "ai-models",
     "thinking-context"
    ]
@@ -181,6 +181,7 @@
    },
    "ranked": [
     "thinking-context",
+    "settings-map",
     "adaptive-providers"
    ]
   },
@@ -192,9 +193,8 @@
    },
    "ranked": [
     "studio-antara",
-    "execution-local-media",
     "execution-paid-media",
-    "aksara-dashboard"
+    "execution-local-media"
    ]
   },
   {
@@ -214,7 +214,8 @@
     "first": "dashboard-widgets"
    },
    "ranked": [
-    "dashboard-widgets"
+    "dashboard-widgets",
+    "chat-actions"
    ]
   },
   {
@@ -227,7 +228,7 @@
     "linux-agent",
     "cortex-ssh-ui",
     "cortex-agents",
-    "cortex-workstation"
+    "execution-editor-debugger"
    ]
   },
   {
@@ -300,7 +301,8 @@
     ]
    },
    "ranked": [
-    "camera-media"
+    "camera-media",
+    "retired-features"
    ]
   },
   {
@@ -323,7 +325,6 @@
    },
    "ranked": [
     "product-history",
-    "byok-adaptive",
     "linux-agent",
     "aksara-dashboard"
    ]
@@ -396,7 +397,9 @@
    },
    "ranked": [
     "creator-philosophy",
-    "aksara-overview"
+    "aksara-overview",
+    "cortex-workstation",
+    "ilmu-ai"
    ]
   },
   {
@@ -458,8 +461,7 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch",
-    "dreaming-memory"
+    "liquid-touch"
    ]
   },
   {
@@ -507,7 +509,7 @@
    "ranked": [
     "reverse-gravity",
     "linux-agent",
-    "sara-character",
+    "chat-actions",
     "backup-restore"
    ]
   },
@@ -518,7 +520,8 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity"
+    "reverse-gravity",
+    "liquid-touch"
    ]
   },
   {
@@ -530,7 +533,8 @@
    "ranked": [
     "reverse-gravity",
     "customization",
-    "sara-character"
+    "sara-character",
+    "liquid-touch"
    ]
   },
   {
@@ -550,8 +554,7 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity",
-    "conversation-history"
+    "reverse-gravity"
    ]
   },
   {
@@ -610,8 +613,9 @@
    },
    "ranked": [
     "customization",
+    "creator-philosophy",
     "sara-character",
-    "retired-features"
+    "settings-map"
    ]
   },
   {
@@ -622,9 +626,9 @@
    },
    "ranked": [
     "customization",
-    "offline-use",
-    "studio-antara",
-    "retired-features"
+    "retired-features",
+    "integrated-apps",
+    "reverse-gravity"
    ]
   },
   {
@@ -634,8 +638,7 @@
     "first": "adaptive-providers"
    },
    "ranked": [
-    "adaptive-providers",
-    "ilmu-ai"
+    "adaptive-providers"
    ]
   },
   {
@@ -684,8 +687,8 @@
    "ranked": [
     "provider-access",
     "byok-adaptive",
-    "execution-paid-media",
-    "creator-philosophy"
+    "ilmu-ai",
+    "execution-paid-media"
    ]
   },
   {
@@ -719,9 +722,7 @@
     "first": "askesis-memory"
    },
    "ranked": [
-    "askesis-memory",
-    "retired-features",
-    "feature-status"
+    "askesis-memory"
    ]
   },
   {
@@ -777,7 +778,8 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch"
+    "liquid-touch",
+    "cortex-agents"
    ]
   },
   {
@@ -809,9 +811,7 @@
    },
    "ranked": [
     "mcp-connectors",
-    "askesis-memory",
-    "feature-status",
-    "conversation-history"
+    "feature-status"
    ]
   },
   {
@@ -831,8 +831,7 @@
     "first": "writing-studio"
    },
    "ranked": [
-    "writing-studio",
-    "offline-use"
+    "writing-studio"
    ]
   },
   {
@@ -844,7 +843,8 @@
     ]
    },
    "ranked": [
-    "writing-studio"
+    "writing-studio",
+    "settings-map"
    ]
   },
   {
@@ -855,8 +855,8 @@
    },
    "ranked": [
     "backup-restore",
-    "dreaming-memory",
-    "today-library"
+    "chat-actions",
+    "app-update"
    ]
   },
   {
@@ -867,7 +867,7 @@
    },
    "ranked": [
     "backup-restore",
-    "aksara-dashboard"
+    "settings-map"
    ]
   },
   {
@@ -880,7 +880,8 @@
    },
    "ranked": [
     "writing-studio",
-    "today-library"
+    "today-library",
+    "settings-map"
    ]
   },
   {
@@ -932,9 +933,7 @@
    },
    "ranked": [
     "dashboard-widgets",
-    "privacy-data",
-    "writing-studio",
-    "listening"
+    "writing-studio"
    ]
   },
   {
@@ -976,7 +975,7 @@
    },
    "ranked": [
     "web-research",
-    "thinking-context"
+    "chat-actions"
    ]
   },
   {
@@ -1007,7 +1006,8 @@
     "first": "privacy-data"
    },
    "ranked": [
-    "privacy-data"
+    "privacy-data",
+    "backup-restore"
    ]
   },
   {
@@ -1020,6 +1020,7 @@
    },
    "ranked": [
     "android-ownership",
+    "retired-features",
     "sara-character",
     "creator-philosophy"
    ]
@@ -1044,9 +1045,9 @@
    },
    "ranked": [
     "cortex-ssh-ui",
-    "byok-adaptive",
     "aksara-dashboard",
-    "execution-editor-debugger"
+    "execution-editor-debugger",
+    "mcp-connectors"
    ]
   },
   {
@@ -1081,7 +1082,7 @@
    },
    "ranked": [
     "system-bridge",
-    "listening",
+    "provider-access",
     "android-ownership",
     "linux-agent"
    ]
@@ -1094,9 +1095,9 @@
    },
    "ranked": [
     "execution-paid-media",
-    "offline-use",
+    "provider-access",
     "cortex-agents",
-    "studio-antara"
+    "camera-media"
    ]
   },
   {
@@ -1107,8 +1108,8 @@
    },
    "ranked": [
     "execution-local-media",
-    "document-intelligence",
     "cortex-workstation",
+    "document-intelligence",
     "studio-antara"
    ]
   },
@@ -1140,7 +1141,6 @@
    },
    "ranked": [
     "retired-features",
-    "ai-models",
     "askesis-memory"
    ]
   },
@@ -1181,7 +1181,9 @@
    },
    "ranked": [
     "conversation-history",
-    "sara-character"
+    "sara-character",
+    "settings-map",
+    "backup-restore"
    ]
   },
   {
@@ -1204,7 +1206,7 @@
    "ranked": [
     "reverse-gravity",
     "liquid-touch",
-    "byok-adaptive",
+    "settings-map",
     "customization"
    ]
   },
@@ -1220,8 +1222,8 @@
    "ranked": [
     "provider-access",
     "adaptive-providers",
-    "aksara-overview",
-    "ilmu-ai"
+    "backup-restore",
+    "byok-adaptive"
    ]
   },
   {
@@ -1247,9 +1249,9 @@
    },
    "ranked": [
     "product-history",
-    "camera-media",
     "retired-features",
-    "selected-text"
+    "camera-media",
+    "memory-control"
    ]
   },
   {
@@ -1273,9 +1275,9 @@
    },
    "ranked": [
     "reverse-gravity",
-    "product-history",
     "system-bridge",
-    "execution-lifecycle"
+    "execution-lifecycle",
+    "local-runtimes"
    ]
   },
   {
@@ -1286,7 +1288,9 @@
    },
    "ranked": [
     "offline-use",
-    "memory-retrieval"
+    "integrated-apps",
+    "memory-retrieval",
+    "local-runtimes"
    ]
   },
   {
@@ -1297,9 +1301,9 @@
    },
    "ranked": [
     "offline-use",
-    "app-update",
+    "aksara-overview",
     "voice-audio",
-    "aksara-overview"
+    "app-update"
    ]
   },
   {
@@ -1310,7 +1314,8 @@
    },
    "ranked": [
     "offline-use",
-    "askesis-memory"
+    "askesis-memory",
+    "execution-lifecycle"
    ]
   },
   {
@@ -1324,8 +1329,7 @@
    },
    "ranked": [
     "offline-use",
-    "linux-agent",
-    "customization"
+    "linux-agent"
    ]
   },
   {
@@ -1388,8 +1392,8 @@
    },
    "ranked": [
     "adaptive-providers",
-    "provider-access",
     "android-ownership",
+    "provider-access",
     "retired-features"
    ]
   },
@@ -1441,7 +1445,7 @@
     "integrated-apps",
     "forge-product",
     "creator-philosophy",
-    "aksara-dashboard"
+    "aksara-overview"
    ]
   },
   {
@@ -1455,8 +1459,8 @@
    "ranked": [
     "app-update",
     "product-history",
-    "retired-features",
-    "integrated-apps"
+    "document-intelligence",
+    "retired-features"
    ]
   },
   {
@@ -1479,9 +1483,9 @@
    },
    "ranked": [
     "listening",
+    "experience-design",
     "dashboard-widgets",
-    "execution-lifecycle",
-    "sara-character"
+    "execution-lifecycle"
    ]
   },
   {
@@ -1492,7 +1496,6 @@
    },
    "ranked": [
     "listening",
-    "sara-character",
     "voice-audio"
    ]
   },
@@ -1517,9 +1520,7 @@
    },
    "ranked": [
     "sara-character",
-    "byok-adaptive",
-    "conversation-history",
-    "execution-paid-media"
+    "settings-map"
    ]
   },
   {
@@ -1581,7 +1582,8 @@
     ]
    },
    "ranked": [
-    "dashboard-widgets"
+    "dashboard-widgets",
+    "chat-actions"
    ]
   },
   {
@@ -1629,8 +1631,8 @@
     ]
    },
    "ranked": [
-    "privacy-data",
     "memory-retrieval",
+    "privacy-data",
     "byok-adaptive"
    ]
   },
@@ -1686,6 +1688,328 @@
   {
    "id": "unrelated-greeting",
    "question": "hii",
+   "expect": {
+    "none": true
+   },
+   "ranked": []
+  },
+  {
+   "id": "daily-macam-mana-nak-main-lagu-kat-sini",
+   "question": "macam mana nak main lagu kat sini",
+   "expect": {
+    "includes": [
+     "integrated-apps"
+    ]
+   },
+   "ranked": [
+    "integrated-apps",
+    "chat-actions"
+   ]
+  },
+  {
+   "id": "daily-subuh-pukul-berapa",
+   "question": "subuh pukul berapa",
+   "expect": {
+    "includes": [
+     "dashboard-widgets"
+    ]
+   },
+   "ranked": [
+    "dashboard-widgets"
+   ]
+  },
+  {
+   "id": "daily-kiblat-arah-mana",
+   "question": "kiblat arah mana",
+   "expect": {
+    "includes": [
+     "dashboard-widgets"
+    ]
+   },
+   "ranked": [
+    "dashboard-widgets"
+   ]
+  },
+  {
+   "id": "daily-block-iklan-masa-browsing",
+   "question": "block iklan masa browsing",
+   "expect": {
+    "includes": [
+     "aksara-dashboard"
+    ]
+   },
+   "ranked": [
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "daily-siapa-boleh-baca-chat-aku",
+   "question": "siapa boleh baca chat aku",
+   "expect": {
+    "includes": [
+     "provider-access"
+    ]
+   },
+   "ranked": [
+    "provider-access",
+    "document-intelligence"
+   ]
+  },
+  {
+   "id": "daily-kau-chatgpt-ke",
+   "question": "kau ChatGPT ke",
+   "expect": {
+    "includes": [
+     "android-ownership"
+    ]
+   },
+   "ranked": [
+    "android-ownership",
+    "retired-features"
+   ]
+  },
+  {
+   "id": "daily-ada-had-guna-sehari-ke",
+   "question": "ada had guna sehari ke",
+   "expect": {
+    "includes": [
+     "ilmu-ai"
+    ]
+   },
+   "ranked": [
+    "ilmu-ai"
+   ]
+  },
+  {
+   "id": "daily-how-much-does-it-cost",
+   "question": "how much does it cost",
+   "expect": {
+    "includes": [
+     "ilmu-ai"
+    ]
+   },
+   "ranked": [
+    "ilmu-ai"
+   ]
+  },
+  {
+   "id": "daily-macam-mana-nak-kau-fikir-lebih-dalam",
+   "question": "macam mana nak kau fikir lebih dalam",
+   "expect": {
+    "includes": [
+     "thinking-context"
+    ]
+   },
+   "ranked": [
+    "thinking-context"
+   ]
+  },
+  {
+   "id": "daily-crash-tadi-sebab-apa",
+   "question": "crash tadi sebab apa",
+   "expect": {
+    "includes": [
+     "cortex-workstation"
+    ]
+   },
+   "ranked": [
+    "cortex-workstation"
+   ]
+  },
+  {
+   "id": "daily-buat-fail-word",
+   "question": "buat fail word",
+   "expect": {
+    "includes": [
+     "execution-local-media"
+    ]
+   },
+   "ranked": [
+    "execution-local-media",
+    "document-intelligence",
+    "cortex-agents",
+    "chat-actions"
+   ]
+  },
+  {
+   "id": "daily-jawapan-terputus-separuh-jalan",
+   "question": "jawapan terputus separuh jalan",
+   "expect": {
+    "includes": [
+     "execution-lifecycle"
+    ]
+   },
+   "ranked": [
+    "execution-lifecycle",
+    "askesis-memory"
+   ]
+  },
+  {
+   "id": "daily-benda-hitam-kat-atas-skrin-tu-apa",
+   "question": "benda hitam kat atas skrin tu apa",
+   "expect": {
+    "includes": [
+     "experience-design"
+    ]
+   },
+   "ranked": [
+    "experience-design",
+    "document-intelligence",
+    "customization"
+   ]
+  },
+  {
+   "id": "daily-kenapa-kau-tahu-nama-aku",
+   "question": "kenapa kau tahu nama aku",
+   "expect": {
+    "includes": [
+     "memory-retrieval"
+    ]
+   },
+   "ranked": [
+    "memory-retrieval"
+   ]
+  },
+  {
+   "id": "daily-is-my-data-safe",
+   "question": "is my data safe",
+   "expect": {
+    "includes": [
+     "privacy-data"
+    ]
+   },
+   "ranked": [
+    "privacy-data"
+   ]
+  },
+  {
+   "id": "daily-macam-mana-nak-hantar-pdf",
+   "question": "macam mana nak hantar pdf",
+   "expect": {
+    "includes": [
+     "document-intelligence"
+    ]
+   },
+   "ranked": [
+    "document-intelligence"
+   ]
+  },
+  {
+   "id": "daily-scan-resit",
+   "question": "scan resit",
+   "expect": {
+    "includes": [
+     "camera-media"
+    ]
+   },
+   "ranked": [
+    "camera-media"
+   ]
+  },
+  {
+   "id": "daily-kunci-app-dengan-cap-jari",
+   "question": "kunci app dengan cap jari",
+   "expect": {
+    "includes": [
+     "privacy-data"
+    ]
+   },
+   "ranked": [
+    "privacy-data",
+    "customization"
+   ]
+  },
+  {
+   "id": "daily-what-can-i-ask-for-in-chat",
+   "question": "what can I ask for in chat",
+   "expect": {
+    "includes": [
+     "chat-actions"
+    ]
+   },
+   "ranked": [
+    "chat-actions"
+   ]
+  },
+  {
+   "id": "daily-matikan-notifikasi",
+   "question": "matikan notifikasi",
+   "expect": {
+    "includes": [
+     "settings-map"
+    ]
+   },
+   "ranked": [
+    "settings-map"
+   ]
+  },
+  {
+   "id": "daily-nak-lapor-bug",
+   "question": "nak lapor bug",
+   "expect": {
+    "includes": [
+     "settings-map"
+    ]
+   },
+   "ranked": [
+    "settings-map"
+   ]
+  },
+  {
+   "id": "daily-tukar-gambar-profil",
+   "question": "tukar gambar profil",
+   "expect": {
+    "includes": [
+     "settings-map"
+    ]
+   },
+   "ranked": [
+    "settings-map",
+    "customization",
+    "execution-local-media"
+   ]
+  },
+  {
+   "id": "daily-turn-off-notifications",
+   "question": "turn off notifications",
+   "expect": {
+    "includes": [
+     "settings-map"
+    ]
+   },
+   "ranked": [
+    "settings-map",
+    "memory-control",
+    "liquid-touch"
+   ]
+  },
+  {
+   "id": "daily-aku-penat-hari-ni",
+   "question": "aku penat hari ni",
+   "expect": {
+    "none": true
+   },
+   "ranked": []
+  },
+  {
+   "id": "daily-good-morning",
+   "question": "good morning",
+   "expect": {
+    "none": true
+   },
+   "ranked": []
+  },
+  {
+   "id": "daily-cadangkan-nama-bayi-lelaki",
+   "question": "cadangkan nama bayi lelaki",
+   "expect": {
+    "none": true
+   },
+   "ranked": []
+  },
+  {
+   "id": "daily-kenapa-langit-biru",
+   "question": "kenapa langit biru",
    "expect": {
     "none": true
    },
