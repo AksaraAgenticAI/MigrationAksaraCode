@@ -742,7 +742,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             route.archiveRequest?.cloud==true,route.recalled,turn.requestId,context.factTopics,knowledgeIds=brainKnowledgeIds,
             actionOffer=SemanticNativeActions.Offer(personal=route.personalRoute!=null,personalMedia=offer.personalMedia,
                 publicSearch=turn.webSearch&&route.personalSession?.publicResearchAllowed==true,
-                attachmentMediaOnly=!turn.nativeEligible&&referenceKind!=null,web=turn.webSearch,
+                attachment=turn.attachment!=null,mediaReference=referenceKind!=null,web=turn.webSearch,
                 connectors=offer.connectors.isNotEmpty(),memory=route.offersMemory,
                 player=my.aksara.nativeapp.feature.dashboard.openPlayers(app).isNotEmpty(),
                 songs=my.aksara.nativeapp.feature.dashboard.playsSongs(app)))
@@ -764,7 +764,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         emitChatTiming("preTransportMs="+(state.value.operationStartedElapsedMs?.let{(stream.startedAtMs-it).coerceAtLeast(0L)}?:-1L))
         stream.startCheckpoints()
         val outcome=inferenceTransport.collect(route.api,route.bridge,payload,question,turn.publicQuestion,
-            turn.publicOnly,route.personalSession!=null,turn.attachment,turn.input.documentText,turn.nativeEligible,
+            turn.publicOnly,route.personalSession!=null,
             route.archiveRequest!=null,turn.assistant.id,stream.text,
             isCurrentRequest={turn.isCurrent},elapsedMs={stream.elapsedMs},
             inlineMemory=inlineMemory,

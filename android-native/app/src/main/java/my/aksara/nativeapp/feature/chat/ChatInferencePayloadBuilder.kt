@@ -57,12 +57,10 @@ internal class ChatInferencePayloadBuilder(
                 DreamingKnowledge.shareableSources(inferenceMemoryNotes,mutable.value.archive,savedContext.learning.factStamps)
         )
         val adaptiveContextAllowed=AdaptiveContextSharing.allowed(app)
-        val attachmentMedia=actionOffer.attachmentMediaOnly&&actionOffer.personalMedia&&!publicOnly&&!hasEpisode
-        val semanticRouting=(nativeEligible||attachmentMedia)&&!hasEpisode
+        val semanticRouting=(nativeEligible||actionOffer.attachment&&!publicOnly&&!isolatedContext)&&!hasEpisode
         if(semanticRouting){
             payload.put("nativeIntentRouting",true)
-            payload.put("allowedNativeHandoffActions",JSONArray(
-                if(nativeEligible||attachmentMedia)SemanticNativeActions.allowedHandoffActions(question,actionOffer) else emptyList<String>()))
+            payload.put("allowedNativeHandoffActions",JSONArray(SemanticNativeActions.allowedHandoffActions(question,actionOffer)))
         }
         if(!isolatedContext&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))
         // New Adaptive clients explicitly negotiate vendor-neutral

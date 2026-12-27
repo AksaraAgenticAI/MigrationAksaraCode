@@ -413,7 +413,7 @@ async function choose({question,order,deadline,signal,infer,now=Date.now}){
 // No wording veto: an explicit "do not browse" is understood by the model (see SYSTEM) and the owner's
 // Web Search switch is the authoritative boundary at each execution point.
 function intentScope(r){
- if(r.purpose!=="chat"||r.episode||r.doc||r.media.length||r.files.length)return "none";
+ if(r.purpose!=="chat"||r.episode)return "none";
  return "ordinary";
 }
 function publicWebAllowed(r,q,raw){

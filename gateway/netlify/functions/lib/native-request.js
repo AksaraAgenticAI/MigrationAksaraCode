@@ -143,7 +143,7 @@ function validate(p){
  const semanticWeb=equalPool&&p.nativeIntentRouting===true&&!p.nativeIntentResolved&&!p.nativeSynthesis;
  let observations=null;
  if(Object.hasOwn(p,"nativeResults")){
-  if(!semanticWeb||!contextFallback||taskInference||episode||doc||media.length||files.length||
+  if(!semanticWeb||!contextFallback||taskInference||episode||
      p.publicEvidence||p.calculatorOnly||p.inlineMemoryNonce)
    throw fail(400,"Native result requires authorized Adaptive chat.");
   observations=nativeResults(p,providers);

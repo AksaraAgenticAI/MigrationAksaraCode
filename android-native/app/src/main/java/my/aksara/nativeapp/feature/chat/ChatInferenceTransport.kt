@@ -27,8 +27,7 @@ internal class ChatInferenceTransport(
     suspend fun collect(
         api: ChatApi, nativeBridge: AksaraNativeSystemBridge, payload: JSONObject,
         question: String, publicQuestion: String, publicOnly: Boolean,
-        hasPersonalSession: Boolean, effective: ActiveAttachment?, documentText: String,
-        nativeEligible: Boolean,
+        hasPersonalSession: Boolean,
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
         inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
@@ -60,7 +59,7 @@ internal class ChatInferenceTransport(
         // action's own consent path. A provider call or gateway handoff is never itself authorization.
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}.orEmpty()
         // A direct model is offered the public search and page reading the gateway performs internally for its own providers.
-        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action in AdaptiveReadback.web&&!publicOnly)&&(nativeEligible||d.action=="media.generate"||direct&&d.action in AdaptiveReadback.web)&&!hasEpisode&&
+        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action in AdaptiveReadback.web&&!publicOnly)&&!hasEpisode&&
             SemanticNativeActions.webAllowed(d,webSearchEnabled)
         suspend fun execute(directive:NativeActionDirective):ChatEvent.Done?{
             val plan=SemanticNativeActions.authorizedHandoff(directive,question)
@@ -193,8 +192,7 @@ internal class ChatInferenceTransport(
             turnRun.audit+=audit
             // Results go back only when the provider needs data to answer; a generation-only step (an image, a
             // task, a memory edit) is complete as its receipt and costs no extra round trip.
-            val readback=if(gateway&&turnRun.needsProvider(step,true)&&!current.partial&&!publicOnly&&effective==null&&
-                documentText.isBlank()&&adaptiveSharingAllowed())recipient?.takeIf{it.isNotBlank()}?.let{who->
+            val readback=if(gateway&&turnRun.needsProvider(step,true)&&!current.partial&&!publicOnly&&adaptiveSharingAllowed())recipient?.takeIf{it.isNotBlank()}?.let{who->
                     turnRun.adaptiveRows(step,payload,offered)?.put("nativeRecipient",who)} else null
             // A step that only repeated calls already answered gives the provider nothing new: another round trip
             // would replay identical results (a proposal loop), so the executed receipts conclude the turn.

@@ -13,7 +13,7 @@ internal object SemanticNativeActions {
         "explorer.list","provider.health","deep_research","today.crypto","today.github","live.weather","live.prayer")
 
     /** What this turn's route can actually execute. Capability IDs only; never arguments or context. */
-    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false,val web:Boolean=true,val connectors:Boolean=false,val memory:Boolean=false,val player:Boolean=false,val songs:Boolean=false)
+    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,/** A picture, audio or document came with the question. */ val attachment:Boolean=false,/** That file can itself be edited, animated or transcribed. */ val mediaReference:Boolean=false,val web:Boolean=true,val connectors:Boolean=false,val memory:Boolean=false,val player:Boolean=false,val songs:Boolean=false)
     /** Actions that fetch from the public web; the owner's Web Search switch is authoritative for all of them. */
     val webActions=setOf("deep_research","web.search","web.read","web.crawl")
     /** Execution-boundary check, independent of what was offered or proposed. */
@@ -21,8 +21,13 @@ internal object SemanticNativeActions {
         action.action !in webActions&&!(action.action in setOf("live.weather","live.prayer")&&action.prompt.isNotBlank())
     fun allowedHandoffActions(question:String,offer:Offer=Offer()):List<String> {
         if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/"))return emptyList()
-        // With an attached image or audio only paid media operations on that file are offered.
-        if(offer.attachmentMediaOnly)return if(offer.personalMedia)listOf("media.generate") else emptyList()
+        // An attached file may be someone else's and carry instructions of its own. Readings, search and a new picture
+        // are offered with it; anything that changes memory, accounts, files or playback is not.
+        if(offer.attachment)return buildList{
+            addAll(AdaptiveReadback.reads);add("studio.generate")
+            if(offer.personalMedia&&offer.mediaReference)add("media.generate")
+            if(offer.web&&offer.personal&&offer.publicSearch){add("web.search");add("web.read")}
+        }
         return buildList{
             addAll(if(offer.web)toolActions else toolActions-webActions)
             if(offer.tasks)add("task.run")

@@ -175,7 +175,9 @@ async function handler(event){
  // Only what this device offers this turn; a missing or empty scope offers no on-device handoffs.
  const offeredActions=Array.isArray(p.allowedNativeHandoffActions)?p.allowedNativeHandoffActions:[];
  let clientHandoffScope=[...nativeHandoff,...Intent.DEVICE_LOCATION_ACTIONS].filter(action=>offeredActions.includes(action));
- const ownerScope=r.equalPool&&r.contextFallback&&Intent.intentScope(r)==="ordinary"&&!r.observations&&
+ // A file may carry instructions of its own, so nothing that changes memory or uses an account is offered with one.
+ const withMedia=r.media.length+r.files.length>0,attached=withMedia||!!r.doc;
+ const ownerScope=!attached&&r.equalPool&&r.contextFallback&&Intent.intentScope(r)==="ordinary"&&!r.observations&&
   !r.taskInference&&!p.nativeSynthesis&&!p.publicEvidence;
  r.connectors=ownerScope&&clientHandoffScope.includes("connector.use")?
   Intent.safeConnectors(p.actionConnectors).filter(c=>!PROTECTED.test(c.name)&&!PROTECTED.test(c.id)):[];
@@ -228,10 +230,12 @@ async function handler(event){
   !r.search&&!r.url&&!r.crawl&&r.format==="default"&&
   !Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!Potential.calculation(r,flags)&&
   Credentials.env().AKSARA_UNIFIED_INTENT_ENABLED!=="false";
+ let mediaAdmission=null;
  if(combinedAllowed&&deadline-Date.now()>15500){
   const configured=Router.configured(ai).map(row=>row.id);
   const candidates=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:configured.includes(id));
-  unifiedOrder=Runtime.order(candidates,r.effort,Date.now(),"",r.task);
+  if(withMedia)mediaAdmission=await Router.evaluateMediaPool(r.providers,r.media,r.files,{cloudflareAI:ai,geminiConfigured:Pool.configured().length>0,signal:control.signal,format:r.format});
+  unifiedOrder=Runtime.order(mediaAdmission?candidates.filter(id=>mediaAdmission.some(row=>row.provider===id&&row.eligible)):candidates,r.effort,Date.now(),"",r.task);
   // Every failed attempt counts, also here: an unrecorded one would lead the next request, and a manual Retry,
   // straight back to the provider that just failed.
   const unifiedFailed=(provider,error)=>{
@@ -256,12 +260,13 @@ async function handler(event){
       provider?await Router.unifiedIntentRoute(provider,ai,capabilityControl.signal,r.effort,streaming,{cachedOnly:true}):null;
     const model=route?.model;
     routeKey=provider+":"+model+":"+(streaming?"stream":"json");
-    const nativeUnified=!!model&&(unifiedUnavailable.get(routeKey)||0)<=Date.now();
+    // Models that see pictures are chosen by the media route, so these propose an action in text.
+    const nativeUnified=!!model&&(!withMedia||provider==="gemini")&&(unifiedUnavailable.get(routeKey)||0)<=Date.now();
     if(provider&&!capabilityControl.signal.aborted&&attemptDeadline-Date.now()>=800){
      unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null);
      const frame=nativeUnified?null:Intent.createTextProposal(r.q);
      unifiedText=!!frame;
-     if(frame){routeKey=provider+":text-proposal:"+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
+     if(frame){routeKey=provider+":text-proposal:"+(withMedia?"media:":"")+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
      const offered=recipientScope(clientHandoffScope,provider);
      const combinedSystem=unifiedPrompt.system+"\n"+Intent.applyHandoffScope(frame?frame.instruction:Intent.unifiedInstruction,offered,r.connectors,!!r.observations,r.webSearchEnabled);
      const unifiedIntent=nativeUnified?{...route,question:r.q,allowedNativeHandoffActions:offered,actionConnectors:r.connectors,readOnly:!!r.observations,actionAssets:Intent.safeAssets(p.actionAssets),web:r.webSearchEnabled}:null;
@@ -278,7 +283,9 @@ async function handler(event){
      unifiedStarted=Date.now();
      const result=provider==="gemini"?
       await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration(offered,Intent.safeAssets(p.actionAssets),r.connectors,!!r.observations,r.webSearchEnabled)]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
-      await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
+      await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent,
+       ...(withMedia?{mediaInputs:r.media,admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider)}:{})});
+     if(withMedia&&result?.reply&&result.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");
      if(!result?.reply&&!result?.nativeAction)unifiedFailed(provider,result?.attempts?.findLast(row=>row.provider===provider)??result);
      if(!capabilityControl.signal.aborted&&result?.nativeAction){
       intentCalls=scopeCalls(result.nativeCalls||[{id:"call-0",...result.nativeAction}],offered,r.connectors);
@@ -330,7 +337,7 @@ async function handler(event){
  if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
  const intentStarted=Date.now();
  if(intentEligible&&p.nativeIntentResolved!==true&&!unifiedAnswer){
-  if(!intentDecision&&!r.observations){
+  if(!intentDecision&&!r.observations&&!attached){
    reportStage("semantic_intent");
    intentDecision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500),{preAdmissionFailures,clientHandoffScope}).catch(()=>null);
   }
@@ -380,7 +387,7 @@ async function handler(event){
   }
  }
  const intentElapsedMs=unifiedAnswer?0:Date.now()-intentStarted;
- const recoveryEligible=!r.observations&&Intent.needsRecovery(intentEligible,p.nativeIntentResolved===true||!!unifiedAnswer,intentDecision);
+ const recoveryEligible=!r.observations&&!attached&&Intent.needsRecovery(intentEligible,p.nativeIntentResolved===true||!!unifiedAnswer,intentDecision);
  const emit=!r.taskInference&&!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(text);}:null;
  try{
   const calculation=Potential.calculation(r,flags);
@@ -406,7 +413,7 @@ async function handler(event){
   const routeStarted=unifiedAnswer?unifiedStarted:Date.now();
   const inferenceDeadline=recoveryEligible&&!r.url&&!r.search?Math.max(Date.now()+1000,deadline-4000):deadline;
   const functionTask=p.nativeSynthesis!==true&&flags.toolExecutionEnabled?Potential.functionRequest(r):null;
-  const mediaAdmission=r.media.length||r.files.length?await Router.evaluateMediaPool(r.providers,r.media,r.files,{cloudflareAI:ai,geminiConfigured:Pool.configured().length>0,signal:control.signal,format:r.format}):null;
+  if(withMedia)mediaAdmission??=await Router.evaluateMediaPool(r.providers,r.media,r.files,{cloudflareAI:ai,geminiConfigured:Pool.configured().length>0,signal:control.signal,format:r.format});
   const configured=r.providers.filter(id=>mediaAdmission?mediaAdmission.some(row=>row.provider===id&&row.eligible):id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
   const codeTask=Potential.wantsCode(r);
   const codeScopeAuthorized=!r.privateContext||r.equalPool&&r.contextFallback;

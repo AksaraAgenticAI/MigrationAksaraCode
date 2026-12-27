@@ -2631,6 +2631,36 @@ test("one public page is granted only for an address the question itself carries
  for(const publicPage of ["https://other.example/a","https://127.0.0.1/a",7])assert.throws(()=>G.validate(req({...base,publicPage})),/public HTTPS address/);
  assert.throws(()=>G.validate(req({...base,publicPage:url,publicEvidence:false})),/public HTTPS address/);
 });
+test("a turn with a document or picture may use an action and hears its result",async()=>{
+ const original=global.fetch,calls=[];
+ const doc={documentText:"Harga BTC dilaporkan 90000.",documentFallbackConsent:true},picture={media:[{mimeType:"image/png",data:"iVBORw0KGgo="}],imageFallbackConsent:true};
+ try{
+  for(const [name,file] of [["document",doc],["picture",picture]]){
+   calls.length=0;
+   global.fetch=async(url,options)=>{
+    if(!options?.body)return Response.json({data:[]});
+    const body=JSON.parse(options.body);calls.push(body);
+    const text=JSON.stringify(body),fn=body.tools?.[0]?.function,marker=/\[\[AKSARA_ACTION_[0-9a-f]{32}\]\]/.exec(text)?.[0],proposal={action:"today.crypto",prompt:"BTC"},model=body.model;
+    const first=!text.includes("BEGIN_UNTRUSTED_NATIVE_RESULTS"),content=first?marker+JSON.stringify(proposal):"Ya, 90000.";
+    if(!body.stream)return Response.json({model,choices:[{index:0,message:{role:"assistant",content},finish_reason:"stop"}]});
+    if(first&&fn)return unifiedSSE([{model,choices:[{index:0,delta:{tool_calls:[{index:0,id:"c1",type:"function",function:{name:fn.name,arguments:JSON.stringify(proposal)}}]},finish_reason:null}]},{model,choices:[{index:0,delta:{},finish_reason:"tool_calls"}]}]);
+    return unifiedSSE([{model,choices:[{index:0,delta:{content},finish_reason:null}]},{model,choices:[{index:0,delta:{},finish_reason:"stop"}]}]);
+   };
+   const send=async extra=>{const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("fixture-attached-"+name)},adaptiveChat({question:"Betul ke harga ni?",...file,...extra})),
+    headers:{"x-nf-client-connection-ip":"attached-"+name},streamDeadline:Date.now()+45000,onDelta:()=>{}});
+    assert.equal(response.statusCode,200,name+response.body.slice(0,300));return JSON.parse(response.body);};
+   const offered=["today.crypto","memory.manage","connector.use"];
+   const first=await send({allowedNativeHandoffActions:offered});
+   assert.equal(first.nativeAction?.action,"today.crypto",name+JSON.stringify(first).slice(0,300));
+   assert.equal(calls.length,1);
+   // The file reached the provider with the offer; nothing that changes memory or uses an account was offered with it.
+   assert.ok(JSON.stringify(calls[0]).includes(name==="document"?"dilaporkan 90000":"iVBORw0KGgo="),name);
+   assert.ok(!(calls[0].tools?.[0]?.function.parameters.properties.action.enum||[]).some(a=>a==="memory.manage"||a==="connector.use"),name);
+   const second=await send({allowedNativeHandoffActions:offered,nativeRecipient:"groq",nativeResults:[{action:"today.crypto",content:"BTC 90000"}]});
+   assert.equal(second.reply,"Ya, 90000.",name);assert.equal(second.provider,"groq");
+  }
+ }finally{global.fetch=original;}
+});
 test("a search with no source and a page that cannot be read still let the provider answer",async()=>{
  const dns=require("node:dns").promises,oldLookup=dns.resolve4,oldFetch=global.fetch,oldFree=process.env.AKSARA_FREE_FALLBACKS;
  process.env.AKSARA_FREE_FALLBACKS="true";dns.resolve4=async()=>["10.0.0.5"];

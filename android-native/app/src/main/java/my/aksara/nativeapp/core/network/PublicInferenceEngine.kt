@@ -193,7 +193,7 @@ internal class PublicInferenceEngine(
      * Best route first. A public endpoint leads only after it has answered from this device; until then it can
      * still rescue a request that no proven route could serve.
      */
-    private fun next(needs:Needs,skip:Set<String>):Route?{
+    private fun next(needs:Needs,skip:Set<String>,compared:(String)->Unit={}):Route?{
         val direct=candidates(needs,skip)
         // A task that started on a public model continues there or stops; it never changes model on its own.
         if(needs.task!=null)return direct.firstOrNull()
@@ -204,6 +204,9 @@ internal class PublicInferenceEngine(
         if(proven.isNotEmpty()){
             val ranked=proven.map<Route.Direct,Pair<Route,Double>>{it to measured(it,needs)*modelScore(it,needs)}+
                 listOfNotNull(gateway?.takeUnless{paused}?.let{it to measuredGateway(needs)})
+            compared(ranked.sortedByDescending{it.second}.take(4).joinToString(" · "){(route,score)->
+                val id=if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY
+                id+" "+String.format(java.util.Locale.ROOT,"%.2f",score)+(health.firstTokenMs(id)?.let{String.format(java.util.Locale.ROOT," (%.1f s)",it/1000)}?:"")})
             // Scores this close differ by less than one answer to the next. Among such equals the one asked longest ago
             // goes first, which spreads the free allowances and keeps every measurement current. A clearly better route always wins.
             val equal=ranked.maxOf{it.second}*COMPARABLE
@@ -230,7 +233,8 @@ internal class PublicInferenceEngine(
         var gatewayFailure:IOException?=null
         var last:IOException?=null
         while(true){
-            val route=next(needs,skip)?:break
+            var compared=""
+            val route=next(needs,skip){compared=it}?:break
             // Said only when another route is really asked; the last refusal ends the answer itself.
             refusal?.let{emit(ChatEvent.Stage("provider_connecting",refused=it))}
             refusal=null
@@ -242,7 +246,9 @@ internal class PublicInferenceEngine(
             try{
                 events.collect{event->
                     if(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty())visible=true
-                    emit(if(event is ChatEvent.Done&&refusals>0&&route is Route.Gateway)event.copy(nativeAudit=event.nativeAudit+("Fallback used" to "true")) else event)
+                    emit(if(event is ChatEvent.Done)event.copy(nativeAudit=event.nativeAudit+
+                        (if(refusals>0&&route is Route.Gateway)mapOf("Fallback used" to "true") else emptyMap())+
+                        (if(compared.isNotEmpty())mapOf("Routes compared" to compared) else emptyMap())) else event)
                 }
                 return@flow
             }catch(e:IOException){

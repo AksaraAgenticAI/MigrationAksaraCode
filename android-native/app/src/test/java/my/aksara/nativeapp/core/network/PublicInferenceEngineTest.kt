@@ -168,6 +168,11 @@ class PublicInferenceEngineTest {
         clock+=8*3_600_000L
         assertTrue(answered(3,1_200,1_500).contains("groq"))
     }
+    @Test fun theAnswerCarriesTheScoresItWasChosenBy(){
+        only("kilo");prove("kilo",firstTokenMs=1_200);health.success(PublicProviderHealth.GATEWAY,"m",1_800)
+        val compared=run().nativeAudit["Routes compared"].orEmpty()
+        assertTrue(compared,Regex("""kilo 0\.\d\d \(1\.2 s\) · gateway 0\.\d\d \(1\.8 s\)|gateway 0\.\d\d \(1\.8 s\) · kilo 0\.\d\d \(1\.2 s\)""").matches(compared))
+    }
     @Test fun aRouteNobodyCanCheckIsNotRankedBelowACheckedOne(){
         health.checked("kilo","kilo-auto/free",PublicModelCheck.Result(1.0,true,emptyList()))
         assertEquals(health.quality("kilo","kilo-auto/free"),health.quality(PublicProviderHealth.GATEWAY,""),0.001)
@@ -338,7 +343,7 @@ class PublicInferenceEngineTest {
         val transport=my.aksara.nativeapp.feature.chat.ChatInferenceTransport(state,{context},{context=it},{kotlinx.coroutines.Job().also{j->j.complete()}},{english,_->english})
         val pending=my.aksara.nativeapp.feature.chat.ChatStreamCoordinator(state,"a",{0L},{true},{},{0L},Dispatchers.Unconfined)
         withTimeout(15_000){transport.collect(ChatApi("http://127.0.0.1:9").withPublicInference(engine),bridge,
-            offering(question).put("webSearchEnabled",true),question,question,false,false,null,"",true,false,"a",pending,{true},{0L},
+            offering(question).put("webSearchEnabled",true),question,question,false,false,false,"a",pending,{true},{0L},
             adaptiveSharingAllowed={true},actionHandler=handler)}.finished!!
     }
     private val link="https://github.com/AksaraAgenticAI/MigrationAksaraCode"
