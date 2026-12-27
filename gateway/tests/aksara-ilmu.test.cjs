@@ -303,14 +303,18 @@ test("a request that costs more than was held is recorded in full, and nothing i
  });
 });
 
-test("an empty pool is told apart from a rate limit, a rejected key and an outage",()=>{
- const closes=(model,status,code)=>Ilmu.closes(model,refused(status,code));
- for(const model of [Ilmu.FAST,Ilmu.REASONING,Ilmu.PLAN]){
-  assert.equal(closes(model,429,"billing.token_quota_exhausted"),true);assert.equal(closes(model,402,"billing.no_allocation"),true);
-  for(const [status,code] of [[429,"rate_limit.exceeded"],[401,"auth.invalid_key"],[503,"service_unavailable"],[400,"x"]])assert.equal(closes(model,status,code),false,model+" "+status);
+test("an empty pool is told apart from a rate limit, a rejected key and an outage, with or without the header",async()=>{
+ const bare=(status,code)=>Response.json({error:{message:"refused",code}},{status});
+ for(const make of [refused,bare])for(const model of [Ilmu.FAST,Ilmu.REASONING,Ilmu.PLAN]){
+  const closes=(status,code)=>Ilmu.closes(model,make(status,code));
+  assert.equal(await closes(429,"billing.token_quota_exhausted"),"used_up");assert.equal(await closes(402,"billing.no_allocation"),"used_up");
+  for(const [status,code] of [[429,"rate_limit.exceeded"],[401,"auth.invalid_key"],[403,"auth.forbidden"],[403,""],[404,"not_found"],[503,"service_unavailable"],[400,"x"]])
+   assert.equal(await closes(status,code),"",model+" "+status+" "+code);
+  for(const [status,code] of [[403,"model_not_allowed"],[404,"model_not_found"]])assert.equal(await closes(status,code),model===Ilmu.PLAN?"absent":"",model+" "+code);
  }
- assert.equal(closes(Ilmu.PLAN,403,"model_not_allowed"),true,"the account has no such plan");
- assert.equal(closes(Ilmu.FAST,403,"model_not_allowed"),false);assert.equal(Ilmu.closes(Ilmu.PLAN,reply(Ilmu.PLAN)),false);
+ assert.equal(await Ilmu.closes(Ilmu.PLAN,reply(Ilmu.PLAN)),"");
+ const response=bare(429,"rate_limit.exceeded");await Ilmu.closes(Ilmu.PLAN,response);assert.equal((await response.json()).error.code,"rate_limit.exceeded","the reason is still there to be read");
+ assert.equal(await Ilmu.closes(Ilmu.PLAN,new Response("<html>busy</html>",{status:429})),"");
 });
 
 test("Stop ends the request, asks nobody else and keeps the possible cost",async()=>{
@@ -715,6 +719,7 @@ test("every place that searches the web prefers Malaysian and original sources o
  assert.equal(own.length,2);assert.equal(searchers.length,1);
  for(const rule of [Guide.QUERY,Guide.SOURCES,Guide.TELLING])assert.ok(own[0].includes(rule),rule);
  assert.ok(own[1].includes(Guide.TELLING),"the answer from the findings");
+ assert.match(own[0],/web_search of its own, and you may use it/);assert.doesNotMatch(own[1],/web_search of its own, and you may use it/);assert.match(own[1],/web_search/,"told not to search again");
  assert.ok(searchers[0].includes(Guide.SOURCES)&&searchers[0].includes(Guide.TELLING));
  assert.ok(Intent.SYSTEM.includes(Guide.QUERY),"search words written by any provider");
 });
@@ -748,6 +753,43 @@ test("whichever pool is empty, the other one answers the same question once, and
    both=true;asked.length=0;assert.equal((await post(body({},{effort}))).provider,"groq");assert.deepEqual(asked,[second,"free"]);
    asked.length=0;assert.equal((await post(body({},{effort}))).provider,"groq");assert.deepEqual(asked,["free"]);
    assert.deepEqual(only(store).held,{});
+  });
+ }
+});
+test("an empty pool that ILMU names only in the body leads to the other pool through the real handler, both ways",async()=>{
+ for(const [effort,first,second] of [["low",Ilmu.PLAN,Ilmu.REASONING],["high",Ilmu.REASONING,Ilmu.PLAN]]){
+  const asked=[];
+  await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);
+   return url===API&&model===first?Response.json({error:{code:"billing.token_quota_exhausted"}},{status:429}):planned(model,100);}},async()=>{
+   const out=await post(body({},{effort}));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
+  });
+ }
+});
+test("a pool that turns out to be empty inside an accepted stream is closed, and the question is not asked again there",async()=>{
+ const asked=[];
+ await using({plan:true,fetch:async(url,options)=>{const {model,stream}=JSON.parse(options.body);asked.push(url===API?model:"free");
+  if(url!==API)return stream?sse([chunk(model,{content:"Percuma."},"stop")]):reply(model);
+  return model===Ilmu.REASONING?sse([{error:{message:"empty",code:"billing.token_quota_exhausted",ilmu_status:429}}]):sse([chunk(model,{content:"Claw."}),chunk(model,{},"stop")]);}},async store=>{
+  const go=()=>post(body(chatting,{equalProviderPool:true,contextFallback:true,effort:"high"}),{onDelta(){},streamDeadline:Date.now()+27000});
+  assert.equal((await go()).provider,"groq");assert.deepEqual(asked,[Ilmu.REASONING,"free"]);
+  assert.ok(only(store).closed.paid>Date.now());assert.equal(only(store).rest,undefined);
+  asked.length=0;const next=await go();assert.equal(next.model,Ilmu.PLAN,next.text);assert.deepEqual(asked,[Ilmu.PLAN]);
+ });
+});
+test("a question with a tool keeps the model that was admitted, also when ILMU reports no usage",async()=>{
+ for(const firstEmpty of [false,true])for(const secondEmpty of [false,true]){
+  const asked=[];let round=0;
+  await using({plan:true,fetch:async(url,options)=>{
+   const request=JSON.parse(options.body),{model}=request,synthesis=request.messages.some(m=>m.role==="tool");asked.push([synthesis?2:1,model]);
+   if(firstEmpty&&model===Ilmu.PLAN)return refused(429,"billing.token_quota_exhausted");
+   if(synthesis){round++;return secondEmpty?refused(429,"billing.token_quota_exhausted"):Response.json({model,choices:[{index:0,message:{content:"Jawapannya 42"},finish_reason:"stop"}]});}
+   const call=request.tools[0].function;
+   return Response.json({model,choices:[{index:0,message:{content:null,tool_calls:[{id:"c1",type:"function",function:{name:call.name,arguments:JSON.stringify({expression:"6*7"})}}]},finish_reason:"tool_calls"}]});
+  }},async()=>{
+   const out=await ask({functionTask:{expression:"6*7"},question:"6*7"}),model=firstEmpty?Ilmu.FAST:Ilmu.PLAN;
+   assert.deepEqual(asked,[...(firstEmpty?[[1,Ilmu.PLAN]]:[]),[1,model],[2,model]],JSON.stringify(out));
+   if(secondEmpty)assert.ok(!out.reply);else assert.equal(out.model,model);
+   assert.equal(round,1);
   });
  }
 });
@@ -809,6 +851,54 @@ test("a connector task is bound to the pool that has room, and does not change i
  await using({plan:true,fetch:async(url,options)=>{asked.push(JSON.parse(options.body).model);return refused(429,"billing.token_quota_exhausted");}},async()=>{
   await ask({pinnedMcp:{provider:"ilmu",model:Ilmu.PLAN},reasoningLevel:"low",observeRuntime:false}).catch(()=>{});assert.deepEqual(asked,[Ilmu.PLAN]);
  });
+});
+test("what is left counts running requests, and never rises on an old report",async()=>{
+ await using({env:{ILMU_DAILY_LIMIT_MYR:"0.05",ILMU_MONTHLY_LIMIT_MYR:"0.05"},plan:true,fetch:async()=>assert.fail("no request")},async store=>{
+  const now=Date.UTC(2026,11,27,4),paid=()=>({model:Ilmu.FAST,messages:[{role:"user",content:"q"}],max_tokens:16384});
+  const holds=[await Ilmu.reserve(paid(),now),await Ilmu.reserve(paid(),now)];
+  const seen=await Ilmu.usage(now);assert.ok(seen.today.left<25&&seen.month.left<25,JSON.stringify(seen));
+  await assert.rejects(Ilmu.reserve(paid(),now),{reason:"monthly_limit"});
+  for(const hold of holds)hold.charged=false;await Ilmu.settle(holds,now);
+  assert.deepEqual([(await Ilmu.usage(now)).today.left,(await Ilmu.usage(now)).month.left],[100,100]);assert.deepEqual(only(store).held,{});
+ });
+ await using({plan:true,fetch:async()=>assert.fail("no request")},async()=>{
+  const now=Date.UTC(2026,11,27,4),start=at=>Ilmu.reserve({model:Ilmu.PLAN,messages:[],max_tokens:10},at),end=(hold,more,at)=>Ilmu.settle(Object.assign(hold,more),at);
+  const left=async at=>(await Ilmu.usage(at)).plan?.left;
+  assert.equal(await left(now),undefined,"nothing is known yet");
+  const a=await start(now),b=await start(now+10);await end(b,{left:4e6,usage},now+500);await end(a,{left:3e6,usage},now+900);
+  assert.equal(await left(now+900),60,"the later start had the older report");
+  const c=await start(now+2000);await end(c,{left:35e5,usage},now+3000);assert.equal(await left(now+3000),60,"a report may be a minute old");
+  const late=await start(now+4000),d=await start(now+4100);await end(d,{charged:false,closed:3600,why:"used_up"},now+5000);
+  assert.equal(await left(now+5000),0,"known and used up is not the same as unknown");
+  await end(late,{left:2e6,usage},now+6000);assert.equal(await left(now+6000),0);await assert.rejects(start(now+7000),{reason:"plan_unavailable"});
+  const renewed=now+5000+3600000,e=await start(renewed);await end(e,{left:49e5,usage},renewed+500);assert.equal(await left(renewed+500),98,"renewed");
+  assert.equal(await left(renewed+32*86400000),undefined,"a report from another month of the plan");
+ });
+});
+test("a slow ledger does not cost the reader an answer that is ready, and is still written before the function ends",async()=>{
+ const frame=content=>new TextEncoder().encode("data: "+JSON.stringify(chunk(Ilmu.PLAN,{content}))+"\n\n");
+ const endless=signal=>{let timer;return new Response(new ReadableStream({start(c){timer=setInterval(()=>c.enqueue(frame("kata ")),50);signal.addEventListener("abort",()=>{clearInterval(timer);try{c.error(signal.reason);}catch(_){}});},cancel(){clearInterval(timer);}}),{headers:{"content-type":"text/event-stream"}});};
+ const slow=store=>{const write=store.setJSON.bind(store);store.setJSON=async(key,row,how)=>{if(!Object.keys(row.held).length)await new Promise(r=>setTimeout(r,1500));return write(key,row,how);};};
+ let calls=0;
+ await using({plan:true,fetch:async(url,{signal})=>{calls++;return url===API?endless(signal):new Response("",{status:503});}},async store=>{
+  slow(store);let books=null,shown="";
+  const out=await post(body({},{providers:["ilmu"]}),{onDelta:t=>{shown+=t;},streamDeadline:Date.now()+2500,afterAnswer:work=>{books=work;}});
+  assert.equal(out.status,200,out.text);assert.equal(out.partial,true);assert.ok(out.reply.startsWith(shown.trim()));assert.equal(calls,1,"nothing is asked again");
+  assert.equal(Object.keys(only(store).held).length,1,"until it is written the hold still counts");
+  await books;assert.deepEqual(only(store).held,{});
+ });
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const library=Ilmu.ledger.library;
+ await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);return sse([chunk(model,{content:"Siap."}),chunk(model,{},"stop")]);}},async store=>{
+  slow(store);
+  const response=await stream(new Request("https://aksara-native-gateway.netlify.app/x",{method:"POST",body:body(chatting,{equalProviderPool:true,contextFallback:true})}));
+  const reader=response.body.getReader(),decoder=new TextDecoder();let text="";
+  while(!text.includes('"type":"done"')){const {value,done}=await reader.read();assert.ok(!done,text);text+=decoder.decode(value);}
+  assert.equal(Object.keys(only(store).held).length,1,"the answer came first");
+  assert.equal((await reader.read()).done,true);assert.deepEqual(only(store).held,{},"and the ledger before the end");
+  assert.equal(text.split('"type":"done"').length,2);
+ });
+ Ilmu.ledger.library=library;
 });
 test("what is left is told in percent for this caller, never in ringgit, and the plan outlives a calendar month",async()=>{
  await using({plan:true,fetch:async()=>assert.fail("no request")},async store=>{

@@ -322,7 +322,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(provider.id===Ilmu.ID){
      headers["X-ILMU-No-Capture"]="true";
      // A task that is bound to one model, or a second round of the same question, stays with it.
-     const models=pinnedMcp||holds.some(hold=>hold.usage)?[body.model]:taskRoute?Ilmu.continuing(taskRoute):Ilmu.modelsFor(ownKind);
+     const models=pinnedMcp||holds.some(hold=>hold.admitted)?[body.model]:taskRoute?Ilmu.continuing(taskRoute):Ilmu.modelsFor(ownKind);
      // An inner step or a part of a project has to be quick and complete: the plan's model answers it without thinking first, as the fast model does.
      return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
       send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
@@ -539,6 +539,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     const code=Number(err.status||0);
     // ILMU says it charges nothing when no output came before its own deadline.
     if(holds.length&&err.errorType==="ttft_timeout")holds.at(-1).charged=false;
+    // The pool can also turn out to be empty after the request was accepted. It is not asked again; Free Fallback answers this question.
+    if(acceptedStream&&holds.length){const why=Ilmu.emptied(holds.at(-1).model,code,String(err.errorType||""));if(why){Ilmu.shut(holds.at(-1),why);err.onePool=true;}}
     // When ILMU says how long it is busy, that is how long it rests; nothing has to be guessed.
     if(holds.length&&err.retryStated)holds.at(-1).rest=Math.min(300,err.retryAfterSeconds);
     else if(holds.length&&!emitted&&!textless&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
@@ -573,7 +575,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }
    attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(unanswered?{unanswered:true}:{}),...(err.onePool?{onePool:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
-  }finally{clearTimeout(textTimer);control.close();for(const hold of holds)await Ilmu.settle(hold);}
+  }finally{clearTimeout(textTimer);control.close();await Ilmu.finish(holds);}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
 }

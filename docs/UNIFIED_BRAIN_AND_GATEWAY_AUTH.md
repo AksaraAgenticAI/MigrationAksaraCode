@@ -103,7 +103,7 @@ any other setup.
   | Project steps | `ilmu-mini-v3.3` | plan |
 
   A pool is empty when one of Aksara's limits is reached (credit only) or ILMU answers `402`, `billing.no_allocation` or `billing.token_quota_exhausted`; for the
-  plan also `403` or `404`, an account without it. Only then is the other pool asked, once, before any answer exists. A rate limit, an outage or a
+  plan also `403` or `404` with a code that names the model, an account without it. The code is read from the header or the body. Only then is the other pool asked, once, before any answer exists. A rate limit, an outage or a
   rejected key never leads to the other model: ILMU as a whole rests, and Free Fallback answers. The plan is tried again after an hour, the credit after 15 minutes.
   The plan's model thinks only from effort `medium` up, so Quick Thinking and inner steps get its direct answer.
   Free Fallback comes after both, for every kind of work (owner, 2026-12-27). A project that moved to the plan does not go back; an app from before this change cannot record the move, so its running project goes on with Free Fallback.
@@ -129,7 +129,7 @@ any other setup.
   and replaced by the cost computed from the reported usage, even when that is higher. Text and output are reserved at an upper
   bound; pictures and PDFs at an estimate, so the last request before the limit can pass it. Nothing is sent after that. A request
   cut off without a usage report counts at its reservation. If the ledger cannot be read within 2.5 seconds, nothing is sent and Free
-  Fallback answers.
+  Fallback answers. The answer goes out before the ledger is written, and the function ends only after that; until then the reservation counts.
 - A connector task stays with one provider from beginning to end. ILMU is chosen for it only if the ledger shows room for this caller and
   ILMU has not reported an empty balance or a rejected key. If ILMU still refuses its first request, before any connector action, the app picks
   another provider and asks the owner again with that provider's name. After an action the model never changes.
@@ -162,7 +162,8 @@ any other setup.
 - When ILMU gives no answer, the function log in Netlify says why: a line `[ilmu] no answer` with the status and reason, without the
   question or the key. `spending_ledger_unavailable` means Aksara itself held the question back, because it could not record the cost.
 - The app and the gateway's status answer show no amounts, only what is left in percent and the seconds until a limit starts again. Today is the tighter of the shared
-  limit and the one for the caller's network. The plan's share is what ILMU last reported (`x-ilmu-token-balance`) of 5 million tokens, and is absent until it has. While a limit or an empty balance lasts, the page says that ILMU rests and
+  limit and the one for the caller's network. The plan's share is what ILMU last reported (`x-ilmu-token-balance`) of 5 million tokens, not a live balance: it is absent until ILMU has reported it and again after 31 days without a report, and 0 once ILMU
+  says that it is used up. Requests that are still running count with the amount they hold. The shares come from Aksara's own ledger, which estimates searches and unreported costs; the bill is in the ILMU console. While a limit or an empty balance lasts, the page says that ILMU rests and
   Free Fallback answers, in the language of the app; the status answer also names the reason. The ledger is in Netlify Blobs, the bill in the ILMU console.
 - To stop it at once, set `ILMU_MONTHLY_LIMIT_MYR` to `0` or remove `ILMU_API_KEY`, and deploy.
 - The ILMU terms (read on 2026-12-27) allow use inside an app of one's own. They forbid reselling, going around rate limits, and sending large amounts of

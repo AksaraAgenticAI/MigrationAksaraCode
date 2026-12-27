@@ -6,7 +6,7 @@
 // what bounds the cost. Without the key, or once the limit is reached, Free Fallback answers alone.
 // Model facts and prices: https://docs.ilmu.ai (read 2026-12-27).
 const {createHmac,randomUUID}=require("node:crypto");
-const Credentials=require("./adaptive-credentials"),Search=require("./search-guide");
+const Credentials=require("./adaptive-credentials"),Search=require("./search-guide"),Transport=require("./aksara-transport");
 
 const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash",PLAN="ilmu-nemo-nano";
 /** RM for one million tokens. [PLAN] belongs to the owner's Claw plan: ILMU takes its tokens from a monthly allowance, never from
@@ -32,6 +32,18 @@ const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://a
 const MAX_OUTPUT_TOKENS=16384;
 /** The monthly allowance of Claw Free. ILMU reports only what is left; a larger plan shows itself by a larger remainder. */
 const PLAN_TOKENS=5e6;
+/** ILMU's report may be this old when it is sent. */
+const REPORT_LAG_MS=60000;
+/** A report from another month of the plan says nothing about this one. */
+const PLAN_MONTH_MS=31*86400000;
+/** Takes over what ILMU reported to [hold]. Within a month of the plan the balance only falls, so of reports that may overlap the lower one
+ * is right. One to a request that began well after the last accepted report is newer in any case, also when the plan has been renewed. */
+function reported(row,hold,now){
+ const known=row.plan;
+ if(hold.why==="absent")delete row.plan;
+ else if(hold.why){row.plan={left:0,of:Math.max(PLAN_TOKENS,known?.of||0),at:now};}
+ else if(!known||hold.left<=known.left||hold.at>=known.at+REPORT_LAG_MS)row.plan={left:hold.left,of:Math.max(PLAN_TOKENS,known?.of||0,hold.left),at:now};
+}
 const MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
 const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
@@ -88,12 +100,21 @@ const poolOf=model=>MODELS[model].plan?"plan":"paid";
 const IP_LIMIT="ip_daily_limit",CLOSED=new Set(["monthly_limit","daily_limit",IP_LIMIT,"paid_quota_exhausted","plan_unavailable"]);
 /** How long a pool that ILMU itself refused is left alone. ILMU does not say when the plan starts again. */
 const CLOSED_SECONDS=Object.freeze({paid:900,plan:3600});
-/** Whether ILMU refused [model] because its pool is empty or not part of the account. A rate limit is neither, and passes by itself. */
-function closes(model,response){
- if(response.ok)return false;
- const code=String(response.headers?.get?.("x-ilmu-error-code")||"");
- return response.status===402||/(?:no_allocation|quota_exhausted)$/.test(code)||poolOf(model)==="plan"&&[403,404].includes(response.status);
+/** What a refusal says about the pool of [model]: "used_up", "absent" when the account has no such plan, or "" when it says nothing.
+ * A rate limit, a rejected key and any other refusal are not about the pool. The dots of [code] may have been removed. */
+function emptied(model,status,code){
+ if(status===402||/(?:no_allocation|quota_exhausted)$/.test(code))return "used_up";
+ return poolOf(model)==="plan"&&[403,404].includes(status)&&/(?:model_not_allowed|model_not_found|service_error_403)$/.test(code)?"absent":"";
 }
+/** The same for a response. ILMU names the reason in a header, in the body, or both; the body stays readable for whoever comes next. */
+async function closes(model,response){
+ if(response.ok)return "";
+ let code=String(response.headers?.get?.("x-ilmu-error-code")||"");
+ if(!code&&[403,404,429].includes(response.status))code=String((await Transport.readBoundedJson(response.clone(),65536).catch(()=>null))?.error?.code||"");
+ return emptied(model,response.status,code);
+}
+/** Closes the pool of a request that was refused for it. */
+const shut=(hold,why)=>Object.assign(hold,{closed:CLOSED_SECONDS[poolOf(hold.model)],why});
 
 const size=value=>Buffer.byteLength(typeof value==="string"?value:JSON.stringify(value??""),"utf8");
 /** What a request is held for before it is sent, in millionths of a ringgit. Text is an upper bound, because no token is
@@ -178,6 +199,24 @@ async function within(work){
  try{return await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(refuse(503,"spending_ledger_unavailable",60)),LEDGER_WAIT_MS);})]);}
  finally{clearTimeout(timer);}
 }
+/** What each request still has to write. An answer does not wait for its bookkeeping, but the next step of the question does. */
+const pending=new WeakMap();
+const written=()=>Promise.all(pending.get(Credentials.event())||[]);
+/** Runs a request and lets nothing end before its ledger is written, unless [event.afterAnswer] takes that over to deliver the answer first. */
+async function finishing(event,block){
+ pending.set(event,[]);
+ try{return await block();}
+ finally{
+  const work=Promise.all(pending.get(event));
+  if(event.afterAnswer)event.afterAnswer(work);else await work;
+ }
+}
+/** Records how [holds] ended. */
+async function finish(holds){
+ if(!holds.length)return;
+ const work=settle(holds),list=pending.get(Credentials.event());
+ if(list)list.push(work);else await work;
+}
 /** A request whose end was never recorded may have been charged, so its hold counts as spent. */
 function expire(row,now){
  for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
@@ -221,6 +260,7 @@ const telling=refusals=>refusals.find(error=>error.reason!=="plan_unavailable")|
  * and costs nothing, so nothing is repeated. [holds] receives every reservation; [send] posts [body] as it then stands. */
 async function ask(body,models,{effort,planEffort=effort,search=false,holds,stopped=()=>false,send}){
  const plain={...body},refusals=[];
+ await written();
  for(const model of models){
   for(const name of Object.keys(body))delete body[name];
   shape(Object.assign(body,plain,{model}),model===PLAN?planEffort:effort,search);
@@ -230,13 +270,15 @@ async function ask(body,models,{effort,planEffort=effort,search=false,holds,stop
   holds.push(hold);
   if(stopped()){hold.charged=false;throw new DOMException("Dihentikan","AbortError");}
   const response=await send(),pool=poolOf(model);
-  if(!closes(model,response)){
+  const why=await closes(model,response);
+  if(!why){
+   hold.admitted=response.ok;
    const left=response.headers?.get?.("x-ilmu-token-balance");
    if(response.ok&&pool==="plan"&&/^\d+$/.test(left||""))hold.left=Number(left);
    return response;
   }
   void response.body?.cancel?.().catch(()=>{});
-  Object.assign(hold,{charged:false,closed:CLOSED_SECONDS[pool],...(pool==="plan"?{left:response.status===429?0:null}:{})});
+  shut(hold,why).charged=false;
   refusals.push(refuse(402,pool==="plan"?"plan_unavailable":"paid_quota_exhausted",hold.closed));
  }
  // Work that is bound to one pool says nothing about ILMU for the other kinds.
@@ -246,6 +288,7 @@ async function ask(body,models,{effort,planEffort=effort,search=false,holds,stop
  * Sends nothing to ILMU. */
 async function open(kind,now=Date.now()){
  const refusals=[];
+ await written();
  try{
   const {row}=await within((async()=>read(ledger.store(),month(now)))());
   for(const model of modelsFor(kind))try{admit(row,model,TASK,network(now),now);return {model};}catch(error){refusals.push(error);}
@@ -254,45 +297,50 @@ async function open(kind,now=Date.now()){
 }
 const resting=async(now=Date.now())=>(await open({},now)).reason||null;
 /** What is left of the limits for this caller, in whole percent and never in ringgit, or null when the record cannot be read.
+ * Requests that are still running count with the amount they hold, because that much cannot be spent by anybody else.
  * Today is the tighter of the limit for everybody and the one for this network. The plan appears once ILMU has reported it. */
 async function usage(now=Date.now()){
+ await written();
  try{
   const {row}=await within((async()=>read(ledger.store(),month(now)))());
   expire(row,now);
   // Less than one small step can use counts as nothing.
   const share=(spent,myr)=>myr*MICRO-spent<=TASK?0:Math.max(1,Math.min(100,Math.floor(100-spent*100/(myr*MICRO)))),today=row.day===day(now);
-  const paid=!(row.closed?.paid>now),plan=row.plan,open=!(row.closed?.plan>now);
+  const held=Object.values(row.held),holding=own=>held.reduce((sum,value)=>sum+(own&&value.ip!==ip?0:value.amount),0),ip=network(now);
+  const paid=!(row.closed?.paid>now),plan=now-row.plan?.at<PLAN_MONTH_MS?row.plan:null,open=!(row.closed?.plan>now);
   return {paid,
-   today:{left:Math.min(share(today?row.today:0,dailyMyr()),share(today?row.ips[network(now)]||0:0,perIpMyr())),resetSeconds:untilTomorrow(now)},
-   month:{left:share(row.spent,limitMyr()),resetSeconds:untilNextMonth(now)},
+   today:{left:Math.min(share((today?row.today:0)+holding(),dailyMyr()),share((today?row.ips[ip]||0:0)+holding(true),perIpMyr())),resetSeconds:untilTomorrow(now)},
+   month:{left:share(row.spent+holding(),limitMyr()),resetSeconds:untilNextMonth(now)},
    ...(plan?{plan:{left:open&&plan.left>0?Math.max(1,Math.min(100,Math.floor(plan.left*100/plan.of))):0}}:{})};
  }catch(_){return null;}
 }
 /** Room that one step of a connector task needs, in millionths of a ringgit. */
 const TASK=30000;
-/** Replaces the hold with the reported cost. A refused request costs nothing; an unknown one keeps its reservation. */
-async function settle(hold,now=Date.now()){
- const amount=hold.charged?cost(hold.model,hold.usage,hold.sent)??hold.amount:0;
+/** Replaces each hold with its reported cost, in one write. A refused request costs nothing; an unknown one keeps its reservation. */
+async function settle(holds,now=Date.now()){
+ const all=[holds].flat();
  // An unrecorded end is safe: the hold itself counts once it expires.
+ await Promise.all([...new Set(all.map(hold=>hold.key))].map(key=>within((async()=>change(key,row=>{
+  for(const hold of all)if(hold.key===key)record(row,hold,now);
+ }))()).catch(()=>{})));
+}
+function record(row,hold,now){
+ const amount=hold.charged?cost(hold.model,hold.usage,hold.sent)??hold.amount:0,pool=poolOf(hold.model);
+ // [closed] is about one pool. An answer that was already on its way when the pool closed does not open it again.
+ if(hold.closed)row.closed={...row.closed,[pool]:now+hold.closed*1000};
+ else if(hold.usage&&hold.at>row.closed?.[pool]-CLOSED_SECONDS[pool]*1000)delete row.closed[pool];
+ if(pool==="plan"&&(hold.why||hold.left!==undefined))reported(row,hold,now);
  // [rest] is how long ILMU itself said, or implied, that it will refuse everybody.
- await within((async()=>change(hold.key,row=>{
-  // [closed] is about one pool, and [left] is what ILMU reported of the plan, or null when the account has none.
-  const pool=poolOf(hold.model);
-  if(hold.closed)row.closed={...row.closed,[pool]:now+hold.closed*1000};
-  else if(hold.usage&&row.closed)delete row.closed[pool];
-  if(hold.left===null)delete row.plan;
-  else if(hold.left!==undefined&&hold.at>=(row.plan?.at||0))row.plan={left:hold.left,of:Math.max(PLAN_TOKENS,row.plan?.of||0,hold.left),at:hold.at};
-  if(hold.rest)row.rest=now+hold.rest*1000;
-  else if(hold.silent){
-   // Requests that were already on their way when it was counted belong to the same failure.
-   if(hold.at>=(row.silentAt||0)){
-    row.silent=now-(row.silentAt||0)<INCIDENT_MS?(row.silent||0)+1:1;row.silentAt=now;
-    row.rest=Math.max(row.rest||0,now+SILENT_REST_MS[Math.min(row.silent,SILENT_REST_MS.length)-1]);
-   }
-  }else if(hold.usage){delete row.rest;delete row.silent;delete row.silentAt;}
-  if(!row.held[hold.id])return;
-  delete row.held[hold.id];spend(row,amount,now,hold.ip);
- }))()).catch(()=>{});
+ if(hold.rest)row.rest=now+hold.rest*1000;
+ else if(hold.silent){
+  // Requests that were already on their way when it was counted belong to the same failure.
+  if(hold.at>=(row.silentAt||0)){
+   row.silent=now-(row.silentAt||0)<INCIDENT_MS?(row.silent||0)+1:1;row.silentAt=now;
+   row.rest=Math.max(row.rest||0,now+SILENT_REST_MS[Math.min(row.silent,SILENT_REST_MS.length)-1]);
+  }
+ }else if(hold.usage){delete row.rest;delete row.silent;delete row.silentAt;}
+ if(!row.held[hold.id])return;
+ delete row.held[hold.id];spend(row,amount,now,hold.ip);
 }
 /** Checks the key against the model list, which runs no model and costs nothing. */
 async function probe({signal,fetchFn=fetch}={}){
@@ -303,4 +351,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,PLAN,state,ready,leading,gaveNothing,stopped,failedHere,modelsFor,modelFor,continuing,shape,closes,reservation,cost,ledger,reserve,settle,ask,open,resting,usage,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,PLAN,state,ready,leading,gaveNothing,stopped,failedHere,modelsFor,modelFor,continuing,shape,emptied,closes,shut,reservation,cost,ledger,reserve,settle,finish,finishing,ask,open,resting,usage,probe};

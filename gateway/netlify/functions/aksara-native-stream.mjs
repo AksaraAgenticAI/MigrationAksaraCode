@@ -61,7 +61,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  if(request.signal.aborted)stop();
  const frames=new ReadableStream({
   async start(controller){
-   let lastWrite=Date.now(),heartbeat=null;
+   let lastWrite=Date.now(),heartbeat=null,bookkeeping=null;
    const emit=value=>{if(!cancelled&&!abort.signal.aborted){controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));lastWrite=Date.now();}};
    const beat=()=>{heartbeat=setTimeout(()=>{
      if(cancelled||abort.signal.aborted)return;
@@ -82,7 +82,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     },streamBudget);
     let response;
     try{response=await Promise.race([main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,streamDeadline,onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})}),stopped]);}
+      signal:abort.signal,streamDeadline,afterAnswer:work=>{bookkeeping=work;},onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})}),stopped]);}
     finally{clearTimeout(timeout);}
     if(!response)return;
     const data=JSON.parse(response.body||"{}");
@@ -91,6 +91,8 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
    }catch(_){try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
     clearTimeout(heartbeat);
+    // The answer is out. The function may be ended with the stream, so the ledger is written before it closes.
+    await bookkeeping;
     request.signal.removeEventListener("abort",stop);
     if(!cancelled){try{controller.close();}catch(_){}}
    }
