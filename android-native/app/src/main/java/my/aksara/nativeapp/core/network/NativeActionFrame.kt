@@ -25,6 +25,8 @@ internal object NativeActionSchema {
     val studioAspects=listOf("1:1","4:5","9:16","16:9","3:2")
     /** A player that is already open: its state, one of its buttons, or a jump of so many seconds. */
     private val mediaCommand=Regex("now|play|pause|next|previous|[+-][1-9][0-9]{0,3}")
+    /** One complete public address. Which addresses may be opened is decided where it is opened. */
+    private val pageAddress=Regex("https://[^\\s<>\"]{4,1000}")
     private fun text(prompt:String,max:Int,required:Boolean)=(!required||prompt.isNotBlank())&&prompt.length<=max
 
     /** Argument grammar per typed action. Values are closed sets or bounded text; never a command line. */
@@ -36,6 +38,7 @@ internal object NativeActionSchema {
             "task.run"->text(prompt,4000,true)
             "connector.use"->text(prompt,2000,true)
             "web.search"->text(prompt,800,false)&&!prompt.contains("://")
+            "web.read"->pageAddress.matches(prompt)
             "live.weather","live.prayer"->text(prompt,55,false)&&!prompt.contains("://")&&'\n' !in prompt
             "today.crypto"->prompt.isEmpty()||prompt.split(',').map{it.trim()}.let{it.isNotEmpty()&&it.all{s->s in cryptoSymbols}}
             "today.github"->prompt in setOf("","gateway")
@@ -117,6 +120,7 @@ internal object NativeActionSchema {
         "studio.generate"->"studio.generate (prompt: faithful English visual prompt for a NEW Studio image; optional aspect: "+studioAspects.joinToString("|")+" only when the user stated a ratio or format)"
         "deep_research"->"deep_research (public web research; prompt: research topic from the user's request; not when the user asked you not to browse)"
         "web.search"->"web.search (prompt: standalone public search query; never private data; not when the user asked you not to browse)"
+        "web.read"->"web.read (open one public web page and report what it says; prompt: the complete https address of a link the user wrote in this conversation, nothing else; use it instead of web.search whenever the user gives a link)"
         "live.weather"->"live.weather (Malaysian weather; prompt: place named by the user, empty for the owner's authorized device location; when: today|tomorrow|current)"
         "live.prayer"->"live.prayer (JAKIM prayer times; prompt: place or empty for the authorized device location; when: today|tomorrow; prayer: subuh|zohor|asar|maghrib|isyak or empty)"
         "media.generate"->"media.generate (with the owner's personal media provider; kind: "+mediaKinds.joinToString("|")+"; prompt: complete faithful generation prompt that carries forward the details of any earlier generated asset the user refers to, changing only what they asked; edit, animate and transcribe use the attached file; optional size (WxH), quality (low|medium|high|xhigh|max), aspect (W:H), seconds, resolution, voice only when the user stated them)"
@@ -140,7 +144,7 @@ internal object NativeActionSchema {
     /** Provider function name for an action (dots are not valid in function names on every provider). */
     fun functionName(action:String)="aksara_"+action.replace('.','_')
     fun actionForFunction(name:String,offered:Collection<String>)=offered.firstOrNull{functionName(it)==name}
-    private val promptRequired=setOf("studio.generate","deep_research","media.generate","task.run","connector.use","media.control","media.play")
+    private val promptRequired=setOf("web.read","studio.generate","deep_research","media.generate","task.run","connector.use","media.control","media.play")
     private val promptless=setOf("system.monitor","system.registry","studio.history","explorer.list","memory.manage")
     private fun str(description:String)=JSONObject().put("type","string").put("description",description)
     private fun enum(values:Collection<String>,description:String)=str(description).put("enum",org.json.JSONArray(values.toList()))

@@ -147,15 +147,23 @@ class PublicProviderHealthTest {
         assertEquals("An answer ends the series",30_000L,paused(h,"dead"))
         h.failure("kilo","dead",503,"http_503",45);assertEquals("A stated wait wins",60_000L,paused(h,"dead").coerceAtLeast(60_000L))
     }
+    @Test fun beingAskedOftenIsNoMerit(){
+        val h=health();h.success("kilo","a",500);repeat(40){h.success("ovhcloud","a",500)}
+        assertEquals(h.reliability("kilo"),h.reliability("ovhcloud"),0.001)
+        h.failure("ovhcloud","a",503,"http_503");h.failure("ovhcloud","b",503,"http_503")
+        assertTrue(h.reliability("ovhcloud")<h.reliability("kilo"))
+    }
     @Test fun oldBadMeasurementsFadeAndGoodOnesDoNot(){
         val h=health()
         h.success("kilo","slow",40_000);h.success("blockrun","fast",400)
         assertEquals(40_000.0,h.expectedFirstTokenMs("kilo","slow",8_000.0)!!,1.0)
         repeat(4){h.failure("ovhcloud","a",503,"http_503")}
         val down=h.reliability("ovhcloud")
+        clock+=3*3_600_000L
+        assertEquals(12_000.0,health(saved).expectedFirstTokenMs("kilo","slow",8_000.0)!!,1.0)
         clock+=3*86_400_000L
         val later=health(saved)
-        assertEquals(12_000.0,later.expectedFirstTokenMs("kilo","slow",8_000.0)!!,1.0)
+        assertEquals(8_000.0,later.expectedFirstTokenMs("kilo","slow",8_000.0)!!,1.0)
         assertEquals("Shown as measured",40_000.0,later.firstTokenMs("kilo","slow")!!,1.0)
         assertEquals(400.0,later.expectedFirstTokenMs("blockrun","fast",8_000.0)!!,1.0)
         assertTrue(later.reliability("ovhcloud")>down+0.2)

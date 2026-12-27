@@ -57,7 +57,7 @@ function publicResearchRequest(r){
 async function researchAll(r,signal,deadline,ai){
  const queries=!r.url&&!r.publicQuery&&Array.isArray(r.webQueries)&&r.webQueries.length>1?r.webQueries:null;
  if(!queries)return nativeResearch(publicResearchRequest(r),signal,deadline,ai,r.providers);
- const settled=await Promise.allSettled(queries.map(webQuery=>nativeResearch(publicResearchRequest({...r,webQuery}),signal,deadline,ai,r.providers)));
+ const settled=await Promise.allSettled(queries.map(webQuery=>nativeResearch({...publicResearchRequest({...r,webQuery}),routes:r.routes},signal,deadline,ai,r.providers)));
  if(signal?.aborted)throw new DOMException("Stopped","AbortError");
  const done=settled.filter(x=>x.status==="fulfilled"&&x.value).map(x=>x.value);
  if(!done.length)throw settled.find(x=>x.status==="rejected")?.reason||new Error("research_unavailable");
@@ -79,12 +79,14 @@ async function nativeResearch(r,signal,deadline,ai,authorized=r.providers||[]){
  if(!PublicQuery.safeResearchQuery(query))return {sources:[],status:"public_query_not_admitted"};
  const available=Router.configured(ai).map(p=>p.id);
  const candidateIds=authorized.filter(id=>id==="gemini"?Pool.configured().length>0:available.includes(id));
- const order=Runtime.order(candidateIds,"low",Date.now(),"","research").filter(id=>id==="gemini"
+ const routes=r.routes||Runtime;
+ const order=routes.order(candidateIds,"low",Date.now(),"","research").filter(id=>id==="gemini"
   ?Credentials.env().AKSARA_GOOGLE_SEARCH_GROUNDING==="true"
   :Cap.offered(id,{question:query,search:true}).some(t=>t.type==="browser_search"||t.type==="openrouter:web_search"));
  const attempts=[];
  for(const [index,provider] of order.entries()){
   if(signal?.aborted||deadline-Date.now()<700)break;
+  routes.asked(provider);
   const budget=providerWindow(deadline-Date.now(),order.length-index-1,5000);
   const rc=requestControl(budget,signal);
   try{

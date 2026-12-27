@@ -1,6 +1,7 @@
 "use strict";
 const {visibleContent}=require("./lib/aksara-transport");
 const {say}=require("./lib/app-language");
+const PublicUrl=require("./aksara-public-url");
 // Model chooses a typed application action, never a shell command, URL or provider.
 const ACTIONS=new Set(["chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list","provider.health","deep_research","today.crypto","today.github","task.run","media.generate","connector.use","memory.manage","media.control","media.play","web.read","web.crawl","web.search","live.weather","live.prayer","code.execute","calculator.call"]);
 const TASK_MODES=["auto","pdf","docx","report","code","text","video","image","csv","json","html","xlsx","pptx","project"];
@@ -87,7 +88,7 @@ function parse(raw,q){
   }
   if(data.aspect==="")delete data.aspect;
  }else if(data.action==="web.search"){
-  if(prompt.length>800||/[\u0000-\u001f\u007f]/.test(prompt)||prompt.includes("://"))return null;
+  if(prompt.length>800||/[\u0000-\u001f\u007f]/.test(prompt)||prompt.includes("://")&&!PublicUrl.extractUrl(q))return null;
  }else if(data.action==="live.weather"||data.action==="live.prayer"){
   // prompt is the place name only; empty means the consented coarse location, never a guess.
   if(prompt.length>55||/[\u0000-\u001f\u007f]|:\/\//.test(prompt))return null;
@@ -412,7 +413,7 @@ async function choose({question,order,deadline,signal,infer,now=Date.now}){
 // No wording veto: an explicit "do not browse" is understood by the model (see SYSTEM) and the owner's
 // Web Search switch is the authoritative boundary at each execution point.
 function intentScope(r){
- if(r.purpose!=="chat"||r.episode||r.doc||r.media.length||r.files.length)return "none";
+ if(r.purpose!=="chat"||r.episode)return "none";
  return "ordinary";
 }
 function publicWebAllowed(r,q,raw){

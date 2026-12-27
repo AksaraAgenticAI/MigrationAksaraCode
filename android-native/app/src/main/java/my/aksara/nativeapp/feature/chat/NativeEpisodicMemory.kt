@@ -93,7 +93,7 @@ internal object NativeEpisodicMemory {
                 val answerOverlap=ContextPolicy.conceptTokens(next.text).count{it in target}
                 if(overlap==0 && answerOverlap==0)continue
                 if(cloudHistory(listOf(row,next)).size!=2)continue
-                if(cloud&&(NativeSemanticRetrieval.blocksMemory(row.text)||NativeSemanticRetrieval.blocksMemory(next.text)))continue
+                if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
                 val hit=Hit(row.at,row.text.take(500),next.text.take(900),
                     overlap*4+answerOverlap)
                 val duplicate=best.indexOfFirst{it.user==hit.user}
@@ -130,7 +130,7 @@ internal object NativeEpisodicMemory {
                     row.text.isBlank()||next.text.isBlank())continue
                 if(currentIds!=null&&(row.id !in currentIds||next.id !in currentIds))continue
                 if(cloudHistory(listOf(row,next)).size!=2)continue
-                if(cloud&&(NativeSemanticRetrieval.blocksMemory(row.text)||NativeSemanticRetrieval.blocksMemory(next.text)))continue
+                if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
                 pairs+=row to next
             }
         }
@@ -148,7 +148,7 @@ internal object NativeEpisodicMemory {
         checkCancelled: () -> Unit, factStamps: List<FactStamp> = emptyList(),
         semantic: suspend (topic: String, limit: Int) -> List<SemanticMatch>?
     ): List<Hit> {
-        val sensitive = NativeSemanticRetrieval.blocksMemory(request.topic)
+        val sensitive = NativeSemanticRetrieval.isPrivate(request.topic)
         if (request.cloud && sensitive) return emptyList()
         fun lexical() = retrieve(archive, starts, exclude, request.topic, request.cloud, 3, checkCancelled, factStamps)
         if (sensitive) return lexical()

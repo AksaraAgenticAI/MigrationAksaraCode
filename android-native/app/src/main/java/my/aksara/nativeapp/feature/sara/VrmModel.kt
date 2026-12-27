@@ -15,18 +15,21 @@ internal class VrmGeometry(val position: FloatArray, val normal: FloatArray, val
 internal class VrmDraw(val geometry: Int, val material: Int, val indices: IntArray)
 internal class VrmSkin(val joints: IntArray, val inverse: FloatArray)
 internal enum class VrmBlend { OPAQUE, CUTOUT, BLEND }
+/** What a map of Aksara's own tells about a surface. Only the packaged character has such maps; [key] names them in her file. */
+internal enum class VrmDetail(val key: String) { EYE("_AksaraEye"), CLOTH("_AksaraCloth") }
 
 /** What the toon shader needs, the same for both versions of VRM. Colours are linear. The surface is lit between [dark] and [light]. */
 internal class VrmMaterial(val base: FloatArray, val shade: FloatArray, val glow: FloatArray, val baseMap: Int, val shadeMap: Int, val glowMap: Int,
     val normalMap: Int, val normalScale: Float, val matcap: Int, val dark: Float, val light: Float, val blend: VrmBlend, val cutoff: Float,
-    val twoSided: Boolean, val writesDepth: Boolean, val order: Int, val outline: Float, val outlineMap: Int, val outlineChannel: Int, val outlineColour: FloatArray, val outlineLit: Float)
+    val twoSided: Boolean, val writesDepth: Boolean, val order: Int, val outline: Float, val outlineMap: Int, val outlineChannel: Int, val outlineColour: FloatArray, val outlineLit: Float,
+    val detail: VrmDetail? = null, val detailMap: Int = -1)
 
 internal class VrmShape(val mesh: Int, val target: Int, val weight: Float)
 internal class VrmExpression(val shapes: List<VrmShape>, val coversBlink: Boolean, val coversMouth: Boolean)
 internal class VrmCollider(val node: Int, val from: FloatArray, val to: FloatArray?, val radius: Float)
 internal class VrmJoint(val node: Int, val child: Int, val stiffness: Float, val gravity: FloatArray, val drag: Float, val radius: Float)
-/** Joints from the root to the tip, and what they may not pass through. */
-internal class VrmSpringChain(val joints: List<VrmJoint>, val colliders: List<VrmCollider>)
+/** Joints from the root to the tip, and what they may not pass through. [airy] is hair and cloth, which a wind moves; the body is not. */
+internal class VrmSpringChain(val joints: List<VrmJoint>, val colliders: List<VrmCollider>, val airy: Boolean = true)
 /** How far the eyes turn, in degrees: to the nose, to the ear, down, up. */
 internal class VrmGaze(val bones: Boolean, val inner: Float, val outer: Float, val down: Float, val up: Float)
 
@@ -206,13 +209,15 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                 if (p == null || p.optString("shader") != "VRM/MToon") return newMaterial(m)
                 val f = p.optJSONObject("floatProperties") ?: JSONObject(); val v = p.optJSONObject("vectorProperties") ?: JSONObject(); val t = p.optJSONObject("textureProperties") ?: JSONObject()
                 val blend = when (f.float("_BlendMode", 0f).toInt()) { 0 -> VrmBlend.OPAQUE; 1 -> VrmBlend.CUTOUT; else -> VrmBlend.BLEND }
+                val detail = VrmDetail.entries.firstOrNull { t.has(it.key) }
                 val shift = f.float("_ShadeShift", 0f); val toony = f.float("_ShadeToony", .9f)
                 // Width 1 is the world, in hundredths of a metre; 2 is the screen and is drawn as a thin line of the world.
                 val mode = f.float("_OutlineWidthMode", 0f).toInt()
                 return VrmMaterial(v.numbers("_Color", 4, 1f).toLinear(), v.numbers("_ShadeColor", 4, 1f).toLinear(), v.numbers("_EmissionColor", 4).toLinear(), t.optInt("_MainTex", -1), t.optInt("_ShadeTexture", -1),
                     t.optInt("_EmissionMap", -1), t.optInt("_BumpMap", -1), f.float("_BumpScale", 1f), t.optInt("_SphereAdd", -1), shift, 1 + (shift - 1) * toony, blend, f.float("_Cutoff", .5f),
                     f.float("_CullMode", 2f).toInt() == 0, blend != VrmBlend.BLEND || f.float("_ZWrite", 0f) > .5f, p.optInt("renderQueue", 2000), if (mode == 0) 0f else f.float("_OutlineWidth", 0f) * .01f * (if (mode == 2) .5f else 1f),
-                    t.optInt("_OutlineWidthTexture", -1), 0, v.numbers("_OutlineColor", 4).toLinear(), if (f.float("_OutlineColorMode", 0f) > .5f) f.float("_OutlineLightingMix", 1f) else 0f)
+                    t.optInt("_OutlineWidthTexture", -1), 0, v.numbers("_OutlineColor", 4).toLinear(), if (f.float("_OutlineColorMode", 0f) > .5f) f.float("_OutlineLightingMix", 1f) else 0f,
+                    detail, detail?.let { t.optInt(it.key, -1) } ?: -1)
             }
             private fun newMaterial(m: JSONObject): VrmMaterial {
                 val p = m.optJSONObject("pbrMetallicRoughness") ?: JSONObject(); val t = m.optJSONObject("extensions")?.optJSONObject("VRMC_materials_mtoon")
@@ -270,10 +275,11 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                     val colliders = g.optJSONArray("colliderGroups").ints().flatMap { groups.getOrElse(it) { emptyList() } }
                     val power = g.float("gravityPower", 0f); val pull = g.xyz("gravityDir", -1f).also { for (i in 0..2) it[i] *= power }
                     fun joint(node: Int, child: Int) = VrmJoint(node, child, g.float("stiffiness", 1f), pull, g.float("dragForce", .4f), g.float("hitRadius", .02f))
+                    val airy = !g.optString("comment").contains("bust", true)
                     val chains = ArrayList<VrmSpringChain>()
                     fun walk(node: Int, sofar: List<VrmJoint>, depth: Int) {
                         val children = nodes[node].optJSONArray("children").ints(); require(depth < 256)
-                        if (children.isEmpty()) chains += VrmSpringChain(sofar + joint(node, -1), colliders)
+                        if (children.isEmpty()) chains += VrmSpringChain(sofar + joint(node, -1), colliders, airy)
                         else { walk(children[0], sofar + joint(node, children[0]), depth + 1); children.drop(1).forEach { walk(it, emptyList(), depth + 1) } }
                     }
                     g.optJSONArray("bones").ints().filter { it in nodes.indices }.forEach { walk(it, emptyList(), 0) }
@@ -289,7 +295,7 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                     val joints = s.objects("joints")
                     VrmSpringChain(joints.dropLast(1).mapIndexed { i, j -> val power = j.float("gravityPower", 0f); val dir = if (j.has("gravityDir")) j.numbers("gravityDir", 3) else floatArrayOf(0f, -1f, 0f)
                         VrmJoint(j.getInt("node").also { require(it in nodes.indices) }, joints[i + 1].getInt("node").also { require(it in nodes.indices) }, j.float("stiffness", 1f), FloatArray(3) { dir[it] * power }, j.float("dragForce", .5f), j.float("hitRadius", 0f)) },
-                        s.optJSONArray("colliderGroups").ints().flatMap { groups[it] })
+                        s.optJSONArray("colliderGroups").ints().flatMap { groups[it] }, !s.optString("name").contains("bust", true))
                 }.filter { it.joints.isNotEmpty() }
             }
         }

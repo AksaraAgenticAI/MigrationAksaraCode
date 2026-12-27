@@ -46,6 +46,7 @@ abstract class PhoneWallpaper(private val id: String, private val figure: Boolea
         private var last = 0L
         private var running = false
         private var sara: SaraStage? = null
+        private val world = SaraWorld.of(this@PhoneWallpaper, id, false) { System.nanoTime() }
         private var chosen: Pair<SaraChoice, Boolean>? = null
         @Volatile private var fingerX = Float.NaN
         @Volatile private var fingerY = Float.NaN
@@ -64,7 +65,11 @@ abstract class PhoneWallpaper(private val id: String, private val figure: Boolea
         override fun onVisibilityChanged(visible: Boolean) { if (visible) wake() else rest() }
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
-            saraPlace(width.toFloat(), height.toFloat()).let { sara?.size(it.width.toInt(), it.height.toInt()) }
+            place(width.toFloat(), height.toFloat())
+        }
+        private fun place(width: Float, height: Float) {
+            val at = saraPlace(width, height); sara?.size(at.width.toInt(), at.height.toInt())
+            world.x = at.center.x; world.y = at.top + at.height * SaraShot.WAIST.head; world.width = width; world.height = height
         }
         /** The character that is chosen now; the choice is made in the app, which is another process. */
         private fun stand() {
@@ -74,13 +79,13 @@ abstract class PhoneWallpaper(private val id: String, private val figure: Boolea
             chosen = now to moving; sara?.close()
             val sound = getSystemService(AudioManager::class.java)
             var asked = 0L; var plays = false
-            sara = SaraStage(this@PhoneWallpaper, SaraCharacter.source(this@PhoneWallpaper, now), SaraLook(SaraShot.WAIST, .14f, saraLight(id, false), pace = 30_000_000L), moving, { her ->
+            sara = SaraStage(this@PhoneWallpaper, SaraCharacter.source(this@PhoneWallpaper, now), SaraLook(SaraShot.WAIST, .14f, world, pace = 30_000_000L), moving, { her ->
                 // Whether anything plays is all that Android tells here, and all that she needs.
                 val t = System.nanoTime(); if (now.music && t - asked > 1_000_000_000L) { asked = t; plays = sound?.isMusicActive == true }
                 her.music = plays; her.mood = if (plays) Mood.HAPPY else Mood.CALM
                 her.fingerX = fingerX; her.fingerY = fingerY
             }) { if (!running) scope.launch { draw(System.nanoTime()) } }
-            surfaceHolder.surfaceFrame.let { f -> if (f.width() > 0) saraPlace(f.width().toFloat(), f.height().toFloat()).let { sara?.size(it.width.toInt(), it.height.toInt()) } }
+            surfaceHolder.surfaceFrame.let { f -> if (f.width() > 0) place(f.width().toFloat(), f.height().toFloat()) }
         }
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) { draw(System.nanoTime()) }
         override fun onSurfaceDestroyed(holder: SurfaceHolder) { rest(); super.onSurfaceDestroyed(holder) }

@@ -87,8 +87,8 @@ internal class UnifiedContextEngine(
             }
             if (user.role != "user" || user.incomplete || assistant.role != "assistant" || assistant.incomplete ||
                 user.text.isBlank() || assistant.text.isBlank() ||
-                NativeSemanticRetrieval.blocksMemory(user.text) ||
-                NativeSemanticRetrieval.blocksMemory(assistant.text) ||
+                NativeSemanticRetrieval.isPrivate(user.text) ||
+                NativeSemanticRetrieval.isPrivate(assistant.text) ||
                 NativeEpisodicMemory.request(user.text) != null ||
                 NativeEpisodicMemory.cloudHistory(listOf(user, assistant)).size != 2) {
                 return@withContext false
@@ -330,7 +330,7 @@ internal class UnifiedContextEngine(
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
         // Memory OFF and privacy-filtered requests must never receive saved notes,
         // even when this engine is called directly rather than through ChatViewModel.
-        val allowed=memoryEnabled&&!NativeSemanticRetrieval.blocksMemory(question)
+        val allowed=memoryEnabled&&!NativeSemanticRetrieval.isPrivate(question)
         if(!allowed||question.length<3){
             val notes=if(allowed)ContextPolicy.selectMemory(memoryNotes,question) else ""
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), notes, emptyList())
@@ -617,7 +617,7 @@ internal class UnifiedContextEngine(
 
     private fun recallPairs(messages: List<Message>): List<Pair<Message, Message>> =
         NativeEpisodicMemory.completeRecallPairs(messages).filter { (user, assistant) ->
-            !NativeSemanticRetrieval.blocksMemory(user.text) && !NativeSemanticRetrieval.blocksMemory(assistant.text)
+            !NativeSemanticRetrieval.isPrivate(user.text) && !NativeSemanticRetrieval.isPrivate(assistant.text)
         }
 
     private fun retrieveGraphPairs(question: String, pairsBySource: Map<String, Pair<Message, Message>>): List<List<Message>> {

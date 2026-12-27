@@ -149,6 +149,22 @@ class ChatJourneyTest {
     /** The Dynamic Island offers Retry for whatever ended the last answer, with or without visible text. */
     private fun retry()=see(By.desc(Pattern.compile("Retry|Cuba semula"))).click()
 
+    /** Taps Stop once it stays in place: the Dynamic Island still moves while an answer starts. Taps again only if that missed. */
+    private fun halt(){
+        see(stop)
+        val deadline=SystemClock.uptimeMillis()+60_000
+        while(vm.state.value.busy){
+            assertTrue("Not stopped: "+situation(),SystemClock.uptimeMillis()<deadline)
+            runCatching{
+                val button=device.findObject(stop)?:return@runCatching
+                val place=button.visibleBounds
+                SystemClock.sleep(300)
+                if(device.findObject(stop)?.visibleBounds?.contains(place.centerX(),place.centerY())==true)button.click()
+            }
+            SystemClock.sleep(1_000)
+        }
+    }
+
     private fun stopsWhileStreaming(direct:Boolean){
         open(direct)
         ask("Ceritakan tentang awan")
@@ -158,7 +174,7 @@ class ChatJourneyTest {
         running.delta("apabila wap air")
         see(By.textContains("apabila wap air"))
         assertTrue(vm.state.value.busy)
-        see(stop).click()
+        halt()
         assertTrue("The provider's connection is closed",running.abandoned())
         val kept=state("the turn ends"){!it.busy}.messages
         assertEquals(1,kept.questions().size);assertEquals(2,kept.size)
@@ -237,7 +253,7 @@ class ChatJourneyTest {
         server.offline=false
         retry()
         val waiting=server.next()
-        see(stop).click();assertTrue(waiting.abandoned());state("the retry ends"){!it.busy}
+        halt();assertTrue(waiting.abandoned());state("the retry ends"){!it.busy}
         assertEquals(1,server.asked.size)
         retry()
         server.next().answer("Cahaya biru lebih banyak tersebar.")

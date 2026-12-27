@@ -376,7 +376,7 @@ class UnifiedContextEngineTest {
         })
         assertTrue(result.history.any { it.id == "eligible-answer" })
         assertTrue(result.history.sumOf { it.text.length } <= 5000)
-        assertFalse(result.history.any { it.text.contains("kata laluan peribadi") })
+        assertFalse(result.history.any { it.text.contains("kucing") })
         assertFalse(result.history.any { it.text.contains("4111 1111") })
         engine.close()
     }
@@ -470,7 +470,7 @@ class UnifiedContextEngineTest {
         val disabled = engine.retrieve(rows, "alpha", notes, memoryEnabled = false)
         assertEquals("", disabled.selectedMemory)
         assertTrue(disabled.semanticMatches.isEmpty())
-        val privateQuery = engine.retrieve(rows, "kata laluan peribadi", notes, memoryEnabled = true)
+        val privateQuery = engine.retrieve(rows, "kata laluan aku ialah kucing", notes, memoryEnabled = true)
         assertEquals("", privateQuery.selectedMemory)
         assertTrue(privateQuery.semanticMatches.isEmpty())
         engine.close()
@@ -486,7 +486,7 @@ class UnifiedContextEngineTest {
         val before = embedding.calls
         assertTrue(graph.findNodeByNormalizedLabel("concept", hash("alpha")) != null)
 
-        engine.retrieve(rows, "kata laluan peribadi", "", memoryEnabled = true)
+        engine.retrieve(rows, "kata laluan aku ialah kucing", "", memoryEnabled = true)
         assertEquals(0, engine.rebuildIndex(rows, memoryEnabled = false))
         assertEquals(before, embedding.calls)
         assertTrue(index.sourceHashes.isEmpty())
@@ -567,7 +567,7 @@ class UnifiedContextEngineTest {
             Message("eligible-answer", "assistant", "alpha answer: keputusan disimpan dalam arkib")
         )
         rows += listOf(
-            Message("private-user", "user", "kata laluan peribadi untuk akaun"),
+            Message("private-user", "user", "kata laluan akaun aku ialah kucing"),
             Message("private-answer", "assistant", "token rahsia"),
             Message("card-user", "user", "kad kredit 4111 1111 1111 1111"),
             Message("card-answer", "assistant", "nombor kad diterima"),

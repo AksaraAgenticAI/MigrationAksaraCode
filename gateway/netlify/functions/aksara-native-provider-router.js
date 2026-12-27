@@ -616,17 +616,17 @@ function freeToolModel(row){
 async function mcpRoute(ai,signal,geminiModel,vision=false){
  const available=configured(ai).filter(p=>p.id!=="apisfreellm");
  if(geminiModel)available.push({id:"gemini",model:geminiModel});
- const order=require("./aksara-native-runtime-v5").sharedRuntime.order(available.map(p=>p.id),"low");
+ const Runtime=require("./aksara-native-runtime-v5").sharedRuntime,order=Runtime.order(available.map(p=>p.id),"low");
  for(const id of order){
   const p=available.find(row=>row.id===id);
-  if(id==="gemini")return {provider:id,model:p.model};
+  if(id==="gemini"){Runtime.asked(id);return {provider:id,model:p.model};}
   if(signal?.aborted||Date.now()<cooldownUntil(p.id))continue;
   if(vision&&!Potential.imageProvider(p.id))continue;
   const model=p.id==="openrouter"?(await freeCatalog()).models.find(row=>freeToolModel(row)&&(!vision||row.modalities.includes("image")))?.id:
    vision&&p.id==="groq"?"qwen/qwen3.8-27b":
    vision&&p.id==="nararouter"?Mesh.NARA_MODELS.find(id=>Registry.naraEligible(id,true,false)&&Registry.naraEligible(id,false,true)):
    p.id==="nararouter"?Registry.selectNaraModel("low",false,true):p.id==="crowllm"?Mesh.CROW_TOOL_MODEL:p.model;
-  if(model&&await eligibleMcpModel(p,model,signal,vision))return {provider:p.id,model};
+  if(model&&await eligibleMcpModel(p,model,signal,vision)){Runtime.asked(p.id);return {provider:p.id,model};}
  }
  return null;
 }

@@ -114,6 +114,6 @@ internal class ChatArchiveRecall(private val host: ChatTurnHost, private val tur
     /** Older turns for the ChatGPT route, only on an explicit request and only what may leave the device. */
     suspend fun shareableExcerpt(request: NativeEpisodicMemory.Request): String {
         val hits = hits(request)
-        return if (hits.isEmpty()) "" else NativeEpisodicMemory.context(hits).takeUnless { NativeSemanticRetrieval.blocksMemory(it) }.orEmpty()
+        return if (hits.isEmpty()) "" else NativeEpisodicMemory.context(hits).takeUnless { NativeSemanticRetrieval.isPrivate(it) }.orEmpty()
     }
 }

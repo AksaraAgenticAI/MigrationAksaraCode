@@ -299,7 +299,8 @@ class NativeSessionPersistenceTest {
         // A random numeric UUID can match the existing sensitive-number detector.
         // Use a unique alphabetic reference for the non-sensitive fixture.
         val marker="CEDAR-"+UUID.randomUUID().toString().filter{it!='-'}.map{ ('a'.code+it.digitToInt(16)).toChar() }.joinToString("")
-        val protectedNote="Project cedar reference 1234567890123456"
+        // A number that passes the card check; any other long number is an ordinary reference.
+        val protectedNote="Project cedar reference 4111111111111111"
         val ordinaryNote="Project cedar reference $marker"
         assertFalse(NativeSemanticRetrieval.isPrivate(ordinaryNote))
         assertTrue(NativeSemanticRetrieval.isPrivate(protectedNote))

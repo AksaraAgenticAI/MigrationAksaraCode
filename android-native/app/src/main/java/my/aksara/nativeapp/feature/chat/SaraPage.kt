@@ -54,10 +54,10 @@ import my.aksara.nativeapp.feature.sara.*
 
 /** [chosen] is null when there is nothing to choose between. */
 @Composable private fun CharacterCard(title:String,source:SaraSource,chosen:Boolean?,modifier:Modifier,onClick:()->Unit) {
-    val light=remember{saraLight("",true)}
+    val world=remember{SaraWorld(SaraWorld.Scene.PLAIN)}
     AksaraGlassSurface(modifier.height(236.dp).then(if(chosen==null)Modifier else Modifier.aksaraBouncyClick(onClick=onClick)).semantics{selected=chosen!=false;contentDescription=title},
         radius=26.dp,border=Color.Transparent,refractionScale=.7f,readable=true) {
-        SaraFigure(source,SaraShot.WAIST,0f,light,title,Modifier.align(Alignment.BottomCenter).fillMaxHeight().aspectRatio(.8f,matchHeightConstraintsFirst=true).padding(top=14.dp))
+        SaraFigure(source,SaraShot.WAIST,0f,world,title,Modifier.align(Alignment.BottomCenter).fillMaxHeight().aspectRatio(.8f,matchHeightConstraintsFirst=true).padding(top=14.dp))
         AksaraText(title,Modifier.align(Alignment.BottomStart).padding(16.dp),size=18f,line=24f,weight=650,maxLines=1)
         if(chosen==true)PictureMark()
     }

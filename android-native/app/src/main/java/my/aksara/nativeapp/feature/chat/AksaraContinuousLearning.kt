@@ -238,7 +238,7 @@ internal object AksaraContinuousLearning {
             if(topic.length !in 2..80||topic.any{it.isISOControl()})return AksaraReflection.Command("Topik tidak sah.")
             val lines=s.memoryNotes.lines().filterNot{it.startsWith(factMarker)&&NativeMemoryIntegrity.topicKey(it.removePrefix(factMarker).substringBefore(" => "))==NativeMemoryIntegrity.topicKey(topic)}
             val next=if(mode=="lupakan fakta:")lines.joinToString("\n") else{
-                if(value.length !in 3..300||value.any{it.isISOControl()}||value.contains("=>")||!NativeMemoryIntegrity.eligibleNote("$topic $value")||NativeSemanticRetrieval.isPrivate("$topic $value"))return AksaraReflection.Command("Format: ingat fakta: topik => maklumat. Jangan simpan rahsia.")
+                if(value.length !in 3..300||value.any{it.isISOControl()}||value.contains("=>")||!NativeMemoryIntegrity.eligibleNote("$topic $value")||NativeSemanticRetrieval.blocksMemory("$topic $value"))return AksaraReflection.Command("Format: ingat fakta: topik => maklumat. Jangan simpan rahsia.")
                 (lines.filter{it.isNotBlank()}+("$factMarker$topic => $value")).joinToString("\n")
             }
             val previous=l.factStamps.firstOrNull{NativeMemoryIntegrity.topicKey(it.topic)==NativeMemoryIntegrity.topicKey(topic)}

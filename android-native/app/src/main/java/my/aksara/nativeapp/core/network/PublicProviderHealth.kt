@@ -199,23 +199,31 @@ internal class PublicProviderHealth(
     fun checkedAt(id:String,model:String):Long?=synchronized(lock){states[id]?.models?.get(model)?.evidence?.takeIf{it.check!=null}?.checkedAt}
     fun seesImages(id:String,model:String):Boolean=synchronized(lock){(states[id]?.models?.get(model)?.imagesAt?:0)>0}
 
+    /** The gateway's models cannot be checked from here, which is no reason to rank them below ones that were. */
+    private fun unchecked(id:String)=if(id==GATEWAY)BEST_CHECKED else UNCHECKED
     /**
      * How far answers of this model can be relied on, 0..1, from what was observed here only. A model nobody has
      * checked is [UNCHECKED]: a perfect sheet raises it slightly, wrong answers lower it steeply, because passing
      * simple questions proves competence while failing them proves the lack of it.
      */
     fun quality(id:String,model:String,actions:Boolean=false,structured:Boolean=false):Double=synchronized(lock){
-        val e=states[id]?.models?.get(model)?.evidence?:return UNCHECKED
+        val e=states[id]?.models?.get(model)?.evidence?:return unchecked(id)
         fun share(good:Double,bad:Double,prior:Double)=(good+prior)/(good+bad+prior)
-        var value=e.check?.let{BEST_CHECKED*Math.pow(it,1.5)}?:UNCHECKED
+        var value=e.check?.let{BEST_CHECKED*Math.pow(it,1.5)}?:unchecked(id)
         value*=share(e.whole,e.broken,4.0)
         if(actions)value*=share(e.validCalls,e.invalidCalls,2.0)
         if(structured)value*=share(e.validShape,e.invalidShape,2.0)
         return value.coerceIn(0.02,1.0)
     }
 
-    /** Old failures fade: an endpoint that was down yesterday would otherwise never be chosen, and so never be seen to work again. */
-    fun reliability(id:String):Double=synchronized(lock){val s=state(id);(s.successes+2)/(s.successes+s.failures*fresh(s.failedAt,FAILURE_HALF_LIFE_MS)+2.5)}
+    /**
+     * Only failures lower it. Many answers are no merit: they would make the route that is asked most look best for being asked.
+     * Old failures fade: an endpoint that was down yesterday would otherwise never be chosen, and so never be seen to work again.
+     */
+    fun reliability(id:String):Double=synchronized(lock){val s=state(id);(s.successes+2.5)/(s.successes+s.failures*fresh(s.failedAt,FAILURE_HALF_LIFE_MS)+2.5)}
+    /** The gateway takes no local allowance, so its use is noted here. */
+    fun asked(id:String)=synchronized(lock){state(id).usedAt=now()}
+    fun askedAt(id:String):Long=synchronized(lock){state(id).usedAt}
     private fun fresh(at:Long,halfLifeMs:Long)=Math.pow(0.5,(now()-at).coerceAtLeast(0)/halfLifeMs.toDouble())
     /**
      * [firstTokenMs] for choosing a route. A slow measurement drifts back to [neutral] with age so the route is measured
@@ -307,7 +315,8 @@ internal class PublicProviderHealth(
         private const val HISTORY_MS=HOUR_MS
         private const val LONGEST_STRIKE_MS=2*HOUR_MS
         private const val FAILURE_HALF_LIFE_MS=6*HOUR_MS
-        private const val LATENCY_HALF_LIFE_MS=DAY_MS
+        /** One slow start must not keep a route unasked, and so unmeasured, for the rest of the day. */
+        private const val LATENCY_HALF_LIFE_MS=HOUR_MS
         private const val ONLINE_MS=15*MINUTE_MS
         private const val DECAY=0.85
         private const val FADE=0.95

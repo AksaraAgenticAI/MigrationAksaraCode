@@ -117,7 +117,7 @@ class NativeGatewayContractTest {
         val plan=NativeRequestPolicy.prepare(base).getJSONObject("nativePlan")
         assertEquals(7,plan.getJSONArray("providers").length())
         assertTrue(plan.getBoolean("contextFallback"))
-        for ((key,value) in listOf<Pair<String,Any>>("question" to "kata laluan aku","documentText" to "dokumen","episodicContext" to "arkib","nativeSynthesis" to true,"media" to org.json.JSONArray().put(JSONObject()),"fileUploads" to org.json.JSONArray().put(JSONObject()))){
+        for ((key,value) in listOf<Pair<String,Any>>("question" to "kata laluan aku ialah kucing","documentText" to "dokumen","episodicContext" to "arkib","nativeSynthesis" to true,"media" to org.json.JSONArray().put(JSONObject()),"fileUploads" to org.json.JSONArray().put(JSONObject()))){
             val blocked=NativeRequestPolicy.prepare(JSONObject(base.toString()).put(key,value)).getJSONObject("nativePlan")
             assertEquals(key,1,blocked.getJSONArray("providers").length())
         }
@@ -235,12 +235,12 @@ class NativeGatewayContractTest {
             assertTrue(q,plan.getBoolean("contextFallback"))
             assertTrue(q,plan.getJSONArray("providers").length()>1)
             assertEquals(q,1,NativeRequestPolicy.prepare(payload.put("contextFallback",false)).getJSONObject("nativePlan").getJSONArray("providers").length())
-            assertEquals(q,1,NativeRequestPolicy.prepare(payload.put("contextFallback",true).put("question",q+" password secret")).getJSONObject("nativePlan").getJSONArray("providers").length())
+            assertEquals(q,1,NativeRequestPolicy.prepare(payload.put("contextFallback",true).put("question",q+" password: secret")).getJSONObject("nativePlan").getJSONArray("providers").length())
         }
     }
     @Test fun sensitiveAliasesBlockContextFallbackAndSearch(){
         val history=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Kotlin"))
-        for(question in listOf("semak gaji aku","ubat aku","seed phrase","recovery code","kata sandi","nombor akaun")){
+        for(question in listOf("gaji masuk nombor akaun 1234567890","seed phrase: apple river stone","recovery code: 8fk2-99ab","kata sandi aku ialah kucing")){
             val payload=JSONObject().put("question",question).put("history",history).put("contextFallback",true)
             val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
             assertTrue(question,plan.getBoolean("private"))
@@ -302,7 +302,7 @@ class NativeGatewayContractTest {
     }
 
     @Test fun detectedSensitiveCurrentInputNeverWidensRoutingOrPublicQuery(){
-        for(question in listOf("cari di web 4111 1111 1111 1111","cari sumber tarikh lahir","semak iban","cari sumber kad kredit")){
+        for(question in listOf("cari di web 4111 1111 1111 1111","semak iban MY12 3456 7890 1234","cari sumber kad kredit 4111111111111111")){
             val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question).put("contextFallback",true)).getJSONObject("nativePlan")
             assertTrue(question,plan.getBoolean("private"))
             assertFalse(question,plan.has("search"))
@@ -316,7 +316,7 @@ class NativeGatewayContractTest {
         fun providers(payload:JSONObject)=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan").getJSONArray("providers")
         assertEquals(1,providers(doc).length())
         assertTrue(providers(doc.put("documentFallbackConsent",true)).length()>1)
-        assertEquals(1,providers(doc.put("documentText","private key")).length())
+        assertEquals(1,providers(doc.put("documentText","private key: abc123xyz")).length())
         val image=JSONObject().put("question","Describe this image").put("media",org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data","AAAA")))
         assertEquals(1,providers(image).length())
         assertTrue(providers(image.put("imageFallbackConsent",true)).length()>1)

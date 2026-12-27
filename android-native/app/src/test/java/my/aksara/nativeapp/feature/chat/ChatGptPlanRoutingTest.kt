@@ -10,12 +10,12 @@ class ChatGptPlanRoutingTest {
         assertTrue(ChatGptPlanRouting.eligible("Write a short poem about rain"))
         // A URL or a news question is the provider's own web tool to use, not a reason to leave the route.
         assertTrue(ChatGptPlanRouting.eligible("https://example.com"))
-        for(q in listOf("/local hi","my password")){
+        for(q in listOf("/local hi","my password is kucing")){
             assertFalse(q,ChatGptPlanRouting.eligible(q))
         }
     }
     @Test fun contextExcludesEntireSensitiveTurnAndAttachments(){
-        val history=listOf(row("1","user","my password"),row("2","assistant","excluded-answer"),
+        val history=listOf(row("1","user","my password: kucing"),row("2","assistant","excluded-answer"),
             row("3","user","read this [Lampiran: file]"),row("4","assistant","excluded-file-answer"),
             row("5","user","rain"),row("6","assistant","a quiet morning"))
         val input=ChatGptPlanRouting.input("Write a short poem about rain",history,"token secret",true,"gelap").toString()
@@ -26,7 +26,7 @@ class ChatGptPlanRoutingTest {
         assertTrue(input.contains("careful"))
     }
     @Test fun selectedAttachmentCanUseRelevantOwnerContextWithoutOldPrivateTurns(){
-        val history=listOf(row("1","user","my password"),row("2","assistant","excluded-secret-turn"),
+        val history=listOf(row("1","user","my password: kucing"),row("2","assistant","excluded-secret-turn"),
             row("3","user","Aku minat kesihatan mental"),row("4","assistant","ordinary interest"))
         val attachments=org.json.JSONArray().put(org.json.JSONObject().put("type","input_text").put("text","selected document"))
         val input=ChatGptPlanRouting.input("Analisis dokumen ini",history,
@@ -63,7 +63,7 @@ class ChatGptPlanRoutingTest {
         assertTrue(text.contains("earlier-session-answer"))
         assertTrue(text.contains("x".repeat(17_000)))
         assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",false,"adaptive",selectedHistory=selected).toString().contains("earlier-session-marker"))
-        val sensitive=listOf(row("5","user","my password"),row("6","assistant","excluded-answer"))
+        val sensitive=listOf(row("5","user","my password: kucing"),row("6","assistant","excluded-answer"))
         assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",true,"adaptive",selectedHistory=sensitive+selected).toString().contains("excluded-answer"))
     }
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
@@ -87,7 +87,7 @@ class ChatGptPlanRoutingTest {
         val q="cari web berita terkini"
         assertTrue(ChatGptPlanRouting.publicWeb(q,model))
         assertFalse(ChatGptPlanRouting.publicWeb(q,"unknown-model"))
-        assertFalse(ChatGptPlanRouting.publicWeb("cari web my password",model))
+        assertFalse(ChatGptPlanRouting.publicWeb("cari web my password: kucing",model))
         val input=ChatGptPlanRouting.input(q,listOf(row("1","user","old-message"),row("2","assistant","old-answer")),
             "saved-note",true,"adaptive",web=true,model=model).toString()
         assertFalse(input.contains("old-message"))

@@ -42,6 +42,7 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         "memory.manage" -> changeMemory(turn, offer, action)
         "connector.use" -> useConnector(turn, offer, action)
         "web.search" -> searchWeb(turn, offer, action)
+        "web.read" -> readPage(turn, offer, action)
         "live.weather", "live.prayer" -> liveFact(turn, action)
         else -> null
     }
@@ -158,6 +159,13 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
                 refused("Public search is not allowed for this question with your personal provider. No data was sent.", "Carian awam tidak dibenarkan untuk pertanyaan ini pada laluan peribadi. Tiada data dihantar.")
             else -> DeepResearchEngine.collaboratePublic(offer.api, query, host.toolProgress(turn))
         }
+    }
+
+    private suspend fun readPage(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done = when {
+        !turn.webSearch || offer.personalSession?.publicResearchAllowed == false -> refused("Web Search is off in Settings. No page was opened.", "Web Search dimatikan dalam tetapan. Tiada halaman dibuka.")
+        !PublicSearchAction.written(action.prompt, turn.previous.filter { it.role == "user" }.map { it.text } + turn.question) ->
+            refused("Only a link written in this chat can be opened. No page was opened.", "Hanya pautan yang ditulis dalam chat ini boleh dibuka. Tiada halaman dibuka.")
+        else -> PublicSearchAction.read(host.api, action.prompt) { status -> host.toolProgress(turn)("web.read", status) }
     }
 
     /**

@@ -63,11 +63,29 @@ uniform bool line;
 uniform vec4 lineColour;
 uniform vec3 toLight;
 uniform vec3 light;
+uniform vec3 rim;
+uniform float fall;
+uniform sampler2D detailMap;
+uniform int detail; // VrmDetail: 1 an eye, 2 cloth
+uniform vec2 slide;
 uniform vec2 fade;
 out vec4 colour;
 vec3 encode(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+// Over the iris: the lid shades it from above, light gathers in it below, and the mirrored window lies on top of both.
+vec4 eye(vec4 window, vec4 map) {
+  vec2 q = (map.rg - 0.5) / 0.45;
+  float lid = 0.70 * smoothstep(0.35, -1.0, q.y);
+  vec2 pool = (q - vec2(-toLight.x * 0.35, 0.55)) * vec2(1.0, 1.5);
+  float deep = 0.50 * exp(-dot(pool, pool) * 3.2);
+  vec4 c = vec4(vec3(0.030, 0.018, 0.120) * lid, lid);
+  c = (c * (1.0 - deep) + vec4(vec3(0.30, 0.78, 0.86) * deep, deep)) * map.a;
+  c = c * (1.0 - window.a) + vec4(window.rgb * window.a, window.a);
+  return vec4(c.rgb / max(c.a, 1e-4), c.a);
+}
 void main() {
-  vec4 t = texture(baseMap, vUv) * base;
+  vec4 t = texture(baseMap, detail == 1 ? vUv - slide : vUv) * base;
+  vec4 more = detail > 0 ? texture(detailMap, vUv) : vec4(0.0);
+  if (detail == 1) t = eye(t, more);
   float alpha = solid ? 1.0 : t.a;
   if (cutoff > 0.0) { if (t.a < cutoff) discard; alpha = 1.0; }
   vec3 n = normalize(gl_FrontFacing || line ? vNormal : -vNormal);
@@ -90,6 +108,15 @@ void main() {
     vec3 x = normalize(vec3(v.z, 0.0, -v.x)), y = cross(v, x);
     c += texture(matcap, vec2(dot(x, n), -dot(y, n)) * 0.495 + 0.5).rgb * light;
   }
+  // Softly, over the whole body: a surface as a viewer sees it from the front keeps its brightness.
+  c *= 1.0 + fall * (dot(n, toLight) - 0.75);
+  if (detail == 2) {
+    // Metal answers the light sharply in its own colour, satin softly; plain cloth does not.
+    float near = max(dot(n, normalize(toLight + normalize(-vPosition))), 0.0);
+    c += light * t.rgb * (more.b * 1.1 * pow(near, 28.0) + more.g * 0.28 * pow(near, 9.0));
+  }
+  // Light from behind lies only on the edge that is turned to it.
+  c += t.rgb * rim * smoothstep(0.45, 0.85, 1.0 - abs(n.z)) * smoothstep(0.0, 0.6, dot(n.xy, normalize(toLight.xy)));
   c += texture(glowMap, vUv).rgb * glow;
   if (line) c = lineColour.rgb * mix(vec3(1.0), c, lineColour.a);
   alpha *= smoothstep(fade.x, fade.y, gl_FragCoord.y);

@@ -52,9 +52,14 @@ class TypedActionMappingTest {
         assertFalse("web.search" in adaptive)
         val personal=SemanticNativeActions.allowedHandoffActions("hai",SemanticNativeActions.Offer(personal=true,personalMedia=true,publicSearch=true))
         assertTrue(personal.containsAll(listOf("media.generate","web.search","live.weather")))
-        assertEquals(listOf("media.generate"),SemanticNativeActions.allowedHandoffActions("animate this",
-            SemanticNativeActions.Offer(personalMedia=true,attachmentMediaOnly=true)))
-        assertTrue(SemanticNativeActions.allowedHandoffActions("animate this",SemanticNativeActions.Offer(attachmentMediaOnly=true)).isEmpty())
+    }
+    @Test fun anAttachmentKeepsReadingsAndNeverOffersAChange(){
+        val everything=SemanticNativeActions.Offer(personalMedia=true,connectors=true,memory=true,player=true,songs=true,attachment=true,mediaReference=true)
+        val offered=SemanticNativeActions.allowedHandoffActions("animate this",everything)
+        assertTrue(offered.containsAll(AdaptiveReadback.reads+listOf("studio.generate","media.generate")))
+        for(change in listOf("memory.manage","connector.use","task.run","media.control","media.play"))assertFalse(change,change in offered)
+        assertFalse("A document is not something to animate","media.generate" in SemanticNativeActions.allowedHandoffActions("ringkaskan",everything.copy(mediaReference=false)))
+        assertTrue(SemanticNativeActions.allowedHandoffActions("betul ke?",SemanticNativeActions.Offer(personal=true,publicSearch=true,attachment=true)).containsAll(listOf("web.search","web.read")))
     }
     @Test fun followUpMediaRequestsCarryThePromptNotTheChatWording(){
         // "Yang tadi tu tukar kepada waktu malam" → the model resolves the earlier asset into a complete prompt.

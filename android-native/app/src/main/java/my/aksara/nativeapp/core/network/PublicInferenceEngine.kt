@@ -87,7 +87,8 @@ internal class PublicInferenceEngine(
     private val sharing:()->Boolean={true},
     /** The owner's own ratings of a model: useful and not useful. */
     private val ratings:(String,String)->Pair<Int,Int> = {_,_->0 to 0},
-    private val clock:()->Long={System.currentTimeMillis()}
+    private val clock:()->Long={System.currentTimeMillis()},
+    internal val gatewayRoutes:GatewayRouteMemory?=null
 ){
     /** What one request needs from a model, derived from its structure and never from its wording. */
     private class Needs(
@@ -120,8 +121,10 @@ internal class PublicInferenceEngine(
         val connectors=NativePromptAssembler.actionConnectors(prepared)
         val offered=NativePromptAssembler.offeredActions(prepared).filter{it!="connector.use"||connectors.isNotEmpty()}
         // The gateway searches for its own providers. A direct model asks Android for the same evidence instead.
-        val search=prepared.optBoolean("webSearchEnabled",true)&&(offered.isNotEmpty()||work==PublicInferenceAdmission.Work.TASK&&!prepared.optBoolean("nativeSynthesis"))
-        val actions=if(search)(offered+SEARCH).distinct() else offered
+        // An attached picture or document does not take the web away from the question about it.
+        val attached=images.isNotEmpty()||prepared.optString("documentText").isNotBlank()
+        val search=prepared.optBoolean("webSearchEnabled",true)&&(offered.isNotEmpty()||work==PublicInferenceAdmission.Work.CHAT&&attached||work==PublicInferenceAdmission.Work.TASK&&!prepared.optBoolean("nativeSynthesis"))
+        val actions=if(search)(offered+SEARCH+(if(work==PublicInferenceAdmission.Work.CHAT)listOf(READ) else emptyList())).distinct() else offered
         return Needs(prepared,turns,actions,NativePromptAssembler.actionAssets(prepared),connectors,images,
             work!=PublicInferenceAdmission.Work.CHAT||plan.optBoolean("private",true),PublicInferenceAdmission.remembered(prepared),
             plan.optString("effort"),plan.optString("format")=="json",work,PublicInferenceAdmission.taskRoute(prepared),
@@ -191,17 +194,30 @@ internal class PublicInferenceEngine(
      * Best route first. A public endpoint leads only after it has answered from this device; until then it can
      * still rescue a request that no proven route could serve.
      */
-    private fun next(needs:Needs,skip:Set<String>):Route?{
-        val direct=candidates(needs,skip)
+    private fun next(needs:Needs,skip:Set<String>,tried:Set<String>,left:Int,compared:(String)->Unit):Route?{
+        // Another model of a refused provider may be asked, but never with an attempt that a provider still waiting for its first needs.
+        val direct=candidates(needs,skip).let{all->
+            val waiting=all.count{it.provider.id !in tried}+if(PublicProviderHealth.GATEWAY in skip)0 else 1
+            if(left>waiting)all else all.filter{it.provider.id !in tried}
+        }
         // A task that started on a public model continues there or stops; it never changes model on its own.
         if(needs.task!=null)return direct.firstOrNull()
         val gateway=if(PublicProviderHealth.GATEWAY in skip)null else Route.Gateway
         if(needs.rescueOnly&&gateway!=null&&!gatewayPaused())return gateway
         val proven=direct.filter{health.verified(it.provider.id)}
-        val ranked=proven.map{it to measured(it,needs)*modelScore(it,needs)}
-        val best=ranked.maxWithOrNull(compareBy<Pair<Route.Direct,Double>>{it.second}.thenBy{-health.lastUsed(it.first.provider.id,it.first.model.id)})
         val paused=gatewayPaused()
-        if(best!=null&&(gateway==null||best.second>measuredGateway(needs)*(if(paused)0.1 else 1.0)))return best.first
+        if(proven.isNotEmpty()){
+            val ranked=proven.map<Route.Direct,Pair<Route,Double>>{it to measured(it,needs)*modelScore(it,needs)}+
+                listOfNotNull(gateway?.takeUnless{paused}?.let{it to measuredGateway(needs)})
+            compared(ranked.sortedByDescending{it.second}.take(4).joinToString(" · "){(route,score)->
+                val id=if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY
+                id+" "+String.format(java.util.Locale.ROOT,"%.2f",score)+(health.firstTokenMs(id)?.let{String.format(java.util.Locale.ROOT," (%.1f s)",it/1000)}?:"")})
+            // Scores this close differ by less than one answer to the next. Among such equals the one asked longest ago
+            // goes first, which spreads the free allowances and keeps every measurement current. A clearly better route always wins.
+            val equal=ranked.maxOf{it.second}*COMPARABLE
+            return ranked.filter{it.second>=equal}.minWithOrNull(compareBy<Pair<Route,Double>>{(route,_)->
+                health.askedAt(if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY)}.thenByDescending{it.second})?.first
+        }
         // A gateway that just failed is asked again only when nothing else can take the question.
         return gateway.takeUnless{paused}?:direct.maxByOrNull{measured(it,needs)*modelScore(it,needs)}?:gateway
     }
@@ -217,12 +233,14 @@ internal class PublicInferenceEngine(
         }
         providers.forEach{directory.refresh(it)}
         val skip=HashSet<String>()
+        val tried=HashSet<String>()
         var refusals=0
         var refusal:InferenceFailure?=null
         var gatewayFailure:IOException?=null
         var last:IOException?=null
         while(true){
-            val route=next(needs,skip)?:break
+            var compared=""
+            val route=next(needs,skip,tried,MAX_ROUTES-refusals){compared=it}?:break
             // Said only when another route is really asked; the last refusal ends the answer itself.
             refusal?.let{emit(ChatEvent.Stage("provider_connecting",refused=it))}
             refusal=null
@@ -234,7 +252,9 @@ internal class PublicInferenceEngine(
             try{
                 events.collect{event->
                     if(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty())visible=true
-                    emit(if(event is ChatEvent.Done&&refusals>0&&route is Route.Gateway)event.copy(nativeAudit=event.nativeAudit+("Fallback used" to "true")) else event)
+                    emit(if(event is ChatEvent.Done)event.copy(nativeAudit=event.nativeAudit+
+                        (if(refusals>0&&route is Route.Gateway)mapOf("Fallback used" to "true") else emptyMap())+
+                        (if(compared.isNotEmpty())mapOf(NativeResponseAudit.ROUTES to compared) else emptyMap())) else event)
                 }
                 return@flow
             }catch(e:IOException){
@@ -246,7 +266,7 @@ internal class PublicInferenceEngine(
                 last=e
                 when(route){
                     is Route.Gateway->{gatewayFailure=e;skip+=PublicProviderHealth.GATEWAY}
-                    is Route.Direct->skip+=key(route.provider,route.model)
+                    is Route.Direct->{tried+=route.provider.id;skip+=key(route.provider,route.model)}
                 }
             }
             if(++refusals>=MAX_ROUTES)break
@@ -277,13 +297,15 @@ internal class PublicInferenceEngine(
     /** Whether the gateway or a public endpoint certainly produced no answer. */
     private fun refused(e:IOException):Boolean=when(e){
         is RouteRefused->true
-        is ApiFailure->!e.accepted&&e.status in setOf(401,402,403,404,408,425,429,500,502,503,504)
+        // The gateway turning down a shape or size says nothing about what another route can hold.
+        is ApiFailure->!e.accepted&&(e.status in QUESTION_REFUSALS||e.status in setOf(401,402,403,404,408,425,429,500,502,503,504))
         else->BackendNetworkErrors.neverConnected(e)
     }
     /** [streamed] false: the reply arrives in one piece, so its timing says nothing about a first token. */
     private fun timedGateway(gateway:()->Flow<ChatEvent>,streamed:Boolean):Flow<ChatEvent> = flow{
         val started=monotonicMs()
         var first:Long?=null
+        health.asked(PublicProviderHealth.GATEWAY)
         try{
             gateway().collect{event->
                 if(first==null&&(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty()))first=monotonicMs()-started
@@ -415,13 +437,13 @@ internal class PublicInferenceEngine(
         fun framed(frame:NativeActionFrame,result:ChatEvent.Done,request:okhttp3.Request):ChatEvent.Done{
             val done=proposed(NativeTurnProtocol.framed(frame,result,route.provider.id){visible,directive->
                 if(rounds.get()<MAX_CONTINUATIONS)({observations->continuedText(request,visible,directive,observations,frame)}) else null})
-            if(done.actionTurn!=null)health.proposed(route.provider.id,route.model.id,true)
-            else if(done.reply!=result.reply)health.proposed(route.provider.id,route.model.id,false)
+            if(done.actionTurn?.calls?.any{it.directive!=null}==true)health.proposed(route.provider.id,route.model.id,true)
+            else if(done.actionTurn!=null||done.reply!=result.reply)health.proposed(route.provider.id,route.model.id,false)
             return done
         }
-        private fun continuedText(previous:okhttp3.Request,visible:String,directive:NativeActionDirective,observations:List<NativeActionTurn.Observation>,frame:NativeActionFrame):Flow<ChatEvent>{
+        private fun continuedText(previous:okhttp3.Request,visible:String,directive:NativeActionDirective?,observations:List<NativeActionTurn.Observation>,frame:NativeActionFrame):Flow<ChatEvent>{
             val next=if(rounds.incrementAndGet()<MAX_CONTINUATIONS)frame.next() else null
-            val request=wire.continuedText(previous,visible.ifBlank{"Requesting Aksara action "+directive.action+"."},NativeTurnProtocol.resultsTurn(directive,disclosed(observations),next))
+            val request=wire.continuedText(previous,visible.ifBlank{NativeTurnProtocol.requested(directive)},NativeTurnProtocol.resultsTurn(directive,disclosed(observations),next))
             return NativeTurnProtocol.filtered(exchange(route,request,needs){done(it,request)},next?:NativeActionFrame(emptyList())){result->
                 if(next!=null)framed(next,result,request) else result.copy(reply=NativeActionFrame.stripControl(result.reply))}
         }
@@ -503,9 +525,11 @@ internal class PublicInferenceEngine(
     companion object {
         private const val FUNCTIONS="functions"
         private const val SEARCH="web.search"
-        /** Routes one question may try in total, the gateway included. */
-        const val MAX_ROUTES=4
+        private const val READ="web.read"
+        /** Attempts one question may use: enough for the gateway and every public provider to be asked once. */
+        val MAX_ROUTES=PublicProviderCatalog.ids.size+1
         const val MAX_CONTINUATIONS=4
+        private const val COMPARABLE=0.8
         private const val PACING_MS=1_000L
         private const val ANSWER_TOKENS=2_048
         private const val FULL_PROMPT_CHARS=19_000
@@ -542,7 +566,8 @@ internal class PublicInferenceEngine(
                 health=PublicProviderHealth(save={prefs.edit().putString("health",it).apply()},restored=prefs.getString("health",null)),
                 directory=PublicModelDirectory(wire::models,CoroutineScope(SupervisorJob()+Dispatchers.IO),
                     save={id,row->prefs.edit().putString("models."+id,row).apply()},restored={prefs.getString("models."+it,null)}),
-                wire=wire,sharing=sharing,ratings=ratings)
+                wire=wire,sharing=sharing,ratings=ratings,
+                gatewayRoutes=GatewayRouteMemory(save={prefs.edit().putString("gatewayRoutes",it).apply()},restored=prefs.getString("gatewayRoutes",null),ratings={ratings(it,"")}))
         }
     }
 }

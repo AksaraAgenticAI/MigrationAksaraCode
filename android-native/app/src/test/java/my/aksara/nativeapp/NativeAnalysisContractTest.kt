@@ -26,6 +26,10 @@ class NativeAnalysisContractTest{
         payload.getJSONObject("nativeAnalysis").getJSONObject("dispatch").put("scope","unverified")
         assertFalse(NativeResponseAudit.parse(payload).containsKey("Dispatch text bytes"))
     }
+    @Test fun gatewayComparisonNamesKnownProvidersAndNumbersOnly(){
+        val payload=JSONObject("""{"routing":{"compared":[{"provider":"groq","tries":12,"failed":2,"responseMs":400},{"provider":"gemini","tries":0},{"provider":"secret text","tries":2}]}}""")
+        assertEquals("groq (0.4 s, 12 tries, 2 failed) · gemini (untried)",NativeResponseAudit.parse(payload)["Gateway providers compared"])
+    }
     @Test fun evidenceLinksRejectUnknownSourceAndUnsafeUrl(){
         val payload=JSONObject("""{"evidenceGraph":{"sources":[{"id":"s1","url":"https://example.org/a","title":"Source"},{"id":"s2","url":"http://bad.test","title":"Bad"}],"claims":[{"id":"c1","text":"Claim","edges":[{"source":"s1","relation":"cited"},{"source":"s2","relation":"cited"},{"source":"s3","relation":"lexical_overlap"}]}]}}""")
         assertEquals(1,NativeEvidenceLinks.parse(payload,setOf("https://example.org/a")).size)

@@ -9,6 +9,7 @@ const Mesh=require("../aksara-adaptive-mesh");
 const Potential=require("../aksara-native-provider-potential");
 const Upload=require("./aksara-large-upload");
 const {boundedText,nativeReplyLimit}=require("./aksara-transport");
+const PublicUrl=require("../aksara-public-url");
 const {PROTECTED,PRIVATE}=require("./native-privacy");
 
 const ORIGIN="https://aksara-native-gateway.netlify.app";
@@ -93,9 +94,7 @@ function validate(p){
  const taskInference=p.adaptiveTaskInference===true;
  const modernPoolRequested=p.equalProviderPool===true&&purpose==="chat"&&(p.nativeSynthesis!==true||taskInference);
  const equalPool=modernPoolRequested&&n.equalProviderPool===true;
- // Definition-only exception for ordinary inference; public/connector and synthesis checks are unchanged.
- const credentialDefinition=/^(?:apa itu|apakah maksud|what is|what are|explain|terangkan|jelaskan)\s+(?:(?:a|an)\s+)?(?:api keys?|passwords?|kata laluan|private keys?|access keys?|seed phrases?|recovery codes?|credentials?|otp|pin number)[?.!]*$/i;
- const modelBlocked=PROTECTED.test(q)&&!(equalPool&&credentialDefinition.test(q.trim()));
+ const modelBlocked=PROTECTED.test(q);
  const inferenceBlocked=equalPool?modelBlocked:PRIVATE.test(q);
  const privateContext=n.private===true||PRIVATE.test(q)||!!(history.length||episode||notes||summary||doc||ideas.length||media.length||files.length||purpose==="summary"||purpose==="reflection"||purpose==="semantic"||purpose==="benchmark");
  const requested=Array.isArray(n.providers)?[...new Set(n.providers.filter(x=>Mesh.CHAT_PROVIDERS.includes(x)))]:[];
@@ -144,7 +143,7 @@ function validate(p){
  const semanticWeb=equalPool&&p.nativeIntentRouting===true&&!p.nativeIntentResolved&&!p.nativeSynthesis;
  let observations=null;
  if(Object.hasOwn(p,"nativeResults")){
-  if(!semanticWeb||!contextFallback||taskInference||episode||doc||media.length||files.length||
+  if(!semanticWeb||!contextFallback||taskInference||episode||
      p.publicEvidence||p.calculatorOnly||p.inlineMemoryNonce)
    throw fail(400,"Native result requires authorized Adaptive chat.");
   observations=nativeResults(p,providers);
@@ -159,7 +158,11 @@ function validate(p){
  // carrying no history, memory, attachment or guide. It is a protocol flag, never inferred from wording.
  const publicQuery=p.publicEvidence===true&&webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&
     !history.length&&!episode&&!doc&&!media.length&&!files.length&&q.length>=4&&q.length<=180?q:null;
- const search=!!publicQuery;
+ // The same isolated grant for one page: an explicit field that must be an address the question itself carries.
+ const publicPage=p.publicEvidence===true&&webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&
+    !history.length&&!episode&&!doc&&!media.length&&!files.length&&typeof p.publicPage==="string"&&q.includes(p.publicPage)?PublicUrl.safeUrl(p.publicPage):null;
+ if(p.publicPage!==undefined&&!publicPage)throw fail(400,"A public page needs one public HTTPS address.");
+ const search=!!publicQuery&&!publicPage;
  const webQuery=publicQuery||q.slice(0,180);
  // This only affects answer planning after actual admission; never a grant
  // for attachments, tools, web access or a second inference recipient.
@@ -175,7 +178,7 @@ function validate(p){
  const synthesis=p.nativeSynthesis===true;
  const providerManagedOutput=purpose==="chat"&&!synthesis&&p.calculatorOnly!==true&&n.outputBudgetMode==="provider";
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget);
- return {q,purpose,observations,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),knowledgeIds:Brain.validIds(p.knowledgeIds),benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,episode,ideas,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,imageFallback,documentFallback,providers,url:null,crawl:false,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,format,preferred,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,taskInference,taskRoute};
+ return {q,purpose,routeMemory:require("../aksara-native-runtime-v5").readMemory(p.adaptiveRouteMemory,Mesh.CHAT_PROVIDERS),observations,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),knowledgeIds:Brain.validIds(p.knowledgeIds),benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,episode,ideas,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,imageFallback,documentFallback,providers,url:publicPage,crawl:false,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,format,preferred,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,taskInference,taskRoute};
 }
 function response(status,data){return {statusCode:status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Access-Control-Allow-Origin":Credentials.env().ALLOWED_ORIGIN||ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"},body:status===204?"":JSON.stringify({...data,nativeProtocol:1})};}
 function throttle(ip,purpose="chat",now=Date.now(),buckets=rate){

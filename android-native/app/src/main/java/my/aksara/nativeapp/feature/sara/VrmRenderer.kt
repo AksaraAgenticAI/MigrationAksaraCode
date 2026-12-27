@@ -34,9 +34,9 @@ internal class VrmRenderer(private val model: VrmModel) {
         program = link(VrmShaders.VERTEX, VrmShaders.FRAGMENT)
         white = flat(-1); black = flat(0xFF000000.toInt())
         // Colours are stored for the eye and read as light; directions and widths are plain numbers.
-        val data = HashSet<Int>(); model.materials.forEach { data += it.normalMap; data += it.outlineMap }
+        val data = HashSet<Int>(); model.materials.forEach { data += it.normalMap; data += it.outlineMap; data += it.detailMap }
         val drawn = model.draws.map { it.material }.toSet()
-        val used = model.materials.filterIndexed { i, _ -> i in drawn }.flatMap { listOf(it.baseMap, it.shadeMap, it.glowMap, it.normalMap, it.matcap, it.outlineMap) }.toSet()
+        val used = model.materials.filterIndexed { i, _ -> i in drawn }.flatMap { listOf(it.baseMap, it.shadeMap, it.glowMap, it.normalMap, it.matcap, it.outlineMap, it.detailMap) }.toSet()
         side = VrmModel.textureSide(textures.indices.filter { it in used }.mapNotNull { i -> model.image(model.textures[i])?.let(::measured) })
         for (i in textures.indices) if (i in used) textures[i] = texture(model.textures[i], i in data)
         shapes = model.geometries.map(::geometry)
@@ -106,15 +106,17 @@ internal class VrmRenderer(private val model: VrmModel) {
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, s.moving); GL.glBufferData(GL.GL_ARRAY_BUFFER, into.size * 4, s.fresh, GL.GL_DYNAMIC_DRAW)
     }
 
-    /** Draws a frame of [width] by [height]. [light] is the colour of the light, so she belongs to the wallpaper behind her. */
-    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, fade: Float) {
+    /** Draws a frame of [width] by [height]. [light] is the colour of the light and [world] tells where it comes from, so she belongs to the wallpaper behind her. */
+    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, world: SaraWorld, fade: Float) {
         express(rig)
         GL.glViewport(0, 0, width, height); GL.glClearColor(0f, 0f, 0f, 0f); GL.glDepthMask(true); GL.glColorMask(true, true, true, true); GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
         GL.glUseProgram(program); GL.glEnable(GL.GL_DEPTH_TEST); GL.glDepthFunc(GL.GL_LEQUAL)
         val aim = SaraCamera.of(rig, width.toFloat() / height, shot)
         GL.glUniformMatrix4fv(at("camera"), 1, false, aim.lens, 0); GL.glUniformMatrix4fv(at("view"), 1, false, aim.view, 0)
-        GL.glUniform3f(at("toLight"), -.40f, .52f, .755f); GL.glUniform3fv(at("light"), 1, light, 0); GL.glUniform2f(at("fade"), if (fade <= 0) -2f else 0f, if (fade <= 0) -1f else fade * height)
-        for ((unit, name) in listOf("baseMap", "shadeMap", "glowMap", "normalMap", "matcap", "bones", "widthMap").withIndex()) GL.glUniform1i(at(name), unit)
+        GL.glUniform3fv(at("toLight"), 1, world.toLight, 0); GL.glUniform3fv(at("rim"), 1, world.rim, 0); GL.glUniform1f(at("fall"), world.fall)
+        // What an eye mirrors stays where the light is while the eye turns under it.
+        GL.glUniform2f(at("slide"), (world.toLight[0] + .40f) * .012f - rig.lookLeft * .010f, -(world.toLight[1] - .52f) * .012f + rig.lookUp * .008f); GL.glUniform3fv(at("light"), 1, light, 0); GL.glUniform2f(at("fade"), if (fade <= 0) -2f else 0f, if (fade <= 0) -1f else fade * height)
+        for ((unit, name) in listOf("baseMap", "shadeMap", "glowMap", "normalMap", "matcap", "bones", "widthMap", "detailMap").withIndex()) GL.glUniform1i(at(name), unit)
         model.skins.forEachIndexed { i, skin ->
             rig.joints(skin, matrices[i]); val b = upload[i]; b.position(0); b.put(matrices[i]).position(0)
             bind(5, boneMaps[i]); GL.glTexSubImage2D(GL.GL_TEXTURE_2D, 0, 0, 0, 4, skin.joints.size, GL.GL_RGBA, GL.GL_FLOAT, b)
@@ -133,7 +135,8 @@ internal class VrmRenderer(private val model: VrmModel) {
         if (m.twoSided && !line) GL.glDisable(GL.GL_CULL_FACE) else { GL.glEnable(GL.GL_CULL_FACE); GL.glCullFace(if (line) GL.GL_FRONT else GL.GL_BACK) }
         if (m.blend == VrmBlend.BLEND) { GL.glEnable(GL.GL_BLEND); GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE_MINUS_SRC_ALPHA) } else GL.glDisable(GL.GL_BLEND)
         GL.glDepthMask(m.writesDepth)
-        bind(0, map(m.baseMap, white)); bind(1, map(m.shadeMap, white)); bind(2, map(m.glowMap, white)); bind(3, map(m.normalMap, black)); bind(4, map(m.matcap, black)); bind(6, map(m.outlineMap, white))
+        bind(0, map(m.baseMap, white)); bind(1, map(m.shadeMap, white)); bind(2, map(m.glowMap, white)); bind(3, map(m.normalMap, black)); bind(4, map(m.matcap, black)); bind(6, map(m.outlineMap, white)); bind(7, map(m.detailMap, black))
+        GL.glUniform1i(at("detail"), if (textures.getOrElse(m.detailMap) { 0 } != 0) m.detail!!.ordinal + 1 else 0)
         if (g.skin >= 0) bind(5, boneMaps[g.skin])
         GL.glUniform1i(at("skinned"), if (g.skin >= 0) 1 else 0); GL.glUniformMatrix4fv(at("place"), 1, false, rig.world, g.node * 16)
         GL.glUniform4fv(at("base"), 1, m.base, 0); GL.glUniform3fv(at("shade"), 1, m.shade, 0); GL.glUniform3fv(at("glow"), 1, m.glow, 0)

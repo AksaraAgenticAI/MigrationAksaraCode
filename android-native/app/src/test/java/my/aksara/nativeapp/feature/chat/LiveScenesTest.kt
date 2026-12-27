@@ -92,6 +92,32 @@ class LiveScenesTest {
         assertTrue(scene.lid(0) > .95f)
     }
 
+    /** It answers for as long as the hand is there, a little to a tap, and goes on to the next one with the hand. */
+    @Test fun aHandIsFollowedFromOneKittenToTheNext() {
+        val scene = KittenScene(); var time = 100.0; scene.feel(13.0, false); scene.advance(time, null)
+        var before = scene.pose.clone(); var lids = FloatArray(5) { scene.lid(it) }
+        fun hold(seconds: Double, x: Float?, y: Float = 0f) { repeat((seconds * 60).toInt()) {
+            time += 1 / 60.0; scene.advance(time, if (x == null) null else floatArrayOf(x, y))
+            for (i in before.indices) assertTrue("a head jumps", abs(scene.pose[i] - before[i]) < .2f)
+            for (i in kittens) assertTrue("a lid jumps by ${abs(scene.lid(i) - lids[i])}", abs(scene.lid(i) - lids[i]) < .2f)
+            before = scene.pose.clone(); lids = FloatArray(5) { scene.lid(it) }
+        } }
+        hold(5.0, 898f, 373f); assertTrue("still closed after five seconds", scene.lid(0) > .95f)
+        assertTrue("the other one is awake", kittens.filter { it != 0 && it != 2 }.any { scene.lid(it) < .3f })
+        hold(1.2, 900f, 1130f); assertTrue("the next one", scene.lid(2) > .95f)
+        hold(3.0, null); val tap = KittenScene(); tap.feel(13.0, false); tap.advance(500.0, null)
+        for (n in 1..3) tap.advance(500 + n / 30.0, floatArrayOf(898f, 373f))
+        assertTrue("only a little to a tap: ${tap.lid(0)}", tap.lid(0) < .9f)
+    }
+    @Test fun theStrokedSideAnswersFirstAndFadesWhenTheHandIsGone() {
+        for (rate in listOf(30, 60, 120)) {
+            val petted = Petted(); repeat(rate) { petted.step(1.0 / rate, true, -96.0, -120.0, 8.0, 1) }
+            assertTrue(petted.left > petted.right && petted.roll < 0 && petted.ease in .85..1.0)
+            repeat(rate) { petted.step(1.0 / rate, true, 96.0, -120.0, 8.0, 1) }; assertTrue(petted.right > petted.left && petted.roll > 0)
+            repeat(rate * 3) { petted.step(1.0 / rate, false, 0.0, 0.0, 0.0, 1) }; assertTrue(petted.ease < .01 && abs(petted.roll) < .001 && petted.left < .001)
+        }
+    }
+
     private fun KittenScene.live(seconds: Int, hour: Double, music: Boolean = false, finger: FloatArray? = null, each: () -> Unit) {
         feel(hour, music)
         for (n in 0 until 30 * seconds) { advance(200 + n / 30.0, finger); if (n > 90) each() }

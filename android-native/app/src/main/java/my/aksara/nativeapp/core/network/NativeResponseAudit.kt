@@ -4,8 +4,13 @@ import org.json.JSONObject
 
 /** Safe numerical/enum telemetry only. No claims, URL, prompts, or private text. */
 internal object NativeResponseAudit {
+    const val ROUTES="Routes compared"
+    const val GATEWAY_ROUTES="Gateway providers compared"
+    private const val FALLBACK="Fallback used"
+    /** Why the answering route was chosen. A follow-up after an action goes back to that same route and compares nothing. */
+    fun choice(audit:Map<String,String>)=audit.filter{(key,value)->key==ROUTES||key==GATEWAY_ROUTES||key==FALLBACK&&value=="true"}
     fun parse(item:JSONObject):Map<String,String> = buildMap {
-        (item.opt("fallbackUsed") as? Boolean)?.let{put("Fallback used",it.toString())}
+        (item.opt("fallbackUsed") as? Boolean)?.let{put(FALLBACK,it.toString())}
         val a=item.optJSONObject("nativeAnalysis")
         val prompt=a?.optJSONObject("prompt")
         fun number(label:String,obj:JSONObject?,key:String){if(obj!=null&&obj.has(key)&&!obj.isNull(key)){val n=obj.optInt(key,-1);if(n in 0..200000)put(label,n.toString())}}
@@ -18,6 +23,17 @@ internal object NativeResponseAudit {
                 val status=row.optString("status")
                 if(provider in NativeRequestPolicy.memoryProposalProviders&&status in setOf("evidence_returned","no_verified_evidence","unavailable"))put("Research attempt "+provider,status)
             }
+        }
+        // In the order the gateway asked them; an instance that has just started has measured nothing yet.
+        routing?.optJSONArray("compared")?.let{rows->
+            (0 until minOf(rows.length(),6)).mapNotNull{i->
+                val row=rows.optJSONObject(i)?:return@mapNotNull null
+                val id=row.optString("provider").takeIf{it in NativeRequestPolicy.memoryProposalProviders}?:return@mapNotNull null
+                val tries=row.optInt("tries",0).takeIf{it in 1..1000}?:return@mapNotNull "$id (untried)"
+                val wait=row.optLong("responseMs",0).takeIf{it in 1..600_000}?.let{String.format(java.util.Locale.ROOT,"%.1f s, ",it/1000.0)}.orEmpty()
+                val failed=row.optInt("failed",0).takeIf{it in 1..tries}?.let{", $it failed"}.orEmpty()
+                "$id ($wait$tries tries$failed)"
+            }.takeIf{it.isNotEmpty()}?.let{put(GATEWAY_ROUTES,it.joinToString(" · "))}
         }
         val outputBudget=item.optJSONObject("outputBudget")
         outputBudget?.optString("source")?.takeIf{it in setOf("provider_default","model_metadata","request_grant","model_and_grant","legacy_grant")}?.let{put("Output budget source",it)}

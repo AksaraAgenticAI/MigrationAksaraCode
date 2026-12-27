@@ -716,7 +716,7 @@ internal object McpChatTools {
             val candidate = candidates[index.toInt()]
             val frozen = args.toString()
             val approvedPublicFetch=publicFetchAllowed(candidate.server,candidate.tool.name,args,publicLinks)
-            if (frozen.length > 12000 || (!approvedPublicFetch&&(if(privateDialogue)protectedData(frozen)||Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(frozen) else NativeSemanticRetrieval.isPrivate(frozen))) ||
+            if (frozen.length > 12000 || (!approvedPublicFetch&&(Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(frozen)||if(privateDialogue)protectedData(frozen) else NativeSemanticRetrieval.isPrivate(frozen))) ||
                 runCatching { McpArgumentSchema.validate(args, candidate.tool.inputSchema) }.isFailure) {
                 failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The MCP parameters are invalid or contain protected data.","Parameter MCP tidak sah atau mengandungi data yang dilindungi."); break
             }
