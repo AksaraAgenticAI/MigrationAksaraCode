@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PrivacyAndEvidenceBoundaryTest {
-    /** The gateway runs the same cases in tests/privacy-cases.test.cjs. */
+    /** The gateway runs the same cases in gateway/tests/aksara-native-gateway.test.cjs. */
     @Test fun valuesAreProtectedAndTheWordsOfATopicNeverAre(){
         val cases=org.json.JSONObject(java.io.File("../../tests/privacy-cases.json").readText())
         fun of(kind:String)=cases.getJSONArray(kind).let{a->(0 until a.length()).map{a.getString(it)}}

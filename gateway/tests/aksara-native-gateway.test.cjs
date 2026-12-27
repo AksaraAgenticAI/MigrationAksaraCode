@@ -2662,3 +2662,12 @@ test("a search with no source and a page that cannot be read still let the provi
   }
  }finally{global.fetch=oldFetch;dns.resolve4=oldLookup;if(oldFree===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=oldFree;}
 });
+
+const cases=require("../../tests/privacy-cases.json");
+const {PROTECTED,PRIVATE}=require("../netlify/functions/lib/native-privacy.js");
+// The same cases run against the Android detector in PrivacyAndEvidenceBoundaryTest.
+test("the gateway protects values and never the words of a topic",()=>{
+ for(const q of cases.protected){assert.equal(PROTECTED.test(q),true,q);assert.equal(PRIVATE.test(q),true,q);}
+ for(const q of cases.contact){assert.equal(PROTECTED.test(q),false,q);assert.equal(PRIVATE.test(q),true,q);}
+ for(const q of cases.ordinary)assert.equal(PRIVATE.test(q),false,q);
+});
