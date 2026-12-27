@@ -19,8 +19,8 @@ import android.os.HandlerThread
 import android.view.Choreographer
 import java.util.ArrayDeque
 
-/** How she is shown in one place. [light] is the light of what is behind her; [fade] is the part at the bottom where she dissolves. */
-internal class SaraLook(val shot: SaraShot, val fade: Float, val light: FloatArray, val pace: Long = 15_000_000L)
+/** How she is shown in one place. [world] is what is behind her; [fade] is the part at the bottom where she dissolves. */
+internal class SaraLook(val shot: SaraShot, val fade: Float, val world: SaraWorld, val pace: Long = 15_000_000L)
 
 /**
  * Draws a character on a thread of its own and hands over each frame as a [Bitmap] that never leaves the graphics
@@ -69,8 +69,9 @@ internal class SaraStage(context: Context, private val source: SaraSource, priva
         val seconds = if (last == 0L) 1 / 60f else ((now - last) / 1e9f).coerceIn(.001f, .1f); last = now
         val body = rig!!
         if (moving) cue(actor)
+        val world = look.world; world.advance(moving); body.blow(world.gust, world.seconds)
         body.apply(actor.advance(if (moving) seconds else 0f), seconds)
-        renderer!!.draw(body, width, height, look.shot, FloatArray(3) { look.light[it] * actor.tint[it] }, look.fade)
+        renderer!!.draw(body, width, height, look.shot, FloatArray(3) { world.light[it] * actor.tint[it] }, world, look.fade)
         // The picture is complete before anybody else reads it.
         GLES30.glFinish()
         if (!EGL14.eglSwapBuffers(display, surface)) {

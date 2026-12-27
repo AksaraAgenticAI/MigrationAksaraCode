@@ -55,7 +55,7 @@ import java.io.File
 private val liveEpoch = System.nanoTime()
 
 /** The live clock in seconds. The scenes wrap their own cycles, so motion never jumps. */
-private fun liveSeconds(now: Long): Double = (now - liveEpoch).coerceAtLeast(0L) / 1e9
+internal fun liveSeconds(now: Long): Double = (now - liveEpoch).coerceAtLeast(0L) / 1e9
 
 /** Where a finger is on the window, for the wallpaper only. Read when a frame is drawn, so moving it composes nothing. */
 internal object LiveTouch {

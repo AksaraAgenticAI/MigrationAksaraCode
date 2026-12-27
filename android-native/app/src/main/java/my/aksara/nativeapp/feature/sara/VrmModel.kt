@@ -25,8 +25,8 @@ internal class VrmShape(val mesh: Int, val target: Int, val weight: Float)
 internal class VrmExpression(val shapes: List<VrmShape>, val coversBlink: Boolean, val coversMouth: Boolean)
 internal class VrmCollider(val node: Int, val from: FloatArray, val to: FloatArray?, val radius: Float)
 internal class VrmJoint(val node: Int, val child: Int, val stiffness: Float, val gravity: FloatArray, val drag: Float, val radius: Float)
-/** Joints from the root to the tip, and what they may not pass through. */
-internal class VrmSpringChain(val joints: List<VrmJoint>, val colliders: List<VrmCollider>)
+/** Joints from the root to the tip, and what they may not pass through. [airy] is hair and cloth, which a wind moves; the body is not. */
+internal class VrmSpringChain(val joints: List<VrmJoint>, val colliders: List<VrmCollider>, val airy: Boolean = true)
 /** How far the eyes turn, in degrees: to the nose, to the ear, down, up. */
 internal class VrmGaze(val bones: Boolean, val inner: Float, val outer: Float, val down: Float, val up: Float)
 
@@ -270,10 +270,11 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                     val colliders = g.optJSONArray("colliderGroups").ints().flatMap { groups.getOrElse(it) { emptyList() } }
                     val power = g.float("gravityPower", 0f); val pull = g.xyz("gravityDir", -1f).also { for (i in 0..2) it[i] *= power }
                     fun joint(node: Int, child: Int) = VrmJoint(node, child, g.float("stiffiness", 1f), pull, g.float("dragForce", .4f), g.float("hitRadius", .02f))
+                    val airy = !g.optString("comment").contains("bust", true)
                     val chains = ArrayList<VrmSpringChain>()
                     fun walk(node: Int, sofar: List<VrmJoint>, depth: Int) {
                         val children = nodes[node].optJSONArray("children").ints(); require(depth < 256)
-                        if (children.isEmpty()) chains += VrmSpringChain(sofar + joint(node, -1), colliders)
+                        if (children.isEmpty()) chains += VrmSpringChain(sofar + joint(node, -1), colliders, airy)
                         else { walk(children[0], sofar + joint(node, children[0]), depth + 1); children.drop(1).forEach { walk(it, emptyList(), depth + 1) } }
                     }
                     g.optJSONArray("bones").ints().filter { it in nodes.indices }.forEach { walk(it, emptyList(), 0) }
@@ -289,7 +290,7 @@ internal class VrmModel private constructor(val title: String, val author: Strin
                     val joints = s.objects("joints")
                     VrmSpringChain(joints.dropLast(1).mapIndexed { i, j -> val power = j.float("gravityPower", 0f); val dir = if (j.has("gravityDir")) j.numbers("gravityDir", 3) else floatArrayOf(0f, -1f, 0f)
                         VrmJoint(j.getInt("node").also { require(it in nodes.indices) }, joints[i + 1].getInt("node").also { require(it in nodes.indices) }, j.float("stiffness", 1f), FloatArray(3) { dir[it] * power }, j.float("dragForce", .5f), j.float("hitRadius", 0f)) },
-                        s.optJSONArray("colliderGroups").ints().flatMap { groups[it] })
+                        s.optJSONArray("colliderGroups").ints().flatMap { groups[it] }, !s.optString("name").contains("bust", true))
                 }.filter { it.joints.isNotEmpty() }
             }
         }

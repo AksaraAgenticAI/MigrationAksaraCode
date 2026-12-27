@@ -44,6 +44,11 @@ test("Sara is a body for the voice: drawn on the phone, without a network, a web
  const file=fs.readFileSync(path.join(root,"android-native/app/src/main/assets/sara/sara.vrm"));
  const vrm=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)).toString("utf8")).extensions.VRM;
  assert.equal(vrm.meta.licenseName,"CC0");assert.equal(vrm.meta.commercialUssageName,"Allow");
+ // She feels the wind and the light of the living wallpaper. Its own numbers stay in LiveScenes.kt, which knows nothing of her.
+ const scenes=read("feature/chat/LiveScenes.kt"),world=read("feature/sara/SaraWorld.kt");
+ assert.doesNotMatch(scenes,/SaraWorld|MistWind|KittenLight/);
+ for(const line of ["gusts[0] = cells(-t * .42); gusts[1] = cells(t * .05)","noise(float2(b.x*0.0016, b.y*0.0009)+gusts); gust = gust*gust*1.5+0.10","glow[1] = (1100 + 800 * sin(t * .16))"])assert.ok(scenes.includes(line),line);
+ for(const line of ["a * .0016 - t * .42, b * .0009 + t * .05","n * n * 1.5f + .10f","1100 + 800 * sin(t * .16)"])assert.ok(world.includes(line),line);
  // Where she cannot be drawn the ink speaks again.
  const voice=read("feature/voice/VoiceScreen.kt");
  assert.match(voice,/instead=\{LaunchedEffect\(Unit\)\{bodiless=true\}\}/);assert.match(voice,/VoiceInk\(\{measuredLevel\}/);

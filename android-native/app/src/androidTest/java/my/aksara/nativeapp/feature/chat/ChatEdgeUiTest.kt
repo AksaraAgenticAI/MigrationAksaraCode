@@ -58,7 +58,7 @@ class ChatEdgeUiTest {
     @Test fun saraIsDrawnAndMoves() {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val frames = java.util.concurrent.Semaphore(0)
-        val stage = SaraStage(context, SaraSource(null, 0), SaraLook(SaraShot.WAIST, .1f, floatArrayOf(1f, 1f, 1f)), true, { it.speaking = true; it.mouth[0] = 1f }) { frames.release() }
+        val stage = SaraStage(context, SaraSource(null, 0), SaraLook(SaraShot.WAIST, .1f, SaraWorld(SaraWorld.Scene.PLAIN)), true, { it.speaking = true; it.mouth[0] = 1f }) { frames.release() }
         try {
             stage.size(360, 480); stage.resume()
             assertTrue("no frame", frames.tryAcquire(3, 60, java.util.concurrent.TimeUnit.SECONDS))

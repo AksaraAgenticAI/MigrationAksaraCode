@@ -88,7 +88,7 @@ internal object SongOnStage {
     // The kittens of the wallpaper look at her face while she sings.
     val face=remember{arrayOfNulls<Offset>(1)}
     DisposableEffect(media.playing){LiveSinger.at=if(media.playing)face[0] else null;onDispose{LiveSinger.at=null}}
-    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){saraLight(wallpaper,flat)},if(character.imported)character.name else "Sara",modifier.size(tall*.73f,tall).onGloballyPositioned{
+    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){SaraWorld.of(context,wallpaper,flat)},if(character.imported)character.name else "Sara",modifier.size(tall*.73f,tall).onGloballyPositioned{
         val b=it.boundsInWindow();face[0]=Offset(b.center.x,b.top+b.height*.3f);if(now.playing)LiveSinger.at=face[0]}){her->
         her.cover=shine
         val at=now.position(AksaraMonotonicClock.nowMillis())

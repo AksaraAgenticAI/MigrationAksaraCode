@@ -40,6 +40,11 @@ internal class VrmRig(val model: VrmModel) {
     val shapes: Map<Int, FloatArray> = model.geometries.groupBy { it.mesh }.mapValues { (_, all) -> FloatArray(all.maxOf { it.moves.size }) }.filterValues { it.isNotEmpty() }
     private val springs = model.springs.map { Chain(it) }
     private var rested = false
+    /** Moving air: how strong it blows to the right of the picture, and the time that the flutter in it follows. */
+    private var gust = 0f; private var air = 0.0
+    /** The gust as it reaches her: after a pause the picture may be in another one, and her hair must not jump there. */
+    private var felt = 0f
+    fun blow(gust: Float, seconds: Double) { this.gust = gust; air = seconds }
     /** Metres from the ground to the eyes, at rest. */
     val eyes: Float; val hips: Float
     private var span = 1f
@@ -83,7 +88,7 @@ internal class VrmRig(val model: VrmModel) {
         if (!rested) { springs.forEach { it.rest() }; repeat(90) { step(1 / 60f) }; rested = true }
         else { var left = time; while (left > 1e-4f) { val part = min(left, 1 / 60f); step(part); left -= part } }
     }
-    private fun step(seconds: Float) = springs.forEach { it.step(seconds) }
+    private fun step(seconds: Float) { felt += (gust - felt) * (1 - exp(-3 * seconds)); springs.forEach { it.step(seconds) } }
     /** After a long pause the hair hangs again instead of swinging from where it was. */
     fun settle() { rested = false }
 
@@ -105,7 +110,11 @@ internal class VrmRig(val model: VrmModel) {
         if (a >= 0) bend(a, pitch, left * (if (left > 0) g.outer else g.inner) * radians, 0f)
         if (b >= 0) bend(b, pitch, left * (if (left > 0) g.inner else g.outer) * radians, 0f)
     }
-    private companion object { val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry") }
+    private companion object {
+        /** Against the stiffness of hair, about .5: the strongest gust turns a lock by about ten degrees. */
+        const val WIND = .10f
+        val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry")
+    }
     private fun show(name: String, weight: Float) { model.expressions[name]?.shapes?.forEach { s -> shapes[s.mesh]?.let { if (s.target in it.indices) it[s.target] += s.weight * weight } } }
 
     /** The matrices of a skin, ready for the vertex shader: 16 numbers a joint. */
@@ -116,6 +125,8 @@ internal class VrmRig(val model: VrmModel) {
         private val count = chain.joints.size
         private val axis = FloatArray(count * 3); private val length = FloatArray(count); private val now = FloatArray(count * 3); private val before = FloatArray(count * 3)
         private val dir = FloatArray(3)
+        private val own = model.springs.indexOf(chain) * 1.7
+        private val push = FloatArray(3)
 
         fun measure() = chain.joints.forEachIndexed { i, j ->
             // The last joint has no child: an end seven hundredths of a metre further, as the format says.
@@ -132,12 +143,24 @@ internal class VrmRig(val model: VrmModel) {
         fun rest() = chain.joints.forEachIndexed { i, j -> turnBack(j.node); aim(i, j); for (k in 0..2) { now[i * 3 + k] = world[j.node * 16 + 12 + k] + dir[k] * length[i]; before[i * 3 + k] = now[i * 3 + k] } }
         private fun turnBack(node: Int) { for (k in 0..3) turn[node * 4 + k] = model.turn[node * 4 + k]; spread(node) }
 
+        /** A gust leans on hair and cloth and shakes them a little, each lock in its own time. */
+        private fun feel() {
+            push.fill(0f); if (felt < 1e-3f || !chain.airy) return
+            // Hair gives way to a breath at once and to a storm less and less, so her face stays free.
+            val force = WIND * felt / (1 + .45f * felt)
+            val side = force * (1 + .45 * sin(air * 2.6 + own)).toFloat()
+            // Version 0 is seen from the other side.
+            push[0] = if (model.first) side else -side
+            push[1] = force * .30f * sin(air * 2.2 + own * 1.3).toFloat()
+            push[2] = force * .25f * sin(air * 1.7 + own * .7).toFloat()
+        }
         fun step(seconds: Float) {
+            feel()
             for (i in 0 until count) {
                 val j = chain.joints[i]; if (length[i] < 1e-6f) continue
                 turnBack(j.node); aim(i, j)
                 val x = world[j.node * 16 + 12]; val y = world[j.node * 16 + 13]; val z = world[j.node * 16 + 14]
-                for (k in 0..2) { val a = i * 3 + k; v[k] = now[a] + (now[a] - before[a]) * (1 - j.drag) + dir[k] * j.stiffness * seconds + j.gravity[k] * seconds }
+                for (k in 0..2) { val a = i * 3 + k; v[k] = now[a] + (now[a] - before[a]) * (1 - j.drag) + dir[k] * j.stiffness * seconds + (j.gravity[k] + push[k]) * seconds }
                 hold(x, y, z, length[i])
                 for (c in chain.colliders) keepOut(c, j.radius, x, y, z, length[i])
                 for (k in 0..2) { before[i * 3 + k] = now[i * 3 + k]; now[i * 3 + k] = v[k] }

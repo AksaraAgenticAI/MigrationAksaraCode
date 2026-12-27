@@ -106,14 +106,14 @@ internal class VrmRenderer(private val model: VrmModel) {
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, s.moving); GL.glBufferData(GL.GL_ARRAY_BUFFER, into.size * 4, s.fresh, GL.GL_DYNAMIC_DRAW)
     }
 
-    /** Draws a frame of [width] by [height]. [light] is the colour of the light, so she belongs to the wallpaper behind her. */
-    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, fade: Float) {
+    /** Draws a frame of [width] by [height]. [light] is the colour of the light and [world] tells where it comes from, so she belongs to the wallpaper behind her. */
+    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, world: SaraWorld, fade: Float) {
         express(rig)
         GL.glViewport(0, 0, width, height); GL.glClearColor(0f, 0f, 0f, 0f); GL.glDepthMask(true); GL.glColorMask(true, true, true, true); GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
         GL.glUseProgram(program); GL.glEnable(GL.GL_DEPTH_TEST); GL.glDepthFunc(GL.GL_LEQUAL)
         val aim = SaraCamera.of(rig, width.toFloat() / height, shot)
         GL.glUniformMatrix4fv(at("camera"), 1, false, aim.lens, 0); GL.glUniformMatrix4fv(at("view"), 1, false, aim.view, 0)
-        GL.glUniform3f(at("toLight"), -.40f, .52f, .755f); GL.glUniform3fv(at("light"), 1, light, 0); GL.glUniform2f(at("fade"), if (fade <= 0) -2f else 0f, if (fade <= 0) -1f else fade * height)
+        GL.glUniform3fv(at("toLight"), 1, world.toLight, 0); GL.glUniform3fv(at("rim"), 1, world.rim, 0); GL.glUniform1f(at("fall"), world.fall); GL.glUniform3fv(at("light"), 1, light, 0); GL.glUniform2f(at("fade"), if (fade <= 0) -2f else 0f, if (fade <= 0) -1f else fade * height)
         for ((unit, name) in listOf("baseMap", "shadeMap", "glowMap", "normalMap", "matcap", "bones", "widthMap").withIndex()) GL.glUniform1i(at(name), unit)
         model.skins.forEachIndexed { i, skin ->
             rig.joints(skin, matrices[i]); val b = upload[i]; b.position(0); b.put(matrices[i]).position(0)

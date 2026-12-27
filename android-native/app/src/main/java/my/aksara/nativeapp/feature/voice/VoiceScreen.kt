@@ -97,9 +97,9 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
             VoicePanes(sideBySide=wide,modifier=Modifier.weight(1f),stage={stage->
             if(embodied)Box(stage){
                 val source=remember(character){SaraCharacter.source(context,character)}
-                val light=remember(wallpaper,flatTheme){saraLight(wallpaper,flatTheme)}
+                val world=remember(wallpaper,flatTheme){SaraWorld.of(context,wallpaper,flatTheme)}
                 // She stands beside the kittens. Room is kept for the words, so white letters never lie on a light dress and she does not move when they come.
-                SaraFigure(source,SaraShot.WAIST,.16f,light,if(character.imported)character.name else "Sara",
+                SaraFigure(source,SaraShot.WAIST,.16f,world,if(character.imported)character.name else "Sara",
                     Modifier.align(if(peeking)Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth(if(peeking).78f else 1f).fillMaxHeight().padding(bottom=if(captionsVisible&&!wide)108.dp else 0.dp),
                     instead={LaunchedEffect(Unit){bodiless=true}}){her->
                     val now=said

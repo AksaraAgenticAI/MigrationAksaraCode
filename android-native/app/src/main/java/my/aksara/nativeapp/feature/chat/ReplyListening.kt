@@ -243,7 +243,7 @@ internal suspend fun BringIntoViewRequester.showSpoken(top:Float,bottom:Float,wi
     val flat=aksaraFlatTheme()
     var absent by remember(character){mutableStateOf(false)}
     if(!absent)Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.BottomCenter){
-        SaraFigure(source,SaraShot.BUST,.10f,remember(wallpaper,flat){saraLight(wallpaper,flat)},if(character.imported)character.name else "Sara",Modifier.size(176.dp,152.dp),instead={LaunchedEffect(Unit){absent=true}}){her->
+        SaraFigure(source,SaraShot.BUST,.10f,remember(wallpaper,flat){SaraWorld.of(context,wallpaper,flat)},if(character.imported)character.name else "Sara",Modifier.size(176.dp,152.dp),instead={LaunchedEffect(Unit){absent=true}}){her->
             val said=ReplyListener.saying
             her.speaking=said!=null
             her.mood=said?.mood?:Mood.CALM
