@@ -30,6 +30,7 @@ const {parsePinnedMcpDecision}=require("./lib/native-mcp-decision");
 const {Pool,gemini,providerWindow,modelFor,streamInterruptedText,geminiErrorDetails}=require("./lib/native-gemini");
 const {semanticRank,dedupeSources,researchAll,nativeResearch,publicResearchRequest,cosine}=require("./lib/native-research");
 const {manualProbeAllowed,healthProbeCacheFresh,providerProbePending,healthProbes,probeProviders,freshProbeRows,statusSnapshot,recent,modelBenchmark,probeIds,probeGeminiConnection,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeBudget}=require("./lib/native-health");
+const Ilmu=require("./lib/aksara-ilmu");
 const {handlePinnedMcp,validatePinnedMcp}=require("./lib/native-mcp");
 
 // Short pause only for failed optional unified dispatch; ordinary routing unchanged.
@@ -123,7 +124,7 @@ async function handler(event){
   }
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
-  return response(200,{...statusSnapshot(ai,freeModels,observations),providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:{state:Ilmu.state(),...(Ilmu.ready()?await Ilmu.budget():{})},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
@@ -147,7 +148,7 @@ async function handler(event){
  let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
  const preAdmissionFailures=new Map();
  // What this instance has measured, joined with what the app remembers from others.
- const routes=r.routes=Runtime.turn(r.providers,r.routeMemory);
+ const routes=r.routes=Ilmu.leading(Runtime.turn(r.providers,r.routeMemory));
  const measured=()=>({compared,memory:routes.snapshot(r.providers)});
  // Out of time, or the provider's connection broke. The device records it; it is not shown.
  const interruption=error=>control.signal.aborted||error?.interruption==="timeout"||error?.status===504?"timeout":"upstream";

@@ -26,7 +26,7 @@ test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
  assert.equal(B.REVISION,32);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
- assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
+ assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter","ilmu"]);
  for(const value of ["BYOK","Hybrid","Camera","Lightning Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation","Benchmark","Gemini Live","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
  // Kilo serves Adaptive Chat from the device and no provider is promised to be online.
  assert.match(ALL,/Kilo digunakan oleh Adaptive dalam Chat, bukan oleh agent Cortex/);

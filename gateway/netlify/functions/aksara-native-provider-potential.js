@@ -51,6 +51,7 @@ function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}
    row("openrouter",{reasoning:feature(true,enabled("openrouter"),"free_model_dependent"),multimodal:feature(true,enabled("openrouter")&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","consented_inline_media_catalogue_free_model"),webFetch:feature(true,enabled("openrouter")&&f.toolExecutionEnabled&&yes(env,"AKSARA_OPENROUTER_FETCH_ENABLED",true),"model_dependent"),paidSearch:feature(true,enabled("openrouter")&&f.toolExecutionEnabled&&yes(env,"AKSARA_OPENROUTER_PAID_SEARCH_ENABLED"),"explicit_owner_opt_in"),structuredOutput:feature(true,enabled("openrouter"),"json_object_model_dependent"),functionCalling:feature(true,enabled("openrouter")&&f.toolExecutionEnabled,"bounded_calculator_model_dependent")})
    ,row("sealion",{structuredOutput:feature(true,enabled("sealion"),"gateway_json_validation"),reasoning:feature(true,enabled("sealion")&&Mesh.seaModel(env)===Mesh.SEA_REASONING,"adaptive"),functionCalling:feature(true,enabled("sealion")&&f.toolExecutionEnabled&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT,"bounded_calculator"),embeddings:feature(true,enabled("sealion")&&f.toolExecutionEnabled&&yes(env,"AKSARA_SEALION_EMBEDDINGS_ENABLED"),"public_query_only")})
    ,row("crowllm",{functionCalling:feature(true,enabled("crowllm")&&f.toolExecutionEnabled,"zero_price_model_conditional"),structuredOutput:feature(true,enabled("crowllm"),"gateway_json_validation")})
+   ,row("ilmu",Object.fromEntries(["reasoning","multimodal","structuredOutput","functionCalling","streaming"].map(key=>[key,feature(true,enabled("ilmu"),"documented_owner_token")])))
    ,row("apisfreellm",{reasoning:feature(true,enabled("apisfreellm"),"adaptive_chat"),structuredOutput:feature(true,enabled("apisfreellm"),"openai_compatible")})
    ,row("nararouter",naraFeatures)
    ,{id:"ai_horde",configured:require("./lib/aksara-horde-queue").configured(env),features:{chat:feature(false,false,"queue_only"),imageToImage:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_source_consent"),inpainting:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_mask_consent"),imageGeneration:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_queue_explicit_selection")}}
@@ -101,10 +102,10 @@ function calculation(r,flags){if(!flags.toolExecutionEnabled||r.purpose!=="chat"
  const m=String(r.q||"").trim().match(/^(?:kira|calculate|hitung|berapa)\s*:?\s*([0-9.+*/()% \t-]+)\??$/i);
  if(!m)return null;const value=arithmetic(m[1]);return value===null?null:{expression:m[1].trim(),value};}
 function nativeFunctionProvider(id,env=Credentials.env()){
- return ["gemini","groq","workers_ai","openrouter","crowllm","nararouter"].includes(id)||id==="sealion"&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT;
+ return ["gemini","groq","workers_ai","openrouter","crowllm","nararouter","ilmu"].includes(id)||id==="sealion"&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT;
 }
 function imageProvider(id,env=Credentials.env()){
- return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&(env.AKSARA_FREE_FALLBACKS==="true"||env===Credentials.env()&&Credentials.revision(id)!=="default")&&configured(env,"NARA_API_KEY");
+ return id==="openrouter"||id==="ilmu"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&(env.AKSARA_FREE_FALLBACKS==="true"||env===Credentials.env()&&Credentials.revision(id)!=="default")&&configured(env,"NARA_API_KEY");
 }
 const INLINE_AUDIO_FORMATS=Object.freeze({"audio/mpeg":"mp3","audio/wav":"wav","audio/mp4":"m4a","audio/ogg":"ogg","audio/webm":"webm"});
 function inlineMediaParts(media){
@@ -137,7 +138,8 @@ const MEDIA_WIRES=Object.freeze({
  sealion:{wire:"chat_parts",modalities:["text","image"],catalogue:"selected_metadata"},
  crowllm:{wire:"chat_parts",modalities:["text","image"],catalogue:"selected_metadata"},
  workers_ai:{wire:"binding",modalities:["text","image"],catalogue:"workers_vision"},
- apisfreellm:{wire:"chat_parts",modalities:["text"]}
+ apisfreellm:{wire:"chat_parts",modalities:["text"]},
+ ilmu:{wire:"chat_parts",modalities:["text","image","file"],catalogue:"ilmu"}
 });
 function mediaWire(id){return MEDIA_WIRES[id]||null;}
 function mediaWireAdmission(id,media,files,env=Credentials.env()){

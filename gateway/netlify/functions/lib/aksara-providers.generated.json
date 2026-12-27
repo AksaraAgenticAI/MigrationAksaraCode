@@ -1,5 +1,12 @@
 [
  {
+  "id": "ilmu",
+  "name": "ILMU AI",
+  "access": "Owner Token",
+  "gatewayOrder": 9,
+  "credential": "ILMU_OWNER_TOKEN"
+ },
+ {
   "id": "nararouter",
   "name": "Nara Router",
   "access": "API Key",
