@@ -1,5 +1,6 @@
 "use strict";
-// ILMU AI (Malaysia): the paid main provider, asked first whenever it is available.
+// ILMU AI (Malaysia): the main provider, asked first whenever it is available. It is paid from the owner's credit, and in part by the
+// monthly tokens of a free Claw plan.
 // Its API key stays on the server. By the owner's decision nobody has to prove who they are, so anyone who reaches this
 // gateway can use it: the shared ledger, which holds the daily and monthly limits and the number of requests at once, is
 // what bounds the cost. Without the key, or once the limit is reached, Free Fallback answers alone.
@@ -7,20 +8,28 @@
 const {createHmac,randomUUID}=require("node:crypto");
 const Credentials=require("./adaptive-credentials"),Search=require("./search-guide");
 
-const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash";
-/** RM for one million tokens. */
+const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash",PLAN="ilmu-nemo-nano";
+/** RM for one million tokens. [PLAN] belongs to the owner's Claw plan: ILMU takes its tokens from a monthly allowance, never from
+ * the credit, and refuses it once they are gone. ILMU does not say whether it searches the web. */
 const MODELS=Object.freeze({
  [FAST]:Object.freeze({input:.20,cached:.02,output:1.20,reasoning:false,forcedTools:true,json:true}),
- [REASONING]:Object.freeze({input:.55,cached:.10,output:1.85,reasoning:true,forcedTools:false,json:false,searches:true})
+ [REASONING]:Object.freeze({input:.55,cached:.10,output:1.85,reasoning:true,forcedTools:false,json:false,searches:true}),
+ [PLAN]:Object.freeze({input:0,cached:0,output:0,reasoning:true,forcedTools:true,json:true,plan:true})
 });
-/** Every Thinking Mode is answered by the reasoning model, at its own depth. The fast one does the inner steps that need forced
- * tools or JSON, which the other does not document, and the steps of a project: such a step counts only when it is complete, and
- * within Netlify's 30 seconds a four-page report was ready after 8 on the fast model and never on the other (2026-12-27). */
-const modelFor=({structured=false,project=false}={})=>structured||project?FAST:REASONING;
+/** The ILMU models for one kind of work, best first. The next one is asked only when the allowance of the one before is used up.
+ * Autonomous and Deep Reasoning belong to the reasoning model. Quick Thinking and the inner steps that need forced tools or JSON,
+ * which that model does not document, use the plan first. A picture stays with the models it was tried on. The steps of a project keep
+ * the fast model: such a step counts only when it is complete, and within Netlify's 30 seconds a four-page report was ready after 8
+ * on it and never on the reasoning model (2026-12-27); the plan's model has not been timed. */
+const modelsFor=({structured=false,project=false,picture=false,effort=""}={})=>project?[FAST]:picture?[structured?FAST:REASONING,PLAN]:
+ structured?[PLAN,FAST]:effort==="low"?[PLAN,REASONING]:[REASONING,PLAN];
+const modelFor=kind=>modelsFor(kind)[0];
 const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://api.ilmu.ai/v1/chat/completions",model:FAST});
 // More than ILMU can write before a function has to end (measured: up to some 230 tokens a second). It is not a limit
 // on answers, but an interrupted answer is booked at this size.
 const MAX_OUTPUT_TOKENS=16384;
+/** The monthly allowance of Claw Free. ILMU reports only what is left; a larger plan shows itself by a larger remainder. */
+const PLAN_TOKENS=5e6;
 const MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
 const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
@@ -61,6 +70,7 @@ function shape(body,effort,search=false){
  body.max_tokens=Math.min(body.max_tokens||MAX_OUTPUT_TOKENS,MAX_OUTPUT_TOKENS);
  // Reasoning is counted as output, so a short answer still needs room for it.
  if(model.reasoning)Object.assign(body,{reasoning_effort:effort,max_tokens:Math.max(body.max_tokens,8192)});
+ else delete body.reasoning_effort;
  if(body.tool_choice==="required"&&!model.forcedTools)body.tool_choice="auto";
  if(body.response_format&&!model.json)delete body.response_format;
  // A PDF travels in the same content part as a picture.
@@ -70,12 +80,17 @@ function shape(body,effort,search=false){
   content:message.content.map(part=>part.type==="file"?{type:"image_url",image_url:{url:part.file.file_data}}:part)});
  return body;
 }
-/** What a refused request says: an empty balance or allowance does not come back within a minute, a rate limit does. */
-function refusal(error,response){
- const code=String(response.headers?.get?.("x-ilmu-error-code")||error.errorType||"");
- if(response.status===402||/(?:no_allocation|quota_exhausted)$/.test(code))
-  Object.assign(error,{status:402,reason:"paid_quota_exhausted",retryAfterSeconds:900});
- return error;
+/** What is paid for in one way and runs out together. */
+const poolOf=model=>MODELS[model].plan?"plan":"paid";
+/** Aksara's own limits and ILMU's empty balance or allowance: these close one pool, and the other can still answer. */
+const IP_LIMIT="ip_daily_limit",CLOSED=new Set(["monthly_limit","daily_limit",IP_LIMIT,"paid_quota_exhausted","plan_unavailable"]);
+/** How long a pool that ILMU itself refused is left alone. ILMU does not say when the plan starts again. */
+const CLOSED_SECONDS=Object.freeze({paid:900,plan:3600});
+/** Whether ILMU refused [model] because its pool is empty or not part of the account. A rate limit is neither, and passes by itself. */
+function closes(model,response){
+ if(response.ok)return false;
+ const code=String(response.headers?.get?.("x-ilmu-error-code")||"");
+ return response.status===402||/(?:no_allocation|quota_exhausted)$/.test(code)||poolOf(model)==="plan"&&[403,404].includes(response.status);
 }
 
 const size=value=>Buffer.byteLength(typeof value==="string"?value:JSON.stringify(value??""),"utf8");
@@ -102,8 +117,6 @@ function cost(model,usage,sent=0){
  return Math.ceil((input-cached)*price.input+cached*price.cached+output*price.output+searched);
 }
 
-/** Only this caller's share is used up: ILMU still answers everybody else. */
-const IP_LIMIT="ip_daily_limit";
 const refuse=(status,reason,retryAfterSeconds)=>Object.assign(Error("ILMU "+reason),{status,reason,retryAfterSeconds,preAdmissionHttp:true});
 const ledger={
  // Netlify packs a module function without the packages that only a require() names, so the streaming function
@@ -123,6 +136,15 @@ const ledger={
 // Months follow Malaysia time, like the provider's own billing.
 const local=now=>new Date(now+8*3600000).toISOString(),day=now=>local(now).slice(0,10),month=now=>"month/"+local(now).slice(0,7);
 const untilTomorrow=now=>86400-Math.floor((now+8*3600000)/1000)%86400;
+const untilNextMonth=now=>{const [year,index]=local(now).split("-").map(Number);return Math.ceil((Date.UTC(year,index,1)-8*3600000-now)/1000);};
+/** The record of a month. A new one starts empty, except for what is known about the plan, whose own month begins on another day. */
+async function read(store,key){
+ const entry=await store.getWithMetadata(key,{type:"json",consistency:"strong"});
+ if(entry?.data)return {entry,row:entry.data};
+ const [year,index]=key.slice(6).split("-").map(Number),before="month/"+new Date(Date.UTC(year,index-2,1)).toISOString().slice(0,7);
+ const {plan,closed}=(await store.getWithMetadata(before,{type:"json",consistency:"strong"}))?.data||{};
+ return {entry:null,row:{spent:0,held:{},...(plan?{plan}:{}),...(closed?{closed}:{})}};
+}
 /** Counts a cost in the month and in the day on which it became known. */
 function spend(row,amount,now,ip){
  const today=day(now);
@@ -142,8 +164,7 @@ function network(now){
 async function change(key,action){
  const store=ledger.store();
  for(let attempt=0;attempt<8;attempt++){
-  const entry=await store.getWithMetadata(key,{type:"json",consistency:"strong"});
-  const row=entry?.data||{spent:0,held:{}},result=action(row);
+  const {entry,row}=await read(store,key),result=action(row);
   if((await store.setJSON(key,row,entry?{onlyIfMatch:entry.etag}:{onlyIfNew:true})).modified)return result;
  }
  throw refuse(503,"spending_ledger_busy",5);
@@ -155,13 +176,18 @@ async function within(work){
  try{return await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(refuse(503,"spending_ledger_unavailable",60)),LEDGER_WAIT_MS);})]);}
  finally{clearTimeout(timer);}
 }
-/** Refuses when [amount] more would pass a limit. */
-function admit(row,amount,ip,now){
- if(row.rest>now)throw refuse(503,"resting_after_failure",Math.ceil((row.rest-now)/1000));
- // A request whose end was never recorded may have been charged, so its hold counts as spent.
+/** A request whose end was never recorded may have been charged, so its hold counts as spent. */
+function expire(row,now){
  for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
- const held=Object.values(row.held),today=row.day===day(now),micro=myr=>Math.round(myr*MICRO);
+}
+/** Refuses when [model] cannot be asked now, or when [amount] more would pass a limit. The limits are about money, so the plan has none. */
+function admit(row,model,amount,ip,now){
+ if(row.rest>now)throw refuse(503,"resting_after_failure",Math.ceil((row.rest-now)/1000));
+ expire(row,now);
+ const held=Object.values(row.held),today=row.day===day(now),micro=myr=>Math.round(myr*MICRO),pool=poolOf(model);
  if(held.length>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
+ if(row.closed?.[pool]>now)throw refuse(402,pool==="plan"?"plan_unavailable":"paid_quota_exhausted",Math.ceil((row.closed[pool]-now)/1000));
+ if(pool==="plan")return;
  const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
  if(row.spent+more>micro(limitMyr()))throw refuse(402,"monthly_limit",RECHECK_SECONDS);
  if((today?row.today:0)+more>micro(dailyMyr()))throw refuse(402,"daily_limit",Math.min(RECHECK_SECONDS,untilTomorrow(now)));
@@ -175,7 +201,7 @@ async function reserve(body,now=Date.now()){
  let late=false;
  const work=(async()=>change(key,row=>{
   if(late)throw refuse(503,"spending_ledger_unavailable",60);
-  admit(row,amount,ip,now);
+  admit(row,body.model,amount,ip,now);
   row.held[id]={amount,ip,until:now+MAX_LEASE_MS};
  }))();
  try{await within(work);}
@@ -187,12 +213,58 @@ async function reserve(body,now=Date.now()){
  }
  return hold;
 }
-/** Why ILMU would not answer this caller now, for any instance of the gateway, or null when it can. Sends nothing to ILMU. */
-async function resting(now=Date.now()){
+/** The first refusal that says when this caller can come back: the limits on money belong to a day or month, the plan does not. */
+const telling=refusals=>refusals.find(error=>error.reason!=="plan_unavailable")||refusals[0];
+/** Asks the models in order until one is not refused for an empty pool, and returns its answer. Such a refusal comes before any answer
+ * and costs nothing, so nothing is repeated. [holds] receives every reservation; [send] posts [body] as it then stands. */
+async function ask(body,models,{effort,search=false,holds,stopped=()=>false,send}){
+ const plain={...body},refusals=[];
+ for(const model of models){
+  for(const name of Object.keys(body))delete body[name];
+  shape(Object.assign(body,plain,{model}),effort,search);
+  let hold;
+  try{hold=await reserve(body);}
+  catch(error){if(!CLOSED.has(error.reason))throw error;refusals.push(error);continue;}
+  holds.push(hold);
+  if(stopped()){hold.charged=false;throw new DOMException("Dihentikan","AbortError");}
+  const response=await send(),pool=poolOf(model);
+  if(!closes(model,response)){
+   const left=response.headers?.get?.("x-ilmu-token-balance");
+   if(response.ok&&pool==="plan"&&/^\d+$/.test(left||""))hold.left=Number(left);
+   return response;
+  }
+  void response.body?.cancel?.().catch(()=>{});
+  Object.assign(hold,{charged:false,closed:CLOSED_SECONDS[pool],...(pool==="plan"?{left:response.status===429?0:null}:{})});
+  refusals.push(refuse(402,pool==="plan"?"plan_unavailable":"paid_quota_exhausted",hold.closed));
+ }
+ // Work that is bound to one pool says nothing about ILMU for the other kinds.
+ throw Object.assign(telling(refusals),{onePool:new Set(models.map(poolOf)).size===1});
+}
+/** The first ILMU model for [kind] that would answer this caller now, for any instance of the gateway, or else why none does.
+ * Sends nothing to ILMU. */
+async function open(kind,now=Date.now()){
+ const refusals=[];
  try{
-  const row=(await within((async()=>ledger.store().getWithMetadata(month(now),{type:"json",consistency:"strong"}))()))?.data||{spent:0,held:{}};
-  admit(row,TASK,network(now),now);return null;
- }catch(error){return error.reason||"spending_ledger_unavailable";}
+  const {row}=await within((async()=>read(ledger.store(),month(now)))());
+  for(const model of modelsFor(kind))try{admit(row,model,TASK,network(now),now);return {model};}catch(error){refusals.push(error);}
+  return {reason:telling(refusals).reason};
+ }catch(error){return {reason:error.reason||"spending_ledger_unavailable"};}
+}
+const resting=async(now=Date.now())=>(await open({},now)).reason||null;
+/** What is left of the limits for this caller, in whole percent and never in ringgit, or null when the record cannot be read.
+ * Today is the tighter of the limit for everybody and the one for this network. The plan appears once ILMU has reported it. */
+async function usage(now=Date.now()){
+ try{
+  const {row}=await within((async()=>read(ledger.store(),month(now)))());
+  expire(row,now);
+  // Less than one small step can use counts as nothing.
+  const share=(spent,myr)=>myr*MICRO-spent<=TASK?0:Math.max(1,Math.min(100,Math.floor(100-spent*100/(myr*MICRO)))),today=row.day===day(now);
+  const paid=!(row.closed?.paid>now),plan=row.plan,open=!(row.closed?.plan>now);
+  return {paid,
+   today:{left:Math.min(share(today?row.today:0,dailyMyr()),share(today?row.ips[network(now)]||0:0,perIpMyr())),resetSeconds:untilTomorrow(now)},
+   month:{left:share(row.spent,limitMyr()),resetSeconds:untilNextMonth(now)},
+   ...(plan?{plan:{left:open&&plan.left>0?Math.max(1,Math.min(100,Math.floor(plan.left*100/plan.of))):0}}:{})};
+ }catch(_){return null;}
 }
 /** Room that one step of a connector task needs, in millionths of a ringgit. */
 const TASK=30000;
@@ -202,6 +274,12 @@ async function settle(hold,now=Date.now()){
  // An unrecorded end is safe: the hold itself counts once it expires.
  // [rest] is how long ILMU itself said, or implied, that it will refuse everybody.
  await within((async()=>change(hold.key,row=>{
+  // [closed] is about one pool, and [left] is what ILMU reported of the plan, or null when the account has none.
+  const pool=poolOf(hold.model);
+  if(hold.closed)row.closed={...row.closed,[pool]:now+hold.closed*1000};
+  else if(hold.usage&&row.closed)delete row.closed[pool];
+  if(hold.left===null)delete row.plan;
+  else if(hold.left!==undefined&&hold.at>=(row.plan?.at||0))row.plan={left:hold.left,of:Math.max(PLAN_TOKENS,row.plan?.of||0,hold.left),at:hold.at};
   if(hold.rest)row.rest=now+hold.rest*1000;
   else if(hold.silent){
    // Requests that were already on their way when it was counted belong to the same failure.
@@ -223,4 +301,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,leading,gaveNothing,stopped,failedHere,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,PLAN,state,ready,leading,gaveNothing,stopped,failedHere,modelsFor,modelFor,shape,closes,reservation,cost,ledger,reserve,settle,ask,open,resting,usage,probe};

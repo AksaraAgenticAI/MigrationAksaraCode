@@ -215,10 +215,11 @@ internal fun swipeMedia(media:IslandMedia,controls:IslandMediaControls,right:Boo
     }
 }
 
-@Composable internal fun IslandProgressBar(fraction:Float,description:String?,modifier:Modifier=Modifier,height:Dp=4.dp){
+@Composable internal fun IslandProgressBar(fraction:Float,description:String?,modifier:Modifier=Modifier,height:Dp=4.dp,
+    ink:androidx.compose.ui.graphics.Color=AksaraUnifiedGlass.primary){
     Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.24f))
         .then(if(description!=null)Modifier.semantics{contentDescription=description} else Modifier)){
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(AksaraUnifiedGlass.primary))
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(ink))
     }
 }
 

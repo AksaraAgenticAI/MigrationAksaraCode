@@ -127,8 +127,8 @@ async function handler(event){
   }
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
-  const rests=target===Ilmu.ID&&Ilmu.ready()?await Ilmu.resting():null;
-  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:rests?{state:"resting",reason:rests}:{state:Ilmu.state()},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  const [rests,left]=target===Ilmu.ID&&Ilmu.ready()?await Promise.all([Ilmu.resting(),Ilmu.usage()]):[null,null];
+  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:{...(rests?{state:"resting",reason:rests}:{state:Ilmu.state()}),...(left?{usage:left}:{})},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
@@ -161,7 +161,7 @@ async function handler(event){
  const observeFailure=(provider,error,started)=>{
   const elapsed=Date.now()-started;
   // A hard question that used up its time says nothing about the next one either.
-  if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000||error?.reason==="no_text_in_time")return;
+  if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000||error?.reason==="no_text_in_time"||error?.onePool)return;
   recent.delete(provider);
   routes[error?.reason===Ilmu.IP_LIMIT?"observeOwn":"observe"](provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
  };

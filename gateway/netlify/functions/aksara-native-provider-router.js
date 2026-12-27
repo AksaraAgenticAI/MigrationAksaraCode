@@ -144,7 +144,7 @@ async function resolveMediaRoute(provider,media,files,{signal,format="default"}=
  if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
  let model=null;
  if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
- else if(adapter.catalogue==="ilmu")model={id:Ilmu.modelFor({structured:format==="json"})};
+ else if(adapter.catalogue==="ilmu")model={id:Ilmu.modelFor({picture:true,structured:format==="json"})};
  else if(adapter.catalogue==="workers_vision")model=media.length===1&&inline.modalities.every(m=>["text","image"].includes(m))?{id:require("./aksara-cloudflare-rest").VISION_MODEL}:null;
  else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
  else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
@@ -243,7 +243,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
-   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor({structured:format==="json"||!!functionTask,project:taskInference}):provider.model));
+   const ownKind={structured:format==="json"||!!functionTask,project:taskInference,picture:!!inline||images.length>0,effort:reasoningLevel};
+   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(ownKind):provider.model));
    if(provider.id===Ilmu.ID&&!Object.hasOwn(Ilmu.MODELS,model))continue;
    let taskCatalogModel=null;
    if(taskRoute){
@@ -319,10 +320,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=async()=>{
     if(provider.id===Ilmu.ID){
-     Ilmu.shape(body,reasoningLevel,ownSearch);
      headers["X-ILMU-No-Capture"]="true";
-     holds.push(await Ilmu.reserve(body));
-     if(control.signal.aborted){holds.at(-1).charged=false;throw new DOMException("Dihentikan","AbortError");}
+     // A task that is bound to one model, or a second round of the same question, stays with it.
+     const models=taskRoute||pinnedMcp||holds.some(hold=>hold.usage)?[body.model]:Ilmu.modelsFor(ownKind);
+     // An inner step has to be quick and exact: the plan's model answers it without thinking first, as the fast model does.
+     return Ilmu.ask(body,models,{effort:ownKind.structured||pinnedMcp?"low":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
+      send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
     }
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
@@ -362,7 +365,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       e.reason="free_quota_exhausted";e.quotaKind="free_exhausted";
       // No upstream reset promise: back off instead of hammering provider.
     }
-    if(provider.id===Ilmu.ID)Ilmu.refusal(e,res);
     if(res.status===503||res.status===408){e.retryAfterSeconds=retrySeconds(res,15);e.retryStated=!!res.headers?.get?.("retry-after");}
     if(e.status===429){
       e.quotaKind=quotaKind(message);
@@ -383,7 +385,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
-    Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
+    provider.id===Ilmu.ID?value===body.model:Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
     let full="",finish="",model=body.model,usage=null,sent=0;
@@ -491,7 +493,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
-   if(mediaModel&&data?.model!==mediaModel.id)throw Object.assign(new Error("Unapproved inline media model response"),{status:502,reason:"media_model_mismatch"});
+   if(mediaModel&&data?.model!==(provider.id===Ilmu.ID?body.model:mediaModel.id))throw Object.assign(new Error("Unapproved inline media model response"),{status:502,reason:"media_model_mismatch"});
    let taskRouteVerified=false;
    if(taskInference){
     const observed=data.model||body.model;
@@ -563,14 +565,14 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!modelScoped)failedProviders.add(provider.id);
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=standardWait;
-    // An empty balance or a rejected key concerns every caller; Aksara's own limits are already in the ledger.
-    if(holds.at(-1)?.charged===false&&[401,402].includes(status))holds.at(-1).rest=Math.ceil(wait/1000);
+    // A rejected key concerns every caller; an empty pool is already in the ledger.
+    if(holds.at(-1)?.charged===false&&status===401)holds.at(-1).rest=Math.ceil(wait/1000);
    if(!synthetic){
-    if(observeRuntime&&!modelScoped&&!formatOnly&&!textless&&err.reason!==Ilmu.IP_LIMIT)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(observeRuntime&&!modelScoped&&!formatOnly&&!textless&&!err.onePool&&err.reason!==Ilmu.IP_LIMIT)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }
-   attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(unanswered?{unanswered:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
+   attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(unanswered?{unanswered:true}:{}),...(err.onePool?{onePool:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
   }finally{clearTimeout(textTimer);control.close();for(const hold of holds)await Ilmu.settle(hold);}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
@@ -645,7 +647,7 @@ async function unifiedIntentRoute(id,ai,signal,effort,streaming,{cachedOnly=fals
   const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
   return allowedModels.length?{model:provider.model,allowedModels}:null;
  }
- const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor():provider.model;
+ const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor({effort}):provider.model;
  if(!model)return null;
  return await eligibleMcpModel(provider,model,signal)?{model}:null;
 }
@@ -662,8 +664,9 @@ async function mcpRoute(ai,signal,geminiModel,vision=false,avoid=""){
   if(signal?.aborted||Date.now()<cooldownUntil(p.id))continue;
   if(vision&&!Potential.imageProvider(p.id))continue;
   // This task stays with the provider chosen here, so one that would refuse the caller must not be chosen.
-  if(p.id===Ilmu.ID&&await Ilmu.resting())continue;
-  const model=p.id==="openrouter"?(await freeCatalog()).models.find(row=>freeToolModel(row)&&(!vision||row.modalities.includes("image")))?.id:
+  const own=p.id===Ilmu.ID?await Ilmu.open({structured:true,picture:vision}):null;
+  if(own&&!own.model)continue;
+  const model=own?own.model:p.id==="openrouter"?(await freeCatalog()).models.find(row=>freeToolModel(row)&&(!vision||row.modalities.includes("image")))?.id:
    vision&&p.id==="groq"?"qwen/qwen3.8-27b":
    vision&&p.id==="nararouter"?Mesh.NARA_MODELS.find(id=>Registry.naraEligible(id,true,false)&&Registry.naraEligible(id,false,true)):
    p.id==="nararouter"?Registry.selectNaraModel("low",false,true):p.id==="crowllm"?Mesh.CROW_TOOL_MODEL:p.model;

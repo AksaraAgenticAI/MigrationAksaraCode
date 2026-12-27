@@ -119,9 +119,9 @@ internal fun AksaraGlassModal(
 internal val AksaraOpenPageEnd=12.dp
 
 /** Center the title independently of the back control; no redundant close X. */
-@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=19f,closeModal:Boolean=true,onSettings:(()->Unit)?=null) {
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=19f,closeModal:Boolean=true,onRefresh:(()->Unit)?=null) {
     val backDescription=uiLabel("Back","Kembali")
-    val settingsDescription=uiLabel("Settings","Tetapan")
+    val refreshDescription=uiLabel("Refresh","Muat Semula")
     val dismiss=LocalModalDismiss.current
     val headingSize=if(LocalAksaraMotionLocked.current)size else 19f
     Box(Modifier.fillMaxWidth().heightIn(min=44.dp)) {
@@ -135,9 +135,9 @@ internal val AksaraOpenPageEnd=12.dp
         }.semantics { contentDescription=backDescription },contentAlignment=Alignment.Center) {
             AksaraIcon("arrow-left",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
         }
-        if(onSettings!=null)Box(Modifier.align(Alignment.CenterEnd).size(44.dp).aksaraBouncyClick(onClick=onSettings)
-            .semantics{contentDescription=settingsDescription},contentAlignment=Alignment.Center){
-            AksaraIcon("settings",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
+        if(onRefresh!=null)Box(Modifier.align(Alignment.CenterEnd).size(44.dp).aksaraBouncyClick(onClick=onRefresh)
+            .semantics{contentDescription=refreshDescription},contentAlignment=Alignment.Center){
+            AksaraIcon("refresh",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
         }
     }
 }
